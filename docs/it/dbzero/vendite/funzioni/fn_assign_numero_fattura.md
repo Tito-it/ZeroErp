@@ -31,11 +31,11 @@ DECLARE
     v_impo_tot    vendite.fatture.imponibile_tot%TYPE;
     v_imps_tot    vendite.fatture.imposta_tot%TYPE;
     v_n_iva       INTEGER;
-    v_sum_impo    NUMERIC;
-    v_sum_imps    NUMERIC;
+    v_sum_impo    vendite.fatture_riepiloghi_iva.imponibile%TYPE;
+    v_sum_imps    vendite.fatture_riepiloghi_iva.imposta%TYPE;
     v_n_rate      INTEGER;
-    v_sum_rate    NUMERIC;
-    v_fondi       NUMERIC;
+    v_sum_rate    vendite.fatture_scadenze.importo%TYPE;
+    v_fondi       vendite.fatture_fondi_fattura.importo%TYPE;
     v_arr_prec    vendite.fatture.arrotondamento_precedente%TYPE;
     v_arr_att     vendite.fatture.arrotondamento_attuale%TYPE;
     v_motivi      TEXT[] := ARRAY[]::TEXT[];
@@ -228,26 +228,24 @@ BEGIN
             v_tot_pagare, v_tot_doc, v_fondi, v_arr_prec, v_arr_att));
     END IF;
 
-    -- 7) IL SEGNO PORTA IL SIGNIFICATO, e qui smette di essere una
-    --    convenzione (brief nota di credito, S12.4-bis.6):
-    --      natura = NOTA_CREDITO  <=>  totale_a_pagare <= 0
-    --    Controllato PRIMA che il progressivo venga consumato, cioe'
-    --    prima del punto in cui l'errore diventa irreparabile: «un
-    --    numero fiscale valido su un documento invalido si ripara
-    --    solo con una nota di variazione».
-    --    ⚠️ Lo ZERO e' ammesso da entrambe le parti: un documento a
-    --    saldo nullo e' strano ma non incoerente, e vietarlo qui
-    --    sarebbe una regola inventata da questo guard invece che
-    --    decisa. Si presidia il SEGNO, non l'importo.
-    --    ⚠️ La seconda meta' e' scritta come «diverso da NOTA_CREDITO»
-    --    e non come «uguale a FATTURA»: copre anche NOTA_DEBITO senza
-    --    doverla nominare, ed e' il verso <= dell'equivalenza.
-    IF v_tot_pagare IS NOT NULL AND v_natura_cod = 'NOTA_CREDITO' AND v_tot_pagare > 0 THEN
+    -- 7) La natura e il segno del DOCUMENTO vanno d'accordo:
+    --      natura = NOTA_CREDITO  <=>  totale_doc <= 0
+    --    Controllato PRIMA che il progressivo venga consumato: un numero
+    --    fiscale valido su un documento invalido si ripara solo con una
+    --    nota di variazione.
+    --    ⭐ Si guarda totale_doc e non totale_a_pagare: il secondo somma i
+    --    fondi, e un credito riportato piu' grande della fattura lo porta
+    --    sotto zero senza cambiare che cosa il documento e'.
+    --    ⚠️ Lo ZERO e' ammesso da entrambe le parti: si presidia il SEGNO,
+    --    non l'importo.
+    --    ⚠️ «Diverso da NOTA_CREDITO» e non «uguale a FATTURA»: copre anche
+    --    NOTA_DEBITO senza doverla nominare.
+    IF v_tot_doc IS NOT NULL AND v_natura_cod = 'NOTA_CREDITO' AND v_tot_doc > 0 THEN
         v_motivi := array_append(v_motivi, format(
-            'natura NOTA_CREDITO con totale a pagare positivo (%s)', v_tot_pagare));
-    ELSIF v_tot_pagare IS NOT NULL AND v_natura_cod <> 'NOTA_CREDITO' AND v_tot_pagare < 0 THEN
+            'natura NOTA_CREDITO con totale documento positivo (%s)', v_tot_doc));
+    ELSIF v_tot_doc IS NOT NULL AND v_natura_cod <> 'NOTA_CREDITO' AND v_tot_doc < 0 THEN
         v_motivi := array_append(v_motivi, format(
-            'natura %s con totale a pagare negativo (%s)', v_natura_cod, v_tot_pagare));
+            'natura %s con totale documento negativo (%s)', v_natura_cod, v_tot_doc));
     END IF;
 
     -- Un errore solo, con TUTTI i motivi: chi lo riceve vede in una
@@ -301,7 +299,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_assign_numero_fattura(p_fattura_id bigint)
-IS 'Assegna anno, serie e numero a una fattura, dopo il guard D-K di coerenza del documento. Il guard gira SEMPRE prima di consumare il progressivo, perche'' un numero fiscale valido su un documento invalido si ripara solo con una nota di variazione. rev 2026-08-18 (brief-design-note-credito-resi N11): SETTIMA condizione — natura = NOTA_CREDITO <=> totale_a_pagare <= 0. ⭐ Trasforma la scelta «il segno vive nel numero, non in un''etichetta» da convenzione a invariante VERIFICATO, e chiude il cerchio con la FatturaPA dove lo stesso invariante si legge TipoDocumento = TD04 <=> totale_doc < 0. ⚠️ Lo zero e'' ammesso da entrambe le parti: si presidia il SEGNO, non l''importo. ⚠️ La seconda meta'' dice «diverso da NOTA_CREDITO» e non «uguale a FATTURA»: copre anche NOTA_DEBITO senza nominarla. ⭐ rev 2026-08-25: E_FATTURA_SENZA_RIGHE porta il BERSAGLIO sulla fattura; si passa p_fattura_id a fn_get_next_progressivo, che ne ha bisogno per il bersaglio del cancello; `mese` esce dal RETURNS TABLE, e con lui l''ultima lettura di reset_policy. ⭐ rev 2026-08-26 (cantiere limite-emissione, DB-14): si legge f.competenza_mese e la si passa al cancello, che la usa per il LIMITE DI EMISSIONE. ⭐ Costa UNA COLONNA IN UNA SELECT CHE C''E'' GIA'' — quella con FOR UPDATE OF f — e la RLS lavora nel verso giusto: se questa riga non e'' visibile non si numera affatto, quindi nessun fail-open. ⛔ E'' il motivo per cui la competenza sta sulla FATTURA e non si va a prendere dal lotto: vendite.fatturazione_lotti ha la RLS, e leggerlo da dentro una SECURITY INVOKER renderebbe fail-open l''unico presidio non aggirabile. ℹ️ NULL e'' ammesso (fatture nate prima del 2026-08-26) e significa «non la so»: il cancello ripiega sul mese della data. ⭐ Il guard di parametro passa da E_PARAMETRO_INVALIDO — che portava `p_fattura_id obbligatorio e > 0` nella frase letta da una persona — a E_VENDITE_CHIAMATA_NON_VALIDA (TECNICO). ℹ️ Firma e tipo di ritorno NON cambiano: i %TYPE risolvono agli stessi tipi di prima, quindi CREATE OR REPLACE basta — a cambiare firma e'' la funzione chiamata. ⛔ Il JOIN su registri_fatturazione RESTA: porta serie_default, cioe'' il punto in cui la SERIE di un documento si risolve davvero — ed e'' la stessa risoluzione, COALESCE(f.serie, r.serie_default, ''''), che devono usare fn_get_pavimento_sequenza e il backfill di ultima_data; se una delle tre diverge, cerca una riga di contatore che non esiste e risponde «nessun vincolo». ℹ️ Prima del numero ci sono DUE cose: il D-K (il documento merita un numero?) e il cancello dentro fn_get_next_progressivo (la data puo'' stare in fondo alla sequenza, ed e'' ancora emettibile?). Il secondo e'' sotto l''advisory lock, il primo no — e va bene: il D-K guarda la fattura, non la sequenza. Brief: brief-db-limite-emissione-e-data-verificata §11 DB-14. ⭐ rev 2026-09-17 (brief-db-distinta-ricerca-rate §4-bis.6, P-5 / D19-e): le condizioni 3 e 4 del guard D-K sono riscritte col segno — «documento da regolare» e'''' totale_a_pagare <> 0 (il piano rate deve esserci e quadrare, anche sulla nota di credito, che ha UNA rata negativa uguale al totale) e «non si rateizza» e'''' totale = 0. Prima erano > 0 e <= 0, e una nota di credito con la sua rata non si numerava. La somma col segno e'''' anche il presidio di coerenza di segno che faceva chk_fatture_scadenze_importo_pos, tolto nello stesso giro (20260917-11). La settima condizione (natura NOTA_CREDITO <=> totale <= 0) non cambia.';
+IS 'Assegna anno, serie e numero a una fattura, dopo aver verificato che il documento meriti un numero. La verifica precede sempre il consumo del progressivo: un numero fiscale valido su un documento invalido si ripara solo con una nota di variazione. Senza righe: E_FATTURA_SENZA_RIGHE. Poi sette condizioni, tutte lette prima di rispondere, e un errore solo coi motivi trovati (E_FATTURA_NON_NUMERABILE_INCOERENTE): 1) i totali sono calcolati; 2) c''e'' il riepilogo IVA; 3) con un totale a pagare diverso da zero c''e'' il piano rate, e la somma delle rate e'' il totale, col segno; 4) con un totale a pagare zero non ci sono rate; 5) i riepiloghi IVA quadrano coi totali di testata; 6) il totale a pagare e'' la somma di totale documento, fondi e arrotondamenti; 7) natura NOTA_CREDITO se e solo se il totale del DOCUMENTO e'' negativo o zero. La settima non guarda il totale a pagare: un credito riportato piu'' grande della fattura lo porta sotto zero, e il documento resta una fattura. Lo zero e'' ammesso da entrambe le parti. Il progressivo lo da'' vendite.fn_get_next_progressivo, che riceve anche la competenza del documento per il limite di emissione (NULL: ripiega sul mese della data) e la fattura per il bersaglio dei suoi errori. La serie si risolve come COALESCE(fattura, serie_default del registro, ''''), la stessa risoluzione di vendite.fn_get_pavimento_sequenza. Parametro assente o non positivo: E_VENDITE_CHIAMATA_NON_VALIDA.';
 ```
 
 </div>

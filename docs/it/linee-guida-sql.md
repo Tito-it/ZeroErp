@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -493,6 +493,12 @@ valore (un progressivo, un «trova o crea»), la madre prende un lock di transaz
   riga (`40P01`). ⚠️ Un lucchetto di riga chiede il privilegio di `UPDATE` e passa dalle policy di
   modifica: su una tabella in RLS, dentro una funzione `INVOKER`, la riga che chi scrive non può
   modificare non si trova.
+* ⛔ **Il blocco di una riga e la lettura del suo stato sono due istruzioni.** Prima `PERFORM 1 FROM <tabella> WHERE id = … FOR UPDATE`,
+  col perimetro nel `WHERE`, e il controllo su `FOUND`; poi la `SELECT` con il join sulla tabella degli stati. In una frase sola
+  (`… JOIN stati s ON s.id = d.stato_id … FOR UPDATE OF d`), se un'altra sessione cambia lo stato durante l'attesa, PostgreSQL
+  rilegge la riga bloccata ma non quella in join: il join non la trova più e la funzione risponde «non esiste». Con un
+  `LEFT JOIN` la colonna diventa `NULL`, e un `COALESCE(…, false)` apre il controllo. Un pgTAP non lo vede, perché gira in una
+  sessione sola: lo presidia `dbops/test-presidio-blocco-e-stato-in-join-v1`, che legge i corpi.
 * **Più lucchetti in un'istruzione si prendono tutti nello stesso ordine**, calcolato dalla chiave e non
   dall'id di chi li chiede.
 * ⛔ **Ciò che il controllo legge sta tutto dentro la chiave del lock.** Un lock più stretto della

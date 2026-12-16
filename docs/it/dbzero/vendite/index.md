@@ -316,6 +316,7 @@ search:
 - [fn_preventivo_riga_componenti_init](funzioni/fn_preventivo_riga_componenti_init.md)
 - [fn_preventivo_riga_componenti_preview](funzioni/fn_preventivo_riga_componenti_preview.md)
 - [fn_prezzi_legame_oltre_la_fine](funzioni/fn_prezzi_legame_oltre_la_fine.md) — Dice **quali prezzi bundle di un legame di distinta vanno oltre una data di fine**, cioè quelli che una chiusura del legame a quella data tocca, e che cosa ne fa la chiusura. Lo leggono la check e il guard della distinta, il verbo di chiusura e la finestra di conferma.
+- [fn_prezzo_listino_a_periodicita](funzioni/fn_prezzo_listino_a_periodicita.md)
 - [fn_prezzo_resolver_contesto](funzioni/fn_prezzo_resolver_contesto.md)
 - [fn_programma_chiusura_versione_listino](funzioni/fn_programma_chiusura_versione_listino.md)
 - [fn_promo_vincoli_temporali](funzioni/fn_promo_vincoli_temporali.md) — È **la regola del tempo** di una promo articolo, in una sede sola. Dalle date della promo contro il giorno rende tre cose:
@@ -347,6 +348,7 @@ search:
 - [fn_resolve_stato_esecuzione](funzioni/fn_resolve_stato_esecuzione.md) — (latest review 22-02-2026) Helper condiviso per risolvere in modo uniforme il valore di `stato_esecuzione` nei flussi `fatturazione_lotti` e `attivita_fatturabili`.
 - [fn_resolve_termini_pagamento](funzioni/fn_resolve_termini_pagamento.md) — `vendite.fn_resolve_termini_pagamento(p_attivita_id)` è l'**unica** implementazione della catena delle condizioni di pagamento. Per una singola attività fatturabile risponde alla domanda «con quale termine e con quale modalità si paga?», restituendo la coppia `(termine_pagamento_id, modalita_pagamento_id)`.
 - [fn_rettifica_riga_listino](funzioni/fn_rettifica_riga_listino.md)
+- [fn_riallinea_figlia_fondo](funzioni/fn_riallinea_figlia_fondo.md)
 - [fn_riapri_riconsegna_reso](funzioni/fn_riapri_riconsegna_reso.md) — (rev 2026-07-26)
 - [fn_ricalcola_fattura](funzioni/fn_ricalcola_fattura.md) — La funzione **`vendite.fn_ricalcola_fattura()`** e` un wrapper che esegue, **in sequenza**:
 - [fn_ricalcola_riepiloghi_iva_lotto](funzioni/fn_ricalcola_riepiloghi_iva_lotto.md) — (latest review 10-02-2026)   La funzione **`vendite.fn_ricalcola_riepiloghi_iva_lotto()`** ricalcola i riepiloghi IVA per tutte le fatture collegate a un lotto, usando un’elaborazione a batch e delegando il ricalcolo alla funzione per singola fattura.   Al termine di ciascun ricalcolo aggiorna anche i **totali testata**.

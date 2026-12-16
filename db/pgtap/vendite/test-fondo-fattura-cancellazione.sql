@@ -246,9 +246,9 @@ SELECT is(
 
 -- Il fondo APPLICATO alla figlia, che la cancellazione deve portarsi via.
 INSERT INTO vendite.fatture_fondi_fattura
-    (fattura_id, riferimento_fattura_id, tipo_fondo_fattura_id, importo, meta)
+    (fattura_id, riferimento_fattura_id, tipo_fondo_fattura_id, importo, fondo_source_id, meta)
 SELECT (SELECT id FROM tmp_figlia_ok), (SELECT id FROM tmp_src),
-       (SELECT tipo_fondo_id FROM tmp_refs), 20.00,
+       (SELECT tipo_fondo_id FROM tmp_refs), 20.00, (SELECT source_id FROM tmp_atto_ok),
        jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti));
 
 -- ============================================================

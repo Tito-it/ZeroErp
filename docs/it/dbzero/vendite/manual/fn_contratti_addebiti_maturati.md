@@ -1,6 +1,6 @@
 ## Documentazione Concettuale – Funzione `vendite.fn_contratti_addebiti_maturati(...)`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > **Vedi anche**
 >
@@ -70,8 +70,13 @@ L'ESCLUSIONE non si addebita mai. ORARIO e CONSUMO non escono: aspettano le loro
 * **Quantità:** a quantità fissa `round(quantità × frazione, 6)`; a durata i giorni del pezzo
   (`GIORNO`) o i mesi (`MESE`: frazione × mesi del periodo).
 * **Prezzo:** della riga (OVERRIDE, AGGIUNTA: `prezzo_bloccato`), o del listino del contratto
-  all'inizio del pezzo con la variazione globale (ADESIONE, quota fissa:
-  `vendite.fn_resolve_prezzo_listino_v2_esito`, versione operativa del contratto).
+  all'inizio del pezzo con la variazione globale (ADESIONE, quota fissa). Lo dà
+  [`fn_resolve_prezzo_listino_v2_esito`](/dbzero/vendite/manual/fn_resolve_prezzo_listino_v2_esito) col
+  **contratto esplicito**: lo sconto è quello di questo contratto, anche CESSATO o con un altro
+  contratto sulla stessa utility; un articolo che il suo listino non ha esce `SENZA_PREZZO`.
+* **Periodicità diversa dal listino:** sull'ADESIONE vale quella della riga, e il prezzo si converte
+  ([`fn_prezzo_listino_a_periodicita`](/dbzero/vendite/manual/fn_prezzo_listino_a_periodicita)). `prezzo_base_snapshot` resta il prezzo del listino, e il
+  `meta` nomina il suo periodo in `periodicita_listino`.
 * **Il kit non negoziato** (quota fissa di un kit, ADESIONE su un kit, una tantum o canone): la
   somma prezzo × coefficiente dei componenti del listino alla data del pezzo (per la una tantum
   `valido_dal`), da [`fn_contratto_kit_componenti`](/dbzero/vendite/manual/fn_contratto_kit_componenti).
@@ -139,6 +144,7 @@ Gli scartati del ramo 3 escono sempre.
 
 Brief: `brief-db-contratto-righe-periodiche-in-commessa` (§6.12, §6.13, §7.7 L14). Test:
 `db/pgtap/vendite/test-push-contratto-canoni-v1.sql`,
-`test-vw-dash-contratti-giudizio-v1.sql`, `test-listino-kit-e-periodicita-v1.sql`.
+`test-vw-dash-contratti-giudizio-v1.sql`, `test-listino-kit-e-periodicita-v1.sql`,
+`test-canoni-sconto-e-periodicita-v1.sql`.
 
 {% include-markdown "signature-core.md" %}

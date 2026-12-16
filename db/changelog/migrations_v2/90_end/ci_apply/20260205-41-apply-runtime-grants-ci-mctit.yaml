@@ -378,6 +378,14 @@
 #   `fn_prendi_lucchetti_fatture`. Forward su dev `90_end/20261214-88`; terza sede il
 #   blocco del provisioning; pgTAP `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
 #
+# ── ⭐ PAGAMENTI, IL RIPORTO ARRIVA SULLA FATTURA (dal 2026-12-16) ────────────
+#   Brief: brief-db-revisione-pagamenti §19 (giro 4b)
+#   `vendite.fn_riallinea_figlia_fondo` entra in `v_fn_riservate`: rifa' totali e
+#   rate della fattura che riceve o perde un fondo, senza permesso suo. Forward su
+#   dev `90_end/20261215-14`, che apre all'app `pagamenti.fn_prenota_fatture_distinta`;
+#   terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
 # ── ⭐ I TIPI DI TOKEN MONOUSO (dal 2026-12-14) ──────────────────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix, D2 (F9, F10)
 #   `config.tipi_token_monouso` entra in `v_tabelle_sola_lettura_app`: lo
@@ -486,6 +494,11 @@ databaseChangeLog:
                   'vendite.fn_cleanup_fatture_by_ids',
                   'vendite.fn_reset_fondi_fattura',
                   'vendite.fn_applica_cancellazione_fondo_fattura',
+                  -- ⭐ Dal 2026-12-16 il riallineamento di totali e rate della fattura che
+                  --   riceve o perde un fondo: ci arrivano la conferma e l'annullo di una
+                  --   sistemazione e «cancella il fondo».
+                  --   Brief: brief-db-revisione-pagamenti §19.7 (90_end/20261215-14).
+                  'vendite.fn_riallinea_figlia_fondo',
                   -- ⭐ Dal 2026-11-26 le primitive dell'accesso e i passi interni della
                   --   creazione dell'operatore: scrivono scope, legami, profili e
                   --   operatori senza permesso; l'app ci arriva solo dai verbi DEFINER

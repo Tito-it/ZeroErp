@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_contratto_kit_componenti(p_contratto_id, p_articolo_padre_id, p_data)`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -40,6 +40,8 @@ versione e riga di listino, contesto del resolver.
   sul componente nel contesto del padre: oggi il prezzo del listino **senza** variazione globale
   (`LISTINO_BUNDLE`), come l'anteprima del listino. La funzione non ricopia la regola: se la
   variazione sul kit deve cambiare, cambia nel resolver.
+* **La periodicità dell'ADESIONE.** Se il contratto aderisce al kit con una periodicità diversa da quella
+  del listino, il prezzo di ogni componente è convertito ([`fn_prezzo_listino_a_periodicita`](/dbzero/vendite/manual/fn_prezzo_listino_a_periodicita)), e quindi anche la loro somma.
 * **La provenienza è quella del resolver, non del contratto**: versione e riga di listino sono quelle
   di chi ha dato il prezzo, e il contesto è quello che si salva sulle righe
   ([`fn_prezzo_resolver_contesto`](/dbzero/vendite/funzioni/fn_prezzo_resolver_contesto)), letto da
@@ -56,7 +58,8 @@ versione e riga di listino, contesto del resolver.
 ### 🧪 Il presidio
 
 `db/pgtap/vendite/test-listino-kit-e-periodicita-v1.sql` (componenti dal listino, quota fissa del
-kit, ADESIONE sul kit, la provenienza dei componenti).
+kit, ADESIONE sul kit, la provenienza dei componenti) e
+`test-canoni-sconto-e-periodicita-v1.sql` (la periodicità dell'ADESIONE).
 
 ---
 

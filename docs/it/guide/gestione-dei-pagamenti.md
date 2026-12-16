@@ -39,7 +39,7 @@
 > * La rata: [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) · [script.fn_check_importo_in_capienza](/dbzero/script/funzioni/fn_check_importo_in_capienza) · [script.fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura) · [vendite.fn_genera_scadenze_fattura](/dbzero/vendite/funzioni/fn_genera_scadenze_fattura)
 > * I saldi: [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) · [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) · [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) · [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) · [pagamenti.fn_get_saldi_rate_con_ipotesi](/dbzero/pagamenti/funzioni/fn_get_saldi_rate_con_ipotesi) · [pagamenti.fn_get_saldi_fatture](/dbzero/pagamenti/funzioni/fn_get_saldi_fatture) · [pagamenti.fn_get_importi_fatture](/dbzero/pagamenti/funzioni/fn_get_importi_fatture) · [pagamenti.fn_get_righe_in_lavorazione](/dbzero/pagamenti/funzioni/fn_get_righe_in_lavorazione) · [pagamenti.fn_get_eccedenze_fatture](/dbzero/pagamenti/funzioni/fn_get_eccedenze_fatture)
 > * Le sistemazioni: [pagamenti.fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione) · [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) · [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) · [pagamenti.trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione) · [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale) · [pagamenti.trgfn_sistemazioni_guard_dati](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_dati)
-> * I fondi fattura: [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) (la distinta del fondo) · [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source) · [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) · [vendite.fn_cancella_fondo_fattura](/dbzero/vendite/funzioni/fn_cancella_fondo_fattura) · [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) · [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) · [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura)
+> * I fondi fattura: [vendite.fatture_fondi_fattura](/dbzero/vendite/tabelle/fatture_fondi_fattura) (il fondo applicato a una fattura) · [vendite.fn_riallinea_figlia_fondo](/dbzero/vendite/funzioni/fn_riallinea_figlia_fondo) · [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) (la distinta del fondo) · [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source) · [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) · [vendite.fn_cancella_fondo_fattura](/dbzero/vendite/funzioni/fn_cancella_fondo_fattura) · [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) · [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) · [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura)
 > * I canali: [pagamenti.trgfn_enti_incasso_guard_conto_incasso](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_conto_incasso) · [pagamenti.trgfn_enti_incasso_guard_psp](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_psp) · [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) · [anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp) · [anagrafiche.trgfn_psp_guard_enti_incasso_attivi](/dbzero/anagrafiche/funzioni/trgfn_psp_guard_enti_incasso_attivi)
 > * Il perimetro e i permessi: [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) · [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) · [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area)
 >
@@ -540,6 +540,10 @@ le nomina tutte, una per una, e la forzatura resta scritta su quelle e non sulle
 Per chi sviluppa: [trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata),
 con la coerenza in [script.fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura).
 La fila la tiene [fn_prendi_lucchetti_fatture](/dbzero/pagamenti/funzioni/fn_prendi_lucchetti_fatture), interna.
+Chi crea più righe in un giro solo chiama prima
+[fn_prenota_fatture_distinta](/dbzero/pagamenti/funzioni/fn_prenota_fatture_distinta), nella stessa transazione:
+prende la distinta e mette in fila tutte le fatture insieme. Senza, due giri con le stesse fatture
+in ordine diverso si fermano a vicenda, e il database ne annulla uno.
 Lo spazio lo legge dal nucleo dei saldi, escludendo la riga stessa: sono i numeri che il
 picker mostra. La regola è una sola,
 [fn_check_importo_in_capienza](/dbzero/script/funzioni/fn_check_importo_in_capienza), e per il
@@ -703,7 +707,7 @@ qualcuno deve decidere che farne. Le due metà sono:
 
 | Si sceglie        | Che cosa succede                                                                    |
 | ----------------- | ----------------------------------------------------------------------------------- |
-| **Riporto**       | il credito va su un'altra fattura del cliente, come fondo fattura                   |
+| **Riporto**       | il credito scala il totale di un'altra fattura del cliente, ancora modificabile     |
 | **Rimborso**      | il denaro esce da un canale dell'azienda: nasce una distinta con l'importo opposto  |
 | **Compensazione** | il credito di un documento copre il debito di un altro dello stesso cliente         |
 
@@ -725,12 +729,42 @@ l'elenco mostra un'eccedenza
   confermata ha già impegnato, in attesa della registrazione.
 * Accanto a ogni documento c'è la **posizione netta** del cliente con quell'azienda: positiva se
   è a suo credito, negativa se è a suo debito.
-* La verifica dell'eccedenza si fa **alla conferma**, non alla decisione: fra i due momenti
-  può arrivare un altro incasso.
+* La verifica si fa **alla conferma**, non alla decisione, e guarda la parte **ancora
+  disponibile**: lo stesso credito non si usa due volte, nemmeno se due persone confermano nello
+  stesso momento.
+* I due documenti sono dello stesso cliente, della stessa azienda e nella **stessa valuta**.
+  L'importo si scrive sempre positivo: il verso lo dà il documento di partenza.
 * **Annullare non è cancellare**: l'atto annullato resta a registro, con la sua ragione. Un
   atto in bozza si annulla; uno confermato no, con un'eccezione: il **riporto** confermato si
   annulla, e il suo fondo cade con lui (vedi «Il fondo fattura»). Un rimborso o una
   compensazione confermati si rimediano ripensando le righe della loro distinta.
+
+### Il riporto: che cosa cambia sulla fattura che lo riceve
+
+Alla conferma il credito si vede subito sulla fattura di destinazione: il suo **totale a pagare**
+scende e il **piano rate** si rifà sul totale nuovo. Annullando il riporto tornano tutti e due
+com'erano.
+
+* La fattura di destinazione dev'essere **ancora modificabile**. Se è già un documento fiscale
+  definitivo la conferma rifiuta, e la strada è la compensazione.
+* Il credito **può superare** il totale: la fattura resta una fattura, con un totale a pagare
+  negativo e una sola rata di credito.
+* Se una rata della destinazione ha già un incasso, il piano non si può rifare e la conferma
+  rifiuta. Lo stesso vale per l'annullo.
+* Una fattura i cui totali non sono ancora stati calcolati riceve il credito lo stesso: lo
+  conterà il suo lotto.
+* Se dopo la conferma l'eccedenza sparisce per un'altra strada (l'incasso in più viene ripensato),
+  il riporto **resta**. Registrandolo, il documento di partenza torna a debito, e quel debito si
+  vede. Lo disfa solo chi annulla la sistemazione.
+* La distinta del trasferimento porta il giorno della conferma. I riporti confermati lo stesso
+  giorno stanno nella stessa distinta.
+
+### La compensazione: deve starci
+
+La compensazione copre il debito di un altro documento, e non può coprirne più di quanto ne resti.
+Se l'importo supera il residuo della destinazione, o il documento non ha niente da coprire, la
+conferma rifiuta. A differenza di un incasso qui non si forza: non è un fatto avvenuto fuori, è una
+scelta, e si registra un atto più piccolo.
 
 Per chi sviluppa: la regola dell'eccedenza, il verso e la parte disponibile stanno in
 [fn_get_eccedenze_fatture](/dbzero/pagamenti/funzioni/fn_get_eccedenze_fatture); l'atto nasce in bozza da [fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione),
@@ -739,7 +773,12 @@ fuori dal perimetro; la conferma è [fn_conferma_sistemazione](/dbzero/pagamenti
 (il rimborso chiede il canale da cui esce il denaro; la compensazione, senza canale, va sul
 centro della compensazione); l'annullo è [fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione).
 Tutti e tre chiedono il livello `TUTTO` sull'area `pagamenti`; conferma e annullo rispondono
-`E_SISTEMAZIONE_NON_TROVATA` fuori dal perimetro. I guard dell'atto sono
+`E_SISTEMAZIONE_NON_TROVATA` fuori dal perimetro. I rifiuti della conferma:
+`E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE`, `E_SISTEMAZIONE_DESTINAZIONE_CONGELATA`,
+`E_SISTEMAZIONE_DESTINAZIONE_NON_CAPIENTE`, `E_SCADENZE_RATE_IMPEGNATE`; le valute diverse si fermano
+già alla nascita dell'atto, con `E_SISTEMAZIONE_VALUTE_DIVERSE`. Totale e rate della destinazione li
+rifà [vendite.fn_riallinea_figlia_fondo](/dbzero/vendite/funzioni/fn_riallinea_figlia_fondo),
+riservata al proprietario. I guard dell'atto sono
 [trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione),
 [trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale)
 (l'atto confermato o annullato non si modifica, salvo il varco del riporto) e
@@ -750,13 +789,10 @@ che chiede l'atto con [script.fn_get_sistemazione_di_contabile](/dbzero/script/f
 
 ⚠️ **Che cosa oggi non copre.**
 
-* La conferma misura l'eccedenza sul solo registrato, e non la parte disponibile che l'elenco
-  mostra: due atti confermati sulla stessa eccedenza, prima che i loro documenti siano
-  registrati, passano tutti e due.
-* Un documento a totale zero compare nell'elenco, ma la conferma lo rifiuta.
-* La compensazione non controlla verso e spazio del documento di destinazione.
-* Il fondo del riporto nasce con l'importo in valore assoluto: finché non è registrato, la parte
-  disponibile non ne tiene conto.
+* Se una fattura ancora in bozza cambia cliente fra la conferma e la registrazione, la distinta
+  generata resta ferma finché il cliente non torna quello di prima.
+* Un riporto confermato mentre un lotto ricalcola la stessa fattura può essere annullato dal
+  database con un errore di blocco reciproco: si ripete il gesto.
 
 ---
 
@@ -776,12 +812,18 @@ Qui conta la parte che passa dagli incassi:
   denaro si è mosso, nel secondo è stato tolto dal tavolo — e un altro esito si ottiene con un
   atto nuovo;
 * un fondo nasce anche da una sistemazione con destinazione **riporto**: l'atto è manuale e
-  porta il motivo di chi ha deciso.
+  porta il motivo di chi ha deciso;
+* se la fattura da cui nasce viene pagata prima del trasferimento, un fondo automatico **cade
+  intero**: spariscono la riga della distinta e l'importo sulla fattura che lo aveva ricevuto, e
+  l'atto va ad `ANNULLATO` con la ragione. Non cade il fondo di un riporto, e nemmeno quello di una
+  fattura già definitiva.
 
 Cancellare un fondo che non è mai diventato un fatto è un gesto con un permesso suo
 (`governa_fondo_fattura`). Disfare un riporto si fa annullando la sistemazione, che fa cadere
 il fondo con la stessa primitiva, senza chiedere quel permesso. Il criterio di che cosa si può
-cancellare è uno solo, e lo condividono il gesto, l'annullo e il reset del lotto.
+cancellare è uno solo, e lo condividono il gesto, l'annullo e il reset del lotto. Dopo il gesto e
+dopo l'annullo totale e rate della fattura che aveva il fondo si rifanno, con lo stesso rifiuto se
+una rata ha già un incasso.
 
 La distinta del fondo è dell'azienda della fattura su cui il fondo è applicato, non di chi
 ricalcola la fattura.
@@ -863,6 +905,7 @@ difenderli.
 | [fn_abbina_riga_contabile](/dbzero/pagamenti/funzioni/fn_abbina_riga_contabile) — la fattura, e se serve la rata | il livello `TUTTO` sull'area `pagamenti` |
 | [fn_cambia_stato_riga_contabile](/dbzero/pagamenti/funzioni/fn_cambia_stato_riga_contabile) — sospendi, scarta, riprendi, riporta da abbinare | il livello `TUTTO` sull'area `pagamenti` |
 | [fn_elimina_riga_contabile](/dbzero/pagamenti/funzioni/fn_elimina_riga_contabile) — la riga digitata male | il livello `TUTTO` sull'area `pagamenti` |
+| [fn_prenota_fatture_distinta](/dbzero/pagamenti/funzioni/fn_prenota_fatture_distinta) — la fila per un giro di righe | il livello `TUTTO` sull'area `pagamenti` |
 
 A queste si aggiunge, fuori schema, [vendite.fn_cancella_fondo_fattura](/dbzero/vendite/funzioni/fn_cancella_fondo_fattura)
 (l'azione `governa_fondo_fattura`). La distinta del fondo la scrive

@@ -39,12 +39,13 @@ BEGIN
             'p_versione_id (obbligatorio, maggiore di zero)');
     END IF;
 
-    SELECT lv.listino_id, s.codice_interno
-      INTO v_listino_id, v_stato
-      FROM vendite.listini_versioni lv
-      JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
-     WHERE lv.id = p_versione_id
-       FOR UPDATE OF lv;
+    -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+    -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+    -- piu' la riga («non esiste» al posto del motivo vero).
+    PERFORM 1
+       FROM vendite.listini_versioni lv
+      WHERE lv.id = p_versione_id
+        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
             'vendite', 'vendite.fn_elimina_versione_listino',
@@ -53,6 +54,12 @@ BEGIN
             jsonb_build_object('id', p_versione_id), NULL::uuid,
             VARIADIC ARRAY[]::text[]);
     END IF;
+
+    SELECT lv.listino_id, s.codice_interno
+      INTO v_listino_id, v_stato
+      FROM vendite.listini_versioni lv
+      JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+     WHERE lv.id = p_versione_id;
 
     -- 2. Prima cio' che vieta, prima di toccare righe e componenti.
     PERFORM script.fn_raise_primo_motivo_se_presente(

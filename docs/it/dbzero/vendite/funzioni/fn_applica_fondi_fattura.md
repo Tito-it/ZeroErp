@@ -77,12 +77,8 @@ BEGIN
           FROM vendite.fatture_fondi_fattura_source s
           JOIN vendite.fatture fs ON fs.id = s.fattura_sorgente_id
           JOIN vendite.fatture g  ON g.id  = p_fattura_figlia_id
-          -- CAPIENZA, letta UNA volta sola. Prima erano due
-          -- chiamate alla stessa funzione VOLATILE sulla stessa
-          -- riga (una per il segno, una per il valore assoluto):
-          -- due giri su `pagamenti`, e in teoria due numeri
-          -- diversi che avrebbero potuto accettare meta'
-          -- condizione e rifiutare l'altra.
+          -- CAPIENZA, letta UNA volta sola per sorgente: segno e
+          -- valore assoluto si giudicano sullo stesso numero.
           CROSS JOIN LATERAL (
               SELECT vendite.fn_saldo_sorgente_fondo(s.fattura_sorgente_id, s.id) AS capienza
           ) cap
@@ -140,12 +136,12 @@ BEGIN
     )
     INSERT INTO vendite.fatture_fondi_fattura (
         fattura_id, tipo_fondo_fattura_id, importo,
-        riferimento_fattura_id, meta, attivo,
+        riferimento_fattura_id, fondo_source_id, meta, attivo,
         data_insert, user_insert, data_update, user_update
     )
     SELECT
         p_fattura_figlia_id, u.tipo_fondo_fattura_id, u.importo,
-        u.fattura_sorgente_id, u.meta, TRUE,
+        u.fattura_sorgente_id, u.id, u.meta, TRUE,
         now(), current_user, now(), current_user
       FROM upd u;
 
@@ -156,7 +152,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_applica_fondi_fattura(p_billing_account_id bigint, p_utility_id integer, p_tipo_doc_fiscale_id bigint, p_emittente_soggetto_ruolo_id bigint, p_valuta_id integer, p_fattura_figlia_id bigint, p_tipo_fondo_fattura_id bigint)
-IS 'Applica i fondi DISPONIBILE alla fattura figlia: crea le righe fondi e marca le source come ASSEGNATO. E'' l''unico punto in cui il fondo MUOVE DENARO, e porta due presidi. (1) CHIAVE: sorgente e figlia si confrontano sui NOVE elementi di vendite.fn_build_fattura_key, nella forma di fn_get_or_create_fattura_header: due documenti che la chiave tiene separati, per esempio per termine di pagamento, non si passano un fondo. I cinque parametri di scope descrivono la FIGLIA, e qui si verifica che sia cosi''; non filtrano la source. (2) CAPIENZA: prima di assegnare si rilegge il residuo della sorgente al netto del contributo del fondo stesso (fn_saldo_sorgente_fondo), una volta per source, e script.fn_check_importo_in_capienza dice se regge ancora l''importo. Se non regge, o se il residuo manca, il fondo non si applica e resta DISPONIBILE: vw_fondi_fattura_da_decidere lo mostra come NON_PIU_CAPIENTE con la stessa regola. Non e'' un ricalcolo del fondo: e'' una lettura nell''istante in cui il denaro si muove. Ritorna quante righe ha creato.';
+IS 'Applica i fondi DISPONIBILE alla fattura figlia: crea le righe dei fondi, ognuna col suo atto in fondo_source_id, e porta gli atti ad ASSEGNATO. Due presidi. (1) CHIAVE: sorgente e figlia si confrontano sui nove elementi di vendite.fn_build_fattura_key, nella forma di fn_get_or_create_fattura_header: due documenti che la chiave tiene separati, per esempio per termine di pagamento, non si passano un fondo. I cinque parametri di scope descrivono la figlia, e qui si verifica che sia cosi''; non filtrano la sorgente. (2) CAPIENZA: prima di assegnare si rilegge il residuo della sorgente al netto del contributo del fondo stesso (vendite.fn_saldo_sorgente_fondo), una volta per sorgente, e script.fn_check_importo_in_capienza dice se regge ancora l''importo. Se non regge, o se il residuo manca, il fondo non si applica e resta DISPONIBILE: vendite.vw_fondi_fattura_da_decidere lo mostra come NON_PIU_CAPIENTE con la stessa regola. Ritorna quante righe ha creato.';
 ```
 
 </div>

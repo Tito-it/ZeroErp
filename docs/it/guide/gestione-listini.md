@@ -1,6 +1,6 @@
 # Guida — Gestione Listini e Pricing
 
-> **Ultimo aggiornamento**: 13 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA
 >
@@ -70,7 +70,8 @@ Un listino contiene:
   * su una voce di tipologia **quota fissa** è il ritmo con cui **ogni contratto** del listino la
     paga, da sé, senza bisogno di una riga (salvo un'eccezione che la cambia o la toglie);
   * sulle altre voci è la periodicità che il contratto (o l'offerta) **propone** quando il cliente
-    la prende con un'adesione.
+    la prende con un'adesione. Può sceglierne un'altra: il prezzo della voce si converte al periodo
+    della riga ([Gestione contratti §4-bis.3](/guide/gestione-contratti#4-bis3-il-canone)).
 
   Una **quota fissa a canone** (tipologia di quota fissa, che si eroga a canone) deve avere la
   periodicità: senza, la versione non si attiva (sotto), e dopo l'attivazione la riga non si tocca

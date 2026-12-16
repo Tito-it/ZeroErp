@@ -47,19 +47,26 @@ BEGIN
 
     -- 2. La testata FOR UPDATE, nel perimetro (predicato della
     --    policy: DEFINER). Fuori perimetro come inesistente.
-    SELECT p.stato_doc_preventivo_id, s.codice_interno
-      INTO v_stato_da_id, v_stato_da
-      FROM vendite.preventivi p
-      JOIN config.stati_doc_preventivi s ON s.id = p.stato_doc_preventivo_id
-     WHERE p.id = p_preventivo_id
-       AND script.fn_scope_ef_whitelist_via_preventivo(v_utente, p.id)
-       FOR UPDATE OF p;
+    -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+    -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+    -- piu' la riga («non esiste» al posto del motivo vero).
+    PERFORM 1
+       FROM vendite.preventivi p
+      WHERE p.id = p_preventivo_id
+        AND script.fn_scope_ef_whitelist_via_preventivo(v_utente, p.id)
+        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
             'vendite', 'vendite.fn_cambia_stato_preventivo',
             'E_PREV_NOT_FOUND', jsonb_build_object('id', p_preventivo_id), NULL::uuid,
             p_preventivo_id::text);
     END IF;
+
+    SELECT p.stato_doc_preventivo_id, s.codice_interno
+      INTO v_stato_da_id, v_stato_da
+      FROM vendite.preventivi p
+      JOIN config.stati_doc_preventivi s ON s.id = p.stato_doc_preventivo_id
+     WHERE p.id = p_preventivo_id;
 
     -- 3. Lo stato chiesto: il codice di uno stato attivo.
     v_stato_a_id := script.fn_doc_stato_id('vendite.preventivi'::regclass, p_stato);

@@ -882,6 +882,9 @@ WHERE (n.nspname, p.proname) IN (
         --   Forward 90_end/20261125-22; presidio vendite/test-porta-reset-lotto-e-fondo-v1.
         ('vendite', 'fn_cleanup_fatture_by_ids'), ('vendite', 'fn_reset_fondi_fattura'),
         ('vendite', 'fn_applica_cancellazione_fondo_fattura'),
+        -- ⭐ Dal 2026-12-16 il riallineamento della fattura che riceve o perde un fondo.
+        --   Forward 90_end/20261215-14; presidio pagamenti/test-porta-pagamenti-postura-v1.
+        ('vendite', 'fn_riallinea_figlia_fondo'),
         -- ⭐ Dal 2026-11-26 le primitive dell'accesso e i passi interni della creazione
         --   dell'operatore: ci si arriva solo dai verbi DEFINER col guard del SUPER_ADMIN.
         --   Forward 90_end/20261126-25; presidio config/test-porta-tabelle-accesso-v1.

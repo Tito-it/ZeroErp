@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_listino_periodicita_articolo(p_listino_versione_id, p_articolo_id)`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -27,6 +27,7 @@ le copie sarebbero diventate due regole. Ritirate nello stesso giro.
 | [`script.trgfn_righe_default_periodicita_da_listino`](/dbzero/script/funzioni/trgfn_righe_default_periodicita_da_listino) | la periodicità proposta a una riga a canone senza indicazione (l'adesione) |
 | [`vendite.fn_contratti_addebiti_maturati`](/dbzero/vendite/manual/fn_contratti_addebiti_maturati) | il ritmo di una quota fissa del listino, riga o kit |
 | [`vendite.fn_documento_righe_preview`](/dbzero/vendite/manual/fn_documento_righe_preview) | la proposta di «Aderisci» sulla riga del listino |
+| [`vendite.fn_prezzo_listino_a_periodicita`](/dbzero/vendite/manual/fn_prezzo_listino_a_periodicita) | il periodo a cui vale il prezzo del listino, da convertire |
 | [`script.fn_check_versione_listino_attivabile`](/dbzero/script/manual/fn_check_versione_listino_attivabile) | il motivo 3: una quota fissa a canone senza periodicità |
 
 ### Regole
