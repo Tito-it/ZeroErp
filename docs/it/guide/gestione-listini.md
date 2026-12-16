@@ -114,7 +114,7 @@ non conta ([vendite.fn_listino_ha_storia](/dbzero/vendite/funzioni/fn_listino_ha
 Una versione è finita dal giorno dopo la sua fine, secondo il giorno dell'azienda, senza aspettare nessun
 processo.
 
-⭐ **Riaprire una versione finita.** Si può solo con l'**ultima** del listino: da «Chiudi» si sposta la fine da
+⭐ **Riaprire una versione finita.** Si può solo con l'**ultima** del listino: con «Prolunga» si sposta la fine da
 oggi in avanti, o la si toglie. La versione torna in vigore, e i suoi prezzi valgono anche per i giorni fra la
 vecchia fine e oggi. Per esempio, una versione finita il 15 dicembre si può prolungare finché nessun'altra versione
 attivata comincia dopo. Una bozza già preparata non conta come successiva, una versione futura sì.
@@ -138,7 +138,8 @@ e lo stato del documento lo cambiano solo operazioni del database.
   [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile)).
   La bozza resta libera di essere incompleta. Le versioni precedenti non ancora finite che si sovrappongono si chiudono il giorno
   prima della decorrenza nuova, nella stessa operazione. Una già finita non si accorcia: se tocca la decorrenza
-  nuova, l'attivazione si ferma (`E_VENDITE_LISTINO_VERSIONE_OVERLAP`). Il dialogo di conferma mostra quali, dallo stesso
+  nuova, l'attivazione si ferma (`E_VENDITE_LISTINO_VERSIONE_OVERLAP`). Una bozza la cui fine è già passata si può attivare, ma nasce finita: il
+  dialogo lo avverte e chiede una conferma in più. Il dialogo mostra anche le versioni che si chiudono, dallo stesso
   lettore ([vendite.fn_versioni_listino_da_chiudere](/dbzero/vendite/funzioni/fn_versioni_listino_da_chiudere)).
 * **La chiusura a scadenza**: su una versione finita un job scrive ancora lo stato CHIUSA
   ([vendite.fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute)).

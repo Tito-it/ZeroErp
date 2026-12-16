@@ -31,6 +31,7 @@ import AppDialog from '../../core/components/AppDialog.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { formatCurrency } from '../../core/utils/format'
 import { displayDate } from '../../core/utils/date'
+import { etichettaStatoVersioneListino } from '../../core/utils/i18nLabel'
 import { getChiusuraArticoloComponente } from '../api/catalogo'
 
 const props = defineProps({
@@ -50,7 +51,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['conferma', 'cancel'])
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const { execute, loading: caricamento } = useApiHandler()
 
 const dati = ref(null)
@@ -77,7 +78,7 @@ function descrizione(r) {
   return t('catalogo.chiusura_prezzi.riga', {
     listino: r.listino_codice,
     versione: r.codice_versione,
-    stato: r.stato_versione,
+    stato: etichettaStatoVersioneListino(t, te, r.stato_visibile),
     dal: displayDate(r.valido_dal),
     al: r.valido_al ? displayDate(r.valido_al) : t('catalogo.chiusura_prezzi.senza_fine'),
     prezzo: formatCurrency(r.prezzo),

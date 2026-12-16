@@ -143,7 +143,7 @@ _VERSIONE_CLONA_REQUEST = inline_serializer(
 _VERSIONE_CHIUSURA_REQUEST = inline_serializer(
     name="VenditeListinoVersioneChiusuraRequest",
     fields={
-        # Obbligatorio anche quando e' null: null toglie la chiusura.
+        # Obbligatorio anche quando e' null: null toglie la fine.
         "valido_al": serializers.DateField(required=True, allow_null=True),
     },
 )
@@ -420,8 +420,8 @@ class ApiListinoVersioneStato(DomainAPIView):
 class ApiListinoVersioneChiusura(DomainAPIView):
     area_funzionale = "vendite"
     model_permission = ("vendite", "listino")
-    # Nessun `post_passaggio`: «Chiudi» non e' un passaggio di stato (la
-    # versione resta ATTIVA, CHIUSA la scrive il job). Il permesso e' quello
+    # Nessun `post_passaggio`: «Chiudi» non e' un passaggio di stato (che
+    # la versione sia finita lo dicono le sue date). Il permesso e' quello
     # d'area, come per il PATCH che sostituisce.
     # ⚠️ `post_accesso = "change"` lo rende vero per costruzione: senza, la
     #    POST chiederebbe `add` (METHOD_REQUIRES), e «Chiudi» modifica una
@@ -437,8 +437,9 @@ class ApiListinoVersioneChiusura(DomainAPIView):
             )
         },
     )
-    # Scopo: «Chiudi» / «Rimuovi chiusura» della versione ATTIVA dal verbo del
-    #        DB: fissa la fine della validita', o la toglie con `valido_al` null.
+    # Scopo: «Chiudi», «Prolunga» e «Togli la fine» di una versione attivata dal
+    #        verbo del DB: fissa la fine della validita', o la toglie con
+    #        `valido_al` null.
     def post(self, request: Request, listino_id: int, ver_id: int) -> JsonResponse:
         return handle_post_json(
             request,
@@ -695,6 +696,7 @@ class ApiListinoVersioneBundleDetail(DomainAPIView):
                 fields={
                     "disattivati": serializers.IntegerField(),
                     "inseriti": serializers.IntegerField(),
+                    "skipped_no_overlap": serializers.IntegerField(),
                 },
             )},
         )},
@@ -755,6 +757,7 @@ class ApiListinoVersioneBundleDetail(DomainAPIView):
                 fields={
                     "disattivati": serializers.IntegerField(),
                     "inseriti": serializers.IntegerField(),
+                    "skipped_no_overlap": serializers.IntegerField(),
                 },
             )},
         )},

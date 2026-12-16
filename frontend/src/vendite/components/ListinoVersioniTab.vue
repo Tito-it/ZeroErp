@@ -35,9 +35,12 @@ import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { MANAGE_ICONS } from '../../core/constants'
 import { passaggioPermesso } from '../../core/utils/azioniPermesse'
 import { displayDate } from '../../core/utils/date'
+import { etichettaStatoVersioneListino } from '../../core/utils/i18nLabel'
 import { statoVersioneListinoSeverity } from '../../core/utils/severity'
 import { deleteVersione } from '../api/listini'
-import { AZIONE_RIGA_VERSIONE_LISTINO, PASSAGGI_VERSIONE_LISTINO } from '../constants'
+import {
+  AZIONE_RIGA_VERSIONE_LISTINO, PASSAGGI_VERSIONE_LISTINO, STATO_VISIBILE_VERSIONE_LISTINO,
+} from '../constants'
 import { useListinoVersioniStore } from '../stores/listinoVersioni'
 import AttivaVersioneDialog from './AttivaVersioneDialog.vue'
 import ChiudiVersioneDialog from './ChiudiVersioneDialog.vue'
@@ -52,7 +55,7 @@ const props = defineProps({
 // vista rinfresca la lista listini (conteggio versioni, badge delle scadenze).
 const emit = defineEmits(['open-righe', 'open-nuova-versione', 'open-clona-versione', 'cambiate'])
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const store = useListinoVersioniStore()
 const { execute } = useApiHandler()
 const { confirmDelete } = useConfirmAction()
@@ -90,7 +93,7 @@ const eliminazione = useAzioneRiga(AZIONE_RIGA_VERSIONE_LISTINO.ELIMINA)
 const chiusura = useAzioneRiga(AZIONE_RIGA_VERSIONE_LISTINO.CHIUDI)
 
 // Dialog conferma attivazione (D3, preview auto-close col dry_run) e
-// programma chiusura (PATCH valido_al su ATTIVA). Dichiarati prima delle
+// fine della validità («Chiudi», «Prolunga»). Dichiarati prima delle
 // funzioni che li usano (TDZ).
 const attivaDialogVisible = ref(false)
 const chiusuraDialogVisible = ref(false)
@@ -125,9 +128,10 @@ function onEliminaVersione(ver) {
   })
 }
 
-// Scopo: azioni di riga della versione, secondo lo stato del DATABASE (giro
-//        12, FE-L2): fra la fine e il passaggio del job una versione è ATTIVA
-//        con la chiusura programmata, e si mostra così.
+// Scopo: azioni di riga della versione. ⭐ «Chiudi» e «Prolunga» sono lo stesso
+//        verbo (la fine della validità): su una versione finita cambia il nome,
+//        perché la si riapre (D-2 di brief-db-listino-versione-chiusa-dalle-
+//        date). Se ha una successiva la voce è spenta col motivo del DB.
 function azioniVersione(ver) {
   return [
     {
@@ -142,7 +146,9 @@ function azioniVersione(ver) {
     },
     {
       key: 'chiudi',
-      label: t('vendite.listini.chiudi'),
+      label: ver.stato_visibile === STATO_VISIBILE_VERSIONE_LISTINO.FINITA
+        ? t('vendite.listini.prolunga')
+        : t('vendite.listini.chiudi'),
       icon: MANAGE_ICONS.CLOSE,
       severity: 'warn',
       visible: !isReadonly.value,
@@ -204,9 +210,10 @@ defineExpose({ reload: reloadAll })
       <InputText v-model="searchText" class="app-filter-w-lg" :placeholder="t('common.search')" />
     </template>
     <template #cell-stato="{ data: ver }">
-      <Tag :value="ver.stato" :severity="statoVersioneListinoSeverity(ver.stato)" />
-      <!-- La chiusura programmata la dice il backend (ATTIVA con la fine
-           scritta): il job la chiude quando la fine passa. -->
+      <Tag :value="etichettaStatoVersioneListino(t, te, ver.stato_visibile)"
+        :severity="statoVersioneListinoSeverity(ver.stato_visibile)" />
+      <!-- La chiusura programmata la dice il backend: attivata, non ancora
+           finita e con la fine scritta. -->
       <i v-if="ver.chiusura_programmata" :class="MANAGE_ICONS.CLOSE" class="ml-05 app-text-muted"
         v-tooltip.top="t('vendite.listini.chiusura_programmata_al', { data: displayDate(ver.valido_al) })" />
     </template>

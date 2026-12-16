@@ -1,9 +1,12 @@
 <script setup>
-// Scopo: Dialog per chiudere una versione ATTIVA impostando valido_al
-//        (oggi = chiusura immediata, data futura = chiusura programmata).
-//        Il cambio di stato a CHIUSA e' sincronizzato dal DB (trigger/job)
-//        quando valido_al scende sotto la data corrente. Mostra warning
-//        sulle conseguenze della chiusura.
+// Scopo: Dialog della fine della validita' di una versione attivata
+//        (`valido_al`: oggi, una data futura, o nessuna). Mostra che cosa
+//        succede ai prezzi dopo quella data.
+//        ⭐ Su una versione FINITA e' «Prolunga» (D-2 di brief-db-listino-
+//        versione-chiusa-dalle-date): la si riapre, con una fine nuova o
+//        senza. Nessuna data proposta, perche' fino a quando lo decide
+//        l'operatore, e un avviso: la versione e' un periodo solo, quindi i
+//        suoi prezzi tornano in uso anche per i giorni rimasti scoperti.
 // Note: ⭐ Il verbo «Chiudi» del DB (`fn_programma_chiusura_versione_listino`,
 //        brief-modello-documento-vendita §16.16, FE-C1): la fine nel passato la
 //        rifiuta il DB sul campo `valido_al`. ⛔ Ritirato il `:min-date` del
@@ -21,6 +24,7 @@ import FormFooter from '../../core/components/FormFooter.vue'
 import Message from 'primevue/message'
 import { useFotografiaDialog } from '../../core/composables/useFotografiaDialog'
 import { DATE_FORMAT } from '../../core/constants'
+import { STATO_VISIBILE_VERSIONE_LISTINO } from '../constants'
 
 const { t } = useI18n()
 const { execute, loading, campiErrati } = useApiHandler()
@@ -36,6 +40,8 @@ const dataChiusura = ref(null)
 
 const haGiaChiusura = computed(() => props.versione?.valido_al != null)
 
+const finita = computed(() => props.versione?.stato_visibile === STATO_VISIBILE_VERSIONE_LISTINO.FINITA)
+
 const dataDopoLabel = computed(() => {
   if (!dataChiusura.value) return '?'
   const d = giornoDi(dataChiusura.value)
@@ -44,8 +50,8 @@ const dataDopoLabel = computed(() => {
   return displayDate(d)
 })
 
-// Defaults BE (Fase 2.B5c): default_valido_al risolto dal service
-// (existing valido_al se programmata, altrimenti oggi+lead_gg). Single
+// Defaults BE (Fase 2.B5c): default_valido_al risolto dal service (la fine
+// programmata, altrimenti oggi+lead_gg; null su una versione finita). Single
 // source of truth: niente piu' lettura parameter cablata nel componente.
 async function loadDefaults() {
   if (!props.listinoId || !props.versione?.id) return
@@ -54,15 +60,13 @@ async function loadDefaults() {
     { silent: true },
   )
   if (res === null) {
-    // Fallback resiliente: se il BE fallisce, la fine attuale se non e' gia'
-    // passata (come il service dei defaults: il verbo la rifiuterebbe),
-    // altrimenti oggi.
-    const attuale = parseIsoDate(props.versione?.valido_al)
-    const oggi = oggiAziendale()
-    dataChiusura.value = attuale && attuale >= oggi ? attuale : oggi
+    // Fallback resiliente: se il BE fallisce, la stessa regola del service.
+    dataChiusura.value = finita.value
+      ? null
+      : parseIsoDate(props.versione?.valido_al) ?? oggiAziendale()
     return
   }
-  dataChiusura.value = parseIsoDate(res.default_valido_al) ?? oggiAziendale()
+  dataChiusura.value = parseIsoDate(res.default_valido_al)
 }
 
 watch(() => props.visible, async (v) => {
@@ -76,13 +80,15 @@ function onHide() {
 }
 
 async function conferma() {
-  if (loading.value) return
-  const valido_al = dataChiusura.value ? toDateString(dataChiusura.value) : null
+  // Senza data il pulsante e' spento: togliere la fine e' il suo pulsante, mai
+  // una conferma col campo vuoto.
+  if (loading.value || !dataChiusura.value) return
+  const data = displayDate(dataChiusura.value)
   const res = await execute(
-    () => programmaChiusuraVersione(props.listinoId, props.versione.id, valido_al),
-    { successMessage: valido_al
-        ? t('vendite.listini.chiudi_versione_successo', { data: displayDate(dataChiusura.value) })
-        : t('vendite.listini.chiudi_versione_rimossa')
+    () => programmaChiusuraVersione(props.listinoId, props.versione.id, toDateString(dataChiusura.value)),
+    { successMessage: finita.value
+        ? t('vendite.listini.prolunga_versione_successo', { data })
+        : t('vendite.listini.chiudi_versione_successo', { data })
     }
   )
   // Memoria feedback_drawer_result_check: useApiHandler.execute ritorna
@@ -114,7 +120,11 @@ const fotografia = useFotografiaDialog(() => ({ dataChiusura: dataChiusura.value
     :visible="visible"
     :conferma-uscita="fotografia.chiudiConConferma"
     @update:visible="onHide"
-    :header="t('vendite.listini.chiudi_versione_titolo')" width="sm">
+    :header="finita ? t('vendite.listini.prolunga_versione_titolo') : t('vendite.listini.chiudi_versione_titolo')" width="sm">
+
+    <Message v-if="finita" severity="warn" :closable="false">
+      {{ t('vendite.listini.prolunga_versione_warning', { data: displayDate(versione?.valido_al) }) }}
+    </Message>
 
     <Message v-if="dataChiusura" severity="warn" :closable="false">
       {{ t('vendite.listini.chiudi_versione_warning', { data_dopo: dataDopoLabel }) }}
@@ -122,26 +132,27 @@ const fotografia = useFotografiaDialog(() => ({ dataChiusura: dataChiusura.value
 
     <div class="form-grid">
       <div class="form-field">
-        <label>{{ t('vendite.listini.chiudi_versione_data') }}</label>
+        <label>{{ finita ? t('vendite.listini.field_valido_al') : t('vendite.listini.chiudi_versione_data') }}</label>
         <DatePicker v-model="dataChiusura" :date-format="DATE_FORMAT"
           show-icon show-button-bar
           :invalid="campiErrati.includes('valido_al')" />
       </div>
     </div>
 
-    <!-- Footer custom: oltre ad Annulla/Conferma standard c'e' il bottone
-         distruttivo "Rimuovi chiusura" (terzo pulsante extra-pattern). -->
+    <!-- Footer custom: oltre ad Annulla/Conferma standard c'e' il bottone che
+         toglie la fine (terzo pulsante extra-pattern). Su una versione finita
+         la riapre senza scadenza, e non e' un'azione distruttiva. -->
     <template #footer="{ chiudi }">
       <Button
         v-if="haGiaChiusura"
-        :label="t('common.delete')"
+        :label="finita ? t('vendite.listini.prolunga_versione_senza_fine') : t('vendite.listini.chiudi_versione_togli_fine')"
         text
-        severity="danger"
+        :severity="finita ? 'warn' : 'danger'"
         :loading="loading"
         @click="rimuoviChiusura"
       />
       <FormFooter
-        :save-label="t('vendite.listini.chiudi_versione_conferma')"
+        :save-label="finita ? t('vendite.listini.prolunga') : t('vendite.listini.chiudi_versione_conferma')"
         save-severity="warn"
         :loading="loading"
         :disabled="!dataChiusura"

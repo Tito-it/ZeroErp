@@ -29,13 +29,6 @@ from apps.core.db.sql_write_helpers import execute_dynamic_insert, sql_set_claus
 
 logger = logging.getLogger(__name__)
 
-# Sentinel SQL per il bound "open-ended" sui daterange. Allineato alla canonical
-# form usata dalle STORED column `validita` su `listini_versioni` e
-# `listini_righe_componenti` (`daterange(coalesce(d,'-infinity'),
-# coalesce(a,'infinity'), '[]')`). Se la convenzione DB evolvera' (es. switch a
-# `9999-12-31`), aggiornare qui — punto unico di drift.
-_SQL_DATE_INFINITY = "'infinity'::date"
-
 # La testata della versione di listino nella mappa del modello del documento
 # (`script.fn_doc_stato_modello`, giro 12 di brief-modello-documento-vendita
 # §16): la leggono la catena dei permessi (`PassaggioDocumento`) e la
@@ -49,6 +42,11 @@ TESTATA_LISTINI_VERSIONI = "vendite.listini_versioni"
 # ⛔ Ritirata il 2026-10-31 `STATO_VERSIONE_BOZZA`: la usava solo la query
 #    delle scadenze, passata al DB (`_FN_SCADENZA`).
 STATO_VERSIONE_ATTIVA = "ATTIVA"
+
+# Lo stato VISIBILE di una versione finita (`codice` di
+# `vendite.fn_listino_versione_stato_visibile`): l'unico dei quattro che il
+# backend nomina, per non proporre una data a chi riapre una versione finita.
+STATO_VISIBILE_VERSIONE_FINITA = "FINITA"
 
 # Le colonne della versione, una volta sola per lista e dettaglio.
 # ⭐ Lo stato e' il CODICE del vocabolario (dal 2026-10-28 la colonna e'
@@ -79,11 +77,16 @@ STATO_VERSIONE_ATTIVA = "ATTIVA"
 #    (giro 6f-ter, §6.28): la stessa check per la variazione percentuale
 #    (`VARIA_PREZZI_LISTINO`), i prezzi dei componenti del kit
 #    (`PREZZI_BUNDLE_LISTINO`) e la sua periodicita' (`PERIODICITA_KIT_LISTINO`).
-#    Fuori dalla bozza VERSIONE_NON_IN_BOZZA, CHIUSA VERSIONE_CHIUSA.
-# ⭐ `chiusura_programmata`: la versione e' ATTIVA con la fine scritta, quindi
-#    il job la chiude quando la fine passa (L-2). Fra la fine e il passaggio del
-#    job la versione e' ATTIVA con `valido_al` passato: la lista la mostra cosi',
-#    e non piu' come CHIUSA dedotta dalla data nel frontend.
+#    Attivata VERSIONE_NON_IN_BOZZA, finita VERSIONE_CHIUSA.
+# ⭐ `stato_visibile` / `stato_visibile_ordine`: lo stato come lo vede
+#    l'operatore (IN_BOZZA, FUTURA, IN_VIGORE, FINITA), calcolato dal DB dalle
+#    date in una sede sola (`vendite.fn_listino_versione_stato_visibile`, D-4 di
+#    brief-db-listino-versione-chiusa-dalle-date). `stato` resta il codice del
+#    documento: lo legge chi chiede il passaggio, non chi mostra la versione.
+# ⭐ `chiusura_programmata`: la versione e' attivata, non e' finita e ha la fine
+#    scritta. Finita non e' piu' «programmata»: lo dice `stato_visibile`.
+#    ⚠️ «Attivata» si scrive `NOT iniziale`, mai col codice: una versione finita
+#    lo e' per le date, qualunque codice porti.
 _SELECT_VERSIONE = f"""
     SELECT
         v.id,
@@ -92,6 +95,8 @@ _SELECT_VERSIONE = f"""
         v.valido_dal,
         v.valido_al,
         s.codice_interno AS stato,
+        sv.codice AS stato_visibile,
+        sv.ordine AS stato_visibile_ordine,
         v.meta,
         v.attivo,
         v.data_insert,
@@ -127,12 +132,14 @@ _SELECT_VERSIONE = f"""
         az.prezzi_bundle_blocco_reason_key,
         az.periodicita_kit_blocco_reason,
         az.periodicita_kit_blocco_reason_key,
-        (s.codice_interno = '{STATO_VERSIONE_ATTIVA}' AND v.valido_al IS NOT NULL)
-            AS chiusura_programmata
+        (NOT s.iniziale AND v.valido_al IS NOT NULL
+            AND NOT script.fn_validita_finita(v.valido_al)) AS chiusura_programmata
       FROM vendite.listini_versioni v
       JOIN config.stati_doc_listino_versioni s ON s.id = v.stato_doc_listino_versione_id
+     CROSS JOIN LATERAL vendite.fn_listino_versione_stato_visibile(
+                    v.stato_doc_listino_versione_id, v.valido_dal, v.valido_al) sv
       LEFT JOIN vendite.vw_listini_versioni_azioni az ON az.versione_id = v.id
-"""  # noqa: S608 — costanti di modulo TESTATA_LISTINI_VERSIONI e STATO_VERSIONE_ATTIVA
+"""  # noqa: S608 — costante di modulo TESTATA_LISTINI_VERSIONI
 
 
 # `attivo` e' NUCLEO: lo stato ordina sempre. Aggiunta in anticipo sul seed
@@ -174,7 +181,11 @@ VERSIONI_ORDER_COLUMNS: dict[str, str] = {
     # (`ui.lista_colonna.vuoto_ordinato_come_massimo`), non questa whitelist.
     "valido_al": "x.valido_al",
     "righe_count": "x.righe_count",
-    "stato": "x.stato",
+    # La cella mostra lo stato visibile, quindi si ordina per il suo ordine
+    # (in bozza, futura, in vigore, finita). `stato` e' il `campo_sorgente` di
+    # oggi a catalogo; `stato_visibile` quello che prende nel giro 1b.
+    "stato": "x.stato_visibile_ordine",
+    "stato_visibile": "x.stato_visibile_ordine",
     # NULL = non in scadenza: come `valido_al`, lo dichiara il catalogo.
     "giorni_alla_scadenza": "sc.giorni_rimanenti",
 }
@@ -395,7 +406,7 @@ class ListiniRepository:
                           FROM vendite.listini_versioni v
                          WHERE v.listino_id = l.id
                     ) AS versioni_count,
-                    -- ⭐ Un listino con storia (una versione ATTIVA o CHIUSA)
+                    -- ⭐ Un listino con storia (una versione attivata)
                     --    non si spegne col flag: si spegne con la fine validita'
                     --    della versione (decisione di Tid, 2026-10-21; il DB
                     --    rifiuta con E_LISTINO_CON_STORIA_NON_SPEGNIBILE). La
@@ -621,12 +632,15 @@ class ListiniRepository:
             assert result is not None
             return result
 
-    # Scopo: Fissa (o toglie, `valido_al` None) la fine di una versione ATTIVA
+    # Scopo: Fissa (o toglie, `valido_al` None) la fine di una versione attivata
     #        dal verbo «Chiudi» `vendite.fn_programma_chiusura_versione_listino`
     #        (§16.14, C-2 = a): perimetro, il primo motivo di
-    #        `script.fn_check_versione_listino_chiudibile` (non attiva, fine nel
-    #        passato) sul campo `valido_al`, poi la fine con la porta aperta. Lo
-    #        stato non cambia: CHIUSA la scrive il job a scadenza.
+    #        `script.fn_check_versione_listino_chiudibile` (in bozza, finita con
+    #        una successiva, fine nel passato) sul campo `valido_al`, poi la fine
+    #        con la porta aperta. Lo stato non cambia: finita la dicono le date.
+    #        ⭐ Sull'ultima versione finita e' il «Prolunga» (D-2 di
+    #        brief-db-listino-versione-chiusa-dalle-date): una riga che oggi non
+    #        potrebbe starci la ferma, E_LISTINO_VERSIONE_RIAPERTURA_RIGA_NON_AMMESSA.
     #        ⛔ Il PATCH generico della fine di una ATTIVA lo rifiuta il DB
     #        (C-4 = a, E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO).
     # Ritorna: {versione_id, valido_al_prima, valido_al_dopo}.
@@ -682,15 +696,38 @@ class ListiniRepository:
     #        ⚠️ Fino al 2026-10-28 l'anteprima leggeva il solo lettore: proponeva
     #        nel dialogo la chiusura delle precedenti per una versione che il
     #        verbo avrebbe poi rifiutato.
-    # Ritorna: le righe di `versioni_da_chiudere`.
-    def anteprima_attivazione(self, versione_id: int) -> list[dict[str, Any]]:
+    #        ⭐ `stato_visibile`: lo stato con cui la versione resterebbe,
+    #        letto DOPO il verbo e prima dell'annullamento. FINITA = la bozza ha
+    #        gia' la fine nel passato, e il dialogo chiede una conferma in piu'
+    #        (D-6 di brief-db-listino-versione-chiusa-dalle-date). La regola
+    #        resta del DB: qui non si confrontano date.
+    # Ritorna: {da_chiudere: le righe di `versioni_da_chiudere`, stato_visibile}.
+    def anteprima_attivazione(self, versione_id: int) -> dict[str, Any]:
         with transaction.atomic():
             da_chiudere = self.versioni_da_chiudere(versione_id)
             self.attiva_versione(versione_id)
+            stato_visibile = self._stato_visibile(versione_id)
             # ⚠️ Ultima istruzione del blocco: dentro un atomic marcato per il
             #    rollback Django vieta altre query.
             transaction.set_rollback(True)
-        return da_chiudere
+        return {"da_chiudere": da_chiudere, "stato_visibile": stato_visibile}
+
+    # Scopo: Il codice dello stato visibile di una versione, dalla sede del DB.
+    def _stato_visibile(self, versione_id: int) -> str:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT sv.codice
+                  FROM vendite.listini_versioni v
+                 CROSS JOIN LATERAL vendite.fn_listino_versione_stato_visibile(
+                                v.stato_doc_listino_versione_id, v.valido_dal, v.valido_al) sv
+                 WHERE v.id = %s
+                """,
+                [versione_id],
+            )
+            row = cursor.fetchone()
+        assert row is not None  # il verbo ha appena attivato questa versione
+        return str(row[0])
 
     # Scopo: Restituisce le righe della versione listino con display fields
     #        articolo/UoM, paginazione server-side e search sull'articolo.
@@ -1153,8 +1190,8 @@ class ListiniRepository:
     #    (`fn_distinta_alla_data(padre, oggi)`). Una versione non e' un giorno:
     #    nel suo periodo un legame si puo' chiudere e il suo successore
     #    cominciare (distinta-dei-kit §4.1), e la versione ha un prezzo per
-    #    ciascuno (`upsert_bundle_componenti` interseca ogni legame col
-    #    periodo della versione). Con la distinta di oggi una bozza futura
+    #    ciascuno (`upsert_bundle_componenti` ne scrive uno per ogni legame che
+    #    tocca il periodo della versione). Con la distinta di oggi una bozza futura
     #    non mostrava i legami che cominciano dopo oggi, una versione chiusa
     #    perdeva quelli finiti, e il salvataggio — tabula rasa sul padre —
     #    disattivava in silenzio i prezzi dei legami che il dialog non aveva.
@@ -1172,8 +1209,8 @@ class ListiniRepository:
     # ⭐ La chiave di una riga e' il LEGAME (`articolo_componente_id`), non il
     #    componente: lo stesso articolo puo' tornare con due legami successivi,
     #    e i due periodi (`legame_valido_dal`/`_al`) vanno a video.
-    # ⚠️ Un legame ha UN prezzo per versione: la scrittura ne inserisce uno
-    #    (intersezione dei due periodi). Il LATERAL prende il piu' recente se
+    # ⚠️ Un legame ha UN prezzo per versione: la scrittura ne inserisce uno,
+    #    col periodo del legame. Il LATERAL prende il piu' recente se
     #    ce ne fossero piu' d'uno attivi, che l'EXCLUDE ammette solo su
     #    periodi disgiunti.
     def list_bundle_preview(
@@ -1251,7 +1288,6 @@ class ListiniRepository:
     #   - `articolo_figlio_id`     (UUID, denorm)
     #   - `prezzo`                 (Decimal)
     #   - `iva_id`                 (int, default = IVA del figlio dal catalogo)
-    # `validita`: tuple (date_dal, date_al) o (date_dal, None) per `infinity`
     # Le righe con `prezzo IS NULL` sono ignorate (= "non gestito a bundle").
     def upsert_bundle_componenti(
         self,
@@ -1259,21 +1295,16 @@ class ListiniRepository:
         versione_id: int,
         articolo_padre_id: str,
         rows: list[dict[str, Any]],
-        valido_dal: date,
-        valido_al: date | None = None,
     ) -> dict[str, int]:
-        # Validita' della riga listino_righe_componenti = intersezione fra
-        # la validita' della versione listino e la validita' della riga BoM
-        # `catalogo.articoli_componenti` referenziata da articolo_componente_id.
-        # Calcolata su `valido_dal`/`valido_al`: la colonna `validita` daterange
-        # e' STORED generated (PG 18, migration 20260514-04). La temporal FK
-        # `fk_listrighe_comp_articoli_comp_temporal` (migration 20260514-12)
-        # garantisce il contenimento riga listino ⊆ BoM al posto del guard
-        # trigger rimosso con migration 20260514-13.
+        # ⭐ Il periodo della riga e' quello del LEGAME, copiato com'e' (D-8 di
+        # brief-db-listino-versione-chiusa-dalle-date, §11.2 e §13.5): in quali
+        # giorni il prezzo vale lo dicono insieme la versione, che lo contiene,
+        # e il legame. La temporal FK `fk_listrighe_comp_articoli_comp_temporal`
+        # tiene la riga dentro il legame.
+        # ⛔ Fino al 2026-12-16 era l'intersezione col periodo della versione:
+        # una copia della sua fine, che restava indietro quando la versione si
+        # prolungava — nella parte nuova i componenti non avevano prezzo.
         #
-        # Esempio: versione listino valida `[2026-04-07, infinity]`, BoM del
-        # componente valida `[2026-05-13, infinity]` → riga bundle salvata
-        # con valido_dal = `2026-05-13`, valido_al = NULL (la BoM e' il limite).
         # Igiene analisi-fix-transazioni: `transaction.atomic()` ESPLICITO qui —
         # prima il commento dichiarava "in una transazione atomica" ma il metodo
         # (soft-delete + N insert su due statement) NON ne apriva alcuna, era
@@ -1294,35 +1325,16 @@ class ListiniRepository:
             n_disattivati = cursor.rowcount
 
             # INSERT nuove righe attive (skip prezzo NULL).
-            # Intersezione valido_dal/valido_al con la BoM via CTE:
-            #  - valido_dal = GREATEST(ac.valido_dal, requested)
-            #  - valido_al  = LEAST(ac.valido_al, requested)
-            # `GREATEST`/`LEAST` sono NULL-safe in PG (ignorano i NULL),
-            # quindi NULL su uno dei due lati propaga correttamente la
-            # semantica "open-ended" (post-fix DB 2026-05-15 il trigger
-            # `trgfn_listini_righe_comp_guard_coerenza_bom` coalesce
-            # simmetricamente vs STORED su listini_versioni.validita).
-            # Guard intersezione vuota: il WHERE finale skippa l'INSERT se
-            # `v_dal > v_al` (es. versione [2026-04, 2026-04] vs BoM [2026-05,..]).
-            # Senza lo skip la riga arriverebbe al guard comune delle date
-            # (`script.trgfn_guard_date_validita`, dal 2026-09-23) con
-            # `E_DATA_AL_MINORE_DAL`, e l'intera propagazione fallirebbe per
-            # una sola riga fuori periodo. rowcount=0 → log warning + conteggio skippati.
+            # ⭐ Un legame che non tocca il periodo della versione si salta: il
+            # suo prezzo non varrebbe in nessun giorno. E' lo stesso confronto
+            # con cui `list_bundle_preview` sceglie i legami da mostrare.
             n_inseriti = 0
             n_skipped_no_overlap = 0
             for r in rows:
                 if r.get("prezzo") is None:
                     continue
                 cursor.execute(
-                    f"""
-                    WITH bom AS (
-                        SELECT
-                            ac.id AS componente_id,
-                            ac.valido_dal AS bom_valido_dal,
-                            ac.valido_al AS bom_valido_al
-                          FROM catalogo.articoli_componenti ac
-                         WHERE ac.id = %s::uuid
-                    )
+                    """
                     INSERT INTO vendite.listini_righe_componenti (
                         listino_versione_id,
                         articolo_componente_id,
@@ -1334,34 +1346,19 @@ class ListiniRepository:
                         valido_al,
                         attivo
                     )
-                    SELECT
-                        %s,
-                        bom.componente_id,
-                        %s,
-                        %s,
-                        %s,
-                        %s,
-                        GREATEST(bom.bom_valido_dal, %s::date) AS v_dal,
-                        LEAST(bom.bom_valido_al, %s::date) AS v_al,
-                        TRUE
-                      FROM bom
-                     WHERE GREATEST(bom.bom_valido_dal, %s::date) <=
-                           LEAST(
-                               COALESCE(bom.bom_valido_al, {_SQL_DATE_INFINITY}),
-                               COALESCE(%s::date, {_SQL_DATE_INFINITY})
-                           )
-                    """,  # noqa: S608 — costante di modulo _SQL_DATE_INFINITY, valori come parametri
+                    SELECT v.id, ac.id, %s, %s, %s, %s, ac.valido_dal, ac.valido_al, TRUE
+                      FROM catalogo.articoli_componenti ac
+                      JOIN vendite.listini_versioni v ON ac.validita && v.validita
+                     WHERE ac.id = %s::uuid
+                       AND v.id = %s
+                    """,
                     [
-                        r["articolo_componente_id"],
-                        versione_id,
                         str(articolo_padre_id),
                         r["articolo_figlio_id"],
                         r["prezzo"],
                         r.get("iva_id"),
-                        valido_dal,
-                        valido_al,
-                        valido_dal,
-                        valido_al,
+                        r["articolo_componente_id"],
+                        versione_id,
                     ],
                 )
                 if cursor.rowcount == 0:
@@ -1369,10 +1366,8 @@ class ListiniRepository:
                     logger.warning(
                         "listini_righe_componenti.upsert_bundle.skip_no_overlap "
                         "versione_id=%s articolo_padre_id=%s articolo_componente_id=%s "
-                        "valido_dal=%s valido_al=%s — intersezione vuota fra "
-                        "validita' versione e BoM, riga ignorata.",
+                        "— il legame non tocca il periodo della versione, riga ignorata.",
                         versione_id, articolo_padre_id, r["articolo_componente_id"],
-                        valido_dal, valido_al,
                     )
                 else:
                     n_inseriti += cursor.rowcount

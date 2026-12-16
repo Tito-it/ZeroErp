@@ -2145,7 +2145,7 @@ Prop e casi speciali:
   contratto, rifiuto offerta.
 * **Footer custom** (terzo bottone, wizard): slot `#footer` per sovrascrivere il
   footer mantenendo il chrome `AppDialog`. Es. `ChiudiVersioneDialog` (bottone
-  "Rimuovi chiusura" + Annulla/Conferma), `ApplicaVariazioneDialog` (wizard
+  "Togli la fine" + Annulla/Conferma), `ApplicaVariazioneDialog` (wizard
   multi-step: i bottoni dello step nello slot), `EmittenteAttivoDialog` (tre
   bottoni: riprova / rimanda / conferma).
 * **Solo Chiudi**: `close-only` (dialog informativo/viewer con un solo pulsante:
@@ -2740,7 +2740,7 @@ drawer (con due classi scoped), un Tag «Predefinito», un Tag «Sì» e un Badg
 ## Transizione a stato terminale con data (CESSATO / CHIUSO / TERMINATO)
 
 > **Regola standard**: per le entità il cui workflow include uno **stato terminale**
-> (es. contratto `CESSATO`, listino-versione `CHIUSA`, soggetto `ESTINTO`)
+> (es. contratto `CESSATO`, soggetto `ESTINTO`)
 > accompagnato da una **data finale** (`valido_al`, `data_chiusura`, `data_cessazione`),
 > la chiusura **non si fa modificando la data nel form**: si fa con un pulsante
 > dedicato che apre un dialog di conferma con DatePicker (default oggi).
@@ -2900,18 +2900,20 @@ def cambia_stato(
 
 ### Pattern DB — guard transizione + job notturno
 
-Lato DB serve **defense-in-depth** per chiudere il cerchio (analogo a listini-versioni):
+Lato DB serve **defense-in-depth** per chiudere il cerchio:
 
-1. **Trigger guard** BEFORE UPDATE OF `stato_doc_xxx_id`: ammette transizione a stato terminale (CESSATO/CHIUSA) **solo se** `valido_al IS NOT NULL AND valido_al < CURRENT_DATE`. Nome: `trgfn_<tabella>_a10_guard_transizione_stato`.
-2. **Job pgAgent notturno**: UPDATE → CESSATO/CHIUSA quando `valido_al < CURRENT_DATE`. L'UPDATE passa il guard per costruzione. Funzione incapsulante: `<schema>.fn_<tabella>_close_scadute()`.
-3. Brief al team DB (vedere [brief-db-contratti-cessazione-data-driven.md](../work-done/2026/brief-db-contratti-cessazione-data-driven.md); il gemello `brief-db-listini-stato-chiusa-sync.md` non è più nel repo).
+1. **Trigger guard** BEFORE UPDATE OF `stato_doc_xxx_id`: ammette transizione a stato terminale (CESSATO) **solo se** `valido_al IS NOT NULL AND valido_al < CURRENT_DATE`. Nome: `trgfn_<tabella>_a10_guard_transizione_stato`.
+2. **Job pgAgent notturno**: UPDATE → CESSATO quando `valido_al < CURRENT_DATE`. L'UPDATE passa il guard per costruzione. Funzione incapsulante: `<schema>.fn_<tabella>_close_scadute()`.
+3. Brief al team DB (vedere [brief-db-contratti-cessazione-data-driven.md](../work-done/2026/brief-db-contratti-cessazione-data-driven.md)).
 
 ### Esempi nel codice
 
 | Dominio           | Stato terminale              | File FE                                          |
 | ----------------- | ---------------------------- | ------------------------------------------------ |
 | Contratti vendite | CESSATO                      | `vendite/components/ContrattoDrawer.vue`         |
-| Listini-versioni  | CHIUSA (sync da `valido_al`) | `vendite/components/ChiudiVersioneDialog.vue`    |
+
+⛔ **La versione di listino non segue questo pattern** (dal 2026-12-16): non ha uno stato terminale. Che sia
+finita lo dicono le sue date, e lo stato da mostrare arriva dal backend già calcolato (`stato_visibile`).
 
 ### Anti-pattern da evitare
 

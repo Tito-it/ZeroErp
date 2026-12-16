@@ -2,12 +2,15 @@
 
 ## Scopo
 
-Wrapper Python su due funzioni DB del pricing v5:
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
-* `vendite.fn_resolve_prezzo_listino_v2` — resolver 3 stadi (promo → contratto
-  → matrice categoria)
-* `vendite.fn_resolve_prezzo_composito` — BoM ibrido A/B1/B2 per articoli
-  compositi
+Wrapper Python sul resolver dei prezzi del DB (3 stadi: promo → contratto →
+matrice categoria), che ha due porte:
+
+* `resolve_prezzo` → `vendite.fn_resolve_prezzo_listino_v2`: un prezzo che non
+  si trova e' un errore
+* `resolve_prezzo_esito` → `vendite.fn_resolve_prezzo_listino_v2_esito`: un
+  prezzo che non si trova torna come `prezzo_finale` nullo con `esito_codice`
 
 Il servizio **non duplica** la logica di pricing (vive nel DB). Fa solo:
 
@@ -32,7 +35,7 @@ dal service. Il service riceve l'id gia' risolto.
 
 ## Input
 
-### `PricingService.resolve_prezzo(...)`
+### `PricingService.resolve_prezzo(...)` e `resolve_prezzo_esito(...)`
 
 | Parametro | Tipo | Obbligatorio | Regola |
 |---|---|---|---|
@@ -43,10 +46,12 @@ dal service. Il service riceve l'id gia' risolto.
 | `utility_id` | int | si | > 0 |
 | `emittente_soggetto_ruolo_id` | int | si | > 0 |
 | `classe_utenza_id` | int \| None | no | > 0 se presente |
+| `articolo_padre_contesto` | UUID \| str \| None | no | il kit di cui l'articolo e' componente: il prezzo e' quello che ha dentro il kit |
+| `listino_versione_id_preferito` | int \| None | no | > 0 se presente. La versione da cui prendere il prezzo, senza cercare il contratto |
+| `contratto_id` | int \| None | no | > 0 se presente (dal 2026-12-16). Il contratto su cui prezzare, anche cessato, invece di quello trovato per cliente e data. Il prezzo del listino esce con la sua variazione globale e la sua periodicita' |
 
-### `PricingService.resolve_prezzo_composito(...)`
-
-Stessi parametri di `resolve_prezzo`, ma `prodotto_id` al posto di `articolo_id`.
+`contratto_id` e `listino_versione_id_preferito` sono **alternativi**: insieme il DB
+li rifiuta (`E_PARAMETRO_INVALIDO`), come un contratto di un altro billing account.
 
 ## Output
 
@@ -88,7 +93,6 @@ Quando la funzione DB solleva un errore applicativo (P0001 via
 
 | MESSAGE (substring) | Codice applicativo preservato |
 |---|---|
-| "Nessun prezzo listino risolto" | `E_PREZZO_LISTINO_NON_TROVATO` |
 | "Nessuna mappa categoria" | `E_CATEGORIA_LISTINO_NON_MAPPATA` |
 | "Riga listino non trovata" | `E_PREZZO_LISTINO_RIGA_NON_TROVATA` |
 | "non negoziato" | `E_ARTICOLO_NON_NEGOZIATO_SU_CONTRATTO_C` |
@@ -106,7 +110,9 @@ Tutti i parametri sono validati prima della chiamata DB:
   stretto (rifiuta bool e stringhe). Usa `PayloadValidator.guard_positive_int`.
 * `data_riferimento`: deve essere `datetime.date`. Le stringhe ISO vanno
   parsate dal chiamante via `parse_iso_date`.
-* `classe_utenza_id`: opzionale; se presente deve essere int > 0.
+* `classe_utenza_id`, `listino_versione_id_preferito`, `contratto_id`: opzionali;
+  se presenti devono essere int > 0.
+* `articolo_padre_contesto`: opzionale; se presente deve essere un UUID.
 
 ### Logging
 
@@ -117,23 +123,9 @@ al livello del trigger che li ha sollevati.
 
 ## Dipendenze DB
 
-* `vendite.fn_resolve_prezzo_listino_v2(uuid, bigint, date, bigint, integer, bigint, integer)`
-* `vendite.fn_resolve_prezzo_composito(uuid, bigint, date, bigint, integer, bigint, integer)`
+* `vendite.fn_resolve_prezzo_listino_v2(uuid, bigint, date, bigint, integer, bigint, integer, uuid, bigint, bigint)`
+* `vendite.fn_resolve_prezzo_listino_v2_esito`, con gli stessi argomenti
 * `script.fn_log_and_raise_error` (helper errori DB)
 * Tabelle consultate dalle funzioni: `vendite.promo_articoli`,
   `vendite.contratti`, `vendite.contratti_righe`, `vendite.listini*`,
   `anagrafiche.categorie_clienti_listini`, `anagrafiche.billing_account`
-
-## Note di migrazione
-
-F2-BE-09 + F2-BE-10 chiusi insieme perche' `resolve_prezzo_composito`
-internamente chiama `resolve_prezzo_listino_v2` per i componenti; testarli
-in isolamento sarebbe fragile.
-
-Cleanup post-F2 (F1-DB-24..28): la vecchia `fn_resolve_prezzo_listino` e
-`listini_associazioni` sono ancora referenziate in
-[listini_repository.py](../../../../backend/apps/vendite/db/listini_repository.py)
-`search_resolve_prezzo`. F2-BE-13 rimuovera' quel path prima che il DB
-faccia `DROP FUNCTION` del wrapper deprecato. Sequenza documentata nel
-[piano v5](/dev/work-done/2026/sviluppo-listini-v5) sezione "Coordinamento
-cleanup".

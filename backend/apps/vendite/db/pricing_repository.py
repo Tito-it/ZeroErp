@@ -105,13 +105,13 @@ def _sql_resolver(funzione: str, *, con_esito: bool) -> str:
     return f"""
                 SELECT{colonne}
                   FROM {funzione}(
-                           %s::uuid, %s, %s, %s, %s, %s, %s, %s::uuid, %s::bigint
+                           %s::uuid, %s, %s, %s, %s, %s, %s, %s::uuid, %s::bigint, %s::bigint
                        ) r{_JOIN_DECORAZIONE}
                 """
 
 
-# Scopo: i nove argomenti posizionali, nell'ordine che la funzione pretende.
-#        Erano scritti due volte: due elenchi di nove elementi in cui invertire
+# Scopo: i dieci argomenti posizionali, nell'ordine che la funzione pretende.
+#        Erano scritti due volte: due elenchi lunghi in cui invertire
 #        due posizioni non da' errore di sintassi, da' un prezzo sbagliato.
 def _argomenti_resolver(
     *,
@@ -124,6 +124,7 @@ def _argomenti_resolver(
     classe_utenza_id: int | None,
     articolo_padre_contesto: UUID | str | None,
     listino_versione_id_preferito: int | None,
+    contratto_id: int | None,
 ) -> list[Any]:
     return [
         str(articolo_id),
@@ -135,6 +136,7 @@ def _argomenti_resolver(
         classe_utenza_id,
         str(articolo_padre_contesto) if articolo_padre_contesto else None,
         listino_versione_id_preferito,
+        contratto_id,
     ]
 
 
@@ -158,6 +160,13 @@ class PricingRepository:
     # lavora dentro un contratto specifico. Output quando fast path attivo:
     # `contratto_id`/`tipo_eccezione` = NULL (nessun contratto lookuppato),
     # `tipo_variazione_applicata` = 'NESSUNA'. NULL = comportamento legacy.
+    # `contratto_id`: il contratto ESPLICITO (`p_contratto_id`, 20261216-02/-03
+    # di brief-db-listino-versione-chiusa-dalle-date §12.6). Chi riprezza una riga
+    # nata da un contratto sa quale: il DB non lo cerca per cliente e data, vale
+    # anche cessato, e il prezzo del listino esce con la variazione globale del
+    # contratto e alla periodicita' della sua ADESIONE. ⛔ Alternativo a
+    # `listino_versione_id_preferito`: insieme il DB li rifiuta
+    # (E_PARAMETRO_INVALIDO).
     def resolve_prezzo_listino_v2(
         self,
         *,
@@ -170,6 +179,7 @@ class PricingRepository:
         classe_utenza_id: int | None = None,
         articolo_padre_contesto: UUID | str | None = None,
         listino_versione_id_preferito: int | None = None,
+        contratto_id: int | None = None,
     ) -> dict[str, Any]:
         # Wrapper LEFT JOIN sulle 4 entita' referenziate dal return della
         # funzione (listino, listino_versione, contratto, promo, categoria
@@ -189,6 +199,7 @@ class PricingRepository:
                     classe_utenza_id=classe_utenza_id,
                     articolo_padre_contesto=articolo_padre_contesto,
                     listino_versione_id_preferito=listino_versione_id_preferito,
+                    contratto_id=contratto_id,
                 ),
             )
             result = row_to_dict(cursor)
@@ -227,6 +238,7 @@ class PricingRepository:
         classe_utenza_id: int | None = None,
         articolo_padre_contesto: UUID | str | None = None,
         listino_versione_id_preferito: int | None = None,
+        contratto_id: int | None = None,
     ) -> dict[str, Any]:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -243,6 +255,7 @@ class PricingRepository:
                     classe_utenza_id=classe_utenza_id,
                     articolo_padre_contesto=articolo_padre_contesto,
                     listino_versione_id_preferito=listino_versione_id_preferito,
+                    contratto_id=contratto_id,
                 ),
             )
             result = row_to_dict(cursor)
