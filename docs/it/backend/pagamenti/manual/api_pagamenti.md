@@ -932,15 +932,17 @@ era ambiguo fra fattura e nota di credito) e — dal 18/09 (P-7) —
 proiezione). `righe_forzate` e `motivi_forzatura`
 sono ciò che la forzatura ha lasciato scritto: **è così che resta onesta**.
 
-⭐ **La natura cambia cosa i due motivi SIGNIFICANO**, e il vocabolario resta a
-due codici per decisione del DB: su una nota di credito `SOVRA_INCASSATA` è
-«sovra-rimborsata» (rimborsato più del credito) e `MOVIMENTO_CONTRARIO` è
-«entrato invece di uscire» (il cliente ha pagato una nota a suo favore). La
-frase la sceglie il frontend ramificando su `natura_doc_codice_interno`
-(`useEtichettePagamenti().motivoFuoriCapienza(codice, natura)`), e il residuo
-negativo si dice per natura con la stessa sede di tendina, form e picker
-(`residuoNegativo`): «di troppo» sulla fattura, «da rimborsare» sulla NC. Il
-**filtro** `motivo` resta sui due codici letti come fattura: filtra per codice.
+⭐ **Il verso della rata cambia cosa i due motivi SIGNIFICANO**, e il vocabolario
+resta a due codici per decisione del DB: su una rata a credito del cliente
+`SOVRA_INCASSATA` è «sovra-rimborsata» (rimborsato più del credito) e
+`MOVIMENTO_CONTRARIO` è «entrato invece di uscire». Il verso lo dice il **segno
+dell'importo della rata** (`importo_rata` qui, `importo` in `rate/`), non la
+natura: una nota di credito ha una rata negativa, ma ce l'ha anche una fattura
+col riporto di un credito più grande di lei. La frase la sceglie il frontend
+(`useEtichettePagamenti().motivoFuoriCapienza` e `residuoNegativo`, una sede per
+tendina, form, picker e liste): «di troppo» su una rata da incassare, «da
+rimborsare» su una a credito. La natura resta il ripiego dove l'importo della
+rata non c'è. Il **filtro** `motivo` filtra per codice.
 
 Ordinamento (`order_by`, whitelist `RATE_FUORI_CAPIENZA_SORT_COLUMNS`):
 `data_scadenza` (default, DESC) · `motivo` · `residuo` · `importo_rata` ·
@@ -1060,9 +1062,11 @@ righe/`.
 - ⛔ **nessuna seconda strada di inserimento**: le fatture delle rate si leggono
   insieme (sotto RLS: assente ⇒ `E_RATA_NON_TROVATA` per **quella** riga) e per ogni
   rata si chiama `crea_riga`, cioè lo stesso verbo della riga singola;
-- ⚠️ le righe si scrivono **in ordine di fattura** (R-G3-9): ogni verbo prende il
-  lucchetto della sua, e due giri in ordine opposto si fermerebbero a vicenda. La
-  risposta resta nell'ordine della richiesta, con `indice` originale;
+- ⚠️ **i lucchetti si prendono tutti prima della prima riga**:
+  `pagamenti.fn_prenota_fatture_distinta` mette in fila la distinta e le fatture
+  del giro, nella stessa transazione delle righe. Presi riga per riga, due giri
+  (o un giro e un ripensamento) sulle stesse fatture si fermerebbero a vicenda.
+  Le righe si scrivono e tornano nell'ordine della richiesta;
 - `run_fan_out`, un savepoint per riga: le riuscite **entrano**, le rifiutate
   tornano col loro errore **intero**.
 
@@ -1206,9 +1210,8 @@ schermata nemmeno. Colonne: `fattura_id`, `fattura_numero`, `fattura_data`,
   fattura e 30 a debito su una nota di credito fanno 20.
 * `eccedenza_disponibile` è la parte di `eccedenza` che nessuna decisione
   confermata ha già impegnato. Il drawer la propone come importo della decisione.
-* Entrano anche i documenti a **totale zero** con un residuo. ⚠️ La conferma di
-  una sistemazione su di essi oggi risponde `E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE`:
-  il messaggio del database arriva all'operatore com'è.
+* Entrano anche i documenti a **totale zero** con un residuo, e si sistemano come
+  gli altri.
 
 ⭐ **L'elenco presenta, non sana**: nessuna riga ha un gemello automatico che la
 corregge, perché sanarla vorrebbe dire muovere denaro senza che nessuno l'abbia
@@ -1303,13 +1306,28 @@ dice **quale specie di oggetto** è nata, e la colonna valorizzata fra
 rimborso e della compensazione **va poi registrata** come ogni altra (§3).
 
 Rifiuti dalla madre: `E_SISTEMAZIONE_NON_CONFERMABILE` (409, non è in bozza),
-`E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE` (409, nel frattempo l'eccedenza è
-calata), `E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE` (409),
+`E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE` (409, l'eccedenza **ancora disponibile**
+non basta: è calata, o un'altra decisione l'ha impegnata),
+`E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE` (409),
+`E_SISTEMAZIONE_DESTINAZIONE_CONGELATA` (409, la fattura che dovrebbe ricevere il
+riporto non è più modificabile: si usa una compensazione),
+`E_SISTEMAZIONE_DESTINAZIONE_NON_CAPIENTE` (409, la compensazione supera quanto
+resta da coprire sulla destinazione), `E_SCADENZE_RATE_IMPEGNATE` (409, una rata
+della destinazione ha già un incasso e il piano non si può rifare),
 `E_ENTE_INCASSO_CONTO_NON_DI_INCASSO` (400), `E_CONFIG_MANCANTE` (500: un
 centro interno o un pezzo di configurazione che manca — chi chiama non può
 rimediare). Se la madre non rispondesse nessuna riga il backend solleva
 `500 E_PAGAMENTI_CHIAMATA_NON_VALIDA`: tacere su un atto che ha mosso del
 denaro è la cosa peggiore.
+
+⭐ **Un riporto confermato cambia la fattura di destinazione**: il totale a pagare
+cambia e il piano rate si rifà sul totale nuovo. Il verso è quello dell'eccedenza
+(`chi_e_in_credito`): con `CLIENTE` il totale scende, e se il credito è più grande
+della fattura totale e rata diventano **negativi**; con `AZIENDA` (una nota di
+credito rimborsata due volte) il totale sale. Chi mostra quel documento lo
+rilegge: il drawer emette `TAB_ENTITIES.FATTURA` con l'id della destinazione, e
+l'elenco fatture, il drawer della fattura e il suo saldo ascoltano. L'annullo fa
+lo stesso al contrario.
 
 ### `POST /api/v1/pagamenti/sistemazioni/{sistemazione_id}/annulla/`
 
@@ -1341,6 +1359,10 @@ il fondo con l'atto, e la memoria di quando era stato eseguito resta nel
 `meta` (`annullata_dopo_esecuzione`). È il verbo che
 [api_fondi_fattura.md](../../vendite/manual/api_fondi_fattura.md) nomina come
 strada per disfare un riporto sbagliato.
+
+⚠️ Annullare un riporto **riallinea la destinazione**: totale e rate tornano
+com'erano. Se una di quelle rate ha già un incasso il piano non si può rifare, e
+l'annullo risponde `E_SCADENZE_RATE_IMPEGNATE` (409).
 
 ⛔ Su `RIMBORSO` e `COMPENSAZIONE` un atto confermato **non** si annulla
 (`E_SISTEMAZIONE_ANNULLO_NON_AMMESSO`, 409), e il rifiuto **nomina
@@ -1488,7 +1510,9 @@ arrivano dai guard e dalle madri, e il backend li fa passare intatti.
 | `E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO` · `E_RIGA_CONTABILE_RATA_INCOERENTE` | 400 | guard DB | `ABBINATA` senza fattura/cliente · la rata non è di quella fattura |
 | `E_RIGA_CONTABILE_CAPIENZA_SUPERATA` | 409 · `confirm_and_retry` | guard DB | non c'è spazio sulla rata, o sul documento se la rata non è indicata: **confermabile** col secondo tempo |
 | `E_SISTEMAZIONE_NON_CONFERMABILE` · `…_ECCEDENZA_INSUFFICIENTE` · `…_RIPORTO_NON_POSSIBILE` · `…_IMMUTABILE` · `…_ANNULLO_NON_AMMESSO` | 409 | guard e madre DB | l'atto non è nello stato per quel verbo, o il mondo è cambiato sotto. `ANNULLO_NON_AMMESSO` nomina l'alternativa (il ripensamento delle righe della sua distinta) |
-| `E_SISTEMAZIONE_DOCUMENTI_INCOERENTI` · `…_DOCUMENTI_NON_ABBINABILI` · `…_MOTIVO_OBBLIGATORIO` | 400 | guard DB | i due documenti non stanno insieme · manca la ragione |
+| `E_SISTEMAZIONE_DESTINAZIONE_CONGELATA` · `…_DESTINAZIONE_NON_CAPIENTE` | 409 | madre DB (giro 4b) | la fattura di destinazione non si modifica più, e il riporto non ci arriva · la compensazione supera quanto resta da coprire |
+| `E_SCADENZE_RATE_IMPEGNATE` | 409 | verbi DB (giro 4b) | il piano rate della destinazione non si rifà: una rata ha già un incasso |
+| `E_SISTEMAZIONE_DOCUMENTI_INCOERENTI` · `…_DOCUMENTI_NON_ABBINABILI` · `…_VALUTE_DIVERSE` · `…_MOTIVO_OBBLIGATORIO` | 400 | guard DB | i due documenti non stanno insieme · sono in valute diverse · manca la ragione |
 | `E_ENTE_INCASSO_CONTO_NON_DI_INCASSO` · `…_SENZA_CENTRO` · `…_PSP_SOGGETTO_RUOLO_OBBLIGATORIO` · `…_PSP_RUOLO_NON_PSP` | 400 | guard DB | il canale è configurato male |
 | `E_ENTE_INCASSO_PSP_NON_CENSITO` | 409 | guard DB | il PSP indicato non è censito |
 | `E_CONFIG_MANCANTE` | 500 | madre DB | alla conferma manca un pezzo di configurazione (un centro interno): chi chiama non può rimediare |
@@ -1507,6 +1531,7 @@ li solleva più nessuno.
 | `pagamenti.fn_get_emittente_distinta` · `trgfn_vendite_contabili_emittente` · `trgfn_vendite_contabili_gen_codice` | la sede unica dei quattro livelli di risoluzione dell'emittente, il trigger che la applica a ogni scrittura e il numeratore sul registro `DISTINTA` (dal 2026-09-17) |
 | `pagamenti.fn_posta_contabile(p_contabile_id, p_righe_abbinate, p_totale_abbinate, p_righe_sospese, p_totale_sospese)` | ⭐ **la madre della registrazione**: atomica, non solleva su `NULLA_DA_POSTARE`, chiude **sempre** |
 | `pagamenti.fn_crea_riga_contabile` · `fn_modifica_riga_contabile` · `fn_abbina_riga_contabile` · `fn_cambia_stato_riga_contabile` · `fn_elimina_riga_contabile` | i verbi delle righe (giro 3): rendono l'id, e la riga per la risposta si rilegge. L'app sulle righe ha la sola lettura |
+| `pagamenti.fn_prenota_fatture_distinta(p_contabile_id, p_fattura_ids)` | la fila di `righe/da-rate/`: i lucchetti della distinta e di tutte le fatture del giro, prima della prima riga |
 | `pagamenti.fn_ripensa_righe(p_contabile_id, p_ripensamenti, p_motivo, p_data_contabile)` · `fn_chiudi_scartata(p_contabile_riga_id, p_esito, p_nota)` | il ripensamento e la chiusura dello scarto (giro 2b) |
 | `pagamenti.fn_get_ripensamento_fuori_capienza(p_contabile_id, p_ripensamenti)` | la lettura di `ripensa/fuori-capienza/`: lo stesso elenco del verbo, letto dallo stesso lettore, e le destinazioni senza spazio. Non scrive |
 | `pagamenti.vw_vendite_contabili_righe_azioni` | i motivi per cui i gesti su una riga sono spenti |

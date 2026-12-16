@@ -1281,6 +1281,20 @@ class PagamentiRepository:
             rows = rows_to_list(cursor)
         return cast(RigaContabileRow, rows[0]) if rows else None
 
+    # Scopo: Prende i lucchetti di TUTTO un giro di righe prima della prima, dal
+    #        verbo `pagamenti.fn_prenota_fatture_distinta(p_contabile_id,
+    #        p_fattura_ids)` (R-G4b-2): la distinta, poi ogni sua fattura,
+    #        nell'ordine che il database usa dappertutto.
+    # ⚠️ Vale per la transazione in corso: fuori da una transazione i lucchetti
+    #    cadono col comando che li ha presi. La tiene aperta il chiamante.
+    # ⚠️ Una fattura fuori perimetro qui si salta in silenzio: a rifiutarla, col
+    #    suo codice, e' il verbo della riga.
+    def prenota_fatture_distinta(self, contabile_id: int, fattura_ids: list[int]) -> None:
+        esegui_verbo(
+            "SELECT pagamenti.fn_prenota_fatture_distinta(%s, %s::bigint[])",
+            [int(contabile_id), [int(i) for i in fattura_ids]],
+        )
+
     # Scopo: Aggiunge una riga a una distinta, dal verbo
     #        `pagamenti.fn_crea_riga_contabile(p_contabile_id, p_dati jsonb)`
     #        (R-G3-1). Ritorna l'id: la riga per la risposta la rilegge il service.
@@ -2133,7 +2147,8 @@ class PagamentiRepository:
 
     # Scopo: Di quale documento e' ciascuna rata, in una lettura: cio' che
     #        «righe da rate» (D19-d) deve sapere PRIMA del giro — il verbo vuole
-    #        la fattura, e il giro va in ordine di fattura (R-G3-9).
+    #        la fattura, e la prenotazione dei lucchetti le vuole tutte insieme
+    #        (`prenota_fatture_distinta`, R-G4b-2).
     # ⚠️ Sotto RLS: una rata fuori perimetro manca dalla mappa, indistinguibile
     #    da una inesistente — ed e' voluto, come per ogni lettura per id.
     def get_fatture_di_rate(self, scadenza_ids: list[int]) -> dict[int, int]:

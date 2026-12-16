@@ -747,6 +747,8 @@ com'erano.
 
 * La fattura di destinazione dev'essere **ancora modificabile**. Se è già un documento fiscale
   definitivo la conferma rifiuta, e la strada è la compensazione.
+* Se in credito è l'**azienda** (una nota di credito rimborsata più del dovuto), il verso è l'opposto:
+  il totale a pagare della destinazione **sale**.
 * Il credito **può superare** il totale: la fattura resta una fattura, con un totale a pagare
   negativo e una sola rata di credito.
 * Se una rata della destinazione ha già un incasso, il piano non si può rifare e la conferma

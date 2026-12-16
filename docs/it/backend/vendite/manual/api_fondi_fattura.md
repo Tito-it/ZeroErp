@@ -150,6 +150,12 @@ Il criterio sta in `vendite.fn_check_fondo_cancellabile`, che la madre legge
 | `FIGLIA_CONGELATA` | `E_FONDO_FIGLIA_CONGELATA` | **409** |
 | `SISTEMAZIONE_ATTIVA` | `E_FONDO_TRATTENUTO_DA_SISTEMAZIONE` | **409** |
 
+⭐ **Cancellare riallinea la fattura che portava il fondo** (2026-12-16): totale a
+pagare e piano rate si rifanno nello stesso gesto. Se una delle sue rate ha già un
+incasso il piano non si può rifare, e la risposta è `409`
+`E_SCADENZE_RATE_IMPEGNATE`: non è un motivo del predicato, lo solleva il
+riallineamento.
+
 ⛔ **«Non esiste» e «non è tuo» danno la stessa risposta**, di proposito:
 distinguerle direbbe a chi è fuori perimetro che quel fondo c'è.
 

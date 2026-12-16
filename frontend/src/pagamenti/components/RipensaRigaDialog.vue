@@ -161,6 +161,8 @@ const righeFuoriCapienza = computed(() => fuoriCapienza.value.map((v) => {
     posizione: v.posizione,
     testo: t('pagamenti.ripensa.senza_spazio_voce', {
       fattura: f?.numero_documento || t('fattura_lookup.senza_numero'),
+      // ⚠️ `v.importo` e' cio' che si voleva imputare, NON l'importo della rata:
+      //    passarlo qui darebbe il verso sbagliato. Senza, decide la natura.
       rata: etichettaRata({
         numero_rata: v.numero_rata,
         data_scadenza: v.data_scadenza,

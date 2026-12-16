@@ -5316,7 +5316,8 @@
       "registrata": "Decisione registrata: il denaro si muoverà alla conferma.",
       "conferma_titolo": "Conferma la sistemazione",
       "conferma_azione": "Conferma",
-      "conferma_irreversibile": "Alla conferma il denaro si muove, e non si torna indietro: la correzione è una sistemazione nuova.",
+      "conferma_irreversibile": "Alla conferma il denaro si muove e l'atto non si annulla più: per correggere si ripensano le righe della sua distinta.",
+      "conferma_riporto": "Alla conferma l'importo passa sulla fattura di destinazione: il suo totale a pagare cambia e il piano rate si rifà. Poi si può annullare solo finché quella fattura è modificabile.",
       "confermata": "Sistemazione eseguita.",
       "campo_canale": "Canale del rimborso",
       "campo_canale_placeholder": "Da quale conto esce il bonifico",
@@ -5329,7 +5330,7 @@
       "annullo_aiuto": "Obbligatorio se la decisione non ne aveva già uno: una decisione scartata senza ragione non si ricostruisce.",
       "gia_terminale": "La decisione è già {stato}: non si conferma due volte.",
       "annullo_gia_annullata": "La decisione è già scartata.",
-      "annullo_solo_riporto": "Un rimborso o una compensazione già confermati non si annullano: si correggono con la correzione guidata sulla loro distinta.",
+      "annullo_solo_riporto": "Un rimborso o una compensazione già confermati non si annullano: si ripensano le righe della loro distinta.",
       "stato_bozza": "Bozza",
       "stato_confermata": "Confermata",
       "stato_annullata": "Scartata"

@@ -59,6 +59,7 @@ import { useContatoreNote } from '../../core/composables/useContatoreNote'
 import { useDrawerClose } from '../../core/composables/useDrawerClose'
 import { useDrawerDetailLoad } from '../../core/composables/useDrawerDetailLoad'
 import { useDrawerTabLista } from '../../core/composables/useDrawerTabLista'
+import { useEntitaCambiata } from '../../core/composables/useEntitaCambiata'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { useDocumentiPerSorgenteStore } from '../../documenti/stores/documentiPerSorgente'
@@ -69,6 +70,7 @@ import {
   READONLY_DOMAINS,
   READONLY_MODELS,
   STATUS_ICONS,
+  TAB_ENTITIES,
 } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { displayDate } from '../../core/utils/date'
@@ -307,6 +309,14 @@ watch(
   },
   { immediate: true },
 )
+
+// ⭐ Totali e piano rate cambiano anche da un'altra scheda: un riporto di credito
+//    confermato (o annullato) riscrive la fattura che lo riceve. Il drawer
+//    aperto su quel documento si rilegge; chiuso, no: leggera' all'apertura.
+//    Il saldo si rilegge da se' (`SaldoFatturaSezione`).
+useEntitaCambiata(TAB_ENTITIES.FATTURA, () => props.fatturaId, () => {
+  if (props.visible) loadDettaglio()
+})
 
 // Campi della testata come DATI e non come markup ripetuto: dodici blocchi
 // label/valore copiati a mano sono dodici occasioni di sbagliare una chiave

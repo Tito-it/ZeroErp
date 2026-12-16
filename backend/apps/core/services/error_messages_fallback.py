@@ -1488,6 +1488,10 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_SCADENZE_BASE_NON_PRONTA": "Totale a pagare non calcolato: impossibile ripartire il piano rate.",
     "E_SCADENZE_FATTURA_BLOCCATA": "Lo stato della fattura non consente di rigenerare il piano rate.",
     "E_SCADENZE_LOTTO_PARZIALE": "Piano rate non generato per alcune fatture: vedi i log delle fatture interessate.",
+    "E_SCADENZE_RATE_IMPEGNATE": (
+        "Il piano rate non si puo' rifare: una delle rate ha gia' un incasso, "
+        "registrato o ancora in una distinta."
+    ),
     "E_SCADENZE_TERMINE_INVALIDO": "Regola di ripartizione del termine di pagamento non valida.",
     "E_SCADENZE_TERMINE_MANCANTE": "Termine di pagamento non valorizzato in testata.",
     "E_SCOPE_EMITTENTE": "Accesso negato per scope emittente fiscale.",
@@ -1522,15 +1526,23 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "Un rimborso o una compensazione gia' eseguiti non si annullano: "
         "si ripensano le righe della loro distinta contabile."
     ),
+    "E_SISTEMAZIONE_DESTINAZIONE_CONGELATA": (
+        "La fattura di destinazione non si puo' piu' modificare, quindi non riceve "
+        "un riporto: si usa una compensazione."
+    ),
+    "E_SISTEMAZIONE_DESTINAZIONE_NON_CAPIENTE": (
+        "L'importo della compensazione supera quanto resta da coprire sul documento di destinazione."
+    ),
     "E_SISTEMAZIONE_DOCUMENTI_INCOERENTI": "La sistemazione non ha i documenti che le servono per il suo tipo.",
     "E_SISTEMAZIONE_DOCUMENTI_NON_ABBINABILI": "Il documento non si puo' abbinare a questa sistemazione: e' di un altro cliente o di un'altra azienda.",
-    "E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE": "L'eccedenza sulla fattura non basta per la sistemazione richiesta.",
+    "E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE": "L'eccedenza ancora disponibile sulla fattura non basta per la sistemazione richiesta.",
     "E_SISTEMAZIONE_IMMUTABILE": "Sistemazione non modificabile nello stato corrente: un atto eseguito non si modifica.",
     "E_SISTEMAZIONE_MOTIVO_OBBLIGATORIO": "Motivo obbligatorio per questa operazione sulla sistemazione.",
     "E_SISTEMAZIONE_NON_CONFERMABILE": "Si conferma solo una sistemazione in bozza.",
     "E_SISTEMAZIONE_NON_TROVATA": "La sistemazione non esiste o non e' accessibile.",
     "E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE": "La fattura non ha i dati che servono per un riporto.",
     "E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA": "Transizione di stato della sistemazione non ammessa.",
+    "E_SISTEMAZIONE_VALUTE_DIVERSE": "I due documenti della sistemazione sono in valute diverse.",
     "E_SNAPSHOT_CLOSE_ERROR": "Storicizzazione: errore nella chiusura dello snapshot.",
     "E_SNAPSHOT_FINAL_INSERT_ERROR": "Storicizzazione: errore nell'inserimento dello snapshot finale.",
     "E_SNAPSHOT_ID_NOT_FOUND": "Storicizzazione: impossibile determinare l'identificativo del record.",

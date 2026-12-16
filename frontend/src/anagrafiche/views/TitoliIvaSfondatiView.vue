@@ -116,7 +116,7 @@ function onRowClick(data) {
     <ExportDialog
       v-model:visible="exportDialogVisible"
       :loading="exportLoading"
-      @confirm="onExportConfirm"
+      @export="onExportConfirm"
     />
 
     <TitoloIvaDrawer

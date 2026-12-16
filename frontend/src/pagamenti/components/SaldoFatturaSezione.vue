@@ -16,22 +16,32 @@
 //    un'istanza sola riusata cambiando `fatturaId`.
 // Note: fino al 2026-09-26 stava scritto dentro FatturaDrawer, che importava
 //       pannello e composable di pagamenti.
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useEntitaCambiata } from '../../core/composables/useEntitaCambiata'
+import { TAB_ENTITIES } from '../../core/constants'
 import SaldoPanel from './SaldoPanel.vue'
 import { LIVELLO } from '../composables/useSaldi'
 
 defineOptions({ inheritAttrs: false })
 
-defineProps({
+const props = defineProps({
   fatturaId: { type: [Number, null], default: null },
 })
 
 const { t } = useI18n()
+
+// ⭐ Il totale della fattura puo' cambiare da un'altra scheda (un riporto
+//    confermato o annullato): il residuo si rilegge rimontando il pannello,
+//    che legge al montaggio.
+const giro = ref(0)
+useEntitaCambiata(TAB_ENTITIES.FATTURA, () => props.fatturaId, () => { giro.value++ })
 </script>
 
 <template>
   <div class="app-drawer-section"><h4>{{ t('pagamenti.saldi.sezione') }}</h4></div>
   <SaldoPanel
+    :key="giro"
     :livello="LIVELLO.DOCUMENTO"
     :riferimento-id="fatturaId"
     :mostra="['residuo', 'in_lavorazione']"

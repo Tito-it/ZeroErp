@@ -13,24 +13,33 @@ Indice test eseguiti:
 1) propone la parte disponibile, non l'intera eccedenza
 2) disponibile a zero: il campo nasce vuoto
 3) la posizione netta a debito si mostra col segno
+4) riporto confermato: avvisa le altre schede sulla fattura di destinazione
+5) compensazione confermata: nessun avviso, nessuna fattura e' cambiata
+6) riporto annullato da confermato avvisa, da bozza no
+7) l'export parte dall'evento che il dialogo emette davvero
 */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal()),
   useI18n: () => ({ t: (k) => k, te: () => true }),
 }))
+const emitDataChanged = vi.fn()
+const onExportConfirm = vi.fn()
+vi.mock('../../core/composables/useTabEvents', () => ({
+  useTabEvents: () => ({ emitDataChanged }),
+}))
 vi.mock('../../core/composables/useApiHandler', () => ({
-  useApiHandler: () => ({ execute: vi.fn(), loading: ref(false), campiErrati: ref([]) }),
+  useApiHandler: () => ({ execute: async (fn) => { await fn(); return {} }, loading: ref(false), campiErrati: ref([]) }),
 }))
 vi.mock('../../core/composables/useReadonlyMode', () => ({
   useInjectReadonly: () => ref(false),
 }))
 vi.mock('../../core/composables/useDrawerTabLista', () => ({
-  useDrawerTabLista: () => ({ paginatorProps: {}, reloadAll: vi.fn() }),
+  useDrawerTabLista: () => ({ paginatorProps: {}, reloadAll: vi.fn(), onExportConfirm }),
 }))
 vi.mock('../../core/composables/useDrawerFormPreserve', () => ({
   useDrawerFormPreserve: () => ({ fissa: vi.fn(), modificato: ref(false), chiudiConConferma: vi.fn() }),
@@ -55,12 +64,24 @@ const InputNumber = defineComponent({
 const STUBS = {
   AppDrawer: conSlot('AppDrawer'),
   InputNumber,
+  // La lista rende il solo slot delle azioni, su UN atto: e' da li' che si
+  // confermano e si scartano.
+  DrawerTabLista: defineComponent({
+    name: 'DrawerTabLista',
+    setup: (_p, { slots }) => () => h('div', atto ? slots.actions?.({ data: atto }) : []),
+  }),
+  RowActionsMenu: defineComponent({
+    name: 'RowActionsMenu', props: ['row', 'actions'], setup: () => () => h('div'),
+  }),
   ...Object.fromEntries([
     'Button', 'Message', 'Select', 'Tag', 'Textarea', 'MotivoDialog',
-    'DrawerEntityHeader', 'DrawerTabLista', 'ExportDialog', 'FatturaLookup',
-    'RowActionsMenu', 'ConfermaSistemazioneDialog',
+    'DrawerEntityHeader', 'ExportDialog', 'FatturaLookup',
+    'ConfermaSistemazioneDialog',
   ].map((nome) => [nome, vuoto(nome)])),
 }
+
+// L'atto in lista, per i casi che lo confermano o lo scartano.
+let atto = null
 
 const { default: Drawer } = await import('./SistemazioneDrawer.vue')
 
@@ -79,7 +100,11 @@ function apri(riga) {
 }
 const importo = () => w.findComponent(InputNumber).props('modelValue')
 
-afterEach(() => w?.unmount())
+afterEach(() => {
+  w?.unmount()
+  atto = null
+  vi.clearAllMocks()
+})
 
 describe('SistemazioneDrawer: importo proposto', () => {
   it("propone la parte disponibile, non l'intera eccedenza", () => {
@@ -96,5 +121,50 @@ describe('SistemazioneDrawer: importo proposto', () => {
     apri({ eccedenza_cliente: '-30.00' })
     expect(w.text()).toMatch(/-30,00/)
     expect(w.text()).toContain('pagamenti.eccedenze.posizione_netta_aiuto')
+  })
+})
+
+describe('SistemazioneDrawer: chi viene avvisato', () => {
+  const azione = (key) =>
+    w.findComponent({ name: 'RowActionsMenu' }).props('actions').find((a) => a.key === key)
+
+  async function conferma(destinazione) {
+    atto = { id: 9, stato: 'BOZZA', destinazione, fattura_destinazione_id: 77 }
+    apri()
+    azione('conferma').command()
+    w.findComponent({ name: 'ConfermaSistemazioneDialog' }).vm.$emit('confermata', {})
+    await flushPromises()
+  }
+
+  async function annulla(stato) {
+    atto = { id: 9, stato, destinazione: 'RIPORTO', fattura_destinazione_id: 77 }
+    apri()
+    azione('annulla').command()
+    w.findComponent({ name: 'MotivoDialog' }).vm.$emit('conferma', 'sbagliato')
+    await flushPromises()
+  }
+
+  it('riporto confermato: avvisa sulla fattura di destinazione', async () => {
+    await conferma('RIPORTO')
+    expect(emitDataChanged).toHaveBeenCalledExactlyOnceWith('fattura', 77)
+  })
+
+  it('compensazione confermata: nessun avviso', async () => {
+    await conferma('COMPENSAZIONE')
+    expect(emitDataChanged).not.toHaveBeenCalled()
+  })
+
+  it('riporto annullato: avvisa da confermato, non da bozza', async () => {
+    await annulla('BOZZA')
+    expect(emitDataChanged).not.toHaveBeenCalled()
+    w.unmount()
+    await annulla('CONFERMATA')
+    expect(emitDataChanged).toHaveBeenCalledExactlyOnceWith('fattura', 77)
+  })
+
+  it("l'export parte dall'evento che il dialogo emette", () => {
+    apri()
+    w.findComponent({ name: 'ExportDialog' }).vm.$emit('export', 'xlsx')
+    expect(onExportConfirm).toHaveBeenCalledWith('xlsx')
   })
 })
