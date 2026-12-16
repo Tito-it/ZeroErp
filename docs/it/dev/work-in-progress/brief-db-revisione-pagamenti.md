@@ -4,7 +4,7 @@
 
 **Il giro 5, le anagrafiche, è applicato** il 2026-12-16 da Tid (`20261216-30 … -47`, §20.12, §20.13), su scratch e dbdev, coi
 pgTAP verdi e la doc rigenerata. Le sue sette ricadute BE/FE sono scritte il 2026-12-16 (§20.10, `dev/backend-tid`), coi test
-verdi sul database vero: **da committare**, e finché non arrivano in `Tito-dev` elenco e dettaglio dei canali vanno in errore.
+verdi sul database vero, e committate: finché non arrivano in `Tito-dev` elenco e dettaglio dei canali vanno in errore.
 Riviste con `/verifica` lo stesso giorno (§20.10).
 Riparte la sessione DB, con R-DB-G5-1 (§20.10) e il giro dei metadati (§21). Le ricadute BE/FE del giro 4b sono fatte, riviste e
 committate il 2026-12-16 (§19.10, `dev/backend-tid`). La nota per la sessione DB (📮) entra nel giro 5 (§20.6, punto 7).
@@ -25,17 +25,17 @@ Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`de
 | 6 | team BE/FE, poi Tid | ✅ Le ricadute del 4b: R-G4b-1 … R-G4b-6, con revisione e commit (2026-12-16) | §19.10 | — |
 | 7a | sessione DB | ✅ Giro 5, le anagrafiche: il disegno di dettaglio (2026-12-16) | §20.5 … §20.11 | — |
 | 7b | **Tid** | ✅ D-G5-1 (a), D-G5-2 (a), D-G5-3 (a), il via e il range (2026-12-16) | §20.8 | 7a |
-| 7c | team BE/FE, poi Tid | ✅ R-G5-1: la filiale del canale letta dal conto (2026-12-16). Resta il commit | §20.10 | 7b |
+| 7c | team BE/FE, poi Tid | ✅ R-G5-1: la filiale del canale letta dal conto (2026-12-16) | §20.10 | 7b |
 | 7d | sessione DB | ✅ Giro 5, la costruzione: 18 changeSet, CSV, pgTAP, guide, prove (2026-12-16) | §20.12 | 7b |
 | 7e | Tid | ✅ `/verifica-db`, apply, pgTAP verdi, doc rigenerata e commit (2026-12-16) | §20.12, §20.13 | 7d |
-| 8 | team BE/FE, poi Tid | ✅ Le altre ricadute del giro 5, R-G5-2 … R-G5-7 (2026-12-16). Resta il commit | §20.10 | 7e |
+| 8 | team BE/FE, poi Tid | ✅ Le altre ricadute del giro 5, R-G5-2 … R-G5-7, con revisione e commit (2026-12-16) | §20.10 | 7e |
 | 8b | sessione DB | R-DB-G5-1: i `null` annidati che la creazione di un canale perde (`jsonb_strip_nulls`) | §20.10 | 7e |
 | 9 | **sessione DB** ⏭️ | Il giro dei metadati (`COMMENT`) | §21 | 7e |
 | 10 | sessione DB | I presidi che nessun giro ha portato | §22 | 7e |
 | 11 | Tid, sessione DB | La chiusura: suite intera, collaudo a video, residui, archiviazione | §23 | 1 … 10 |
 
 **Decisioni aperte di Tid:** nessuna. Quelle già prese per i giri rimasti sono al §19.1, al §19.8, al §20.1 e al §20.8.
-**Da committare:** le ricadute BE/FE del giro 5, su `dev/backend-tid`. Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
+**Da committare:** niente. Le ricadute BE/FE del giro 5 sono su `dev/backend-tid`, da portare in `Tito-dev`. Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
 le PR #483 … #485, il giro 5 lato DB con la #487.
 
 > **Ultima revisione:** 2026-12-16. **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
@@ -114,7 +114,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
   * [x] Le dodici funzioni del blocco in join: costruzione e prove (2026-12-16, §19.13)
   * [x] La corsa su «cancella il fondo»: costruzione e prove (2026-12-16, §19.14)
   * [x] Apply di `20261216-06 … -09`, pgTAP, doc rigenerata, commit (Tid, 2026-12-16)
-  * [x] Le ricadute BE/FE (§19.10), 2026-12-16; il commit è di Tid
+  * [x] Le ricadute BE/FE (§19.10), 2026-12-16
 * **Giro 5** (§20)
   * [x] Il disegno di dettaglio, con «Garanzie ritirate» per Q4 (b) e Q7 (b) (2026-12-16, §20.5 … §20.11)
   * [x] D-G5-1 (a), D-G5-2 (a) e D-G5-3 (a) (Tid, 2026-12-16, §20.8)
@@ -122,7 +122,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
   * [x] La costruzione e la prova sullo scratch (2026-12-16, §20.12)
   * [x] `/verifica-db` (2026-12-16, §20.13)
   * [x] Apply, pgTAP come app, doc rigenerata (Tid, 2026-12-16)
-  * [x] Le ricadute BE/FE (§20.10), 2026-12-16; il commit è di Tid
+  * [x] Le ricadute BE/FE (§20.10), 2026-12-16
 * [ ] Il giro dei metadati (§21)
 * [ ] I presidi rimasti (§22)
 * [ ] La chiusura (§23)
@@ -960,7 +960,7 @@ stato scritto. Resta nella chiusura (§23).
 
 * [x] changeSet, CSV, pgTAP, guide, prove (2026-12-16)
 * [x] `/verifica-db` (2026-12-16, §20.13)
-* [ ] R-G5-1 in `Tito-dev` (team BE/FE): scritta e provata il 2026-12-16, aspetta il commit
+* [ ] R-G5-1 in `Tito-dev` (team BE/FE): scritta, provata e committata il 2026-12-16 su `dev/backend-tid`
 * [x] apply, `db-ci-apply`, pgTAP, doc rigenerata, commit (Tid, 2026-12-16)
 
 ### 20.13 La revisione (`/verifica-db`, 2026-12-16)

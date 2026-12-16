@@ -3,7 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
-> Ultima revisione: 2026-12-16 (revisione di `pagamenti`: ricadute BE/FE del giro 5 fatte, da committare; riparte la sessione DB col giro dei metadati).
+> Ultima revisione: 2026-12-16 (revisione di `pagamenti`: ricadute BE/FE del giro 5 fatte e riviste; riparte la sessione DB col giro dei metadati).
 > Ultima revisione: 2026-12-16 (revisione di `pagamenti`: giro 5 applicato; ricadute BE/FE sbloccate, R-G5-1 urgente).
 > Ultima revisione: 2026-12-16 (listino: la metà BE/FE del giro 1a, R-2 e R-3 fatte; riparte la sessione DB col giro 1b).
 > Ultima revisione: 2026-12-16 (revisione di `pagamenti`: ricadute BE/FE del giro 4b fatte; riparte la sessione DB col giro 5).
