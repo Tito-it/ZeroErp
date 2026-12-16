@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `catalogo.fn_chiudi_legame_distinta`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,9 +46,13 @@ Che cosa succede a ogni prezzo lo dice il lettore `vendite.fn_prezzi_legame_oltr
 
 | Esito | Il prezzo… | La chiusura… |
 | --- | --- | --- |
-| `CHIUDE` | comincia entro la fine | gli dà la stessa fine |
-| `TOGLIE` | comincia dopo la fine, in una versione in bozza | lo cancella |
-| `BLOCCA` | comincia dopo la fine, in una versione non in bozza | non passa (vedi sotto) |
+| `CHIUDE` | comincia entro la fine, in una versione già cominciata a quella data | gli dà la stessa fine |
+| `TOGLIE` | comincerebbe a valere dopo la fine, in una versione in bozza | lo cancella |
+| `BLOCCA` | comincerebbe a valere dopo la fine, in una versione non in bozza | non passa (vedi sotto) |
+
+Un prezzo comincia a valere dall'inizio più tardo fra il suo e quello della versione: il periodo della riga è quello
+del legame, e può cominciare prima della versione. Contano anche i prezzi delle versioni già finite, perché stanno
+dentro il periodo del legame come gli altri.
 
 Il prezzo del kit in un listino è la somma dei prezzi dei suoi componenti: da quella data, nel listino, il kit
 costa meno. La finestra di conferma lo mostra versione per versione (`importo_per_kit`).

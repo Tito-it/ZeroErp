@@ -49,7 +49,7 @@ search:
 - [trgfn_unita_misura_guard_tipo](manual/trgfn_unita_misura_guard_tipo.md) — Tiene due regole sulla famiglia (`tipo_uom_id`) di un'unità di misura: non cambia se l'unità compare in una conversione globale, e un'unità che si conta dal calendario è di famiglia `TEMPO`.
 - [trgfn_uom_conversioni_guard_tipo](manual/trgfn_uom_conversioni_guard_tipo.md) — Rifiuta una conversione globale fra due unità di misura di famiglie diverse: in `catalogo.unita_misura_conversioni` si convertono chilogrammi in grammi, non metri in grammi.
 - [trgfn_uom_guard_chiusura](manual/trgfn_uom_guard_chiusura.md) — La fine nuova di una conversione ancora aperta (la mappatura di un articolo o una conversione generale) **non toglie giorni già passati**: è vuota, oppure da ieri in avanti, e mai prima dell'inizio. Chiudere a ieri lascia la storia com'era e permette alla riga nuova di valere da oggi.
-- [trgfn_uom_guard_listini_attivi](manual/trgfn_uom_guard_listini_attivi.md) — Una mappatura o una conversione generale **non si chiude, non si spegne e non si toglie** se lascia un prezzo di un listino attivo in un'unità che, in un giorno del periodo, non si converte più.
+- [trgfn_uom_guard_listini_attivi](manual/trgfn_uom_guard_listini_attivi.md) — Una mappatura o una conversione generale **non si chiude, non si spegne e non si toglie** se lascia un prezzo di una versione di listino attivata e non ancora finita in un'unità che, in un giorno del periodo, non si converte più.
 - [trgfn_uom_guard_storia](manual/trgfn_uom_guard_storia.md) — Fa sì che una conversione già scritta, la mappatura di un articolo o una conversione generale, non riscriva i giorni passati. Il fattore di un giorno passato resta quello che era.
 
 ## 🔍 Views (manuale)

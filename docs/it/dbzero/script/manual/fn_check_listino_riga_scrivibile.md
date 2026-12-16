@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_listino_riga_scrivibile(p_listino_versione_id, p_listino_riga_id, p_operazione)`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -22,7 +22,7 @@ bozza**. Restituisce l'elenco dei motivi (`codice`, `reason`, `reason_key`, `det
 
 | # | Codice | `reason` | Quando |
 | --- | --- | --- | --- |
-| 1 | `E_RIGA_LISTINO_VERSIONE_CHIUSA` | `VERSIONE_CHIUSA` | la versione è CHIUSA: è la storia dei prezzi |
+| 1 | `E_RIGA_LISTINO_VERSIONE_CHIUSA` | `VERSIONE_CHIUSA` | la versione è finita: è la storia dei prezzi |
 | 2 | `E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA` | `VERSIONE_NON_IN_BOZZA` | la versione non è in bozza: è il listino in uso, o lo sarà |
 
 Le `reason_key` sono `vendite.listini.azione_reason.versione_chiusa` e
@@ -35,7 +35,8 @@ e dice un'altra cosa.
 
 * **In bozza si scrive tutto**, fuori dalla bozza **niente**: né una riga nuova, né una modifica, né
   un'eliminazione, per qualunque colonna. La bozza è lo stato che il vocabolario marca `iniziale`,
-  mai il codice `BOZZA`. CHIUSA si nomina col codice: è la destinazione della chiusura.
+  mai il codice `BOZZA`. Che la versione sia finita lo dice la sua fine
+  ([`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita)), non lo stato.
 * **Il prezzo sbagliato di una riga in uso si corregge con la rettifica**, una porta a parte, col
   motivo: [`vendite.fn_rettifica_riga_listino`](/dbzero/vendite/manual/fn_rettifica_riga_listino),
   con la sua regola in

@@ -1,6 +1,6 @@
 # Guida — La distinta dei kit
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori del catalogo, sviluppatori backend/frontend, DBA
 >
@@ -129,12 +129,18 @@ misura ([Le unità di misura](/guide/unita-di-misura)).
 ### 4.3 Un legame coi suoi prezzi
 
 Un componente può avere dei **prezzi bundle** nei listini, cioè il suo prezzo dentro quel kit. Un prezzo bundle sta
-dentro il periodo del suo legame: chiudendo il legame, i prezzi che vanno oltre la fine vanno chiusi (quelli di
-una versione di listino attiva) o tolti (quelli di una bozza che comincia dopo).
+dentro il periodo del suo legame: chiudendo il legame, i prezzi che vanno oltre la fine vanno chiusi, oppure
+tolti se sono di una bozza che comincia dopo. Se una versione già attivata comincia dopo quella fine, la chiusura non
+passa: la fine deve arrivare almeno al suo primo giorno.
 
-La prima volta il database risponde con un avviso che dice quanti prezzi la chiusura tocca, e la chiusura si
+La prima volta il database risponde con un avviso che dice quanti prezzi la chiusura tocca, compresi quelli delle
+versioni di listino già finite e quelli dei listini di altre aziende, e la chiusura si
 conferma: chiude il legame e sistema i suoi prezzi nella stessa operazione. Servono i permessi sul catalogo e sui
 listini.
+
+**Allungare un legame** (togliere una fine futura, o spostarla in avanti) porta con sé i suoi prezzi: in ogni listino
+i prezzi di quel componente arrivano alla stessa fine del legame, senza chiedere conferma. Altrimenti il componente
+resterebbe nel kit senza il suo prezzo.
 
 ---
 

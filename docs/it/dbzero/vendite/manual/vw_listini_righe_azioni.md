@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_listini_righe_azioni`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -18,7 +18,7 @@
 
 | Colonna | Che cosa |
 | --- | --- |
-| `modifica_blocco_reason` | il primo motivo di `script.fn_check_listino_riga_scrivibile` per la riga: `VERSIONE_CHIUSA` o `VERSIONE_NON_IN_BOZZA`; `NULL` = si modifica e si elimina, cioè la versione è in bozza |
+| `modifica_blocco_reason` | il primo motivo di `script.fn_check_listino_riga_scrivibile` per la riga: `VERSIONE_CHIUSA` (la versione è finita) o `VERSIONE_NON_IN_BOZZA`; `NULL` = si modifica e si elimina, cioè la versione è in bozza |
 | `modifica_blocco_reason_key` | la sua chiave i18n |
 | `rettifica_blocco_reason` | il primo motivo di `script.fn_check_listino_riga_rettificabile`: `VERSIONE_IN_BOZZA`, `VERSIONE_CHIUSA`, `NON_IN_VIGORE`, `RIGA_PROPAGATA`; `NULL` = il prezzo si rettifica |
 | `rettifica_blocco_reason_key` | la sua chiave i18n |

@@ -29,7 +29,6 @@ BEGIN
     -- Scopo: copiare una versione di listino, con le sue righe
     --   e i suoi componenti attivi, in una versione nuova in
     --   BOZZA dello stesso listino, in una transazione.
-    --   Vedi l'intestazione del changeSet 20261029-04.
     -- ==========================================================
 
     -- 1. Parametri e sorgente, nel perimetro (RLS).
@@ -88,9 +87,8 @@ BEGIN
     RETURNING id INTO v_nuova_id;
 
     -- 4. Le righe attive.
-    -- rev 2026-10-31 (20261031-38): con la periodicita', che il clone perdeva.
-    -- rev 2026-11-06 (20261106-01, O-6): l'articolo ritirato si salta, con
-    --   lo stesso BB del guard di riga: la copia scrive solo cio' che passa.
+    --    L'articolo ritirato si salta, con lo stesso BB del guard di
+    --    riga: la copia scrive solo cio' che passa.
     SELECT count(*) INTO v_righe_sorg
       FROM vendite.listini_righe r
      WHERE r.listino_versione_id = p_sorgente_id
@@ -106,10 +104,11 @@ BEGIN
        AND NOT script.fn_e_obsoleto(a.obsoleto_dal);
     GET DIAGNOSTICS v_righe = ROW_COUNT;
 
-    -- 5. I componenti attivi, nel periodo comune alla riga di
-    --    distinta e alla versione nuova; gli altri si saltano.
-    --    Si saltano anche quelli dell'articolo ritirato (O-6).
-    SELECT count(*) INTO v_comp_sorg
+    -- 5. I componenti attivi, uno per legame di distinta, col periodo
+    --    del legame. Si salta il legame che non tocca il periodo della
+    --    versione nuova, e quello dell'articolo ritirato. Se la
+    --    sorgente ha piu' periodi per un legame vale l'ultimo prezzo.
+    SELECT count(DISTINCT c.articolo_componente_id) INTO v_comp_sorg
       FROM vendite.listini_righe_componenti c
      WHERE c.listino_versione_id = p_sorgente_id
        AND c.attivo IS TRUE;
@@ -117,11 +116,10 @@ BEGIN
     INSERT INTO vendite.listini_righe_componenti (
            listino_versione_id, articolo_componente_id, articolo_padre_id,
            articolo_figlio_id, prezzo, iva_id, valido_dal, valido_al, attivo)
-    SELECT v_nuova_id, c.articolo_componente_id, c.articolo_padre_id,
+    SELECT DISTINCT ON (c.articolo_componente_id)
+           v_nuova_id, c.articolo_componente_id, c.articolo_padre_id,
            c.articolo_figlio_id, c.prezzo, c.iva_id,
-           GREATEST(ac.valido_dal, p_valido_dal),
-           -- LEAST ignora i NULL: NULL solo se aperte entrambe.
-           LEAST(ac.valido_al, p_valido_al),
+           ac.valido_dal, ac.valido_al,
            TRUE
       FROM vendite.listini_righe_componenti c
       JOIN catalogo.articoli_componenti ac ON ac.id = c.articolo_componente_id
@@ -131,11 +129,12 @@ BEGIN
        AND NOT script.fn_e_obsoleto(ap.obsoleto_dal)
        AND GREATEST(ac.valido_dal, p_valido_dal)
            <= LEAST(COALESCE(ac.valido_al, 'infinity'::date),
-                    COALESCE(p_valido_al,  'infinity'::date));
+                    COALESCE(p_valido_al,  'infinity'::date))
+     ORDER BY c.articolo_componente_id, c.valido_dal DESC;
     GET DIAGNOSTICS v_componenti = ROW_COUNT;
 
-    -- 6. rev 2026-10-31 (20261031-38, D-2-bis): i kit, con la loro periodicita'.
-    --    rev 2026-11-06 (O-6): non quelli dell'articolo ritirato.
+    -- 6. I kit, con la loro periodicita', tranne quelli dell'articolo
+    --    ritirato.
     INSERT INTO vendite.listini_kit (listino_versione_id, articolo_padre_id, periodicita, meta)
     SELECT v_nuova_id, k.articolo_padre_id, k.periodicita, k.meta
       FROM vendite.listini_kit k
@@ -149,7 +148,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_clona_versione_listino(p_sorgente_id bigint, p_codice_versione character varying, p_valido_dal date, p_valido_al date)
-IS 'VERBO «Clona» di una versione di listino, in una transazione: la sorgente nel perimetro, da qualunque stato (SECURITY INVOKER, la RLS delle tabelle del listino; FOR KEY SHARE; non trovata E_VENDITE_LISTINO_VERSIONE_NOT_FOUND); prima cio'' che vieta, sul campo valido_dal (il primo motivo di script.fn_check_versione_listino_clonabile: E_LISTINO_VERSIONE_CLONE_PRIMA_DELLA_SORGENTE); poi la versione nuova dello stesso listino (codice, decorrenza e fine dai parametri; nasce BOZZA, attivo e meta dai default), le righe attive della sorgente (articolo, unita'', prezzo, periodicita'', meta), i kit, e i componenti attivi con la validita'' ricalcolata come intersezione fra la riga di distinta e la versione nuova; si saltano i componenti senza intersezione. L''articolo ritirato alla data operativa (script.fn_e_obsoleto, lo stesso BB del guard di riga e del picker) non si ricopia: si saltano la sua riga, i suoi componenti e i suoi kit, e la copia non si ferma, perche'' una versione nuova e'' un impegno nuovo a vendere. Ritorna la versione nuova, le righe e i componenti copiati, i componenti saltati (anche quelli dell''articolo ritirato) e le righe saltate. Il permesso d''area resta al backend. EXECUTE solo all''applicazione.';
+IS 'VERBO «Clona» di una versione di listino, in una transazione: la sorgente nel perimetro, da qualunque stato (SECURITY INVOKER, la RLS delle tabelle del listino; FOR KEY SHARE; non trovata E_VENDITE_LISTINO_VERSIONE_NOT_FOUND); prima cio'' che vieta, sul campo valido_dal (il primo motivo di script.fn_check_versione_listino_clonabile: E_LISTINO_VERSIONE_CLONE_PRIMA_DELLA_SORGENTE); poi la versione nuova dello stesso listino (codice, decorrenza e fine dai parametri; nasce BOZZA, attivo e meta dai default), le righe attive della sorgente (articolo, unita'', prezzo, periodicita'', meta), i kit, e i componenti attivi, uno per legame di distinta e col periodo del legame (se la sorgente ne ha piu'' periodi vale l''ultimo prezzo); si salta il legame che non tocca il periodo della versione nuova. L''articolo ritirato alla data operativa (script.fn_e_obsoleto, lo stesso BB del guard di riga e del picker) non si ricopia: si saltano la sua riga, i suoi componenti e i suoi kit, e la copia non si ferma, perche'' una versione nuova e'' un impegno nuovo a vendere. Ritorna la versione nuova, le righe e i componenti copiati, i componenti saltati (anche quelli dell''articolo ritirato) e le righe saltate. Il permesso d''area resta al backend. EXECUTE solo all''applicazione.';
 ```
 
 </div>

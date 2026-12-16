@@ -1,12 +1,14 @@
 # listini_righe_componenti
 
+> **Ultimo aggiornamento**: 16 dicembre 2026
+
 > **Vedi anche**
 >
 > - [vendite.listini_versioni](/dbzero/vendite/tabelle/listini_versioni) — versione listino di riferimento
 > - [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — riga BoM di riferimento
 > - [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — padre e figlio (denorm)
 > - [vendite.listini_righe](/dbzero/vendite/manual/listini_righe) — prezzi standalone (non compositi)
-> - [script.trgfn_listini_righe_comp_guard_coerenza_bom](/dbzero/script/manual/trgfn_listini_righe_comp_guard_coerenza_bom) — guard 7 invarianti BoM
+> - [script.trgfn_listini_righe_comp_guard_coerenza_bom](/dbzero/script/manual/trgfn_listini_righe_comp_guard_coerenza_bom) — guard di coerenza con la distinta
 > - [vendite.trgfn_listini_righe_comp_guard_immutabilita_v5](/dbzero/vendite/manual/trgfn_listini_righe_comp_guard_immutabilita_v5) — guard immutabilità versione attiva
 > - [vendite.fn_resolve_prezzo_listino_v2](/dbzero/vendite/manual/fn_resolve_prezzo_listino_v2) — resolver che consulta questa tabella
 
@@ -61,7 +63,7 @@ CREATE TABLE vendite.listini_righe_componenti (
 | `articolo_figlio_id` | `UUID` FK | Articolo componente — denorm di `articoli_componenti.componente_id` |
 | `prezzo` | `NUMERIC(18,6)` | Prezzo bundle del componente in questo contesto listino |
 | `iva_id` | `BIGINT` FK | Aliquota IVA (deve coincidere con quella del padre/figlio per invariante BoM) |
-| `validita` | `DATERANGE` | Periodo di validità del prezzo bundle |
+| `validita` | `DATERANGE` | Periodo del prezzo bundle: quello del **legame** di distinta, non quello della versione (vedi sotto) |
 | `attivo` | `BOOLEAN` | Flag soft-delete — usare `attivo = FALSE` invece di DELETE |
 | `meta` | `JSONB` | Metadati liberi |
 
@@ -87,6 +89,22 @@ Colonne audit: `user_insert`, `data_insert`, `user_update`, `data_update`, `tx_i
 | `trg_listini_righe_componenti_a05_guard_immutabilita_ins_upd_dlt` | `_a05_` | `BEFORE INSERT OR UPDATE OR DELETE` | `vendite.trgfn_listini_righe_comp_guard_immutabilita_v5` |
 | `trg_listrighe_comp_audit_data_user_ins_upd` | — | `BEFORE INSERT OR UPDATE` | `script.trgfn_audit_data_user_generic` |
 | `trg_listrighe_comp_gen_tx_id_ins_upd` | — | `BEFORE INSERT OR UPDATE` | `dbops.trgfn_tx_id_managed` |
+
+---
+
+## Il periodo è quello del legame
+
+Il periodo di una riga dice **quando il componente sta nel kit**, e nient'altro. Quando la versione vale lo dice la
+versione, in un posto solo. Per questo una riga può cominciare prima della sua versione, o finire dopo: chi legge un
+prezzo passa sempre dalla versione, e fuori dal suo periodo nessuno legge la riga.
+
+* Il periodo sta dentro quello del legame: lo garantisce la chiave esterna temporale
+  `fk_listrighe_comp_articoli_comp_temporal`.
+* Spostare la fine della versione non chiede di toccare queste righe: il prezzo del kit la segue da sé.
+* Un legame che si allunga porta con sé i suoi prezzi
+  ([`catalogo.trgfn_articoli_componenti_prolunga_prezzi`](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_prolunga_prezzi));
+  uno che si chiude li chiude, con la conferma
+  ([`catalogo.fn_chiudi_legame_distinta`](/dbzero/catalogo/manual/fn_chiudi_legame_distinta)).
 
 ---
 

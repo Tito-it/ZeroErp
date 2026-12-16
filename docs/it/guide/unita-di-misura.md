@@ -1,6 +1,6 @@
 # Guida — Le unità di misura
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori del catalogo, sviluppatori backend/frontend, DBA
 >
@@ -153,10 +153,11 @@ periodo della versione. La regola si tiene da tre lati:
 
 * **il prezzo scritto**: un prezzo nuovo, o riacceso, in un'unità che in un giorno del periodo non si converte è
   rifiutato;
-* **il periodo allungato**: una versione di listino non si allunga su giorni in cui l'unità di un suo prezzo non
-  si converte;
+* **il periodo allungato**: una versione di listino non si allunga, e non si riapre se era finita, su giorni in cui
+  l'unità di un suo prezzo non si converte;
 * **il catalogo che cambia sotto**: un'unità dell'articolo o una conversione generale non si chiude, non si spegne
-  e non si toglie se lascia scoperto il prezzo di una versione di listino **attiva**. Si giudica alla fine
+  e non si toglie se lascia scoperto il prezzo di una versione di listino **attivata e non ancora finita**,
+  in vigore o futura. Si giudica alla fine
   dell'operazione, quindi «chiudi la vecchia e inserisci la nuova» insieme passa. Il rimedio, altrimenti, è
   chiudere prima quelle versioni di listino.
 
@@ -186,7 +187,7 @@ I prezzi di listini di altre aziende, che l'operatore non vede, si contano nel m
 | `E_UOM_STORIA_CHIUSA` | si cambia la fine di una conversione già finita |
 | `E_UOM_STORIA_CHIUSURA_RETROATTIVA` | la fine nuova è prima di ieri (il messaggio dice la prima data ammessa) |
 | `E_UOM_STORIA_IN_VIGORE` | si spegne, si riaccende o si cancella una conversione che ha già giorni passati |
-| `E_UOM_CHIUSURA_CON_LISTINI_ATTIVI` | la chiusura lascerebbe scoperto un prezzo di un listino attivo |
+| `E_UOM_CHIUSURA_CON_LISTINI_ATTIVI` | la chiusura lascerebbe scoperto un prezzo di una versione di listino attivata e non finita |
 | `E_LISTINO_UOM_NON_CONVERTIBILE` | un prezzo di listino in un'unità che in un giorno del periodo non si converte, o una versione allungata su quei giorni |
 | `E_UOM_RIGA_BASE_NASCITA_ERRATA` | la riga base nasce su un'unità diversa da quella dell'articolo, o spenta |
 | `E_UOM_RIGA_BASE_IMMUTABILE` | si spegne o si toglie la riga base |

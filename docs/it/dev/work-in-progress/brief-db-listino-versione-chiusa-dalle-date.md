@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-16
 
-**Riparte: la sessione DB, al via di Tid, col giro 1a.** Il giro 0 (`20261216-01` … `-05`, §12.6) è applicato su dbdev il
-2026-12-16, con la doc rigenerata; l'esito dei suoi pgTAP come app è da riportare qui. In parallelo il team BE/FE con R-2 (§11.7) e R-3 (§12.6). L'ordine: giro 0 (sconto), giro 1a, metà BE/FE, giro 1b, giro 2
+**Riparte: il team BE/FE, con la sua metà del giro 1a** (§10.5, §13.5). Il giro 1a (§13: `20261216-10` … `-29` e due CSV)
+è applicato su dbdev e sullo scratch il 2026-12-16, la doc è rigenerata e i pgTAP sono verdi. Il giro 0 (`20261216-01` … `-05`, §12.6) è applicato su dbdev il 2026-12-16 e i
+suoi pgTAP sono verdi come app. In parallelo il team BE/FE con R-2 (§11.7) e R-3 (§12.6). L'ordine: giro 0 (sconto), giro 1a, metà BE/FE, giro 1b, giro 2
 (il contratto segue il listino, D-9). L'analisi critica del 2026-12-16 è nel §11; le decisioni **rilette dopo D-9** sono nel §12. Il modello è deciso e confermato (§1): la versione di listino tiene la sola
 distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita lo dicono le sue date. Il 2026-12-15 l'analisi critica ha riletto il censimento sul catalogo di dbdev e lo ha corretto
 (§3.2, §3.4, §4).
@@ -20,18 +21,20 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 | 5c | sessione DB | ✅ L'analisi critica dopo R-1, con D-8 riprodotta sul DB (2026-12-16) | §11 | — |
 | 5d | Tid | ✅ Il giro in due tempi, la parola «finita», D-9, le quote fisse nuove, lo sconto per primo (2026-12-16). D-8 nella forma del §11.2 confermata lo stesso giorno | §11.6 … §11.9 | — |
 | 5f | Tid | ✅ P-1 (vale la periodicità del contratto, il prezzo si converte), P-2 (i prezzi bloccati sul contratto si sviluppano, nel giro 2), P-3, P-4 (2026-12-16) | §12.4, §12.5 | — |
-| 5e | sessione DB | **Giro 0, il primo passo**: i canoni applicano lo sconto globale del contratto e convertono il prezzo alla periodicità della riga. ✅ Applicato su dbdev (2026-12-16); da riportare i pgTAP come app | §11.9, §12.4, §12.6 | — |
+| 5e | sessione DB | **Giro 0, il primo passo**: i canoni applicano lo sconto globale del contratto e convertono il prezzo alla periodicità della riga. ✅ Applicato su dbdev, pgTAP verdi come app (2026-12-16) | §11.9, §12.4, §12.6 | — |
 | 5h | team BE/FE | R-3: il riallineamento e lo sblocco del prezzo di una riga nata da un contratto passano il contratto al risolutore | §12.6 | — (il giro 0 è applicato) |
-| 6 | sessione DB | Il giro 1a, che aggiunge: i lettori dalla data, lo stato visibile, D-2, D-5, D-8, i pgTAP | §7, §10.3, §10.4, §11 | 5d, 5e e il via |
-| 7 | team BE/FE | La sua metà, dal censimento di R-1 | §10.5 | 6 |
+| 6 | ✅ sessione DB | Il giro 1a, che aggiunge: i lettori dalla data, lo stato visibile, D-2, D-5, D-8, i pgTAP. Scritto e provato sullo scratch (2026-12-16) | §13 | — |
+| 6b | ✅ Tid | L'apply del giro 1a, la doc rigenerata, i pgTAP verdi (2026-12-16) | §13.4 | — |
+| 7 | team BE/FE | La sua metà, dal censimento di R-1 e dal giro 1a | §10.5, §13.5 | — (il giro 1a è applicato) |
 | 7b | sessione DB | Il giro 1b, che toglie: la conversione delle righe, il ritiro di CHIUSA, la lista 112 sullo stato visibile | §11.3 | 7 |
 | 7c | team BE/FE | R-2: il censimento dei lettori della versione scritta sul contratto | §11.7 | — |
 | 7d | sessione DB, poi BE/FE | Il giro 2: il contratto segue il listino (D-9), salvo i contratti a prezzi bloccati (P-2) | §11.7, §12.2, §12.5 | 6, 7c, 5g |
 | 5g | Tid | ✅ B-1 … B-3, le regole dei prezzi bloccati (2026-12-16) | §12.5 | — |
 | 8 | sessione DB | Le guide e la chiusura del brief | §5, §9 | 7b, 7d |
 
-**Decisioni aperte di Tid**: nessuna. Il via al giro 0 è del 2026-12-16.
-**Da committare**: niente; il giro 0, questo brief e la sua voce in `PROJECT_CONTEXT` sono nel commit del 2026-12-16.
+**Decisioni aperte di Tid**: nessuna. Il via al giro 0 e quello al giro 1a sono del 2026-12-16.
+**Da committare**: il giro 1a intero (changeSet, CSV, pgTAP, pagine `manual/`, guide, questo brief e la sua voce in
+`PROJECT_CONTEXT`), dopo l'apply e con la doc rigenerata.
 
 **Brief vicini verificati** (2026-12-13):
 * nessun brief aperto lavora sugli stati della versione di listino;
@@ -67,6 +70,10 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
   versione fissata;
 * giro 0 (2026-12-16): `gestione-contratti` §4-bis e `gestione-listini` §2.1 **indietro** sulla periodicità diversa dal
   listino, aggiornate nello stesso giro;
+* giro 1a (2026-12-16): `gestione-listini`, `distinta-dei-kit`, `unita-di-misura`, `modello-documento-di-vendita` §10 e
+  `processi-pgagent-funzionali` aggiornate nello stesso giro. Nominano ancora il job che scrive CHIUSA, perché c'è
+  fino al 1b: le due righe si tolgono lì. `gestione-ordini`, `gestione-preventivi` e `gestione-offerte-commerciali`
+  **coerenti**: non descrivono lo stato di una versione finita;
 * `automazione-db` (aggiunta il 2026-12-15): **coerente**. Cita solo la tabella
   `dbops.automazione_chiusura_scadenze`, che resta per contratti e preventivi.
 
@@ -99,21 +106,33 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 - [x] Il prezzo dei canoni con lo sconto globale del contratto (2026-12-16, §12.6)
 - [x] Il prezzo del listino convertito alla periodicità della riga (P-1, §12.4), col suo pgTAP rosso prima (2026-12-16)
 - [x] L'apply di `20261216-01` … `-05` e la doc autogenerata (Tid, 2026-12-16)
-- [ ] I pgTAP del perimetro come app, a partire da `vendite/test-canoni-sconto-e-periodicita-v1` (Tid)
+- [x] I pgTAP del perimetro come app, a partire da `vendite/test-canoni-sconto-e-periodicita-v1` (Tid, verdi il 2026-12-16)
 - [ ] R-3, il riallineamento col contratto esplicito (team BE/FE, §12.6)
 - [ ] Le attività già generate senza sconto o con la periodicità sbagliata: il censimento, e l'esito a Tid
 
-**Fase 2 — Il giro DB**
-- [ ] I pgTAP che costruiscono i casi del §4 (versione finita, finestra prima del job, versione futura)
-- [ ] I lettori dalla data (§3.2) e il guard della versione finita
-- [ ] Lo stato visibile (D-4) e la descrizione «Attivata» (D-3)
-- [ ] I messaggi e i valori che portano il codice dello stato (D-5)
-- [ ] La conversione delle versioni CHIUSA, il ritiro di CHIUSA, del verbo, del CHECK e della riga del job
+**Fase 2 — Il giro 1a, aggiunge (§13)**
+- [x] I pgTAP che costruiscono i casi del §4 e del §11.1 (2026-12-16)
+- [x] I lettori dalla data (§3.2) e il guard della versione ferma (2026-12-16)
+- [x] Lo stato visibile (D-4) (2026-12-16)
+- [x] La riapertura dell'ultima finita, coi controlli sulle righe e il blocco del listino (D-2, §11.5) (2026-12-16)
+- [x] I messaggi e i valori che portano il codice dello stato (D-5) (2026-12-16)
+- [x] Il prezzo dei componenti col periodo del legame, e il legame allungato (D-8, §11.2) (2026-12-16)
+- [x] Il ritiro di `chk_listini_versioni_chiusa_con_fine` (2026-12-16)
+- [x] Le guide e le pagine `manual/` (§5) (2026-12-16)
+- [x] La verifica critica del giro, col `20261216-29` (2026-12-16)
+- [x] L'apply di `20261216-10` … `-29` coi due CSV, e la doc autogenerata (Tid, 2026-12-16)
+- [x] I pgTAP del perimetro (Tid, verdi il 2026-12-16, §13.4)
+
+**Fase 2-bis — Il giro 1b, toglie (dopo la Fase 3, §11.3)**
+- [ ] La conversione delle versioni CHIUSA, il ritiro di CHIUSA, del passaggio, del verbo e della riga del job col suo bersaglio
 - [ ] L'esclusione sul solo stato attivato (CSV dell'automazione)
-- [ ] Le guide e le pagine `manual/` (§5)
+- [ ] Gli helper pgTAP, la riga 1156 della lista 112, la descrizione «Attivata» (D-3)
+- [ ] Il ritiro di `stato_versione` da `vendite.fn_prezzi_legame_oltre_la_fine`
+- [ ] La bonifica dei prezzi dei componenti, ripetuta (§13.3)
+- [ ] Le righe delle guide sul job che scrive CHIUSA
 
 **Fase 3 — Il giro BE/FE**
-- [ ] La metà applicativa di R-1 (§10.5)
+- [ ] La metà applicativa di R-1 e del giro 1a (§10.5, §13.5)
 
 **Fase 3-bis — Il giro 2, il contratto segue il listino (D-9, §11.7, §11.8)**
 - [ ] I pgTAP dei cinque casi del §11.8
@@ -381,6 +400,7 @@ Non sono problemi:
 | --- | --- | --- | --- |
 | lo stato CHIUSA, con `chk_listini_versioni_chiusa_con_fine` e il ramo CHIUSA del guard di transizione | «una versione CHIUSA ha la fine validità, ed è passata» | i lettori di `'CHIUSA'` del §3.2 | si adeguano: leggono la fine validità, cioè il fatto da cui la garanzia veniva |
 | il job delle scadenze sul listino | «una versione con la fine passata, dopo la notte, non è più ATTIVA» | `fn_check_listino_congelabile`, `fn_check_versione_listino_chiudibile`, il guard per stato, `fn_listini_attivi_uom_non_convertibili` | si adeguano: leggono la data, senza la finestra (§4.3). La fine validità si può ancora spostare dopo la scadenza solo sull'ultima versione del listino (D-2, §4.1) |
+| il guard 7 di `script.trgfn_listini_righe_comp_guard_coerenza_bom`, ritirato col `20261216-22` | «il periodo del prezzo di un componente sta dentro quello della versione» | `fn_resolve_prezzo_listino_v2_esito`, `fn_contratto_kit_componenti`, `fn_espandi_listino_versione`, `fn_contratti_addebiti_maturati_con_provenienza`, `fn_check_esclusione_articolo_documento`, `fn_prezzi_legame_oltre_la_fine`, `fn_check_versione_listino_eliminabile`, `fn_elimina_versione_listino`, `fn_check_versione_listino_attivabile` | i primi cinque non ne dipendono: passano dalla versione, che dice quando vale. `fn_prezzi_legame_oltre_la_fine` si adegua: decide sull'inizio più tardo fra riga e versione. Le due dell'eliminazione non guardano il periodo. `fn_check_versione_listino_attivabile` ne dipendeva (contava come prezzo anche un componente il cui legame non tocca la versione): si adegua col `20261216-29` (Tid, 2026-12-16). Lato BE i tre lettori di `listini_repository` (conteggio, elenco, anteprima del kit) passano dalla versione: non ne dipendono |
 | la scrittura dello stato CHIUSA nello storico | «c'è una riga di storico quando la versione si chiude» | nessuno | non ne dipende nessun lettore DB; quelli applicativi li censisce R-1 |
 
 ## 10. R-1, il censimento applicativo (team BE/FE, 2026-12-15)
@@ -561,9 +581,9 @@ vieterebbe di togliere la fine a una CHIUSA (R-DB-5). I giri DB restano due, com
 * **§4.7, i controlli della riapertura.** Le unità di misura sono già coperte:
   `trg_listini_versioni_a10_guard_uom_periodo_upd` scatta quando il periodo si allarga. Manca la struttura
   dell'articolo: `script.fn_check_riga_documento_su_contesto` sulle righe della versione, la stessa di
-  `catalogo.fn_articolo_righe_vive_non_ammesse`. ⚠️ Quella check rifiuta anche l'articolo ritirato, che non ferma il
-  prolungamento di una versione in vigore: per la riapertura quel motivo si esclude, perché le righe di una finita
-  non si possono togliere.
+  `catalogo.fn_articolo_righe_vive_non_ammesse`. L'articolo ritirato non ferma la riapertura, e non serve
+  escluderlo: quella check porta il motivo solo per una scelta nuova (`p_scelta_nuova` di
+  `script.fn_check_articolo_riga_su_contesto`), non per una riga che c'è già.
 * **D-2 e due operatori insieme.** I verbi bloccano la sola versione. Mentre uno prolunga l'ultima finita, un altro può
   attivare la successiva. L'esclusione evita la sovrapposizione, non la riapertura di una versione che ha appena avuto
   una successiva: i due verbi bloccano prima la riga del listino.
@@ -844,3 +864,109 @@ non è fatto, quelle righe non si riallineano.
 
 **Non toccato, da sapere:** l'ordine generato da un'offerta (`vendite.fn_offerta_righe_espanse`) porta il prezzo del periodo del
 listino: un ordine non ha periodicità.
+
+## 13. Il giro 1a, scritto il 2026-12-16 (da applicare)
+
+Via di Tid del 2026-12-16. Aggiunge, secondo il §11.3: CHIUSA resta nel vocabolario e il job continua a scriverla, ma
+nessuna regola ne dipende. I lettori scrivono «attivata» come **non iniziale**, quindi una CHIUSA si comporta come
+ogni altra versione finita.
+
+### 13.1 I changeSet
+
+| ChangeSet | Che cosa fa |
+| --- | --- |
+| `20261216-10` | `script.fn_validita_finita(date)`: il building block di D-1. Mai NULL, falso senza data |
+| `20261216-11` | `vendite.fn_listino_versione_stato_visibile(stato, dal, al)`: D-4. Codice (`IN_BOZZA`, `FUTURA`, `IN_VIGORE`, `FINITA`), descrizione, ordine; sempre una riga |
+| `20261216-12` | `vendite.fn_listino_versione_ferma`: finita, e il listino ha una versione attivata successiva (D-2) |
+| `20261216-13` | ritira `chk_listini_versioni_chiusa_con_fine` |
+| `20261216-14` | `fn_versioni_listino_da_chiudere`: una finita non si accorcia |
+| `20261216-15` | `fn_check_versione_listino_chiudibile`: la ferma, la riapertura col controllo delle righe |
+| `20261216-16` | `fn_check_listino_riga_scrivibile` e `…_rettificabile`: «finita» dalla data |
+| `20261216-17` | `fn_check_listino_congelabile`: un'offerta non congela una finita, una futura sì |
+| `20261216-18` | `fn_articolo_righe_vive_non_ammesse`: le righe di una finita non sono vive |
+| `20261216-19` | `fn_listini_attivi_uom_non_convertibili`: conta le attivate non finite |
+| `20261216-20` | `trgfn_listini_versioni_guard_per_stato`: la fine si cambia, salvo che la versione sia ferma |
+| `20261216-21` | i due verbi bloccano prima la riga del listino (§11.5) |
+| `20261216-22` | ritira il guard 7: il periodo della riga non si confronta con la versione |
+| `20261216-23` | la porta del legame ammette anche la fine **uguale** a quella del legame |
+| `20261216-24` | `fn_clona_versione_listino` copia il periodo del legame |
+| `20261216-25` | `fn_prezzi_legame_oltre_la_fine`, ricreata: l'esito sull'inizio più tardo fra riga e versione, `stato_visibile` in coda |
+| `20261216-26` | `trg_articoli_componenti_z10_prolunga_prezzi_upd`: un legame allungato porta con sé i suoi prezzi |
+| `20261216-27` | soli COMMENT dei lettori la cui logica non cambia |
+| `20261216-28` | bonifica una tantum: i prezzi dei componenti prendono il periodo del legame |
+| `20261216-29` | `fn_check_versione_listino_attivabile`: un componente conta solo se il suo periodo tocca la versione |
+
+CSV: `messaggi_errore` (otto testi riscritti, l'id 1706 nuovo) e `codici_errore` (sette note riscritte, un codice nuovo:
+`E_LISTINO_VERSIONE_RIAPERTURA_RIGA_NON_AMMESSA`, CONFLITTO_STATO).
+
+### 13.2 Definito qui
+
+* **Togliere la fine a una finita** è una riapertura, con gli stessi controlli (R-DB-5).
+* **Riaprire ridà i prezzi anche ai giorni fra la vecchia fine e oggi**: la versione è un periodo solo, senza buchi.
+* **Una finita con «successiva» spenta**: non conta. Fuori dalla bozza `attivo` non si cambia, quindi per le strade di
+  oggi il caso non nasce.
+* **Due motivi e due chiavi** sotto `E_LISTINO_VERSIONE_NON_CHIUDIBILE`: `VERSIONE_NON_ATTIVA` (bozza) e
+  `VERSIONE_CHIUSA` (ferma), con la chiave `vendite.listini.azione_reason.versione_chiusa_con_successiva` (R-DB-4).
+* **Il legame allungato non chiede conferma** e vale per i listini di tutte le aziende: non cambia un prezzo, ne
+  conserva la validità. Accorciare chiede la conferma, come oggi.
+* **Il conteggio da confermare alla chiusura di un legame comprende le versioni finite**, perché la chiave esterna
+  temporale le tiene dentro il periodo del legame come le altre. Cresce anche il conteggio dei prezzi di altre aziende
+  (`E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`).
+
+### 13.3 La bonifica
+
+Per ogni versione e legame, il primo periodo attivo prende l'inizio del legame e l'ultimo la sua fine; le righe spente
+non si toccano. Una seconda corsa non cambia niente. Su dbdev, letto il 2026-12-16, tocca 14 righe.
+
+⚠️ **Si ripete nel 1b.** Finché il BE scrive il periodo ristretto alla versione (§13.5, punto 2), ogni kit salvato in
+bozza rinasce col difetto del caso C: prolungata la versione, i suoi componenti non hanno prezzo nella parte nuova.
+
+Il rollback del `-28` riporta le righe dentro la versione, ma non ricostruisce un periodo che era più stretto di così.
+
+### 13.4 Prove, e che cosa resta da provare
+
+Sullo scratch, da owner, in `ROLLBACK`:
+
+* i 19 changeSet fino al `-28` in lotto, e l'andata e ritorno dei rollback: catalogo identico. Firme e risultati delle 924 funzioni
+  già presenti in `vendite`, `script` e `catalogo` identici (esclusa quella ricreata apposta);
+* `vendite/test-listino-versione-finita-dalle-date-v1` 31 su 31 (coi messaggi del CSV caricati; il 30 è l'articolo ritirato, aggiunto
+  dalla verifica del 2026-12-16) e `vendite/test-listino-prezzi-kit-periodo-del-legame-v1`
+  22 su 22: i casi A, B, C e D del §11.1, il legame allungato anche in un'altra azienda, una CHIUSA prolungata, e
+  l'attivazione coi soli prezzi fuori dal periodo (19-22, `20261216-29`: il 19 è rosso senza il changeSet, il 21 senza
+  il filtro sul motivo 3);
+* otto pgTAP esistenti aggiornati alla regola nuova, verdi. `test-listini-righe-comp-guard-coerenza-bom-v1` sullo
+  scratch saltava tutti i casi per mancanza di dati: ora la fixture è costruita;
+* la bonifica su righe costruite, due corse e il rollback;
+* la regressione: 164 pgTAP del perimetro, con quattro rossi nuovi, tutti per la regola cambiata e corretti; altri 358 di
+  `dbops`, `config`, `script` e `catalogo`, senza rossi nuovi. Due di questi (`test-porta-override-permessi-v1`,
+  `test-search-soggetti-universale`) da owner si interrompono allo stesso punto anche senza il lotto. Escluso
+  `test-toponomastica-stradario-generale`, che non comincia con `BEGIN`.
+
+**Dopo l'apply** (Tid, 2026-12-16): changeSet e CSV caricati, pgTAP verdi. **Non provato**: il comportamento con due
+sessioni insieme (il blocco del listino è letto dal corpo, non costruito).
+
+**I pgTAP del giro**: i due nuovi, poi `test-fn-chiudi-clona-versione-listino-v1`,
+`test-listini-righe-comp-guard-coerenza-bom-v1`, `test-listino-riga-scrivibile-v1`, `test-listino-spegnimento-storia-v1`,
+`test-listino-uom-periodo-v1`, `test-listino-versione-al-modello-v1`, `test-listino-versione-in-vigore-v1`,
+`test-srf-una-riga-rows-v1` (tutti in `vendite/`), e `catalogo/test-chiudi-legame-con-prezzi-v1`.
+
+### 13.5 Al team BE/FE: che cosa si aggiunge al §10.5
+
+1. **Le chiavi di traduzione, subito dopo la doc rigenerata.** Mancano in `it.json` e `en.json`
+   `vendite.listini.azione_reason.versione_chiusa_con_successiva` e `…riapertura_riga_non_ammessa`: finché non ci sono,
+   `scripts/check_i18n_keys.py` è rosso. `…versione_chiusa` oggi dice «non si cambia niente»: resta la chiave delle
+   **righe**, e la frase giusta è che i prezzi di una versione finita non si cambiano.
+2. **`listini_repository.upsert_bundle_componenti` scrive il periodo del legame**, non più l'intersezione con la
+   versione. Resta il salto dei legami che non toccano il periodo della versione. Con lui il chiamante, che smette di
+   passare le date della versione come periodo della riga.
+3. **Lo stato visibile** in `_SELECT_VERSIONE`: `CROSS JOIN LATERAL
+   vendite.fn_listino_versione_stato_visibile(v.stato_doc_listino_versione_id, v.valido_dal, v.valido_al)`. `codice` a
+   video, `ordine` per l'ordinamento. La lista 112 passa al campo nuovo solo nel 1b (R-DB-2).
+4. **`ChiusuraLegamePrezziDialog`** legge `stato_visibile` al posto di `stato_versione`, che nel 1b si ritira. La finestra
+   mostra anche le versioni finite.
+5. **Il testo dell'overlap** sta in tre copie: il catalogo, `listini_service` (`ex_listini_versioni_no_overlap`) e
+   `error_messages_fallback`. Quello nuovo è nel CSV; policy e ripieghi si rigenerano, la copia di `listini_service` va
+   tolta o allineata.
+6. **Il codice nuovo** `E_LISTINO_VERSIONE_RIAPERTURA_RIGA_NON_AMMESSA` in `error_policies_generated` e nel ripiego.
+7. **`chiusura_programmata`** dice `stato = 'ATTIVA'`: va scritta come «attivata e non finita» prima del 1b.
+8. Il testo `chiusura_programmata_al` («poi il job la chiude») non è più vero: la versione finisce da sé.

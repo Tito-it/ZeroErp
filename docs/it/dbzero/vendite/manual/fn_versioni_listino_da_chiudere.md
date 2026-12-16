@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_versioni_listino_da_chiudere(p_versione_id)`
 
+> **Ultimo aggiornamento**: 16 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > [vendite.fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino) ·
@@ -12,8 +14,10 @@
 
 ### Regole
 
-* Sono le versioni dello stesso listino, accese, in stato ATTIVA, con decorrenza precedente a
-  quella della versione da attivare e periodo che la tocca.
+* Sono le versioni dello stesso listino, accese, attivate e **non ancora finite**
+  ([`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita)), con decorrenza precedente a quella della versione da attivare e periodo che la tocca.
+* Una versione già finita non si accorcia: se tocca la decorrenza nuova, l'attivazione si ferma sul vincolo che
+  vieta due versioni nello stesso giorno (`E_VENDITE_LISTINO_VERSIONE_OVERLAP`).
 * Prendono la fine al giorno prima della decorrenza nuova (`valido_al_dopo`).
 * Ordinate per decorrenza. Sotto RLS (`SECURITY INVOKER`): i soli listini del perimetro.
 

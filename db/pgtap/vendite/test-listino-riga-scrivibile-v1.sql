@@ -14,7 +14,7 @@
 --   6f-ter (§6.28) e 6f-quater (§6.29).
 --
 -- Semantica attesa (il contratto, non l'implementazione):
---   - in bozza si scrive tutto; in una versione CHIUSA niente
+--   - in bozza si scrive tutto; in una versione finita niente
 --     (E_RIGA_LISTINO_VERSIONE_CHIUSA); in una versione non in bozza e non
 --     chiusa (l'ATTIVA) niente, per ogni operazione e ogni colonna
 --     (E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA): ne' una riga nuova, ne' una
@@ -29,7 +29,7 @@
 --
 -- ⭐ I CASI SI COSTRUISCONO: la versione attiva dal builder (nata in bozza coi
 --   suoi prezzi di kit, poi attivata dal verbo), la chiusa dal builder (dal job,
---   con la fine passata), la bozza dall'INSERT dell'applicazione; il composito K
+--   con la fine passata), la bozza futura dall'INSERT dell'applicazione; il composito K
 --   con la sua distinta (F1, F2), i prezzi dei componenti e il kit sulla bozza e
 --   sull'attiva. Nessuno skip.
 -- ⭐ LA MARCA SPOSTATA: iniziale si sposta da BOZZA a CHIUSA: la chiusa si
@@ -89,7 +89,9 @@ SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni', (SELECT listino_
 CREATE TEMP TABLE t_bozza AS
 WITH ins AS (
     INSERT INTO vendite.listini_versioni (listino_id, codice_versione, valido_dal, valido_al)
-    SELECT listino_id, 'PGTAP_6FT_BOZZA', '2021-01-01'::date, '2021-12-31'::date FROM t_l
+    -- Non finita: nel caso 11, fuori dallo stato iniziale, il motivo e' «non in
+    -- bozza». Una finita direbbe VERSIONE_CHIUSA, dalla data.
+    SELECT listino_id, 'PGTAP_6FT_BOZZA', script.fn_data_operativa() + 400, NULL::date FROM t_l
     RETURNING id
 )
 SELECT id FROM ins;

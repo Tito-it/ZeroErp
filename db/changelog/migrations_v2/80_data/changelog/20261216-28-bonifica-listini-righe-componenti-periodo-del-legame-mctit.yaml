@@ -1,0 +1,97 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# BONIFICA: i prezzi dei componenti prendono il periodo del loro legame
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, D-8 nella forma del §11.2.
+#
+#   Le righe scritte finora portano l'intersezione fra legame e versione. Per ogni versione e
+#   legame la prima riga attiva prende l'inizio del legame e l'ultima la sua fine; un periodo in
+#   mezzo resta com'e'. Le righe spente non si toccano.
+#   In 80_data, dopo 20_code: prima il guard di coerenza (20261216-22) rifiuterebbe il periodo
+#   fuori dalla versione. Su un database nuovo non trova righe.
+#   Fuori dalla bozza le righe non si scrivono, e la porta del legame lascia cambiare la sola
+#   fine: si sospende il guard della tabella, il solo che lo vieta, dentro la transazione del
+#   changeSet. Gli altri trigger (tx_id, audit, date) lavorano. Idempotente.
+#   Il backend scrive ancora l'intersezione finche' non si adegua: si ripete nel giro 1b.
+#   Rollback: l'intersezione con la versione, che era la regola di scrittura di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261216-28-bonifica-listini-righe-componenti-periodo-del-legame-mctit.yaml
+
+  - changeSet:
+      id: 20261216-28-bonifica-listini-righe-componenti-periodo-del-legame
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Una tantum: i prezzi dei componenti dei kit prendono il periodo del legame di distinta, non piu' ristretto alla versione.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.listini_righe_componenti
+                  DISABLE TRIGGER trg_listini_righe_componenti_a05_guard_immutabilita_ins_upd_dlt;
+
+              DO $bonifica$
+              DECLARE
+                  -- Tipo esplicito: un conteggio.
+                  v_righe integer;
+              BEGIN
+                  WITH ordinate AS (
+                      SELECT lrc.id, ac.valido_dal AS legame_dal, ac.valido_al AS legame_al,
+                             lrc.valido_dal, lrc.valido_al,
+                             row_number() OVER (PARTITION BY lrc.listino_versione_id, lrc.articolo_componente_id
+                                                ORDER BY lrc.valido_dal)      AS dalla_prima,
+                             row_number() OVER (PARTITION BY lrc.listino_versione_id, lrc.articolo_componente_id
+                                                ORDER BY lrc.valido_dal DESC) AS dall_ultima
+                        FROM vendite.listini_righe_componenti lrc
+                        JOIN catalogo.articoli_componenti ac ON ac.id = lrc.articolo_componente_id
+                       WHERE lrc.attivo IS TRUE
+                  ), nuove AS (
+                      SELECT o.id,
+                             CASE WHEN o.dalla_prima = 1 THEN o.legame_dal ELSE o.valido_dal END AS dal,
+                             CASE WHEN o.dall_ultima = 1 THEN o.legame_al  ELSE o.valido_al  END AS al
+                        FROM ordinate o
+                  )
+                  UPDATE vendite.listini_righe_componenti lrc
+                     SET valido_dal = n.dal,
+                         valido_al  = n.al
+                    FROM nuove n
+                   WHERE n.id = lrc.id
+                     AND (lrc.valido_dal, lrc.valido_al) IS DISTINCT FROM (n.dal, n.al);
+
+                  GET DIAGNOSTICS v_righe = ROW_COUNT;
+                  RAISE NOTICE 'Prezzi dei componenti portati al periodo del legame: %', v_righe;
+              END
+              $bonifica$;
+
+              ALTER TABLE vendite.listini_righe_componenti
+                  ENABLE TRIGGER trg_listini_righe_componenti_a05_guard_immutabilita_ins_upd_dlt;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.listini_righe_componenti
+                  DISABLE TRIGGER trg_listini_righe_componenti_a05_guard_immutabilita_ins_upd_dlt;
+
+              UPDATE vendite.listini_righe_componenti lrc
+                 SET valido_dal = GREATEST(lrc.valido_dal, lv.valido_dal),
+                     valido_al  = LEAST(lrc.valido_al, lv.valido_al)
+                FROM vendite.listini_versioni lv
+               WHERE lv.id = lrc.listino_versione_id
+                 AND lrc.attivo IS TRUE
+                 AND lrc.validita && lv.validita
+                 AND NOT (lv.validita @> lrc.validita);
+
+              ALTER TABLE vendite.listini_righe_componenti
+                  ENABLE TRIGGER trg_listini_righe_componenti_a05_guard_immutabilita_ins_upd_dlt;

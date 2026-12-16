@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Prezzi bundle per componenti BoM in contesto versione listino. Una riga = prezzo del componente X del padre Y nella versione V. Immutabile quando versione ATTIVA (guard 20260513-20). Prezzo padre composito = SUM(componenti). rev 2026-05-13.
+> I prezzi dei componenti dei kit in una versione di listino. Una riga: il prezzo del componente di un legame di distinta nella versione. Il prezzo del kit e' la somma dei prezzi dei componenti per i loro coefficienti. Si scrive solo in bozza (vendite.trgfn_listini_righe_comp_guard_immutabilita_v5). valido_dal e valido_al sono il periodo del legame, non quello della versione: quando la versione finisce non viene piu' scelta, e i suoi prezzi finiscono con lei.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

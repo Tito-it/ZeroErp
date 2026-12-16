@@ -1,0 +1,104 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_versioni_listino_da_chiudere: le versioni fuori dalla bozza e non ancora finite
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, D-1.
+#
+#   Leggeva lo stato ATTIVA. Ora: fuori dalla bozza e non finita, con la data.
+#   Una versione gia' finita che tocca la decorrenza nuova non si accorcia: resta la storia,
+#   e l'attivazione si ferma sull'esclusione fra periodi (E_VENDITE_LISTINO_VERSIONE_OVERLAP).
+#   Firma invariata.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261216-14-update-fn-versioni-listino-da-chiudere-non-finite-mctit.yaml
+
+  - changeSet:
+      id: 20261216-14-update-fn-versioni-listino-da-chiudere-non-finite
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le versioni che un'attivazione chiude: fuori dalla bozza e non finite, invece dello stato ATTIVA.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_versioni_listino_da_chiudere(
+                  p_versione_id vendite.listini_versioni.id%TYPE)
+               RETURNS TABLE(versione_id     vendite.listini_versioni.id%TYPE,
+                             codice_versione vendite.listini_versioni.codice_versione%TYPE,
+                             valido_dal      vendite.listini_versioni.valido_dal%TYPE,
+                             valido_al_prima vendite.listini_versioni.valido_al%TYPE,
+                             valido_al_dopo  vendite.listini_versioni.valido_al%TYPE)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+                  -- Scopo: le versioni che l'attivazione di p_versione_id chiude,
+                  --   con la data di fine che prenderebbero. Vedi l'intestazione
+                  --   del changeSet 20261028-11.
+                  SELECT p.id, p.codice_versione, p.valido_dal, p.valido_al,
+                         n.valido_dal - 1
+                    FROM vendite.listini_versioni n
+                    JOIN vendite.listini_versioni p
+                      ON p.listino_id = n.listino_id
+                     AND p.id <> n.id
+                    JOIN config.stati_doc_listino_versioni s
+                      ON s.id = p.stato_doc_listino_versione_id
+                   WHERE n.id = p_versione_id
+                     AND p.attivo IS TRUE
+                     AND NOT s.iniziale
+                     AND NOT script.fn_validita_finita(p.valido_al)
+                     AND p.valido_dal < n.valido_dal
+                     AND p.validita && daterange(n.valido_dal, NULL, '[)')
+                   ORDER BY p.valido_dal, p.id;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_versioni_listino_da_chiudere(vendite.listini_versioni.id%TYPE) IS
+                  'Le versioni che l''attivazione di p_versione_id chiude: attive, fuori dalla bozza (non nello stato iniziale del vocabolario config.stati_doc_listino_versioni), non ancora finite (script.fn_validita_finita), dello stesso listino, con decorrenza precedente e periodo che tocca la decorrenza nuova; valido_al_dopo = decorrenza nuova - 1, anche nel passato. Una versione gia'' finita non si accorcia: se tocca la decorrenza nuova, l''attivazione si ferma sull''esclusione fra periodi. Ordinate per decorrenza. La chiama il verbo vendite.fn_attiva_versione_listino per chiuderle, e il backend per l''anteprima del dialogo: quello che si mostra e'' quello che si fa. SECURITY INVOKER, STABLE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_versioni_listino_da_chiudere(
+                  p_versione_id vendite.listini_versioni.id%TYPE)
+               RETURNS TABLE(versione_id     vendite.listini_versioni.id%TYPE,
+                             codice_versione vendite.listini_versioni.codice_versione%TYPE,
+                             valido_dal      vendite.listini_versioni.valido_dal%TYPE,
+                             valido_al_prima vendite.listini_versioni.valido_al%TYPE,
+                             valido_al_dopo  vendite.listini_versioni.valido_al%TYPE)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+                  -- Scopo: le versioni che l'attivazione di p_versione_id chiude,
+                  --   con la data di fine che prenderebbero. Vedi l'intestazione
+                  --   del changeSet 20261028-11.
+                  SELECT p.id, p.codice_versione, p.valido_dal, p.valido_al,
+                         n.valido_dal - 1
+                    FROM vendite.listini_versioni n
+                    JOIN vendite.listini_versioni p
+                      ON p.listino_id = n.listino_id
+                     AND p.id <> n.id
+                    JOIN config.stati_doc_listino_versioni s
+                      ON s.id = p.stato_doc_listino_versione_id
+                   WHERE n.id = p_versione_id
+                     AND p.attivo IS TRUE
+                     AND s.codice_interno = 'ATTIVA'
+                     AND p.valido_dal < n.valido_dal
+                     AND p.validita && daterange(n.valido_dal, NULL, '[)')
+                   ORDER BY p.valido_dal, p.id;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_versioni_listino_da_chiudere(vendite.listini_versioni.id%TYPE) IS
+                  'Le versioni che l''attivazione di p_versione_id chiude (decisione D3 di sviluppo-listini-v2): attive, in stato ATTIVA, dello stesso listino, con decorrenza precedente e periodo che tocca la decorrenza nuova; valido_al_dopo = decorrenza nuova - 1. Ordinate per decorrenza. Lo chiama il verbo vendite.fn_attiva_versione_listino per chiuderle e il backend per l''anteprima del dialogo (dry_run): quello che si mostra e'' quello che si fa. Prima stava nel backend (listini_repository.find_versioni_per_autoclose). SECURITY INVOKER, STABLE. Brief: brief-modello-documento-vendita §16 (L-4, Tid 2026-10-28).';

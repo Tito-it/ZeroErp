@@ -22,6 +22,8 @@ AS $function$
 --   unica dei tipi di documento, lotto 1).
 DECLARE
     v_versione vendite.listini_versioni.id%TYPE;
+    v_iniziale config.stati_doc_listino_versioni.iniziale%TYPE;
+    v_valido_al vendite.listini_versioni.valido_al%TYPE;
     v_stato    config.stati_doc_listino_versioni.codice_interno%TYPE;
 BEGIN
     -- =========================================================
@@ -38,9 +40,10 @@ BEGIN
     --
     -- Motivi (il primo e' quello che il guard solleva):
     --   1. nessuna versione in vigore oggi (OFFERTA_COMMERCIALE, CONTRATTO);
-    --   2. la versione fissata non e' ATTIVA (solo OFFERTA_COMMERCIALE: il
-    --      contratto tiene la versione che l'offerta accettata gli ha
-    --      portato, anche se nel frattempo si e' chiusa).
+    --   2. la versione fissata e' in bozza o e' finita (solo
+    --      OFFERTA_COMMERCIALE: il contratto tiene la versione che
+    --      l'offerta accettata gli ha portato, anche se nel frattempo e'
+    --      finita). Una versione futura si congela.
     --   Senza listino (negoziato puro del contratto): nessun motivo,
     --   lo giudica il guard del negoziato puro.
     -- =========================================================
@@ -88,23 +91,23 @@ BEGIN
         RETURN jsonb_build_array();
     END IF;
 
-    -- 2. Offerta: la versione che congelerebbe dev'essere ATTIVA.
-    --    Quella in vigore oggi lo e' per costruzione (una CHIUSA ha
-    --    valido_al passato); qui risponde la versione FISSATA prima
-    --    dell'emissione.
-    SELECT s.codice_interno
-      INTO v_stato
+    -- 2. Offerta: la versione che congelerebbe e' fuori dalla bozza e
+    --    non e' finita. Quella in vigore oggi lo e' per costruzione; qui
+    --    risponde la versione FISSATA prima dell'emissione.
+    SELECT s.iniziale, lv.valido_al, s.codice_interno
+      INTO v_iniziale, v_valido_al, v_stato
       FROM vendite.listini_versioni lv
       JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
      WHERE lv.id = v_versione;
-    IF v_stato IS DISTINCT FROM 'ATTIVA' THEN
+    IF NOT FOUND OR v_iniziale OR script.fn_validita_finita(v_valido_al) THEN
         RETURN jsonb_build_array(jsonb_build_object(
             'codice',     'E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA',
             'reason',     'LISTINO_VERSIONE_NON_ATTIVA',
             'reason_key', 'vendite.offerte.azione_reason.listino_versione_non_attiva',
             'dettaglio',  jsonb_build_object('listino_id', p_listino_id,
                                              'listino_versione_id', v_versione,
-                                             'stato_versione', v_stato),
+                                             'stato_versione', v_stato,
+                                             'valido_al', v_valido_al),
             'valori',     jsonb_build_array()));
     END IF;
 
@@ -113,7 +116,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_listino_congelabile(p_documento character varying, p_listino_id bigint, p_listino_versione_id bigint)
-IS 'Check pura: i motivi per cui un documento con eccezioni non può congelare la sua versione di listino — l''offerta all''emissione (p_documento = OFFERTA), il contratto all''attivazione (CONTRATTO). ''[]'' = può. Giudica la versione che verrebbe congelata, vendite.fn_listino_versione_operativa (la fissata, altrimenti quella in vigore oggi), sui valori della testata: la chiamano anche i guard BEFORE ROW. Motivi in ordine: 1) nessuna versione in vigore oggi — E_OFFERTA_EMISSIONE_SENZA_VERSIONE_LISTINO / E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO, reason LISTINO_SENZA_VERSIONE_IN_VIGORE, reason_key vendite.offerte.azione_reason.listino_senza_versione_in_vigore / vendite.contratti.azione_reason.listino_senza_versione_in_vigore; 2) solo OFFERTA, la versione fissata non è ATTIVA — E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA, reason LISTINO_VERSIONE_NON_ATTIVA, reason_key vendite.offerte.azione_reason.listino_versione_non_attiva. Il contratto tiene la versione che l''offerta gli ha portato anche se nel frattempo si è chiusa. Senza listino nessun motivo (negoziato puro, lo giudica trgfn_contratti_freeze_listino_versione). Altro p_documento: E_DOC_TIPO_NON_GESTITO. Lettori: vendite.trgfn_offerte_commerciali_guard_transizione e vendite.trgfn_contratti_freeze_listino_versione (sollevano il primo motivo), script.fn_available_actions_offerta e script.fn_available_actions_contratto (spengono «Emetti» e «Attiva» col motivo): pulsanti e guard non possono dissentire. Nasce il 2026-10-07, brief-db-offerta-emissione-ed-erogazione §C.1.3 (decisioni A-D2, A-D3 di Tid). ⭐ rev 2026-10-19 (20261019-22, brief-db-grammatica-unica-documenti lotto 1, G-1 di Tid): il documento si nomina col codice della sorgente, CONTRATTO | OFFERTA_COMMERCIALE (era OFFERTA); dove sopra si legge OFFERTA come selettore, oggi e'' OFFERTA_COMMERCIALE. p_documento ancorato a config.sorgenti.codice_interno%TYPE: la firma passa da text a character varying (DROP + CREATE, nessun dipendente registrato). I codici dei motivi (E_OFFERTA_*) non cambiano. Rev 2026-10-28 (20261028-17, brief-modello-documento-vendita §16, L-1): lo stato della versione di listino si legge dal vocabolario config.stati_doc_listino_versioni (codice_interno), non piu'' dalla colonna testo stato.';
+IS 'Perche'' un documento con eccezioni NON puo'' congelare la sua versione di listino: l''offerta all''emissione (p_documento = OFFERTA_COMMERCIALE), il contratto all''attivazione (CONTRATTO). p_documento e'' il codice della sorgente (config.sorgenti.codice_interno). Jsonb array di motivi (codice, reason, reason_key, dettaglio, valori), il primo e'' quello che si solleva; ''[]'' = puo''. Giudica la versione che verrebbe congelata, vendite.fn_listino_versione_operativa (la fissata, altrimenti quella in vigore oggi), sui valori della testata: la chiamano anche i guard BEFORE ROW. Motivi, in ordine: 1. nessuna versione in vigore oggi, E_OFFERTA_EMISSIONE_SENZA_VERSIONE_LISTINO o E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO (LISTINO_SENZA_VERSIONE_IN_VIGORE, reason_key vendite.offerte.azione_reason.listino_senza_versione_in_vigore o vendite.contratti.azione_reason.listino_senza_versione_in_vigore); 2. solo per l''offerta, la versione fissata e'' in bozza (lo stato iniziale del vocabolario config.stati_doc_listino_versioni) o e'' finita (script.fn_validita_finita della sua fine): E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA (LISTINO_VERSIONE_NON_ATTIVA, reason_key vendite.offerte.azione_reason.listino_versione_non_attiva). Una versione futura si congela. Il contratto tiene la versione che l''offerta gli ha portato anche se nel frattempo e'' finita. Senza listino nessun motivo (negoziato puro, lo giudica vendite.trgfn_contratti_freeze_listino_versione). Altro p_documento: E_DOC_TIPO_NON_GESTITO. Lettori: vendite.trgfn_offerte_commerciali_guard_transizione e vendite.trgfn_contratti_freeze_listino_versione (sollevano il primo motivo), script.fn_available_actions_offerta e script.fn_available_actions_contratto (spengono «Emetti» e «Attiva» col motivo): pulsanti e guard non possono dissentire. Non solleva. SECURITY INVOKER, STABLE.';
 ```
 
 </div>

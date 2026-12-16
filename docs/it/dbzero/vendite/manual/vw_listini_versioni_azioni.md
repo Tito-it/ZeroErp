@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_listini_versioni_azioni`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -26,9 +26,9 @@ qualunque stato.
 | `attivazione_blocco_reason_key` | la chiave di traduzione dello stesso motivo |
 | `eliminazione_blocco_reason` | il motivo per cui «Elimina» è spento (non in bozza, usata da un documento); `NULL` = si elimina |
 | `eliminazione_blocco_reason_key` | la chiave di traduzione dello stesso motivo |
-| `chiusura_blocco_reason` | il motivo per cui «Chiudi» è spento (la versione non è attiva); `NULL` = si chiude |
+| `chiusura_blocco_reason` | il motivo per cui «Chiudi» è spento (la versione è in bozza; è finita con una successiva; è finita e una sua riga oggi non sarebbe ammessa); `NULL` = la fine si cambia, e una finita si riapre |
 | `chiusura_blocco_reason_key` | la chiave di traduzione dello stesso motivo |
-| `aggiunta_riga_blocco_reason` | il motivo per cui «Aggiungi riga» è spento: `VERSIONE_CHIUSA` o `VERSIONE_NON_IN_BOZZA`, il primo motivo di `script.fn_check_listino_riga_scrivibile` senza riga, lo stesso che il guard di stato delle righe solleva sull'INSERT; `NULL` = la riga si aggiunge (la versione è in bozza) |
+| `aggiunta_riga_blocco_reason` | il motivo per cui «Aggiungi riga» è spento: `VERSIONE_CHIUSA` (la versione è finita) o `VERSIONE_NON_IN_BOZZA`, il primo motivo di `script.fn_check_listino_riga_scrivibile` senza riga, lo stesso che il guard di stato delle righe solleva sull'INSERT; `NULL` = la riga si aggiunge (la versione è in bozza) |
 | `aggiunta_riga_blocco_reason_key` | la chiave di traduzione dello stesso motivo |
 | `variazione_blocco_reason` / `_key` | «Variazione %» dei prezzi delle righe: lo stesso motivo, sollevato dal verbo [`vendite.fn_varia_prezzi_versione_listino`](/dbzero/vendite/manual/fn_varia_prezzi_versione_listino) per la versione, anche nell'anteprima e anche quando il gesto non prende righe |
 | `prezzi_bundle_blocco_reason` / `_key` | i prezzi dei componenti di un kit (il dialog bundle): lo stesso motivo, sollevato dal guard di `vendite.listini_righe_componenti` |

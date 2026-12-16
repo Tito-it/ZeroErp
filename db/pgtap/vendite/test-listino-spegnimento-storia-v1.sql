@@ -4,12 +4,11 @@
 -- rev 2026-10-28 (brief-modello-documento-vendita §16, giro 12): la BOZZA nasce senza stato (trigger
 --   della nascita); lo stato si legge dal vocabolario config.stati_doc_listino_versioni.
 -- ⚠️ Attesa cambiata: test 6 (una versione non nasce CHIUSA: la nascita in uno stato diverso dallo
---   stato iniziale e' rifiutata prima del CHECK, E_DOC_STATO_INIZIALE_NON_VALIDO).
+--   stato iniziale e' rifiutata, E_DOC_STATO_INIZIALE_NON_VALIDO).
 --
 -- Test: un listino con storia non si spegne con l'interruttore; una versione
---   CHIUSA ha sempre la fine validita'.
---   vendite.fn_listino_ha_storia, vendite.trgfn_listini_guard_spegnimento_storia,
---   CHECK chk_listini_versioni_chiusa_con_fine.
+--   non nasce CHIUSA.
+--   vendite.fn_listino_ha_storia, vendite.trgfn_listini_guard_spegnimento_storia.
 -- Riferimento: decisione di Tid del 2026-10-21 («un listino con storia si
 --   spegne solo con la fine validita'»), D-1 del 2026-10-22 (che cosa e' la
 --   storia); richiesta BE §9.8 di brief-be-utenti-di-sviluppo. changeSet
@@ -21,7 +20,7 @@
 --   - spegnere un listino con storia e' rifiutato col codice suo (il rimedio:
 --     la fine validita' alla versione), non con quello generico «figli prima»;
 --   - un listino senza storia si spegne;
---   - una versione inserita gia' CHIUSA senza fine validita' e' rifiutata.
+--   - una versione inserita gia' CHIUSA e' rifiutata dalla nascita.
 --
 -- Elenco test (plan 7):
 --   1) listino con una versione ATTIVA: ha storia
@@ -122,7 +121,7 @@ SELECT is(
 );
 
 -- ============================================================
--- 6) Una versione CHIUSA ha sempre la fine validita'
+-- 6) Una versione non nasce CHIUSA
 -- ============================================================
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(

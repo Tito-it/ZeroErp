@@ -30,14 +30,15 @@ AS $function$
         ON s.id = p.stato_doc_listino_versione_id
      WHERE n.id = p_versione_id
        AND p.attivo IS TRUE
-       AND s.codice_interno = 'ATTIVA'
+       AND NOT s.iniziale
+       AND NOT script.fn_validita_finita(p.valido_al)
        AND p.valido_dal < n.valido_dal
        AND p.validita && daterange(n.valido_dal, NULL, '[)')
      ORDER BY p.valido_dal, p.id;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_versioni_listino_da_chiudere(p_versione_id bigint)
-IS 'Le versioni che l''attivazione di p_versione_id chiude (decisione D3 di sviluppo-listini-v2): attive, in stato ATTIVA, dello stesso listino, con decorrenza precedente e periodo che tocca la decorrenza nuova; valido_al_dopo = decorrenza nuova - 1. Ordinate per decorrenza. Lo chiama il verbo vendite.fn_attiva_versione_listino per chiuderle e il backend per l''anteprima del dialogo (dry_run): quello che si mostra e'' quello che si fa. Prima stava nel backend (listini_repository.find_versioni_per_autoclose). SECURITY INVOKER, STABLE. Brief: brief-modello-documento-vendita §16 (L-4, Tid 2026-10-28).';
+IS 'Le versioni che l''attivazione di p_versione_id chiude: attive, fuori dalla bozza (non nello stato iniziale del vocabolario config.stati_doc_listino_versioni), non ancora finite (script.fn_validita_finita), dello stesso listino, con decorrenza precedente e periodo che tocca la decorrenza nuova; valido_al_dopo = decorrenza nuova - 1, anche nel passato. Una versione gia'' finita non si accorcia: se tocca la decorrenza nuova, l''attivazione si ferma sull''esclusione fra periodi. Ordinate per decorrenza. La chiama il verbo vendite.fn_attiva_versione_listino per chiuderle, e il backend per l''anteprima del dialogo: quello che si mostra e'' quello che si fa. SECURITY INVOKER, STABLE.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 # Guida — Processi pgAgent funzionali
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > Destinatari: sviluppatori database, backend, analisti funzionali
 >
@@ -65,7 +65,7 @@ corretta.
 * **Schedule**: **ogni ora, al minuto 5**, anche se il nome dice «daily». Il giorno di una scadenza è quello dell'azienda (`script.fn_data_operativa()`, nel suo fuso), non l'orologio del server: la prima sveglia dopo la mezzanotte dell'azienda accoda il lavoro, le altre del giorno lo trovano già accodato o fatto e non accodano niente. Semantica `valido_al` = ultimo giorno **incluso**. Lo step parte solo se `maintenance.fn_sveglia_accesa('chiusura_scadenze_daily')` è vero.
 * **Classe**: il processo `chiusura_scadenze_daily` del catalogo `dbops.processi` è di classe `DOMINIO`, sul canale `CODA_AUTOMATICA`: tocca i dati delle aziende, e gira con l'identità tecnica di ciascuna dentro la RLS. Per lo stesso motivo il registro dei bersagli ammette solo bersagli `DOMINIO`.
 * **Tabelle attualmente configurate**:
-  * `vendite.listini_versioni` (`tipo_stato=FK`, lookup `config.stati_doc_listino_versioni.codice_interno`, ciclo `BOZZA -> ATTIVA -> CHIUSA`; sotto la porta del modello: chiude il verbo `vendite.fn_chiudi_versioni_listino_scadute`)
+  * `vendite.listini_versioni` (`tipo_stato=FK`, lookup `config.stati_doc_listino_versioni.codice_interno`, ciclo `BOZZA -> ATTIVA -> CHIUSA`; sotto la porta del modello: chiude il verbo `vendite.fn_chiudi_versioni_listino_scadute`. Che una versione sia finita lo dicono le date: nessuna regola del listino aspetta questo passaggio)
   * `vendite.contratti` (`tipo_stato=FK`, lookup `config.stati_doc_contratti.codice_interno`, ciclo `DRAFT -> ATTIVO -> CESSATO`; `SOSPESO` fuori scope operativo; sotto la porta: chiude il verbo `vendite.fn_cessa_contratti_scaduti`)
   * `vendite.preventivi` (`tipo_stato=FK`, lookup `config.stati_doc_preventivi.codice_interno`, `EMESSO -> SCADUTO` sulla colonna `validita_al`; sotto la porta: chiude il verbo `vendite.fn_chiudi_preventivi_scaduti`; dal 31-10-2026, brief-db-scadenza-preventivi)
 * **Pre-check**: prima di chiudere la fn verifica la classe del bersaglio, l'esistenza di schema/tabella/colonne, il verbo dichiarato (o la sua assenza sotto la porta) e, per FK, la tabella di lookup e i codici. Errore tipato `E_AUTOMAZIONE_CHIUSURA_CONFIG_INVALIDA` in caso di config invalida (no exec parziale).

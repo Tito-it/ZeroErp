@@ -23,6 +23,7 @@ DECLARE
     v_codice      vendite.listini_versioni.codice_versione%TYPE;
     v_stato       config.stati_doc_listino_versioni.codice_interno%TYPE;
     v_iniziale    config.stati_doc_listino_versioni.iniziale%TYPE;
+    v_valido_al   vendite.listini_versioni.valido_al%TYPE;
     v_propagata   boolean;
 BEGIN
     -- =========================================================
@@ -36,8 +37,8 @@ BEGIN
     --   contratto.
     -- =========================================================
     SELECT lr.listino_versione_id, lv.listino_id, lv.codice_versione,
-           s.codice_interno, s.iniziale
-      INTO v_versione_id, v_listino_id, v_codice, v_stato, v_iniziale
+           s.codice_interno, s.iniziale, lv.valido_al
+      INTO v_versione_id, v_listino_id, v_codice, v_stato, v_iniziale, v_valido_al
       FROM vendite.listini_righe lr
       JOIN vendite.listini_versioni lv ON lv.id = lr.listino_versione_id
       JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
@@ -62,9 +63,8 @@ BEGIN
             'valori',     jsonb_build_array(v_codice::text)));
     END IF;
 
-    -- 2. Una versione CHIUSA e' la storia dei prezzi. CHIUSA e' la
-    --    destinazione della chiusura, e si nomina col codice.
-    IF v_stato = 'CHIUSA' THEN
+    -- 2. Una versione finita e' la storia dei prezzi.
+    IF script.fn_validita_finita(v_valido_al) THEN
         RETURN jsonb_build_array(jsonb_build_object(
             'codice',     'E_RIGA_LISTINO_VERSIONE_CHIUSA',
             'reason',     'VERSIONE_CHIUSA',
@@ -73,12 +73,12 @@ BEGIN
                                              'listino_riga_id', p_listino_riga_id,
                                              'stato', v_stato,
                                              'operazione', 'UPDATE'),
-            'valori',     jsonb_build_array('UPDATE', p_listino_riga_id::text, v_stato)));
+            'valori',     jsonb_build_array('UPDATE', p_listino_riga_id::text, 'finita')));
     END IF;
 
     -- 3. Si rettifica il listino IN USO: la versione in vigore alla data
     --    operativa (la sede della regola e' vendite.fn_listino_versione_in_vigore).
-    --    Una versione che non e' ancora iniziata, o e' gia' finita, si clona.
+    --    Una versione che non e' ancora iniziata si clona.
     IF vendite.fn_listino_versione_in_vigore(v_listino_id, script.fn_data_operativa())
        IS DISTINCT FROM v_versione_id THEN
         RETURN jsonb_build_array(jsonb_build_object(
@@ -154,7 +154,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_listino_riga_rettificabile(p_listino_riga_id bigint)
-IS 'Perche'' il prezzo di una riga di listino NON si rettifica: jsonb array di motivi (codice, reason, reason_key, dettaglio, valori), il primo e'' quello che si solleva; ''[]'' = si rettifica. La rettifica corregge col motivo il prezzo di una riga del listino in uso, ed e'' l''unica scrittura di una riga fuori dalla bozza (vendite.fn_rettifica_riga_listino). Motivi, in ordine: 1. E_RIGA_LISTINO_RETTIFICA_IN_BOZZA (VERSIONE_IN_BOZZA, reason_key vendite.listini.azione_reason.versione_in_bozza: in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni, la riga si modifica); 2. E_RIGA_LISTINO_VERSIONE_CHIUSA (VERSIONE_CHIUSA, reason_key vendite.listini.azione_reason.versione_chiusa); 3. E_RIGA_LISTINO_RETTIFICA_NON_IN_VIGORE (NON_IN_VIGORE, reason_key vendite.listini.azione_reason.non_in_vigore: la versione non e'' quella in vigore alla data operativa, vendite.fn_listino_versione_in_vigore con script.fn_data_operativa; non ancora iniziata o gia'' finita, si clona); 4. E_RIGA_LISTINO_PROPAGATA (RIGA_PROPAGATA, reason_key vendite.listini.azione_reason.riga_propagata: la riga e'' citata da una riga di commessa, un''attivita'' fatturabile, o una riga principale o un componente di preventivo, ordine, contratto, DDT od offerta, anche in bozza; per cambiarne il prezzo si fa una versione nuova del listino). Una riga che non si legge non si giudica (''[]''). Non solleva. La chiamano il verbo vendite.fn_rettifica_riga_listino, il guard vendite.trgfn_listini_righe_guard_stato dentro la porta del verbo, e la superficie vendite.vw_listini_righe_azioni (rettifica_blocco_*), registro config.azioni_riga (RETTIFICA_RIGA_LISTINO). SECURITY INVOKER, STABLE.';
+IS 'Perche'' il prezzo di una riga di listino NON si rettifica: jsonb array di motivi (codice, reason, reason_key, dettaglio, valori), il primo e'' quello che si solleva; ''[]'' = si rettifica. La rettifica corregge col motivo il prezzo di una riga del listino in uso, ed e'' l''unica scrittura di una riga fuori dalla bozza (vendite.fn_rettifica_riga_listino). Motivi, in ordine: 1. E_RIGA_LISTINO_RETTIFICA_IN_BOZZA (VERSIONE_IN_BOZZA, reason_key vendite.listini.azione_reason.versione_in_bozza: in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni, la riga si modifica); 2. E_RIGA_LISTINO_VERSIONE_CHIUSA (VERSIONE_CHIUSA, reason_key vendite.listini.azione_reason.versione_chiusa: la versione e'' finita, script.fn_validita_finita della sua fine); 3. E_RIGA_LISTINO_RETTIFICA_NON_IN_VIGORE (NON_IN_VIGORE, reason_key vendite.listini.azione_reason.non_in_vigore: la versione non e'' quella in vigore alla data operativa, vendite.fn_listino_versione_in_vigore con script.fn_data_operativa; non ancora iniziata, si clona); 4. E_RIGA_LISTINO_PROPAGATA (RIGA_PROPAGATA, reason_key vendite.listini.azione_reason.riga_propagata: la riga e'' citata da una riga di commessa, un''attivita'' fatturabile, o una riga principale o un componente di preventivo, ordine, contratto, DDT od offerta, anche in bozza; per cambiarne il prezzo si fa una versione nuova del listino). Una riga che non si legge non si giudica (''[]''). Non solleva. La chiamano il verbo vendite.fn_rettifica_riga_listino, il guard vendite.trgfn_listini_righe_guard_stato dentro la porta del verbo, e la superficie vendite.vw_listini_righe_azioni (rettifica_blocco_*), registro config.azioni_riga (RETTIFICA_RIGA_LISTINO). SECURITY INVOKER, STABLE.';
 ```
 
 </div>

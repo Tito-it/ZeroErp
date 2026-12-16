@@ -268,14 +268,16 @@ search:
 - [fn_list_lotto_task_runs](funzioni/fn_list_lotto_task_runs.md) — Elenca i task run di un lotto, con filtri opzionali per step e task.
 - [fn_list_ordini_da_pushare](funzioni/fn_list_ordini_da_pushare.md) — `vendite.fn_list_ordini_da_pushare(...)` seleziona le righe ordine pronte per il push verso `commesse_attivita`, restituendo un payload completo per l’handler di acquisizione.
 - [fn_list_preventivi_da_pushare](funzioni/fn_list_preventivi_da_pushare.md) — `vendite.fn_list_preventivi_da_pushare(...)` seleziona le righe preventivo pronte per il push verso `commesse_attivita`, restituendo un payload completo per l’handler di acquisizione.
-- [fn_listini_attivi_uom_non_convertibili](funzioni/fn_listini_attivi_uom_non_convertibili.md) — Elenca i prezzi delle versioni di listino ATTIVE in un'unità che, con le conversioni di adesso, in un giorno del periodo non si converte per l'articolo: quelli che una chiusura nel catalogo lascia scoperti. Per la mappatura si filtra su articolo e unità; per la conversione generale su una delle due unità, per gli articoli la cui base è l'altra.
+- [fn_listini_attivi_uom_non_convertibili](funzioni/fn_listini_attivi_uom_non_convertibili.md) — Elenca i prezzi delle versioni di listino attivate e **non ancora finite** ([`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita)) in un'unità che, con le conversioni di adesso, in un giorno del periodo non si converte per l'articolo: quelli che una chiusura nel catalogo lascia scoperti. Per la mappatura si filtra su articolo e unità; per la conversione generale su una delle due unità, per gli articoli la cui base è l'altra.
 - [fn_listini_in_scadenza_senza_successore](funzioni/fn_listini_in_scadenza_senza_successore.md)
 - [fn_listini_selezionabili](funzioni/fn_listini_selezionabili.md)
 - [fn_listino_ha_storia](funzioni/fn_listino_ha_storia.md) — (rev 2026-10-22, decisione di Tid del 2026-10-21 e D-1 del 2026-10-22)
 - [fn_listino_periodicita_articolo](funzioni/fn_listino_periodicita_articolo.md)
+- [fn_listino_versione_ferma](funzioni/fn_listino_versione_ferma.md)
 - [fn_listino_versione_in_vigore](funzioni/fn_listino_versione_in_vigore.md) — (funzione nata il 2026-09-28, `20260928-35`)
 - [fn_listino_versione_operativa](funzioni/fn_listino_versione_operativa.md)
 - [fn_listino_versione_riga_uom_non_convertibile](funzioni/fn_listino_versione_riga_uom_non_convertibile.md) — Dice la prima riga attiva di una versione di listino con un'unità che, in un giorno del periodo della versione, non si converte per l'articolo: la riga, l'articolo, i codici, il primo giorno scoperto. Nessuna riga se la versione è coperta.
+- [fn_listino_versione_stato_visibile](funzioni/fn_listino_versione_stato_visibile.md)
 - [fn_log_event](funzioni/fn_log_event.md) — `vendite.fn_log_event` fornisce un entrypoint unico (DB) per registrare eventi append-only in `vendite.event_log`, sia da servizi Python sia da funzioni SQL.
 - [fn_log_lotto_esito_fatture](funzioni/fn_log_lotto_esito_fatture.md) — (latest review 29-01-2026)   La funzione **`vendite.fn_log_lotto_esito_fatture()`** registra un log di esito lotto dedotto dai log fatture associate al lotto.
 - [fn_log_pipeline_fase](funzioni/fn_log_pipeline_fase.md) — (latest review 2026-09-08)   La funzione **`vendite.fn_log_pipeline_fase()`** inserisce un record nel log del lotto per registrare l’avanzamento (fase) della pipeline.

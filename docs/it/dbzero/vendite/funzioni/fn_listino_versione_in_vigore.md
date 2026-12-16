@@ -43,7 +43,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_listino_versione_in_vigore(p_listino_id bigint, p_data date)
-IS 'La versione di un listino in vigore a una data: fuori dalla bozza (non nello stato iniziale del vocabolario config.stati_doc_listino_versioni: la bozza non e'' operativa), attiva, la cui validita'' contiene la data; NULL se non ce n''e''. Sede unica della regola. La versione valida e'' al piu'' una per costruzione: ex_listini_versioni_no_overlap vale per le versioni fuori dalla bozza (gli id del seed stanno nel suo predicato, e vendite/test-listino-versione-al-modello-v1 li confronta coi codici), e le date di una versione chiusa non si modificano (vendite.trgfn_listini_versioni_guard_per_stato); per questo la funzione non ordina ne'' limita. STABLE, SECURITY INVOKER.';
+IS 'La versione di un listino in vigore a una data: fuori dalla bozza (non nello stato iniziale del vocabolario config.stati_doc_listino_versioni: la bozza non e'' operativa), attiva, la cui validita'' contiene la data; NULL se non ce n''e''. Sede unica della regola. La versione valida e'' al piu'' una per costruzione: ex_listini_versioni_no_overlap vale per le versioni fuori dalla bozza (gli id del seed stanno nel suo predicato, e vendite/test-listino-versione-al-modello-v1 li confronta coi codici), e una fine che si sposta passa dallo stesso vincolo; per questo la funzione non ordina ne'' limita. STABLE, SECURITY INVOKER.';
 ```
 
 </div>

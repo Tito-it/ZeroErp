@@ -3,13 +3,12 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: script.trgfn_listini_righe_comp_guard_coerenza_bom
--- Riferimento: migration 20260513-19 (creazione), 20260603-03 (Guard 5
---   rimosso + cleanup JOIN a_figlio).
 --
 -- Contesto:
---   Guard di coerenza su vendite.listini_righe_componenti. Dopo il
---   20260603-03 i guard attivi sono 1-4 + 7 (Guard 5 IVA rimosso: ora a
---   punto unico alla sorgente; Guard 6 gia' sostituito da temporal FK).
+--   Guard di coerenza su vendite.listini_righe_componenti: i guard sono 1-4, sul
+--   legame di distinta. L'IVA la tiene il catalogo, il periodo la FK temporale verso
+--   il legame. Il periodo della versione di listino non c'entra (test 6): la sua fine
+--   sta scritta solo sulla versione.
 --   Tutti sollevano E_LISTINO_COMPONENTE_COERENZA_BOM (447); il messaggio
 --   447 ("Riga listino componenti incoerente: %s.") incorpora la stringa
 --   specifica del guard, quindi throws_like distingue chi scatta.
@@ -25,13 +24,13 @@
 --      prima del Guard 1, che resta al componente non attivo e alla chiave NULL)
 --   4. Guard 2: articolo_padre_id != ac.prodotto_id -> raise
 --   5. Guard 3: articolo_figlio_id != ac.componente_id -> raise
---   6. Guard 7: validita riga fuori dalla versione listino -> raise
+--   6. Periodo della riga fuori da quello della versione: passa, e' quello del legame
 --   7. Guard 4 irraggiungibile per costruzione: il catalogo blocca
 --      is_composito=FALSE su padre di BoM attiva (canarino)
 --
--- Fixture self-contained: crea padre composito + figlio (stessa IVA) + BoM
--- attiva aperta, e una versione BOZZA su un listino esistente. Skippa solo
--- se mancano i seed di base (uom/tipo/gruppo/spesa/iva) o nessun listino.
+-- Fixture costruita: il mondo e il listino dai builder dbops.fn_pgtap_crea_*, padre
+-- composito + figlio (stessa IVA) + BoM attiva aperta, e una versione BOZZA. Skippa
+-- solo se mancano i seed di base (uom/tipo/gruppo/spesa/iva).
 -- BEGIN + ROLLBACK isolamento completo.
 --
 -- rev 2026-10-28 (brief-modello-documento-vendita §16, giro 12): la versione si
@@ -57,8 +56,16 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SELECT plan(7);
 
 -- =========================================================
--- Setup: riferimenti seed + un listino esistente
+-- Setup: il mondo e il listino costruiti, i riferimenti di seed
 -- =========================================================
+-- ⭐ Il listino si costruisce: pescandolo, su un database senza listini il file
+--   saltava tutti i casi ed era verde senza aver provato niente.
+CREATE TEMP TABLE tmp_mondo AS
+SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('componenti del listino, guard');
+CREATE TEMP TABLE tmp_listino AS
+SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM tmp_mondo), 'componenti del listino, guard',
+                                          '2020-01-01'::date, '2020-12-31'::date);
+
 CREATE TEMP TABLE tmp_seed AS
 SELECT
     (SELECT id FROM catalogo.unita_misura     WHERE attivo IS TRUE ORDER BY id LIMIT 1)  AS uom_id,
@@ -66,10 +73,10 @@ SELECT
     (SELECT id FROM vendite.articoli_gruppi    WHERE attivo IS TRUE ORDER BY id LIMIT 1) AS gruppo_id,
     (SELECT id FROM vendite.articoli_spesa     WHERE attivo IS TRUE ORDER BY id LIMIT 1) AS spesa_id,
     (SELECT id FROM config.iva                 WHERE attivo IS TRUE ORDER BY id LIMIT 1) AS iva_id,
-    (SELECT id FROM vendite.listini            WHERE attivo IS TRUE ORDER BY id LIMIT 1) AS listino_id;
+    (SELECT listino_id FROM tmp_listino) AS listino_id;
 
 -- tmp_ctx popolato solo se i prerequisiti sono presenti: padre/figlio/BoM
--- creati da zero + versione BOZZA su listino esistente.
+-- creati da zero + versione BOZZA sul listino costruito.
 CREATE TEMP TABLE tmp_ctx (
     padre_id               uuid,
     figlio_id              uuid,
@@ -107,7 +114,7 @@ BEGIN
     RETURNING id INTO v_f;
 
     -- BoM attiva aperta (valido_al NULL): copre script.fn_data_operativa() e qualsiasi data
-    -- futura, cosi' la temporal FK non interferisce col test Guard 7.
+    -- futura, cosi' la temporal FK non interferisce col test 6.
     INSERT INTO catalogo.articoli_componenti (
         prodotto_id, componente_id, coeff_qta, obbligatorio,
         valido_dal, valido_al, attivo)
@@ -241,15 +248,16 @@ SELECT CASE
 END;
 
 -- =========================================================
--- 6) Guard 7: validita riga fuori dalla versione listino -> raise
+-- 6) Il periodo della riga fuori da quello della versione: passa
 -- versione = [script.fn_data_operativa(), script.fn_data_operativa()+400]; riga [+500, +600].
--- BoM aperta -> temporal FK ok; il trigger BEFORE (Guard 7) scatta prima.
+-- BoM aperta -> temporal FK ok. Il periodo della riga e' quello del legame, non
+-- quello della versione.
 -- =========================================================
 SELECT CASE
     WHEN (SELECT COUNT(*) FROM tmp_ctx) = 0
         THEN skip('6) Dati non disponibili')
     ELSE (
-        SELECT throws_like(
+        SELECT lives_ok(
             format(
                 $sql$ INSERT INTO vendite.listini_righe_componenti(
                           listino_versione_id, articolo_componente_id,
@@ -261,8 +269,7 @@ SELECT CASE
                 ctx.versione_id, ctx.articolo_componente_id, ctx.padre_id, ctx.figlio_id,
                 ctx.iva_id
             ),
-            '%non contenuta in versione%',
-            '6) Guard 7: validita riga fuori dalla versione -> E_LISTINO_COMPONENTE_COERENZA_BOM'
+            '6) il periodo della riga fuori da quello della versione passa: e'' quello del legame'
         )
         FROM tmp_ctx ctx
     )
