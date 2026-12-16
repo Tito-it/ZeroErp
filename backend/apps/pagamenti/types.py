@@ -288,7 +288,9 @@ class RicevutaRipensamento(TypedDict):
 #   rata sono vuote (R-V-2, giro 3). La nominano la riga ripensata e la POSIZIONE nel suo elenco di
 #   destinazioni, da 1: fattura e rata non bastano, due destinazioni possono
 #   stare sulla stessa rata. `residuo` e' lo spazio che trova al suo turno, e
-#   puo' essere zero o di segno opposto.
+#   puo' essere zero o di segno opposto. `importo_rata` e' l'importo della RATA
+#   (il suo segno dice se il denaro lo dobbiamo noi); vuoto come le altre
+#   colonne della rata quando la destinazione e' il documento intero.
 class DestinazioneFuoriCapienzaRow(TypedDict):
     contabile_riga_id: int
     posizione: int
@@ -296,6 +298,7 @@ class DestinazioneFuoriCapienzaRow(TypedDict):
     scadenza_id: int | None
     numero_rata: int | None
     data_scadenza: date | None
+    importo_rata: Decimal | None
     residuo: Decimal
     importo: Decimal
 

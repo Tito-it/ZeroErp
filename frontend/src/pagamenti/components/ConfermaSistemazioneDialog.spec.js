@@ -30,7 +30,7 @@ vi.mock('../../core/composables/useFotografiaDialog', () => ({
 vi.mock('../composables/useCanaliIncasso', () => ({
   useCanaliIncasso: () => ({
     canali: ref([]), caricati: ref(true), errore: ref(null), loading: ref(false),
-    carica: vi.fn(), azzera: vi.fn(),
+    carica: vi.fn(), azzera: vi.fn(), etichettaCanale: (c) => c.descrizione,
   }),
 }))
 vi.mock('../api/pagamenti', () => ({ confermaSistemazione: vi.fn() }))

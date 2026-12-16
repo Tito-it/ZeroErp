@@ -539,6 +539,7 @@
     "col_attivo": "Stato",
     "attivo": "Attivo",
     "non_attivo": "Non attivo",
+    "solo_super_admin": "Questa tabella la modifica solo un SUPER_ADMIN: qui si può solo consultare.",
     "hint_fk_id": "Riferimento a {tabella} ({colonna}): tabella non servita dal lookup generico, inserire il valore a mano.",
     "tabelle": {
       "catalogo": {
@@ -5265,8 +5266,8 @@
       "tipo_psp": "PSP",
       "tipo_altro": "Altro",
       "campo_emittente": "Emittente",
-      "emittente_dal_permesso": "È il tuo perimetro: serve a mostrare i conti giusti, e non viene salvato sul canale.",
-      "emittente_dal_conto": "Derivato dal conto del canale.",
+      "emittente_dal_permesso": "È il tuo perimetro: serve a mostrare i conti giusti. L'azienda del canale è quella del conto.",
+      "emittente_dal_conto": "È l'azienda del conto.",
       "emittente_dalla_sessione": "Emittente di lavoro della sessione (si cambia dalla barra in alto).",
       "campo_conto": "Conto di incasso",
       "campo_conto_placeholder": "Scegli il conto su cui atterra il denaro",
@@ -5276,15 +5277,27 @@
       "conti_non_letti": "Non è stato possibile leggere i conti: riprova prima di concludere che non ce ne sono.",
       "nessun_conto_di_incasso": "Questo emittente non ha ancora un conto con uso «incasso» censito a livello di ruolo: finché non c'è, il canale non è configurabile.",
       "campo_centro_placeholder": "Scegli il centro di riscossione",
-      "campo_filiale": "Filiale",
-      "campo_filiale_placeholder": "Cerca la filiale",
-      "filiale_obbligatoria": "Obbligatoria sui canali di tipo Banca, e vietata sugli altri.",
       "campo_psp": "Soggetto PSP",
       "campo_psp_placeholder": "Cerca il payment service provider",
       "psp_obbligatorio": "Obbligatorio sui canali di tipo PSP. Non è l'emittente: è il fornitore del servizio di pagamento.",
       "formato_flusso_aiuto": "Il formato del file che questo canale consegna, quando ne consegna uno.",
       "conto_fuori_elenco": "Il conto configurato su questo canale non è più fra quelli agganciabili (scaduto, bloccato, ritirato, o passato a un altro uso): resta salvato finché non ne scegli un altro.",
-      "emittenti_non_letti": "Non è stato possibile leggere gli emittenti: senza, i conti agganciabili non si possono chiedere."
+      "emittenti_non_letti": "Non è stato possibile leggere gli emittenti: senza, i conti agganciabili non si possono chiedere.",
+      "hint_attivo": "Si spegne solo un canale mai usato, per esempio creato per errore. Uno già usato si ritira.",
+      "identita_ferma": "Il canale ha già delle distinte: conto, centro, tipo e PSP non si cambiano più. Per un conto nuovo si crea un canale nuovo e si ritira questo.",
+      "conto_fuori_elenco_fermo": "Il conto di questo canale non è più fra quelli agganciabili (scaduto, bloccato, ritirato, o passato a un altro uso). Il canale ha già delle distinte e il conto non si cambia: si ritira il canale e se ne crea uno nuovo.",
+      "filiale_del_conto": "Filiale del conto: {filiale}",
+      "ritiro": {
+        "campo": "Ritirato dal",
+        "aiuto": "Una data che va dall'ultima distinta a oggi. Da allora il canale non si propone più per le distinte nuove; quelle già fatte non cambiano. Vuoto = in uso.",
+        "ritirato": "Ritirato",
+        "non_da_oggi": "Per ora il canale non si può ritirare. {motivo}",
+        "blocco": {
+          "data_futura": "La data di ritiro non può essere nel futuro.",
+          "prima_di_una_distinta": "Dopo quella data risulta ancora una distinta.",
+          "con_distinte_aperte": "Distinte ancora aperte: {distinte}. Vanno registrate o annullate."
+        }
+      }
     },
     "psp": {
       "col_codice": "Codice",

@@ -19,24 +19,26 @@
 //    dell'energia — e chi sbaglia se ne accorge dopo aver compilato il resto.
 //
 // ⛔ LA TRAPPOLA DEI DUE `soggetto_ruolo_id`, e sono cose diverse:
-//      · quello che si sceglie in cima serve SOLO a filtrare i conti — e'
-//        l'emittente, NON viaggia nel payload e sul canale non esiste;
+//      · quello mostrato in cima e' l'AZIENDA: serve a filtrare i conti, e NON
+//        viaggia nel payload (sul canale lo scrive il DB, dal conto);
 //      · `soggetto_ruolo_id` sul canale e' il soggetto **PSP**, e lo pretende
 //        solo `tipo = PSP` (`trgfn_enti_incasso_guard_psp`).
 //    Confonderli significherebbe scrivere l'emittente nella colonna del PSP.
 //
-// ⚠️ La FILIALE e' obbligatoria su BANCA e **vietata** altrove
-//    (`chk_enti_incasso_bank_branch_tipo`): un valore rimasto in memoria dopo un
-//    cambio di tipo non e' un campo di troppo, e' un rifiuto del database.
+// ⭐ Dal giro 5 (2026-12-16) il canale e' dell'AZIENDA del conto, e la filiale
+//    e' quella del conto: nessuno dei due si compila. Dopo la prima distinta
+//    conto, centro, tipo e PSP sono fermi (`identita_ferma`, dal dettaglio), e
+//    il canale usato si RITIRA (`obsoleto_dal`) invece di spegnersi.
+// ⚠️ Il PATCH manda SOLO il delta: i guard dell'identita' e del ritiro scattano
+//    solo su cio' che si tocca.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import AutoComplete from 'primevue/autocomplete'
-import Checkbox from 'primevue/checkbox'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
 
 import AppDrawer from '../../core/components/AppDrawer.vue'
+import AttivoRitiroCampi from '../../core/components/AttivoRitiroCampi.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import SoggettoRuoloLookup from '../../core/components/SoggettoRuoloLookup.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
@@ -45,11 +47,13 @@ import {
   useEmittenteFiscaleField,
   formatEmittenteOptionLabel,
 } from '../../core/composables/useEmittenteFiscaleField'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { useLetturaTreStati } from '../../core/composables/useLetturaTreStati'
-import { useServerAutocomplete } from '../../core/composables/useServerAutocomplete'
 import { DRAWER_WIDTH, TIPO_RUOLO } from '../../core/constants'
-import { lookupBankBranches } from '../../anagrafiche/api/anagrafiche'
+import { deltaAttivoRitiro } from '../../core/utils/attivoRitiro'
+import { motivoBloccoRiga } from '../../core/utils/bloccoMotivo'
+import { parseIsoDate } from '../../core/utils/date'
 import {
   aggiornaEnteIncasso,
   creaEnteIncasso,
@@ -57,7 +61,7 @@ import {
   listContiIncasso,
 } from '../api/pagamenti'
 import { useEtichettePagamenti } from '../etichette'
-import { TIPO_CANALE_CON_FILIALE, TIPO_CANALE_PSP } from '../vocabolari'
+import { TIPO_CANALE_PSP } from '../vocabolari'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -66,7 +70,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:visible', 'salvato'])
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const { execute, loading, campiErrati } = useApiHandler()
 const isReadonly = useInjectReadonly()
 const {
@@ -75,6 +79,19 @@ const {
 } = useEmittenteFiscaleField()
 
 const isEdit = computed(() => props.canaleId != null)
+// Il canale com'e' a DB (solo in modifica): porta cio' che non si compila —
+// l'azienda, la filiale del conto, `identita_ferma`, `can_ritira`.
+const dettaglio = ref(null)
+// Una distinta nomina il canale: conto, centro, tipo e PSP non si cambiano piu'
+// (`E_ENTE_INCASSO_IDENTITA_IMMUTABILE`). La regola e' del DB, qui si legge.
+const identitaFerma = computed(() => dettaglio.value?.identita_ferma === true)
+// Perche' da OGGI il canale non si puo' ritirare: la frase della stessa check
+// del guard. Su un canale gia' ritirato non c'e' niente da spiegare.
+const motivoNonRitirabile = computed(() => (
+  dettaglio.value?.can_ritira === false && !dettaglio.value.ritirato
+    ? motivoBloccoRiga(t, te, dettaglio.value, 'can_ritira')
+    : ''
+))
 
 // ── il perimetro dell'emittente: decide QUALI conti si vedono ──────
 // ⛔ NON E' PIU' UNA SCELTA, NEMMENO PER L'ADMIN (decisione di Tid,
@@ -113,6 +130,10 @@ const soggettoRuoloSessione = computed(
 const emittenteMostratoLabel = computed(() => {
   const sr = soggettoRuoloEmittente.value
   if (sr == null) return ''
+  // Un canale che c'e' porta il nome della sua azienda: lo dice il DB.
+  if (dettaglio.value?.emittente_soggetto_ruolo_id === sr && dettaglio.value.emittente_ragione_sociale) {
+    return dettaglio.value.emittente_ragione_sociale
+  }
   if (currentEmittente.value?.soggettoRuoloId === sr) {
     return currentEmittente.value.ragioneSociale
   }
@@ -142,11 +163,12 @@ const conti = computed(() => risposta.value?.results || [])
 const nessunConto = computed(() => risposta.value?.nessun_conto_di_incasso === true)
 
 const form = ref(defaultForm())
-const filialeObj = ref(null)
 const soggettoPspObj = ref(null)
 // Modifiche non salvate (BB useDrawerFormPreserve): il guscio AppDrawer colora
 // l'azione e chiede conferma su ogni uscita.
-const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(form, { visibile: () => props.visible })
+const {
+  fissa, modificato, chiudiConConferma, fotografia,
+} = useDrawerFormPreserve(form, { visibile: () => props.visible })
 
 function defaultForm() {
   return {
@@ -154,15 +176,14 @@ function defaultForm() {
     descrizione: '',
     tipo: null,
     attivo: true,
+    obsoleto_dal: null,
     soggetto_ruolo_conto_bancario_id: null,
     centro_riscossione_id: null,
-    bank_branch_id: null,
     soggetto_ruolo_id: null,
     formato_flusso: '',
   }
 }
 
-const vuoleFiliale = computed(() => form.value.tipo === TIPO_CANALE_CON_FILIALE)
 const vuolePsp = computed(() => form.value.tipo === TIPO_CANALE_PSP)
 
 // ⚠️ Il salvataggio si abilita sui campi che il CONTRATTO dichiara
@@ -174,7 +195,9 @@ const canSave = computed(
     form.value.codice.trim() !== '' &&
     form.value.descrizione.trim() !== '' &&
     form.value.tipo != null &&
-    form.value.soggetto_ruolo_conto_bancario_id != null,
+    form.value.soggetto_ruolo_conto_bancario_id != null &&
+    form.value.centro_riscossione_id != null &&
+    (!vuolePsp.value || form.value.soggetto_ruolo_id != null),
 )
 
 const { opzioniTipoCanale } = useEtichettePagamenti()
@@ -192,47 +215,37 @@ function etichettaConto(c) {
   return parti.join(' · ')
 }
 
-const filialeAc = useServerAutocomplete((query) => lookupBankBranches(query), {
-  minLength: 2,
+// La filiale e' quella del CONTO, e si mostra finche' il conto a video e'
+// quello salvato: di un conto appena scelto il dettaglio non sa niente.
+// ⚠️ Fail-visible: senza il nome si mostra l'id.
+const filialeDelConto = computed(() => {
+  const c = dettaglio.value
+  if (c?.bank_branch_id == null) return ''
+  if (c.soggetto_ruolo_conto_bancario_id !== form.value.soggetto_ruolo_conto_bancario_id) return ''
+  if (!c.bank_branch_nome) return `#${c.bank_branch_id}`
+  return c.bank_branch_bank_code ? `${c.bank_branch_nome} (${c.bank_branch_bank_code})` : c.bank_branch_nome
 })
 
-function etichettaFiliale(f) {
-  if (!f) return ''
-  if (typeof f === 'string') return f
-  // ⚠️ Fail-visible: su un canale gia' configurato il dettaglio potrebbe non
-  //    portare il nome (filiale disattivata, o cancellata dall'anagrafica). Si
-  //    mostra l'id, che dice «c'e' un valore e non so leggerlo» — mai il vuoto,
-  //    che direbbe «non c'e' filiale» su un canale BANCA dove e' obbligatoria.
-  if (!f.filiale_nome) return f.id != null ? `#${f.id}` : ''
-  return f.bank_code ? `${f.filiale_nome} (${f.bank_code})` : f.filiale_nome
-}
+// Il centro gia' salvato, per la tendina: uno spento non e' piu' nell'elenco,
+// e senza questa voce il campo sembrerebbe vuoto.
+const centroSalvato = computed(() => (
+  dettaglio.value?.centro_riscossione_id != null
+    ? { id: dettaglio.value.centro_riscossione_id, descrizione: dettaglio.value.centro_descrizione }
+    : null
+))
 
-// Scopo: carica i conti agganciabili dell'emittente scelto.
-// ⚠️ `precedente` non e' un dettaglio: distingue il PRIMO caricamento (apertura
-//    del drawer, dove l'emittente si deriva dal canale) da un cambio VOLUTO. Il
-//    conto si azzera solo nel secondo caso — azzerarlo anche nel primo
-//    cancellerebbe in silenzio il conto di un canale gia' configurato, ogni
-//    volta che quel conto non e' piu' fra gli agganciabili.
-// Scopo: il conto scelto e' fra quelli che l'elenco propone?
-// ⚠️ Una sede sola: la risposta serve a DUE cose che devono restare d'accordo —
-//    azzerare la scelta al cambio di emittente, e dire a video che il conto
-//    configurato non e' piu' proponibile. Due copie della stessa domanda
-//    finirebbero per rispondere in modo diverso.
-function contoNellElenco() {
-  return conti.value.some(
-    (c) => c.soggetto_ruolo_conto_bancario_id === form.value.soggetto_ruolo_conto_bancario_id,
-  )
+// Scopo: mette in gioco un'azienda e ne carica i conti agganciabili.
+// ⛔ Si CHIAMA a ogni apertura, e non e' un `watch` sull'id: il drawer e'
+//    un'istanza sola, e riaperto sulla stessa azienda l'id non cambia — i conti,
+//    appena azzerati, non tornavano piu'.
+// ⛔ Il conto del form non si tocca: l'azienda non si sceglie, quindi non c'e'
+//    un «cambio di emittente» che lo renda stantio. Se non e' piu' fra gli
+//    agganciabili lo dice `contoFuoriElenco`.
+async function mettiAzienda(id) {
+  soggettoRuoloEmittente.value = id
+  if (id == null) azzeraConti()
+  else await caricaConti(id)
 }
-
-watch(soggettoRuoloEmittente, async (id, precedente) => {
-  azzeraConti()
-  if (id == null) return
-  await caricaConti(id)
-  // ⚠️ Cambiato emittente, il conto scelto prima NON e' piu' proponibile: e'
-  //    di un altro perimetro. Si azzera, tranne quando e' ancora nell'elenco.
-  if (precedente == null) return
-  if (!contoNellElenco()) form.value.soggetto_ruolo_conto_bancario_id = null
-})
 
 // ⛔ Il conto configurato che NON e' piu' fra gli agganciabili (scaduto,
 //    bloccato, o passato a un altro uso). Il Select lo mostrerebbe vuoto, cioe'
@@ -243,28 +256,20 @@ const contoFuoriElenco = computed(
     form.value.soggetto_ruolo_conto_bancario_id != null &&
     contiCaricati.value &&
     !erroreConti.value &&
-    !contoNellElenco(),
+    !conti.value.some(
+      (c) => c.soggetto_ruolo_conto_bancario_id === form.value.soggetto_ruolo_conto_bancario_id,
+    ),
 )
 
-// ⛔ Il tipo governa DUE campi in esclusiva, e il database lo pretende: fuori
-//    da BANCA la filiale dev'essere NULL, fuori da PSP il soggetto anche.
-//    Lasciarli valorizzati produrrebbe un rifiuto su un campo che a video non
-//    si vede nemmeno piu'.
+// ⛔ Il PSP c'e' solo su `tipo = PSP`, e il database lo pretende: altrove
+//    dev'essere vuoto. Lasciarlo valorizzato produrrebbe un rifiuto su un
+//    campo che a video non si vede nemmeno piu'.
 watch(() => form.value.tipo, (tipo) => {
-  if (tipo !== TIPO_CANALE_CON_FILIALE) {
-    form.value.bank_branch_id = null
-    filialeObj.value = null
-  }
   if (tipo !== TIPO_CANALE_PSP) {
     form.value.soggetto_ruolo_id = null
     soggettoPspObj.value = null
   }
 })
-
-function onFilialeSelect(evento) {
-  filialeObj.value = evento.value
-  form.value.bank_branch_id = evento.value?.id ?? null
-}
 
 function onPspSelect(riga) {
   soggettoPspObj.value = riga
@@ -272,10 +277,15 @@ function onPspSelect(riga) {
 }
 
 // Scopo: apre il drawer — azzera in creazione, carica in modifica.
+// ⚠️ Due aperture ravvicinate: la risposta del canale di prima, arrivata dopo,
+//    non deve riempire il form di quello aperto adesso (il PATCH va a
+//    `props.canaleId`). La scarta `useFetchVersion`.
+const versione = useFetchVersion()
 watch(() => [props.visible, props.canaleId], async ([vis]) => {
+  const mia = versione.tag()
   if (!vis) return
   form.value = defaultForm()
-  filialeObj.value = null
+  dettaglio.value = null
   soggettoPspObj.value = null
   azzeraConti()
 
@@ -290,57 +300,74 @@ watch(() => [props.visible, props.canaleId], async ([vis]) => {
     //    l'avviso resta e dice la CONSEGUENZA, cioe' perche' i conti non si
     //    possono scegliere.
     await execute(() => loadOptions())
+    if (!versione.isCurrent(mia)) return
   }
-  soggettoRuoloEmittente.value = soggettoRuoloSessione.value
 
-  if (!props.canaleId) { fissa(); return }
+  // In creazione l'azienda e' quella della sessione.
+  if (!props.canaleId) {
+    fissa()
+    await mettiAzienda(soggettoRuoloSessione.value)
+    return
+  }
+  await mettiAzienda(null)
   const dati = await execute(() => getEnteIncasso(props.canaleId))
-  if (dati === null) return
+  if (dati === null || !versione.isCurrent(mia)) return
   const c = dati.ente_incasso || {}
+  dettaglio.value = c
   form.value = {
     codice: c.codice || '',
     descrizione: c.descrizione || '',
     tipo: c.tipo || null,
     attivo: c.attivo !== false,
+    obsoleto_dal: parseIsoDate(c.obsoleto_dal),
     soggetto_ruolo_conto_bancario_id: c.soggetto_ruolo_conto_bancario_id ?? null,
     centro_riscossione_id: c.centro_riscossione_id ?? null,
-    bank_branch_id: c.bank_branch_id ?? null,
     soggetto_ruolo_id: c.soggetto_ruolo_id ?? null,
     formato_flusso: c.formato_flusso || '',
   }
-  filialeObj.value = c.bank_branch_id != null
-    ? { id: c.bank_branch_id, filiale_nome: c.bank_branch_nome, bank_code: c.bank_branch_bank_code }
-    : null
   soggettoPspObj.value = c.soggetto_ruolo_id != null
     ? {
         soggetto_ruolo_id: c.soggetto_ruolo_id,
         ragione_sociale_completa: c.soggetto_ragione_sociale,
       }
     : null
-  // ⭐ L'emittente del canale si DERIVA dal conto (`conto_soggetto_ruolo_id`):
-  //    e' l'unico posto in cui e' scritto, perche' sul canale non c'e'.
-  //    ⚠️ L'assegnazione fa scattare il watch, che ricarica i conti: senza,
-  //    la tendina in modifica sarebbe vuota accanto a un conto valorizzato.
-  if (c.conto_soggetto_ruolo_id != null) {
-    soggettoRuoloEmittente.value = c.conto_soggetto_ruolo_id
-  }
   fissa()
+  // ⭐ In modifica l'azienda e' quella del CANALE, non della sessione: e' quella
+  //    del conto, e la scrive il DB.
+  await mettiAzienda(c.emittente_soggetto_ruolo_id ?? null)
 })
 
+// Scopo: i campi del canale come li vuole il verbo, dal form dato. `attivo` e
+//        `obsoleto_dal` non ci sono: alla nascita non si scelgono, e in
+//        modifica li porta `deltaAttivoRitiro`.
+function campiPerIlVerbo(f) {
+  return {
+    codice: f.codice.trim(),
+    descrizione: f.descrizione.trim(),
+    tipo: f.tipo,
+    soggetto_ruolo_conto_bancario_id: f.soggetto_ruolo_conto_bancario_id,
+    centro_riscossione_id: f.centro_riscossione_id,
+    soggetto_ruolo_id: f.tipo === TIPO_CANALE_PSP ? f.soggetto_ruolo_id : null,
+    formato_flusso: f.formato_flusso?.trim() || null,
+  }
+}
+
+// Scopo: il payload del PATCH: SOLO i campi cambiati rispetto alla fotografia.
+function deltaEdit() {
+  const adesso = campiPerIlVerbo(form.value)
+  const prima = campiPerIlVerbo(fotografia.value)
+  const delta = Object.fromEntries(
+    Object.entries(adesso).filter(([chiave, valore]) => valore !== prima[chiave]),
+  )
+  return { ...delta, ...deltaAttivoRitiro(form.value, fotografia.value) }
+}
+
 async function onSave() {
-  const payload = {
-    codice: form.value.codice.trim(),
-    descrizione: form.value.descrizione.trim(),
-    tipo: form.value.tipo,
-    attivo: form.value.attivo,
-    soggetto_ruolo_conto_bancario_id: form.value.soggetto_ruolo_conto_bancario_id,
-    // ⚠️ `null` esplicito e non chiave assente: in PATCH e' cio' che TOGLIE un
-    //    valore rimasto da una configurazione precedente — ed e' l'unica forma
-    //    che il `CHECK` della filiale accetta quando il tipo cambia.
-    centro_riscossione_id: form.value.centro_riscossione_id ?? null,
-    bank_branch_id: vuoleFiliale.value ? form.value.bank_branch_id : null,
-    soggetto_ruolo_id: vuolePsp.value ? form.value.soggetto_ruolo_id : null,
-    formato_flusso: form.value.formato_flusso?.trim() || null,
+  const payload = isEdit.value ? deltaEdit() : campiPerIlVerbo(form.value)
+  // Niente di cambiato: un PATCH vuoto e' un 400, si chiude e basta.
+  if (isEdit.value && Object.keys(payload).length === 0) {
+    emit('update:visible', false)
+    return
   }
 
   const esito = await execute(
@@ -378,9 +405,14 @@ async function onSave() {
         <h4>{{ t('pagamenti.canali.sezione_identita') }}</h4>
       </div>
 
+      <!-- I campi fermi si vedono spenti piu' sotto: qui si dice perche'. -->
+      <Message v-if="identitaFerma" severity="info" :closable="false" size="small">
+        {{ t('pagamenti.canali.identita_ferma') }}
+      </Message>
+
       <div class="form-grid-2col">
         <div class="form-field">
-          <label>{{ t('pagamenti.canali.col_codice') }}</label>
+          <label>{{ t('pagamenti.canali.col_codice') }} *</label>
           <InputText
             v-model="form.codice"
             class="app-codice-input"
@@ -389,21 +421,21 @@ async function onSave() {
           />
         </div>
         <div class="form-field">
-          <label>{{ t('pagamenti.canali.col_tipo') }}</label>
+          <label>{{ t('pagamenti.canali.col_tipo') }} *</label>
           <Select
             v-model="form.tipo"
             :options="opzioniTipo"
             option-label="label"
             option-value="value"
             :placeholder="t('pagamenti.canali.col_tipo')"
-            :disabled="isReadonly"
+            :disabled="isReadonly || identitaFerma"
             :invalid="campiErrati.includes('tipo')"
           />
         </div>
       </div>
 
       <div class="form-field">
-        <label>{{ t('pagamenti.canali.col_descrizione') }}</label>
+        <label>{{ t('pagamenti.canali.col_descrizione') }} *</label>
         <InputText
           v-model="form.descrizione"
           :disabled="isReadonly"
@@ -411,13 +443,25 @@ async function onSave() {
         />
       </div>
 
-      <div class="form-field">
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-          <Checkbox v-model="form.attivo" binary :disabled="isReadonly" input-id="canale-attivo"
-            :invalid="campiErrati.includes('attivo')" />
-          <label for="canale-attivo">{{ t('pagamenti.canali.col_attivo') }}</label>
-        </div>
-      </div>
+      <!-- Solo in modifica: un canale nasce in uso. -->
+      <template v-if="isEdit">
+        <AttivoRitiroCampi
+          v-model:attivo="form.attivo"
+          v-model:obsoleto-dal="form.obsoleto_dal"
+          non-futuro
+          :ritirato="dettaglio?.ritirato"
+          :disabled="isReadonly"
+          :campi-errati="campiErrati"
+          :etichetta-attivo="t('pagamenti.canali.col_attivo')"
+          :hint-attivo="t('pagamenti.canali.hint_attivo')"
+          :etichetta-ritiro="t('pagamenti.canali.ritiro.campo')"
+          :hint-ritiro="t('pagamenti.canali.ritiro.aiuto')"
+          :etichetta-ritirato="t('pagamenti.canali.ritiro.ritirato')"
+        />
+        <Message v-if="motivoNonRitirabile" severity="secondary" :closable="false" size="small">
+          {{ t('pagamenti.canali.ritiro.non_da_oggi', { motivo: motivoNonRitirabile }) }}
+        </Message>
+      </template>
 
       <!-- ══ Dove atterra il denaro ══ -->
       <div class="app-drawer-section">
@@ -456,14 +500,14 @@ async function onSave() {
       </div>
 
       <div class="form-field">
-        <label>{{ t('pagamenti.canali.campo_conto') }}</label>
+        <label>{{ t('pagamenti.canali.campo_conto') }} *</label>
         <Select
           v-model="form.soggetto_ruolo_conto_bancario_id"
           :options="conti"
           :option-label="etichettaConto"
           option-value="soggetto_ruolo_conto_bancario_id"
           :placeholder="t('pagamenti.canali.campo_conto_placeholder')"
-          :disabled="isReadonly || !conti.length"
+          :disabled="isReadonly || identitaFerma || !conti.length"
           :invalid="campiErrati.includes('soggetto_ruolo_conto_bancario_id')"
         />
         <!-- ⛔ Un elenco vuoto si DICHIARA, e col suo motivo: e' la condizione
@@ -481,8 +525,13 @@ async function onSave() {
           {{ t('pagamenti.canali.nessun_conto_di_incasso') }}
         </Message>
         <Message v-else-if="contoFuoriElenco" severity="warn" :closable="false" size="small">
-          {{ t('pagamenti.canali.conto_fuori_elenco') }}
+          {{ t(identitaFerma
+            ? 'pagamenti.canali.conto_fuori_elenco_fermo'
+            : 'pagamenti.canali.conto_fuori_elenco') }}
         </Message>
+        <small v-if="filialeDelConto" class="app-text-muted">
+          {{ t('pagamenti.canali.filiale_del_conto', { filiale: filialeDelConto }) }}
+        </small>
       </div>
 
       <!-- ══ Riferimenti ══ -->
@@ -490,50 +539,34 @@ async function onSave() {
         <h4>{{ t('pagamenti.canali.sezione_riferimenti') }}</h4>
       </div>
 
+      <!-- I centri interni (fondi fattura, compensazioni) non si propongono: da
+           un canale arriva denaro vero (`E_ENTE_INCASSO_CENTRO_INTERNO`). -->
       <div class="form-field">
-        <label>{{ t('pagamenti.canali.col_centro') }}</label>
+        <label>{{ t('pagamenti.canali.col_centro') }} *</label>
         <LookupSelect
           v-model="form.centro_riscossione_id"
           rel="pagamenti.centri_riscossione"
+          filter-field="interno"
+          :filter-value="false"
+          :voce-corrente="centroSalvato"
           :placeholder="t('pagamenti.canali.campo_centro_placeholder')"
-          :disabled="isReadonly"
+          :disabled="isReadonly || identitaFerma"
           :invalid="campiErrati.includes('centro_riscossione_id')"
-          show-clear
         />
-      </div>
-
-      <!-- ⚠️ La filiale compare SOLO su BANCA, ed e' obbligatoria li'. Altrove
-           il database la vuole NULL: mostrarla sarebbe offrire un campo che
-           fara' fallire il salvataggio. -->
-      <div v-if="vuoleFiliale" class="form-field">
-        <label>{{ t('pagamenti.canali.campo_filiale') }}</label>
-        <AutoComplete
-          :model-value="filialeObj"
-          :suggestions="filialeAc.suggestions.value"
-          :loading="filialeAc.loading.value"
-          :option-label="etichettaFiliale"
-          :placeholder="t('pagamenti.canali.campo_filiale_placeholder')"
-          :disabled="isReadonly"
-          :invalid="campiErrati.includes('bank_branch_id')"
-          force-selection
-          dropdown
-          @complete="filialeAc.onSearch"
-          @item-select="onFilialeSelect"
-        />
-        <small class="app-text-muted">{{ t('pagamenti.canali.filiale_obbligatoria') }}</small>
       </div>
 
       <!-- ⚠️ Il soggetto PSP e' l'ALTRO `soggetto_ruolo_id`: non c'entra con
            l'emittente scelto sopra. Compare solo su PSP, dove il guard del
            database lo pretende. -->
       <div v-if="vuolePsp" class="form-field">
-        <label>{{ t('pagamenti.canali.campo_psp') }}</label>
+        <label>{{ t('pagamenti.canali.campo_psp') }} *</label>
         <SoggettoRuoloLookup
           :model-value="soggettoPspObj"
           :tipo-ruolo="TIPO_RUOLO.PSP"
           solo-utilizzabili
           :placeholder="t('pagamenti.canali.campo_psp_placeholder')"
-          :disabled="isReadonly"
+          :disabled="isReadonly || identitaFerma"
+          :invalid="campiErrati.includes('soggetto_ruolo_id')"
           @update:model-value="onPspSelect"
         />
         <small class="app-text-muted">{{ t('pagamenti.canali.psp_obbligatorio') }}</small>

@@ -131,6 +131,16 @@ _LOOKUP_SPECIALIZZATE: dict[str, dict] = {
         "has_codice_interno": True,
         "has_obsoleto": False,
     },
+    "pagamenti.centri_riscossione": {
+        # interno: il centro dei fondi fattura o delle compensazioni, che
+        # raccoglie solo distinte prodotte dal sistema. Il drawer del canale
+        # d'incasso non lo propone (`E_ENTE_INCASSO_CENTRO_INTERNO`, R-G5-3 di
+        # brief-db-revisione-pagamenti).
+        "extra_col": "interno",
+        "extra_expr": "(t.is_fondo_fattura OR t.is_compensazione)",
+        "has_codice_interno": True,
+        "has_obsoleto": False,
+    },
     "pratiche.tipi_prestazione": {
         # categoria: usata dalla home pratiche per raggruppare le tile.
         "extra_col": "categoria",

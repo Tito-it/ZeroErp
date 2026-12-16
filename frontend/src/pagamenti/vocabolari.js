@@ -76,13 +76,6 @@ export const SEVERITY_SITUAZIONE_INCASSO = Object.freeze({
 // I quattro tipi di canale di incasso — `CHECK chk_enti_incasso_tipo`.
 export const TIPI_CANALE = Object.freeze(['BANCA', 'POSTE', 'PSP', 'ALTRO'])
 
-// ⛔ Il tipo che pretende la FILIALE, e la pretende in ESCLUSIVA: il
-//    `CHECK chk_enti_incasso_bank_branch_tipo` vuole `bank_branch_id` NOT NULL
-//    su BANCA e NULL su tutti gli altri. Non e' «facoltativo altrove»: e'
-//    vietato — un valore rimasto in memoria dopo un cambio di tipo e' un
-//    rifiuto del database, non un campo di troppo.
-export const TIPO_CANALE_CON_FILIALE = 'BANCA'
-
 // ⛔ Il tipo che pretende il SOGGETTO PSP (`trgfn_enti_incasso_guard_psp`): il
 //    soggetto_ruolo dev'esserci ed essere di ruolo PSP; un canale ACCESO vuole
 //    anche il PSP acceso in `anagrafiche.psp` (dal giro T8c, D-T8c-12: un

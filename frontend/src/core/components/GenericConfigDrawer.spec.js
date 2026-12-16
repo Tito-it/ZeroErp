@@ -12,6 +12,8 @@
 //  1. modifica: il codice si vede spento, la descrizione si scrive, e il PATCH
 //     porta la sola descrizione
 //  2. creazione: la colonna che non si scrive non c'e'
+//  3. col motivo di sola lettura: il motivo si vede, i campi sono spenti e il
+//     guscio e' in sola lettura
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -47,6 +49,7 @@ const { default: GenericConfigDrawer } = await import('./GenericConfigDrawer.vue
 
 const AppDrawerFinto = defineComponent({
   name: 'AppDrawerFinto',
+  props: ['readonly'],
   emits: ['save'],
   setup: (_, { slots }) => () => h('div', [slots.default?.()]),
 })
@@ -84,5 +87,12 @@ describe('GenericConfigDrawer — le colonne che non si scrivono', () => {
     const w = await apri({ mode: 'create' })
     expect(w.findAllComponents(InputText)).toHaveLength(1)
     expect(w.findComponent(ToggleSwitch).exists()).toBe(false)
+  })
+
+  it('3. in sola lettura dice perche\' e spegne tutto', async () => {
+    const w = await apri({ mode: 'edit', recordId: 14, motivoSolaLettura: 'solo il SUPER_ADMIN' })
+    expect(w.text()).toContain('solo il SUPER_ADMIN')
+    expect(w.findAllComponents(InputText).every((c) => c.element.disabled)).toBe(true)
+    expect(w.findComponent(AppDrawerFinto).props('readonly')).toBe(true)
   })
 })

@@ -76,6 +76,7 @@ const { defaultEmittenteId } = useEmittenteFiscaleField()
 const {
   canali,
   caricati: canaliCaricati,
+  etichettaCanale,
   errore: erroreCanali,
   carica: caricaCanali,
   loading: caricamentoCanali,
@@ -226,7 +227,7 @@ const fotografia = useFotografiaDialog(() => ({ ...form.value }), { visibile: ()
         <Select
           v-model="form.ente_incasso_id"
           :options="canali"
-          option-label="descrizione"
+          :option-label="etichettaCanale"
           option-value="id"
           :placeholder="t('pagamenti.distinte.campo_canale_placeholder')"
           :disabled="!canali.length"

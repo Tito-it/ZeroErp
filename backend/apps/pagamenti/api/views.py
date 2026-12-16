@@ -1424,6 +1424,15 @@ class ApiEntiIncasso(DomainAPIView):
                 name="attivo", type=bool, location=OpenApiParameter.QUERY,
                 required=False, description="Filtro attivo/disattivo.",
             ),
+            OpenApiParameter(
+                name="ritirato", type=bool, location=OpenApiParameter.QUERY,
+                required=False,
+                description=(
+                    "true = ritirato alla data operativa, false = non ritirato. "
+                    "Lo decide il DB (script.fn_e_obsoleto). I canali su cui si "
+                    "apre una distinta nuova sono attivo=true E ritirato=false."
+                ),
+            ),
             *parametri_ordinamento(ENTI_INCASSO_SORT_COLUMNS, senza="codice", verso="asc"),
             *parametri_finestra(),
         ],
@@ -1439,6 +1448,7 @@ class ApiEntiIncasso(DomainAPIView):
                 qp.get("centro_riscossione_id"), "centro_riscossione_id"
             ),
             attivo=qp_bool_optional(qp.get("attivo"), "attivo"),
+            ritirato=qp_bool_optional(qp.get("ritirato"), "ritirato"),
             order_by=qp_str(qp.get("order_by")),
             order_dir=qp_str(qp.get("order_dir")),
             limit=limit,
@@ -1455,21 +1465,21 @@ class ApiEntiIncasso(DomainAPIView):
                 "descrizione": serializers.CharField(),
                 "tipo": serializers.CharField(),
                 "soggetto_ruolo_conto_bancario_id": serializers.IntegerField(),
-                "centro_riscossione_id": serializers.IntegerField(required=False),
-                "soggetto_ruolo_id": serializers.IntegerField(required=False),
-                "bank_branch_id": serializers.IntegerField(required=False),
-                "formato_flusso": serializers.CharField(required=False),
+                "centro_riscossione_id": serializers.IntegerField(),
+                "soggetto_ruolo_id": serializers.IntegerField(
+                    required=False, allow_null=True
+                ),
+                "formato_flusso": serializers.CharField(required=False, allow_null=True),
                 "regole_match": serializers.DictField(required=False),
                 "meta": serializers.DictField(required=False),
-                "attivo": serializers.BooleanField(required=False),
             },
         ),
         responses={200: _RISPOSTA_GENERICA},
     )
     # Scopo: Crea via POST un canale di incasso.
-    # 🔴 Il **conto** è obbligatorio su TUTTI i tipi, non solo su BANCA: un
-    #    canale senza conto produrrebbe una coda di denaro che nessuno vede — e
-    #    il conto è il punto da cui il database ricava di chi sono i soldi.
+    # 🔴 Il **conto** e il **centro** sono obbligatori su TUTTI i tipi: un canale
+    #    senza conto produrrebbe una coda di denaro che nessuno vede — e il conto
+    #    è il punto da cui il database ricava di chi sono i soldi.
     def post(self, request: Request) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             return enti_incasso_service.crea_ente_incasso(dict(payload))
@@ -1501,13 +1511,15 @@ class ApiEnteIncassoDetail(DomainAPIView):
                 "descrizione": serializers.CharField(required=False),
                 "tipo": serializers.CharField(required=False),
                 "attivo": serializers.BooleanField(required=False),
+                "obsoleto_dal": serializers.DateField(required=False, allow_null=True),
                 "centro_riscossione_id": serializers.IntegerField(required=False),
-                "soggetto_ruolo_id": serializers.IntegerField(required=False),
-                "bank_branch_id": serializers.IntegerField(required=False),
+                "soggetto_ruolo_id": serializers.IntegerField(
+                    required=False, allow_null=True
+                ),
                 "soggetto_ruolo_conto_bancario_id": serializers.IntegerField(
                     required=False
                 ),
-                "formato_flusso": serializers.CharField(required=False),
+                "formato_flusso": serializers.CharField(required=False, allow_null=True),
                 "regole_match": serializers.DictField(required=False),
                 "meta": serializers.DictField(required=False),
             },
@@ -1516,7 +1528,9 @@ class ApiEnteIncassoDetail(DomainAPIView):
     )
     # Scopo: Aggiorna via PATCH i campi del canale.
     # ⛔ `codice_interno` non è aggiornabile: è la chiave stabile con cui il
-    #    resto del sistema lo nomina.
+    #    resto del sistema lo nomina. Conto, centro, tipo e prestatore sono fermi
+    #    dalla prima distinta (409 `E_ENTE_INCASSO_IDENTITA_IMMUTABILE`); il
+    #    canale usato si ritira con `obsoleto_dal`, non si spegne.
     def patch(self, request: Request, ente_incasso_id: int) -> JsonResponse:
         return success_response(
             enti_incasso_service.aggiorna_ente_incasso(

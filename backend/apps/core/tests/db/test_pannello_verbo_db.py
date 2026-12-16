@@ -28,6 +28,8 @@
 2-bis. test_sulle_causali_si_modifica_e_non_si_aggiunge
      il verbo scrive dove l'app non puo'; una riga nuova e'
      `E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE`, e la lista delle tabelle lo dice.
+2-ter. test_la_lista_dice_le_tabelle_del_solo_super_admin
+     `solo_super_admin` di ogni voce e' quello del DB (R-G5-5).
 3. test_un_campo_che_non_si_scrive_e_rifiutato_col_suo_nome
      D-P3: `E_PANNELLO_CAMPO_NON_AMMESSO`, non piu' scartato in silenzio.
 4. test_la_riga_che_non_c_e
@@ -141,6 +143,18 @@ class PannelloVerboDbTests(TestCase):
         ammette = {t["rel"]: t["ammette_righe_nuove"] for t in self.svc.list_tables()}
         self.assertIs(ammette[_REL], False)
         self.assertIs(ammette[_REL_NUOVE], True)
+
+    # 2-ter. La lista dice quali tabelle scrive solo un SUPER_ADMIN, e sono
+    #        quelle del DB: il pannello ci spegne «Nuovo» e il salvataggio.
+    def test_la_lista_dice_le_tabelle_del_solo_super_admin(self) -> None:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT codice_interno FROM config.tabelle_gestibili WHERE pannello AND solo_super_admin"
+            )
+            attese = {r[0] for r in cur.fetchall()}
+        lette = {t["rel"] for t in self.svc.list_tables() if t["solo_super_admin"]}
+        self.assertEqual(lette, attese)
+        self.assertIn("pagamenti.centri_riscossione", lette)
 
     # 3.
     def test_un_campo_che_non_si_scrive_e_rifiutato_col_suo_nome(self) -> None:

@@ -539,6 +539,7 @@
     "col_attivo": "Status",
     "attivo": "Active",
     "non_attivo": "Inactive",
+    "solo_super_admin": "Only a SUPER_ADMIN can change this table: here it can only be viewed.",
     "hint_fk_id": "Reference to {tabella} ({colonna}): table not served by the generic lookup, enter the value manually.",
     "tabelle": {
       "catalogo": {
@@ -5265,8 +5266,8 @@
       "tipo_psp": "PSP",
       "tipo_altro": "Other",
       "campo_emittente": "Issuer",
-      "emittente_dal_permesso": "It is your perimeter: it selects the right accounts and is not saved on the channel.",
-      "emittente_dal_conto": "Derived from the channel bank account.",
+      "emittente_dal_permesso": "It is your perimeter: it selects the right accounts. The channel belongs to the company of the account.",
+      "emittente_dal_conto": "It is the company of the account.",
       "emittente_dalla_sessione": "Session working issuer (change it from the top bar).",
       "campo_conto": "Collection account",
       "campo_conto_placeholder": "Choose the account the money lands on",
@@ -5276,15 +5277,27 @@
       "conti_non_letti": "The accounts could not be read: retry before concluding there are none.",
       "nessun_conto_di_incasso": "This issuer has no account with use «collection» registered at role level: until there is one, the channel cannot be configured.",
       "campo_centro_placeholder": "Choose the collection centre",
-      "campo_filiale": "Branch",
-      "campo_filiale_placeholder": "Search the branch",
-      "filiale_obbligatoria": "Required on Bank channels, and forbidden on the others.",
       "campo_psp": "PSP subject",
       "campo_psp_placeholder": "Search the payment service provider",
       "psp_obbligatorio": "Required on PSP channels. It is not the issuer: it is the payment service provider.",
       "formato_flusso_aiuto": "The format of the file this channel delivers, when it delivers one.",
       "conto_fuori_elenco": "The account configured on this channel is no longer among the attachable ones (expired, blocked, withdrawn, or moved to another use): it stays saved until you pick another one.",
-      "emittenti_non_letti": "The issuers could not be read: without them, the attachable accounts cannot be requested."
+      "emittenti_non_letti": "The issuers could not be read: without them, the attachable accounts cannot be requested.",
+      "hint_attivo": "Only a channel that was never used can be deactivated, for example one created by mistake. A used one is retired.",
+      "identita_ferma": "The channel already has sheets: account, centre, type and PSP can no longer change. For a new account, create a new channel and retire this one.",
+      "conto_fuori_elenco_fermo": "The account of this channel is no longer among the attachable ones (expired, blocked, withdrawn, or moved to another use). The channel already has sheets and its account cannot change: retire the channel and create a new one.",
+      "filiale_del_conto": "Branch of the account: {filiale}",
+      "ritiro": {
+        "campo": "Retired from",
+        "aiuto": "A date from the last sheet to today. From then on the channel is no longer offered for new sheets; existing ones do not change. Empty = in use.",
+        "ritirato": "Retired",
+        "non_da_oggi": "For now the channel cannot be retired. {motivo}",
+        "blocco": {
+          "data_futura": "The retirement date cannot be in the future.",
+          "prima_di_una_distinta": "There is still a sheet after that date.",
+          "con_distinte_aperte": "Sheets still open: {distinte}. They must be posted or cancelled."
+        }
+      }
     },
     "psp": {
       "col_codice": "Code",

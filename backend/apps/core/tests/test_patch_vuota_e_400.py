@@ -68,6 +68,9 @@ def _casi() -> list[tuple[str, str, str, Callable[[], Any], Callable[[MagicMock]
         }
         repo.colonne_ammesse.side_effect = lambda tabella, _gesto: modifica[tabella]
 
+    def contratto_canale(repo: MagicMock) -> None:
+        repo.colonne_ammesse_ente_incasso.return_value = enti_incasso_service.UPDATE_KEYS_ENTE_INCASSO
+
     pag = "apps.pagamenti.services.pagamenti_service.PagamentiRepository"
     return [
         ("distinta", pag, "modifica_distinta",
@@ -75,7 +78,7 @@ def _casi() -> list[tuple[str, str, str, Callable[[], Any], Callable[[MagicMock]
         ("riga di distinta", pag, "modifica_riga",
          lambda: pagamenti_service.aggiorna_riga(1, {}), niente),
         ("ente d'incasso", "apps.pagamenti.services.enti_incasso_service.PagamentiRepository",
-         "update_ente_incasso", lambda: enti_incasso_service.aggiorna_ente_incasso(1, {}), niente),
+         "update_ente_incasso", lambda: enti_incasso_service.aggiorna_ente_incasso(1, {}), contratto_canale),
         ("magazzino", "apps.magazzino.services.anagrafiche_magazzino_service.AnagraficheMagazzinoRepository",
          "update_magazzino", lambda: mag.aggiorna_magazzino(1, {}), contratto_magazzino),
         ("ubicazione", "apps.magazzino.services.anagrafiche_magazzino_service.AnagraficheMagazzinoRepository",
