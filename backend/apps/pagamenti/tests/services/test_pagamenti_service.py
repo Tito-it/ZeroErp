@@ -37,7 +37,7 @@ Indice test eseguiti:
 16a) RegistrazioneTests.test_dichiarazione_zero_e_legittima
 16d) ImportiTests.test_nan_rifiutato
 16e) ImportiTests.test_infinito_rifiutato
-16f) AtomicitaTests.test_il_service_non_apre_transazioni
+16f) AtomicitaTests.test_solo_le_righe_da_rate_aprono_una_transazione
 17) ImportiTests.test_float_non_perde_precisione
 18) ImportiTests.test_stringa_non_numerica_rifiutata
 19) ImportiTests.test_booleano_rifiutato
@@ -50,6 +50,8 @@ Indice test eseguiti:
 25) ListaTests.test_il_dettaglio_non_porta_piu_le_righe
 """
 
+import ast
+import inspect
 from datetime import date
 from decimal import Decimal
 from unittest import TestCase
@@ -259,11 +261,22 @@ class StatoRigaTests(_ServiceTestCase):
 
 class AtomicitaTests(_ServiceTestCase):
     # Scopo: 🔴 Ogni scrittura di distinte e righe e' UN verbo solo: l'atomicita'
-    #        sta dentro la funzione del database. Un `transaction` importato qui
+    #        sta dentro la funzione del database. Una transazione aperta qui
     #        vorrebbe dire che e' tornata una seconda scrittura da tenere
     #        insieme alla prima.
-    def test_il_service_non_apre_transazioni(self):
-        self.assertFalse(hasattr(pagamenti_service, "transaction"))
+    # ⭐ Una eccezione, nominata (R-G4b-2): `crea_righe_da_rate` tiene insieme la
+    #    PRENOTAZIONE dei lucchetti e le righe del giro, perche' i lucchetti
+    #    valgono finche' dura la transazione. Non e' una seconda scrittura.
+    def test_solo_le_righe_da_rate_aprono_una_transazione(self):
+        albero = ast.parse(inspect.getsource(pagamenti_service))
+        chi = {
+            f.name
+            for f in albero.body
+            if isinstance(f, ast.FunctionDef)
+            for n in ast.walk(f)
+            if isinstance(n, ast.Name) and n.id == "transaction"
+        }
+        self.assertEqual(chi, {"crea_righe_da_rate"})
         pagamenti_service.crea_distinta(
             {
                 "centro_riscossione_id": 39,

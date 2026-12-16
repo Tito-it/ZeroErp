@@ -211,7 +211,7 @@ function residuoSeverity(r) {
     <ExportDialog
       v-model:visible="exportDialogVisible"
       :loading="exportLoading"
-      @confirm="onExportConfirm" />
+      @export="onExportConfirm" />
 
     <TitoloIvaDrawer
       v-model:visible="titoloDrawerVisible"

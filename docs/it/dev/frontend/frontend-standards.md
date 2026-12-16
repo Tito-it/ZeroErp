@@ -4325,9 +4325,9 @@ useTabFreshness(store, TAB_ENTITIES.CONTRATTO)
 
 Il primo (literal) **funziona** ma non è mai accettato in PR di nuovo codice: il pattern enum è la **fonte di verità** per tutti i call site.
 
-### Consumer cross-tab: due pattern
+### Consumer cross-tab: tre pattern
 
-Entrambi validi, ambedue usano `TAB_ENTITIES`:
+Tutti validi, tutti usano `TAB_ENTITIES`:
 
 ```js
 // Pattern A — standard per SearchTable paginata
@@ -4335,13 +4335,18 @@ useTabFreshness(store, TAB_ENTITIES.CONTRATTO)
 // Se un altro tab emette CONTRATTO, lo store fa fetchList() automatico
 
 // Pattern B — hook custom (es. pannelli senza SearchTable, view di profilo)
+// `onDataChanged` riceve UNA callback e ritorna la funzione che smette di ascoltare
 const { onDataChanged } = useTabEvents()
-onMounted(() => {
-  onDataChanged('profilo-reparto', () => store.fetchList())
-})
+onUnmounted(onDataChanged((e) => {
+  if (e.entityType === TAB_ENTITIES.PROFILO_REPARTO) store.fetchList()
+}))
+
+// Pattern C — chi mostra UN record (drawer, sezione, pannello)
+useEntitaCambiata(TAB_ENTITIES.FATTURA, () => props.fatturaId, ricarica)
+// Scatta sull'evento con quell'id, o senza id (vale per ogni record)
 ```
 
-Pattern A è la default. Pattern B si usa quando la view non ha uno `store` standard con `fetchList` o quando serve un handler custom.
+Pattern A è la default per le liste, Pattern C per il singolo record. Pattern B si usa quando la view non ha uno `store` standard con `fetchList` o quando serve un handler custom.
 
 ### Producer cross-tab
 
@@ -4678,7 +4683,7 @@ caso peggiore. Il test è nato da lì.
 9. Larghezze drawer da `constants.js` — mai hardcoded
 10. Navigazione da `navigation.js` — mai duplicata
 11. Paginazione/sort/search da `useSearchTable` — mai implementata manualmente
-12. Inter-tab freshness di una lista da `useTabFreshness` — mai un `onDataChanged` scritto a mano accanto a uno store-lista. `useTabEvents` diretto solo per **emettere** (nello store, §«Producer cross-tab») o per il **Pattern B** (view senza store-lista standard, §«Consumer cross-tab»)
+12. Inter-tab freshness di una lista da `useTabFreshness` — mai un `onDataChanged` scritto a mano accanto a uno store-lista. `useTabEvents` diretto solo per **emettere** (nello store, §«Producer cross-tab») o per il **Pattern B** (view senza store-lista standard, §«Consumer cross-tab»). Chi mostra un solo record usa `useEntitaCambiata`
 13. Stato drawer da `useDrawerState` — mai `ref(false)` + `ref('create')` separati
 14. CSS layout da `main.css` — mai `<style scoped>` per layout form/pagina
 15. Sola lettura da classe `.app-readonly` sul container — mai componenti duplicati
@@ -4744,6 +4749,7 @@ caso peggiore. Il test è nato da lì.
 | `useSearchTable` | Paginazione, sort, search debounce, applyFilters per DataTable lazy | useListaConfigurabilePage |
 | `useDrawerState` | Stato drawer: visible, mode, itemId, itemData, openCreate(), editRow(), close() | EmittentiFiscaliListView |
 | `useTabFreshness` | Refresh automatico lista su evento `dataChanged` | FornitoriSearchTable |
+| `useEntitaCambiata` | Rilettura di chi mostra un solo record su evento `dataChanged` | FatturaDrawer |
 | `useTabEvents` | Event bus inter-tab per invalidazione dati | store `contratti` (emit); RepartiProfiloView (listen, Pattern B) |
 | `useApiHandler` | Execute con loading, toast successo, gestione errori | DefinizioneEditorView |
 | `useNotify` | Toast PrimeVue centralizzato — MAI importare useToast direttamente | useApiHandler |

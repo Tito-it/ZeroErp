@@ -23,10 +23,12 @@ Indice test eseguiti:
 11) RigheDaRateTests.test_la_capienza_risale_confermabile_per_riga
 11-bis) RigheDaRateTests.test_un_guasto_su_una_riga_e_un_errore_tecnico_senza_hint
 12) RigheDaRateTests.test_distinta_inesistente_404_prima_di_tutto
-13) RigheDaRateTests.test_il_giro_va_in_ordine_di_fattura_la_risposta_di_richiesta
+13) RigheDaRateTests.test_la_prenotazione_precede_la_prima_riga
+14) RigheDaRateTests.test_prenotazione_rifiutata_ferma_il_giro
+15) RigheDaRateTests.test_prenotazione_e_giro_nella_stessa_transazione
 """
 
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import date
 from decimal import Decimal
 from unittest.mock import create_autospec, patch
@@ -249,18 +251,21 @@ class RigheDaRateTests(SimpleTestCase):
         self.assertEqual(ctx.exception.code, "E_CONTABILE_NON_TROVATA")
         self.crea.assert_not_called()
 
-    # Scopo: 🔴 R-G3-9 — ogni verbo tiene il lucchetto della sua fattura: il giro
-    #        va in ordine di FATTURA, qualunque sia l'ordine del picker, o due
-    #        giri opposti si fermerebbero a vicenda. La risposta resta in ordine
-    #        di RICHIESTA, e `indice` e' quello dell'elenco ricevuto: per le
-    #        riuscite e per le fallite.
-    def test_il_giro_va_in_ordine_di_fattura_la_risposta_di_richiesta(self):
+    # Scopo: 🔴 R-G4b-2 — i lucchetti si prendono TUTTI prima della prima riga:
+    #        una prenotazione sola, con la distinta e ogni fattura del giro una
+    #        volta. Senza, due giri (o un giro e un ripensamento) sulle stesse
+    #        fatture si fermano a vicenda. La risposta resta in ordine di
+    #        RICHIESTA, per le riuscite e per le fallite.
+    def test_la_prenotazione_precede_la_prima_riga(self):
         fatture = {1: 300, 2: 100, 3: 200, 4: 100}
         self.repo.get_fatture_di_rate.side_effect = lambda ids: {i: fatture[i] for i in ids}
-        chiamate: list[int] = []
+        passi: list[object] = []
+        self.repo.prenota_fatture_distinta.side_effect = (
+            lambda cid, ids: passi.append((cid, sorted(ids)))
+        )
 
         def _crea(cid, p):
-            chiamate.append(p["scadenza_id"])
+            passi.append(p["scadenza_id"])
             if p["scadenza_id"] in (1, 4):
                 raise ServiceError(code="E_RIGA_CONTABILE_CAPIENZA_SUPERATA", message="no")
             return {"riga": {"id": 500 + p["scadenza_id"]}}
@@ -269,10 +274,62 @@ class RigheDaRateTests(SimpleTestCase):
         esito = pagamenti_service.crea_righe_da_rate(
             7, _payload([{"scadenza_id": i, "importo": "1"} for i in (1, 2, 3, 4)])
         )
-        self.assertEqual(chiamate, [2, 4, 3, 1])
+        self.assertEqual(passi, [(7, [100, 200, 300]), 1, 2, 3, 4])
         self.assertEqual(
             [(c["indice"], c["scadenza_id"]) for c in esito["creati"]], [(1, 2), (2, 3)]
         )
         self.assertEqual(
             [(e["indice"], e["scadenza_id"]) for e in esito["falliti"]], [(0, 1), (3, 4)]
         )
+
+    # Scopo: 🔴 i lucchetti cadono con la transazione che li ha presi: se il
+    #        giro ne aprisse una sua DOPO la prenotazione, non proteggerebbe
+    #        niente e ogni altro test resterebbe verde. Si registra a che
+    #        profondita' di `atomic` cade ogni passo, e quante volte la
+    #        transazione esterna si apre.
+    def test_prenotazione_e_giro_nella_stessa_transazione(self):
+        passi: list[object] = []
+        profondita = 0
+
+        @contextmanager
+        def _atomic(*_a, **_k):
+            nonlocal profondita
+            profondita += 1
+            if profondita == 1:
+                passi.append("apre")
+            try:
+                yield
+            finally:
+                if profondita == 1:
+                    passi.append("chiude")
+                profondita -= 1
+
+        self.repo.prenota_fatture_distinta.side_effect = (
+            lambda cid, ids: passi.append(("prenota", profondita))
+        )
+
+        def _crea(cid, p):
+            passi.append(("riga", profondita))
+            return {"riga": {"id": 500 + p["scadenza_id"]}}
+
+        self.crea.side_effect = _crea
+        with patch("django.db.transaction.atomic", _atomic):
+            pagamenti_service.crea_righe_da_rate(
+                7, _payload([{"scadenza_id": i, "importo": "1"} for i in (1, 2)])
+            )
+        self.assertEqual(
+            passi, ["apre", ("prenota", 1), ("riga", 2), ("riga", 2), "chiude"]
+        )
+
+    # Scopo: prenotazione rifiutata (permesso, distinta sparita) = la richiesta
+    #        cade intera, non N righe fallite su un 200.
+    def test_prenotazione_rifiutata_ferma_il_giro(self):
+        self.repo.prenota_fatture_distinta.side_effect = ServiceError(
+            code="E_CONTABILE_NON_TROVATA", message="no"
+        )
+        with self.assertRaises(ServiceError) as ctx:
+            pagamenti_service.crea_righe_da_rate(
+                7, _payload([{"scadenza_id": 1, "importo": "1"}])
+            )
+        self.assertEqual(ctx.exception.code, "E_CONTABILE_NON_TROVATA")
+        self.crea.assert_not_called()

@@ -133,11 +133,11 @@ onMounted(() => store.fetchList())
         <!-- ⭐ Il MOTIVO e' la prima colonna perche' e' la prima domanda: le due
              popolazioni chiedono lavori diversi. Fail-visible: un motivo che il
              database aggiunge e i locales non conoscono si vede come CODICE, non
-             come cella vuota. La frase segue la NATURA della riga (P-7). -->
+             come cella vuota. La frase segue il segno della rata. -->
         <template #cell-motivo="{ data }">
           <Tag
             v-if="data.motivo"
-            :value="etichettaMotivo(data.motivo, data.natura_doc_codice_interno)"
+            :value="etichettaMotivo(data.motivo, data.natura_doc_codice_interno, data.importo_rata)"
             severity="warn"
           />
           <span v-else>—</span>
@@ -150,12 +150,14 @@ onMounted(() => store.fetchList())
 
         <!-- ⛔ IL RESIDUO NEGATIVO NON SI MOSTRA COME NUMERO NEGATIVO: «-120,00»
              si legge come un guasto anche quando racconta correttamente il
-             mondo. Si dice cosa significa, e a deciderlo e' la NATURA — nel BB
-             `ResiduoCella`, la stessa cella del picker: su una fattura «di
-             troppo» (e' entrato piu' del dovuto), su una nota di credito «da
-             rimborsare» (il segno e' il verso del documento). -->
+             mondo. Si dice cosa significa, e a deciderlo e' il segno della
+             RATA — nel BB `ResiduoCella`, la stessa cella del picker. -->
         <template #cell-residuo="{ data }">
-          <ResiduoCella :residuo="data.residuo" :natura-codice="data.natura_doc_codice_interno" />
+          <ResiduoCella
+            :residuo="data.residuo"
+            :importo-rata="data.importo_rata"
+            :natura-codice="data.natura_doc_codice_interno"
+          />
         </template>
 
         <template #empty>

@@ -26,6 +26,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from django.db import transaction
+
 from apps.core.api.constants import DEFAULT_LIMIT
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_translator import ErrorTranslator
@@ -768,12 +770,16 @@ def _righe_da_rate_da_payload(payload: dict[str, Any], *, function_name: str) ->
 # ⭐ NESSUNA SECONDA STRADA DI INSERIMENTO: per ogni rata si chiama `crea_riga`
 #    cosi' com'e', cioe' lo stesso verbo della riga sola, una volta per riga. Il
 #    backend non decide niente in piu' di quello che decide per una riga sola.
-# 🔴 IL GIRO VA IN ORDINE DI FATTURA (R-G3-9), non di arrivo: ogni verbo prende
-#    il lucchetto della sua fattura e lo tiene fino alla fine della transazione,
-#    e due giri con le stesse fatture in ordine opposto si fermerebbero a
-#    vicenda. ⚠️ La risposta resta in ordine di RICHIESTA: `indice` e' la
-#    posizione nell'elenco ricevuto, ed e' da li' che il frontend riconosce la
-#    rata rifiutata.
+# 🔴 I LUCCHETTI SI PRENDONO TUTTI PRIMA DELLA PRIMA RIGA (R-G4b-2):
+#    `prenota_fatture_distinta` mette in fila la distinta e le fatture del giro.
+#    Ogni verbo tiene il lucchetto della sua fattura fino alla fine della
+#    transazione, e due giri che li prendessero riga per riga si fermerebbero a
+#    vicenda. ⛔ L'ordine lo sa il database: ordinare il giro qui non protegge
+#    (prima del giro 4b si ordinava per id, e il ripensamento usa un altro
+#    ordine). ⚠️ Prenotazione e giro stanno nella STESSA transazione, aperta
+#    qui: senza, la prenotazione cadrebbe prima di servire.
+# ⭐ Il giro va in ordine di richiesta: `indice` e' la posizione nell'elenco
+#    ricevuto, ed e' da li' che il frontend riconosce la rata rifiutata.
 # ⭐ ESITO PARZIALE PER RIGA (`run_fan_out`, un savepoint per riga): le riuscite
 #    ENTRANO, le rifiutate tornano al chiamante col loro errore INTERO —
 #    `ErrorTranslator.to_api_error`, la sede unica delle politiche
@@ -818,11 +824,10 @@ def crea_righe_da_rate(contabile_id: int, payload: dict[str, Any]) -> dict[str, 
         esito_riga = crea_riga(contabile_id, {**comuni, **riga, "fattura_id": fattura_id})
         return {"indice": indice, "scadenza_id": riga["scadenza_id"], "riga": esito_riga["riga"]}
 
-    # Le rate senza fattura (non trovate) in testa: non prendono lucchetti.
-    in_ordine = sorted(
-        enumerate(righe), key=lambda voce: (fatture.get(voce[1]["scadenza_id"], 0), voce[0])
-    )
-    esito = run_fan_out(in_ordine, _process)
+    with transaction.atomic():
+        with _db_errors("crea_righe_da_rate"):
+            repository.prenota_fatture_distinta(contabile_id, sorted(set(fatture.values())))
+        esito = run_fan_out(enumerate(righe), _process)
     falliti = [
         {
             "indice": e.item[0],
@@ -842,8 +847,8 @@ def crea_righe_da_rate(contabile_id: int, payload: dict[str, Any]) -> dict[str, 
         "esito": esito.esito,
         "richieste": esito.totale,
         "riuscite": esito.ok,
-        "creati": sorted(esito.risultati, key=lambda r: r["indice"]),
-        "falliti": sorted(falliti, key=lambda f: f["indice"]),
+        "creati": esito.risultati,
+        "falliti": falliti,
     }
 
 

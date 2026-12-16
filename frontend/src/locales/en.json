@@ -5316,7 +5316,8 @@
       "registrata": "Decision registered: the money moves on confirmation.",
       "conferma_titolo": "Confirm the settlement",
       "conferma_azione": "Confirm",
-      "conferma_irreversibile": "On confirmation the money moves and there is no way back: a correction is a new settlement.",
+      "conferma_irreversibile": "On confirmation the money moves and the decision can no longer be cancelled: to correct it, reallocate the lines of its accounting batch.",
+      "conferma_riporto": "On confirmation the amount moves to the destination invoice: its total payable changes and its instalment plan is rebuilt. After that it can be cancelled only while that invoice can still be changed.",
       "confermata": "Settlement executed.",
       "campo_canale": "Refund channel",
       "campo_canale_placeholder": "Which account the transfer leaves from",
@@ -5329,7 +5330,7 @@
       "annullo_aiuto": "Required if the decision had none: a decision discarded without a reason cannot be reconstructed.",
       "gia_terminale": "The decision is already {stato}: it cannot be confirmed twice.",
       "annullo_gia_annullata": "The decision has already been discarded.",
-      "annullo_solo_riporto": "A confirmed refund or offset cannot be cancelled: correct it with the guided correction on its accounting batch.",
+      "annullo_solo_riporto": "A confirmed refund or offset cannot be cancelled: reallocate the lines of its accounting batch instead.",
       "stato_bozza": "Draft",
       "stato_confermata": "Confirmed",
       "stato_annullata": "Discarded"

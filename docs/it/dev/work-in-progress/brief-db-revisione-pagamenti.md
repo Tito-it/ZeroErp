@@ -2,8 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-16
 
-**Ripartono in due, e non si aspettano.** **Il team BE/FE**, con le ricadute del giro 4b (§19.10). **La sessione DB**, col giro 5,
-le anagrafiche (§20).
+**Riparte la sessione DB**, col giro 5, le anagrafiche (§20). Le ricadute BE/FE del giro 4b sono fatte, riviste e
+committate il 2026-12-16 (§19.10, `dev/backend-tid`). Nella risposta c'è una nota per la sessione DB (📮).
 Il giro 4b è chiuso lato DB: i changeSet `20261214-98 … 20261215-14` e `20261216-06 … -09` e la colonna `eccedenza_disponibile`
 della lista 53 (§18, R-G4a-3) sono applicati il 2026-12-16 da Tid, su scratch e dbdev, con i pgTAP verdi e la doc rigenerata.
 Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`dev/backend-tid`).
@@ -18,7 +18,7 @@ Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`de
 | 5b | Tid | ✅ Apply (4b e i CSV di R-G4a-3), pgTAP verdi, doc rigenerata (2026-12-16). `/verifica-db` e commit (2026-12-16, §19.14) | §19.12 | 5a |
 | 5c | sessione DB, poi Tid | ✅ Le dodici funzioni del blocco in join: tre changeSet, presidio, regola nelle linee guida, prove, apply, pgTAP verdi, doc e commit (2026-12-16) | §19.13 | — |
 | 5d | sessione DB, poi Tid | ✅ La corsa su «cancella il fondo»: un changeSet, provato con due sessioni; apply, pgTAP verdi, doc e commit (2026-12-16) | §19.14 | — |
-| 6 | **team BE/FE** ⏭️ | Le ricadute del 4b: R-G4b-1 … R-G4b-6 | §19.10 | — (sbloccato il 2026-12-16) |
+| 6 | team BE/FE, poi Tid | ✅ Le ricadute del 4b: R-G4b-1 … R-G4b-6, con revisione e commit (2026-12-16) | §19.10 | — |
 | 7 | **sessione DB** ⏭️, poi Tid | Giro 5, le anagrafiche: disegno, via, costruzione, apply. Non dipende dal 4b | §20 | — |
 | 8 | team BE/FE | Le ricadute del giro 5: i canali dai verbi, i form del pannello | §20.3 | 7 |
 | 9 | sessione DB | Il giro dei metadati (`COMMENT`) | §21 | 5, 7 |
@@ -26,7 +26,7 @@ Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`de
 | 11 | Tid, sessione DB | La chiusura: suite intera, collaudo a video, residui, archiviazione | §23 | 1 … 10 |
 
 **Decisioni aperte di Tid:** nessuna sul 4b. Quelle già prese per i giri rimasti sono al §19.1, al §19.8 e al §20.1.
-**Da committare:** niente. Il giro 4b è su `dev/db-tid` dal 2026-12-16, da pushare. Il giro 4a lato DB è nella PR #480, le sue
+**Da committare:** le ricadute BE/FE del giro 4b, su `dev/backend-tid`. Il giro 4b è su `dev/db-tid` dal 2026-12-16, da pushare. Il giro 4a lato DB è nella PR #480, le sue
 ricadute BE/FE nella PR #481.
 
 > **Ultima revisione:** 2026-12-16. **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
@@ -105,7 +105,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
   * [x] Le dodici funzioni del blocco in join: costruzione e prove (2026-12-16, §19.13)
   * [x] La corsa su «cancella il fondo»: costruzione e prove (2026-12-16, §19.14)
   * [x] Apply di `20261216-06 … -09`, pgTAP, doc rigenerata, commit (Tid, 2026-12-16)
-  * [ ] Le ricadute BE/FE (§19.10)
+  * [x] Le ricadute BE/FE (§19.10), 2026-12-16; il commit è di Tid
 * **Giro 5** (§20)
   * [ ] Il disegno di dettaglio, con «Garanzie ritirate» per Q4 (b) e Q7 (b)
   * [ ] Il via di Tid e il range
@@ -441,6 +441,54 @@ BE (§19.10).
 * **R-G4b-5** — «cancella il fondo» ora può rifiutare con `E_SCADENZE_RATE_IMPEGNATE`.
 * **R-G4b-6** — il testo di `E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE` è cambiato («ancora disponibile»): si rigenerano
   `error_policies_generated.py` e i messaggi di riserva, che nascono dai CSV.
+
+#### Risposta del team BE/FE (2026-12-16)
+
+* **R-G4b-1** — i quattro codici sono nelle policy rigenerate e hanno il messaggio di riserva. Chiavi i18n: nessuna, perché il
+  frontend non ne ha per i codici d'errore. Il messaggio arriva dal database.
+* **R-G4b-2** — `da-rate/` prenota la distinta e tutte le fatture prima della prima riga. La transazione la apre il service,
+  quindi non dipende dall'impostazione dell'idempotenza. L'ordinamento del giro per fattura è tolto: non proteggeva dal
+  ripensamento, che usa un altro ordine. Provato anche sul database vero (`RigheDaRateDbTests`), con una sessione sola.
+  Il test che vietava al service ogni transazione ora ammette solo questa funzione.
+* **R-G4b-3** — un lettore contava sul legame: le frasi della rata (`frontend/src/pagamenti/etichette.js`). Su una fattura con
+  rata negativa avrebbero detto «di troppo» invece di «da rimborsare». Ora decide il segno dell'importo della rata, e la natura
+  resta il ripiego dove quell'importo manca. Gli altri lettori non dipendono dal legame:
+  * la stampa: il template vigente non stampa `totale_a_pagare`, e la tabella delle scadenze porta l'importo col segno;
+  * le liste delle fatture e dei fondi, il drawer della fattura, il piano rate e il saldo: numeri col segno, nessun colore;
+  * `chi_e_in_credito`: lo dice il database dal segno del residuo;
+  * la pipeline e il tag della natura: leggono la natura per l'IVA e per il nome del documento, non per il segno.
+
+  Per l'XML la domanda è nella voce «Builder XML SDI» di [registro-residui-aperti](registro-residui-aperti.md).
+* **R-G4b-4** — dopo la conferma di un riporto, o il suo annullo, il drawer avvisa le altre schede: si rileggono l'elenco
+  fatture, il drawer della fattura e il suo saldo. Lo stesso fa «cancella il fondo». La finestra di conferma del riporto ha una
+  frase sua: diceva «non si torna indietro», che per il riporto è falso. Corretto anche il testo che mandava alla «correzione
+  guidata», ritirata.
+* **R-G4b-5** — nessuna modifica al codice: il rifiuto arriva col messaggio e la soluzione del database. Scritto nella pagina API.
+* **R-G4b-6** — policy rigenerate e messaggio di riserva allineato a «ancora disponibile».
+
+**Trovato per strada:** l'export non partiva da tre schermate (gli atti di una sistemazione, i titoli IVA del soggetto, i titoli
+IVA sfondati), perché ascoltavano un evento che la finestra di export non emette. Corretto.
+
+**Guide:** `architettura-permessi-e-autorizzazioni`, `fatturazione` e `termini-di-pagamento` sono coerenti, già aggiornate col
+giro 4b. `gestione-dei-pagamenti` era indietro su un punto, aggiornata il 2026-12-16: se in credito è l'azienda, il riporto
+**alza** il totale della destinazione.
+
+**Dalla revisione (2026-12-16):** la finestra di conferma del riporto diceva «il suo totale scende», falso quando in credito è
+l'azienda: ora dice che cambia. Aggiunti i test sulla transazione unica di `da-rate/`, sulla rilettura del saldo, sulla frase della
+conferma e sull'evento della finestra di export, letto su tutte le schermate che la montano. L'ascolto «questa fattura è cambiata»,
+uguale nel drawer e nella sezione del saldo, è ora il building block `useEntitaCambiata` (ok Tid).
+
+**Non provato:** il collaudo a video; la prenotazione di `da-rate/` con due sessioni in concorrenza; la regola «il drawer della
+fattura chiuso non rilegge» e l'avviso di `FondiFatturaDaDecidereTab`, che non hanno un test. Se la rilettura in background
+fallisce, il drawer della fattura si chiude.
+
+📮 **Alla sessione DB:**
+
+* la nota di `pagamenti.vw_rate_fuori_capienza` (`manual/`) dice che l'etichetta si sceglie per natura: ora si sceglie dal segno
+  di `importo_rata`;
+* `pagamenti.fn_get_ripensamento_fuori_capienza` non rende l'importo della rata. Nella finestra del ripensamento la frase del
+  residuo negativo usa quindi ancora la natura, ed è sbagliata su una fattura con rata negativa. Si chiede la colonna
+  `importo_rata`; poi il frontend la passa in `frontend/src/pagamenti/components/RipensaRigaDialog.vue`.
 
 ### 19.11 Guide verificate (2026-12-16)
 

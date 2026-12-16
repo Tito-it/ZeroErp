@@ -42,7 +42,8 @@ import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerTabLista } from '../../core/composables/useDrawerTabLista'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
-import { DRAWER_WIDTH, MANAGE_ICONS } from '../../core/constants'
+import { useTabEvents } from '../../core/composables/useTabEvents'
+import { DRAWER_WIDTH, MANAGE_ICONS, TAB_ENTITIES } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { displayDate, displayTimestamp } from '../../core/utils/date'
 import { statoSistemazioneSeverity } from '../../core/utils/severity'
@@ -73,6 +74,7 @@ const emit = defineEmits(['update:visible', 'cambiata'])
 
 const { t } = useI18n()
 const { execute, loading, campiErrati } = useApiHandler()
+const { emitDataChanged } = useTabEvents()
 const isReadonly = useInjectReadonly()
 
 // ⭐ La lista degli atti vive in uno STORE dal 2026-09-02 (decisione di Tid):
@@ -205,6 +207,17 @@ async function onRegistra() {
   emit('cambiata')
 }
 
+// Scopo: avvisa le altre schede che la fattura di DESTINAZIONE e' cambiata.
+// ⭐ Un riporto confermato, o annullato da confermato, riscrive totale e piano
+//    rate di chi lo riceve (R-G4b-4): elenco fatture e drawer aperti su quel
+//    documento mostrerebbero i numeri di prima.
+// ⚠️ Solo il RIPORTO: compensazione e rimborso passano da una distinta e non
+//    toccano la testata di nessuna fattura.
+function avvisaDestinazione(atto) {
+  if (atto?.destinazione !== DESTINAZIONE_CON_FONDO) return
+  emitDataChanged(TAB_ENTITIES.FATTURA, atto.fattura_destinazione_id)
+}
+
 function apriConferma(atto) {
   attoDaConfermare.value = atto
   confermaVisible.value = true
@@ -237,6 +250,7 @@ async function onAnnulla(motivo) {
   annullaVisible.value = false
   emit('cambiata')
   if (eraConfermata) {
+    avvisaDestinazione(attoDaAnnullare.value)
     emit('update:visible', false)
     return
   }
@@ -251,7 +265,8 @@ async function onAnnulla(motivo) {
 //    e vede il residuo vero.
 // ⚠️ Registrare e scartare NON chiudono: li' il denaro non si e' mosso, quindi
 //    i numeri in testata sono ancora quelli.
-async function dopoConferma() {
+function dopoConferma() {
+  avvisaDestinazione(attoDaConfermare.value)
   emit('cambiata')
   emit('update:visible', false)
 }
@@ -552,7 +567,7 @@ function buildRowActions(atto) {
     <ExportDialog
       v-model:visible="exportDialogVisible"
       :loading="exportLoading"
-      @confirm="onExportConfirm" />
+      @export="onExportConfirm" />
   </AppDrawer>
 
   <ConfermaSistemazioneDialog

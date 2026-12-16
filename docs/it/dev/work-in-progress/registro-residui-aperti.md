@@ -395,7 +395,10 @@
   vista (le tabelle lo hanno o lo raggiungono) + la colonna a catalogo. Il
   collaudo in-app dell'osservabilità (`work-done/2026/collaudo-in-app-osservabilita-giornale-errori-pallino.md`,
   chiuso il 2026-10-06) lo dichiara al §3.15
-- **Builder XML SDI**: payload pronto, ma generazione file FatturaPA non ancora implementata. ⚠️ Sospeso per decisione (Tid, 2026-08-05); raccoglie anche `EsigibilitaIVA`, `DatiContratto` e le righe spezzate dal plafond (`vw_fattura_righe_esposte`, `PARTE_PLAFOND`) — dettagli in `work-done/2026/fatturazione-roadmap.md` §9
+- **Builder XML SDI**: payload pronto, ma generazione file FatturaPA non ancora implementata. ⚠️ Sospeso per decisione (Tid, 2026-08-05); raccoglie anche `EsigibilitaIVA`, `DatiContratto` e le righe spezzate dal plafond (`vw_fattura_righe_esposte`, `PARTE_PLAFOND`) — dettagli in `work-done/2026/fatturazione-roadmap.md` §9.
+  Domanda da sciogliere alla ripresa (2026-12-16, giro 4b di `pagamenti`): una fattura col riporto di un credito più
+  grande di lei ha il totale del documento positivo e `totale_a_pagare`, con la sua rata, **negativo**. Va deciso che cosa
+  si scrive in `DatiPagamento` (`ImportoPagamento`): il valore col segno, o nessun dato di pagamento. Mai il valore assoluto
 - **Persistenza esito SDI**: `vendite.fatture_sdi` riceve già la riga del tentativo da `fn_prepare_sdi_payload`
   (dal 2026-08-04), ma nessuno ne scrive l'esito né il `nome_file`; `vendite.fatture_sdi_eventi` non ha scrittori
 - **Pratica di approvazione prezzo su revisione superata** (BE,
