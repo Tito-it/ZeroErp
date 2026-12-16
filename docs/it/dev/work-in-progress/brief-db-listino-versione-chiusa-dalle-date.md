@@ -2,9 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-16
 
-**Riparte: il team BE/FE, con la sua metà del giro 1a** (§10.5, §13.5). Il giro 1a (§13: `20261216-10` … `-29` e due CSV)
+**Riparte: la sessione DB, col giro 1b** (§11.3): ritira CHIUSA. Il team BE/FE ha chiuso il 2026-12-16 la sua metà del giro 1a,
+R-3 e il censimento R-2 (§14). Prima del 1b gli resta il giro a video (§14.3): lo smoke è verde. Il giro 1a (§13: `20261216-10` … `-29` e due CSV)
 è applicato su dbdev e sullo scratch il 2026-12-16, la doc è rigenerata e i pgTAP sono verdi. Il giro 0 (`20261216-01` … `-05`, §12.6) è applicato su dbdev il 2026-12-16 e i
-suoi pgTAP sono verdi come app. In parallelo il team BE/FE con R-2 (§11.7) e R-3 (§12.6). L'ordine: giro 0 (sconto), giro 1a, metà BE/FE, giro 1b, giro 2
+suoi pgTAP sono verdi come app. L'ordine: giro 0 (sconto), giro 1a, metà BE/FE, giro 1b, giro 2
 (il contratto segue il listino, D-9). L'analisi critica del 2026-12-16 è nel §11; le decisioni **rilette dopo D-9** sono nel §12. Il modello è deciso e confermato (§1): la versione di listino tiene la sola
 distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita lo dicono le sue date. Il 2026-12-15 l'analisi critica ha riletto il censimento sul catalogo di dbdev e lo ha corretto
 (§3.2, §3.4, §4).
@@ -22,19 +23,19 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 | 5d | Tid | ✅ Il giro in due tempi, la parola «finita», D-9, le quote fisse nuove, lo sconto per primo (2026-12-16). D-8 nella forma del §11.2 confermata lo stesso giorno | §11.6 … §11.9 | — |
 | 5f | Tid | ✅ P-1 (vale la periodicità del contratto, il prezzo si converte), P-2 (i prezzi bloccati sul contratto si sviluppano, nel giro 2), P-3, P-4 (2026-12-16) | §12.4, §12.5 | — |
 | 5e | sessione DB | **Giro 0, il primo passo**: i canoni applicano lo sconto globale del contratto e convertono il prezzo alla periodicità della riga. ✅ Applicato su dbdev, pgTAP verdi come app (2026-12-16) | §11.9, §12.4, §12.6 | — |
-| 5h | team BE/FE | R-3: il riallineamento e lo sblocco del prezzo di una riga nata da un contratto passano il contratto al risolutore | §12.6 | — (il giro 0 è applicato) |
+| 5h | team BE/FE | ✅ (2026-12-16) R-3: il riallineamento e lo sblocco del prezzo di una riga nata da un contratto passano il contratto al risolutore | §12.6, §14.1 | — |
 | 6 | ✅ sessione DB | Il giro 1a, che aggiunge: i lettori dalla data, lo stato visibile, D-2, D-5, D-8, i pgTAP. Scritto e provato sullo scratch (2026-12-16) | §13 | — |
 | 6b | ✅ Tid | L'apply del giro 1a, la doc rigenerata, i pgTAP verdi (2026-12-16) | §13.4 | — |
-| 7 | team BE/FE | La sua metà, dal censimento di R-1 e dal giro 1a | §10.5, §13.5 | — (il giro 1a è applicato) |
+| 7 | team BE/FE | ✅ (2026-12-16) La sua metà, dal censimento di R-1 e dal giro 1a. Lo smoke è verde, resta il giro a video | §10.5, §13.5, §14.1, §14.3 | — |
 | 7b | sessione DB | Il giro 1b, che toglie: la conversione delle righe, il ritiro di CHIUSA, la lista 112 sullo stato visibile | §11.3 | 7 |
-| 7c | team BE/FE | R-2: il censimento dei lettori della versione scritta sul contratto | §11.7 | — |
+| 7c | team BE/FE | ✅ (2026-12-16) R-2: il censimento dei lettori della versione scritta sul contratto | §11.7, §14.2 | — |
 | 7d | sessione DB, poi BE/FE | Il giro 2: il contratto segue il listino (D-9), salvo i contratti a prezzi bloccati (P-2) | §11.7, §12.2, §12.5 | 6, 7c, 5g |
 | 5g | Tid | ✅ B-1 … B-3, le regole dei prezzi bloccati (2026-12-16) | §12.5 | — |
 | 8 | sessione DB | Le guide e la chiusura del brief | §5, §9 | 7b, 7d |
 
 **Decisioni aperte di Tid**: nessuna. Il via al giro 0 e quello al giro 1a sono del 2026-12-16.
-**Da committare**: il giro 1a intero (changeSet, CSV, pgTAP, pagine `manual/`, guide, questo brief e la sua voce in
-`PROJECT_CONTEXT`), dopo l'apply e con la doc rigenerata.
+**Da committare**: niente. Il giro 1a è nel commit `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
+il 2026-12-16 su `dev/backend-tid`.
 
 **Brief vicini verificati** (2026-12-13):
 * nessun brief aperto lavora sugli stati della versione di listino;
@@ -99,7 +100,7 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 - [x] Le decisioni rilette dopo D-9 (2026-12-16, §12)
 - [x] P-1 … P-4 (Tid, 2026-12-16, §12.4)
 - [x] B-1 … B-3, le regole dei prezzi bloccati (Tid, 2026-12-16, §12.5)
-- [ ] R-2, i lettori della versione sul contratto (team BE/FE, §11.7)
+- [x] R-2, i lettori della versione sul contratto (team BE/FE, 2026-12-16, §14.2)
 
 **Fase 1-bis — Il giro 0, il primo passo (§11.9)**
 - [x] Il pgTAP che riproduce lo sconto mancante, rosso prima della correzione (2026-12-16)
@@ -107,7 +108,7 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 - [x] Il prezzo del listino convertito alla periodicità della riga (P-1, §12.4), col suo pgTAP rosso prima (2026-12-16)
 - [x] L'apply di `20261216-01` … `-05` e la doc autogenerata (Tid, 2026-12-16)
 - [x] I pgTAP del perimetro come app, a partire da `vendite/test-canoni-sconto-e-periodicita-v1` (Tid, verdi il 2026-12-16)
-- [ ] R-3, il riallineamento col contratto esplicito (team BE/FE, §12.6)
+- [x] R-3, il riallineamento col contratto esplicito (team BE/FE, 2026-12-16, §14.1)
 - [ ] Le attività già generate senza sconto o con la periodicità sbagliata: il censimento, e l'esito a Tid
 
 **Fase 2 — Il giro 1a, aggiunge (§13)**
@@ -132,7 +133,9 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 - [ ] Le righe delle guide sul job che scrive CHIUSA
 
 **Fase 3 — Il giro BE/FE**
-- [ ] La metà applicativa di R-1 e del giro 1a (§10.5, §13.5)
+- [x] La metà applicativa di R-1 e del giro 1a (§10.5, §13.5), coi test verdi (2026-12-16, §14.1)
+- [x] Lo smoke `smoke-test-listini-v5.sh`, verde (2026-12-16, §14.3)
+- [ ] Il giro a video (§14.3)
 
 **Fase 3-bis — Il giro 2, il contratto segue il listino (D-9, §11.7, §11.8)**
 - [ ] I pgTAP dei cinque casi del §11.8
@@ -970,3 +973,78 @@ sessioni insieme (il blocco del listino è letto dal corpo, non costruito).
 6. **Il codice nuovo** `E_LISTINO_VERSIONE_RIAPERTURA_RIGA_NON_AMMESSA` in `error_policies_generated` e nel ripiego.
 7. **`chiusura_programmata`** dice `stato = 'ATTIVA'`: va scritta come «attivata e non finita» prima del 1b.
 8. Il testo `chiusura_programmata_al` («poi il job la chiude») non è più vero: la versione finisce da sé.
+
+## 14. La metà BE/FE del giro 1a, R-3 e R-2 (team BE/FE, 2026-12-16)
+
+### 14.1 Fatto
+
+* **Lo stato visibile** è nella lista e nel dettaglio delle versioni, col suo ordinamento; `chiusura_programmata` dice
+  «attivata, con la fine scritta, non finita». Il frontend non legge più il codice CHIUSA: cella, testata e dialogo del
+  catalogo mostrano `stato_visibile`. `stato_versione` non ha più lettori applicativi: il 1b lo può ritirare.
+* **«Prolunga»** sull'ultima versione finita, senza data proposta, con «Riapri senza fine». Su una versione non finita
+  «Chiudi», e «Togli la fine» al posto di «Elimina».
+* **D-6**: l'anteprima dell'attivazione dice lo stato d'arrivo, letto dopo il verbo e prima dell'annullamento. Se è
+  `FINITA` il dialogo avverte e chiede una conferma in più.
+* **D-8**: `upsert_bundle_componenti` scrive il periodo del legame e salta i legami che non toccano la versione. Da
+  quando questo codice gira, nessun kit nasce più col difetto del caso C: la bonifica del §13.3 si ripete nel 1b per
+  le bozze salvate prima.
+* **Errori e testi**: policy rigenerate, ripieghi e copia dell'overlap allineati, chiavi it/en del §13.5.
+* **R-3**: riallineamento e sblocco di una riga con sorgente CONTRATTO passano il contratto al risolutore, componenti dei
+  kit compresi. Il test sul DB vero è rosso se il contratto non passa.
+* **Documenti**: `api_listini`, `api_vendite_form_defaults`, `api_commesse_pricing`, `modello-contratti`, `api_contratti`,
+  `api_offerte`, `api_catalogo`, `pricing_service`, i due cataloghi BB, `frontend-standards`.
+* **Guide** (`scripts/guide_coinvolte.py`): `gestione-listini` («Prolunga», la conferma di D-6) e `gestione-commesse` (R-3)
+  **indietro**, aggiornate. `gestione-contratti` resta da riscrivere nel giro 2; `processi-pgagent-funzionali` nel 1b.
+
+### 14.2 R-2: i lettori di `vendite.contratti.listino_versione_id`
+
+**a) Contano su «è la versione dei prezzi»: cambiano col giro 2.**
+
+| Lettore | Che cosa fa |
+| --- | --- |
+| `contratti_repository.resolve_contesto_pricing_contratto` e lo schema in `views_contratti.py` | versione fissata, versione corrente, `drift_versione_listino` |
+| `ContrattoRigheDrawer.vue` | l'avviso del listino senza versione, i tag «fissata» e drift (`contesto_versione_fissata`, `contesto_drift_versione`) |
+| `contratti_service._load_contratto_context_for_pricing` | la versione operativa, per il prezzo suggerito di una riga e per i controlli sul prezzo |
+| `list_righe_preview` | l'anteprima delle righe, dalla funzione del DB |
+
+Con D-9 il drift ha senso solo per i contratti a prezzi bloccati (§12.5).
+
+**b) La mostrano soltanto**: la testata del contratto, `vw_contratti_lista` con la colonna `listino_versione` della lista
+contratti (ordinabile e filtrabile) e il drawer. Nel giro 2 la colonna resta piena solo per i prezzi bloccati.
+
+**c) Non ne dipendono**: l'offerta (la sua versione fissata resta), la provenienza di riga di documenti e commesse, il
+portale, i documenti stampati, l'AI. ⚠️ Il riallineamento di una riga di commessa confronta la versione registrata sulla
+**riga** con quella del prezzo nuovo: con D-9 chiederà la conferma più spesso, ed è giusto così.
+
+⚠️ **d) Trovato, non corretto: per il giro 2.** Il prezzo suggerito e i controlli di riga del contratto passano al
+risolutore la versione (`listino_versione_id_preferito`), non il contratto. Danno quindi il prezzo **senza** la variazione
+globale e **senza** la conversione alla periodicità, mentre l'anteprima e l'addebito dal giro 0 le applicano. Va deciso
+nel giro 2 con quale prezzo si confronta un'eccezione: quello del listino o quello del contratto.
+
+### 14.3 Prove
+
+* Verdi: 580 test backend del perimetro, col DB vero; gli spec frontend dei file toccati; lint, tipi, guardie FE, chiavi
+  i18n.
+* Lo smoke `smoke-test-listini-v5.sh` è verde, 48 su 48 (2026-12-16). Il primo lancio era rosso al 28g solo perché il
+  backend girava ancora col codice di prima: ricaricato gunicorn, passa.
+* **Non provato**: il giro a video: «Prolunga», la
+  conferma su una bozza già finita, il dialogo della chiusura di un legame.
+
+### 14.4 La revisione (2026-12-16)
+
+Corretto:
+
+* **Dialogo di attivazione**: cambiata la decorrenza e poi rimessa quella di prima, il ritorno non si salvava. A video
+  c'era una data, la versione si attivava con l'altra. Dopo un salvataggio rifiutato tornava la data di apertura, non
+  quella scritta nel DB.
+* **Prezzi dei componenti di un kit**: una voce senza uno dei due id era un errore 500. Ora id, prezzo e IVA di ogni voce
+  sono controllati, con un 400 sul campo. Lo schema delle due risposte dichiara `skipped_no_overlap`.
+* **«Prolunga»**: il campo diceva «Chiudi al» e la conferma «Chiusura programmata». Ora hanno i loro testi.
+* Commenti e `api_vendite_form_defaults` rimasti alla regola di prima (il job che scrive CHIUSA, la fine passata).
+* **Documentazione API** riletta contro il codice: `api_listini` (anteprima, eliminazione ed errori dei prezzi dei kit) e
+  `pricing_service` (mancava `contratto_id`, descriveva ancora la funzione ritirata dei compositi) erano indietro.
+* Tolta da it/en la chiave `chiudi_versione_rimuovi`, senza lettori.
+
+**Guide verificate** sugli oggetti della versione (`guide_coinvolte.py --oggetti`): `gestione-listini` e
+`gestione-commesse` coerenti col codice; `gestione-preventivi` coerente, passa dallo stesso risolutore senza contratto;
+`gestione-contratti` e `processi-pgagent-funzionali` restano al giro 2 e al 1b, come sopra.

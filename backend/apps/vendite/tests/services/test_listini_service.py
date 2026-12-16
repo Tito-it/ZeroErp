@@ -515,20 +515,23 @@ class ListiniServiceTests(TestCase):
 
         repo = mock_repo_cls.return_value
         repo.get_versione.return_value = {"id": 202, "listino_id": 10, "stato": "BOZZA"}
-        repo.anteprima_attivazione.return_value = [
-            {
+        repo.anteprima_attivazione.return_value = {
+            "stato_visibile": "FINITA",
+            "da_chiudere": [{
                 "versione_id": 101,
                 "codice_versione": "V001",
                 "valido_dal": date(2026, 1, 1),
                 "valido_al_prima": None,
                 "valido_al_dopo": date(2026, 3, 31),
-            },
-        ]
+            }],
+        }
 
         result = fn_change_versione_state(10, 202, {"stato": "ATTIVA", "dry_run": True})
 
         self.assertTrue(result["dry_run"])
         self.assertEqual(result["nuovo_stato"], "ATTIVA")
+        # Lo stato d'arrivo lo dice il DB: il dialogo ci decide l'avviso (D-6).
+        self.assertEqual(result["stato_visibile"], "FINITA")
         self.assertEqual(result["auto_close"], [{
             "id": 101,
             "codice_versione": "V001",
@@ -1037,6 +1040,25 @@ class FnSaveBundleRowsTests(TestCase):
             with self.subTest(rows=rows), self.assertRaises(ServiceError) as ctx:
                 fn_save_bundle(10, 101, "abc-uuid", rows)
             self.assertEqual(ErrorPolicyRegistry.resolve(ctx.exception.code).http_status, 400)
+        self.assertEqual(repo_cls.return_value.method_calls, [])
+
+    # Scopo: i campi di una voce li giudica il BB, col campo: un id assente era
+    #        un `KeyError` nel repository (500). Niente arriva al repository.
+    @patch("apps.vendite.services.listini_service._get_versione_or_raise")
+    @patch("apps.vendite.services.listini_service._get_listino_or_raise")
+    @patch("apps.vendite.services.listini_service.ListiniRepository", autospec=True)
+    def test_i_campi_di_una_voce_sono_un_400_sul_campo(self, repo_cls, _listino, _versione):
+        from apps.vendite.services.listini_service import fn_save_bundle
+
+        uid = "019bbee2-0000-7000-8000-00000000aaaa"
+        buona = {"articolo_componente_id": uid, "articolo_figlio_id": uid, "prezzo": "12", "iva_id": None}
+        for campo, valore in (
+            ("articolo_componente_id", None), ("articolo_figlio_id", "x"), ("prezzo", "NaN"), ("iva_id", "x"),
+        ):
+            with self.subTest(campo=campo), self.assertRaises(ServiceError) as ctx:
+                fn_save_bundle(10, 101, uid, [{**buona, campo: valore}])
+            self.assertEqual(ctx.exception.code, "E_VENDITE_VALIDATION")
+            self.assertEqual((ctx.exception.context or {}).get("field"), campo)
         self.assertEqual(repo_cls.return_value.method_calls, [])
 
 

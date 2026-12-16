@@ -488,10 +488,8 @@ def _translate_integrity_error(exc: IntegrityError, *, function_name: str, entit
                 # Allineato a error_policies.E_VENDITE_LISTINO_VERSIONE_OVERLAP.user_message:
                 # error_translator preferisce ServiceError.message su policy.user_message,
                 # quindi i due testi DEVONO coincidere per UX consistente.
-                "Esiste gia' una versione ATTIVA sovrapposta per il listino. "
-                "Chiudi la vecchia (valido_al = nuova_valido_dal - 1) e poi "
-                "attiva la nuova: la nuova decorrenza deve essere almeno 1 "
-                "giorno dopo l'inizio della precedente.",
+                "Il listino ha gia' un'altra versione nello stesso periodo: due "
+                "versioni dello stesso listino non possono sovrapporsi.",
             ),
             # EXCLUDE GIST parziale WHERE attivo=TRUE (ripristino enforcement
             # 2026-06-02, migration 20260602-01; governato dal framework
@@ -1236,12 +1234,15 @@ def fn_delete_versione(listino_id: int, versione_id: int) -> dict[str, Any]:
     }
 
 
-# Scopo: «Chiudi» e «Rimuovi chiusura» di una versione ATTIVA: fissa la fine
+# Scopo: «Chiudi», «Prolunga» e «Togli la fine» di una versione attivata: fissa la fine
 #        della validita' (la chiusura programmata) o la toglie (`valido_al`
 #        null). Decide il verbo `vendite.fn_programma_chiusura_versione_listino`
-#        (§16.14, C-2 = a, C-3): non attiva E_LISTINO_VERSIONE_NON_CHIUDIBILE,
-#        fine prima di oggi E_LISTINO_VERSIONE_FINE_NEL_PASSATO sul campo
-#        `valido_al`. Lo stato non cambia: CHIUSA la scrive il job a scadenza.
+#        (§16.14, C-2 = a, C-3): in bozza, o finita con una versione successiva,
+#        E_LISTINO_VERSIONE_NON_CHIUDIBILE; fine prima di oggi
+#        E_LISTINO_VERSIONE_FINE_NEL_PASSATO sul campo `valido_al`. Lo stato non
+#        cambia: finita la dicono le date. L'ultima versione finita si riapre da
+#        qui (D-2 di brief-db-listino-versione-chiusa-dalle-date), se le sue
+#        righe oggi ci potrebbero stare (E_LISTINO_VERSIONE_RIAPERTURA_RIGA_NON_AMMESSA).
 #        ⛔ Nessuna regola di stato qui: il PATCH generico della fine di una
 #        ATTIVA lo rifiuta il DB (C-4 = a, E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO).
 # Ritorna: il dettaglio della versione.
@@ -1292,14 +1293,16 @@ def fn_programma_chiusura_versione(
 #        precedenti (decisione D3 di sviluppo-listini-v2) e lo stato attraverso
 #        la porta. Il 403 lo da' la catena dei permessi, dalla riga del passaggio
 #        (`PassaggioDocumento` della view, azione `attiva_listino`).
-#        ATTIVA -> CHIUSA e' di processo: la si programma con la fine («Chiudi»,
-#        `fn_programma_chiusura_versione`) e la scrive il job quando la fine passa; qui nessun verbo
-#        la scrive, quindi chiederla e' un 400 sul campo.
+#        La fine non e' uno stato da chiedere: una versione finisce con la sua
+#        data («Chiudi», `fn_programma_chiusura_versione`), quindi ogni altro
+#        `stato` e' un 400 sul campo.
 #
 #        Modalita` dry_run: se il payload contiene `dry_run=true` il verbo gira
 #        in un savepoint annullato (rifiuta come il gesto, non scrive) e si
 #        restituisce l'anteprima delle versioni che verrebbero chiuse, dallo
-#        stesso lettore che usa il verbo (`vendite.fn_versioni_listino_da_chiudere`).
+#        stesso lettore che usa il verbo (`vendite.fn_versioni_listino_da_chiudere`),
+#        e lo `stato_visibile` con cui la versione resterebbe: `FINITA` = la
+#        bozza ha gia' la fine nel passato, e il dialogo lo fa confermare (D-6).
 # ⛔ Ritirate nel giro 12 (BE-L2) le copie del service: le transizioni
 #    (`_validate_versione_state_transition`), la pianificazione e il conteggio
 #    delle righe (`_plan_versione_state_change`), la chiusura e l'UPDATE dello
@@ -1320,9 +1323,9 @@ def fn_change_versione_state(listino_id: int, versione_id: int, payload: dict[st
         code=E_VENDITE_VALIDATION,
         message=message,
         detail=(
-            f"Da qui si chiede solo {STATO_VERSIONE_ATTIVA} (l'attivazione): la "
-            "chiusura si programma con «Chiudi» (rotta chiusura/) e la scrive il "
-            "job a fine scaduta."
+            f"Da qui si chiede solo {STATO_VERSIONE_ATTIVA} (l'attivazione): una "
+            "versione finisce con la sua data, che si scrive con «Chiudi» (rotta "
+            "chiusura/)."
         ),
         context={"field": "stato", "stato": nuovo_stato},
         function_name=function_name,
@@ -1335,12 +1338,12 @@ def fn_change_versione_state(listino_id: int, versione_id: int, payload: dict[st
     dry_run = _V.optional_bool(payload, "dry_run") is True
 
     repository = ListiniRepository()
-    da_chiudere: list[dict[str, Any]] = []
+    anteprima: dict[str, Any] = {}
     try:
         if dry_run:
             # Il verbo gira in un savepoint annullato: l'anteprima rifiuta con
             # gli stessi codici del gesto, e non scrive.
-            da_chiudere = repository.anteprima_attivazione(versione_id)
+            anteprima = repository.anteprima_attivazione(versione_id)
         else:
             with transaction.atomic():
                 repository.attiva_versione(versione_id)
@@ -1357,6 +1360,7 @@ def fn_change_versione_state(listino_id: int, versione_id: int, payload: dict[st
             "dry_run": True,
             "versione_id": versione_id,
             "nuovo_stato": nuovo_stato,
+            "stato_visibile": anteprima["stato_visibile"],
             "auto_close": [
                 {
                     "id": int(row["versione_id"]),
@@ -1365,7 +1369,7 @@ def fn_change_versione_state(listino_id: int, versione_id: int, payload: dict[st
                     "valido_al_prima": row["valido_al_prima"],
                     "valido_al_dopo": row["valido_al_dopo"],
                 }
-                for row in da_chiudere
+                for row in anteprima["da_chiudere"]
             ],
         }
     return fn_get_versione(listino_id, versione_id)
@@ -1668,7 +1672,7 @@ def fn_applica_variazione_percentuale(
 #   - `trgfn_listini_righe_comp_guard_immutabilita_v5` e
 #     `trgfn_listini_kit_guard` (dal giro 6f-ter il primo motivo di
 #     `script.fn_check_listino_riga_scrivibile`): fuori dalla bozza
-#     `E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`, CHIUSA `E_RIGA_LISTINO_VERSIONE_CHIUSA`
+#     `E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`, finita `E_RIGA_LISTINO_VERSIONE_CHIUSA`
 #   - guard coerenza BoM (lato team DB): blocca prezzo su componente
 #     fuori dalla BoM corrente del padre composito.
 #
@@ -1702,17 +1706,10 @@ _KNOWN_BUNDLE_DB_ERROR_MARKERS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 
 # Scopo: Preview della BoM di un padre composito in contesto versione
-#        listino: 1 riga per ogni `articoli_componenti` valida alla data,
-#        LEFT JOIN su `listini_righe_componenti` per i prezzi gia'
+#        listino: 1 riga per ogni legame il cui periodo tocca quello della
+#        versione, LEFT JOIN su `listini_righe_componenti` per i prezzi gia'
 #        definiti (NULL se non ancora). Usata dal FE per popolare il
 #        Dialog di editing dei prezzi bundle.
-#        `data_riferimento`: di default = oggi. L'admin in BOZZA editing
-#        vuole vedere la BoM corrente (con cui sta progettando i prezzi),
-#        non quella valida al `versione.valido_dal` futuro (che potrebbe
-#        non essere ancora configurata in catalogo o avere range diverso).
-#        Allinea al pattern preventivi (passa `data_documento`).
-#        Override esplicito ammesso per simulazioni admin / audit di
-#        versioni ATTIVE/CHIUSE (caller passa `versione.valido_dal`).
 def fn_preview_bundle(
     listino_id: int,
     versione_id: int,
@@ -1754,8 +1751,8 @@ def fn_preview_bundle(
 #        `rows`: lista di dict `{articolo_componente_id, articolo_figlio_id,
 #        prezzo, iva_id?}`. Righe con `prezzo` None/null vengono ignorate
 #        ("non gestito a bundle" — il resolver fa fallback STADIO 1
-#        standalone). `valido_dal`/`valido_al` default = validita della
-#        versione listino.
+#        standalone). Il periodo di ogni prezzo e' quello del suo legame, e
+#        lo scrive il repository: qui le date della versione non servono.
 def fn_save_bundle(
     listino_id: int,
     versione_id: int,
@@ -1764,7 +1761,7 @@ def fn_save_bundle(
 ) -> dict[str, int]:
     function_name = "vendite.listini_service.fn_save_bundle"
     _get_listino_or_raise(listino_id, function_name=function_name)
-    versione = _get_versione_or_raise(
+    _get_versione_or_raise(
         listino_id, versione_id, function_name=function_name,
     )
     ErrorManager.require(
@@ -1773,34 +1770,22 @@ def fn_save_bundle(
         message="articolo_padre_id obbligatorio.",
         function_name=function_name,
     )
-    # Una lista di voci, ogni voce un oggetto (BB): una voce che non e' un
-    # oggetto era un `AttributeError` nel repository (`r.get`), cioe' un 500.
-    rows = _V.voci(rows, lambda voce, _indice: dict(voce), campo="rows", function_name=function_name)
-
-    # Validita default = validita versione listino (semplifica UX; la
-    # temporal FK PG18 `fk_listrighe_comp_articoli_comp_temporal` blocca
-    # comunque se la BoM corrente e' piu' corta del range richiesto —
-    # errore parlante al save via `_translate_integrity_error`).
-    valido_dal_raw = versione.get("valido_dal")
-    valido_al_raw = versione.get("valido_al")
-    ErrorManager.require(
-        valido_dal_raw is not None,
-        code="E_VENDITE_VALIDATION",
-        message="Versione listino senza valido_dal.",
+    # Una lista di voci, ogni voce un oggetto coi suoi campi (BB). ⛔ Fino al
+    # 2026-12-16 si giudicava solo la forma della voce: senza uno dei due id il
+    # repository sollevava un `KeyError`, cioe' un 500.
+    rows = _V.voci(
+        rows,
+        lambda voce, _indice: {
+            "articolo_componente_id": _V.require_uuid(
+                voce, "articolo_componente_id", function_name=function_name,
+            ),
+            "articolo_figlio_id": _V.require_uuid(voce, "articolo_figlio_id", function_name=function_name),
+            "prezzo": _V.optional_decimal(voce, "prezzo", function_name=function_name),
+            "iva_id": _V.optional_positive_int(voce, "iva_id", function_name=function_name),
+        },
+        campo="rows",
         function_name=function_name,
     )
-
-    def _to_date(val: Any) -> date | None:
-        if val is None:
-            return None
-        if isinstance(val, date):
-            return val
-        # psycopg di solito ritorna date nativi; fallback ISO string
-        return date.fromisoformat(str(val))
-
-    valido_dal = _to_date(valido_dal_raw)
-    valido_al = _to_date(valido_al_raw)
-    assert valido_dal is not None  # require sopra
 
     err_context = {
         "listino_id": listino_id,
@@ -1815,8 +1800,6 @@ def fn_save_bundle(
                 versione_id=versione_id,
                 articolo_padre_id=str(articolo_padre_id),
                 rows=rows,
-                valido_dal=valido_dal,
-                valido_al=valido_al,
             )
     except IntegrityError as exc:
         # IntegrityError e' sottoclasse di DatabaseError: catch prima per
@@ -1826,7 +1809,7 @@ def fn_save_bundle(
         )
     except DatabaseError as exc:
         # P0001 dai trigger DB su `listini_righe_componenti`
-        # (immutabilita' versione ATTIVA/CHIUSA, guard coerenza BoM).
+        # (immutabilita' fuori dalla bozza, guard coerenza BoM).
         # Senza questo catch il codice DB strutturato verrebbe perso e
         # il middleware mapperebbe a `E_DATABASE` generico.
         ErrorManager.raise_from_database_error(

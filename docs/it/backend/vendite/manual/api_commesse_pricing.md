@@ -1,6 +1,6 @@
 # API Commesse — Operazioni Pricing (Vendite)
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 ## Scopo
 
@@ -93,7 +93,11 @@ Il frontend mostra un dialog di conferma e ripete la chiamata con
   - dalla riga: articolo, unita' di misura, data (`data_attivita`, o `competenza_mese` se
     manca), e il kit di cui la riga e' componente (`meta.componente_di`, stadio BUNDLE del
     resolver: il componente prende il prezzo che ha dentro il kit, non quello sciolto);
-  - dalla commessa padre: `billing_account_id`, `utility_id`, `emittente_soggetto_ruolo_id`.
+  - dalla commessa padre: `billing_account_id`, `utility_id`, `emittente_soggetto_ruolo_id`;
+  - dalla sorgente: una riga nata da un contratto (sorgente `CONTRATTO`) passa il **suo**
+    contratto (`contratto_id`), componenti di un kit compresi. Il prezzo e' quello del
+    contratto, con la sua variazione globale e la sua periodicita', come l'addebito che ha
+    generato la riga (dal 2026-12-16; prima si cercava per cliente e data).
 - Il prezzo e' `prezzo_finale` del resolver; con il prezzo si riscrive la sua
   **provenienza**: `listino_versione_id`, `prezzo_base_snapshot`, `origine_prezzo`,
   variazione applicata, promo, contratto, categoria e classe utenza. L'origine si scrive

@@ -53,6 +53,25 @@ export function nomeDellaVeste(t, veste) {
   return veste?.denominazione || t('auth.scelta_veste.senza_nome')
 }
 
+// Scopo: L'etichetta dello STATO VISIBILE di una versione di listino
+//        (`stato_visibile`: il codice che il DB calcola dalle date in
+//        `vendite.fn_listino_versione_stato_visibile`). Codice sconosciuto ⇒ il
+//        codice (fail-visible, `labelOrCode`), assente ⇒ ''. Nel core perche'
+//        la mostrano due domini: vendite (tab «Versioni», drawer della
+//        versione) e catalogo (chiusura di un legame coi prezzi dei kit). Il
+//        colore e' `statoVersioneListinoSeverity`.
+// ⚠️ Chiavi LETTERALI: e' la forma che `scripts/check_i18n_keys.py` verifica.
+const STATO_VERSIONE_LISTINO_LABEL = {
+  IN_BOZZA: 'vendite.listini.stato_visibile.in_bozza',
+  FUTURA: 'vendite.listini.stato_visibile.futura',
+  IN_VIGORE: 'vendite.listini.stato_visibile.in_vigore',
+  FINITA: 'vendite.listini.stato_visibile.finita',
+}
+export function etichettaStatoVersioneListino(t, te, codice) {
+  const key = STATO_VERSIONE_LISTINO_LABEL[codice]
+  return key ? labelOrCode(t, te, key, codice) : (codice ?? '')
+}
+
 // Scopo: ⭐ L'INTESTAZIONE DI UNA COLONNA DI LISTA, tradotta. Il catalogo
 //        `ui.lista_colonna` porta DUE cose: l'`etichetta` (italiana, scritta
 //        nel seed) e la `etichetta_i18n_key`, che è la vera fonte multilingua.

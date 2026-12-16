@@ -25,7 +25,7 @@ Indice test eseguiti:
  9) test_versione_clone_codice_con_suffisso   — suffisso da parameter
 10) test_versione_close_default_oggi_se_no_chiusura — default oggi+lead_gg
 11) test_versione_close_usa_existing_se_presente    — modifica chiusura
-11bis) test_versione_close_fine_passata_non_riproposta — fine passata: default oggi+lead_gg
+11bis) test_versione_close_finita_non_propone_una_data — finita: nessuna data proposta
 12) test_listino_inesistente_404               — E_VENDITE_NOT_FOUND
 13) test_versione_inesistente_404              — E_VENDITE_NOT_FOUND
 """
@@ -604,6 +604,7 @@ class TestListinoVersioneFormDefaults(TestCase):
         repo.get_versione.return_value = {
             "id": 33,
             "stato": "ATTIVA",
+            "stato_visibile": "IN_VIGORE",
             "valido_al": None,
         }
         result = fn_get_versione_close_defaults(listino_id=12, versione_id=33)
@@ -622,6 +623,7 @@ class TestListinoVersioneFormDefaults(TestCase):
         repo.get_versione.return_value = {
             "id": 33,
             "stato": "ATTIVA",
+            "stato_visibile": "IN_VIGORE",
             "valido_al": date(2027, 12, 31),
         }
         result = fn_get_versione_close_defaults(listino_id=12, versione_id=33)
@@ -631,19 +633,20 @@ class TestListinoVersioneFormDefaults(TestCase):
 
     @patch(_LISTINI_REPO, autospec=True)
     @patch(_PARAM)
-    def test_versione_close_fine_passata_non_riproposta(self, mock_param_cls, mock_repo_cls):
-        # Scopo: Fine gia' passata (ATTIVA in attesa del job) -> il default e'
-        #        oggi + lead_gg, non la fine vecchia che il verbo rifiuterebbe;
-        #        la fine attuale resta esposta in `current_valido_al`.
+    def test_versione_close_finita_non_propone_una_data(self, mock_param_cls, mock_repo_cls):
+        # Scopo: Versione finita («Prolunga», D-2): nessuna data proposta, la
+        #        decide l'operatore; la fine attuale resta in `current_valido_al`
+        #        e lo stato visibile dice al dialogo che si sta riaprendo.
         mock_param_cls.return_value.get_defaults.return_value = {
             "VENDITE_LISTINI_CLOSE_VERSIONE_LEAD_GG": "0",
         }
         ieri = oggi_aziendale() - timedelta(days=1)
         mock_repo_cls.return_value.get_versione.return_value = {
-            "id": 33, "stato": "ATTIVA", "valido_al": ieri,
+            "id": 33, "stato": "ATTIVA", "stato_visibile": "FINITA", "valido_al": ieri,
         }
         result = fn_get_versione_close_defaults(listino_id=12, versione_id=33)
-        self.assertEqual(result["default_valido_al"], oggi_aziendale().isoformat())
+        self.assertIsNone(result["default_valido_al"])
+        self.assertEqual(result["stato_visibile"], "FINITA")
         self.assertEqual(result["current_valido_al"], ieri.isoformat())
         self.assertTrue(result["has_existing_chiusura"])
 

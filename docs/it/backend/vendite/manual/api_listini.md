@@ -325,7 +325,7 @@ completa `{count, results}`, senza pagina.
 |---|---|---|---|
 | `search` | string | No | Ricerca libera sulle colonne che il catalogo accende (`codice_versione`); sotto 3 caratteri si ignora |
 | `limit` · `offset` | int | No | Come §1.1 |
-| `order_by` | string | No | `valido_dal` (default, DESC), `valido_al`, `codice_versione`, `righe_count`, `stato`, `giorni_alla_scadenza`. Senza `order_dir`: `desc` su `valido_dal` (il default della lista), `asc` sulle altre colonne, date comprese (dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
+| `order_by` | string | No | `valido_dal` (default, DESC), `valido_al`, `codice_versione`, `righe_count`, `stato` e `stato_visibile` (lo stesso ordine: in bozza, futura, in vigore, finita), `giorni_alla_scadenza`. Senza `order_dir`: `desc` su `valido_dal` (il default della lista), `asc` sulle altre colonne, date comprese (dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
 | `order_dir` | string | No | `asc` oppure `desc` |
 
 Campi dal modello del documento (giro 12, brief-modello-documento-vendita §16,
@@ -333,14 +333,15 @@ Campi dal modello del documento (giro 12, brief-modello-documento-vendita §16,
 
 | Campo | Cosa dice |
 |---|---|
-| `stato` | il codice dello stato (`BOZZA`, `ATTIVA`, `CHIUSA`) dal vocabolario `config.stati_doc_listino_versioni`: e' lo stato **del DB**, nessuna deduzione dalle date |
+| `stato` | il codice dello stato del **documento**, dal vocabolario `config.stati_doc_listino_versioni`: `BOZZA` o `ATTIVA` (attivata). ⚠️ Il job scrive ancora `CHIUSA` su una versione finita, finche' il codice non si ritira (giro 1b di `brief-db-listino-versione-chiusa-dalle-date`): chi legge non deve dipenderne |
+| `stato_visibile` · `stato_visibile_ordine` | lo stato come lo vede l'operatore: `IN_BOZZA`, `FUTURA`, `IN_VIGORE`, `FINITA`, e il suo posto nell'ordinamento. Lo calcola il DB dalla bozza e dalle date (`vendite.fn_listino_versione_stato_visibile`, 2026-12-16): il client lo mostra, non lo deduce |
 | `azioni_permesse` | le `action_key` dei passaggi che **l'operatore** puo' fare dallo stato della versione (`script.fn_doc_azioni_permesse`, che applica l'azione della riga del passaggio). Oggi solo `attiva`, da BOZZA, a chi ha `attiva_listino`. Permesso ⇒ nascondi |
 | `attivazione_blocco_reason` · `attivazione_blocco_reason_key` | perche' «Attiva» e' spento (codice macchina e chiave i18n del primo motivo di `script.fn_check_versione_listino_attivabile`, la stessa con cui il verbo rifiuta), da `vendite.vw_listini_versioni_azioni`; `null` = niente lo vieta. Sono le colonne che il registro `config.azioni_riga` dichiara per `ATTIVA_VERSIONE_LISTINO` |
 | `eliminazione_blocco_reason` · `eliminazione_blocco_reason_key` | perche' «Elimina» e' spento (`VERSIONE_NON_IN_BOZZA`, `VERSIONE_CITATA`: il primo motivo di `script.fn_check_versione_listino_eliminabile`), dalla stessa vista; registro `ELIMINA_VERSIONE_LISTINO` (§16.13, 2026-10-29) |
-| `chiusura_blocco_reason` · `chiusura_blocco_reason_key` | perche' «Chiudi» e' spento (`VERSIONE_NON_ATTIVA`: il primo motivo di `script.fn_check_versione_listino_chiudibile`, senza data), dalla stessa vista; registro `CHIUDI_VERSIONE_LISTINO` (§16.16, 2026-10-29). «Clona» non ha colonne: si clona da qualunque stato |
+| `chiusura_blocco_reason` · `chiusura_blocco_reason_key` | perche' «Chiudi» (o «Prolunga», su una finita) e' spento: il primo motivo di `script.fn_check_versione_listino_chiudibile`, senza data. `VERSIONE_NON_ATTIVA` in bozza, `VERSIONE_CHIUSA` se e' finita e il listino ha una versione successiva, dalla stessa vista; registro `CHIUDI_VERSIONE_LISTINO` (§16.16, 2026-10-29). «Clona» non ha colonne: si clona da qualunque stato |
 | `aggiunta_riga_blocco_reason` · `_key` | perche' non si aggiunge una riga: il primo motivo di `script.fn_check_listino_riga_scrivibile` senza riga (`VERSIONE_NON_IN_BOZZA`, `VERSIONE_CHIUSA`), la stessa check che il guard delle righe solleva; registro `AGGIUNGI_RIGA_LISTINO` (brief-db-stati-documento-dal-vocabolario §6.27, 2026-11-15) |
 | `variazione_blocco_reason` · `_key` · `prezzi_bundle_blocco_reason` · `_key` · `periodicita_kit_blocco_reason` · `_key` | la stessa check per la variazione percentuale (§8), i prezzi dei componenti di un kit (§4bis) e la sua periodicita'; registro `VARIA_PREZZI_LISTINO`, `PREZZI_BUNDLE_LISTINO`, `PERIODICITA_KIT_LISTINO` (§6.28, 2026-11-15). Fuori dalla bozza niente di questo si scrive |
-| `chiusura_programmata` | la versione e' ATTIVA con `valido_al` scritto: il job la porta a CHIUSA quando la fine passa. Fra la fine e il job resta ATTIVA, e si mostra cosi' |
+| `chiusura_programmata` | la versione e' attivata, ha `valido_al` scritto e non e' ancora finita. Dal giorno dopo la fine e' `false`, e `stato_visibile` dice `FINITA` |
 
 ### 3.2 Crea versione
 
@@ -381,8 +382,9 @@ Il backend non filtra per stato e trasporta il rifiuto.
 | Stato versione | Campi modificabili |
 |---|---|
 | `BOZZA` | `codice_versione`, `valido_dal`, `valido_al`, `meta`, `attivo` |
-| `ATTIVA` | nessun campo da qui: la fine (`valido_al`) solo da «Chiudi» (§3.6-bis) o dall'attivazione di una successiva |
-| `CHIUSA` | nessun campo (stato terminale) |
+| attivata, futura o in vigore | nessun campo da qui: la fine (`valido_al`) solo da «Chiudi» (§3.6-bis) o dall'attivazione di una successiva |
+| finita, l'ultima del listino | nessun campo da qui: la fine solo da «Prolunga» (§3.6-bis) |
+| finita, con una versione successiva | nessun campo |
 
 **Razionale**: una versione `ATTIVA` ha gia` propagato i prezzi negli snapshot di
 `commesse_attivita`/`attivita_fatturabili`. Modificare `codice_versione`, `valido_dal`
@@ -494,29 +496,37 @@ Errori tipici:
 | **Metodo** | `POST` |
 | **URL** | `/api/v1/vendite/listini/{listino_id}/versioni/{ver_id}/chiusura/` |
 
-«Chiudi» e «Rimuovi chiusura» di una versione ATTIVA: fissa la fine della validita'
-(la chiusura programmata) o la toglie. Decide il verbo
+«Chiudi», «Prolunga» e «Togli la fine» di una versione attivata: fissa la fine della
+validita', la sposta o la toglie. Decide il verbo
 `vendite.fn_programma_chiusura_versione_listino` (§16.14, C-2 = a, 2026-10-29). Lo
-stato non cambia: CHIUSA la scrive il job quando la fine passa. Nessun permesso di
-passaggio (non e' un passaggio di stato): il permesso d'area `change`, come il PATCH
+stato del documento non cambia: la versione e' finita dal giorno dopo la sua fine.
+
+**Riaprire una versione finita** (2026-12-16): si puo' solo con l'ultima del listino, con
+una fine da oggi in avanti o senza fine. La versione torna in vigore, e i suoi prezzi
+valgono anche per i giorni fra la vecchia fine e oggi.
+
+Nessun permesso di passaggio (non e' un passaggio di stato): il permesso d'area `change`, come il PATCH
 che sostituisce (`post_accesso = "change"`: senza, la POST chiederebbe `add`).
 
 #### Body JSON
 
 | Campo | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|
-| `valido_al` | date \| null | Si | la nuova fine; `null` toglie la chiusura. ⚠️ La chiave e' obbligatoria anche quando e' `null`: un corpo vuoto e' un `400` |
+| `valido_al` | date \| null | Si | la nuova fine; `null` toglie la fine. ⚠️ La chiave e' obbligatoria anche quando e' `null`: un corpo vuoto e' un `400` |
 
 Altre chiavi → `400 E_VENDITE_VALIDATION`. Risposta: il dettaglio della versione (§3.1).
 
 #### Errori tipici
 
-- `409` `E_LISTINO_VERSIONE_NON_CHIUDIBILE`: la versione non e' ATTIVA
+- `409` `E_LISTINO_VERSIONE_NON_CHIUDIBILE`: la versione e' in bozza, oppure e' finita e
+  il listino ha una versione successiva
+- `409` `E_LISTINO_VERSIONE_RIAPERTURA_RIGA_NON_AMMESSA`: si riapre una versione finita, ma
+  un suo articolo oggi non potrebbe starci. La frase lo nomina
 - `400` `E_LISTINO_VERSIONE_FINE_NEL_PASSATO` (campo `valido_al`): la fine precede
   oggi (la data operativa). Prima il limite stava solo nel frontend
 - `400` `E_DATA_AL_MINORE_DAL`: la fine precede l'inizio (guard comune delle date)
-- `409` `E_VENDITE_LISTINO_VERSIONE_OVERLAP`: togliere la chiusura sovrapporrebbe la
-  versione ATTIVA successiva
+- `409` `E_VENDITE_LISTINO_VERSIONE_OVERLAP`: togliere o spostare la fine sovrapporrebbe la
+  versione attivata successiva
 - `404` `E_VENDITE_LISTINO_VERSIONE_NOT_FOUND`
 
 ### 3.7 Cambia stato versione
@@ -541,7 +551,7 @@ Altre chiavi → `400 E_VENDITE_VALIDATION`. Risposta: il dettaglio della versio
 
 | Campo | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|
-| `stato` | string | Si | solo `ATTIVA`. ATTIVA → CHIUSA e' di processo: si programma con «Chiudi» (§3.6-bis) e la scrive il job a fine scaduta |
+| `stato` | string | Si | solo `ATTIVA`. Una versione non si «chiude» con un passaggio: finisce quando passa la sua fine, che si mette con «Chiudi» (§3.6-bis) |
 | `dry_run` | bool | No | Se `true`, non scrive nulla e restituisce l'anteprima delle versioni che verrebbero chiuse. Default `false`. ⚠️ Solo il booleano JSON: un altro valore (anche `"true"`) e' un `400` sul campo |
 
 Altre chiavi → `400 E_VENDITE_VALIDATION`.
@@ -559,9 +569,9 @@ l'azione: `403`.
 2. la riga comune del passaggio: gia' attiva → `E_DOC_GIA_NELLO_STATO`; l'azione;
 3. il primo motivo che vieta (`script.fn_check_versione_listino_attivabile`):
    versione spenta, nessun prezzo;
-4. la chiusura delle precedenti (decisione D3): le versioni ATTIVE e accese dello
-   stesso listino, con decorrenza precedente e periodo che tocca la nuova, prendono
-   `valido_al = nuova.valido_dal - 1`;
+4. la chiusura delle precedenti (decisione D3): le versioni attivate, accese e non
+   ancora finite dello stesso listino, con decorrenza precedente e periodo che tocca la
+   nuova, prendono `valido_al = nuova.valido_dal - 1`. Una gia' finita non si accorcia;
 5. lo stato ATTIVA attraverso la porta.
 
 Prima (fino al 2026-10-28) tutto questo era nel backend.
@@ -580,6 +590,7 @@ che si mostra e' quello che si fa.
     "dry_run": true,
     "versione_id": 202,
     "nuovo_stato": "ATTIVA",
+    "stato_visibile": "IN_VIGORE",
     "auto_close": [
       {
         "id": 101,
@@ -592,6 +603,10 @@ che si mostra e' quello che si fa.
   }
 }
 ```
+
+`stato_visibile` e' lo stato con cui la versione resterebbe, letto dopo il verbo e prima
+dell'annullamento. `FINITA` vuol dire che la bozza ha gia' la fine nel passato:
+l'attivazione e' ammessa, e il client chiede una conferma in piu' (2026-12-16).
 
 ⚠️ Fino al 2026-10-28 l'anteprima leggeva il solo lettore e non verificava i
 motivi: a un client senza il pulsante spento proponeva la chiusura delle
@@ -606,7 +621,8 @@ Senza `dry_run` la risposta è il dettaglio della versione riletto (§3.3).
 - `404` `E_VENDITE_LISTINO_VERSIONE_NOT_FOUND`: la versione non è di quel listino, o è fuori perimetro
 - `409` `E_DOC_GIA_NELLO_STATO`: la versione è già attiva
 - `422` `E_LISTINO_VERSIONE_SPENTA`, `E_LISTINO_VERSIONE_SENZA_RIGHE`: i motivi del verbo
-- `409` `E_VENDITE_LISTINO_VERSIONE_OVERLAP` se il vincolo `ex_listini_versioni_no_overlap` viene urtato
+- `409` `E_VENDITE_LISTINO_VERSIONE_OVERLAP` se il vincolo `ex_listini_versioni_no_overlap` viene urtato:
+  per esempio da una versione gia' finita che tocca la decorrenza nuova
 
 ---
 
@@ -686,7 +702,7 @@ Campi ammessi: `prezzo`, `meta`, `attivo`. Ogni altra chiave (anche
 #### Regole specifiche
 
 - **Le righe si scrivono solo in bozza** (sviluppo-listini-v3 §6.3): `POST`, `PATCH`
-  e `DELETE` su una versione `ATTIVA` o `CHIUSA` li rifiuta il guard DB
+  e `DELETE` su una versione attivata (futura, in vigore o finita) li rifiuta il guard DB
   `vendite.trgfn_listini_righe_guard_stato` col primo motivo di
   `script.fn_check_listino_riga_scrivibile`: `409 E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`
   o `409 E_RIGA_LISTINO_VERSIONE_CHIUSA`. Il backend non guarda lo stato: scrive e
@@ -725,7 +741,7 @@ Vedi `docs/it/dev/manual/modello-componenti-bom.md` §8 per il modello.
 | **Metodo** | `GET` |
 | **URL** | `/api/v1/vendite/listini/{listino_id}/versioni/{ver_id}/bundle/{padre_id}/` |
 
-Mostra la BoM corrente del padre composito + i prezzi bundle gia' definiti (LEFT JOIN). Usato dal `ComponentiDialog` FE per popolare il form di editing. Read-only.
+Mostra i legami di distinta del padre composito che toccano il periodo della versione + i prezzi bundle gia' definiti (LEFT JOIN). Usato dal `ComponentiDialog` FE per popolare il form di editing. Read-only.
 
 #### Path param
 
@@ -742,8 +758,12 @@ Mostra la BoM corrente del padre composito + i prezzi bundle gia' definiti (LEFT
       "componente_codice": "componente",
       "componente_descrizione": "Componente A",
       "coeff_qta": "1.0",
+      "quantita_componente": "1.0",
       "obbligatorio": true,
       "esposizione_in_fattura": "NASCOSTO",
+      "legame_valido_dal": "2026-01-01",
+      "legame_valido_al": null,
+      "legame_copre_periodo": true,
       "iva_id": 1,
       "iva_codice": "22",
       "iva_aliquota": "22.00",
@@ -758,9 +778,9 @@ Mostra la BoM corrente del padre composito + i prezzi bundle gia' definiti (LEFT
 
 #### Regole preview bundle
 
-- 1 riga per ogni `articoli_componenti` valida alla `data_riferimento` (BoM corrente).
+- 1 riga per ogni legame `articoli_componenti` che tocca il **periodo della versione**. Lo stesso componente puo' tornare con due legami successivi: la chiave e' `articolo_componente_id`, e `legame_valido_dal` / `legame_valido_al` ne danno il periodo.
+- `legame_copre_periodo`: `false` se il legame non vale per tutto il periodo della versione. Allora la somma delle righe non e' il prezzo del kit, e il client non la mostra.
 - `prezzo_suggerito`: NULL se nessun prezzo bundle ancora definito (operatore deve valorizzare); altrimenti il prezzo salvato in `listini_righe_componenti.prezzo`.
-- `data_riferimento` di default = oggi. Override esplicito ammesso lato service per audit di versioni ATTIVE/CHIUSE (simulare il momento dell'attivazione).
 - Filtro `attivo=TRUE` su `articoli_componenti` e sulla riga bundle.
 - Validazione: `articolo_padre_id` UUID non vuoto. `E_VENDITE_VALIDATION` se mancante.
 - Validita' bundle (`lrc.validita`) NON proiettata: psycopg fallisce su `'infinity'` daterange. Se servira' al FE, castare a testo con `to_char(...)` o estrarre lower/upper.
@@ -803,24 +823,24 @@ Mostra la BoM corrente del padre composito + i prezzi bundle gia' definiti (LEFT
 ```
 
 `skipped_no_overlap` (PG18, additivo): conta le righe non inserite perche'
-l'intersezione fra `valido_dal/valido_al` della versione e quelli della
-riga BoM e' vuota (es. richiesta una validita' antecedente alla BoM
-corrente del componente). Le righe skippate sono loggate come warning
+il legame di distinta non tocca il periodo della versione: il prezzo non
+varrebbe in nessun giorno. Le righe skippate sono loggate come warning
 applicativo. Se > 0 il FE puo' mostrare un avviso all'operatore.
 
 #### Regole salva bundle
 
 - **Solo versione in bozza**: lo dice il trigger DB `trgfn_listini_righe_comp_guard_immutabilita_v5` col primo motivo di `script.fn_check_listino_riga_scrivibile` (`409 E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`, `409 E_RIGA_LISTINO_VERSIONE_CHIUSA`), anche per la sola disattivazione (`attivo`). Il backend non ha piu' una copia (ritirata il 2026-11-15, giro 6f-ter). Il FE spegne il dialog da `prezzi_bundle_blocco_*` della versione.
 - **Strategia tabula rasa idempotente**: il repo prima soft-disattiva (`attivo=FALSE`) tutte le righe attive correnti per la coppia (versione, padre), poi inserisce le nuove. Garantisce stato esatto senza diff complesso. Transazione atomica.
-- **Validita' = intersezione `versione ∩ BoM`** (PG18, calcolata su `valido_dal`/`valido_al` con `GREATEST`/`LEAST`): la colonna `validita` daterange e' STORED generated. Se l'intersezione e' vuota, la riga e' ignorata con warning + conteggio in `skipped_no_overlap` (evita errore SQL `range lower > upper`). La temporal FK `fk_listrighe_comp_articoli_comp_temporal` garantisce a livello DB il contenimento riga ⊆ BoM.
+- **Validita' = periodo del legame** di distinta, copiato com'e' (2026-12-16; prima era l'intersezione con la versione, che restava indietro quando la versione si prolungava). In quali giorni il prezzo vale lo dicono insieme la versione e il legame. Un legame che non tocca la versione si salta, con un warning e il conteggio in `skipped_no_overlap`. La temporal FK `fk_listrighe_comp_articoli_comp_temporal` tiene la riga dentro il legame.
 - **Skip prezzo null**: righe con `prezzo == NULL` vengono ignorate (= "non gestito a bundle"; il resolver fa fallback STADIO 1 standalone). Confermare con tutti i prezzi NULL = svuotare il composito (= "elimina composito" lato UI).
 - **`iva_id` opzionale**: default lato DB.
+- **I campi di ogni voce** li controlla il backend: i due id sono obbligatori (UUID), `prezzo` e' un numero o `null`, `iva_id` un intero positivo. Altrimenti `400 E_VENDITE_VALIDATION` sul campo.
 - **Guard coerenza BoM PG18**: validita riga ⊆ validita BoM ora enforced da
   **temporal FK** `fk_listrighe_comp_articoli_comp_temporal` (migration 20260514-12,
-  sostituisce guard 6 trigger rimosso con migration 20260514-13). Validita riga ⊆
-  validita versione resta enforced dal trigger `trgfn_listini_righe_comp_guard_coerenza_bom`
-  (guard residuo). Altri check (articolo_componente_id attivo, padre `is_composito=TRUE`,
-  IVA padre = IVA figlio) restano nel trigger. Tutti producono `E_LISTINO_RIGA_COMP_BOM_INCOERENTE` (400).
+  sostituisce guard 6 trigger rimosso con migration 20260514-13). Il periodo della
+  riga non si confronta piu' con quello della versione (guard ritirato, `20261216-22`). Gli altri
+  check (articolo_componente_id attivo, padre e figlio coerenti col legame, padre `is_composito=TRUE`)
+  restano nel trigger `trgfn_listini_righe_comp_guard_coerenza_bom`.
 
 ### 4bis.4 Elimina prezzi bundle di un composito
 
@@ -832,23 +852,23 @@ applicativo. Se > 0 il FE puo' mostrare un avviso all'operatore.
 Equivale al salvataggio con `rows: []`: soft-disattiva tutti i prezzi bundle del
 composito nella versione. Solo versione in bozza (stesso guard), idempotente (`0`
 disattivati su un composito senza prezzi). Risposta `{ "disattivati": <n>,
-"inseriti": 0 }`.
+"inseriti": 0, "skipped_no_overlap": 0 }`.
 
 #### Errori
 
 | Codice | HTTP | Sorgente |
 | --- | --- | --- |
-| `E_VENDITE_VALIDATION` | 400 | service (rows non lista, articolo_padre_id vuoto, versione senza valido_dal) |
+| `E_VENDITE_VALIDATION` | 400 | service (`rows` assente o non lista, una voce senza i suoi id o con `prezzo` / `iva_id` non validi, `articolo_padre_id` vuoto) |
 | `E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA` | 409 | trigger DB immutabilita' v5: la versione non e' in bozza (giro 6f-ter, 2026-11-15) |
 | `E_VENDITE_DUPLICATO` | 409 | UNIQUE `uq_listini_righe_key_attiva` (riga prezzo gia' esistente) |
 | `E_VENDITE_LISTINO_RIGA_COMP_OVERLAP` | 409 | EXCLUDE gist parziale `ex_listini_righe_comp_no_overlap` (ripristino enforcement 2026-06-02, migration `20260602-01`): due righe bundle **attive** sovrapposte sullo stesso `(versione, padre, componente)`. Pattern simmetrico a `E_VENDITE_PROMO_OVERLAP` / `E_VENDITE_LISTINO_VERSIONE_OVERLAP` |
-| `E_RIGA_LISTINO_VERSIONE_CHIUSA` | 409 | trigger DB immutabilita' v5: la versione e' CHIUSA |
+| `E_RIGA_LISTINO_VERSIONE_CHIUSA` | 409 | trigger DB immutabilita' v5: la versione e' finita |
 | `E_LISTINO_RIGA_COMP_BOM_INCOERENTE` | 400 | temporal FK PG18 `fk_listrighe_comp_articoli_comp_temporal` + guard residuo coerenza BoM |
 
 Il service cattura `IntegrityError` e `DatabaseError`:
 
 - `IntegrityError` → `_translate_integrity_error` via `map_integrity_error` (mappa UNIQUE/FK/CHECK + temporal FK BoM con codice parlante).
-- `DatabaseError` P0001 → `_raise_bundle_db_error` (helper interno) preserva codici trigger (`E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`, `E_RIGA_LISTINO_VERSIONE_CHIUSA`, `E_LISTINO_RIGA_COMP_BOM_INCOERENTE`).
+- `DatabaseError` P0001 → `ErrorManager.raise_from_database_error` preserva i codici dei trigger (`E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`, `E_RIGA_LISTINO_VERSIONE_CHIUSA`, `E_LISTINO_RIGA_COMP_BOM_INCOERENTE`).
 
 ---
 
@@ -1053,7 +1073,7 @@ I due prezzi escono dal valore salvato, alla scala della colonna.
 - `400` `E_RIGA_LISTINO_RETTIFICA_MOTIVO_OBBLIGATORIO`: motivo mancante, vuoto o oltre 500 caratteri (campo `motivo`)
 - `409` `E_RIGA_LISTINO_RETTIFICA_IN_BOZZA`: in bozza la riga si modifica (§4.3), non si rettifica
 - `409` `E_RIGA_LISTINO_RETTIFICA_NON_IN_VIGORE`: la versione non e' quella in vigore oggi (si clona)
-- `409` `E_RIGA_LISTINO_VERSIONE_CHIUSA`: la versione e' CHIUSA
+- `409` `E_RIGA_LISTINO_VERSIONE_CHIUSA`: la versione e' finita
 - `409` `E_RIGA_LISTINO_PROPAGATA`: la riga e' citata da un documento (si clona, O1)
 - `404` `E_VENDITE_LISTINO_RIGA_NOT_FOUND`: riga inesistente o fuori perimetro
 

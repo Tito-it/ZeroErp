@@ -17,7 +17,7 @@
 # ⭐ IL MONDO SI COSTRUISCE (regola zero), con i builder dei pgTAP (la riga la
 #    scrive `dbops.fn_pgtap_crea_commessa_attivita`, che passa dalla madre
 #    `vendite.fn_upsert_commessa_attivita`): commessa con una riga, cliente con una categoria mappata su un listino, il listino con
-#    due versioni — V1 (2020, chiusa) e V2 (dal 2021, aperta: e' quella in
+#    due versioni — V1 (2020, finita) e V2 (dal 2021, aperta: e' quella in
 #    vigore alla data della riga). La riga nasce «registrata sotto V1»: e' la
 #    riga di un push fatto quando V1 era in vigore. Tutto in transazione
 #    ANNULLATA.
@@ -31,6 +31,7 @@
 #   4. test_riallinea_rende_propagata_la_riga_di_listino
 #   5. test_porta_batch_scrive_la_riga_di_listino
 #   6. test_la_superficie_delle_righe_dice_quello_del_guard
+#   7. test_la_riga_di_un_contratto_si_riprezza_sul_contratto
 #
 # ⭐ 4-5 (brief-db-riga-listino-propagata-dalla-commessa §5, 2026-10-09): la
 #    riga di listino che ha dato il prezzo si scrive sulla riga di commessa, e
@@ -74,7 +75,7 @@ _FIXTURE = (
     " RETURNING id) SELECT id FROM ins",
     "UPDATE anagrafiche.billing_account SET categoria_cliente_id = (SELECT id FROM _cat)"
     " WHERE id = (SELECT billing_account_id FROM _c)",
-    # V1 nel 2020, chiusa; V2 dal 2021, aperta, nasce in BOZZA per riceverne le righe.
+    # V1 nel 2020, finita; V2 dal 2021, aperta, nasce in BOZZA per riceverne le righe.
     "CREATE TEMP TABLE _l ON COMMIT DROP AS SELECT * FROM dbops.fn_pgtap_crea_listino("
     " (SELECT utility_id FROM _c), 'L0 prezzo riga', '2020-01-01'::date, '2020-12-31'::date)",
     "CREATE TEMP TABLE _v2 ON COMMIT DROP AS WITH ins AS ("
@@ -341,8 +342,8 @@ class PrezzoRigaCommessaDbTests(TestCase):
     #    (VERSIONE_NON_IN_BOZZA); si rettifica finche' nessuno la cita, e dopo
     #    il riallineamento porta RIGA_PROPAGATA, lo stesso codice con cui il
     #    verbo rifiuta (test 4). Il kit non ha una riga di listino: nessun
-    #    motivo di riga. V1, scaduta nel 2020 e chiusa dal job delle scadenze
-    #    (`dbops.fn_pgtap_porta_a_stato` lo chiama), dice VERSIONE_CHIUSA.
+    #    motivo di riga. V1, finita nel 2020, dice VERSIONE_CHIUSA:
+    #    lo dicono le sue date, nessuno ne scrive lo stato.
     #    ⚠️ E' la giuntura col DB (nomi delle colonne e join sulle viste), non
     #    la regola: quella la provano i pgTAP `vendite/test-listino-riga-
     #    scrivibile-v1` e `vendite/test-listino-rettifica-riga-v1`.
@@ -386,14 +387,94 @@ class PrezzoRigaCommessaDbTests(TestCase):
         self.assertEqual(
             v2["eliminazione_blocco_reason_key"], "vendite.listini.azione_reason.versione_non_in_bozza",
         )
-        with connection.cursor() as cur:
-            cur.execute(
-                "SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni'::regclass, %s, 'CHIUSA')",
-                [self.v1],
-            )
         v1 = versione(self.v1)
-        self.assertEqual(v1["stato"], "CHIUSA")
+        self.assertEqual(v1["stato_visibile"], "FINITA")
         self.assertEqual(v1["aggiunta_riga_blocco_reason"], "VERSIONE_CHIUSA")
         self.assertEqual(
             v1["aggiunta_riga_blocco_reason_key"], "vendite.listini.azione_reason.versione_chiusa",
         )
+
+    # 7. R-3 di brief-db-listino-versione-chiusa-dalle-date (§12.6): la riga nata
+    #    da un contratto si riprezza su QUEL contratto. Il listino del contratto
+    #    ha il servizio a 10 al mese, e dentro il suo kit a 20; il contratto li
+    #    prende a trimestre, con lo sconto globale del 10%. La riga sciolta vale
+    #    (10 - 10%) x 3 = 27; il componente 20 x 3 = 60 (il kit non prende lo
+    #    sconto, regola del resolver). ⛔ Senza il contratto, cercandolo per
+    #    cliente e data, questo in bozza non si troverebbe.
+    def test_la_riga_di_un_contratto_si_riprezza_sul_contratto(self) -> None:
+        with connection.cursor() as cur:
+            esegui_fixture(cur, (
+                # Un listino SERVIZI: la tipologia che ammette un canone a
+                # quantita' fissa con la periodicita' scelta dal contratto.
+                "CREATE TEMP TABLE _t ON COMMIT DROP AS"
+                " SELECT id FROM config.listini_tipologie WHERE codice = 'SERVIZI'",
+                "INSERT INTO config.listini_tipologie_utilities (utility_id, tipologia_id)"
+                " SELECT c.utility_id, t.id FROM _c c, _t t WHERE NOT EXISTS (SELECT 1"
+                " FROM config.listini_tipologie_utilities x WHERE x.utility_id = c.utility_id"
+                " AND x.tipologia_id = t.id)",
+                "CREATE TEMP TABLE _lc ON COMMIT DROP AS WITH l AS ("
+                " INSERT INTO vendite.listini (codice, descrizione, utility_id, tipologia_id,"
+                " emittente_soggetto_ruolo_id)"
+                " SELECT 'R3-' || substr(md5(clock_timestamp()::text || random()::text), 1, 12),"
+                " 'Fixture R-3', c.utility_id, t.id, c.emittente_soggetto_ruolo_id FROM _c c, _t t"
+                " RETURNING id) SELECT id AS listino_id FROM l",
+                "CREATE TEMP TABLE _lcv ON COMMIT DROP AS WITH v AS ("
+                " INSERT INTO vendite.listini_versioni (listino_id, codice_versione, valido_dal)"
+                " SELECT listino_id, 'R3_V1', '2020-01-01' FROM _lc RETURNING id)"
+                " SELECT id AS listino_versione_id FROM v",
+                "CREATE TEMP TABLE _sc ON COMMIT DROP AS SELECT"
+                " dbops.fn_pgtap_crea_articolo('R3-S-' || substr(md5(random()::text), 1, 10), false,"
+                "   p_listino_tipologia_id => (SELECT id FROM _t)) AS servizio,"
+                " dbops.fn_pgtap_crea_articolo('R3-K-' || substr(md5(random()::text), 1, 10), false,"
+                "   p_listino_tipologia_id => (SELECT id FROM _t), p_is_composito => TRUE) AS kit",
+                "INSERT INTO catalogo.articoli_componenti (prodotto_id, componente_id, coeff_qta, valido_dal)"
+                " SELECT kit, servizio, 1, '2020-01-01' FROM _sc",
+                "INSERT INTO vendite.listini_righe (listino_versione_id, articolo_id, uom_id, prezzo, periodicita)"
+                " SELECT l.listino_versione_id, a.id, a.uom_id, 10, 'MENSILE'"
+                " FROM _lcv l, _sc s JOIN catalogo.articoli a ON a.id = s.servizio",
+                "INSERT INTO vendite.listini_righe_componenti (listino_versione_id, articolo_componente_id,"
+                " articolo_padre_id, articolo_figlio_id, prezzo, valido_dal)"
+                " SELECT l.listino_versione_id, ac.id, ac.prodotto_id, ac.componente_id, 20, ac.valido_dal"
+                " FROM _lcv l, catalogo.articoli_componenti ac WHERE ac.prodotto_id = (SELECT kit FROM _sc)",
+                "INSERT INTO vendite.listini_kit (listino_versione_id, articolo_padre_id, periodicita)"
+                " SELECT l.listino_versione_id, s.kit, 'MENSILE' FROM _lcv l, _sc s",
+                "SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni'::regclass,"
+                " (SELECT listino_versione_id FROM _lcv), 'ATTIVA')",
+                "CREATE TEMP TABLE _ctr ON COMMIT DROP AS SELECT x.contratto_id FROM _c c, _lc l,"
+                " dbops.fn_pgtap_crea_contratto('R-3 contratto', 'DRAFT', c.billing_account_id, NULL,"
+                " '2021-01-01'::date, NULL, NULL, l.listino_id) x",
+                "UPDATE vendite.contratti SET tipo_variazione_globale = 'PERCENTUALE',"
+                " valore_variazione_globale = -10 WHERE id = (SELECT contratto_id FROM _ctr)",
+                "INSERT INTO vendite.contratti_righe (contratto_id, articolo_id, tipo_eccezione,"
+                " tipo_erogazione, fonte_quantita_attesa, qta_operativa, quantita, periodicita)"
+                " SELECT c.contratto_id, x.id, 'ADESIONE', 'CANONE', 'FISSA', 1, 1, 'TRIMESTRALE'"
+                " FROM _ctr c, (SELECT servizio AS id FROM _sc UNION ALL SELECT kit FROM _sc) x",
+                "CREATE TEMP TABLE _ac ON COMMIT DROP AS SELECT b.attivita_id"
+                " FROM _c c, _sc s, _ctr k, dbops.fn_pgtap_crea_commessa_attivita("
+                "   c.commessa_id, p_prezzo_snapshot => 1, p_articolo_id => s.servizio,"
+                "   p_sorgente_codice => 'CONTRATTO', p_sorgente_chiave => k.contratto_id::text,"
+                "   p_chiave_etichetta => 'R-3') b",
+            ))
+            cur.execute("SELECT k.contratto_id, a.attivita_id FROM _ctr k, _ac a")
+            contratto, attivita = cur.fetchone()
+
+        def riprezza() -> tuple:
+            fn_riallinea_prezzo(self.commessa, attivita, {"conferma_versione_diversa": True})
+            with connection.cursor() as cur:
+                cur.execute(
+                    "SELECT prezzo_snapshot, origine_prezzo, contratto_id"
+                    "  FROM vendite.commesse_attivita WHERE id = %s",
+                    [attivita],
+                )
+                return cur.fetchone()
+
+        self.assertEqual(riprezza(), (Decimal("27"), "CONTRATTO_LISTINO", contratto))
+        with connection.cursor() as cur:
+            cur.execute(
+                "UPDATE vendite.commesse_attivita"
+                " SET meta = jsonb_build_object('componente_di', (SELECT kit FROM _sc)::text)"
+                " WHERE id = %s",
+                [attivita],
+            )
+        prezzo, _, del_contratto = riprezza()
+        self.assertEqual((prezzo, del_contratto), (Decimal("60"), contratto))

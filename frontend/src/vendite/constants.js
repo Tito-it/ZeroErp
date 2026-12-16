@@ -97,14 +97,22 @@ export const STATO_APPROVAZIONE_ATTIVITA = Object.freeze({
   RIFIUTATA: 'RIFIUTATA',
 })
 
-// Stato di una versione di listino: il codice del vocabolario
-// `config.stati_doc_listino_versioni` (`stato` nella risposta del backend).
-// La mappa cromatica vive in `core/utils/severity.js`
-// (`STATO_VERSIONE_LISTINO_MAP`) e va tenuta allineata a mano.
+// Il codice che il frontend CHIEDE nel cambio stato di una versione di listino
+// (l'attivazione): e' lo stato del documento, `config.stati_doc_listino_versioni`.
+// ⚠️ A video non va lui ma lo stato visibile, qui sotto.
 export const STATO_VERSIONE_LISTINO = Object.freeze({
-  BOZZA: 'BOZZA',
   ATTIVA: 'ATTIVA',
-  CHIUSA: 'CHIUSA',
+})
+
+// Lo stato VISIBILE di una versione di listino (`stato_visibile` nella risposta
+// del backend): lo calcola il DB dalle date
+// (`vendite.fn_listino_versione_stato_visibile`). Colore ed etichetta nel core:
+// `statoVersioneListinoSeverity`, `etichettaStatoVersioneListino`.
+export const STATO_VISIBILE_VERSIONE_LISTINO = Object.freeze({
+  IN_BOZZA: 'IN_BOZZA',
+  FUTURA: 'FUTURA',
+  IN_VIGORE: 'IN_VIGORE',
+  FINITA: 'FINITA',
 })
 
 // Le `action_key` dei passaggi manuali della versione di listino (meta della

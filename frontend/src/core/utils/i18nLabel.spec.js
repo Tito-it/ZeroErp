@@ -9,11 +9,18 @@
 //        E il nome del soggetto di una veste (`nomeDellaVeste`, 2026-11-28):
 //        la denominazione, o «senza nome» quando e' vuota. E il nome di una
 //        veste (`etichettaVeste`, 2026-12-04): il tipo, piu' l'azienda se c'e'.
+//        E lo stato visibile di una versione di listino
+//        (`etichettaStatoVersioneListino`, 2026-12-16).
 // ------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest'
 
-import { etichettaRuoloApplicativo, etichettaVeste, nomeDellaVeste } from './i18nLabel'
+import {
+  etichettaRuoloApplicativo, etichettaStatoVersioneListino, etichettaVeste, nomeDellaVeste,
+} from './i18nLabel'
+import { STATO_VERSIONE_LISTINO_MAP } from './severity'
+import it_ from '../../locales/it.json'
+import { STATO_VISIBILE_VERSIONE_LISTINO } from '../../vendite/constants'
 
 // Un vocabolario minimo al posto di vue-i18n: `t` traduce, `te` dice se c'e'.
 const chiavi = {
@@ -36,6 +43,26 @@ describe('etichettaRuoloApplicativo', () => {
   it('senza codice rende la stringa vuota: il segnaposto lo sceglie il chiamante', () => {
     expect(etichettaRuoloApplicativo(t, te, null)).toBe('')
     expect(etichettaRuoloApplicativo(t, te, '')).toBe('')
+  })
+})
+
+// Costante, etichetta e colore dello stesso vocabolario (i quattro codici di
+// `vendite.fn_listino_versione_stato_visibile`) stanno in tre file: qui si
+// prova che nessuno ne dimentica uno.
+describe('etichettaStatoVersioneListino', () => {
+  const testo = (k) => k.split('.').reduce((o, p) => o?.[p], it_)
+  const esiste = (k) => testo(k) !== undefined
+
+  it('i quattro stati hanno etichetta tradotta e colore', () => {
+    const codici = Object.values(STATO_VISIBILE_VERSIONE_LISTINO)
+    expect(codici.map((c) => etichettaStatoVersioneListino(testo, esiste, c)))
+      .toEqual(['In bozza', 'Futura', 'In vigore', 'Finita'])
+    expect(Object.keys(STATO_VERSIONE_LISTINO_MAP)).toEqual(codici)
+  })
+
+  it('codice sconosciuto: il codice; assente: vuoto', () => {
+    expect(etichettaStatoVersioneListino(testo, esiste, 'NUOVO')).toBe('NUOVO')
+    expect(etichettaStatoVersioneListino(testo, esiste, undefined)).toBe('')
   })
 })
 

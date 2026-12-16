@@ -553,9 +553,8 @@ class ContrattiRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositor
                     ON sd.id = c.stato_doc_contratto_id
                  WHERE c.id = %s
             ),
-            -- Versione listino: fissata se ATTIVO (qualunque stato,
-            -- inclusa una CHIUSA post-attivazione perche' i prezzi
-            -- snapshot restano fatturabili), altrimenti quella in vigore
+            -- Versione listino: fissata se ATTIVO (anche se nel frattempo
+            -- e' finita: i prezzi snapshot restano fatturabili), altrimenti quella in vigore
             -- oggi per DRAFT. ⛔ La regola e' del DB
             -- (`vendite.fn_listino_versione_operativa`, la stessa che congela
             -- all'emissione e all'attivazione): fino al 2026-10-28 qui ce
@@ -845,8 +844,8 @@ class ContrattiRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositor
     #          2a) Eccezioni AGGIUNTA standalone (contratti_righe)
     #          2b) Eccezioni AGGIUNTA bundle (componenti da
     #              contratti_righe_componenti)
-    #        Versione listino operativa: regola §6 brief 2026-05-16
-    #        (attivo=TRUE + stato IN ('ATTIVA','CHIUSA') + validita @> data).
+    #        Versione listino operativa: la dice il DB
+    #        (`vendite.fn_listino_versione_operativa`).
     #        Lo SQL inline precedente (UNION manuale) e' stato rimosso:
     #        ogni estensione di shape o logica vive ora in DB.
     def list_righe_preview(self, contratto_id: int) -> list[dict[str, Any]]:
