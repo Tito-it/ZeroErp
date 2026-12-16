@@ -89,7 +89,9 @@ class AccessiDbTests(unittest.TestCase):
         self.macchina = cur.fetchone()[0]
         # ⭐ Dal 2026-12-04 la veste del cliente e' CLIENTE, per azienda: il BB
         #    `crea_veste_cliente` (il mondo apre il contesto sul suo operatore).
-        veste = crea_veste_cliente(cur, self.cliente, etichetta="Cliente accessi")
+        #    Un PRIVATO: chi entra per una societa' ha l'obbligo del secondo
+        #    fattore, e il filtro sull'obbligo vuole qui chi non ce l'ha.
+        veste = crea_veste_cliente(cur, self.cliente, etichetta="Cliente accessi", privato=True)
         self.azienda, self.azienda_codice, self.ruolo_cliente = veste.azienda, veste.azienda_codice, veste.ruolo_cliente
         self.admin = apri_super_admin_costruito(cur, etichetta="accessi admin")
 

@@ -26,6 +26,7 @@ Indice test eseguiti:
 10) test_le_view_restano_aperte_con_l_obbligo_pendente
 11) test_admin_obbligo_vuole_un_booleano
 12) test_admin_obbligo_sulla_credenziale
+12b) test_admin_obbligo_da_altra_fonte_non_e_sulla_credenziale — PROFILO, SOGGETTO
 13) test_admin_disattiva_lascia_la_traccia_col_motivo
 14) test_admin_credenziale_inesistente_non_legge_il_device
 15) test_admin_non_disattiva_il_proprio — senza prova, solo dalla pagina Sicurezza (decisione 7)
@@ -249,6 +250,18 @@ class SecondoFattoreAdminTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.repo.imposta_obbligo.assert_called_once_with(77, valore=True)
         self.assertTrue(resp.json()["data"]["obbligo_sulla_credenziale"])
+
+    # L'interruttore dell'amministratore e' spento su un obbligo che non viene
+    # dalla credenziale: accenderlo li' non lo spegnerebbe.
+    def test_admin_obbligo_da_altra_fonte_non_e_sulla_credenziale(self):
+        for motivo in ("PROFILO", "SOGGETTO"):
+            with self.subTest(motivo=motivo):
+                self.repo.get_obbligo.return_value = {"obbligatorio": True, "motivo": motivo}
+                resp = self._post(self._URL + "obbligo/", {"valore": False})
+                self.assertEqual(resp.status_code, 200, resp.content)
+                dati = resp.json()["data"]
+                self.assertEqual((dati["obbligatorio"], dati["motivo"]), (True, motivo))
+                self.assertIs(dati["obbligo_sulla_credenziale"], False)
 
     def test_admin_disattiva_lascia_la_traccia_col_motivo(self):
         resp = self._post(self._URL + "disattiva/", {"motivo": "  telefono perso  "})

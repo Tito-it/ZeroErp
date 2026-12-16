@@ -452,9 +452,29 @@ class VesteCliente:
     ruolo_cliente: int
 
 
+# Scopo: un cliente PRIVATO (persona fisica, natura `PR`) col conto con
+#        l'azienda `azienda`; ritorna il suo soggetto ruolo. I mondi del DB
+#        (`fn_pgtap_crea_mondo_cliente`, `fn_pgtap_crea_cliente_ba`) danno una
+#        SOCIETA', e chi entra per una societa' deve avere il secondo fattore
+#        (D-M5, brief-db-secondo-fattore-vesti-aziendali): un test che non
+#        parla dell'obbligo vuole un privato.
+# ⚠️ Da chiamare dopo il mondo, che crea l'azienda e apre il contesto.
+def crea_cliente_privato(cur, *, etichetta: str, azienda: int) -> int:
+    _richiedi_transazione("crea_cliente_privato")
+    cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pf(%s)", [etichetta])
+    soggetto = cur.fetchone()[0]
+    cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'CL')", [soggetto])
+    ruolo = int(cur.fetchone()[0])
+    cur.execute(
+        "SELECT soggetto_ruolo_id FROM dbops.fn_pgtap_crea_cliente_ba(%s, NULL, %s, %s)",
+        [etichetta, azienda, ruolo],
+    )
+    return int(cur.fetchone()[0])
+
+
 # Scopo: UNA VESTE CLIENTE COSTRUITA, sul cliente di un mondo nuovo:
-#        `crea_veste_cliente(cur, auth_user_id, *, etichetta, attiva=True) ->
-#        VesteCliente`. Il mondo (`dbops.fn_pgtap_crea_mondo_cliente`) da' un
+#        `crea_veste_cliente(cur, auth_user_id, *, etichetta, attiva=True,
+#        privato=False) -> VesteCliente`. Il mondo (`dbops.fn_pgtap_crea_mondo_cliente`) da' un
 #        cliente col conto con la sua azienda; la veste
 #        (`dbops.fn_pgtap_crea_veste`) nasce su quel cliente e su quell'azienda.
 # ⭐ ESTRATTO IL 2026-12-04 (regola del 2, ok di Tid lo stesso giorno,
@@ -470,8 +490,13 @@ class VesteCliente:
 #    vuole il contesto suo lo apre DOPO. Una seconda veste sullo stesso
 #    cliente (un secondo referente) si chiede alla fixture con
 #    `ruolo_cliente` e `azienda` del risultato.
+# ⚠️ Il cliente del mondo e' una SOCIETA': la sua veste porta l'obbligo del
+#    secondo fattore. `privato=True` mette la veste su un cliente privato della
+#    stessa azienda (`crea_cliente_privato`).
 #    Va chiamata dentro una transazione annullata.
-def crea_veste_cliente(cur, auth_user_id: int, *, etichetta: str, attiva: bool = True) -> VesteCliente:
+def crea_veste_cliente(
+    cur, auth_user_id: int, *, etichetta: str, attiva: bool = True, privato: bool = False,
+) -> VesteCliente:
     _richiedi_transazione("crea_veste_cliente")
     cur.execute(
         "SELECT emittente_soggetto_ruolo_id, emittente_codice, cliente_soggetto_ruolo_id "
@@ -479,6 +504,8 @@ def crea_veste_cliente(cur, auth_user_id: int, *, etichetta: str, attiva: bool =
         [etichetta],
     )
     azienda, azienda_codice, ruolo_cliente = cur.fetchone()
+    if privato:
+        ruolo_cliente = crea_cliente_privato(cur, etichetta=etichetta, azienda=azienda)
     cur.execute(
         "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, %s)",
         [auth_user_id, ruolo_cliente, azienda, attiva],

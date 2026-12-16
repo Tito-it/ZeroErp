@@ -1,9 +1,9 @@
 # Brief DB — Il secondo fattore obbligatorio per chi entra per un'azienda (D-M5)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-15
+## ⏭️ Chi riparte — aggiornato al 2026-12-16
 
-**Ripartono, in parallelo: la sessione DB** col §5, al via di Tid, **e il team BE/FE** con ciò che va fatto prima
-dell'apply (§6, R-BE-1, R-BE-2 e R-BE-4). L'apply aspetta tutti e due.
+**Riparte: la sessione DB** col §5, al via di Tid. La parte BE/FE che va prima dell'apply (§6, R-BE-1, R-BE-2 e
+R-BE-4) è fatta il 2026-12-16: deve essere committata e nel branch su cui si fa l'apply.
 
 ⚠️ Fino al 2026-12-15 qui c'era «prima il DB, poi il team BE/FE»: l'analisi critica (§8) ha trovato che un motivo
 sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django diventano rossi.
@@ -11,8 +11,8 @@ sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ~~Tid~~ | ~~D-SF-1 … D-SF-4~~ ✅ 2026-12-14; ~~D-SF-5, D-SF-6~~ ✅ 2026-12-15 | §4 | — |
-| 2 | sessione DB | Il building block «è un privato», il terzo motivo in `script.fn_totp_obbligatorio`, l'iscrizione sul building block, i pgTAP, la doc manuale e le guide | §5 | il via di Tid |
-| 3 | team BE/FE | La frase del motivo nuovo, il censimento dei lettori, i test Django: tutto innocuo prima dell'apply | §6, R-BE-1, R-BE-2, R-BE-4 | — |
+| 2 | sessione DB | Gli utenti di prova del portale (R-DB-1, §10); la spiegazione dell'errore del cancello (R-DB-2, §11); il building block «è un privato», il terzo motivo in `script.fn_totp_obbligatorio`, l'iscrizione sul building block, i pgTAP, la doc manuale e le guide | §5 | il via di Tid |
+| 3 | ~~team BE/FE~~ | ~~La frase del motivo nuovo, il censimento dei lettori, i test Django~~ ✅ 2026-12-16 | §6, R-BE-1, R-BE-2, R-BE-4; esito al §10 | — |
 | 4 | `/verifica-db` | La verifica del giro, in una sessione nuova | — | 2 |
 | 5 | Tid | Apply, pgTAP su dbdev come app, i due `EXPLAIN`, doc rigenerata, commit | §5.2, §5.4 | 3, 4 |
 | 6 | team BE/FE | La prova con una chiamata vera, la doc dell'API | §6, R-BE-3, R-BE-5 | 5 |
@@ -20,9 +20,8 @@ sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django 
 | 8 | sessione DB | Archiviazione | — | 7 |
 
 **Decise da Tid:** D-SF-1 … D-SF-4 il 2026-12-14, D-SF-5 e D-SF-6 il 2026-12-15 (§4).
-**Decisioni aperte di Tid:** nessuna.
-**Da committare:** la revisione del 2026-12-15 di questo brief e la riga 6 di
-[analisi-modello-area-clienti](analisi-modello-area-clienti.md). Il brief è nel commit `7006e6237`.
+**Decisioni aperte di Tid:** nessuna. D-SF-7, gli utenti di prova del portale, decisa il 2026-12-16 (§4; il lavoro è R-DB-1, §10).
+**Da committare:** la verifica (§9), il lavoro BE/FE (§10) e la sua revisione (§11) del 2026-12-16. La revisione del 2026-12-15 è nel commit `17eb7da0d`.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-14, su richiesta di Tid, dopo la verifica dello stato
 > reale di [analisi-modello-area-clienti](analisi-modello-area-clienti.md). **A chi:** Tid, team DB; poi il team BE/FE.
@@ -164,6 +163,10 @@ risponde sì o no; nome proposto: `anagrafiche.fn_natura_e_privato(p_tipo_sogget
 | D-SF-4 | Il nome del motivo | **`SOGGETTO`**: dice da dove viene l'obbligo come gli altri due (la credenziale, il profilo, il soggetto). Alternativa: `AZIENDA`. ✅ **Tid, 2026-12-14: come proposto** |
 | D-SF-5 | Un soggetto **senza natura** ha l'obbligo? | **Sì**: in un controllo d'accesso il dato che manca chiude, non apre (§3.2). ✅ **Tid, 2026-12-15: come proposto** |
 | D-SF-6 | La definizione unica di «privato» | **Persona fisica e partita IVA non applicabile, sulla natura** (§3.1), in un building block usato anche dall'iscrizione. Nell'iscrizione la ditta individuale senza la partita IVA scritta passa all'operatore invece di agganciarsi da sola. ✅ **Tid, 2026-12-15: come proposto** |
+| D-SF-7 | Gli utenti di prova del portale, oggi tutti su società | **Metà e metà**: `dev.portale1` e `dev.multiveste` passano su clienti privati (entrano con la sola password), `dev.portale2` e `dev.fornitore` restano su società (§10, R-DB-1). ✅ **Tid, 2026-12-16: come proposto** |
+
+**L'obbligo resta fisso** (Tid, 2026-12-16: «per ora lasciamo come è»): per chi entra per un'azienda non c'è
+un'impostazione che lo spegne. Valutata e non scelta: una scelta per ogni azienda che usa il gestionale.
 
 ## 5. Il lavoro DB
 
@@ -242,6 +245,8 @@ Il presidio `script/test-rows-una-riga-token-e-totp-v1` deve restare verde dopo 
 - il manuale del building block nuovo, quello di
   [fn_esito_conferma_iscrizione](../../dbzero/anagrafiche/manual/fn_esito_conferma_iscrizione.md) e quello di
   [credenziali](../../dbzero/config/manual/credenziali.md), che dice «una delle due ragioni»;
+- il manuale di [fn_imposta_totp_obbligatorio](../../dbzero/script/manual/fn_imposta_totp_obbligatorio.md): togliere
+  l'obbligo non toglie quello che viene da un profilo, **né quello che viene dal soggetto**;
 - le guide e le note del §7.
 
 ## 6. Richiesta al team BE/FE
@@ -251,11 +256,11 @@ Il BE non decide l'obbligo: lo legge (`secondo_fattore_repository.get_obbligo`, 
 
 | # | Quando | Che cosa | Dove |
 | --- | --- | --- | --- |
-| R-BE-1 | **prima** dell'apply | Il motivo `SOGGETTO` fra le costanti e la frase che lo spiega, in italiano e in inglese (es. «Lo richiede l'accesso per un'azienda.»). Anche il drawer dell'amministratore: oggi spiega solo `PROFILO`, e con `SOGGETTO` mostrerebbe l'interruttore spento su una persona obbligata, senza un perché | `frontend/src/core/constants.js` (`MOTIVO_OBBLIGO_SECONDO_FATTORE`), `frontend/src/locales/{it,en}.json` (`auth.secondo_fattore.motivo`, `amministrazione.secondo_fattore`), `frontend/src/amministrazione/components/CredenzialeSecondoFattore.vue` |
-| R-BE-2 | **prima** dell'apply | Censire ogni lettore del motivo e dell'obbligo che conta su «i motivi sono due» o su «un cliente non ha l'obbligo» | BE e FE, a partire da `motivo`, `MOTIVO_OBBLIGO_SECONDO_FATTORE`, `get_obbligo`, `get_fatti_obblighi` |
+| R-BE-1 ✅ | **prima** dell'apply | Il motivo `SOGGETTO` fra le costanti e la frase che lo spiega, in italiano e in inglese (es. «Lo richiede l'accesso per un'azienda.»). Anche il drawer dell'amministratore: oggi spiega solo `PROFILO`, e con `SOGGETTO` mostrerebbe l'interruttore spento su una persona obbligata, senza un perché | `frontend/src/core/constants.js` (`MOTIVO_OBBLIGO_SECONDO_FATTORE`), `frontend/src/locales/{it,en}.json` (`auth.secondo_fattore.motivo`, `amministrazione.secondo_fattore`), `frontend/src/amministrazione/components/CredenzialeSecondoFattore.vue` |
+| R-BE-2 ✅ | **prima** dell'apply | Censire ogni lettore del motivo e dell'obbligo che conta su «i motivi sono due» o su «un cliente non ha l'obbligo» | BE e FE, a partire da `motivo`, `MOTIVO_OBBLIGO_SECONDO_FATTORE`, `get_obbligo`, `get_fatti_obblighi` |
 | R-BE-3 | dopo l'apply | La prova con una **chiamata vera** dalla porta: login di un cliente di una società senza telefono → la configurazione obbligatoria; dopo, il login chiede il codice | test sul DB vero o collaudo |
-| R-BE-4 | **prima** dell'apply | I test sul DB vero che entrano con una veste su una società e chiamano una rotta chiusa dal cancello: diventano 403. Trovati leggendo: `/core/me/sessioni/` nel primo, `/core/me/veste/` nel secondo. L'elenco non è chiuso. Il device confermato nel test, o un cliente privato, vale prima e dopo l'apply | `backend/apps/core/tests/db/test_me_veste_cliente_db.py`, `backend/apps/core/tests/db/test_login_credenziale_db.py` |
-| R-BE-5 | dopo l'apply | La doc dell'API: «L'obbligo è della credenziale oppure di un profilo» diventa a tre fonti | `docs/it/backend/core/manual/api_secondo_fattore.md` |
+| R-BE-4 ✅ | **prima** dell'apply | I test sul DB vero che entrano con una veste su una società e chiamano una rotta chiusa dal cancello: diventano 403. Trovati leggendo: `/core/me/sessioni/` nel primo, `/core/me/veste/` nel secondo. ⚠️ Dal 2026-12-16 (§9) se ne aggiungono due casi: i quattro 403 attesi di `test_me_veste_cliente_db`, che resterebbero **verdi per il motivo sbagliato** (il controllo deve leggere anche il codice d'errore), e `test_accessi_db`, che vuole il cliente di una società fra chi **non** ha l'obbligo. L'elenco non è chiuso. Il device confermato nel test, o un cliente privato, vale prima e dopo l'apply | `backend/apps/core/tests/db/test_me_veste_cliente_db.py`, `backend/apps/core/tests/db/test_login_credenziale_db.py`, `backend/apps/amm_software/tests/db/test_accessi_db.py` |
+| R-BE-5 | dopo l'apply | La doc dell'API: «L'obbligo è della credenziale oppure di un profilo» diventa a tre fonti. Anche la riga di `obbligo/`: «un obbligo che viene da un profilo resta (`motivo = PROFILO`)» vale pure per `SOGGETTO` | `docs/it/backend/core/manual/api_secondo_fattore.md` |
 
 **Chi cambia per primo: il BE/FE**, con R-BE-1, R-BE-2 e R-BE-4. Prima dell'apply sono innocui, perché il motivo nuovo
 non arriva mai. Nell'ordine inverso la pagina «Sicurezza dell'accesso» mostrerebbe a video la chiave di traduzione
@@ -297,6 +302,75 @@ Fatta dalla sessione DB leggendo codice, doc e test, **senza eseguire niente**. 
 | Il costo è quello della lista | Il lettore più frequente è il cancello, a ogni richiesta | §5.2 |
 | Nessun test esistente cambia (non detto) | Uno pgTAP e almeno due Django | §5.3, §6 R-BE-4 |
 | Prima il DB: un motivo sconosciuto è una frase vuota | A video compare la chiave di traduzione: prima il BE/FE | §6 |
+
+## 9. La verifica prima di ripartire (2026-12-16)
+
+Fatta dalla sessione BE/FE. **Niente è ancora iniziato**, né lato DB né lato BE/FE: `script.fn_totp_obbligatorio` su dbdev
+ha due motivi e `ROWS 1`, il building block non esiste, il FE conosce i soli `CREDENZIALE` e `PROFILO`. I CHECK della
+natura e la colonna che ammette il NULL sono come li descrivono §3.1 e §3.2. L'elenco di `guide_coinvolte.py` è quello
+del §7.
+
+**La prova di R-BE-4.** Il terzo motivo è stato simulato in memoria nel lettore `get_fatti_obblighi`, senza toccare il DB,
+su `test_me_veste_cliente_db`, `test_login_credenziale_db`, `test_token_veste_db` e `test_revoca_veste_db` (45 test, verdi
+senza la simulazione). Diventano rossi i due già previsti:
+`test_il_cliente_non_apre_le_rotte_senza_area_dell_operatore` (su `/core/me/sessioni/`) e
+`test_referente_di_due_clienti_sceglie_per_chi_entra`.
+
+Due casi che la simulazione non può mostrare, trovati leggendo:
+
+- nel primo dei due test, le quattro rotte chiuse al cliente controllano solo lo stato 403. Con l'obbligo il 403 lo dà il
+  cancello, prima dei permessi: il test resterebbe verde senza provare più i permessi;
+- `test_accessi_db`, `test_altri_accessi_ogni_filtro_e_ogni_ordinamento`: cerca il cliente col filtro
+  `secondo_fattore_obbligatorio=False`, ma la sua veste è su una società. La lista legge la vista, non il lettore simulato.
+
+## 10. Il lavoro BE/FE prima dell'apply (2026-12-16)
+
+**R-BE-1.** `SOGGETTO` è fra le costanti, con la frase in italiano e in inglese. Il drawer dell'amministratore spiega
+l'obbligo che viene dal soggetto, come già faceva per il profilo. Un test vuole una frase, in tutte e due le lingue, per
+ogni motivo fra le costanti.
+
+**R-BE-2, il censimento.**
+
+| Lettore | Esito |
+| --- | --- |
+| `cancello_obblighi.py`, `AuthRepository.get_fatti_obblighi`, `obblighi_pendenti` di `/core/me/` | non ne dipende: legge se l'obbligo c'è, non il motivo |
+| `SecondoFattoreService.stato` e la pagina «Sicurezza dell'accesso» | passano il motivo com'è; la frase c'è (R-BE-1) |
+| `SecondoFattoreService.stato_per_admin` (`obbligo_sulla_credenziale`) | confronta il motivo con `CREDENZIALE`: resta giusto **perché `CREDENZIALE` vince sugli altri** (§3). ⛔ Se l'ordine cambiasse, l'interruttore apparirebbe spento su un obbligo acceso |
+| `CredenzialeSecondoFattore.vue` | adeguato |
+| filtro e colonna di «Altri accessi» | non ne dipende: legge il solo sì o no |
+| guard del router e `api.js` (403 a sessione aperta) | non ne dipende: vale per ogni veste; la pagina è fuori dai namespace, quindi si apre anche dal portale. «Esci» porta al login unico, che ricorda la porta |
+| `provision_utenti_sviluppo` | ⚠️ **ne dipende, e la sede è il DB** (R-DB-1, qui sotto) |
+
+**R-BE-4.** I tre test usano un cliente **privato**. Il device confermato era l'alternativa, ma renderebbe il login a due
+passi e il test del referente proverebbe altro. I quattro 403 di `test_me_veste_cliente_db` controllano anche il codice
+(`E_PERMISSION_DENIED`, non quello del cancello). Nasce la fixture `crea_cliente_privato` in `db_e2e.py`, usata da
+`crea_veste_cliente(privato=True)` e da `test_login_credenziale_db`.
+
+Con la simulazione del §9, che ora guarda la natura del soggetto, i 45 test sono verdi. `test_accessi_db` è verde oggi; con
+l'obbligo nuovo lo prova solo l'apply, perché legge la vista. Suite intera non lanciata.
+
+**R-DB-1, richiesta alla sessione DB.** `anagrafiche.fn_provisiona_dati_di_sviluppo` mette gli utenti di prova del portale
+su **società**, e per loro risponde `secondo_fattore = false`. Dopo l'apply avranno l'obbligo senza un telefono: al primo
+accesso finiranno sulla pagina «Sicurezza dell'accesso», e `dev.multiveste` anche nel gestionale. Il command non può
+configurarlo al posto loro: lo fa solo per chi ha una veste `OPERATORE` e il flag acceso.
+**Deciso (D-SF-7):** i clienti di `dev.portale1` e `dev.multiveste` diventano privati, così entrano con la sola password;
+`dev.portale2` e `dev.fornitore` restano su una società, e sono i casi pronti per R-BE-3 e per il collaudo. ⚠️ Vale per i soggetti nuovi: su
+un'installazione già provvista la sessione DB dice come si riallineano quelli esistenti. Nello stesso giro si aggiornano
+il pgTAP `test-fn-provisiona-dati-di-sviluppo-v1` e la tabella degli utenti in `comandi-utili-run-book.md`.
+
+**Resta dopo l'apply:** R-BE-3 e R-BE-5.
+
+## 11. La revisione del lavoro BE/FE (2026-12-16)
+
+Fatta da un'altra sessione BE/FE (`/verifica`). Nessun difetto di comportamento nel lavoro del §10. La simulazione del §9,
+riscritta da zero e allargata a tutti i test sul DB vero di `amm_software` e `portale`, dà 121 test verdi, come senza.
+Aggiunto il test che mancava: con motivo `PROFILO` o `SOGGETTO`, `obbligo_sulla_credenziale` è falso.
+
+**R-DB-2, richiesta alla sessione DB.** Un lettore che il censimento del §10 non aveva: il catalogo errori. Per
+`E_TOTP_CONFIGURAZIONE_RICHIESTA`, la colonna `causa` di `messaggi_errore.csv` dice «lo ha deciso l'amministratore, o lo
+richiede un profilo assegnato»: per chi entra per un'azienda è falso. Si aggiunge la terza fonte, e così nella descrizione
+di `codici_errore.csv` («flag della credenziale o profilo che lo richiede»). Messaggio, classe e soluzione restano. Poi il
+team BE/FE rigenera `error_policies_generated.py`, che riporta la descrizione in un commento.
 
 ---
 {% include-markdown "signature-core.md" %}

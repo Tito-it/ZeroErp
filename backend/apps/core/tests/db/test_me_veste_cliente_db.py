@@ -107,11 +107,13 @@ class MeVesteClienteDbTests(unittest.TestCase):
     # ⭐ Le rotte chiuse sono quelle da cui il 2026-12-11 un cliente leggeva i
     #    dati dell'azienda: i dipendenti, i parametri, il piano dei conti, gli
     #    articoli. Le aperte sono quelle che il FE chiama nella sessione cliente.
+    #    Il cliente e' un PRIVATO: per una societa' il secondo fattore e'
+    #    obbligatorio, e il cancello fermerebbe tutto prima dei permessi.
     def test_il_cliente_non_apre_le_rotte_senza_area_dell_operatore(self) -> None:
         email = f"cliente_{uuid.uuid4().hex[:10]}@example.invalid"
         persona = User.objects.create_user(username=email, email=email)
         with connection.cursor() as cur:
-            veste = crea_veste_cliente(cur, persona.id, etichetta="rotte cliente")
+            veste = crea_veste_cliente(cur, persona.id, etichetta="rotte cliente", privato=True)
         client = self._client(persona, veste.identita_id, "CLIENTE")
         for url in (
             "/api/v1/anagrafiche/risorse-umane/lookup/",
@@ -120,7 +122,11 @@ class MeVesteClienteDbTests(unittest.TestCase):
             "/api/v1/catalogo/articoli/lookup/",
         ):
             with self.subTest(url=url):
-                self.assertEqual(client.get(url).status_code, 403)
+                risposta = client.get(url)
+                self.assertEqual(risposta.status_code, 403, risposta.content)
+                # Il 403 dei PERMESSI: quello del cancello degli obblighi
+                # arriva prima, e renderebbe verde il test senza provarli.
+                self.assertEqual(risposta.json()["error"]["code"], "E_PERMISSION_DENIED")
         for url in (_URL, "/api/v1/core/me/sessioni/", "/api/v1/auth/secondo-fattore/"):
             with self.subTest(url=url):
                 risposta = client.get(url)

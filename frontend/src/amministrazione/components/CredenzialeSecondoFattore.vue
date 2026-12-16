@@ -8,10 +8,11 @@
   Note: ⭐ Era `OperatoreSecondoFattore` fino al 2026-10-02: il secondo fattore
         e' della credenziale, non della veste operatore, e da quel giorno lo usa
         anche il tab «Altri accessi» (brief-db-be-fe-area-accessi, regola del 2).
-        La credenziale e' una: obbligo e device valgono per tutte le porte. Un obbligo che viene da un PROFILO non
-        si spegne da qui (si cambia il profilo): l'interruttore dice solo quello
-        della credenziale. Disattivare non chiude le sessioni aperte
-        (decisione 8). Endpoint riservati al SUPER_ADMIN.
+        La credenziale e' una: obbligo e device valgono per tutte le porte.
+        Un obbligo che viene da un PROFILO o dal SOGGETTO (la persona entra per
+        un'azienda) non si spegne da qui: l'interruttore dice solo quello della
+        credenziale, e sotto c'e' il perche'. Disattivare non chiude le sessioni
+        aperte (decisione 8). Endpoint riservati al SUPER_ADMIN.
         ⛔ Il PROPRIO device non si disattiva da qui: il backend lo rifiuta
         (senza prova sarebbe la decisione 7 aggirata), e il pulsante non
         c'e'. Si passa dalla pagina «Sicurezza», con un codice.
@@ -54,8 +55,12 @@ const sonoIo = computed(() => auth.user?.utente?.auth_user_id === props.authUser
 const fraseStato = computed(() =>
   stato.value ? t(`amministrazione.secondo_fattore.stato.${stato.value.stato}`) : ''
 )
-// L'obbligo che viene da un profilo: l'interruttore non lo spegne, e lo si dice.
-const obbligoDalProfilo = computed(() => stato.value?.motivo === MOTIVO_OBBLIGO_SECONDO_FATTORE.PROFILO)
+// L'obbligo che non viene dalla credenziale: l'interruttore non lo spegne, e si dice perche'.
+const SPIEGAZIONE_OBBLIGO = {
+  [MOTIVO_OBBLIGO_SECONDO_FATTORE.PROFILO]: 'amministrazione.secondo_fattore.obbligo_dal_profilo',
+  [MOTIVO_OBBLIGO_SECONDO_FATTORE.SOGGETTO]: 'amministrazione.secondo_fattore.obbligo_dal_soggetto',
+}
+const spiegazioneObbligo = computed(() => SPIEGAZIONE_OBBLIGO[stato.value?.motivo])
 
 async function carica() {
   const id = props.authUserId
@@ -114,8 +119,8 @@ async function confermaDisattiva(motivo) {
       />
       <label for="tg-obbligo-secondo-fattore">{{ t('amministrazione.secondo_fattore.obbligo_credenziale') }}</label>
     </div>
-    <small v-if="obbligoDalProfilo" class="app-field-hint">
-      {{ t('amministrazione.secondo_fattore.obbligo_dal_profilo') }}
+    <small v-if="spiegazioneObbligo" class="app-field-hint">
+      {{ t(spiegazioneObbligo) }}
     </small>
 
     <div v-if="attivo && !readonly && !sonoIo">

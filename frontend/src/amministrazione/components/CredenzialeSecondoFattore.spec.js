@@ -16,6 +16,8 @@
 //   2) il proprio operatore: niente «Disattiva» (decisione 7: solo da Sicurezza)
 //   3) in sola lettura: niente «Disattiva»
 //   4) la disattivazione aggiorna lo stato con la risposta
+//   5) l'obbligo che l'interruttore non spegne dice il perche': profilo, soggetto
+//   6) ogni motivo dell'obbligo ha la sua frase nella pagina «Sicurezza», it ed en
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,13 +35,16 @@ vi.mock('../api/amministrazione', () => ({
 const { monta } = await import('../../../test/montaggio')
 const { default: CredenzialeSecondoFattore } = await import('./CredenzialeSecondoFattore.vue')
 const { useAuthStore } = await import('../../stores/auth')
+const { MOTIVO_OBBLIGO_SECONDO_FATTORE } = await import('../../core/constants')
+const { default: it_ } = await import('../../locales/it.json')
+const { default: en } = await import('../../locales/en.json')
 
 const IO = 1
 const POCHI = 6
 
-function stato(statoDevice) {
+function stato(statoDevice, motivo = 'PROFILO') {
   return {
-    stato: statoDevice, obbligatorio: true, motivo: 'PROFILO',
+    stato: statoDevice, obbligatorio: true, motivo,
     codici_recupero_rimasti: 10, obbligo_sulla_credenziale: false,
   }
 }
@@ -89,5 +94,24 @@ describe('CredenzialeSecondoFattore', () => {
     await flushPromises()
     expect(disattivaSecondoFattoreCredenziale).toHaveBeenCalledWith(POCHI, 'telefono perso')
     expect(w.text()).toContain('amministrazione.secondo_fattore.stato.ASSENTE')
+  })
+
+  it.each([
+    ['PROFILO', 'obbligo_dal_profilo'],
+    ['SOGGETTO', 'obbligo_dal_soggetto'],
+    ['CREDENZIALE', null],
+  ])('obbligo per %s: la spiegazione e\' %s', async (motivo, attesa) => {
+    getSecondoFattoreCredenziale.mockResolvedValue(comeAxios(stato('ATTIVO', motivo)))
+    const testo = (await apri(POCHI)).text()
+    for (const chiave of ['obbligo_dal_profilo', 'obbligo_dal_soggetto']) {
+      expect(testo.includes(`amministrazione.secondo_fattore.${chiave}`)).toBe(chiave === attesa)
+    }
+  })
+
+  // La pagina «Sicurezza» compone la chiave dal motivo: senza la frase, a video
+  // compare la chiave.
+  it.each(Object.values(MOTIVO_OBBLIGO_SECONDO_FATTORE))('il motivo %s ha la frase in it e in en', (motivo) => {
+    expect(it_.auth.secondo_fattore.motivo[motivo]).toBeTruthy()
+    expect(en.auth.secondo_fattore.motivo[motivo]).toBeTruthy()
   })
 })
