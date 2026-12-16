@@ -22,6 +22,7 @@
 --                            distinta chiude a oggi+100), la riga F2 accesa
 --                            e la riga F1 spenta; poi ATTIVA
 --   VB  oggi+500 .. oggi+600 BOZZA con la riga F2
+--   La versione finita (ferma, riaperta) sta in vendite/test-listino-versione-finita-dalle-date-v1.
 --
 -- Elenco test (plan 17):
 --   1) il registro: CHIUDI_VERSIONE_LISTINO nomina vista, colonne, check e verbo
@@ -36,7 +37,8 @@
 --  10) il verbo su VA a oggi: oggi e' ammesso
 --  11) ⛔ «Clona» VA da prima della sua decorrenza: E_LISTINO_VERSIONE_CLONE_PRIMA_DELLA_SORGENTE
 --  12) «Clona» VA da oggi+200: 1 riga (la spenta no), 1 componente, 1 saltato (F2 finito)
---  13) ...la copia: BOZZA, stesso listino, le date chieste, il componente da oggi+200
+--  13) ...la copia: BOZZA, stesso listino, le date chieste, il componente col periodo
+--      del suo legame di distinta (dal 2020, aperto), non quello della versione
 --  14) ...VA non ha perso niente (2 righe, 2 componenti)
 --  15) C-1 = a: «Clona» da una BOZZA (VB): 1 riga
 --  16) ⛔ «Clona» di una versione che non c'e': E_VENDITE_LISTINO_VERSIONE_NOT_FOUND
@@ -245,8 +247,8 @@ SELECT is(
        FROM t_clone c
        JOIN vendite.listini_versioni lv ON lv.id = c.versione_id
        JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id),
-    concat_ws(' ', 'BOZZA', true, pg_temp.oggi(200), 'APERTA', 'true@' || pg_temp.oggi(200) || '..'),
-    '13) ...la copia: BOZZA, stesso listino, le date chieste, il componente F1 da oggi+200');
+    concat_ws(' ', 'BOZZA', true, pg_temp.oggi(200), 'APERTA', 'true@2020-01-01..'),
+    '13) ...la copia: BOZZA, stesso listino, le date chieste, il componente F1 col periodo del suo legame');
 
 SELECT is(pg_temp.conta(pg_temp.ver('VA')), '1:2:2',
     '14) ...VA non ha perso niente: la versione, 2 righe, 2 componenti');

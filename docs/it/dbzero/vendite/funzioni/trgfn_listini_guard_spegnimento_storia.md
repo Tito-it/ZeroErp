@@ -41,7 +41,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_listini_guard_spegnimento_storia()
-IS 'Guard BEFORE UPDATE OF attivo su vendite.listini (montato a05, prima della catena generica a10_*_block_deact): un listino con STORIA (vendite.fn_listino_ha_storia: almeno una versione ATTIVA o CHIUSA) non si spegne con l''interruttore -> E_LISTINO_CON_STORIA_NON_SPEGNIBILE (CONFLITTO_STATO; valori: codice del listino; campo attivo). Si chiude con la fine validita'' della versione in vigore (decisione di Tid del 2026-10-21; storia: D-1 del 2026-10-22). Prima usciva E_ATTIVO_BLOCK_CHILDREN_ACTIVE col rimedio «disattivare le righe», non eseguibile. Un listino senza storia passa e trova la catena generica. Richiesta BE §9.8 di brief-be-utenti-di-sviluppo.';
+IS 'Guard BEFORE UPDATE OF attivo su vendite.listini, prima della catena generica dei figli attivi: un listino con STORIA (vendite.fn_listino_ha_storia: almeno una versione fuori dalla bozza, anche finita) non si spegne con l''interruttore: E_LISTINO_CON_STORIA_NON_SPEGNIBILE (CONFLITTO_STATO; valori: codice del listino; campo attivo). Si chiude con la fine validita'' della versione in vigore. Un listino senza storia passa e trova la catena generica.';
 ```
 
 </div>

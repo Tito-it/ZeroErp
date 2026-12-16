@@ -412,6 +412,7 @@ search:
 - [fn_valida_codice_fiscale](funzioni/fn_valida_codice_fiscale.md) — Risponde a una domanda: **il codice fiscale italiano è formalmente valido?** Rende `true` o `false`, mai un errore.
 - [fn_valida_partita_iva](funzioni/fn_valida_partita_iva.md) — Verificare **formalmente** la correttezza di una Partita IVA italiana (11 cifre) calcolando il **check digit** con l’algoritmo di Luhn modificato, restituendo:
 - [fn_validate_cf_piva_it](funzioni/fn_validate_cf_piva_it.md) — * **Centralizzazione Validazioni**: Unico punto per verificare CF e P.IVA in accordo ai formati configurati. * **Dinamicità**: I formati (alfanumerico, numerico, lunghezza) sono letti da `config.tipi_soggetto_dettaglio` e possono variare per Stato. * **Estendibilità**: Aggiunta futura di funzioni con suffissi di Stato, es. `_FR`, `_DE`, `_UK`.
+- [fn_validita_finita](funzioni/fn_validita_finita.md)
 - [fn_valore_parametro_non_conforme](funzioni/fn_valore_parametro_non_conforme.md)
 - [fn_veste_della_sessione](funzioni/fn_veste_della_sessione.md)
 - [fn_veste_di_riferimento](funzioni/fn_veste_di_riferimento.md)

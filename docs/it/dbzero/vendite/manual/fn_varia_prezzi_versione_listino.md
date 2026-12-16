@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_varia_prezzi_versione_listino(p_listino_versione_id, p_variazione_pct, p_decimali, p_filtro_articoli, p_dry_run)`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -28,7 +28,7 @@ prima di toccare le righe, quindi la risposta non dipende da quante righe ci son
    scrittura non si attiva. Non trovata o fuori perimetro: `E_VENDITE_LISTINO_VERSIONE_NOT_FOUND`.
 3. **Prima ciò che vieta**, anche nell'anteprima: il primo motivo di
    [`script.fn_check_listino_riga_scrivibile`](/dbzero/script/manual/fn_check_listino_riga_scrivibile)
-   della versione, senza riga, lo stesso che spegne il pulsante (versione chiusa, versione non in
+   della versione, senza riga, lo stesso che spegne il pulsante (versione finita, versione non in
    bozza). L'anteprima di un gesto vietato è vietata, con lo stesso codice.
 4. **Gli intervalli**: la percentuale da −99 a 1000, i decimali dell'arrotondamento da 0 a 10,
    estremi compresi (`E_LISTINO_VARIAZIONE_FUORI_INTERVALLO`, col campo da correggere).

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_listino_versione_in_vigore`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -51,15 +51,14 @@ due risposte **si chiude**. Le sette copie sono state ritirate nello stesso giro
 
 | Regola | Dove |
 | --- | --- |
-| una versione passa ad ATTIVA → CHIUSA solo a fine validità già passata | `trgfn_listini_versioni_guard_transizione_stato` |
-| due versioni **ATTIVE o CHIUSE** dello stesso listino non si sovrappongono | `ex_listini_versioni_no_overlap` (esteso a CHIUSA il 2026-09-28) |
-| di una versione **CHIUSA** non si modifica niente, date comprese (rev 2026-10-28) | `trgfn_listini_versioni_guard_per_stato` |
+| due versioni **fuori dalla bozza** dello stesso listino non si sovrappongono | `ex_listini_versioni_no_overlap` (esteso a CHIUSA il 2026-09-28) |
+| di una versione finita con una successiva non si modifica niente, date comprese; di ogni altra versione attivata si cambia la sola fine, dai verbi | `trgfn_listini_versioni_guard_per_stato` |
 
 Per questo la funzione **non ordina né limita**: se un giorno le righe fossero
 due, il difetto sarebbe il vincolo, e va corretto lì. «Una» e «tutte le valide»
 sono la stessa cosa.
 
-⭐ **Risponde anche per il passato**: una versione CHIUSA è in vigore per il suo
+⭐ **Risponde anche per il passato**: una versione finita è in vigore per il suo
 periodo. È ciò che serve al risolutore del prezzo, che lavora sulla data del
 documento, non su oggi.
 

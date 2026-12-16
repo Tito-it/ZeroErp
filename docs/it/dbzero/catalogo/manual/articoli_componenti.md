@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `catalogo.articoli_componenti`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -99,6 +99,12 @@ La distinta è una storia, e i documenti già emessi la rileggono com'era. Al gi
 * negli altri legami la fine nuova è vuota oppure **da ieri in avanti** (`E_BOM_CHIUSURA_RETROATTIVA`); chiudere a
   ieri è ammesso;
 * togliere una fine futura è ammesso, ed è una composizione nuova che il guard del legame giudica.
+
+**I prezzi seguono il legame quando si allunga**: se la fine si sposta in avanti o si toglie,
+[`catalogo.trgfn_articoli_componenti_prolunga_prezzi`](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_prolunga_prezzi)
+porta alla stessa fine i prezzi del componente nei listini, di ogni azienda e in ogni versione (l'ultimo periodo
+attivo di ciascuna). Accorciare resta a
+[`catalogo.fn_chiudi_legame_distinta`](/dbzero/catalogo/manual/fn_chiudi_legame_distinta), con la conferma.
 
 Le modifiche e le cancellazioni passano dalla storicizzazione generica, e lo spegnimento di un legame
 (`attivo = false`) è rifiutato finché una riga componente di un documento di vendita, o una nota, lo cita.

@@ -1,12 +1,12 @@
 ## 📘 Documentazione Concettuale – Funzione `catalogo.fn_articolo_righe_vive_non_ammesse`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
-> * [vendite.listini_versioni](/dbzero/vendite/tabelle/listini_versioni) — la versione di listino, viva finché non è chiusa
+> * [vendite.listini_versioni](/dbzero/vendite/tabelle/listini_versioni) — la versione di listino, viva finché non è finita
 > * [vendite.promo_articoli](/dbzero/vendite/tabelle/promo_articoli) — la promo, viva finché il periodo non è finito
 >
 > Approfondimento funzioni:
@@ -35,7 +35,7 @@ testata, la riga e il primo motivo. Le righe ammesse non escono.
 | Dove | Riga viva |
 | --- | --- |
 | preventivo, ordine, bolla, offerta, contratto | attiva, e la fase dello stato non è `CHIUSO` |
-| versione di listino | attiva, e la versione non è `CHIUSA` |
+| versione di listino | attiva, e la versione non è finita ([`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita)): una versione futura è viva. Se una finita si riapre, le sue righe le ricontrolla [`script.fn_check_versione_listino_chiudibile`](/dbzero/script/manual/fn_check_versione_listino_chiudibile) |
 | promo | attiva, e il periodo non è finito alla data operativa; testata e riga sono la promo stessa |
 
 Sono le sette tabelle su cui è montato `script.trgfn_righe_guard_articolo_ammesso`. Un pgTAP

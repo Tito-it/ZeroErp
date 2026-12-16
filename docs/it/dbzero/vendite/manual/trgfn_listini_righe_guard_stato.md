@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione Trigger `vendite.trgfn_listini_righe_guard_stato`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -38,9 +38,9 @@ dire due cose diverse (linee guida SQL §12.5.2).
 | Versione | Riga nuova, modifica, eliminazione | Rettifica del prezzo (dal verbo) |
 | --- | --- | --- |
 | in bozza (lo stato `iniziale` del vocabolario) | sì | no: si modifica (`E_RIGA_LISTINO_RETTIFICA_IN_BOZZA`) |
-| `ATTIVA`, in vigore oggi | no (`E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`) | sì, finché il prezzo non è stato usato (`E_RIGA_LISTINO_PROPAGATA`) |
-| `ATTIVA`, non ancora iniziata o già finita | no (`E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`) | no (`E_RIGA_LISTINO_RETTIFICA_NON_IN_VIGORE`) |
-| `CHIUSA` | no (`E_RIGA_LISTINO_VERSIONE_CHIUSA`) | no (`E_RIGA_LISTINO_VERSIONE_CHIUSA`) |
+| attivata, in vigore oggi | no (`E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`) | sì, finché il prezzo non è stato usato (`E_RIGA_LISTINO_PROPAGATA`) |
+| attivata, non ancora iniziata | no (`E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`) | no (`E_RIGA_LISTINO_RETTIFICA_NON_IN_VIGORE`) |
+| attivata, già finita | no (`E_RIGA_LISTINO_VERSIONE_CHIUSA`) | no (`E_RIGA_LISTINO_VERSIONE_CHIUSA`) |
 
 ### La porta della rettifica
 
@@ -51,7 +51,7 @@ obbligatorio, traccia in `meta`). Il verbo apre la porta per una riga (variabile
 tabella, e solo per un UPDATE che cambia il prezzo e `meta`. Lì risponde
 [`script.fn_check_listino_riga_rettificabile`](/dbzero/script/manual/fn_check_listino_riga_rettificabile).
 Una porta aperta che cambia altro ricade sulla regola di sempre. È la stessa forma della porta di
-`valido_al` di una versione attiva.
+`valido_al` di una versione fuori dalla bozza.
 
 ---
 

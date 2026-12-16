@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_rettifica_riga_listino(p_listino_riga_id, p_prezzo, p_motivo)`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -21,7 +21,7 @@ bozza: in bozza la riga si modifica direttamente, per il resto si clona la versi
    controllo e la scrittura. Non trovata o fuori perimetro: `E_VENDITE_LISTINO_RIGA_NOT_FOUND`.
 2. **Prima ciò che vieta**: il primo motivo di
    [`script.fn_check_listino_riga_rettificabile`](/dbzero/script/manual/fn_check_listino_riga_rettificabile),
-   sul campo `prezzo` (in bozza, chiusa, non in vigore, già usata).
+   sul campo `prezzo` (in bozza, finita, non in vigore, già usata).
 3. **Il motivo**: obbligatorio, al più 500 caratteri
    (`E_RIGA_LISTINO_RETTIFICA_MOTIVO_OBBLIGATORIO`, campo `motivo`).
 4. **Il prezzo e la traccia**: in `meta.rettifiche_controllate[]` si aggiunge una voce con la data,

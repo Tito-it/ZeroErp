@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.listini_versioni`
 
+> **Ultimo aggiornamento**: 16 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -70,9 +72,8 @@ le righe **non hanno date proprie**. Per cambiare i prezzi in un nuovo periodo s
 
 * univocità per `listino_id + codice_versione`;
 * `valido_al` maggiore o uguale a `valido_dal` se valorizzato;
-* una versione **CHIUSA ha sempre `valido_al`** (`chk_listini_versioni_chiusa_con_fine`);
-* per ogni data **al più una versione in vigore** dello stesso listino: le versioni attive in
-  stato ATTIVA o CHIUSA non si sovrappongono (`ex_listini_versioni_no_overlap`). Le BOZZE
+* per ogni data **al più una versione in vigore** dello stesso listino: le versioni fuori
+  dalla bozza non si sovrappongono (`ex_listini_versioni_no_overlap`). Le BOZZE
   restano fuori: si preparano in anticipo accanto alla versione in uso. La domanda «quale
   versione vale in questa data» ha una sede sola:
   [vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore).
@@ -82,6 +83,25 @@ le righe **non hanno date proprie**. Per cambiare i prezzi in un nuovo periodo s
   a ogni cambio di `valido_dal` o `valido_al`, anche dai verbi, con
   `E_LISTINO_UOM_NON_CONVERTIBILE` sul campo cambiato. Accorciare non scopre niente e passa. La
   regola intera sta in [vendite.listini_righe](/dbzero/vendite/tabelle/listini_righe).
+
+---
+
+### Finita, futura, in vigore: lo dicono le date
+
+Una versione attivata è in vigore, futura o finita **per le sue date**, non per uno stato scritto. Le sedi sono tre:
+
+| Domanda | Dove |
+| --- | --- |
+| la fine è passata? | [`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita): la fine è prima della data operativa |
+| che cosa vede l'operatore? | [`vendite.fn_listino_versione_stato_visibile`](/dbzero/vendite/funzioni/fn_listino_versione_stato_visibile): `IN_BOZZA`, `FUTURA`, `IN_VIGORE`, `FINITA`, con l'ordine per una lista |
+| la versione è ferma, anche nella fine? | [`vendite.fn_listino_versione_ferma`](/dbzero/vendite/funzioni/fn_listino_versione_ferma): è finita e il listino ha una versione attivata successiva |
+
+Una versione finita che è l'**ultima** del listino si può riaprire, con «Chiudi»: la fine si sposta da oggi in
+avanti, o si toglie. I prezzi restano fermi finché è finita. Una bozza preparata dopo non conta come successiva,
+una versione futura sì.
+
+⚠️ Il job delle scadenze scrive ancora lo stato CHIUSA su una versione finita, ma nessuna regola ne dipende: una
+CHIUSA si comporta come ogni altra versione finita.
 
 ---
 
@@ -104,14 +124,12 @@ Le regole comuni stanno nella [guida del modello](/guide/modello-documento-di-ve
 | perché «Attiva» è spento (spenta, senza prezzi) | [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile), superficie [vw_listini_versioni_azioni](/dbzero/vendite/views/vw_listini_versioni_azioni) |
 | la chiusura a scadenza (ATTIVA → CHIUSA, di processo) | [fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute), dal job `chiusura_scadenze_daily` ([dbops.automazione_chiusura_scadenze](/dbzero/dbops/tabelle/automazione_chiusura_scadenze), colonna `verbo_chiusura`) |
 
-Che cosa si cambia: in **BOZZA** tutto, e la versione si elimina; di una **ATTIVA** solo
-`valido_al` (la chiusura programmata, o quella delle precedenti all'attivazione di una nuova);
-di una **CHIUSA** niente. Si chiude una versione impostandone la fine: lo stato CHIUSA lo
-scrive il job alla scadenza. Fra la scadenza e il job la versione è ATTIVA con la fine passata:
-non è più in vigore (decidono le date).
+Che cosa si cambia: in **bozza** tutto, e la versione si elimina; di una versione attivata solo
+`valido_al` (la chiusura programmata, la riapertura, o la chiusura delle precedenti all'attivazione di
+una nuova); di una versione **ferma** niente.
 
-⚠️ Gli id di ATTIVA (2) e CHIUSA (3) sono scritti nel predicato dell'esclusione e nel CHECK
-della chiusa (un vincolo non legge un'altra tabella); il pgTAP
+⚠️ Gli id di ATTIVA (2) e CHIUSA (3) sono scritti nel predicato dell'esclusione
+(un vincolo non legge un'altra tabella); il pgTAP
 `vendite/test-listino-versione-al-modello-v1` li confronta coi codici del vocabolario.
 
 ---

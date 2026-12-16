@@ -10,7 +10,7 @@
 --   - il catalogo: catalogo.trgfn_uom_guard_listini_attivi, con
 --     vendite.fn_listini_attivi_uom_non_convertibili.
 --
--- Elenco test (plan 18):
+-- Elenco test (plan 19):
 --  1) riga nuova in bozza, unita' senza conversione -> E_LISTINO_UOM_NON_CONVERTIBILE
 --  2) riga nuova in bozza, unita' mappata per tutto il periodo: passa
 --  3) riga nuova in bozza aperta, mappatura che finisce fra trenta giorni:
@@ -20,7 +20,7 @@
 --  6) bozza allungata dentro la mappatura: passa
 --  7) bozza accorciata: passa
 --  8) una mappatura futura usata solo da una bozza si toglie (il terzo lato conta
---     le ATTIVE)
+--     le versioni fuori dalla bozza e non finite)
 --  9) dopo: la bozza rotta dal catalogo non si attiva, motivo 4
 -- 10) dopo: il verbo d'attivazione la rifiuta -> E_LISTINO_UOM_NON_CONVERTIBILE
 -- 11) dopo: la sua riga spenta non si riaccende
@@ -32,7 +32,8 @@
 -- 16) il lettore, mappatura di un prezzo in un listino di un'altra azienda: la sola
 --     esistenza (nessuna riga, fuori perimetro)
 -- 17) la sua chiusura: rifiutata, coi prezzi che non si vedono contati
--- 18) una mappatura usata solo da una bozza si chiude
+-- 18) una mappatura usata solo da una bozza, e da una versione finita, si chiude
+-- 19) quella finita si riapre oltre la mappatura -> E_LISTINO_UOM_NON_CONVERTIBILE
 --
 -- Scopo:
 --  - Q24: prima la regola stava solo nel backend (BE17), alla decorrenza della
@@ -171,7 +172,7 @@ END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(18);
+SELECT plan(19);
 
 CREATE TEMP TABLE tmp_lu_l_mio AS
 SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT u FROM tmp_lu_ut), 'uom mio',
@@ -200,6 +201,19 @@ BEGIN
     v := pg_temp.versione((SELECT listino_id FROM tmp_lu_l_mio), 'PGTLU_BOZ2', pg_temp.oggi() + 2, NULL);
     EXECUTE pg_temp.riga_sql(v, 'A', 'Q');
     INSERT INTO tmp_lu_ver VALUES ('BOZ2', v);
+END $fx$;
+
+-- FIN: in un listino suo, finita cinque giorni fa e ultima: A in PAL.
+CREATE TEMP TABLE tmp_lu_l_fin AS
+SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT u FROM tmp_lu_ut), 'uom finita',
+                                          pg_temp.oggi() - 200, pg_temp.oggi() - 150);
+DO $fx$
+DECLARE v bigint;
+BEGIN
+    v := pg_temp.versione((SELECT listino_id FROM tmp_lu_l_fin), 'PGTLU_FIN', pg_temp.oggi() - 25, pg_temp.oggi() - 5);
+    EXECUTE pg_temp.riga_sql(v, 'A', 'PAL');
+    PERFORM vendite.fn_attiva_versione_listino(v);
+    INSERT INTO tmp_lu_ver VALUES ('FIN', v);
 END $fx$;
 
 CREATE OR REPLACE FUNCTION pg_temp.ver(p text) RETURNS bigint LANGUAGE sql STABLE AS
@@ -359,7 +373,14 @@ SELECT throws_like(
 SELECT lives_ok(
     format('UPDATE catalogo.articoli_uom_operativa SET valido_al = %L WHERE id = %s',
            pg_temp.oggi() - 1, pg_temp.m('A-PAL')),
-    '18) una mappatura usata solo da una bozza si chiude: la bozza la giudica l''attivazione');
+    '18) una mappatura usata solo da una bozza e da una finita si chiude: la bozza la giudica l''attivazione');
+
+-- 19
+SELECT throws_like(
+    format('SELECT * FROM vendite.fn_programma_chiusura_versione_listino(%s, %L)',
+           pg_temp.ver('FIN'), pg_temp.oggi() + 5),
+    pg_temp.msg('E_LISTINO_UOM_NON_CONVERTIBILE'),
+    '19) la finita si riapre oltre la fine della mappatura del suo prezzo: rifiutata dal guard del periodo');
 
 SELECT * FROM finish();
 ROLLBACK;

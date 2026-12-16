@@ -26,7 +26,6 @@
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
 |------|------|---------|
-| CHECK | chk_listini_versioni_chiusa_con_fine |  |
 | FOREIGN KEY | fk_listini_versioni_listino | listino_id |
 | FOREIGN KEY | fk_listini_versioni_stato | stato_doc_listino_versione_id |
 | PRIMARY KEY | pk_listini_versioni | id |

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_offerte_commerciali_guard_transizione()`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -90,7 +90,7 @@ per spegnere i pulsanti, nello stesso ordine: pulsante e guard non possono disse
 | --- | --- |
 | `E_OFFERTA_TRANSIZIONE_NON_AMMESSA` | il passaggio non è una riga attiva della matrice |
 | `E_OFFERTA_RIENTRO_CON_REVISIONE_VIVA` | uscita dal superamento con una revisione figlia viva |
-| quelli di `script.fn_check_listino_congelabile` | emissione senza una versione di listino in vigore, o con una fissata non attiva |
+| quelli di `script.fn_check_listino_congelabile` | emissione senza una versione di listino in vigore, o con una fissata in bozza o finita (una futura si congela) |
 | `E_INDIRIZZO_DOC_NON_DEL_CLIENTE` | emissione con un indirizzo che non è del cliente dell'offerta |
 | `E_DOC_RIGA_NON_AMMESSA` | emissione con una riga che la regola intera non ammette più |
 | `E_DOC_PREZZO_PENDENTE`, `E_DOC_PREZZO_RIFIUTATO` | verso emissione o accettazione con un prezzo non autorizzato |

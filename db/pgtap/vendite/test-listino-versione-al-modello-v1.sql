@@ -34,7 +34,8 @@
 --
 -- Elenco test (plan 21):
 --   1) il vocabolario: 1 BOZZA (iniziale), 2 ATTIVA, 3 CHIUSA (terminale)
---   2) ⛔ gli id scritti nei vincoli sono quelli di ATTIVA e CHIUSA
+--   2) ⛔ gli id scritti nell'esclusione sono quelli di ATTIVA e CHIUSA, e nessun
+--      vincolo pretende piu' la fine di una CHIUSA: decide la data
 --   3) la matrice: BOZZA -> ATTIVA manuale con attiva_listino; ATTIVA -> CHIUSA di processo
 --   4) il registro della chiusura per scadenza: ogni verbo e' una funzione
 --      viva senza argomenti; la versione di listino ha il suo
@@ -50,7 +51,7 @@
 --  14) ⛔ una ATTIVA non si cancella: E_LISTINO_VERSIONE_NON_ELIMINABILE
 --  15) la chiusura a scadenza porta V1 a CHIUSA
 --  16) ...e non tocca V2, ATTIVA con la fine nel futuro (chiusura programmata)
---  17) ⛔ di una CHIUSA non si cambia niente, neanche la fine
+--  17) ⛔ di una CHIUSA con una versione successiva non si cambia niente, neanche la fine
 --  18) una BOZZA si cancella
 --  19) ⛔ da CHIUSA non si torna ATTIVA: il verbo lo chiede, la matrice lo rifiuta
 --  20) ⛔ la porta: UPDATE diretto dello stato
@@ -114,11 +115,11 @@ SELECT ok(
       LIKE format('%%ARRAY[(%s)::bigint, (%s)::bigint]%%',
                   script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'ATTIVA'),
                   script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'CHIUSA'))
-    AND
-    (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c
-      WHERE c.conrelid = 'vendite.listini_versioni'::regclass AND c.conname = 'chk_listini_versioni_chiusa_con_fine')
-      LIKE format('%%<> %s)%%', script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'CHIUSA')),
-    '2) l''esclusione e il CHECK della chiusa nominano gli id di ATTIVA e CHIUSA del vocabolario');
+    AND NOT EXISTS (
+        SELECT 1 FROM pg_constraint c
+         WHERE c.conrelid = 'vendite.listini_versioni'::regclass AND c.contype = 'c'
+           AND pg_get_constraintdef(c.oid) LIKE '%stato_doc_listino_versione_id%'),
+    '2) l''esclusione nomina gli id di ATTIVA e CHIUSA del vocabolario, e nessun CHECK lega lo stato alla fine');
 
 SELECT is(
     (SELECT string_agg(da.codice_interno || '>' || a.codice_interno || ':'
@@ -244,7 +245,7 @@ SELECT throws_like(
     format($$UPDATE vendite.listini_versioni SET valido_al = valido_al - 1 WHERE id = %s$$,
            (SELECT listino_versione_id FROM t_lst)),
     pg_temp.msg('E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE'),
-    '17) di una CHIUSA non si cambia niente, neanche la fine');
+    '17) di una CHIUSA con una versione successiva non si cambia niente, neanche la fine');
 
 CREATE TEMP TABLE t_v3 AS
 WITH ins AS (

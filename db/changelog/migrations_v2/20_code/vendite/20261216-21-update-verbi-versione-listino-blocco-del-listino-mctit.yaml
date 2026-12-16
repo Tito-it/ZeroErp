@@ -1,0 +1,461 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I verbi della versione di listino bloccano prima la riga del listino
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, §11.5.
+#
+#   La versione finita e ultima del listino si puo' riaprire. Mentre uno la riapre, un altro
+#   puo' attivare la successiva: i due bloccavano solo la propria versione, e nessuno vedeva
+#   l'altro. Ora tutti e due bloccano prima il listino (FOR NO KEY UPDATE: non ferma chi
+#   inserisce una versione o cita il listino), poi la versione. Stesso ordine, nessun
+#   abbraccio mortale: nessun'altra funzione blocca vendite.listini.
+#   Firme, rifiuti, sicurezza e GRANT invariati.
+# Funzioni (2):
+#   vendite.fn_attiva_versione_listino
+#   vendite.fn_programma_chiusura_versione_listino
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261216-21-update-verbi-versione-listino-blocco-del-listino-mctit.yaml
+
+  - changeSet:
+      id: 20261216-21-update-verbi-versione-listino-blocco-del-listino
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Attiva e Chiudi di una versione di listino: prima il blocco sul listino, cosi' i due gesti passano uno alla volta.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_attiva_versione_listino(
+                  p_versione_id vendite.listini_versioni.id%TYPE)
+               RETURNS TABLE(versione_id      vendite.listini_versioni.id%TYPE,
+                             stato_precedente config.stati_doc_listino_versioni.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_listino_versioni.codice_interno%TYPE,
+                             versioni_chiuse  integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_attiva      CONSTANT config.stati_doc_listino_versioni.codice_interno%TYPE := 'ATTIVA';
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_listino_versioni.codice_interno%TYPE;
+                  v_stato_da_id vendite.listini_versioni.stato_doc_listino_versione_id%TYPE;
+                  v_stato_a_id  config.stati_doc_listino_versioni.id%TYPE;
+                  v_prec_id     vendite.listini_versioni.id%TYPE;
+                  v_fine        vendite.listini_versioni.valido_al%TYPE;
+                  -- CONTEGGIO delle versioni chiuse.
+                  v_chiuse      integer := 0;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: attivare una versione di listino, chiudendo le
+                  --   precedenti che si sovrappongono e non sono finite.
+                  --   'ATTIVA' per codice: questo verbo e' l'unico che la scrive.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_attiva_versione_listino');
+
+                  -- 1. Parametro e versione, nel perimetro.
+                  IF p_versione_id IS NULL OR p_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_versione_id', p_versione_id),
+                          NULL::uuid, 'vendite.fn_attiva_versione_listino',
+                          'p_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- Prima la riga del listino: due gesti sulle versioni dello stesso
+                  -- listino passano uno alla volta. Senza, uno riaprirebbe una finita
+                  -- mentre l'altro attiva la successiva. Fuori perimetro non blocca
+                  -- niente, e risponde il blocco della versione qui sotto.
+                  PERFORM 1
+                     FROM vendite.listini l
+                    WHERE l.id = (SELECT lv.listino_id
+                                    FROM vendite.listini_versioni lv
+                                   WHERE lv.id = p_versione_id
+                                     AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id))
+                      FOR NO KEY UPDATE;
+
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.listini_versioni lv
+                    WHERE lv.id = p_versione_id
+                      AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT lv.stato_doc_listino_versione_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.listini_versioni lv
+                    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+                   WHERE lv.id = p_versione_id;
+
+                  -- 2. Prima riga comune: lo stato che ha gia', l'azione.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.listini_versioni'::regclass, c_attiva);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.stati_doc_listino_versioni',
+                                             'codice', c_attiva),
+                          NULL::uuid, 'stato ATTIVA (config.stati_doc_listino_versioni)');
+                  END IF;
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.listini_versioni'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 3. Prima cio' che vieta, prima di toccare le altre versioni.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_attiva_versione_listino',
+                      script.fn_check_versione_listino_attivabile(p_versione_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('versione_id', p_versione_id,
+                                         'stato_da', v_stato_da, 'stato_a', c_attiva));
+
+                  -- 4. Le precedenti che si sovrappongono si chiudono il giorno
+                  --    prima della decorrenza nuova: lo stesso lettore
+                  --    dell'anteprima. Una alla volta, con la porta aperta
+                  --    sulla sua versione (il guard per stato).
+                  FOR v_prec_id, v_fine IN
+                      SELECT d.versione_id, d.valido_al_dopo
+                        FROM vendite.fn_versioni_listino_da_chiudere(p_versione_id) d
+                  LOOP
+                      PERFORM set_config('zeroerp.listino_versione_fine', v_prec_id::text, true);
+                      UPDATE vendite.listini_versioni lv
+                         SET valido_al = v_fine
+                       WHERE lv.id = v_prec_id;
+                      v_chiuse := v_chiuse + 1;
+                  END LOOP;
+                  PERFORM set_config('zeroerp.listino_versione_fine', '', true);
+
+                  -- 5. Lo stato, attraverso la porta.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.listini_versioni'::regclass,
+                                                     p_versione_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_versione_id, v_stato_da, c_attiva, v_chiuse;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_attiva_versione_listino(vendite.listini_versioni.id%TYPE) IS
+                  'VERBO dell''attivazione di una versione di listino (BOZZA -> ATTIVA), in una transazione: prima la riga del listino (FOR NO KEY UPDATE: i gesti sulle versioni dello stesso listino passano uno alla volta), poi la versione FOR UPDATE, nel perimetro (script.fn_scope_ef_whitelist_via_listino_versione: DEFINER, la RLS non c''e''; fuori perimetro E_VENDITE_LISTINO_VERSIONE_NOT_FOUND); la prima riga comune (script.fn_guard_passaggio: E_DOC_GIA_NELLO_STATO, l''azione attiva_listino della riga del passaggio); prima cio'' che vieta (il primo motivo di script.fn_check_versione_listino_attivabile); poi le versioni precedenti che si sovrappongono e non sono ancora finite prendono valido_al = decorrenza - 1 (vendite.fn_versioni_listino_da_chiudere, lo stesso lettore dell''anteprima), una alla volta con la porta aperta sulla loro versione (GUC transazionale zeroerp.listino_versione_fine = id: la onora vendite.trgfn_listini_versioni_guard_per_stato insieme al proprietario della tabella); infine lo stato dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta). ATTIVA vuol dire «non e'' piu'' una bozza»: se la versione e'' futura, in vigore o finita lo dicono le date. Il codice e'' scritto qui perche'' questo verbo e'' l''unico che lo scrive. Una bozza con la fine gia'' passata si attiva, e nasce finita. Ritorna versione, stati (codice_interno) e quante versioni ha chiuso. Il permesso d''area resta al backend. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''applicazione.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_programma_chiusura_versione_listino(
+                  p_versione_id vendite.listini_versioni.id%TYPE,
+                  p_valido_al   vendite.listini_versioni.valido_al%TYPE)
+               RETURNS TABLE(versione_id     vendite.listini_versioni.id%TYPE,
+                             valido_al_prima vendite.listini_versioni.valido_al%TYPE,
+                             valido_al_dopo  vendite.listini_versioni.valido_al%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente     config.user_override_azioni.auth_user_id%TYPE;
+                  v_listino_id vendite.listini_versioni.listino_id%TYPE;
+                  v_prima      vendite.listini_versioni.valido_al%TYPE;
+                  v_stato      config.stati_doc_listino_versioni.codice_interno%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: fissare (o togliere, p_valido_al NULL) la fine
+                  --   della validita' di una versione di listino fuori dalla
+                  --   bozza: la chiude, la prolunga, o riapre una finita che e'
+                  --   l'ultima del listino.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_programma_chiusura_versione_listino');
+
+                  -- 1. Parametro e versione, nel perimetro.
+                  IF p_versione_id IS NULL OR p_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_versione_id', p_versione_id),
+                          NULL::uuid, 'vendite.fn_programma_chiusura_versione_listino',
+                          'p_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- Prima la riga del listino: due gesti sulle versioni dello stesso
+                  -- listino passano uno alla volta. Senza, uno riaprirebbe una finita
+                  -- mentre l'altro attiva la successiva. Fuori perimetro non blocca
+                  -- niente, e risponde il blocco della versione qui sotto.
+                  PERFORM 1
+                     FROM vendite.listini l
+                    WHERE l.id = (SELECT lv.listino_id
+                                    FROM vendite.listini_versioni lv
+                                   WHERE lv.id = p_versione_id
+                                     AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id))
+                      FOR NO KEY UPDATE;
+
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.listini_versioni lv
+                    WHERE lv.id = p_versione_id
+                      AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT lv.listino_id, lv.valido_al, s.codice_interno
+                    INTO v_listino_id, v_prima, v_stato
+                    FROM vendite.listini_versioni lv
+                    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+                   WHERE lv.id = p_versione_id;
+
+                  -- 2. Prima cio' che vieta.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                      script.fn_check_versione_listino_chiudibile(p_versione_id, p_valido_al),
+                      'valido_al',
+                      NULL::uuid,
+                      jsonb_build_object('versione_id', p_versione_id,
+                                         'listino_id', v_listino_id, 'stato', v_stato,
+                                         'valido_al_prima', v_prima, 'valido_al', p_valido_al));
+
+                  -- 3. La fine, con la porta aperta per questa versione. Lo
+                  --    stato non cambia.
+                  IF p_valido_al IS DISTINCT FROM v_prima THEN
+                      PERFORM set_config('zeroerp.listino_versione_fine', p_versione_id::text, true);
+                      UPDATE vendite.listini_versioni lv
+                         SET valido_al = p_valido_al
+                       WHERE lv.id = p_versione_id;
+                      PERFORM set_config('zeroerp.listino_versione_fine', '', true);
+                  END IF;
+
+                  RETURN QUERY SELECT p_versione_id, v_prima, p_valido_al;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_programma_chiusura_versione_listino(vendite.listini_versioni.id%TYPE, vendite.listini_versioni.valido_al%TYPE) IS
+                  'VERBO «Chiudi» di una versione di listino: fissa la fine della validita'' (la chiusura programmata), la sposta, o la toglie (p_valido_al NULL). Su una versione finita che e'' l''ultima del listino la riapre: i suoi prezzi tornano in uso, anche per i giorni fra la vecchia fine e oggi. Prima la riga del listino (FOR NO KEY UPDATE: i gesti sulle versioni dello stesso listino passano uno alla volta), poi la versione FOR UPDATE, nel perimetro (script.fn_scope_ef_whitelist_via_listino_versione: DEFINER, la RLS non c''e''; non trovata o fuori perimetro E_VENDITE_LISTINO_VERSIONE_NOT_FOUND); prima cio'' che vieta, sul campo valido_al (il primo motivo di script.fn_check_versione_listino_chiudibile: E_LISTINO_VERSIONE_NON_CHIUDIBILE in bozza o finita con una versione successiva, E_LISTINO_VERSIONE_FINE_NEL_PASSATO se la fine precede la data operativa, E_LISTINO_VERSIONE_RIAPERTURA_RIGA_NON_AMMESSA se una riga della finita oggi non sarebbe ammessa); poi valido_al, con la porta aperta (GUC transazionale zeroerp.listino_versione_fine = id della versione: la onora vendite.trgfn_listini_versioni_guard_per_stato insieme al proprietario della tabella; senza, E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO). Fine prima dell''inizio: il guard comune delle date (E_DATA_AL_MINORE_DAL); un prezzo in un''unita'' scoperta nel periodo allargato: vendite.trgfn_listini_versioni_guard_uom_periodo; due versioni sovrapposte: l''esclusione. Lo stato non cambia. Ritorna la versione, la fine di prima e quella di adesso. Il permesso d''area resta al backend. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''applicazione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_attiva_versione_listino(
+                  p_versione_id vendite.listini_versioni.id%TYPE)
+               RETURNS TABLE(versione_id      vendite.listini_versioni.id%TYPE,
+                             stato_precedente config.stati_doc_listino_versioni.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_listino_versioni.codice_interno%TYPE,
+                             versioni_chiuse  integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_attiva      CONSTANT config.stati_doc_listino_versioni.codice_interno%TYPE := 'ATTIVA';
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_listino_versioni.codice_interno%TYPE;
+                  v_stato_da_id vendite.listini_versioni.stato_doc_listino_versione_id%TYPE;
+                  v_stato_a_id  config.stati_doc_listino_versioni.id%TYPE;
+                  v_prec_id     vendite.listini_versioni.id%TYPE;
+                  v_fine        vendite.listini_versioni.valido_al%TYPE;
+                  -- CONTEGGIO delle versioni chiuse.
+                  v_chiuse      integer := 0;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: attivare una versione di listino, chiudendo le
+                  --   precedenti. Vedi l'intestazione dei changeSet 20261028-12, -32
+                  --   e 20261029-09.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_attiva_versione_listino');
+
+                  -- 1. Parametro e versione, nel perimetro.
+                  IF p_versione_id IS NULL OR p_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_versione_id', p_versione_id),
+                          NULL::uuid, 'vendite.fn_attiva_versione_listino',
+                          'p_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.listini_versioni lv
+                    WHERE lv.id = p_versione_id
+                      AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT lv.stato_doc_listino_versione_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.listini_versioni lv
+                    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+                   WHERE lv.id = p_versione_id;
+
+                  -- 2. Prima riga comune: lo stato che ha gia', l'azione.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.listini_versioni'::regclass, c_attiva);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_attiva_versione_listino',
+                          'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.stati_doc_listino_versioni',
+                                             'codice', c_attiva),
+                          NULL::uuid, 'stato ATTIVA (config.stati_doc_listino_versioni)');
+                  END IF;
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.listini_versioni'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 3. Prima cio' che vieta, prima di toccare le altre versioni.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_attiva_versione_listino',
+                      script.fn_check_versione_listino_attivabile(p_versione_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('versione_id', p_versione_id,
+                                         'stato_da', v_stato_da, 'stato_a', c_attiva));
+
+                  -- 4. Le precedenti che si sovrappongono si chiudono il giorno
+                  --    prima della decorrenza nuova: lo stesso lettore
+                  --    dell'anteprima. Una alla volta, con la porta aperta
+                  --    sulla sua versione (il guard per stato, 20261029-07).
+                  FOR v_prec_id, v_fine IN
+                      SELECT d.versione_id, d.valido_al_dopo
+                        FROM vendite.fn_versioni_listino_da_chiudere(p_versione_id) d
+                  LOOP
+                      PERFORM set_config('zeroerp.listino_versione_fine', v_prec_id::text, true);
+                      UPDATE vendite.listini_versioni lv
+                         SET valido_al = v_fine
+                       WHERE lv.id = v_prec_id;
+                      v_chiuse := v_chiuse + 1;
+                  END LOOP;
+                  PERFORM set_config('zeroerp.listino_versione_fine', '', true);
+
+                  -- 5. Lo stato, attraverso la porta.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.listini_versioni'::regclass,
+                                                     p_versione_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_versione_id, v_stato_da, c_attiva, v_chiuse;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_attiva_versione_listino(vendite.listini_versioni.id%TYPE) IS
+                  'VERBO dell''attivazione di una versione di listino (BOZZA -> ATTIVA), in una transazione: la versione FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_listino_versione: DEFINER, la RLS non c''e''; fuori perimetro E_VENDITE_LISTINO_VERSIONE_NOT_FOUND); la prima riga comune (script.fn_guard_passaggio: E_DOC_GIA_NELLO_STATO, l''azione attiva_listino della riga del passaggio); prima cio'' che vieta (il primo motivo di script.fn_check_versione_listino_attivabile: spenta, senza prezzi); poi le versioni precedenti che si sovrappongono prendono valido_al = decorrenza - 1 (vendite.fn_versioni_listino_da_chiudere, lo stesso lettore dell''anteprima: decisione D3 di sviluppo-listini-v2); infine lo stato dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta). Ritorna versione, stati (codice_interno) e quante versioni ha chiuso. Prende il posto di listini_service.fn_change_versione_state (regole, chiusura delle precedenti e UPDATE dello stato nel backend). EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §16 (L-3, L-4, Tid 2026-10-28). Rev 2026-10-29 (20261029-09, §16.15, C-4 = a di Tid): le precedenti si chiudono una alla volta con la porta aperta sulla loro versione (GUC transazionale zeroerp.listino_versione_fine = id: la onora vendite.trgfn_listini_versioni_guard_per_stato insieme al proprietario della tabella), perche'' la fine di una ATTIVA cambia solo dai verbi.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_programma_chiusura_versione_listino(
+                  p_versione_id vendite.listini_versioni.id%TYPE,
+                  p_valido_al   vendite.listini_versioni.valido_al%TYPE)
+               RETURNS TABLE(versione_id     vendite.listini_versioni.id%TYPE,
+                             valido_al_prima vendite.listini_versioni.valido_al%TYPE,
+                             valido_al_dopo  vendite.listini_versioni.valido_al%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente     config.user_override_azioni.auth_user_id%TYPE;
+                  v_listino_id vendite.listini_versioni.listino_id%TYPE;
+                  v_prima      vendite.listini_versioni.valido_al%TYPE;
+                  v_stato      config.stati_doc_listino_versioni.codice_interno%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: fissare (o togliere, p_valido_al NULL) la fine
+                  --   della validita' di una versione di listino ATTIVA.
+                  --   Vedi l'intestazione dei changeSet 20261029-02 e -08.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_programma_chiusura_versione_listino');
+
+                  -- 1. Parametro e versione, nel perimetro.
+                  IF p_versione_id IS NULL OR p_versione_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_versione_id', p_versione_id),
+                          NULL::uuid, 'vendite.fn_programma_chiusura_versione_listino',
+                          'p_versione_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.listini_versioni lv
+                    WHERE lv.id = p_versione_id
+                      AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                          'E_VENDITE_LISTINO_VERSIONE_NOT_FOUND',
+                          -- Frase chiusa: nessun segnaposto, il variadico vuoto e' esplicito.
+                          jsonb_build_object('id', p_versione_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT lv.listino_id, lv.valido_al, s.codice_interno
+                    INTO v_listino_id, v_prima, v_stato
+                    FROM vendite.listini_versioni lv
+                    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+                   WHERE lv.id = p_versione_id;
+
+                  -- 2. Prima cio' che vieta.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_programma_chiusura_versione_listino',
+                      script.fn_check_versione_listino_chiudibile(p_versione_id, p_valido_al),
+                      'valido_al',
+                      NULL::uuid,
+                      jsonb_build_object('versione_id', p_versione_id,
+                                         'listino_id', v_listino_id, 'stato', v_stato,
+                                         'valido_al_prima', v_prima, 'valido_al', p_valido_al));
+
+                  -- 3. La fine, con la porta aperta per questa versione. Lo
+                  --    stato non cambia: CHIUSA la scrive il job.
+                  IF p_valido_al IS DISTINCT FROM v_prima THEN
+                      PERFORM set_config('zeroerp.listino_versione_fine', p_versione_id::text, true);
+                      UPDATE vendite.listini_versioni lv
+                         SET valido_al = p_valido_al
+                       WHERE lv.id = p_versione_id;
+                      PERFORM set_config('zeroerp.listino_versione_fine', '', true);
+                  END IF;
+
+                  RETURN QUERY SELECT p_versione_id, v_prima, p_valido_al;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_programma_chiusura_versione_listino(vendite.listini_versioni.id%TYPE, vendite.listini_versioni.valido_al%TYPE) IS
+                  'VERBO «Chiudi» di una versione di listino: fissa la fine della validita'' (la chiusura programmata) o la toglie (p_valido_al NULL). La versione FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_listino_versione: DEFINER, la RLS non c''e''; non trovata o fuori perimetro E_VENDITE_LISTINO_VERSIONE_NOT_FOUND); prima cio'' che vieta, sul campo valido_al (il primo motivo di script.fn_check_versione_listino_chiudibile: E_LISTINO_VERSIONE_NON_CHIUDIBILE se non e'' ATTIVA, E_LISTINO_VERSIONE_FINE_NEL_PASSATO se la fine precede la data operativa); poi valido_al, con la porta aperta (GUC transazionale zeroerp.listino_versione_fine = id della versione: la onora vendite.trgfn_listini_versioni_guard_per_stato insieme al proprietario della tabella; senza, E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO). Fine prima dell''inizio: il guard comune delle date (E_DATA_AL_MINORE_DAL); due ATTIVA sovrapposte: l''esclusione. Lo stato non cambia: CHIUSA la scrive vendite.fn_chiudi_versioni_listino_scadute. Ritorna la versione, la fine di prima e quella di adesso. Prende il posto del PATCH di valido_al del backend. Il permesso d''area resta al backend. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §16.14 (C-2 = a, C-3) e §16.15 (C-4 = a, Tid 2026-10-29).';

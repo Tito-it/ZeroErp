@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_clona_versione_listino(p_sorgente_id, p_codice_versione, p_valido_dal, p_valido_al)`
 
+> **Ultimo aggiornamento**: 16 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > [script.fn_check_versione_listino_clonabile](/dbzero/script/funzioni/fn_check_versione_listino_clonabile) ·
@@ -23,8 +25,8 @@ backend faceva su tre tabelle.
    (la copia comincerebbe prima della sorgente), sul campo `valido_dal`.
 3. La versione nuova, dello stesso listino, con codice e date scelti: nasce in bozza.
 4. Le righe attive della sorgente, con la loro periodicità.
-5. I componenti attivi, con la validità ricalcolata sul periodo comune alla distinta e alla
-   versione nuova: i prezzi valgono per il periodo nuovo.
+5. I componenti attivi, uno per legame, col **periodo del legame** di distinta. Si copiano solo i legami che
+   hanno giorni in comune con la versione nuova.
 6. I kit ([`vendite.listini_kit`](/dbzero/vendite/manual/listini_kit)), con la loro periodicità.
 
 Fino al 31-10-2026 la periodicità delle righe non si copiava: una versione clonata da un listino
@@ -43,8 +45,8 @@ saltato e, dal 6-11-2026, quante righe ha saltato (`righe_saltate`, in coda).
   del picker: la copia scrive solo ciò che la riga accetta. Vedi la
   [guida dell'obsoleto](/guide/uso-di-obsoleto).
 * Un componente che non ha giorni in comune fra la distinta e la versione nuova si salta (per
-  esempio la distinta lo toglie prima che la copia cominci): il conteggio lo dice. Lo stesso
-  conteggio comprende i componenti dell'articolo ritirato.
+  esempio la distinta lo toglie prima che la copia cominci): il conteggio, che conta i
+  legami, lo dice. Lo stesso conteggio comprende i componenti dell'articolo ritirato.
 * Le righe spente non si copiano; nella copia tutto nasce acceso.
 * Gira con i permessi di chi la chiama (`SECURITY INVOKER`). Il permesso d'area lo chiede il
   backend.

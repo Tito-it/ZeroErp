@@ -5,8 +5,8 @@
 --   prendono un prezzo (un articolo del test) prima dell'attivazione; i passaggi dal verbo
 --   (dbops.fn_pgtap_porta_a_stato); il vincolo e il registro overlap sugli id del vocabolario
 --   config.stati_doc_listino_versioni.
--- ⚠️ Attesa cambiata: test 6 (il guard delle date della CHIUSA e' ritirato, assorbito dal guard per
---   stato: il rifiuto ha il messaggio di E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE).
+-- ⚠️ Attesa cambiata: test 6 e 9b (una finita e' ferma solo se il listino ha una versione successiva
+--   fuori dalla bozza; lo dicono le date, non lo stato).
 --
 -- Test: la versione del listino in vigore a una data, in UNA sede.
 --   vendite.fn_listino_versione_in_vigore, il vincolo
@@ -27,24 +27,25 @@
 --
 -- ⛔ COSA PRESIDIA:
 --   · per ogni data la versione in vigore e' al piu' UNA, per costruzione:
---     l'esclusione vale anche per le CHIUSE (8) e le date di una CHIUSA non si
---     spostano (6);
+--     l'esclusione vale anche per le CHIUSE (8), e una fine che si sposta passa
+--     dal verbo (6) e dallo stesso vincolo;
 --   · la funzione risponde anche per il PASSATO (una CHIUSA vale per il suo
 --     periodo, 4) — e' cio' che serve al risolutore del prezzo, che lavora sulla
 --     data del documento;
 --   · la regola non e' piu' scritta altrove (12), e i sei consumatori la
 --     chiedono alla funzione (13).
 --
--- Indice test (1..13):
+-- Indice test (1..14):
 --    1) la funzione: STABLE, non STRICT, SECURITY INVOKER
 --    2) il vincolo vale per ATTIVA e CHIUSA
 --    3) il registro dbops.automazione_overlap dice lo stesso predicato del vincolo
 --    4) V1 ATTIVA: in vigore nel suo periodo, NULL fuori
 --    5) V1 si chiude (fine gia' passata)
---    6) ⛔ le date di V1 CHIUSA non si spostano (guard per stato, messaggio del codice)
+--    6) ⛔ la fine di V1, finita e ultima fuori dalla bozza, cambia solo dal verbo
 --    7) un UPDATE che riscrive le STESSE date di una CHIUSA passa
 --    8) ⛔ una versione che si sovrappone alla CHIUSA non diventa ATTIVA
 --    9) V2 diventa ATTIVA sul periodo libero
+--  9b) ⛔ ora V1 ha una versione successiva: la sua fine non si cambia piu'
 --   10) oggi e' in vigore V2
 --   11) nel 2020 e' in vigore V1, CHIUSA: la storia risponde
 --   12) nessuna copia della regola rimasta in vendite/script
@@ -58,7 +59,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(13);
+SELECT plan(14);
 
 -- ============================================================
 -- FIXTURE — il mondo apre anche il contesto applicativo
@@ -155,11 +156,11 @@ SELECT lives_ok(
            (SELECT listino_versione_id FROM tmp_lvv_listino), 'CHIUSA')$$,
     '5) V1 si chiude: la sua fine e'' gia'' passata');
 
-SELECT throws_like(
-    $$UPDATE vendite.listini_versioni SET valido_al = NULL
-       WHERE id = (SELECT listino_versione_id FROM tmp_lvv_listino)$$,
-    '%CHIUSA: il campo valido_al non si puo''%',
-    '6) le date di V1 CHIUSA non si spostano: il guard per stato rifiuta col messaggio di E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE');
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$UPDATE vendite.listini_versioni SET valido_al = NULL
+       WHERE id = (SELECT listino_versione_id FROM tmp_lvv_listino)$$),
+    'E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO',
+    '6) la fine di V1, finita e ultima fuori dalla bozza, cambia solo dal verbo');
 
 SELECT lives_ok(
     $$UPDATE vendite.listini_versioni SET valido_al = '2020-12-31'
@@ -180,6 +181,12 @@ SELECT throws_ok(
 SELECT lives_ok(
     $$SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni', (SELECT id FROM tmp_lvv_v2), 'ATTIVA')$$,
     '9) V2 diventa ATTIVA sul periodo libero');
+
+SELECT throws_like(
+    $$UPDATE vendite.listini_versioni SET valido_al = NULL
+       WHERE id = (SELECT listino_versione_id FROM tmp_lvv_listino)$$,
+    '% finita: il campo valido_al non si puo''%',
+    '9b) V1 ha ora una versione successiva: la sua fine non si cambia piu''');
 
 SELECT is(pg_temp.in_vigore(script.fn_data_operativa()), (SELECT id FROM tmp_lvv_v2),
     '10) oggi e'' in vigore V2');

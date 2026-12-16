@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_listino_versione_ferma: la versione finita che ha una versione successiva
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, D-2.
+#
+#   Una versione finita resta la storia dei prezzi quando dopo di lei il listino ne ha
+#   un'altra. Se e' l'ultima, la sua fine si puo' ancora spostare.
+#   «Successiva» e' una versione fuori dalla bozza, attiva, che comincia dopo: una bozza
+#   non conta, perche' i suoi prezzi non sono in uso; una futura conta.
+#   La leggono la check di «Chiudi» e il guard per stato: una regola, una sede.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261216-12-create-fn-listino-versione-ferma-mctit.yaml
+
+  - changeSet:
+      id: 20261216-12-create-fn-listino-versione-ferma
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Vero se la versione di listino e' finita e il listino ha una versione successiva fuori dalla bozza.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION vendite.fn_listino_versione_ferma(
+                  p_versione_id vendite.listini_versioni.id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                SELECT EXISTS (
+                    SELECT 1
+                      FROM vendite.listini_versioni lv
+                      JOIN vendite.listini_versioni succ
+                        ON succ.listino_id = lv.listino_id
+                       AND succ.valido_dal > lv.valido_dal
+                       AND succ.attivo IS TRUE
+                      JOIN config.stati_doc_listino_versioni s
+                        ON s.id = succ.stato_doc_listino_versione_id
+                       AND NOT s.iniziale
+                     WHERE lv.id = p_versione_id
+                       AND script.fn_validita_finita(lv.valido_al));
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_listino_versione_ferma(vendite.listini_versioni.id%TYPE) IS
+                  'La versione di listino e'' FERMA: e'' finita (script.fn_validita_finita della sua fine) e lo stesso listino ha una versione successiva, cioe'' attiva, fuori dalla bozza (non nello stato iniziale del vocabolario config.stati_doc_listino_versioni) e con una decorrenza dopo la sua. Di una ferma non si cambia niente, nemmeno la fine. Una versione finita che e'' l''ultima del listino non e'' ferma: la sua fine si puo'' spostare. Una bozza dopo non conta, una futura si''. Falso anche se la versione non si legge. Non guarda lo stato della versione stessa: chi chiama ha gia'' lasciato passare la bozza. Lettori: script.fn_check_versione_listino_chiudibile e vendite.trgfn_listini_versioni_guard_per_stato. SECURITY INVOKER, STABLE, BEGIN ATOMIC.';
+
+              GRANT EXECUTE ON FUNCTION vendite.fn_listino_versione_ferma(vendite.listini_versioni.id%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION vendite.fn_listino_versione_ferma(vendite.listini_versioni.id%TYPE);
