@@ -1016,7 +1016,8 @@
       "obbligo_da_configurare": "Prima di continuare devi attivare il secondo fattore di autenticazione.",
       "motivo": {
         "CREDENZIALE": "Lo ha richiesto l'amministratore per il tuo accesso.",
-        "PROFILO": "Lo richiede un profilo che ti è assegnato."
+        "PROFILO": "Lo richiede un profilo che ti è assegnato.",
+        "SOGGETTO": "Lo richiede l'accesso per un'azienda."
       },
       "spiegazione": "Il secondo fattore chiede, dopo la password, un codice che cambia ogni 30 secondi, generato da un'app sul telefono (per esempio Google Authenticator o Microsoft Authenticator).",
       "configurazione_a_meta": "La configurazione è stata avviata ma non completata: ricominciala per ricevere un codice QR nuovo.",
@@ -2004,6 +2005,7 @@
       "codici_rimasti": "codici di recupero rimasti: {n}",
       "obbligo_credenziale": "Obbligatorio per questo accesso",
       "obbligo_dal_profilo": "È obbligatorio comunque per un profilo assegnato (super amministratore o reparto): si toglie dal profilo, non da qui.",
+      "obbligo_dal_soggetto": "È obbligatorio comunque perché la persona accede per un'azienda: dipende dal soggetto dell'accesso, non si toglie da qui.",
       "disattiva": "Disattiva il secondo fattore",
       "disattiva_spiegazione": "Il dispositivo dell'utente viene cancellato (per esempio, telefono perso). Le sessioni già aperte restano. Se il secondo fattore è obbligatorio, al prossimo accesso dovrà configurarlo di nuovo.",
       "motivo": "Motivo",

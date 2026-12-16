@@ -48,7 +48,7 @@ class SecondoFattoreRepository:
         return row
 
     # Scopo: L'obbligo della credenziale e il suo motivo (CREDENZIALE /
-    # PROFILO / None), risposta unica del DB per tutte le porte.
+    # PROFILO / SOGGETTO / None), risposta unica del DB per tutte le porte.
     def get_obbligo(self, auth_user_id: int) -> dict[str, Any]:
         with connection.cursor() as cursor:
             cursor.execute("SELECT * FROM script.fn_totp_obbligatorio(%s)", [auth_user_id])
@@ -103,7 +103,7 @@ class SecondoFattoreRepository:
             cursor.execute("SELECT script.fn_totp_disabilita_device(%s, %s)", [auth_user_id, motivo])
 
     # Scopo: Accende o spegne l'obbligo sulla CREDENZIALE. Chi agisce: un
-    # SUPER_ADMIN. Non tocca l'obbligo che viene da un profilo.
+    # SUPER_ADMIN. Non tocca l'obbligo che viene da un profilo o dal soggetto.
     def imposta_obbligo(self, auth_user_id: int, *, valore: bool) -> None:
         with connection.cursor() as cursor:
             cursor.execute("SELECT script.fn_imposta_totp_obbligatorio(%s, %s)", [auth_user_id, valore])

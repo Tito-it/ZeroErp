@@ -72,7 +72,7 @@ def _casi() -> list[tuple[str, str, str, Callable[[], Any], Callable[[MagicMock]
     return [
         ("distinta", pag, "modifica_distinta",
          lambda: pagamenti_service.aggiorna_distinta(1, {}), niente),
-        ("riga di distinta", pag, "update_riga",
+        ("riga di distinta", pag, "modifica_riga",
          lambda: pagamenti_service.aggiorna_riga(1, {}), niente),
         ("ente d'incasso", "apps.pagamenti.services.enti_incasso_service.PagamentiRepository",
          "update_ente_incasso", lambda: enti_incasso_service.aggiorna_ente_incasso(1, {}), niente),
