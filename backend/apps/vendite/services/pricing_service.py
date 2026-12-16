@@ -112,8 +112,8 @@ class PricingService:
     #        che li descrive in due modi e' un diario su cui non si puo'
     #        contare.
     #
-    #        ⚠️ `classe_utenza_id` e `listino_versione_id_preferito` NON sono
-    #        decorazione: sono i due parametri che cambiano lo STADIO a cui il
+    #        ⚠️ `classe_utenza_id`, `listino_versione_id_preferito` e
+    #        `contratto_id` NON sono decorazione: sono i parametri che cambiano lo STADIO a cui il
     #        resolver fallisce. Senza, due tentativi diversi lasciano un
     #        contesto IDENTICO e diventano indistinguibili a posteriori — e'
     #        l'ambiguita' che ha fatto perdere tempo al team DB il 2026-08-19
@@ -129,6 +129,7 @@ class PricingService:
         classe_utenza_id: int | None,
         padre_str: str | None,
         listino_versione_id_preferito: int | None,
+        contratto_id: int | None,
     ) -> dict[str, Any]:
         return {
             "articolo_id": articolo_str,
@@ -139,6 +140,7 @@ class PricingService:
             "articolo_padre_contesto": padre_str,
             "classe_utenza_id": classe_utenza_id,
             "listino_versione_id_preferito": listino_versione_id_preferito,
+            "contratto_id": contratto_id,
         }
 
     # Scopo: i guard sugli input dei due resolver — `resolve_prezzo` (guscio) e
@@ -170,6 +172,7 @@ class PricingService:
         classe_utenza_id: int | None,
         articolo_padre_contesto: UUID | str | None,
         listino_versione_id_preferito: int | None,
+        contratto_id: int | None,
     ) -> tuple[str, str | None]:
         # require_uuid accetta solo payload dict; simulo un payload per
         # riutilizzare l'helper centralizzato del validator.
@@ -193,6 +196,8 @@ class PricingService:
             self._v.guard_positive_int(
                 listino_versione_id_preferito, field="listino_versione_id_preferito",
             )
+        if contratto_id is not None:
+            self._v.guard_positive_int(contratto_id, field="contratto_id")
         # Validazione articolo_padre_contesto opzionale (modello unificato BoM
         # 2026-05-13): se fornito attiva lo STADIO BUNDLE del resolver DB.
         padre_str: str | None = None
@@ -214,6 +219,8 @@ class PricingService:
     #
     #        Contratto caller: `emittente_soggetto_ruolo_id` e' derivato dal
     #        JWT dell'operatore (mapping 1-a-1) dal chiamante API/pipeline.
+    #        `contratto_id`: il contratto esplicito, alternativo a
+    #        `listino_versione_id_preferito` (vedi il repository).
     def resolve_prezzo(
         self,
         *,
@@ -226,6 +233,7 @@ class PricingService:
         classe_utenza_id: int | None = None,
         articolo_padre_contesto: UUID | str | None = None,
         listino_versione_id_preferito: int | None = None,
+        contratto_id: int | None = None,
     ) -> dict[str, Any]:
         articolo_str, padre_str = self._valida_input_resolver(
             articolo_id=articolo_id,
@@ -237,6 +245,7 @@ class PricingService:
             classe_utenza_id=classe_utenza_id,
             articolo_padre_contesto=articolo_padre_contesto,
             listino_versione_id_preferito=listino_versione_id_preferito,
+            contratto_id=contratto_id,
         )
 
         try:
@@ -250,6 +259,7 @@ class PricingService:
                 classe_utenza_id=classe_utenza_id,
                 articolo_padre_contesto=padre_str,
                 listino_versione_id_preferito=listino_versione_id_preferito,
+                contratto_id=contratto_id,
             )
         except DatabaseError as exc:
             ErrorManager.raise_from_database_error(
@@ -267,6 +277,7 @@ class PricingService:
                     classe_utenza_id=classe_utenza_id,
                     padre_str=padre_str,
                     listino_versione_id_preferito=listino_versione_id_preferito,
+                    contratto_id=contratto_id,
                 ),
             )
 
@@ -303,6 +314,7 @@ class PricingService:
         classe_utenza_id: int | None = None,
         articolo_padre_contesto: UUID | str | None = None,
         listino_versione_id_preferito: int | None = None,
+        contratto_id: int | None = None,
     ) -> dict[str, Any]:
         articolo_str, padre_str = self._valida_input_resolver(
             articolo_id=articolo_id,
@@ -314,6 +326,7 @@ class PricingService:
             classe_utenza_id=classe_utenza_id,
             articolo_padre_contesto=articolo_padre_contesto,
             listino_versione_id_preferito=listino_versione_id_preferito,
+            contratto_id=contratto_id,
         )
 
         try:
@@ -327,6 +340,7 @@ class PricingService:
                 classe_utenza_id=classe_utenza_id,
                 articolo_padre_contesto=padre_str,
                 listino_versione_id_preferito=listino_versione_id_preferito,
+                contratto_id=contratto_id,
             )
         except DatabaseError as exc:
             ErrorManager.raise_from_database_error(
@@ -344,5 +358,6 @@ class PricingService:
                     classe_utenza_id=classe_utenza_id,
                     padre_str=padre_str,
                     listino_versione_id_preferito=listino_versione_id_preferito,
+                    contratto_id=contratto_id,
                 ),
             )

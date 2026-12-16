@@ -726,6 +726,8 @@ Questa sezione documenta il flusso completo del prezzo dall'origine (preventivo 
 
 4. Riallineamento su conferma esplicita (N5)
    POST .../riallinea-prezzo/ ricalcola dal resolver alla data originale
+   - Una riga nata da un contratto prende il prezzo di quel contratto, con il suo
+     sconto globale e la sua periodicita (vale anche per lo sblocco, punto 6)
    - Se la versione listino e cambiata: richiede conferma esplicita
    - Aggiorna prezzo_snapshot + prezzo_unitario su attivita_fatturabili,
      e con il prezzo la sua provenienza (versione listino, origine, base)

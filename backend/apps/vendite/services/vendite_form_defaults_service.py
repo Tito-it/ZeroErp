@@ -31,7 +31,7 @@ from apps.core.services.error_manager import ErrorManager
 from apps.core.services.parameter_service import ParameterService, contesto_cascata
 from apps.core.services.utente_per_id import utente_per_id
 from apps.vendite.db._documento_eccezioni_repo import fornitura_da_anagrafica
-from apps.vendite.db.listini_repository import ListiniRepository
+from apps.vendite.db.listini_repository import STATO_VISIBILE_VERSIONE_FINITA, ListiniRepository
 
 
 _FN = "vendite.form_defaults_service"
@@ -651,11 +651,14 @@ def fn_get_versione_clone_defaults(
 # ══════════════════════════════════════════════════════════
 
 
-# Scopo: Defaults per la chiusura programmata/immediata di una versione.
-#        Se la versione ha gia' una valido_al (chiusura programmata),
-#        il default e' quello esistente (UX di "modifica chiusura"), se non e'
-#        gia' passato; altrimenti oggi + lead_gg. Espone `current_valido_al` per il flag UX
-#        "ha_gia_chiusura".
+# Scopo: Defaults del dialogo della fine di una versione («Chiudi», o «Prolunga»
+#        su una finita). Se la versione ha gia' una fine programmata il default
+#        e' quella; senza fine e' oggi + lead_gg. Espone `current_valido_al`
+#        per il flag UX "ha_gia_chiusura" e `stato_visibile`.
+#        ⭐ Su una versione FINITA nessuna data proposta (`default_valido_al`
+#        null, D-2 di brief-db-listino-versione-chiusa-dalle-date): si sta
+#        riaprendo un periodo, anche per i giorni scoperti, e fino a quando lo
+#        decide l'operatore. La fine vecchia il verbo la rifiuterebbe.
 #        ⛔ Niente `min_valido_al` dal 2026-10-29: era una copia di C-2 («la fine
 #        di una ATTIVA non sta nel passato»), che dice il verbo «Chiudi»
 #        (`vendite.fn_programma_chiusura_versione_listino`) sul campo
@@ -689,11 +692,11 @@ def fn_get_versione_close_defaults(
     lead_gg = _param_int(param_defaults_raw, _PARAM_LISTINI_CLOSE_VERSIONE_LEAD_GG, 0)
     today = oggi_aziendale()
     current_valido_al = versione.get("valido_al")
-    # ⚠️ Una fine gia' passata (la versione resta ATTIVA fino al job) non si
-    #    ripropone: «Conferma» la manderebbe al verbo, che la rifiuta (C-2), e
-    #    il pulsante sembrerebbe rotto. Si propone la fine nuova di default. Non
-    #    e' un limite del campo: il rifiuto resta del verbo.
-    if isinstance(current_valido_al, date) and current_valido_al >= today:
+    stato_visibile = versione["stato_visibile"]
+    default_valido_al: date | None
+    if stato_visibile == STATO_VISIBILE_VERSIONE_FINITA:
+        default_valido_al = None
+    elif current_valido_al is not None:
         default_valido_al = current_valido_al
     else:
         default_valido_al = today + timedelta(days=lead_gg)
@@ -701,6 +704,7 @@ def fn_get_versione_close_defaults(
         "listino_id": listino_id_int,
         "versione_id": ver_id,
         "stato_codice": versione.get("stato"),
+        "stato_visibile": stato_visibile,
         "current_valido_al": current_valido_al.isoformat() if isinstance(current_valido_al, date) else current_valido_al,
         "has_existing_chiusura": current_valido_al is not None,
         "default_valido_al": default_valido_al.isoformat() if isinstance(default_valido_al, date) else default_valido_al,

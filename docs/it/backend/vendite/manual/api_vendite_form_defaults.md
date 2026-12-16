@@ -303,6 +303,7 @@ Risposta `200`:
     "listino_id": 12,
     "versione_id": 33,
     "stato_codice": "ATTIVA",
+    "stato_visibile": "IN_VIGORE",
     "current_valido_al": null,
     "has_existing_chiusura": false,
     "default_valido_al": "2026-04-30"
@@ -310,10 +311,12 @@ Risposta `200`:
 }
 ```
 
-`default_valido_al` = `current_valido_al` se gia' programmata e non ancora
-passata (UX "modifica chiusura"; una fine passata il verbo «Chiudi» la
-rifiuterebbe, dal 2026-10-29), altrimenti oggi +
-`VENDITE_LISTINI_CLOSE_VERSIONE_LEAD_GG` (default `0`).
+`default_valido_al` = `current_valido_al` se la fine e' gia' scritta (UX
+"modifica chiusura"), altrimenti oggi +
+`VENDITE_LISTINI_CLOSE_VERSIONE_LEAD_GG` (default `0`). Su una versione finita
+(`stato_visibile` = `FINITA`, dal 2026-12-16) e' `null`: chi la prolunga sceglie la
+nuova fine (quella passata il verbo la rifiuterebbe), e proporre oggi la farebbe
+finire subito.
 ⛔ Niente `min_valido_al` dal 2026-10-29: la fine nel passato la rifiuta il verbo
 «Chiudi» sul campo `valido_al` (C-2 = a, brief-modello-documento-vendita §16.16).
 

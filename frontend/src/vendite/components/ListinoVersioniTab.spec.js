@@ -19,6 +19,8 @@
 //   2) tab aperto: legge le versioni DEL listino, e le righe arrivano alla lista
 //   3) il kebab chiede alla vista clone e righe, col listino; il clic di riga apre le righe
 //   4) «Attiva» c'e' solo se il passaggio e' permesso (`azioni_permesse`)
+//   5) la cella dello stato mostra lo stato VISIBILE, e la fine solo se programmata
+//   6) «Chiudi» si chiama «Prolunga» su una versione finita
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -47,6 +49,7 @@ const DrawerTabListaFinto = defineComponent({
     return () => h('div', { class: 'lista-finta' }, props.rows.map((r) =>
       h('div', { class: 'riga', 'data-id': r.id }, [
         h('span', { class: 'apri', onClick: () => emit('row-click', r) }, r.codice_versione),
+        h('span', { class: 'stato' }, slots['cell-stato']?.({ data: r })),
         slots.actions?.({ data: r }),
       ])))
   },
@@ -56,13 +59,15 @@ const RowActionsMenuFinto = defineComponent({
   props: { actions: { type: Array, default: () => [] } },
   setup(props) {
     return () => h('span', props.actions.filter((a) => a.visible !== false).map((a) =>
-      h('button', { class: `azione-${a.key}`, onClick: a.command }, a.key)))
+      h('button', { class: `azione-${a.key}`, onClick: a.command }, a.label)))
   },
 })
 
 const LISTINO = { id: 10, codice: 'L1', descrizione: 'Listino', utility_id: 1 }
-const V1 = { id: 101, codice_versione: 'V1', stato: 'BOZZA', azioni_permesse: ['attiva'] }
-const V2 = { id: 102, codice_versione: 'V2', stato: 'ATTIVA', azioni_permesse: [] }
+const V1 = { id: 101, codice_versione: 'V1', stato: 'BOZZA', stato_visibile: 'IN_BOZZA', azioni_permesse: ['attiva'] }
+const V2 = { id: 102, codice_versione: 'V2', stato: 'ATTIVA', stato_visibile: 'IN_VIGORE', azioni_permesse: [] }
+// Finita per le date: il codice del documento resta ATTIVA.
+const V0 = { id: 100, codice_versione: 'V0', stato: 'ATTIVA', stato_visibile: 'FINITA', azioni_permesse: [] }
 
 function apri(props = {}) {
   return monta(ListinoVersioniTab, { listino: LISTINO, attivo: true, ...props }, {
@@ -113,5 +118,23 @@ describe('ListinoVersioniTab', () => {
     await flushPromises()
     expect(w.find('.riga[data-id="101"] .azione-attiva').exists()).toBe(true)
     expect(w.find('.riga[data-id="102"] .azione-attiva').exists()).toBe(false)
+  })
+
+  it('5) la cella dello stato mostra lo stato VISIBILE, e la fine solo se programmata', async () => {
+    listVersioni.mockResolvedValue({ data: { data: {
+      results: [V1, { ...V2, chiusura_programmata: true, valido_al: '2027-01-31' }, V0], count: 3,
+    } } })
+    const w = apri()
+    await flushPromises()
+    expect(w.findAll('.riga').map((r) => r.find('.stato').text())).toEqual(['IN_BOZZA', 'IN_VIGORE', 'FINITA'])
+    expect(w.findAll('.riga').map((r) => r.find('.stato i').exists())).toEqual([false, true, false])
+  })
+
+  it('6) «Chiudi» si chiama «Prolunga» su una versione finita', async () => {
+    listVersioni.mockResolvedValue({ data: { data: { results: [V2, V0], count: 2 } } })
+    const w = apri()
+    await flushPromises()
+    expect(w.findAll('.azione-chiudi').map((b) => b.text()))
+      .toEqual(['vendite.listini.chiudi', 'vendite.listini.prolunga'])
   })
 })

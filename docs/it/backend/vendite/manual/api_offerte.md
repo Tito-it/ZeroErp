@@ -73,7 +73,7 @@ conversioni semantiche.
   - su `BOZZA -> EMESSA` congela `listino_versione_id` sulla versione in vigore
     oggi, e rifiuta col primo motivo di `script.fn_check_listino_congelabile`:
     listino senza versione in vigore (`E_OFFERTA_EMISSIONE_SENZA_VERSIONE_LISTINO`)
-    o versione gia' fissata non piu' ATTIVA
+    o versione gia' fissata in bozza o finita
     (`E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA`). La capability spegne
     «Emetti» con la stessa check (`reason_key`
     `vendite.offerte.azione_reason.listino_senza_versione_in_vigore` /
@@ -576,7 +576,7 @@ solo il cambio stato; il guard `trgfn_offerte_commerciali_guard_transizione`, su
    vigore oggi — e solleva il primo motivo:
    `E_OFFERTA_EMISSIONE_SENZA_VERSIONE_LISTINO` (409, il listino non ha una
    versione in vigore oggi) o `E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA`
-   (409, la versione gia' fissata si e' chiusa);
+   (409, la versione gia' fissata e' in bozza o finita);
 2. congela `listino_versione_id` se e' vuota, nella stessa scrittura;
 3. valorizza `data_emissione = now()`.
 
@@ -1283,7 +1283,7 @@ Per il dettaglio vedi §Detail; le liste paginate (offerte, revisioni) hanno
 | `E_DOC_LISTINO_UTILITY_DIVERSA`                     | 400                 | DB P0001 (2026-10-08) — il listino è di un'altra utility. Campo `listino_id`. Stesso codice sul contratto | `script.trgfn_doc_guard_listino_documento` |
 | `E_DOC_LISTINO_EMITTENTE_DIVERSO`                   | 400                 | DB P0001 (2026-10-08) — il listino è di un'altra azienda emittente. Campo `listino_id`. Stesso codice sul contratto | `script.trgfn_doc_guard_listino_documento` |
 | `E_OFFERTA_EMISSIONE_SENZA_VERSIONE_LISTINO`        | 409                 | DB P0001 — `BOZZA -> EMESSA` su un listino che non ha una versione in vigore oggi (dal 2026-10-07: prima «versione NULL», che il guard ora congela da sé) | `trgfn_offerte_commerciali_guard_transizione`        |
-| `E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA`   | 409                 | DB P0001 — `BOZZA -> EMESSA` con una versione già fissata che non è più `ATTIVA`                         | `trgfn_offerte_commerciali_guard_transizione`        |
+| `E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA`   | 409                 | DB P0001 — `BOZZA -> EMESSA` con una versione già fissata che è in bozza o finita                         | `trgfn_offerte_commerciali_guard_transizione`        |
 | `E_OFFERTA_TRANSIZIONE_NON_AMMESSA`                 | 409                 | DB P0001 — transizione non presente in `config.stati_doc_offerte_transizioni` (es. EMESSA -> ANNULLATA, EMESSA -> BOZZA, qualsiasi uscita da stato terminale) | `trgfn_offerte_commerciali_guard_transizione`        |
 | `E_OFFERTA_REVISIONE_STATO_NON_AMMESSO`             | 409                 | DB P0001 — `crea_revisione` da stato != EMESSA (dal 2026-10-26 senza pre-check del service) | `fn_crea_revisione_offerta`                          |
 | `E_OFFERTA_PUSH_STATO_NON_AMMESSO`                  | 409                 | DB P0001 — `push_a_contratto` da stato ≠ ACCETTATA (dal 2026-10-26 senza pre-check del service) | `fn_push_offerta_a_contratto`                        |
@@ -1301,7 +1301,7 @@ Per il dettaglio vedi §Detail; le liste paginate (offerte, revisioni) hanno
 I codici `E_OFFERTA_*` sollevati dai trigger sono **propagati al client come
 `ServiceError.code` originale** (non rimpiazzati da `E_VENDITE_VALIDATION`),
 estratti via regex dal MESSAGE del trigger. Questo permette al FE di fare
-routing UI specifico per codice (es. dialog "versione listino non ATTIVA"
+routing UI specifico per codice (es. dialog "versione listino in bozza o finita"
 diverso da "transizione non ammessa generica").
 
 ## Dipendenze DB

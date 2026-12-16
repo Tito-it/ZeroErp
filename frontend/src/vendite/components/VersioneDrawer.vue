@@ -31,6 +31,7 @@ import { useListaConfigurabilePage } from '../../core/composables/useListaConfig
 import { useAzioneRiga } from '../../core/composables/useAzioneRiga'
 import { displayDate } from '../../core/utils/date'
 import { formatIvaLabel, formatNumber } from '../../core/utils/format'
+import { etichettaStatoVersioneListino } from '../../core/utils/i18nLabel'
 import { statoVersioneListinoSeverity } from '../../core/utils/severity'
 import {
   createRiga,
@@ -66,7 +67,7 @@ import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
 import FiltriLista from '../../core/components/FiltriLista.vue'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const { execute, loading, campiErrati } = useApiHandler()
 const { confirmDelete } = useConfirmAction()
 const isReadonly = useInjectReadonly()
@@ -633,7 +634,8 @@ async function onKitPeriodicitaSave() {
       </div>
       <div class="form-field">
         <label>{{ t('vendite.listini.col_stato') }}</label>
-        <Tag :value="versione?.stato" :severity="statoVersioneListinoSeverity(versione?.stato)" />
+        <Tag :value="etichettaStatoVersioneListino(t, te, versione?.stato_visibile)"
+          :severity="statoVersioneListinoSeverity(versione?.stato_visibile)" />
       </div>
     </div>
     <div class="form-grid-2col">

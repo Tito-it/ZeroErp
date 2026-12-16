@@ -10,18 +10,24 @@
 //        o a una data futura). Il cambio data fa un PATCH `updateVersione` +
 //        ri-fetch del preview, perche' le versioni auto-chiuse dipendono dalla
 //        data.
-import { ref, watch } from 'vue'
+//        ⭐ Una bozza GIA' FINITA (l'anteprima la dice `FINITA`, e lo decide il
+//        DB) si attiva solo dopo una conferma esplicita: un avviso dice da
+//        quale giorno la versione non da' prezzi, e finche' la casella non e'
+//        spuntata il pulsante e' spento (D-6 di brief-db-listino-versione-
+//        chiusa-dalle-date).
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { changeVersioneStato, updateVersione } from '../api/listini'
-import { displayDate, toDateString, parseIsoDate } from '../../core/utils/date'
+import { displayDate, giornoDi, toDateString, parseIsoDate } from '../../core/utils/date'
 import { DATE_FORMAT } from '../../core/constants'
-import { STATO_VERSIONE_LISTINO } from '../constants'
+import { STATO_VERSIONE_LISTINO, STATO_VISIBILE_VERSIONE_LISTINO } from '../constants'
 import AppDialog from '../../core/components/AppDialog.vue'
 // DataTable grezza: anteprima dry_run delle versioni che l'attivazione
 // chiuderebbe, dentro il dialog di conferma — non paginata, non configurabile.
 // eslint-disable-next-line no-restricted-imports -- eccezione nel registro DataTable (scripts/datatable.baseline.json)
 import DataTable from 'primevue/datatable'
+import Checkbox from 'primevue/checkbox'
 import Column from 'primevue/column'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
@@ -45,13 +51,30 @@ const previewError = ref(null)
 // Data modificabile (oggetto Date locale per il DatePicker). Init = valido_dal
 // salvato della BOZZA; l'admin puo' cambiarla prima di confermare.
 const dataValidoDal = ref(null)
+// La decorrenza che sta a DB: quella della versione aperta, poi quella salvata
+// da qui. ⛔ Il confronto non si fa con `props.versione`, che il padre non
+// aggiorna: cambiata la data e rimessa quella di prima, il salvataggio si
+// saltava e la versione si attivava con la data che a video non c'era piu'.
+const validoDalSalvato = ref(null)
 // Stato salvataggio cambio data (PATCH updateVersione).
 const updatingDate = ref(false)
 const dateError = ref(null)
 
+// D-6: la versione nascerebbe gia' finita. La conferma vale per l'anteprima che
+// si e' letta: ogni ricarica la azzera.
+const giaFinita = computed(() => preview.value?.stato_visibile === STATO_VISIBILE_VERSIONE_LISTINO.FINITA)
+const finitaConfermata = ref(false)
+const senzaPrezziDal = computed(() => {
+  const d = giornoDi(props.versione?.valido_al)
+  if (!d) return '—'
+  d.setDate(d.getDate() + 1)
+  return displayDate(d)
+})
+
 async function loadPreview() {
   if (!props.listinoId || !props.versione?.id) return
   preview.value = null
+  finitaConfermata.value = false
   previewError.value = null
   previewLoading.value = true
   try {
@@ -76,9 +99,8 @@ watch(
   () => [props.visible, props.versione?.id],
   ([v]) => {
     if (v) {
-      dataValidoDal.value = props.versione?.valido_dal
-        ? parseIsoDate(props.versione.valido_dal)
-        : null
+      validoDalSalvato.value = props.versione?.valido_dal ?? null
+      dataValidoDal.value = parseIsoDate(validoDalSalvato.value)
       dateError.value = null
       loadPreview()
     } else {
@@ -93,19 +115,17 @@ watch(
 
 // PATCH versione con nuova data + ricarica preview. Chiamato al
 // @date-select del DatePicker (no debounce: l'evento scatta sulla scelta
-// finale dell'utente, non sul typing). Se la nuova data == originale,
+// finale dell'utente, non sul typing). Se la nuova data e' gia' quella a DB,
 // skippa per evitare PATCH inutile.
 async function onDateChange(newDate) {
   if (!props.listinoId || !props.versione?.id) return
   const newIso = newDate ? toDateString(newDate) : null
-  const originalIso = props.versione?.valido_dal
-    ? toDateString(parseIsoDate(props.versione.valido_dal))
-    : null
-  if (!newIso || newIso === originalIso) return
+  if (!newIso || newIso === validoDalSalvato.value) return
   dateError.value = null
   updatingDate.value = true
   try {
     await updateVersione(props.listinoId, props.versione.id, { valido_dal: newIso })
+    validoDalSalvato.value = newIso
     // La versione in memoria del parent non viene aggiornata: il prossimo
     // open del dialog leggera' il nuovo valido_dal dalla lista. Nel
     // contesto attuale del dialog usiamo il `dataValidoDal` locale per la
@@ -116,10 +136,8 @@ async function onDateChange(newDate) {
     fotografia.fissa()
   } catch (err) {
     dateError.value = err?.response?.data?.error?.message || t('common.error_generic')
-    // Rollback UI: ripristina la data precedente nel DatePicker.
-    dataValidoDal.value = props.versione?.valido_dal
-      ? parseIsoDate(props.versione.valido_dal)
-      : null
+    // Rollback UI: ripristina nel DatePicker la data che sta a DB.
+    dataValidoDal.value = parseIsoDate(validoDalSalvato.value)
   } finally {
     updatingDate.value = false
   }
@@ -160,7 +178,7 @@ const fotografia = useFotografiaDialog(() => ({ dataValidoDal: dataValidoDal.val
     :close-on-escape="!updatingDate"
     :save-label="t('vendite.listini.conferma_attivazione')"
     :loading="loading"
-    :save-disabled="!preview || !!previewError || updatingDate"
+    :save-disabled="!preview || !!previewError || updatingDate || (giaFinita && !finitaConfermata)"
     @save="handleConfirm"
   >
     <div v-if="versione" class="app-drawer-section">
@@ -192,6 +210,15 @@ const fotografia = useFotografiaDialog(() => ({ dataValidoDal: dataValidoDal.val
     </Message>
 
     <template v-else-if="preview">
+      <template v-if="giaFinita">
+        <Message severity="warn" :closable="false" class="mt-1">
+          {{ t('vendite.listini.attivazione_gia_finita', { fine: displayDate(versione?.valido_al), dal: senzaPrezziDal }) }}
+        </Message>
+        <div class="app-form-inline-toggle mt-1">
+          <Checkbox v-model="finitaConfermata" input-id="attiva-versione-gia-finita" binary :disabled="loading" />
+          <label for="attiva-versione-gia-finita">{{ t('vendite.listini.attivazione_gia_finita_conferma') }}</label>
+        </div>
+      </template>
       <div v-if="!preview.auto_close?.length" class="mt-1">
         <Message severity="info" :closable="false">
           {{ t('vendite.listini.attivazione_no_precedenti') }}
