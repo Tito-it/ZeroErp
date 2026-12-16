@@ -22,7 +22,8 @@ DECLARE
     v_quanti  bigint;  -- un conteggio (count(*)): nessuna colonna dietro
 BEGIN
     -- =========================================================
-    -- Scopo: un PSP con canali d'incasso attivi non si spegne.
+    -- Scopo: un PSP con canali d'incasso in uso (accesi e non
+    --   ritirati) non si spegne.
     --   Montata BEFORE UPDATE OF attivo, WHEN acceso -> spento.
     --
     -- Il legame e' il ruolo: pagamenti.enti_incasso.soggetto_ruolo_id
@@ -37,7 +38,8 @@ BEGIN
       INTO v_quanti
       FROM pagamenti.enti_incasso e
      WHERE e.soggetto_ruolo_id = NEW.soggetto_ruolo_id
-       AND e.attivo IS TRUE;
+       AND e.attivo IS TRUE
+       AND NOT script.fn_e_obsoleto(e.obsoleto_dal);
 
     IF v_quanti > 0 THEN
         PERFORM script.fn_log_and_raise_error(
@@ -60,7 +62,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_psp_guard_enti_incasso_attivi()
-IS 'Guard BEFORE UPDATE OF attivo di anagrafiche.psp: un PSP con canali d''incasso attivi (pagamenti.enti_incasso che nominano il suo ruolo) non si spegne, E_PSP_ENTI_INCASSO_ATTIVI. Si spengono prima i canali. SECURITY DEFINER: i canali sono sotto row level security, e il guard li conta tutti, di ogni azienda. Il verso opposto, il canale acceso che vuole il PSP acceso, lo tiene pagamenti.trgfn_enti_incasso_guard_psp.';
+IS 'Guard BEFORE UPDATE OF attivo di anagrafiche.psp: un PSP con canali d''incasso in uso, accesi e non ritirati (pagamenti.enti_incasso che nominano il suo ruolo), non si spegne, E_PSP_ENTI_INCASSO_ATTIVI. Prima i canali si ritirano, o si spengono se non hanno distinte. SECURITY DEFINER: i canali sono sotto row level security, e il guard li conta tutti, di ogni azienda. Il verso opposto, il canale in uso che vuole il PSP acceso, lo tiene pagamenti.trgfn_enti_incasso_guard_psp.';
 ```
 
 </div>

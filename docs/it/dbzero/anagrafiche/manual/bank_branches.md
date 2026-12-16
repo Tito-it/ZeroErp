@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.bank_branches`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,7 +8,6 @@
 >
 > * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — il ruolo `BANK_B` della banca, a cui la filiale appartiene
 > * [anagrafiche.conti_bancari](/dbzero/anagrafiche/tabelle/conti_bancari) — i conti, che nominano tutti una filiale
-> * [pagamenti.enti_incasso](/dbzero/pagamenti/tabelle/enti_incasso) — i canali di incasso, che nominano la filiale
 >
 > Approfondimento funzioni:
 >
@@ -52,14 +51,15 @@ schermate e le stampe.
 
 * **I conti bancari.** Ogni conto nomina la sua filiale, obbligatoriamente: un IBAN non entra nel registro senza
   la banca che lo tiene.
-* **I canali di incasso** (`pagamenti.enti_incasso`), che nominano la filiale su cui arrivano i soldi.
+
+I canali di incasso non la nominano: la loro filiale è quella del conto.
 
 ---
 
 ### ⛔ Una filiale usata non si spegne, e nessuna si cancella
 
 * **Lo spegnimento.** `attivo` toglie la filiale dall'uso senza perderla. Non si spegne finché un conto **attivo**
-  o un canale di incasso **attivo** la nomina (`E_ATTIVO_BLOCK_CHILDREN_ACTIVE`): prima si spengono loro. Dal verso
+  la nomina (`E_ATTIVO_BLOCK_CHILDREN_ACTIVE`): prima si spegne lui. Dal verso
   opposto, un conto attivo non si scrive su una filiale spenta: lo controlla il conto, al COMMIT.
 * **La cancellazione.** È rifiutata sempre, salvo che la sessione abbia acceso l'interruttore di manutenzione dei
   ruoli: la filiale è un dato che altri nominano, e il suo ritiro è lo spegnimento.
@@ -71,7 +71,7 @@ schermate e le stampe.
 * `E_FILIALE_DUPLICATA` — lo stesso sportello (codice della banca e codice della filiale) esiste già nel paese
   della banca.
 * `E_FILIALE_CODICI_CONTI_INCOERENTI` — i codici nuovi non sono quelli che gli IBAN dei conti della filiale portano.
-* `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — la filiale si spegne mentre un conto o un canale d'incasso attivo la nomina.
+* `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — la filiale si spegne mentre un conto attivo la nomina.
 
 ---
 

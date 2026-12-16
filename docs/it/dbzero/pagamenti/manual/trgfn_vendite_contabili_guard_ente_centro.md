@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_guard_ente_centro`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -20,20 +20,18 @@
 ### 🎯 Scopo Principale
 
 Tiene coerenti il canale e il centro della distinta contabile: se la testata nomina un
-ente di incasso, quell'ente deve avere un centro di riscossione, e deve essere lo stesso
-della testata. Senza canale non controlla niente.
+ente di incasso, il centro di quell'ente deve essere lo stesso della testata. Senza canale non controlla niente.
 
 ⭐ Il canale porta anche il **conto** su cui atterra il denaro: questo guard è ciò che tiene
 insieme centro, canale e conto sulla stessa distinta.
 
 ---
 
-### Due cause, un codice
+### Che cosa controlla, e che cosa no
 
-L'ente che non esiste e l'ente che esiste ma non ha un centro (la colonna è facoltativa)
-danno lo stesso rifiuto, `E_ENTE_INCASSO_SENZA_CENTRO`: il rimedio è lo stesso, si va a
-guardare l'ente. Un ente con un centro diverso da quello della distinta è
-`E_CONTABILE_CENTRO_ENTE_INCOERENTE`, e la frase nomina i due centri.
+Un ente con un centro diverso da quello della distinta è `E_CONTABILE_CENTRO_ENTE_INCOERENTE`,
+e la frase nomina i due centri. Che l'ente esista lo dice il controllo dei padri
+(`E_PADRE_INESISTENTE`); che abbia un centro lo garantisce la sua colonna, obbligatoria.
 
 ---
 
@@ -55,8 +53,6 @@ nascita della distinta nessun atto la cita.*
 
 ### Codici errore
 
-* `E_ENTE_INCASSO_SENZA_CENTRO` — l'ente di incasso non esiste, o non ha un centro di
-  riscossione.
 * `E_CONTABILE_CENTRO_ENTE_INCOERENTE` — il centro dell'ente non è quello della distinta.
 
 ---
@@ -64,8 +60,8 @@ nascita della distinta nessun atto la cita.*
 ### Test
 
 * `db/pgtap/pagamenti/test-contabile-guard-ente-centro-v1.sql` — la distinta col canale e il suo
-  centro nasce; con un altro centro, o con un canale senza centro, è rifiutata; il centro non si
-  cambia dopo; senza canale il guard tace.
+  centro nasce; con un altro centro è rifiutata; un canale senza centro non nasce; il centro della
+  distinta non si cambia dopo; senza canale il guard tace.
 
 ---
 

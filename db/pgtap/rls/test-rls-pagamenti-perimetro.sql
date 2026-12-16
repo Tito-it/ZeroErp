@@ -199,31 +199,27 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT a_user FROM tmp_ab)); END $ctx$;
 
 CREATE TEMP TABLE tmp_ente_a AS
-WITH ins AS (
-  INSERT INTO pagamenti.enti_incasso
-      (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id,
-       centro_riscossione_id, meta)
-  SELECT 'PGTAP_PERIM_A', 'canale pgtap perimetro', 'ALTRO', true,
-         (SELECT legame_a FROM tmp_legami), ab.centro_banca,
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ab ab
-  RETURNING id
-) SELECT id AS ente_a FROM ins;
+SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+            jsonb_build_object('codice', 'PGTAP_PERIM_A', 'descrizione', 'canale pgtap perimetro',
+                               'tipo', 'ALTRO', 'attivo', true,
+                               'soggetto_ruolo_conto_bancario_id', (SELECT legame_a FROM tmp_legami),
+                               'centro_riscossione_id', ab.centro_banca,
+                               'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+        ->> 'id')::bigint AS ente_a
+  FROM tmp_ab ab;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT b_user FROM tmp_ab)); END $ctx$;
 
 CREATE TEMP TABLE tmp_ente_b AS
-WITH ins AS (
-  INSERT INTO pagamenti.enti_incasso
-      (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id,
-       centro_riscossione_id, meta)
-  SELECT 'PGTAP_PERIM_B', 'canale pgtap perimetro', 'ALTRO', true,
-         (SELECT legame_b FROM tmp_legami), ab.centro_banca,
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ab ab
-  RETURNING id
-) SELECT id AS ente_b FROM ins;
+SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+            jsonb_build_object('codice', 'PGTAP_PERIM_B', 'descrizione', 'canale pgtap perimetro',
+                               'tipo', 'ALTRO', 'attivo', true,
+                               'soggetto_ruolo_conto_bancario_id', (SELECT legame_b FROM tmp_legami),
+                               'centro_riscossione_id', ab.centro_banca,
+                               'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+        ->> 'id')::bigint AS ente_b
+  FROM tmp_ab ab;
 
 CREATE TEMP TABLE tmp_enti AS
 SELECT (SELECT ente_a FROM tmp_ente_a) AS ente_a,
@@ -514,17 +510,20 @@ SELECT (SELECT min(src.id) FROM anagrafiche.soggetti_ruoli_conti_bancari src
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT a_user FROM tmp_ab)); END $ctx$;
 
+-- Il canale lo crea il verbo, che chiede il livello TUTTO sull'area pagamenti.
+DO $perm$ BEGIN PERFORM dbops.fn_pgtap_concedi_livello_area(
+    (SELECT a_user FROM tmp_ab), 'pagamenti', 'TUTTO'); END $perm$;
+
 -- ⭐ 16) LA PROVA CHE CONTA: la policy non deve chiudere la scrittura.
 SELECT CASE WHEN (SELECT conto_a FROM tmp_conti) IS NULL
        THEN skip('16) nessun conto di INCASSO sull''emittente A: caso non misurabile', 1)
        ELSE lives_ok(
          format(
-           $sql$INSERT INTO pagamenti.enti_incasso
-                   (codice, descrizione, tipo, attivo, centro_riscossione_id,
-                    soggetto_ruolo_id, soggetto_ruolo_conto_bancario_id)
-                VALUES ('PGTAP_CANALE_A', 'Canale di prova A', 'ALTRO', true, %s, %s, %s)$sql$,
-           (SELECT centro_banca FROM tmp_ab), (SELECT a_sr FROM tmp_ab),
-           (SELECT conto_a FROM tmp_conti)),
+           $sql$SELECT pagamenti.fn_crea_ente_incasso(
+                    jsonb_build_object('codice', 'PGTAP_CANALE_A', 'descrizione', 'Canale di prova A',
+                                       'tipo', 'ALTRO', 'centro_riscossione_id', %s,
+                                       'soggetto_ruolo_conto_bancario_id', %s))$sql$,
+           (SELECT centro_banca FROM tmp_ab), (SELECT conto_a FROM tmp_conti)),
          '16) Creare un canale sul PROPRIO conto PASSA: la policy protegge senza impedire di lavorare')
        END;
 
@@ -533,16 +532,14 @@ SELECT CASE WHEN (SELECT conto_a FROM tmp_conti) IS NULL
 --    scrittura, e dichiararlo distingue il rifiuto dal crash di un guard.
 SELECT CASE WHEN (SELECT conto_b FROM tmp_conti) IS NULL
        THEN skip('17) nessun conto di INCASSO sull''emittente B: caso non misurabile', 1)
-       ELSE throws_ok(
-         format(
-           $sql$INSERT INTO pagamenti.enti_incasso
-                   (codice, descrizione, tipo, attivo, centro_riscossione_id,
-                    soggetto_ruolo_id, soggetto_ruolo_conto_bancario_id)
-                VALUES ('PGTAP_CANALE_B', 'Canale di prova B', 'ALTRO', true, %s, %s, %s)$sql$,
-           (SELECT centro_banca FROM tmp_ab), (SELECT a_sr FROM tmp_ab),
-           (SELECT conto_b FROM tmp_conti)),
-         '42501',
-         NULL,
+       ELSE is(
+         dbops.fn_pgtap_codice_errore(format(
+           $sql$SELECT pagamenti.fn_crea_ente_incasso(
+                    jsonb_build_object('codice', 'PGTAP_CANALE_B', 'descrizione', 'Canale di prova B',
+                                       'tipo', 'ALTRO', 'centro_riscossione_id', %s,
+                                       'soggetto_ruolo_conto_bancario_id', %s))$sql$,
+           (SELECT centro_banca FROM tmp_ab), (SELECT conto_b FROM tmp_conti))),
+         'E_SCOPE_EMITTENTE',
          '17) Un canale sul conto di un ALTRO emittente e'' rifiutato: il perimetro morde in scrittura')
        END;
 

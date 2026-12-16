@@ -46,8 +46,9 @@ SELECT
   ('EIP_PSP_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'))::text AS codice_psp,
   ('EIP_ENTE_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'))::text AS codice_ente;
 
-DELETE FROM pagamenti.enti_incasso
-WHERE meta ->> 'test_scope' = (SELECT test_scope FROM tmp_costanti_eip);
+SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.enti_incasso',
+           jsonb_build_object('meta',
+               jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_eip))));
 
 -- ⚠️ Niente DELETE di anagrafiche.psp (2026-11-27, brief-db-revisione-anagrafiche
 --   §25.7): il PSP non si cancella (blocco DELETE del registro
@@ -90,6 +91,7 @@ WITH existing AS (
   SELECT c.id
   FROM pagamenti.centri_riscossione c
   WHERE c.attivo IS TRUE
+    AND NOT c.is_fondo_fattura AND NOT c.is_compensazione
   ORDER BY c.id
   LIMIT 1
 ), ins AS (
@@ -240,38 +242,22 @@ SELECT id AS legame_id FROM legame;
 -- ============================================================
 -- 6) Inserimento enti_incasso tipo PSP valido
 -- ============================================================
+-- I canali li scrive la fixture: l'app legge soltanto enti_incasso.
+CREATE FUNCTION pg_temp.canale_psp(p_codice text, p_ruolo bigint) RETURNS jsonb LANGUAGE sql AS $fx$
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+             jsonb_build_object('codice', p_codice, 'descrizione', 'Ente incasso PSP test pgTAP',
+                                'tipo', 'PSP', 'attivo', true,
+                                'centro_riscossione_id', (SELECT id FROM tmp_centro),
+                                'soggetto_ruolo_id', p_ruolo,
+                                'soggetto_ruolo_conto_bancario_id', (SELECT legame_id FROM tmp_conto_eip),
+                                'formato_flusso', 'JSON',
+                                'meta', jsonb_build_object('test_scope',
+                                            (SELECT test_scope FROM tmp_costanti_eip))))
+$fx$;
+
 CREATE TEMP TABLE tmp_ente_ok AS
-WITH ins AS (
-  INSERT INTO pagamenti.enti_incasso (
-    codice,
-    codice_interno,
-    descrizione,
-    tipo,
-    attivo,
-    centro_riscossione_id,
-    soggetto_ruolo_id,
-    bank_branch_id,
-    soggetto_ruolo_conto_bancario_id,
-    formato_flusso,
-    regole_match,
-    meta
-  )
-  SELECT
-    (SELECT codice_ente FROM tmp_costanti_eip),
-    'EIP_PSP',
-    'Ente incasso PSP test pgTAP',
-    'PSP',
-    true,
-    (SELECT id FROM tmp_centro),
-    (SELECT soggetto_ruolo_id FROM tmp_ruolo_psp_ok),
-    NULL,
-    (SELECT legame_id FROM tmp_conto_eip),
-    'JSON',
-    '{}'::jsonb,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_eip))
-  RETURNING id
-)
-SELECT * FROM ins;
+SELECT (pg_temp.canale_psp((SELECT codice_ente FROM tmp_costanti_eip),
+                           (SELECT soggetto_ruolo_id FROM tmp_ruolo_psp_ok)) ->> 'id')::bigint AS id;
 
 SELECT is(
   (SELECT count(*)::int FROM tmp_ente_ok),
@@ -282,35 +268,9 @@ SELECT is(
 -- ============================================================
 -- 7) Blocco PSP senza soggetto_ruolo_id
 -- ============================================================
-SELECT throws_ok(
-  $$
-  INSERT INTO pagamenti.enti_incasso (
-    codice,
-    descrizione,
-    tipo,
-    attivo,
-    centro_riscossione_id,
-    soggetto_ruolo_id,
-    bank_branch_id,
-    soggetto_ruolo_conto_bancario_id,
-    regole_match,
-    meta
-  )
-  VALUES (
-    'EIP_NULL_ROLE_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'Ente PSP senza ruolo',
-    'PSP',
-    true,
-    (SELECT id FROM tmp_centro),
-    NULL,
-    NULL,
-    (SELECT legame_id FROM tmp_conto_eip),
-    '{}'::jsonb,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_eip))
-  );
-  $$,
-  'P0001',
-  NULL,
+SELECT is(
+  dbops.fn_pgtap_codice_errore($$SELECT pg_temp.canale_psp('EIP_NULL_ROLE', NULL)$$),
+  'E_ENTE_INCASSO_PSP_SOGGETTO_RUOLO_OBBLIGATORIO',
   'Blocco tipo PSP senza soggetto_ruolo_id'
 );
 
@@ -335,35 +295,9 @@ SELECT is(
 -- ============================================================
 -- 9) Blocco PSP con ruolo non-PSP
 -- ============================================================
-SELECT throws_ok(
-  $$
-  INSERT INTO pagamenti.enti_incasso (
-    codice,
-    descrizione,
-    tipo,
-    attivo,
-    centro_riscossione_id,
-    soggetto_ruolo_id,
-    bank_branch_id,
-    soggetto_ruolo_conto_bancario_id,
-    regole_match,
-    meta
-  )
-  VALUES (
-    'EIP_WRONG_ROLE_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'Ente PSP con ruolo non-PSP',
-    'PSP',
-    true,
-    (SELECT id FROM tmp_centro),
-    (SELECT soggetto_ruolo_id FROM tmp_ruolo_non_psp),
-    NULL,
-    (SELECT legame_id FROM tmp_conto_eip),
-    '{}'::jsonb,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_eip))
-  );
-  $$,
-  'P0001',
-  NULL,
+SELECT is(
+  dbops.fn_pgtap_codice_errore($$SELECT pg_temp.canale_psp('EIP_WRONG_ROLE', (SELECT soggetto_ruolo_id FROM tmp_ruolo_non_psp))$$),
+  'E_ENTE_INCASSO_PSP_RUOLO_NON_PSP',
   'Blocco tipo PSP con soggetto_ruolo_id non-PSP'
 );
 
@@ -411,43 +345,18 @@ SELECT script.fn_get_or_create_soggetto_ruolo(
          p_cd_int_ruolo := 'PSP'
        ) AS soggetto_ruolo_id;
 
-SELECT throws_ok(
-  $$
-  INSERT INTO pagamenti.enti_incasso (
-    codice,
-    descrizione,
-    tipo,
-    attivo,
-    centro_riscossione_id,
-    soggetto_ruolo_id,
-    bank_branch_id,
-    soggetto_ruolo_conto_bancario_id,
-    regole_match,
-    meta
-  )
-  VALUES (
-    'EIP_NO_PSP_ROW_' || to_char(clock_timestamp(), 'YYMMDDHH24MISSMS'),
-    'Ente PSP senza anagrafica PSP',
-    'PSP',
-    true,
-    (SELECT id FROM tmp_centro),
-    (SELECT soggetto_ruolo_id FROM tmp_ruolo_psp_senza_riga),
-    NULL,
-    (SELECT legame_id FROM tmp_conto_eip),
-    '{}'::jsonb,
-    jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_eip))
-  );
-  $$,
-  'P0001',
-  NULL,
+SELECT is(
+  dbops.fn_pgtap_codice_errore($$SELECT pg_temp.canale_psp('EIP_NO_PSP_ROW', (SELECT soggetto_ruolo_id FROM tmp_ruolo_psp_senza_riga))$$),
+  'E_ENTE_INCASSO_PSP_NON_CENSITO',
   'Blocco tipo PSP con ruolo PSP non censito in anagrafiche.psp'
 );
 
 -- ============================================================
 -- 11) Cleanup
 -- ============================================================
-DELETE FROM pagamenti.enti_incasso
-WHERE meta ->> 'test_scope' = (SELECT test_scope FROM tmp_costanti_eip);
+SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.enti_incasso',
+           jsonb_build_object('meta',
+               jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti_eip))));
 
 -- Il PSP non si cancella (vedi in testa): resta fino al ROLLBACK.
 

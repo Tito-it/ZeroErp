@@ -20,8 +20,7 @@ BEGIN
     -- =========================================================
     -- Scopo:
     --   Applicare a ogni scrittura la SEDE UNICA che dice di chi
-    --   e' una distinta (pagamenti.fn_get_emittente_distinta,
-    --   D4). Qui NON c'e' il predicato: c'e' l'applicazione.
+    --   e' una distinta (pagamenti.fn_get_emittente_distinta). Qui NON c'e' il predicato: c'e' l'applicazione.
     --
     -- Uso: BEFORE INSERT OR UPDATE OF ente_incasso_id,
     --      emittente_soggetto_ruolo_id FOR EACH ROW
@@ -29,6 +28,16 @@ BEGIN
     --   a10_gen_codice (numera) e a10_guard_emittente_scope
     --   (giudica): l'emittente va risolto PRIMA di entrambi.
     -- =========================================================
+
+    -- Il canale si blocca PRIMA di leggere di chi e': il verbo che ne
+    -- cambia il conto lo prende FOR UPDATE, e uno dei due aspetta.
+    -- Senza, la distinta nascerebbe con l'azienda di prima.
+    IF NEW.ente_incasso_id IS NOT NULL THEN
+        PERFORM 1
+           FROM pagamenti.enti_incasso e
+          WHERE e.id = NEW.ente_incasso_id
+            FOR KEY SHARE;
+    END IF;
 
     IF TG_OP = 'INSERT' THEN
         -- I quattro livelli: dato (coerente col canale), dal
@@ -42,8 +51,7 @@ BEGIN
     -- UPDATE. ⭐ Un emittente messo a NULL NON si ri-riempie:
     --   parla il NOT NULL (23502, con column_name per il client).
     --   Ri-risolverlo dalla sessione sarebbe un cambio di
-    --   emittente che nessuno ha chiesto (scelta confermata da
-    --   Tid il 2026-09-15).
+    --   emittente che nessuno ha chiesto.
     IF NEW.emittente_soggetto_ruolo_id IS NULL THEN
         RETURN NEW;
     END IF;
@@ -58,7 +66,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_emittente()
-IS 'Applica a ogni scrittura su pagamenti.vendite_contabili la sede unica che dice di chi e'' la distinta (pagamenti.fn_get_emittente_distinta, D4 del brief distinta-numerata-sul-registro). In INSERT scrive NEW.emittente_soggetto_ruolo_id con i quattro livelli (dato e coerente col canale / dal canale / dall''operatore in sessione / rifiuto parlante); in UPDATE con l''emittente a NULL NON risolve — parla il NOT NULL, perche'' ri-riempirlo dalla sessione sarebbe un cambio di emittente che nessuno ha chiesto (scelta di Tid, 2026-09-15); in UPDATE con entrambi verifica solo la coerenza fra il canale nuovo e l''emittente della riga. ⚠️ Qui non c''e'' il predicato: c''e'' la sua applicazione. Il predicato sta nella funzione, che la madre fn_get_or_create_vendite_contabile chiama anche per la chiave di riuso. ⚠️ L''ORDINE DEI BEFORE ROW REGGE SUL NOME: trg_…_a10_emittente_ins_upd precede a10_gen_codice_ins (che numera sul registro dell''emittente) e a10_guard_emittente_scope_ins_upd (che giudica lo scope su questa colonna). Rinominare uno dei tre sposta la risoluzione dopo chi la usa. Rev 2026-09-15.';
+IS 'Applica a ogni scrittura su pagamenti.vendite_contabili la sede unica che dice di chi e'' la distinta (pagamenti.fn_get_emittente_distinta). Prima blocca il canale (FOR KEY SHARE), cosi'' nessuno ne cambia il conto o lo ritira mentre la distinta nasce. In INSERT scrive l''emittente: quello dato e coerente col canale, o quello del canale, o quello dell''operatore in sessione, altrimenti un rifiuto. In UPDATE un emittente a NULL non si riempie: parla il NOT NULL; con tutti e due verifica che il canale nuovo sia dell''emittente della riga. Il nome del trigger viene prima di a10_gen_codice_ins, che numera sul registro dell''emittente, e di a10_guard_emittente_scope_ins_upd, che giudica questa colonna.';
 ```
 
 </div>

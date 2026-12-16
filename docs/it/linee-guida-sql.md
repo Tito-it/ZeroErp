@@ -2177,8 +2177,7 @@ WITH CHECK (
 Non è un buco: con la colonna `NOT NULL` una riga col valore nullo non può esistere, quindi in
 lettura il ramo non seleziona niente, e in scrittura lascia parlare il vincolo. Il caso **«senza
 valore»** si prova in un pgTAP, che si aspetta `23502` con la RLS attiva: è lui il presidio, se
-una versione futura riducesse anche `num_nulls`. Esempio: `rls_enti_incasso_perimetro_incasso` e
-`db/pgtap/pagamenti/test-enti-incasso-conto-incasso.sql`.
+una versione futura riducesse anche `num_nulls`. Esempio: `rls_identita_scope_bindings_via_veste`.
 
 ### 10.7 Defense-in-depth, non sostituzione
 

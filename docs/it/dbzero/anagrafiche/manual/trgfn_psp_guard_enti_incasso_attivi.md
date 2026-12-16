@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_psp_guard_enti_incasso_attivi`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -21,16 +21,16 @@
 
 ### 🎯 Scopo Principale
 
-Un PSP con canali d'incasso accesi non si spegne: prima si spengono i canali, poi il PSP.
+Un PSP con canali d'incasso in uso non si spegne: prima si ritirano i canali, poi il PSP.
 
 ---
 
 ### Come decide
 
 È montata `BEFORE UPDATE OF attivo` su `anagrafiche.psp` (`trg_psp_a10_guard_enti_incasso_attivi_upd`), e scatta
-solo quando il PSP passa da acceso a spento. Conta i canali di `pagamenti.enti_incasso` accesi che nominano il
-**ruolo** del PSP: il canale nomina il ruolo, non la riga dei PSP, e ogni canale che nomina un ruolo PSP è un canale
-di quel PSP, qualunque sia il suo tipo.
+solo quando il PSP passa da acceso a spento. Conta i canali di `pagamenti.enti_incasso` in uso,
+cioè accesi e non ritirati, che nominano il **ruolo** del PSP: il canale nomina il ruolo, non la riga dei PSP, e solo
+un canale di tipo `PSP` lo nomina.
 
 Il legame non è una chiave esterna, perché il ruolo di un canale è polimorfo: per questo il controllo è scritto a
 mano e non lo genera l'automazione dello spegnimento.
@@ -43,7 +43,7 @@ conta tutti i canali, ha il `search_path` fissato e risponde solo il rifiuto.
 
 ### Codici errore
 
-* `E_PSP_ENTI_INCASSO_ATTIVI` (`CONFLITTO_STATO`) — il PSP ha canali d'incasso accesi.
+* `E_PSP_ENTI_INCASSO_ATTIVI` (`CONFLITTO_STATO`) — il PSP ha canali d'incasso in uso.
 
 ---
 
@@ -51,6 +51,7 @@ conta tutti i canali, ha il `search_path` fissato e risponde solo il rifiuto.
 
 * `db/pgtap/anagrafiche/test-ruoli-impresa-psp-vettore-gestore-v1.sql` — il PSP con un canale acceso non si spegne;
   spento il canale, sì.
+* `db/pgtap/pagamenti/test-enti-incasso-verbi-e-ritiro-v1.sql` — ritirato il canale, il PSP si spegne.
 
 ---
 

@@ -1,0 +1,81 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEL RITIRO, E NIENTE DI NUOVO SU UN CANALE RITIRATO
+#   Brief: brief-db-revisione-pagamenti §20 (giro 5).
+#
+#   La distinta del ripensamento ricopia il canale di quella che corregge: deve passare, o ogni incasso
+#   vecchio di un canale ritirato diventerebbe incorreggibile. La riconosce il WHEN, sulla coppia
+#   origine GENERATA e meta.origine RIPENSAMENTO, che scrive solo pagamenti.fn_ripensa_righe. Un rimborso
+#   e' GENERATA anche lui, ma il canale lo sceglie l'operatore: si ferma.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261216-35-create-trgfn-enti-incasso-guard-ritiro-mctit.yaml
+
+  - changeSet:
+      id: 20261216-35-create-trgfn-enti-incasso-guard-ritiro
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il ritiro di un canale d'incasso, e il rifiuto di una distinta nuova su un canale ritirato.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pagamenti.trgfn_enti_incasso_guard_ritiro()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              BEGIN
+                  -- Scopo: un canale si ritira solo se script.fn_check_ente_incasso_ritirabile
+                  --   non trova motivi. Solo quando la data si scrive o cambia.
+                  -- DEFINER: la check legge le distinte, che hanno la row security.
+                  IF NEW.obsoleto_dal IS NULL
+                     OR (TG_OP = 'UPDATE' AND NEW.obsoleto_dal IS NOT DISTINCT FROM OLD.obsoleto_dal) THEN
+                      RETURN NEW;
+                  END IF;
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'database', 'pagamenti.trgfn_enti_incasso_guard_ritiro',
+                      script.fn_check_ente_incasso_ritirabile(NEW.id, NEW.obsoleto_dal),
+                      'obsoleto_dal');
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_enti_incasso_guard_ritiro() IS
+                  'Guard del ritiro di un canale d''incasso: scrivere o cambiare obsoleto_dal chiede che script.fn_check_ente_incasso_ritirabile non trovi motivi, e solleva il primo. Riscrivere la stessa data, o toglierla, passa. SECURITY DEFINER: conta anche le distinte che chi scrive non vede.';
+
+              CREATE TRIGGER trg_enti_incasso_a10_guard_ritiro_ins_upd
+                  BEFORE INSERT OR UPDATE OF obsoleto_dal ON pagamenti.enti_incasso
+                  FOR EACH ROW EXECUTE FUNCTION pagamenti.trgfn_enti_incasso_guard_ritiro();
+
+              CREATE TRIGGER trg_vendite_contabili_a10_ente_incasso_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF ente_incasso_id ON pagamenti.vendite_contabili
+                  FOR EACH ROW
+                  WHEN (NOT (NEW.origine = 'GENERATA' AND COALESCE(NEW.meta ->> 'origine', '') = 'RIPENSAMENTO'))
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'pagamenti', 'enti_incasso', 'obsoleto_dal', 'ente_incasso_id', 'id');
+              COMMENT ON TRIGGER trg_vendite_contabili_a10_ente_incasso_non_ritirato_ins_upd ON pagamenti.vendite_contabili IS
+                  'Guard OBSOLETO: una distinta non nasce su un canale d''incasso ritirato, ne'' vi si sposta, E_CATALOGO_OBSOLETO_NUOVA_ISTANZA. Vale anche per il rimborso, che sceglie il suo canale. Passa solo la distinta del ripensamento (origine GENERATA, meta.origine RIPENSAMENTO), che eredita il canale di quella che corregge.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_a10_ente_incasso_non_ritirato_ins_upd ON pagamenti.vendite_contabili;
+              DROP TRIGGER IF EXISTS trg_enti_incasso_a10_guard_ritiro_ins_upd ON pagamenti.enti_incasso;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_enti_incasso_guard_ritiro();

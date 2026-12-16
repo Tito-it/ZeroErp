@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,6 +37,7 @@
 > * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — le condizioni che la matrice non porta
 > * [pagamenti.trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) — si chiude solo registrando
 > * [pagamenti.trgfn_vendite_contabili_guard_ente_centro](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_ente_centro) — la coerenza fra canale e centro
+> * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — un canale ritirato non si usa più
 > * [pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_sistemazione) — una distinta nata da un atto non si aggancia a un lotto
 > * [pagamenti.trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente) — la distinta si lega solo a un lotto della sua azienda
 > * [pagamenti.trgfn_sistemazioni_guard_dati](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_dati) — la compensazione sta sul centro dedicato
@@ -301,6 +302,7 @@ guard di scrittura sull'utente di sessione.
 | [trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) | di validare con righe non lavorate o un totale che non quadra; di riaprire o annullare una distinta non manuale |
 | [trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) | di chiudere una distinta senza registrarla: senza conferma, o con righe che la registrazione porta altrove |
 | [trgfn_vendite_contabili_guard_ente_centro](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_ente_centro) | le incoerenze fra centro e canale |
+| [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) | di usare un canale ritirato, alla nascita o spostando la distinta; passa la distinta generata da un ripensamento |
 | [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) | di scrivere una distinta di un emittente fuori dal proprio perimetro |
 
 ---
@@ -319,6 +321,7 @@ guard di scrittura sull'utente di sessione.
 * `E_PAGAMENTI_CHIAMATA_NON_VALIDA` — l'emittente dato non è un emittente fiscale (tecnico).
 * `E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE` — emittente e canale appartengono a emittenti
   diversi, alla nascita o spostando il canale.
+* `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` — il canale è ritirato.
 * `E_CONFIG_MANCANTE` — il canale non porta a nessun emittente, o l'emittente non ha il
   registro della distinta.
 * `E_CONTABILE_EMITTENTE_OBBLIGATORIO` — né emittente, né canale, né operatore in sessione.

@@ -1,0 +1,104 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CANALE D'INCASSO PORTA LA SUA AZIENDA, IL CENTRO E LA DATA DEL RITIRO
+#   Brief: brief-db-revisione-pagamenti §20 (giro 5).
+#
+#   L'azienda si ricavava dal conto con due join, e un indice unico non attraversa le tabelle: il
+#   codice era unico su tutto il database, e il rifiuto rivelava il codice di un'altra azienda.
+#   La filiale era una copia: conti_bancari.bank_branch_id e' NOT NULL, dal conto si legge sempre.
+#   Il centro era facoltativo, e una distinta su un canale senza centro falliva dopo.
+#   I due trigger generati che nominano la filiale si tolgono qui con IF EXISTS: li crea il runner delle
+#   automazioni, e sul database costruito da zero a questo punto non ci sono.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261216-30-alter-enti-incasso-azienda-ritiro-e-forma-mctit.yaml
+
+  - changeSet:
+      id: 20261216-30-alter-enti-incasso-azienda-ritiro-e-forma
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pagamenti.enti_incasso: azienda dal conto, codice unico per azienda, centro obbligatorio, ruolo solo sui
+        canali PSP, data del ritiro; via la filiale.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Liquibase gira coi vincoli differiti: un UPDATE che accoda trigger prima di un
+              -- ALTER TABLE lo farebbe rifiutare.
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              ALTER TABLE pagamenti.enti_incasso
+                  ADD COLUMN emittente_soggetto_ruolo_id bigint,
+                  ADD COLUMN obsoleto_dal date;
+
+              DO $forma$
+              DECLARE
+                  v_rotti text;  -- un elenco di codici composto qui
+              BEGIN
+                  UPDATE pagamenti.enti_incasso e
+                     SET emittente_soggetto_ruolo_id = ef.soggetto_ruolo_id
+                    FROM anagrafiche.soggetti_ruoli_conti_bancari src
+                    JOIN anagrafiche.emittenti_fiscali ef ON ef.soggetto_ruolo_id = src.soggetto_ruolo_id
+                   WHERE src.id = e.soggetto_ruolo_conto_bancario_id;
+
+                  -- Un canale che non sta nella forma nuova si corregge a mano: scegliere qui
+                  -- l'azienda o il centro sposterebbe del denaro.
+                  SELECT string_agg(e.codice, ', ' ORDER BY e.codice)
+                    INTO v_rotti
+                    FROM pagamenti.enti_incasso e
+                   WHERE num_nulls(e.emittente_soggetto_ruolo_id, e.centro_riscossione_id) > 0
+                      OR (e.tipo <> 'PSP' AND e.soggetto_ruolo_id IS NOT NULL);
+                  IF v_rotti IS NOT NULL THEN
+                      RAISE EXCEPTION 'Canali d''incasso da correggere prima (conto di una nostra azienda, centro indicato, ruolo solo sui PSP): %', v_rotti;
+                  END IF;
+              END
+              $forma$;
+
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              DROP TRIGGER IF EXISTS trg_enti_incasso_a10_bank_branches_require_attivo_ins_upd ON pagamenti.enti_incasso;
+              DROP TRIGGER IF EXISTS trg_bank_branches_a10_enti_incasso_block_deact_upd ON anagrafiche.bank_branches;
+
+              ALTER TABLE pagamenti.enti_incasso
+                  DROP CONSTRAINT chk_enti_incasso_bank_branch_tipo,
+                  DROP CONSTRAINT fk_enti_incasso_bank_branch,
+                  DROP CONSTRAINT uq_enti_incasso_codice,
+                  DROP COLUMN bank_branch_id,
+                  ALTER COLUMN emittente_soggetto_ruolo_id SET NOT NULL,
+                  ALTER COLUMN centro_riscossione_id SET NOT NULL,
+                  ADD CONSTRAINT uq_enti_incasso_emittente_codice UNIQUE (emittente_soggetto_ruolo_id, codice),
+                  ADD CONSTRAINT fk_enti_incasso_emittente
+                      FOREIGN KEY (emittente_soggetto_ruolo_id) REFERENCES anagrafiche.emittenti_fiscali (soggetto_ruolo_id),
+                  ADD CONSTRAINT chk_enti_incasso_ruolo_solo_psp CHECK (tipo = 'PSP' OR soggetto_ruolo_id IS NULL);
+
+              -- La decisione sull'indice di una FK che non c'e' piu'.
+              DELETE FROM dbops.fk_index_policy
+               WHERE schema_name = 'pagamenti' AND table_name = 'enti_incasso'
+                 AND constraint_name = 'fk_enti_incasso_bank_branch';
+
+              COMMENT ON TABLE pagamenti.enti_incasso IS
+                  'I canali d''incasso: da dove arriva il denaro dei clienti (banca, poste, PSP, altro) e su quale conto dell''azienda atterra. Il conto dice di quale azienda e'' ogni distinta del canale. L''applicazione legge soltanto: scrivono pagamenti.fn_crea_ente_incasso e pagamenti.fn_modifica_ente_incasso. Dalla prima distinta conto, centro, tipo e prestatore non cambiano piu''; un canale che non si usa piu'' si ritira con obsoleto_dal.';
+              COMMENT ON COLUMN pagamenti.enti_incasso.emittente_soggetto_ruolo_id IS
+                  'L''azienda del canale (anagrafiche.emittenti_fiscali.soggetto_ruolo_id): il titolare del conto. La scrive pagamenti.trgfn_enti_incasso_emittente dal conto, a ogni scrittura: un valore dato da chi scrive si ignora. Regge il perimetro della riga e l''unicita'' del codice per azienda.';
+              COMMENT ON COLUMN pagamenti.enti_incasso.obsoleto_dal IS
+                  'La data da cui il canale e'' ritirato. NULL: in uso. Va dal giorno dell''ultima distinta a oggi, e chiede che nessuna distinta del canale sia ancora aperta (script.fn_check_ente_incasso_ritirabile). Su un canale ritirato non nasce una distinta, tranne quella che corregge un incasso gia'' registrato (pagamenti.fn_ripensa_righe). Togliendo la data il canale torna in uso.';
+              COMMENT ON COLUMN pagamenti.enti_incasso.codice IS
+                  'Il codice del canale, unico nell''azienda: due aziende possono usare lo stesso.';
+              COMMENT ON COLUMN pagamenti.enti_incasso.centro_riscossione_id IS
+                  'Il centro di riscossione delle distinte di questo canale. Obbligatorio, e mai un centro interno (fondi fattura, compensazioni).';
+              COMMENT ON COLUMN pagamenti.enti_incasso.soggetto_ruolo_id IS
+                  'Il prestatore di un canale di tipo PSP: il ruolo PSP di anagrafiche.psp. Obbligatorio su un PSP, vuoto sugli altri tipi.';
+              COMMENT ON COLUMN pagamenti.enti_incasso.soggetto_ruolo_conto_bancario_id IS
+                  'Il conto dell''azienda su cui atterra il denaro del canale (anagrafiche.soggetti_ruoli_conti_bancari), su tutti i tipi: anche il saldo di un PSP arriva su un conto. Dice di chi e'' il denaro prima che abbia una fattura, e da lui vengono l''azienda del canale e la filiale. Deve essere un conto di uso INCASSO di una nostra azienda: lo controllano pagamenti.trgfn_enti_incasso_guard_conto_incasso e pagamenti.trgfn_enti_incasso_emittente.';

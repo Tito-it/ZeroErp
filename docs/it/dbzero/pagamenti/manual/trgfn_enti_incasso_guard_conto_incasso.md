@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_enti_incasso_guard_conto_incasso`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,6 +11,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [pagamenti.trgfn_enti_incasso_emittente](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_emittente) — scrive l'azienda del canale dal conto, e rifiuta un conto che non è di una nostra azienda
 > * [script.fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura) — il modello da seguire se il conto entra sotto row security
 > * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — rifiuta prima di lui un conto che non esiste
 > * [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta) — risale dal conto all'emittente delle distinte del canale
@@ -77,13 +78,12 @@ la row security **spenta**.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Di chi è il conto lo guarda un altro trigger
 
-* **Il legame d'incasso di un soggetto che non è un emittente.** Il guard guarda l'uso e non di chi
-  è il legame, e un legame `INCASSO` può stare anche sul ruolo di un cliente. Un canale appoggiato
-  lì non porta a nessuna azienda: la policy degli enti lo rifiuta a un operatore con un errore di
-  permesso, lo lascia passare a chi ha il perimetro «tutti», e ogni distinta di quel canale
-  fallisce poi con `E_CONFIG_MANCANTE`.
+Questo guard guarda l'uso, non il titolare: un legame `INCASSO` può stare anche sul ruolo di un
+cliente. Che il titolare sia una nostra azienda lo controlla
+[pagamenti.trgfn_enti_incasso_emittente](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_emittente),
+con `E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE`.
 
 ---
 

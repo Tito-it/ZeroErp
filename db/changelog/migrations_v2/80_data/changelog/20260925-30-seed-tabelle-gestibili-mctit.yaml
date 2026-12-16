@@ -94,6 +94,7 @@ databaseChangeLog:
               - column: { name: lookup,         type: BOOLEAN }
               - column: { name: pannello,       type: BOOLEAN }
               - column: { name: ammette_righe_nuove, type: BOOLEAN }
+              - column: { name: solo_super_admin, type: BOOLEAN }
         - sql:
             splitStatements: false
             sql: |

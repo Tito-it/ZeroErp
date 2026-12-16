@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `pagamenti.vw_eccedenze_da_sistemare`
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -122,15 +122,6 @@ mostra 100 e 40.
 * ⚠️ La vista dipende dalla forma del risultato di quella funzione: cambiarne le colonne
   vuol dire togliere e ricreare la vista nello stesso passo, così il database non resta mai
   senza l'una o senza l'altra.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Un documento a totale zero si vede ma non si sistema.** La conferma di una sistemazione misura
-  l'eccedenza col solo cambio di segno, che a totale zero non c'è, e rifiuta.
-* **Il riporto confermato non riduce `eccedenza_disponibile`.** Il suo fondo nasce con l'importo in
-  valore assoluto, quindi nel verso opposto al credito che impegna.
 
 ---
 

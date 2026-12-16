@@ -775,8 +775,9 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   testata la scrivono i verbi della distinta, la registrazione e la correzione, i
 --   legami il get-or-create e il sync del fondo, tutti DEFINER.
 --   Dal giro 3 (brief §15) anche le RIGHE: i cinque verbi e i processi DEFINER.
+--   Dal giro 5 (brief §20) anche i CANALI D'INCASSO: i loro due verbi.
 --   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e dei forward
---   90_end/20261212-16, 90_end/20261213-18 e 90_end/20261214-88;
+--   90_end/20261212-16, 90_end/20261213-18, 90_end/20261214-88 e 90_end/20261216-47;
 --   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` lo dice se non lo fa.
 SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
 FROM (VALUES ('pagamenti.vendite_movimenti'), ('pagamenti.sistemazioni'),
@@ -784,7 +785,7 @@ FROM (VALUES ('pagamenti.vendite_movimenti'), ('pagamenti.sistemazioni'),
              ('pagamenti.vendite_contabili_stati'), ('pagamenti.vendite_contabili_righe_stati'),
              ('pagamenti.centri_riscossione'), ('pagamenti.sepa_mandati'),
              ('pagamenti.vendite_contabili'), ('pagamenti.vendite_contabili_lotti'),
-             ('pagamenti.vendite_contabili_righe')) AS t(nome)
+             ('pagamenti.vendite_contabili_righe'), ('pagamenti.enti_incasso')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 

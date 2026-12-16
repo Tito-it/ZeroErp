@@ -230,9 +230,10 @@ databaseChangeLog:
               - column: { name: user_update,    type: STRING }
 
         # ── 2) Il catalogo della RIGA ────────────────────────────────────
-        #   ⚠️ primaryKey "codice" e non "id": questo CSV non porta la colonna
+        #   ⚠️ primaryKey "codice_interno" e non "id": questo CSV non porta la colonna
         #   id, e li' gli id NON sono un contratto — chi scrive una funzione
-        #   risolve sempre per codice_interno.
+        #   risolve sempre per codice_interno. ⛔ E non "codice": e' l'etichetta, e su
+        #   una riga rinominata il ricaricamento urterebbe l'unicita' di codice_interno.
         - loadUpdateData:
             relativeToChangelogFile: true
             file: ../sql/pagamenti/vendite_contabili_righe_stati.csv
@@ -240,7 +241,7 @@ databaseChangeLog:
             schemaName: pagamenti
             separator: ","
             encoding: UTF-8
-            primaryKey: "codice"
+            primaryKey: "codice_interno"
             columns:
               - column: { name: codice,               type: STRING }
               - column: { name: codice_interno,       type: STRING }

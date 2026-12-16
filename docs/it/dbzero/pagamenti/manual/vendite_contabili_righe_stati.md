@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_righe_stati`
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -138,9 +138,10 @@ dopo la creazione. Il codice si scrive in maiuscolo.
 ### Chi scrive il catalogo
 
 Oltre al seme, il catalogo è nel **pannello di configurazione**, con la nascita di righe nuove
-ammessa: il verbo del pannello crea stati e ne modifica codice, descrizione, bandiere, ordine,
+ammessa e **solo per un SUPER_ADMIN**, perché è di tutte le aziende: il verbo del pannello crea stati e ne modifica codice, descrizione, bandiere, ordine,
 `attivo`, `meta` e `obsoleto_dal`. Fuori dal pannello l'applicazione la **legge soltanto**.
-Una modifica sulle colonne del CSV dura fino al prossimo caricamento del seme.
+Una modifica sulle colonne del CSV dura fino al prossimo caricamento del seme, che riconosce le
+righe dal codice interno: un `codice` cambiato torna quello del seme.
 
 Uno stato non si spegne finché lo nomina una riga o una transizione accesa della matrice: il
 rifiuto chiede di ritirarlo con `obsoleto_dal`.
@@ -149,15 +150,12 @@ rifiuto chiede di ritirarlo con `obsoleto_dal`.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Le bandiere si cambiano dal pannello.** Nessuna colonna è riservata al
+* **Un SUPER_ADMIN cambia le bandiere dal pannello.** Nessuna colonna è riservata al
   seme, e ogni bandiera la legge il codice: `lavorata` accesa su `DA_ABBINARE` lascia validare una
   distinta con righe che nessuno ha guardato; `is_postabile` o `richiede_abbinamento` spostati
   cambiano che cosa si registra e che cosa si pretende da una riga; così `ha_movimento` e
   `codice_interno_alla_registrazione`, che decidono dove la registrazione porta il denaro, e
   `nascita_ammessa`, che apre le nascite in uno stato.
-* **Un `codice` cambiato dal pannello si scontra col seme.** Al caricamento successivo del CSV
-  il seme proverebbe a far nascere una seconda riga col codice del seme e lo stesso codice
-  interno, che l'unicità di `codice_interno` rifiuta.
 
 ---
 

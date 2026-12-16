@@ -1,6 +1,6 @@
 # Guida — Mandare in pensione una voce di catalogo (`obsoleto_dal`)
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori database e backend
 >
@@ -265,6 +265,18 @@ data sarebbe una seconda sede dello stesso fatto.
 
 ---
 
+## Il caso del canale d'incasso
+
+Un canale d'incasso ([`pagamenti.enti_incasso`](/dbzero/pagamenti/tabelle/enti_incasso)) si ritira come il
+posto vuoto: solo quando non ha distinte aperte, e con una data che va dal giorno dell'ultima distinta a **oggi**.
+Con una data futura, fra oggi e quel giorno ne nascerebbero altre. I motivi li elenca
+[`script.fn_check_ente_incasso_ritirabile`](/dbzero/script/funzioni/fn_check_ente_incasso_ritirabile).
+
+Dopo il ritiro non nasce una distinta nuova e non esce un rimborso. Passa una cosa sola: la distinta che **corregge**
+un incasso già registrato, perché eredita il canale e non lo sceglie.
+
+---
+
 ## Quando smettere di cablare a mano
 
 Oggi si aggancia **un trigger per relazione**: semplice e leggibile finché i casi sono pochi.
@@ -277,7 +289,7 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 
 ## Dove è applicato
 
-**La colonna** è su diciotto tabelle, in sette schemi:
+**La colonna** è su diciannove tabelle, in sette schemi:
 
 | Schema      | Cataloghi con `obsoleto_dal`                                                           |
 | ----------- | -------------------------------------------------------------------------------------- |
@@ -285,11 +297,11 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `catalogo`  | `articoli`                                                                             |
 | `config`    | `classi_errore`, `codici_errore`, `eventi_dominio`, `registri_giornale`, `tipi_entita`, `tipi_garanzia`, `stradario` (la via soppressa) |
 | `dbops`     | `processi`, `presidi`                                                                  |
-| `pagamenti` | `vendite_contabili_stati`, `vendite_contabili_righe_stati`                             |
+| `pagamenti` | `vendite_contabili_stati`, `vendite_contabili_righe_stati`; `enti_incasso`: entità, il canale che non si usa più |
 | `anagrafiche` | `conti_bancari`, `emittenti_fiscali`: non cataloghi ma entità, il conto che la banca ha chiuso e l'azienda che smette |
 | `magazzino` | `magazzini`, `ubicazioni`: entità, il posto che si svuota e chiude |
 
-**Il guard generico** è agganciato su trentotto relazioni:
+**Il guard generico** è agganciato su trentanove relazioni:
 
 | Figlio (istanza)            | FK                    | Padre (catalogo)            | Esenzione                              |
 | --------------------------- | --------------------- | --------------------------- | -------------------------------------- |
@@ -315,6 +327,7 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `vendite.resi_righe_rientri` | `ubicazione_id` | `magazzino.ubicazioni` | — |
 | `anagrafiche.indirizzi_dettaglio` | `stradario_id` | `config.stradario` | — |
 | `anagrafiche.clienti` | `garanzia_tipo` | `config.tipi_garanzia` (`codice_interno`) | — |
+| `pagamenti.vendite_contabili` | `ente_incasso_id` | `pagamenti.enti_incasso` | la distinta generata da un ripensamento |
 
 **Il guard a due passi** serve le righe che nominano il padre attraverso un **ponte**:
 [`dbops.trgfn_child_requires_non_obsolete_via_ponte`](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte),

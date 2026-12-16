@@ -14,7 +14,7 @@
 --    3) ⭐ ...e il verbo lo registra, senza forzature
 --    4) ...e le due rate restano saldate, ciascuna dall'incasso dell'altra
 --    5) ⭐ la lettura nomina TUTTE le destinazioni senza spazio: riga e posizione
---    6) ...coi numeri: residuo e importo
+--    6) ...coi numeri: residuo, importo e importo della rata
 --    7) ⭐ una destinazione senza spazio occupa la rata: anche quella dopo ci sbatte
 --    8) ⛔ il verbo, con lo stesso elenco, si ferma: E_RIGA_CONTABILE_CAPIENZA_SUPERATA
 --    9) ⛔ forzandone una sola delle due il verbo si ferma ancora
@@ -172,7 +172,7 @@ CREATE OR REPLACE FUNCTION pg_temp.fuori(p_ripensamenti jsonb) RETURNS text LANG
   SELECT string_agg(t.et || '/' || c.posizione, ',' ORDER BY c.ordine)
     FROM pagamenti.fn_get_ripensamento_fuori_capienza((SELECT id FROM tmp_d), p_ripensamenti)
          WITH ORDINALITY AS c(contabile_riga_id, posizione, fattura_id, scadenza_id, numero_rata,
-                              data_scadenza, residuo, importo, ordine)
+                              data_scadenza, residuo, importo, importo_rata, ordine)
     JOIN tmp_righe t ON t.id = c.contabile_riga_id;
 $f$;
 
@@ -238,11 +238,12 @@ SELECT is(pg_temp.fuori(pg_temp.elenco(false, false)), 'RC/3,RD/2',
   '5) la lettura nomina TUTTE le destinazioni senza spazio: riga e posizione');
 
 SELECT is(
-  (SELECT string_agg(format('%s:%s:%s', s.et, c.residuo::numeric(18,2), c.importo), ',' ORDER BY s.et)
+  (SELECT string_agg(format('%s:%s:%s:%s', s.et, c.residuo::numeric(18,2), c.importo,
+                            c.importo_rata::numeric(18,2)), ',' ORDER BY s.et)
      FROM pagamenti.fn_get_ripensamento_fuori_capienza((SELECT id FROM tmp_d), pg_temp.elenco(false, false)) c
      JOIN tmp_rate s ON s.id = c.scadenza_id AND s.fattura_id = c.fattura_id),
-  'R1:0.00:40.00,R2:0.00:20.00',
-  '6) ...coi numeri: residuo e importo');
+  'R1:0.00:40.00:100.00,R2:0.00:20.00:200.00',
+  '6) ...coi numeri: residuo, importo e importo della rata');
 
 -- RC 150 su R2 ci sta (restano 50); RD 100 no, e RD 20 ci starebbe solo se la
 -- destinazione prima non occupasse niente.

@@ -21,6 +21,7 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
 | ammette_righe_nuove | boolean | NO | true |
+| solo_super_admin | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

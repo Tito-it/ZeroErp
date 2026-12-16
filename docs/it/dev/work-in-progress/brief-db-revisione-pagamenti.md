@@ -2,8 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-16
 
-**Riparte la sessione DB**, col giro 5, le anagrafiche (§20). Le ricadute BE/FE del giro 4b sono fatte, riviste e
-committate il 2026-12-16 (§19.10, `dev/backend-tid`). Nella risposta c'è una nota per la sessione DB (📮).
+**Il giro 5, le anagrafiche, è applicato** il 2026-12-16 da Tid (`20261216-30 … -47`, §20.12, §20.13), su scratch e dbdev, coi
+pgTAP verdi e la doc rigenerata. Riparte il team BE/FE con le ricadute del §20.10, **per prima R-G5-1**: finché non c'è, elenco e
+dettaglio dei canali vanno in errore. La sessione DB può partire col giro dei metadati (§21). Le ricadute BE/FE del giro 4b sono fatte, riviste e
+committate il 2026-12-16 (§19.10, `dev/backend-tid`). La nota per la sessione DB (📮) entra nel giro 5 (§20.6, punto 7).
 Il giro 4b è chiuso lato DB: i changeSet `20261214-98 … 20261215-14` e `20261216-06 … -09` e la colonna `eccedenza_disponibile`
 della lista 53 (§18, R-G4a-3) sono applicati il 2026-12-16 da Tid, su scratch e dbdev, con i pgTAP verdi e la doc rigenerata.
 Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`dev/backend-tid`).
@@ -19,15 +21,19 @@ Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`de
 | 5c | sessione DB, poi Tid | ✅ Le dodici funzioni del blocco in join: tre changeSet, presidio, regola nelle linee guida, prove, apply, pgTAP verdi, doc e commit (2026-12-16) | §19.13 | — |
 | 5d | sessione DB, poi Tid | ✅ La corsa su «cancella il fondo»: un changeSet, provato con due sessioni; apply, pgTAP verdi, doc e commit (2026-12-16) | §19.14 | — |
 | 6 | team BE/FE, poi Tid | ✅ Le ricadute del 4b: R-G4b-1 … R-G4b-6, con revisione e commit (2026-12-16) | §19.10 | — |
-| 7 | **sessione DB** ⏭️, poi Tid | Giro 5, le anagrafiche: disegno, via, costruzione, apply. Non dipende dal 4b | §20 | — |
-| 8 | team BE/FE | Le ricadute del giro 5: i canali dai verbi, i form del pannello | §20.3 | 7 |
-| 9 | sessione DB | Il giro dei metadati (`COMMENT`) | §21 | 5, 7 |
-| 10 | sessione DB | I presidi che nessun giro ha portato | §22 | 5, 7 |
+| 7a | sessione DB | ✅ Giro 5, le anagrafiche: il disegno di dettaglio (2026-12-16) | §20.5 … §20.11 | — |
+| 7b | **Tid** | ✅ D-G5-1 (a), D-G5-2 (a), D-G5-3 (a), il via e il range (2026-12-16) | §20.8 | 7a |
+| 7c | **team BE/FE** ⏭️ | R-G5-1, **urgente**: la filiale del canale letta dal conto. L'apply è già fatto | §20.10 | 7b |
+| 7d | sessione DB | ✅ Giro 5, la costruzione: 18 changeSet, CSV, pgTAP, guide, prove (2026-12-16) | §20.12 | 7b |
+| 7e | Tid | ✅ `/verifica-db`, apply, pgTAP verdi, doc rigenerata e commit (2026-12-16) | §20.12, §20.13 | 7d |
+| 8 | team BE/FE | Le ricadute del giro 5: i canali dai verbi, i form del pannello | §20.10 | 7e |
+| 9 | sessione DB | Il giro dei metadati (`COMMENT`) | §21 | 7e |
+| 10 | sessione DB | I presidi che nessun giro ha portato | §22 | 7e |
 | 11 | Tid, sessione DB | La chiusura: suite intera, collaudo a video, residui, archiviazione | §23 | 1 … 10 |
 
-**Decisioni aperte di Tid:** nessuna sul 4b. Quelle già prese per i giri rimasti sono al §19.1, al §19.8 e al §20.1.
-**Da committare:** le ricadute BE/FE del giro 4b, su `dev/backend-tid`. Il giro 4b è su `dev/db-tid` dal 2026-12-16, da pushare. Il giro 4a lato DB è nella PR #480, le sue
-ricadute BE/FE nella PR #481.
+**Decisioni aperte di Tid:** nessuna. Quelle già prese per i giri rimasti sono al §19.1, al §19.8, al §20.1 e al §20.8.
+**Da committare:** niente. Il giro 4b e le sue ricadute BE/FE sono in
+`Tito-dev` con le PR #483 … #485.
 
 > **Ultima revisione:** 2026-12-16. **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** richiesta di Tid, 2026-12-12: una revisione dello schema `pagamenti` sullo stile di
@@ -107,11 +113,13 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
   * [x] Apply di `20261216-06 … -09`, pgTAP, doc rigenerata, commit (Tid, 2026-12-16)
   * [x] Le ricadute BE/FE (§19.10), 2026-12-16; il commit è di Tid
 * **Giro 5** (§20)
-  * [ ] Il disegno di dettaglio, con «Garanzie ritirate» per Q4 (b) e Q7 (b)
-  * [ ] Il via di Tid e il range
-  * [ ] La costruzione e la prova sullo scratch
-  * [ ] `/verifica-db`, apply, pgTAP come app, doc rigenerata
-  * [ ] Le ricadute BE/FE (§20.3)
+  * [x] Il disegno di dettaglio, con «Garanzie ritirate» per Q4 (b) e Q7 (b) (2026-12-16, §20.5 … §20.11)
+  * [x] D-G5-1 (a), D-G5-2 (a) e D-G5-3 (a) (Tid, 2026-12-16, §20.8)
+  * [x] Il via di Tid e il range (2026-12-16)
+  * [x] La costruzione e la prova sullo scratch (2026-12-16, §20.12)
+  * [x] `/verifica-db` (2026-12-16, §20.13)
+  * [x] Apply, pgTAP come app, doc rigenerata (Tid, 2026-12-16)
+  * [ ] Le ricadute BE/FE (§20.10): R-G5-1 per prima, l'apply è già fatto
 * [ ] Il giro dei metadati (§21)
 * [ ] I presidi rimasti (§22)
 * [ ] La chiusura (§23)
@@ -651,7 +659,7 @@ del dominio che scrive da sé.
   SUPER_ADMIN. Così la schermata resta e il guard è uno solo. Vale anche per le colonne arrivate dopo il censimento
   (`nascita_ammessa`, `is_registrata`, `ha_movimento`, `codice_interno_alla_registrazione`). Il lucchetto di `codice_interno`
   resta anche per il SUPER_ADMIN.
-* **S-A3** — resta metà: l'indice unico su `codice_interno` c'è; il loader `20260213-05` ha ancora per chiave `codice`, quindi
+* **S-A3** (il loader è un altro: §20.5) — resta metà: l'indice unico su `codice_interno` c'è; il loader `20260213-05` ha ancora per chiave `codice`, quindi
   un codice rinominato si scontra col ricaricamento del CSV.
 * **S-A4, S-A5** (Q3, Q4) — il ritiro del canale, e il lucchetto su conto, centro e tipo quando c'è storia. Il guard del PSP
   conta i canali non ritirati. I lucchetti si dichiarano al presidio dell'immutabilità.
@@ -680,13 +688,258 @@ cantiere SDD. La tabella oggi è in sola lettura.
 * I form del pannello sui tre cataloghi diventano in sola lettura per chi non è SUPER_ADMIN.
 * I codici d'errore nuovi, con le chiavi i18n.
 
-### 20.4 Prima di scrivere
+### 20.4 Prima di scrivere (✅ fatto il 2026-12-16: §20.8 e §20.11)
 
 * **Guide**: `gestione-dei-pagamenti` (i «non copre» del centro e del canale), `gestione-conti-bancari`,
   `architettura-permessi-e-autorizzazioni`, `uso-di-obsoleto`.
 * **Da chiedere a Tid al disegno**: se la bandiera del SUPER_ADMIN si accende anche su `config.termini_pagamento`. È nel
   pannello con le colonne di calcolo scrivibili anche su un termine in uso, ed è la stessa domanda di Q2 fuori da questo
   schema (§9.2).
+
+### 20.5 Il disegno di dettaglio: che cosa si è visto (2026-12-16)
+
+Riletti sul catalogo di dbdev i corpi vivi, i vincoli, i trigger e i lettori di `enti_incasso`, dei cataloghi e del mandato.
+Solo letture: niente di questo paragrafo è ancora provato con un changeSet.
+
+**Cinque cose che il §20.2 non diceva:**
+
+* **Il ripensamento ricopia il canale.** `fn_ripensa_righe` crea la distinta nuova con l'`ente_incasso_id` di quella
+  sbagliata. Un divieto secco «niente distinte su un canale ritirato» renderebbe incorreggibile ogni incasso vecchio di quel
+  canale. Il ripensamento deve passare; una distinta nuova e un rimborso no.
+* **L'unicità per azienda vuole una colonna.** L'azienda del canale oggi si ricava dal conto, con due join, e un indice unico
+  non attraversa le tabelle. Il valore derivato non può divergere: il conto di un legame è bloccato
+  (`E_CONTO_LEGAME_IMMUTABILE`) e ogni ruolo ha un solo emittente (`uq_emittenti_fiscali_ruolo`).
+* **La filiale sul canale è una copia.** `conti_bancari.bank_branch_id` è `NOT NULL`: dal conto la filiale si legge sempre.
+* **La corsa sul conto.** «Nessuna distinta nomina il canale» e «nasce una distinta su quel canale» sono due controlli in due
+  sessioni. Senza un lucchetto comune il canale può cambiare azienda mentre la distinta nasce con quella di prima.
+* **S-A3 è in due posti.** I due cataloghi li caricano due mirror: `20260821-30`, ri-ancorato, e `20260213-05`, ancora
+  `runOnChange`. La chiave `codice` sulle righe è voluta, perché quel CSV non porta `id`: in tutti e due diventa
+  `codice_interno`, che è unico e non cambia.
+
+### 20.6 Le forme
+
+**1. Il canale, la tabella.**
+
+| Che cosa | Come | Chiude |
+| --- | --- | --- |
+| `emittente_soggetto_ruolo_id`, nuova | `NOT NULL`, FK verso `emittenti_fiscali(soggetto_ruolo_id)`, la scrive un trigger `a10` dal conto. Conto che non è di una nostra azienda: `E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE` | S-A6 |
+| Guard di scope | Quello comune, `trgfn_guard_emittente_scope`, sulla colonna nuova. Serve anche coi verbi: copre gli scrittori futuri | S-A7 |
+| `UNIQUE (emittente_soggetto_ruolo_id, codice)` | Al posto di `uq_enti_incasso_codice` | S-A10 |
+| `bank_branch_id` | Si elimina, col `CHECK`, la FK, la riga in `dbops.fk_index_policy` e i trigger generati che la nominano | S-A9 |
+| `centro_riscossione_id` | `NOT NULL`, e mai un centro interno. Vale nei due versi: un centro con canali non diventa interno | S-A8 |
+| `soggetto_ruolo_id` | Nullo fuori da `PSP`: `CHECK`, più il messaggio di dominio nel guard PSP | S-A15 |
+| `obsoleto_dal`, nuova | La data del ritiro | S-A4 |
+| Storico | Ambito `SR` sulla colonna nuova | S-A14 |
+
+Con il centro obbligatorio `E_ENTE_INCASSO_SENZA_CENTRO` non è più raggiungibile: si toglie il ramo e si ritira il codice.
+
+**2. L'identità (Q4).** Un guard `a05`, dichiarato al presidio dell'immutabilità: conto, centro e tipo non cambiano se una
+distinta, in qualunque stato, nomina il canale (`E_ENTE_INCASSO_IDENTITA_IMMUTABILE`). Vale anche per il ruolo del PSP (D-G5-2).
+`codice` e `descrizione` restano modificabili: sono l'etichetta, e `codice_interno` è già fermo.
+
+**3. Il ritiro (Q3).** È la data `obsoleto_dal` scritta dal verbo di modifica, come per i magazzini. Si rifiuta se c'è una
+distinta non finale. Su un canale ritirato:
+
+* una distinta nuova e un rimborso si rifiutano; il ripensamento passa;
+* il guard del PSP e `vw_psp_dettaglio.canali_attivi` non lo contano più: il PSP si può chiudere;
+* chi lo spegne con `attivo` e ha una storia riceve già `E_ATTIVO_BLOCK_SI_RITIRA`, dal guard comune.
+
+**4. I due lucchetti.** Il verbo di modifica prende la riga del canale `FOR UPDATE`, da sola, e poi legge il resto (regola del
+§19.13). La distinta che nasce prende il canale `FOR KEY SHARE` **prima** di ricavarne l'azienda. Chi arriva secondo aspetta, e
+rilegge.
+
+**5. I verbi.** `pagamenti.fn_crea_ente_incasso` e `pagamenti.fn_modifica_ente_incasso`, sulla forma di
+`magazzino.fn_crea_magazzino` e `fn_modifica_magazzino`: del proprietario, livello `TUTTO` su `pagamenti`, elenco chiuso dei
+campi, fuori perimetro `E_ENTE_INCASSO_NON_TROVATO`. L'app resta con la sola lettura, nelle tre sedi della postura.
+
+**6. Il pannello (Q2).** `config.tabelle_gestibili.solo_super_admin`, `NOT NULL DEFAULT false`, accesa sui tre cataloghi di
+`pagamenti`. `config.fn_pannello_scrivi` la legge e chiede il SUPER_ADMIN. La lettura non cambia.
+
+**7. La nota del BE (📮 §19.10).** `fn_get_ripensamento_fuori_capienza` guadagna `importo_rata`, in coda. Cambia il tipo reso,
+quindi si toglie e si ricrea coi suoi `GRANT`. La pagina di `vw_rate_fuori_capienza` dice che l'etichetta segue il segno
+di `importo_rata`.
+
+**S-G12** si conferma, ma da un'altra strada: con l'app in sola lettura il rifiuto arriva dal `GRANT`, prima della policy. Il ramo
+`num_nulls(…) = 1` non serve più e la policy legge la colonna nuova.
+
+### 20.7 Garanzie ritirate
+
+| Che cosa smette di essere vero | Chi ci contava | Che cosa si fa |
+| --- | --- | --- |
+| «`attivo` basta a dire che un canale è usabile» (Q3) | guard PSP, `vw_psp_dettaglio`, la nascita della distinta, il rimborso, le tendine | Il DB legge anche `obsoleto_dal`; le tendine sono nella richiesta BE/FE |
+| «Il codice da solo identifica il canale» (Q5) | `uq_enti_incasso_codice`, tradotto nel BE; gli elenchi che mostrano solo il codice | Vincolo nuovo; chi vede più aziende deve leggere anche l'azienda |
+| «La filiale sta sul canale» (Q5) | il `SELECT` e il form del canale | Si legge dal conto |
+| «Il conto di un canale si può correggere» (Q4) | il form del canale | Solo prima della prima distinta. Poi si ritira il canale e se ne crea un altro |
+| «`iban_snapshot` è l'IBAN della firma» (Q7) | nessun lettore nel database oltre al guard che lo scrive; due `COMMENT` | Il comportamento non cambia. I testi si correggono al §21 (M15); l'IBAN di allora sta nello storico |
+
+### 20.8 Le decisioni per Tid — ✅ prese il 2026-12-16: (a), (a), (a)
+
+**D-G5-1 — il SUPER_ADMIN anche su `config.termini_pagamento`?**
+
+* **(a), consigliata: sì.** Le colonne di calcolo sono scrivibili anche su un termine in uso. Costa un valore nel CSV.
+* (b) No: resta a chi gestisce il pannello.
+
+Nel pannello ci sono anche i cataloghi di stato dei documenti (`config.stati_doc_…`, `stati_sdi`, `stati_pratiche` e altri), con la
+stessa domanda. Riguardano tutti i domini: non entrano in questo giro, e la bandiera nuova è pronta quando si decide.
+
+**D-G5-2 — il PSP di un canale è parte della sua identità?**
+
+* **(a), consigliata: sì.** Dopo la prima distinta non si cambia: altrimenti gli incassi passati risultano di un altro prestatore.
+* (b) No: si corregge sempre.
+
+**D-G5-3 — quale data di ritiro si accetta?**
+
+* **(a), consigliata: non futura, e non prima dell'ultima distinta del canale**, come per i magazzini. Il ritiro vale da subito, e il
+  controllo «nessuna distinta aperta» si fa una volta sola. Le distinte del ripensamento non contano.
+* (b) Anche futura: fra oggi e quella data possono nascere altre distinte, quindi il controllo andrebbe rifatto alla scadenza.
+
+**Il via alla costruzione, e il range**: servono circa 25 numeri. Il primo libero il 2026-12-16 è `20261216-30`.
+
+### 20.9 Il piano dei file (✅ costruito il 2026-12-16: §20.12)
+
+| Gruppo | Che cosa |
+| --- | --- |
+| `00_schema` | Colonne nuove e vincoli di `enti_incasso`; via `bank_branch_id` coi trigger generati (`IF EXISTS`); `solo_super_admin` |
+| `20_code`, guard | Azienda dal conto, scope, identità, ritiro, centro interno nei due versi, PSP, nascita della distinta |
+| `20_code`, verbi | I due verbi nuovi, il controllo del ritiro, `fn_pannello_scrivi`, `fn_get_ripensamento_fuori_capienza` |
+| `20_code`, lettori | `vw_psp_dettaglio`, policy di `enti_incasso` |
+| `80_data` | Codici d'errore, `tabelle_gestibili`, `fk_index_policy`, `storico_set_storicizza`, `storico_scope_policy`, chiave del mirror `20260821-30` |
+| `90_end` | Postura: sola lettura per l'app e i due verbi; con lei il loop di `ci_apply` e `provision_zeroerp.sql` |
+
+**I pgTAP.** Uno nuovo per il giro, più i casi che seguono:
+
+* crea, modifica e ritira come app; fuori perimetro «non trovato»; scrittura diretta rifiutata;
+* identità ferma con una distinta, libera senza; stesso codice in due aziende sì, nella stessa no;
+* su un canale ritirato: distinta no, rimborso no, ripensamento sì, chiusura del PSP sì;
+* i tre cataloghi: operatore no, SUPER_ADMIN sì, `codice_interno` nessuno dei due;
+* i quattro codici `E_ENTE_INCASSO_…` del §22, asseriti per codice; il blocco dello spegnimento di canali e centri.
+
+Si adeguano i nove file che scrivono `enti_incasso` a mano, `test-porta-pagamenti-postura-v1`, il presidio dell'immutabilità e le
+fixture `fn_pgtap_scrivi_pagamenti` e `fn_pgtap_cancella_pagamenti`. La corsa del §20.6, punto 4, si prova con due sessioni:
+nessun pgTAP la vede.
+
+### 20.10 La richiesta al team BE/FE
+
+> L'apply è del 2026-12-16: è tutto sbloccato, e R-G5-1 viene per prima. Completa il §20.3.
+
+* [ ] **R-G5-1 — urgente, l'apply è fatto (2026-12-16).** `_ENTE_INCASSO_SELECT` (`backend/apps/pagamenti/db/pagamenti_repository.py`) legge la filiale
+  dal conto: `cb.bank_branch_id` al posto di `e.bank_branch_id`, nella colonna e nel join su `bank_branches`. ⛔ Finché
+  resta com'è, l'elenco e il dettaglio dei canali vanno in errore.
+* [ ] **R-G5-2 — la scrittura dai verbi.** Fra l'apply e questa modifica, creare e modificare un canale dà un errore di permesso.
+
+  | Gesto | Chiamata | Rende |
+  | --- | --- | --- |
+  | nuovo canale | `pagamenti.fn_crea_ente_incasso(p_dati jsonb)` | l'`id` |
+  | modifica e ritiro | `pagamenti.fn_modifica_ente_incasso(p_id, p_dati jsonb)` | un `jsonb`: `id` e le colonne modificabili |
+
+  I campi ammessi li dice `pagamenti.fn_enti_incasso_colonne_ammesse('crea' | 'modifica')`, che sostituisce `_CAMPI` in
+  `enti_incasso_service.py`: `codice`, `descrizione`, `tipo`, `centro_riscossione_id`, `soggetto_ruolo_id`,
+  `soggetto_ruolo_conto_bancario_id`, `formato_flusso`, `regole_match`, `meta`; solo in modifica anche `attivo` e
+  `obsoleto_dal`. `bank_branch_id` non c'è più. L'azienda non si manda: viene dal conto. Un campo fuori elenco è
+  `E_CAMPO_NON_AMMESSO`. In modifica `p_dati` è un delta: si mandano i soli campi cambiati, e una chiave a `null` scrive `NULL`.
+  Serve il livello `TUTTO` sull'area `pagamenti`.
+* [ ] **R-G5-3 — il form.** `CanaleIncassoDrawer.vue` perde la filiale, guadagna il ritiro (`obsoleto_dal`), rende obbligatorio il
+  centro, chiede il prestatore solo per il tipo `PSP`, e ferma conto, centro, tipo e prestatore dopo la prima distinta.
+  `script.fn_check_ente_incasso_ritirabile` dice prima del gesto se il ritiro passa. I suoi motivi sono tre chiavi i18n da
+  aggiungere ai testi: `pagamenti.canali.ritiro.blocco.data_futura`, `….prima_di_una_distinta`, `….con_distinte_aperte`.
+* [ ] **R-G5-4 — le tendine.** Quelle che scelgono un canale (`ApriDistintaDialog.vue`, `ConfermaSistemazioneDialog.vue`)
+  escludono i ritirati; i filtri degli elenchi li tengono. Il `SELECT` deve quindi rendere `obsoleto_dal`, e anche l'azienda
+  (`emittente_soggetto_ruolo_id`): da ora due aziende possono avere un canale con lo stesso `codice`.
+* [ ] **R-G5-5 — il pannello.** `config.tabelle_gestibili.solo_super_admin`: dove è `true` (i tre cataloghi di `pagamenti` e
+  `config.termini_pagamento`) chi non è SUPER_ADMIN legge e non scrive. Il database rifiuta comunque.
+* [ ] **R-G5-6 — gli errori.** In `enti_incasso_service.py` il vincolo `uq_enti_incasso_codice` diventa
+  `uq_enti_incasso_emittente_codice`. Codici nuovi: `E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE`, `E_ENTE_INCASSO_IDENTITA_IMMUTABILE`,
+  `E_ENTE_INCASSO_CENTRO_INTERNO`, `E_ENTE_INCASSO_RUOLO_SOLO_PSP`, `E_CENTRO_RISCOSSIONE_CON_CANALI`,
+  `E_ENTE_INCASSO_RITIRO_DATA_FUTURA`, `E_ENTE_INCASSO_RITIRO_PRIMA_DI_UNA_DISTINTA`, `E_ENTE_INCASSO_RITIRO_CON_DISTINTE_APERTE`.
+  Ritirato: `E_ENTE_INCASSO_SENZA_CENTRO` (`error_messages_fallback.py`, `error_policies_generated.py`). Una distinta su un
+  canale ritirato è `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, che esiste già.
+* [ ] **R-G5-7 — il ripensamento.** `fn_get_ripensamento_fuori_capienza` rende in coda `importo_rata`: la usa `RipensaRigaDialog.vue`.
+
+### 20.11 Guide verificate (2026-12-16)
+
+`guide_coinvolte.py --oggetti` sugli oggetti del giro: sei guide, nessun orfano, nessuna contraddetta oltre alle decisioni del §20.1.
+Aggiornate con la costruzione il 2026-12-16, con in più `termini-di-pagamento` (il pannello al solo SUPER_ADMIN) e
+`linee-guida-sql` (un esempio che nominava la policy vecchia). Delle note di dominio (`dbzero/<schema>/_*.md`) nessuna nomina i
+canali, i centri o il pannello.
+
+| Guida | Esito |
+| --- | --- |
+| `gestione-dei-pagamenti` | ✅ aggiornata: il centro, il canale, «Chi scrive», e il limite del dominio scritto a metà dall'app, che cade |
+| `gestione-conti-bancari` | ✅ aggiornata: la filiale del canale, e il conto fermo dopo la prima distinta |
+| `uso-di-obsoleto` | ✅ aggiornata: il canale fra le tabelle che si ritirano |
+| `architettura-permessi-e-autorizzazioni` | ✅ aggiornata: i due verbi, e le tabelle del pannello per il solo SUPER_ADMIN |
+| `pgtap-come-si-scrive-un-test` | ✅ aggiornata: le fixture dei pagamenti comprendono il canale |
+| `storicizzazione-tabelle` | riletta, coerente: non elenca le tabelle di `pagamenti` |
+
+### 20.12 La costruzione (2026-12-16)
+
+Diciotto changeSet, `20261216-30 … -47`. **Applicati** il 2026-12-16 da Tid, su scratch e dbdev. Il primo numero libero è `-48`.
+
+| Numeri | Che cosa |
+| --- | --- |
+| `-30`, `-31` | La forma di `enti_incasso`; `solo_super_admin`. Senza rollback dichiarato, come altri `ALTER` di `00_schema` |
+| `-32`, `-33` | L'azienda dal conto e il guard di scope; l'identità ferma dopo la prima distinta |
+| `-34`, `-35` | Il controllo del ritiro e il suo guard; niente distinte nuove su un canale ritirato, salvo il ripensamento |
+| `-36` | Un centro interno non ha canali, nei due versi |
+| `-37` … `-39` | Il PSP: solo sul tipo `PSP`; guard e vista contano i canali accesi e non ritirati |
+| `-40`, `-41` | La distinta che nasce blocca il canale prima di leggerne l'azienda; via il ramo del centro mancante |
+| `-42` | I due verbi e l'elenco delle colonne ammesse |
+| `-43` | `importo_rata` in `fn_get_ripensamento_fuori_capienza` |
+| `-44` … `-47` | La policy sull'azienda; il pannello; le fixture pgTAP; la postura |
+
+Modificati: cinque CSV (`codici_errore`, `messaggi_errore`, `tabelle_gestibili`, `storico_set_storicizza`,
+`storico_scope_policy`), i mirror `20260925-30`, `20260821-30` e `20260213-05`, `ci_apply/20260205-41`, `provision_zeroerp.sql`.
+
+**Dove la costruzione si scosta dal disegno:** il rimborso su un canale ritirato lo ferma il guard della distinta, non una
+modifica a `fn_conferma_sistemazione`. Il rimborso crea una distinta, quindi la regola sta in una sede sola.
+
+**I pgTAP.** Nuovo: `pagamenti/test-enti-incasso-verbi-e-ritiro-v1` (47 casi). Adeguati dodici file che scrivevano il canale a
+mano o ne asserivano la forma di prima.
+
+**Provato**, su copie usa e getta e in `ROLLBACK`:
+
+* i diciotto changeSet in ordine, con i CSV simulati; il test nuovo e gli adeguati verdi come `zeroerp_app`;
+* l'annullamento dei changeSet, in ordine inverso, senza errori;
+* la corsa con due sessioni, quattro casi: ritiro e cambio di centro contro distinta che nasce, distinta contro ritiro e
+  cambio di conto. Chi arriva secondo aspetta e riceve il rifiuto giusto.
+
+**Senza esito:** la suite pgTAP intera, prima e dopo, su una copia usa e getta. Era in corso alla consegna e il risultato non è
+stato scritto. Resta nella chiusura (§23).
+
+**Non provato:** l'apply vero di Liquibase col suo caricatore di CSV, e i dati di dbdev.
+
+**Che cosa resta:**
+
+* [x] changeSet, CSV, pgTAP, guide, prove (2026-12-16)
+* [x] `/verifica-db` (2026-12-16, §20.13)
+* [ ] R-G5-1 in `Tito-dev` (team BE/FE): doveva precedere l'apply, ora è urgente
+* [x] apply, `db-ci-apply`, pgTAP, doc rigenerata, commit (Tid, 2026-12-16)
+
+### 20.13 La revisione (`/verifica-db`, 2026-12-16)
+
+**Corretto:**
+
+* `-34`: il controllo del ritiro riconosceva la distinta di un ripensamento dal solo `meta`, il trigger del `-35` anche da
+  `origine = 'GENERATA'`. Due predicati diversi per la stessa regola: ora sono uguali.
+* Sei pagine `manual/` che il giro lasciava indietro: `trgfn_enti_incasso_guard_conto_incasso` (il conto di chi non è una nostra
+  azienda ora è rifiutato), `vendite_contabili`, `fn_apri_distinta`, `fn_modifica_distinta`, `fn_ripensa_righe` e
+  `fn_conferma_sistemazione` (il canale ritirato).
+* Due pagine indietro dal giro 4b: `fn_conferma_sistemazione` e `vw_eccedenze_da_sistemare` dichiaravano come scoperti casi che
+  il 4b ha chiuso (eccedenza impegnata, segno del fondo, residuo della destinazione, totale zero).
+
+**Provato** sullo scratch, da owner, in `ROLLBACK`, coi CSV e le automazioni simulati (storico compreso):
+
+* il test nuovo, 47 su 47;
+* i 402 file pgTAP vicini (`pagamenti`, `dbops`, pannello, emittenti, filiali, centri, termini), prima e dopo. Nessun
+  rosso nuovo che venga dai changeSet. I rossi nuovi stanno in tre file che da owner non possono essere verdi, perché provano la RLS e i `GRANT`:
+  `rls/test-rls-pagamenti-perimetro`, `test-porta-pagamenti-postura-v1` e `test-distinta-numerazione-registro-v1`;
+* altri due file si interrompono allo stesso modo anche senza i changeSet: `test-clienti-garanzia-tipo-catalogo-v1` e
+  `test-veste-revocata-v1`.
+
+**Dopo l'apply** (Tid, 2026-12-16): pgTAP verdi come app, quindi anche la RLS e i `GRANT`; il caricatore CSV di Liquibase ha
+girato. **Non provato:** la ricostruzione da zero.
+
+---
 
 ## 21. Il giro dei metadati
 

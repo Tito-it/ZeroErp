@@ -178,8 +178,8 @@ termine dedicato a catalogo**.
 
 Tre regole, in ordine di importanza:
 
-1. **Un termine nuovo si aggiunge dal pannello di configurazione**, da chi ha il
-   livello completo sulla configurazione. Il codice interno di un termine, una
+1. **Un termine nuovo si aggiunge dal pannello di configurazione**, da un
+   SUPER_ADMIN: il catalogo è di tutte le aziende. Il codice interno di un termine, una
    volta scritto, non si cambia più.
 2. **Un termine già in uso non si modifica.** Cambiarlo cambierebbe il
    significato di ciò che è già stato concordato su clienti, preventivi e ordini:
@@ -192,8 +192,8 @@ Tre regole, in ordine di importanza:
 
 ### ⚠️ Che cosa oggi non copre
 
-* **La seconda regola la tiene chi lavora, non il sistema.** Il pannello lascia
-  modificare rate, giorni, intervallo e fine mese anche di un termine già usato
+* **La seconda regola la tiene chi lavora, non il sistema.** Il pannello lascia a un
+  SUPER_ADMIN modificare rate, giorni, intervallo e fine mese anche di un termine già usato
   da clienti, preventivi e ordini.
 
 ---

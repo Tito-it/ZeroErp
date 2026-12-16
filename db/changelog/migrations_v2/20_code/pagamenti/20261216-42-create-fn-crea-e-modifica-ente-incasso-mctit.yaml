@@ -1,0 +1,155 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CANALE D'INCASSO SI SCRIVE DAI VERBI
+#   Brief: brief-db-revisione-pagamenti §20 (giro 5).
+#
+#   pagamenti.enti_incasso era l'ultima tabella del dominio che l'applicazione scriveva da sola.
+#   Il ritiro e' un campo della modifica, come per i magazzini.
+#   Il perimetro della nascita lo da' il guard di scope della tabella, sul titolare del conto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261216-42-create-fn-crea-e-modifica-ente-incasso-mctit.yaml
+
+  - changeSet:
+      id: 20261216-42-create-fn-crea-e-modifica-ente-incasso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I verbi di nascita e di modifica dei canali d'incasso, e l'elenco delle colonne che una persona compila.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pagamenti.fn_enti_incasso_colonne_ammesse(p_gesto text)
+               RETURNS text[]
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              BEGIN
+                  -- Scopo: le colonne di pagamenti.enti_incasso che una persona compila nel
+                  --   gesto (crea | modifica).
+                  CASE p_gesto
+                      WHEN 'crea' THEN
+                          RETURN ARRAY['codice', 'descrizione', 'tipo', 'centro_riscossione_id',
+                                       'soggetto_ruolo_id', 'soggetto_ruolo_conto_bancario_id',
+                                       'formato_flusso', 'regole_match', 'meta'];
+                      WHEN 'modifica' THEN
+                          RETURN ARRAY['codice', 'descrizione', 'tipo', 'centro_riscossione_id',
+                                       'soggetto_ruolo_id', 'soggetto_ruolo_conto_bancario_id',
+                                       'formato_flusso', 'regole_match', 'meta',
+                                       'attivo', 'obsoleto_dal'];
+                      ELSE
+                          PERFORM script.fn_log_and_raise_error(
+                              'database', 'pagamenti.fn_enti_incasso_colonne_ammesse',
+                              'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                              jsonb_build_object('gesto', p_gesto),
+                              NULL::uuid,
+                              'pagamenti.fn_enti_incasso_colonne_ammesse',
+                              'il gesto non e'' crea o modifica');
+                  END CASE;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_enti_incasso_colonne_ammesse(text) IS
+                  'Le colonne di pagamenti.enti_incasso che una persona compila nel gesto p_gesto (crea o modifica). La modifica ha in piu'' attivo e obsoleto_dal: un canale nasce acceso e non ritirato. L''azienda non e'' una colonna del form: viene dal conto. Sede unica della lista: la leggono i due verbi e il backend. Un gesto diverso: E_SCRIPT_CHIAMATA_NON_VALIDA.';
+
+              CREATE FUNCTION pagamenti.fn_crea_ente_incasso(p_dati jsonb)
+               RETURNS pagamenti.enti_incasso.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente config.user_override_aree.auth_user_id%TYPE;
+              BEGIN
+                  -- Scopo: il gesto «nuovo canale d'incasso» dell'operatore. Ritorna l'id.
+                  v_utente := script.fn_utente_di_sessione('pagamenti.fn_crea_ente_incasso');
+                  PERFORM script.fn_guard_livello_area(v_utente, 'pagamenti', 'TUTTO');
+
+                  PERFORM script.fn_guard_campi_ammessi(
+                      p_dati, pagamenti.fn_enti_incasso_colonne_ammesse('crea'),
+                      'database', 'pagamenti.fn_crea_ente_incasso',
+                      '{}'::jsonb);
+
+                  -- Una chiave a null prende il DEFAULT, come una chiave assente.
+                  RETURN (script.fn_scrivi_riga_da_jsonb(
+                              'pagamenti.enti_incasso'::regclass, jsonb_strip_nulls(p_dati))
+                          ->> 'id')::bigint;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_crea_ente_incasso(jsonb) IS
+                  'VERBO: il gesto «nuovo canale d''incasso» dell''operatore. Prima riga script.fn_guard_livello_area(utente, pagamenti, TUTTO): sotto il livello, o senza utente, E_PERMESSO_NEGATO. p_dati porta le sole chiavi della lista crea di pagamenti.fn_enti_incasso_colonne_ammesse (E_CAMPO_NON_AMMESSO col nome del campo); una chiave assente o a null prende il DEFAULT. L''azienda viene dal conto, e il conto di un''azienda fuori dal perimetro e'' E_SCOPE_EMITTENTE. Conto, centro e prestatore li giudicano i guard della tabella. SECURITY DEFINER del proprietario, search_path bloccato: l''applicazione non scrive pagamenti.enti_incasso da sola. Ritorna l''id.';
+
+              CREATE FUNCTION pagamenti.fn_modifica_ente_incasso(
+                  p_id   pagamenti.enti_incasso.id%TYPE,
+                  p_dati jsonb
+              )
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente  config.user_override_aree.auth_user_id%TYPE;
+                  v_ammesse text[];  -- nomi di colonna: nessuna colonna di cui siano il riflesso
+                  v_riga    jsonb;
+              BEGIN
+                  -- Scopo: il gesto «modifica il canale» dell'operatore, ritiro compreso: il
+                  --   delta p_dati sulle colonne modificabili. Ritorna la riga.
+                  v_utente := script.fn_utente_di_sessione('pagamenti.fn_modifica_ente_incasso');
+                  PERFORM script.fn_guard_livello_area(v_utente, 'pagamenti', 'TUTTO');
+
+                  v_ammesse := pagamenti.fn_enti_incasso_colonne_ammesse('modifica');
+                  PERFORM script.fn_guard_campi_ammessi(
+                      p_dati, v_ammesse,
+                      'database', 'pagamenti.fn_modifica_ente_incasso',
+                      jsonb_build_object('id', p_id));
+
+                  -- No-leak: fuori perimetro e inesistente rispondono uguale. FOR UPDATE si
+                  -- scontra col lucchetto della distinta che nasce su questo canale.
+                  PERFORM 1
+                     FROM pagamenti.enti_incasso e
+                    WHERE e.id = p_id
+                      AND script.fn_check_user_emittente_scope(
+                              v_utente,
+                              script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', e.emittente_soggetto_ruolo_id))
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.fn_modifica_ente_incasso', 'E_ENTE_INCASSO_NON_TROVATO',
+                          jsonb_build_object('ente_incasso_id', p_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  v_riga := script.fn_scrivi_riga_da_jsonb(
+                                'pagamenti.enti_incasso'::regclass, p_dati, jsonb_build_object('id', p_id));
+
+                  RETURN (SELECT jsonb_object_agg(e.key, e.value)
+                            FROM jsonb_each(v_riga) AS e
+                           WHERE e.key = 'id' OR e.key = ANY (v_ammesse));
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_modifica_ente_incasso(pagamenti.enti_incasso.id%TYPE, jsonb) IS
+                  'VERBO: il gesto «modifica il canale d''incasso» dell''operatore, ritiro compreso (obsoleto_dal). p_dati e'' il delta: si scrivono solo le chiavi mandate, una chiave a null scrive NULL, un delta vuoto non scrive niente. Passi: script.fn_guard_livello_area(utente, pagamenti, TUTTO) (E_PERMESSO_NEGATO); le sole chiavi della lista modifica di pagamenti.fn_enti_incasso_colonne_ammesse (E_CAMPO_NON_AMMESSO); il canale c''e'' ed e'' nel perimetro dell''operatore, letto FOR UPDATE, altrimenti E_ENTE_INCASSO_NON_TROVATO senza dire quale dei due; la scrittura, coi guard della tabella: identita'' (E_ENTE_INCASSO_IDENTITA_IMMUTABILE), ritiro (script.fn_check_ente_incasso_ritirabile), prestatore, centro. Nessun DELETE. SECURITY DEFINER del proprietario, search_path bloccato. Ritorna la riga: id e colonne modificabili.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS pagamenti.fn_modifica_ente_incasso(pagamenti.enti_incasso.id%TYPE, jsonb);
+              DROP FUNCTION IF EXISTS pagamenti.fn_crea_ente_incasso(jsonb);
+              DROP FUNCTION IF EXISTS pagamenti.fn_enti_incasso_colonne_ammesse(text);

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_stati`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -121,7 +121,7 @@ perché un default di colonna non può cercare uno stato per codice. `codice_int
 non si modifica dopo la creazione; il codice si scrive in maiuscolo.
 
 Il seme non è l'unico scrittore. Il catalogo è nel **pannello di configurazione**, con la nascita
-di righe nuove ammessa: il verbo del pannello crea stati e ne modifica codice, descrizione,
+di righe nuove ammessa e **solo per un SUPER_ADMIN**, perché è di tutte le aziende: il verbo del pannello crea stati e ne modifica codice, descrizione,
 bandiere, ordine, `attivo`, `meta` e `obsoleto_dal`. Fuori dal pannello l'applicazione la
 **legge soltanto**. Una modifica sulle colonne del CSV dura fino al prossimo
 caricamento del seme.
@@ -133,7 +133,7 @@ il rifiuto chiede di ritirarlo con `obsoleto_dal`.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Le bandiere si cambiano dal pannello.** Nessuna colonna è riservata al
+* **Un SUPER_ADMIN cambia le bandiere dal pannello.** Nessuna colonna è riservata al
   seme, e ogni bandiera la legge il codice: `is_registrabile` acceso su `BOZZA` fa registrare una
   distinta che non è passata dalla validazione, con righe che nessuno ha guardato (la quadratura
   la rifà la registrazione); `righe_lavorabili` acceso su `CHIUSA` lascia lavorare le righe
