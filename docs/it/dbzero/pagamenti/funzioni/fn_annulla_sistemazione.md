@@ -85,6 +85,18 @@ BEGIN
         );
     END IF;
 
+    -- ⭐ Disfare un riporto cambia la fattura che lo aveva ricevuto: la si
+    --   blocca, e si entra in fila, nello stesso ordine della conferma.
+    IF v_atto.stato = 'CONFERMATA' AND v_atto.destinazione = 'RIPORTO' THEN
+        PERFORM 1
+           FROM vendite.fatture f
+          WHERE f.id = v_atto.fattura_destinazione_id
+            FOR NO KEY UPDATE;
+
+        PERFORM pagamenti.fn_prendi_lucchetti_fatture(
+            ARRAY[v_atto.fattura_origine_id, v_atto.fattura_destinazione_id]);
+    END IF;
+
     UPDATE pagamenti.sistemazioni s
        SET stato  = 'ANNULLATA',
            -- ⭐ Il motivo si FONDE: se l'atto ne aveva gia' uno e la
@@ -147,6 +159,9 @@ BEGIN
        AND v_atto.fondo_source_id IS NOT NULL
     THEN
         PERFORM vendite.fn_applica_cancellazione_fondo_fattura(v_atto.fondo_source_id);
+        -- La destinazione perde il credito: totali e rate tornano quelli
+        -- di prima del riporto.
+        PERFORM vendite.fn_riallinea_figlia_fondo(v_atto.fattura_destinazione_id);
     END IF;
 
     RETURN v_stato;
@@ -154,7 +169,7 @@ END
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_annulla_sistemazione(p_sistemazione_id bigint, p_motivo text)
-IS 'Verbo SECURITY DEFINER dell''endpoint di annullo della sistemazione: in prima riga script.fn_guard_livello_area con TUTTO sull''area pagamenti (lo stesso controllo dell''endpoint, senza oggetto), poi il perimetro sull''atto (fuori, come un atto che non esiste: E_SISTEMAZIONE_NON_TROVATA); spegne all''ingresso le GUC delle porte delle righe contabili e del reset del lotto. Scarta un atto di sistemazione lasciandolo a REGISTRO con la ragione per cui e'' stato scartato — annullare non e'' cancellare, ed e'' il senso stesso di avere un registro: l''eccedenza continua a comparire nell''elenco (e'' vera, non se n''e'' andata) e chi guarda trova scritto perche'' si e'' deciso di lasciarla li''. ⭐ Su un atto gia'' CONFERMATA di destinazione RIPORTO fa cadere anche il FONDO che aveva creato, chiamando la primitiva vendite.fn_applica_cancellazione_fondo_fattura — l''atto e il suo effetto cadono insieme, o il registro racconta un fatto che non e'' avvenuto. Il fondo cade dalla primitiva, cosi'' chi annulla non deve avere anche governa_fondo_fattura. ⭐ Guida pagamenti e non vendite per tre ragioni: chi alza la bandiera la abbassa (il fondo l''ha creato fn_conferma_sistemazione), api.md vieta le chiamate laterali fra moduli di pari livello quindi la sola sede in cui i due schemi si toccano e'' il database, e l''atto sta qui mentre il fondo e'' la sua conseguenza. ⚠️ L''ORDINE: prima si stacca e si annulla, poi si cancella, perche'' fk_sistemazioni_fondo_source e'' NO ACTION e trattiene il DELETE finche'' l''atto punta il fondo; la garanzia «solo se la cancellazione riesce» regge per costruzione, essendo tutto dentro una funzione: se la cancellazione solleva, l''UPDATE non sopravvive. ⚠️ Il composito dell''esito (data_esecuzione, user_esecuzione, fondo_source_id) cade INTERO, come pretende chk_sistemazioni_eseguita, e cio'' che il registro perderebbe finisce sotto meta->''annullata_dopo_esecuzione'' — scritta solo quando l''atto era davvero stato eseguito, perche'' su una BOZZA una chiave con dentro tre null direbbe il falso. ⚠️ Cancellare il fondo RIAPRE la rigenerazione automatica: l''«atto unico» guarda se un atto esiste in qualunque stato, e il giro successivo ne rifa'' uno leggendo il residuo di adesso. ⭐ Non e'' una madre nel senso stretto: scrive una riga e ne cancella una in un altro schema, e sta qui perche'' e'' tutto SQL. ⛔ NON ricontrolla lo stato: su un atto gia'' terminale parla trgfn_sistemazioni_guard_transizione, che porta il varco CONFERMATA -> ANNULLATA sul solo RIPORTO e rifiuta l''annullamento degli altri due nominando la correzione guidata. La riga si legge per sapere se c''e'' un ESITO da disfare, non per rideliberare. ⭐ Il motivo si fonde e non si sovrascrive: se l''atto ne aveva gia'' uno e la chiamata arriva vuota, si tiene quello che c''era.';
+IS 'Verbo che scarta un atto di sistemazione, lasciandolo a registro con la ragione. In prima riga script.fn_guard_livello_area con TUTTO sull''area pagamenti, poi il perimetro sull''atto (fuori, come un atto che non esiste: E_SISTEMAZIONE_NON_TROVATA); spegne all''ingresso le GUC delle porte delle righe contabili e del reset del lotto. Annullare non e'' cancellare: l''eccedenza resta nell''elenco, e chi guarda trova scritto perche'' si e'' deciso cosi''. Su un RIPORTO gia'' CONFERMATA l''atto e il suo effetto cadono insieme: blocca la fattura di destinazione e prende i lucchetti dei due documenti, stacca e annulla l''atto, cancella il fondo con la primitiva vendite.fn_applica_cancellazione_fondo_fattura, poi vendite.fn_riallinea_figlia_fondo rifa'' totali e rate della destinazione. L''ordine lo impone fk_sistemazioni_fondo_source, che trattiene il fondo finche'' l''atto lo punta; e'' una transazione sola, quindi se un passo solleva l''atto resta CONFERMATA. Rifiuta se la destinazione e'' oltre la soglia congela_fiscale (E_FONDO_FIGLIA_CONGELATA), se il trasferimento e'' gia'' registrato (E_FONDO_NON_CANCELLABILE) o se una rata della destinazione ha gia'' un incasso (E_SCADENZE_RATE_IMPEGNATE). Il composito dell''esito (data_esecuzione, user_esecuzione, fondo_source_id) cade intero, come pretende chk_sistemazioni_eseguita, e la sua memoria resta in meta->''annullata_dopo_esecuzione'', scritta solo se l''atto era stato eseguito. Non ricontrolla lo stato: su un atto terminale parla pagamenti.trgfn_sistemazioni_guard_transizione e, per un rimborso o una compensazione eseguiti, trgfn_sistemazioni_guard_atto_terminale. Il motivo si fonde: se l''atto ne aveva uno e la chiamata arriva vuota, si tiene quello. Ritorna lo stato.';
 ```
 
 </div>

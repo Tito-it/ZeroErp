@@ -1,0 +1,65 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE DUE FUNZIONI NUOVE: UNA RISERVATA, UNA DELL'APP
+#   vendite.fn_riallinea_figlia_fondo, pagamenti.fn_prenota_fatture_distinta
+#   Brief: brief-db-revisione-pagamenti §19 (giro 4b).
+#
+#   Il loop ci_apply 20260205-41 (v_fn_riservate) e il provisioning ripetono la revoca a ogni
+#   passata: questo changeSet la porta su dev subito (linee-guida-sql §11.8).
+#   Presidio: db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261215-14-postura-riallinea-figlia-e-prenota-fatture-mctit.yaml
+
+  - changeSet:
+      id: 20261215-14-postura-riallinea-figlia-e-prenota-fatture
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il riallineamento della figlia riservato al proprietario; la prenotazione delle fatture senza PUBLIC ed
+        eseguibile dall'app.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE
+              (n.nspname, p.proname) IN (('vendite', 'fn_riallinea_figlia_fondo'), ('pagamenti',
+              'fn_prenota_fatture_distinta'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION vendite.fn_riallinea_figlia_fondo(vendite.fatture.id%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_prenota_fatture_distinta(pagamenti.vendite_contabili.id%TYPE, bigint[]) FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: postura dell''app saltata.';
+                      RETURN;
+                  END IF;
+
+                  REVOKE EXECUTE ON FUNCTION vendite.fn_riallinea_figlia_fondo(vendite.fatture.id%TYPE) FROM zeroerp_app;
+                  GRANT  EXECUTE ON FUNCTION pagamenti.fn_prenota_fatture_distinta(pagamenti.vendite_contabili.id%TYPE, bigint[]) TO zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- La funzione resta com'e' e torna quella di default: senza togliere le voci dal
+              -- loop 20260205-41 e dal provisioning, la passata ci_apply successiva richiude.
+              GRANT EXECUTE ON FUNCTION vendite.fn_riallinea_figlia_fondo(vendite.fatture.id%TYPE) TO PUBLIC;

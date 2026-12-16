@@ -127,9 +127,15 @@ UPDATE vendite.fatture
  WHERE id = (SELECT fattura_id FROM tmp_origine_bb);
 
 UPDATE vendite.fatture
-   SET minimo = false, totale_a_pagare = 500.00,
+   SET minimo = false,
        meta = meta || jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
  WHERE id = (SELECT fattura_id FROM tmp_dest_bb);
+
+-- ⭐ Il totale della destinazione si CALCOLA, dal riepilogo IVA: il riporto e il suo
+--   annullo lo ricalcolano, e un 500 scritto a mano tornerebbe a zero.
+INSERT INTO vendite.fatture_riepiloghi_iva (fattura_id, imponibile, imposta, arrotondamento)
+SELECT fattura_id, 500.00, 0, 0 FROM tmp_dest_bb;
+SELECT vendite.fn_ricalcola_totali_fattura((SELECT fattura_id FROM tmp_dest_bb));
 
 CREATE TEMP TABLE tmp_origine AS
 SELECT fattura_id AS id FROM tmp_origine_bb;

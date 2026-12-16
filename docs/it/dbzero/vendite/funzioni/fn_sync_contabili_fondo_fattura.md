@@ -32,6 +32,7 @@ DECLARE
     v_lotto_id     vendite.fatturazione_lotti.id%TYPE;
     v_data_valuta  pagamenti.vendite_contabili_righe.data_valuta%TYPE;
     v_saldo_effettivo vendite.fatture.totale_a_pagare%TYPE;
+    v_figlia_congelata config.stati_doc_fiscale.congela_fiscale%TYPE;
     r RECORD;
     v_utente          config.user_override_aree.auth_user_id%TYPE;
     v_emittente_fiscale_id anagrafiche.emittenti_fiscali.id%TYPE;
@@ -78,6 +79,25 @@ BEGIN
             NULL::uuid, p_fattura_figlia_id::text);
     END IF;
 
+    -- 0-ter) In fila su tutte le sorgenti della figlia, con una chiamata
+    --    sola: il loop legge il residuo di ognuna e poi ci scrive. Presi
+    --    uno alla volta, nell'ordine degli atti, due giri su figlie
+    --    diverse potrebbero fermarsi a vicenda.
+    PERFORM pagamenti.fn_prendi_lucchetti_fatture(ARRAY(
+        SELECT DISTINCT s.fattura_sorgente_id
+          FROM vendite.fatture_fondi_fattura_source s
+         WHERE s.fattura_figlia_id = p_fattura_figlia_id
+           AND s.attivo IS TRUE
+           AND s.stato = 'ASSEGNATO'));
+
+    -- La figlia e' gia' uno snapshot fiscale? Allora il credito che porta
+    -- non si tocca piu' (la soglia di vendite.fn_check_fondo_cancellabile).
+    SELECT COALESCE(sd.congela_fiscale, false)
+      INTO v_figlia_congelata
+      FROM vendite.fatture f
+      LEFT JOIN config.stati_doc_fiscale sd ON sd.id = f.stato_doc_fiscale_id
+     WHERE f.id = p_fattura_figlia_id;
+
     -- Centro riscossione fondo fattura
     SELECT c.id INTO v_centro_fondo_id FROM pagamenti.centri_riscossione c WHERE c.attivo IS TRUE AND c.is_fondo_fattura IS TRUE ORDER BY c.id LIMIT 1;
 
@@ -111,10 +131,21 @@ BEGIN
     --    fuori i fondi ESEGUITI: il quarto stato li porta via da
     --    qui senza che questa WHERE cambi.
     FOR r IN
-        SELECT s.id AS source_id, s.fattura_sorgente_id, s.importo, s.billing_account_id, fsrc.data AS data_fattura_sorgente
+        SELECT s.id AS source_id, s.fattura_sorgente_id, s.importo, s.billing_account_id,
+               (si.id IS NOT NULL) AS da_sistemazione,
+               -- ⭐ La data della distinta. Un fondo automatico nasce dalla
+               --    fattura appena prima, e ne porta la data. Un riporto e'
+               --    una decisione presa in un altro giorno, anche un anno
+               --    dopo: porta il giorno della conferma, come il rimborso e
+               --    la compensazione, e un ricalcolo non la sposta.
+               CASE WHEN si.id IS NOT NULL
+                    THEN (s.data_assegnazione AT TIME ZONE script.fn_fuso_operativo())::date
+                    ELSE fsrc.data
+               END AS data_distinta
           FROM vendite.fatture_fondi_fattura_source s
           JOIN vendite.tipi_fondi_fattura t ON t.id = s.tipo_fondo_fattura_id
           JOIN vendite.fatture fsrc ON fsrc.id = s.fattura_sorgente_id
+          LEFT JOIN pagamenti.sistemazioni si ON si.fondo_source_id = s.id
          WHERE s.fattura_figlia_id = p_fattura_figlia_id AND s.attivo IS TRUE AND s.stato = 'ASSEGNATO' AND t.codice_interno = 'F_F_ADD_ACC'
          ORDER BY s.id
     LOOP
@@ -184,7 +215,24 @@ BEGIN
         -- sorgente al netto del contributo di QUESTO fondo.
         v_saldo_effettivo := vendite.fn_saldo_sorgente_fondo(r.fattura_sorgente_id, r.source_id);
 
-        IF COALESCE(v_saldo_effettivo, 0) = 0 THEN
+        -- ⭐ Cade solo un fondo AUTOMATICO su una figlia ancora lavorabile.
+        --    Un riporto lo ha deciso una persona, e lo disfa una persona
+        --    annullando la sistemazione: se la sorgente nel frattempo si
+        --    copre, registrandolo torna a debito, e quel debito si vede.
+        IF COALESCE(v_saldo_effettivo, 0) = 0
+           AND NOT r.da_sistemazione
+           AND NOT COALESCE(v_figlia_congelata, false) THEN
+            -- ⭐ Il fondo cade INTERO: la riga contabile, la riga sulla
+            --    figlia, poi l'atto. Con la prima in piedi si registrerebbe
+            --    un trasferimento annullato; con la seconda la figlia
+            --    terrebbe un importo senza provenienza.
+            --    La porta del DELETE vale l'id dell'atto, e si richiude.
+            PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', r.source_id::text, true);
+            DELETE FROM pagamenti.vendite_contabili_righe cr WHERE cr.id = v_riga_id;
+            PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+            DELETE FROM vendite.fatture_fondi_fattura ff WHERE ff.fondo_source_id = r.source_id;
+
             -- ⭐ La ragione dell'annullamento sta ora SUL DATO, non
             --    solo nel comportamento: chi guarda la riga sa
             --    perche' e' finita li'.
@@ -197,25 +245,28 @@ BEGIN
             CONTINUE;
         END IF;
 
-        v_data_valuta := CASE WHEN script.fn_data_operativa() > r.data_fattura_sorgente THEN script.fn_data_operativa() ELSE r.data_fattura_sorgente END;
+        v_data_valuta := CASE
+            WHEN r.da_sistemazione THEN r.data_distinta
+            ELSE GREATEST(script.fn_data_operativa(), r.data_distinta)
+        END;
 
         v_contabile_id := pagamenti.fn_get_or_create_vendite_contabile(
-            p_centro_riscossione_id => v_centro_fondo_id, p_data_contabile => r.data_fattura_sorgente,
-            p_data_registrazione => r.data_fattura_sorgente, p_ente_incasso_id => NULL, p_lotto_id => v_lotto_id,
+            p_centro_riscossione_id => v_centro_fondo_id, p_data_contabile => r.data_distinta,
+            p_data_registrazione => r.data_distinta, p_ente_incasso_id => NULL, p_lotto_id => v_lotto_id,
             p_codice_stato_interno => v_stato_contabile_codice,
             p_meta => jsonb_build_object('origine', 'FONDO_FATTURA', 'fattura_figlia_id', p_fattura_figlia_id),
             p_emittente_fiscale_id => v_emittente_fiscale_id);
 
         IF v_riga_id IS NULL THEN
             INSERT INTO pagamenti.vendite_contabili_righe (contabile_id, riferimento_ente, data_pagamento, data_valuta, data_operazione, importo, fattura_id, billing_account_id, stato_id, motivo_sospeso, fondo_source_id, meta, attivo, data_insert, user_insert, data_update, user_update)
-            VALUES (v_contabile_id, concat('FONDO_SRC_', r.source_id::TEXT), r.data_fattura_sorgente, v_data_valuta, now(), r.importo, r.fattura_sorgente_id, r.billing_account_id, v_stato_riga_id, NULL, r.source_id, jsonb_build_object('origine', 'FONDO_FATTURA', 'fattura_figlia_id', p_fattura_figlia_id), TRUE, now(), current_user, now(), current_user);
+            VALUES (v_contabile_id, concat('FONDO_SRC_', r.source_id::TEXT), r.data_distinta, v_data_valuta, now(), r.importo, r.fattura_sorgente_id, r.billing_account_id, v_stato_riga_id, NULL, r.source_id, jsonb_build_object('origine', 'FONDO_FATTURA', 'fattura_figlia_id', p_fattura_figlia_id), TRUE, now(), current_user, now(), current_user);
             v_inserted := v_inserted + 1;
         ELSE
             -- ⚠️ `- 'fondo_source_id'` toglie la chiave storica dal
             --    meta: il legame ha una colonna, e due sorgenti di
             --    verita' sulla stessa cosa sono il difetto che
             --    S1-14 chiude.
-            UPDATE pagamenti.vendite_contabili_righe cr SET contabile_id = v_contabile_id, riferimento_ente = concat('FONDO_SRC_', r.source_id::TEXT), data_pagamento = r.data_fattura_sorgente, data_valuta = v_data_valuta, data_operazione = r.data_fattura_sorgente, importo = r.importo, fattura_id = r.fattura_sorgente_id, billing_account_id = r.billing_account_id, stato_id = v_stato_riga_id, motivo_sospeso = NULL, fondo_source_id = r.source_id, meta = (COALESCE(cr.meta, '{}'::JSONB) - 'fondo_source_id') || jsonb_build_object('origine', 'FONDO_FATTURA', 'fattura_figlia_id', p_fattura_figlia_id), data_update = now(), user_update = current_user WHERE cr.id = v_riga_id;
+            UPDATE pagamenti.vendite_contabili_righe cr SET contabile_id = v_contabile_id, riferimento_ente = concat('FONDO_SRC_', r.source_id::TEXT), data_pagamento = r.data_distinta, data_valuta = v_data_valuta, data_operazione = r.data_distinta, importo = r.importo, fattura_id = r.fattura_sorgente_id, billing_account_id = r.billing_account_id, stato_id = v_stato_riga_id, motivo_sospeso = NULL, fondo_source_id = r.source_id, meta = (COALESCE(cr.meta, '{}'::JSONB) - 'fondo_source_id') || jsonb_build_object('origine', 'FONDO_FATTURA', 'fattura_figlia_id', p_fattura_figlia_id), data_update = now(), user_update = current_user WHERE cr.id = v_riga_id;
             v_updated := v_updated + 1;
         END IF;
     END LOOP;
@@ -229,7 +280,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_sync_contabili_fondo_fattura(p_fattura_figlia_id bigint)
-IS 'Sync delle righe contabili dei fondi fattura ASSEGNATI di una fattura figlia: conseguenza del ricalcolo, chiamata da vendite.fn_ricalcola_totali_fattura. Funzione del proprietario (SECURITY DEFINER, search_path bloccato) senza guard di permesso: il gesto e'' il ricalcolo, che ha la sua porta. Il perimetro lo rimette lei, sulla fattura figlia: inesistente o fuori perimetro di chi ricalcola risponde E_FATTURA_NON_TROVATA, come la row security. Le GUC delle porte «GUC + proprietario» (zeroerp.allow_contabile_riga_delete_override, zeroerp.maintenance_reset_lotto_draft) sono spente per la durata della chiamata: all''uscita tornano come il chiamante le aveva, e in errore le rimette l''annullamento della sottotransazione o della transazione. La distinta del fondo nasce GENERATA e VALIDATA sul centro di riscossione dei fondi fattura, legata al lotto della fattura figlia quando c''e'', e la sua azienda e'' l''emittente della fattura figlia, non quello della sessione. Per ogni fondo: la riga contabile dell''atto si legge dalla colonna pagamenti.vendite_contabili_righe.fondo_source_id. Se la riga c''e'' e la matrice non ammette il suo ritorno ad ABBINATA (POSTATA, DA_ATTRIBUIRE, SCARTATA) non la si tocca: si logga W_FONDO_RIGA_CONTABILE_NON_AGGIORNABILE su vendite.fatture_log e si passa al fondo successivo, senza sollevare. Il saldo effettivo della sorgente si legge da vendite.fn_saldo_sorgente_fondo, la stessa formula del guard di capienza di fn_applica_fondi_fattura: a saldo zero il fondo va ad ANNULLATO e la ragione si scrive nella colonna motivo. Altrimenti la riga si crea o si aggiorna in stato ABBINATA, e l''UPDATE puo'' spostarla nella distinta del giorno. Uno stato ABBINATA o un centro dei fondi mancanti sono configurazione rotta: E_CONFIG_MANCANTE. Le righe ABBINATA sono postabili: registrate, diventano movimenti di trasferimento, e ogni misura di «incassato» esclude i centri non-cassa. Ritorna i contatori di righe inserite, aggiornate e fondi annullati.';
+IS 'Sync delle righe contabili dei fondi fattura ASSEGNATI di una fattura figlia: conseguenza del ricalcolo, chiamata in testa da vendite.fn_ricalcola_totali_fattura, che somma i fondi dopo. Funzione del proprietario (SECURITY DEFINER, search_path bloccato) senza guard di permesso: il gesto e'' il ricalcolo, che ha la sua porta. Il perimetro lo rimette lei, sulla fattura figlia: inesistente o fuori perimetro di chi ricalcola risponde E_FATTURA_NON_TROVATA, come la row security. Le GUC delle porte «GUC + proprietario» (zeroerp.allow_contabile_riga_delete_override, zeroerp.maintenance_reset_lotto_draft) sono spente per la durata della chiamata e all''uscita tornano come il chiamante le aveva. Prende in testa, con pagamenti.fn_prendi_lucchetti_fatture, i lucchetti di tutte le fatture sorgenti. La distinta del fondo nasce GENERATA e VALIDATA sul centro di riscossione dei fondi fattura, legata al lotto della fattura figlia quando c''e'', e la sua azienda e'' l''emittente della figlia. La sua data e'' quella della fattura sorgente per un fondo automatico, e il giorno della conferma per il riporto di una sistemazione. Per ogni fondo la riga contabile si legge dalla colonna fondo_source_id. Se la riga c''e'' e la matrice non ammette il suo ritorno ad ABBINATA (POSTATA, DA_ATTRIBUIRE, SCARTATA) non la si tocca: si logga W_FONDO_RIGA_CONTABILE_NON_AGGIORNABILE su vendite.fatture_log e si passa al fondo successivo, senza sollevare. Il saldo effettivo della sorgente viene da vendite.fn_saldo_sorgente_fondo, la stessa formula di fn_applica_fondi_fattura: a saldo zero un fondo automatico cade intero, cioe'' si tolgono la sua riga contabile e la riga applicata alla figlia e l''atto va ad ANNULLATO con la ragione in motivo. Non cade il fondo trattenuto da una sistemazione, che si disfa annullando quella, ne'' quello di una figlia oltre la soglia congela_fiscale. Altrimenti la riga si crea o si aggiorna in stato ABBINATA, e l''UPDATE puo'' spostarla nella distinta del giorno. Uno stato ABBINATA o un centro dei fondi mancanti sono configurazione rotta: E_CONFIG_MANCANTE. Ritorna i contatori di righe inserite, aggiornate e fondi annullati.';
 ```
 
 </div>

@@ -348,6 +348,7 @@ search:
 - [fn_resolve_stato_esecuzione](funzioni/fn_resolve_stato_esecuzione.md) — (latest review 22-02-2026) Helper condiviso per risolvere in modo uniforme il valore di `stato_esecuzione` nei flussi `fatturazione_lotti` e `attivita_fatturabili`.
 - [fn_resolve_termini_pagamento](funzioni/fn_resolve_termini_pagamento.md) — `vendite.fn_resolve_termini_pagamento(p_attivita_id)` è l'**unica** implementazione della catena delle condizioni di pagamento. Per una singola attività fatturabile risponde alla domanda «con quale termine e con quale modalità si paga?», restituendo la coppia `(termine_pagamento_id, modalita_pagamento_id)`.
 - [fn_rettifica_riga_listino](funzioni/fn_rettifica_riga_listino.md)
+- [fn_riallinea_figlia_fondo](funzioni/fn_riallinea_figlia_fondo.md)
 - [fn_riapri_riconsegna_reso](funzioni/fn_riapri_riconsegna_reso.md) — (rev 2026-07-26)
 - [fn_ricalcola_fattura](funzioni/fn_ricalcola_fattura.md) — La funzione **`vendite.fn_ricalcola_fattura()`** e` un wrapper che esegue, **in sequenza**:
 - [fn_ricalcola_riepiloghi_iva_lotto](funzioni/fn_ricalcola_riepiloghi_iva_lotto.md) — (latest review 10-02-2026)   La funzione **`vendite.fn_ricalcola_riepiloghi_iva_lotto()`** ricalcola i riepiloghi IVA per tutte le fatture collegate a un lotto, usando un’elaborazione a batch e delegando il ricalcolo alla funzione per singola fattura.   Al termine di ciascun ricalcolo aggiorna anche i **totali testata**.

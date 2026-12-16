@@ -38,9 +38,9 @@
 -- Elenco test (plan 15):
 --    1) l'app legge le undici tabelle chiuse
 --    2) l'app non inserisce, non aggiorna e non cancella nessuna delle undici, nemmeno una colonna
---    3) i sei building block riservati (la nascita della distinta, il nucleo della
+--    3) i sette building block riservati (la nascita della distinta, il nucleo della
 --       registrazione, i tre dei verbi delle righe): non eseguibili dall'app ne' da PUBLIC
---    4) i quattordici verbi e la lettura della capienza: eseguibili dall'app, non da PUBLIC
+--    4) i quindici verbi e la lettura della capienza: eseguibili dall'app, non da PUBLIC
 --    5) un INSERT diretto di un movimento: permesso negato (42501)
 --    6) un UPDATE diretto di un atto di sistemazione: permesso negato (42501)
 --    7) un DELETE diretto di una riga della matrice: permesso negato (42501)
@@ -99,13 +99,17 @@ SELECT is(
     (SELECT array_agg(p.proname ORDER BY p.proname)
        FROM pg_catalog.pg_proc p
        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-      WHERE n.nspname = 'pagamenti'
-        AND p.proname IN ('fn_get_or_create_vendite_contabile', 'fn_get_emittente_distinta',
-                          'fn_registra_distinta_interna', 'fn_prendi_riga_contabile',
-                          'fn_get_cliente_fattura_da_abbinare', 'fn_prendi_lucchetti_fatture')
+      WHERE (n.nspname, p.proname) IN (
+                ('pagamenti', 'fn_get_or_create_vendite_contabile'),
+                ('pagamenti', 'fn_get_emittente_distinta'),
+                ('pagamenti', 'fn_registra_distinta_interna'),
+                ('pagamenti', 'fn_prendi_riga_contabile'),
+                ('pagamenti', 'fn_get_cliente_fattura_da_abbinare'),
+                ('pagamenti', 'fn_prendi_lucchetti_fatture'),
+                ('vendite', 'fn_riallinea_figlia_fondo'))
         AND has_function_privilege('zeroerp_app', p.oid, 'EXECUTE')),
     NULL,
-    '3) i sei building block riservati: non eseguibili dall''app ne'' da PUBLIC');
+    '3) i sette building block riservati: non eseguibili dall''app ne'' da PUBLIC');
 
 -- PUBLIC non ha un has_function_privilege: si legge l'ACL (voce con grantee 0).
 SELECT is(
@@ -125,13 +129,14 @@ SELECT is(
                       'pagamenti.fn_elimina_riga_contabile'::regproc,
                       'pagamenti.fn_get_ripensamento_fuori_capienza'::regproc,
                       'pagamenti.fn_chiudi_scartata'::regproc,
+                      'pagamenti.fn_prenota_fatture_distinta'::regproc,
                       'vendite.fn_sync_contabili_fondo_fattura'::regproc)
         AND (NOT has_function_privilege('zeroerp_app', p.oid, 'EXECUTE')
              OR p.proacl IS NULL
              OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a
                          WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'))),
     NULL,
-    '4) i quattordici verbi e la lettura della capienza: eseguibili dall''app, non da PUBLIC');
+    '4) i quindici verbi e la lettura della capienza: eseguibili dall''app, non da PUBLIC');
 
 SELECT is(
     pg_temp.sqlstate('INSERT INTO pagamenti.vendite_movimenti (contabile_riga_id) SELECT 1 WHERE false'),

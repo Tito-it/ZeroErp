@@ -118,6 +118,13 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    -- Un importo zero non occupa spazio: a rifiutarlo e' il vincolo della
+    -- colonna. Chiedere qui la capienza proporrebbe una conferma a chi,
+    -- confermando, incontrerebbe il rifiuto vero.
+    IF NEW.importo = 0 THEN
+        RETURN NEW;
+    END IF;
+
     -- ⭐ Rev 2026-12-14 (giro 2b): lo STORNO del ripensamento toglie
     --    dalla rata cio' che la riga ripensata ci aveva messo, con
     --    l'importo di segno opposto. Per la regola sarebbe «il verso
@@ -226,7 +233,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_rata()
-IS 'Guard della destinazione di una riga contabile (BEFORE INSERT OR UPDATE; fase a10): due domande, con due esiti opposti. COERENZA, «la rata e'' di questa fattura?»: si rifiuta (E_RIGA_CONTABILE_RATA_INCOERENTE), con l''id della rata e non i suoi dati, che sono di un altro documento. CAPIENZA, «c''e'' ancora spazio?»: si segnala (E_RIGA_CONTABILE_CAPIENZA_SUPERATA), perche'' un cliente puo'' pagare due volte, e il secondo tentativo con forzata = true passa e resta scritto. Se la riga indica la rata lo spazio e'' quello della rata (pagamenti.fn_get_saldo_rata); senza rata e'' il residuo del documento (pagamenti.fn_get_saldo_fattura). La regola e'' una sola per fatture e note di credito, script.fn_check_importo_in_capienza: l''importo va nel verso di cio'' che resta e non lo scavalca. La capienza si chiede solo se la riga occupa spazio: attiva, in uno stato postabile, con la fattura, e non lo STORNO di un ripensamento, che lo libera. Senza rata non si chiede alle righe che il sistema scrive sotto una distinta GENERATA (il fondo fattura, l''atto di sistemazione), che portano l''importo del loro atto; alle destinazioni di un ripensamento si''. Prima di leggere lo spazio prende il lucchetto della fattura (pagamenti.fn_prendi_lucchetti_fatture): due abbinamenti contemporanei si mettono in fila. Una rata senza fattura e'' incompleta, e lo dice il guard dei dati. La registrazione non lo incontra: lo stato con movimento non e'' postabile.';
+IS 'Guard della destinazione di una riga contabile (BEFORE INSERT OR UPDATE; fase a10): due domande, con due esiti opposti. COERENZA, «la rata e'' di questa fattura?»: si rifiuta (E_RIGA_CONTABILE_RATA_INCOERENTE), con l''id della rata e non i suoi dati, che sono di un altro documento. CAPIENZA, «c''e'' ancora spazio?»: si segnala (E_RIGA_CONTABILE_CAPIENZA_SUPERATA), perche'' un cliente puo'' pagare due volte, e il secondo tentativo con forzata = true passa e resta scritto. Se la riga indica la rata lo spazio e'' quello della rata (pagamenti.fn_get_saldo_rata); senza rata e'' il residuo del documento (pagamenti.fn_get_saldo_fattura). La regola e'' una sola per fatture e note di credito, script.fn_check_importo_in_capienza: l''importo va nel verso di cio'' che resta e non lo scavalca. La capienza si chiede solo se la riga occupa spazio: attiva, in uno stato postabile, con la fattura, con un importo diverso da zero, e non lo STORNO di un ripensamento, che lo libera. Un importo zero o mancante lo rifiuta il vincolo della colonna. Senza rata non si chiede alle righe che il sistema scrive sotto una distinta GENERATA (il fondo fattura, l''atto di sistemazione), che portano l''importo del loro atto; alle destinazioni di un ripensamento si''. Prima di leggere lo spazio prende il lucchetto della fattura (pagamenti.fn_prendi_lucchetti_fatture): due abbinamenti contemporanei si mettono in fila. Una rata senza fattura e'' incompleta, e lo dice il guard dei dati. La registrazione non lo incontra: lo stato con movimento non e'' postabile.';
 ```
 
 </div>

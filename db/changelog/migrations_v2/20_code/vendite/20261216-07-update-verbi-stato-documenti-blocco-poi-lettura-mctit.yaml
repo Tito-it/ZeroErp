@@ -1,0 +1,1423 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# VENDITE, I VERBI DI STATO DEI DOCUMENTI: PRIMA IL BLOCCO, POI LA LETTURA DELLO STATO
+#   Brief: brief-db-revisione-pagamenti §19.13.
+#
+#   Bloccavano la riga e leggevano il suo stato, in join, nella stessa frase. Se un'altra
+#   sessione cambiava lo stato durante l'attesa, il join non trovava piu' la riga e la
+#   risposta era «non esiste» invece del motivo vero. Ora sono due istruzioni.
+#   Dove il perimetro lo controlla la SELECT, sta nel blocco: la riga di un altro non si blocca.
+#   Firma, rifiuti, sicurezza, GRANT e COMMENT invariati; il rollback riporta i corpi di prima.
+# Funzioni (7):
+#   vendite.fn_cambia_stato_commessa
+#   vendite.fn_cambia_stato_contratto
+#   vendite.fn_cambia_stato_lotto
+#   vendite.fn_cambia_stato_offerta
+#   vendite.fn_cambia_stato_ordine
+#   vendite.fn_cambia_stato_preventivo
+#   vendite.fn_cessa_contratto
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261216-07-update-verbi-stato-documenti-blocco-poi-lettura-mctit.yaml
+
+  - changeSet:
+      id: 20261216-07-update-verbi-stato-documenti-blocco-poi-lettura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La riga si blocca da sola e lo stato si legge dopo: chi aspetta riceve il motivo vero, non «non esiste».
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_commessa(
+                  p_commessa_id vendite.commesse.id%TYPE,
+                  p_stato       vendite.stati_commessa.codice_interno%TYPE)
+               RETURNS TABLE(commessa_id vendite.commesse.id%TYPE,
+                             stato_da    vendite.stati_commessa.codice_interno%TYPE,
+                             stato_a     vendite.stati_commessa.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    vendite.stati_commessa.codice_interno%TYPE;
+                  v_stato_da_id vendite.commesse.stato_commessa_id%TYPE;
+                  v_stato_a_id  vendite.stati_commessa.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo di ogni cambio di stato manuale di una
+                  --   commessa (modello del documento: prima riga comune,
+                  --   scrittura comune). Matrice e condizioni dei passaggi le
+                  --   giudica il guard di transizione, all'UPDATE.
+                  -- Ritorna: commessa_id, stato_da, stato_a (codice_interno).
+                  -- rev 2026-10-26 (20261026-30, brief-modello-documento-
+                  --   vendita §14, C-4): sul verbo comune, DEFINER, senza p_user.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_commessa');
+
+                  -- 1. Parametri.
+                  IF p_commessa_id IS NULL OR p_commessa_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_commessa',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_commessa_id', p_commessa_id),
+                          NULL::uuid, 'vendite.fn_cambia_stato_commessa',
+                          'p_commessa_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.commesse c
+                    WHERE c.id = p_commessa_id
+                      AND script.fn_scope_ef_whitelist_via_commessa(v_utente, c.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_commessa',
+                          'E_COMMESSA_NON_TROVATA', jsonb_build_object('p_commessa_id', p_commessa_id),
+                          NULL::uuid, p_commessa_id::text);
+                  END IF;
+
+                  SELECT c.stato_commessa_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.commesse c
+                    JOIN vendite.stati_commessa s ON s.id = c.stato_commessa_id
+                   WHERE c.id = p_commessa_id;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.commesse'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_commessa',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('p_nuovo_stato', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: lo stato che ha gia', passaggio di
+                  --    processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.commesse'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica matrice e condizioni; il guard dell'annullo i
+                  --    legami.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.commesse'::regclass,
+                                                     p_commessa_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_commessa_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_contratto(
+                  p_contratto_id vendite.contratti.id%TYPE,
+                  p_stato        config.stati_doc_contratti.codice_interno%TYPE)
+               RETURNS TABLE(contratto_id     vendite.contratti.id%TYPE,
+                             stato_precedente config.stati_doc_contratti.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_contratti.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_contratti.codice_interno%TYPE;
+                  v_stato_da_id vendite.contratti.stato_doc_contratto_id%TYPE;
+                  v_stato_a_id  config.stati_doc_contratti.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo di ogni cambio di stato manuale di un
+                  --   contratto (modello del documento: prima riga comune,
+                  --   scrittura comune). Matrice e condizioni dei passaggi le
+                  --   giudica il guard di transizione, all'UPDATE.
+                  -- Ritorna: contratto_id, stato_precedente, stato_nuovo
+                  --   (codice_interno).
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_contratto');
+
+                  -- 1. Parametri.
+                  IF p_contratto_id IS NULL OR p_contratto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_contratto',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_contratto_id', p_contratto_id),
+                          NULL::uuid, 'vendite.fn_cambia_stato_contratto',
+                          'p_contratto_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.contratti c
+                    WHERE c.id = p_contratto_id
+                      AND script.fn_scope_ef_whitelist_via_contratto(v_utente, c.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_contratto',
+                          'E_CONTRATTO_NON_TROVATO', jsonb_build_object('id', p_contratto_id), NULL::uuid,
+                          p_contratto_id::text);
+                  END IF;
+
+                  SELECT c.stato_doc_contratto_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.contratti c
+                    JOIN config.stati_doc_contratti s ON s.id = c.stato_doc_contratto_id
+                   WHERE c.id = p_contratto_id;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.contratti'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_contratto',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('codice', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: lo stato che ha gia', passaggio di
+                  --    processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.contratti'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica matrice, prezzi, indirizzi, righe, sovrapposto
+                  --    all'attivazione e la data arrivata della cessazione.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.contratti'::regclass,
+                                                     p_contratto_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_contratto_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_lotto(
+                  p_lotto_id vendite.fatturazione_lotti.id%TYPE,
+                  p_stato    config.stati_doc_fiscale.codice_interno%TYPE)
+               RETURNS TABLE(lotto_id vendite.fatturazione_lotti.id%TYPE,
+                             stato_da config.stati_doc_fiscale.codice_interno%TYPE,
+                             stato_a  config.stati_doc_fiscale.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_stato_da_id vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
+                  v_stato_a_id  config.stati_doc_fiscale.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo dei passaggi manuali dello stato fiscale
+                  --   di un lotto (modello del documento: prima riga comune,
+                  --   scrittura comune). La matrice la giudica il guard di
+                  --   transizione, all'UPDATE.
+                  -- Ritorna: lotto_id, stato_da, stato_a (codice_interno).
+                  -- rev 2026-10-27 (20261027-08, brief-modello-documento-
+                  --   vendita §15): nasce.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_lotto');
+
+                  -- 1. Parametri.
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_lotto_id', p_lotto_id),
+                          NULL::uuid, 'vendite.fn_cambia_stato_lotto',
+                          'p_lotto_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. Il lotto FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.fatturazione_lotti l
+                    WHERE l.id = p_lotto_id
+                      AND script.fn_scope_ef_whitelist_via_lotto(v_utente, l.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_LOTTO_NON_TROVATO', jsonb_build_object('lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  SELECT l.stato_doc_fiscale_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.fatturazione_lotti l
+                    JOIN config.stati_doc_fiscale s ON s.id = l.stato_doc_fiscale_id
+                   WHERE l.id = p_lotto_id;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.fatturazione_lotti'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('p_nuovo_stato', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: lo stato che ha gia', passaggio di
+                  --    processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.fatturazione_lotti'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica la matrice; la coerenza lotto <-> fatture le
+                  --    fatture.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.fatturazione_lotti'::regclass,
+                                                     p_lotto_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_lotto_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_offerta(
+                  p_offerta_id   vendite.offerte_commerciali.id%TYPE,
+                  p_stato        config.stati_doc_offerte.codice_interno%TYPE,
+                  p_motivazione  vendite.offerte_commerciali.motivazione_rifiuto%TYPE)
+               RETURNS TABLE(offerta_id       vendite.offerte_commerciali.id%TYPE,
+                             stato_precedente config.stati_doc_offerte.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_offerte.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente       config.user_override_azioni.auth_user_id%TYPE;
+                  v_codice       vendite.offerte_commerciali.codice%TYPE;
+                  v_stato_da     config.stati_doc_offerte.codice_interno%TYPE;
+                  v_stato_da_id  vendite.offerte_commerciali.stato_doc_offerta_id%TYPE;
+                  v_stato_a_id   config.stati_doc_offerte.id%TYPE;
+                  v_stato_a_desc config.stati_doc_offerte.descrizione%TYPE;
+                  v_motivazione  vendite.offerte_commerciali.motivazione_rifiuto%TYPE;
+                  -- Un flag letto dal meta jsonb della riga del passaggio:
+                  -- nessuna colonna di cui sia il riflesso.
+                  v_richiesta    boolean;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo di ogni cambio di stato manuale di
+                  --   un'offerta (modello del documento: prima riga comune,
+                  --   motivazione, scrittura comune). Matrice e condizioni dei
+                  --   passaggi le giudica il guard di transizione, all'UPDATE.
+                  -- Ritorna: offerta_id, stato_precedente, stato_nuovo
+                  --   (codice_interno).
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_offerta');
+
+                  -- 1. Parametri. La motivazione vuota o di soli spazi manca.
+                  IF p_offerta_id IS NULL OR p_offerta_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_offerta',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_offerta_id', p_offerta_id),
+                          NULL::uuid, 'vendite.fn_cambia_stato_offerta',
+                          'p_offerta_id (obbligatorio, maggiore di zero)');
+                  END IF;
+                  v_motivazione := NULLIF(btrim(p_motivazione), '');
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.offerte_commerciali o
+                    WHERE o.id = p_offerta_id
+                      AND script.fn_scope_ef_whitelist_via_offerta(v_utente, o.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_offerta',
+                          'E_OFFERTA_NON_TROVATA', jsonb_build_object('id', p_offerta_id), NULL::uuid,
+                          p_offerta_id::text);
+                  END IF;
+
+                  SELECT o.codice, o.stato_doc_offerta_id, s.codice_interno
+                    INTO v_codice, v_stato_da_id, v_stato_da
+                    FROM vendite.offerte_commerciali o
+                    JOIN config.stati_doc_offerte s ON s.id = o.stato_doc_offerta_id
+                   WHERE o.id = p_offerta_id;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.offerte_commerciali'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_offerta',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('codice', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: lo stato che ha gia', passaggio di
+                  --    processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.offerte_commerciali'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. La motivazione (O-3): obbligatoria dove la riga del
+                  --    passaggio la chiede, e AMMESSA solo li' (rev 2026-10-31,
+                  --    20261031-22, §17.8 (b)). Un passaggio fuori matrice non ha
+                  --    riga: lo rifiuta il guard di transizione, al punto 6.
+                  SELECT COALESCE((t.meta ->> 'requires_motivazione')::boolean, false)
+                    INTO v_richiesta
+                    FROM config.stati_doc_offerte_transizioni t
+                   WHERE t.stato_da_id = v_stato_da_id
+                     AND t.stato_a_id  = v_stato_a_id
+                     AND t.attivo IS TRUE;
+
+                  IF COALESCE(v_richiesta, false) AND v_motivazione IS NULL THEN
+                      SELECT s.descrizione INTO v_stato_a_desc
+                        FROM config.stati_doc_offerte s
+                       WHERE s.id = v_stato_a_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_offerta',
+                          'E_OFFERTA_MOTIVAZIONE_OBBLIGATORIA',
+                          jsonb_build_object('campo',      'motivazione_rifiuto',
+                                             'offerta_id', p_offerta_id,
+                                             'stato_da',   v_stato_da,
+                                             'stato_a',    p_stato),
+                          NULL::uuid,
+                          COALESCE(v_codice, p_offerta_id::text),
+                          COALESCE(v_stato_a_desc, p_stato));
+                  END IF;
+
+                  -- La riga c'e' e non la chiede: la motivazione non si scrive, si
+                  -- rifiuta (scartarla direbbe al chiamante che e' stata presa).
+                  IF v_richiesta IS FALSE AND v_motivazione IS NOT NULL THEN
+                      SELECT s.descrizione INTO v_stato_a_desc
+                        FROM config.stati_doc_offerte s
+                       WHERE s.id = v_stato_a_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_offerta',
+                          'E_OFFERTA_MOTIVAZIONE_NON_AMMESSA',
+                          jsonb_build_object('campo',      'motivazione_rifiuto',
+                                             'offerta_id', p_offerta_id,
+                                             'stato_da',   v_stato_da,
+                                             'stato_a',    p_stato),
+                          NULL::uuid,
+                          COALESCE(v_codice, p_offerta_id::text),
+                          COALESCE(v_stato_a_desc, p_stato));
+                  END IF;
+
+                  -- La motivazione si scrive prima dello stato, nella stessa
+                  -- transazione: il lock di testata la ammette negli stati da
+                  -- cui si rifiuta o si annulla.
+                  IF v_motivazione IS NOT NULL THEN
+                      UPDATE vendite.offerte_commerciali o
+                         SET motivazione_rifiuto = v_motivazione
+                       WHERE o.id = p_offerta_id;
+                  END IF;
+
+                  -- 6. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica matrice e condizioni; il guard dell'annullo i
+                  --    legami (la revisione precedente che torna emessa).
+                  PERFORM script.fn_doc_scrivi_stato('vendite.offerte_commerciali'::regclass,
+                                                     p_offerta_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_offerta_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_ordine(
+                  p_ordine_id vendite.ordini.id%TYPE,
+                  p_stato     config.stati_doc_ordini.codice_interno%TYPE)
+               RETURNS TABLE(ordine_id        vendite.ordini.id%TYPE,
+                             stato_precedente config.stati_doc_ordini.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_ordini.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_ordini.codice_interno%TYPE;
+                  v_stato_da_id vendite.ordini.stato_doc_ordine_id%TYPE;
+                  v_stato_a_id  config.stati_doc_ordini.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo di ogni cambio di stato manuale di un
+                  --   ordine (modello del documento: prima riga comune,
+                  --   scrittura comune). Matrice, righe, aliquote, prezzi e
+                  --   annullabilita' li giudica il guard di transizione,
+                  --   all'UPDATE.
+                  -- Ritorna: ordine_id, stato_precedente, stato_nuovo
+                  --   (codice_interno).
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_ordine');
+
+                  -- 1. Parametri.
+                  IF p_ordine_id IS NULL OR p_ordine_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_ordine',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('param', 'p_ordine_id', 'value', p_ordine_id),
+                          NULL::uuid,
+                          'p_ordine_id = ' || COALESCE(p_ordine_id::text, 'NULL'));
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.ordini o
+                    WHERE o.id = p_ordine_id
+                      AND script.fn_scope_ef_whitelist_via_ordine(v_utente, o.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_ordine',
+                          'E_ORD_NOT_FOUND', jsonb_build_object('id', p_ordine_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT o.stato_doc_ordine_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.ordini o
+                    JOIN config.stati_doc_ordini s ON s.id = o.stato_doc_ordine_id
+                   WHERE o.id = p_ordine_id;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.ordini'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_ordine',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('codice', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: passaggio di processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.ordini'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica matrice, righe attive alla conferma, aliquote,
+                  --    prezzi autorizzati e annullabilita'.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.ordini'::regclass,
+                                                     p_ordine_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_ordine_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_preventivo(
+                  p_preventivo_id vendite.preventivi.id%TYPE,
+                  p_stato         config.stati_doc_preventivi.codice_interno%TYPE)
+               RETURNS TABLE(preventivo_id    vendite.preventivi.id%TYPE,
+                             stato_precedente config.stati_doc_preventivi.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_preventivi.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_preventivi.codice_interno%TYPE;
+                  v_stato_da_id vendite.preventivi.stato_doc_preventivo_id%TYPE;
+                  v_stato_a_id  config.stati_doc_preventivi.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo di ogni cambio di stato manuale di un
+                  --   preventivo (modello del documento: prima riga comune,
+                  --   scrittura comune). Matrice, condizioni dell'emissione,
+                  --   prezzi all'accettazione, annullabilita' e legami li
+                  --   giudicano i guard della tabella, all'UPDATE.
+                  -- Ritorna: preventivo_id, stato_precedente, stato_nuovo
+                  --   (codice_interno).
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_preventivo');
+
+                  -- 1. Parametri.
+                  IF p_preventivo_id IS NULL OR p_preventivo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_preventivo',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('param', 'p_preventivo_id', 'value', p_preventivo_id),
+                          NULL::uuid,
+                          'p_preventivo_id = ' || COALESCE(p_preventivo_id::text, 'NULL'));
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.preventivi p
+                    WHERE p.id = p_preventivo_id
+                      AND script.fn_scope_ef_whitelist_via_preventivo(v_utente, p.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_preventivo',
+                          'E_PREV_NOT_FOUND', jsonb_build_object('id', p_preventivo_id), NULL::uuid,
+                          p_preventivo_id::text);
+                  END IF;
+
+                  SELECT p.stato_doc_preventivo_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.preventivi p
+                    JOIN config.stati_doc_preventivi s ON s.id = p.stato_doc_preventivo_id
+                   WHERE p.id = p_preventivo_id;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.preventivi'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_preventivo',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('codice', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: passaggio di processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.preventivi'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. I guard della tabella
+                  --    giudicano matrice, righe e condizioni dell'emissione
+                  --    (rev 2026-10-25, 20261025-50: le righe nel guard di
+                  --    transizione), prezzi all'accettazione, annullabilita' e
+                  --    legami.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.preventivi'::regclass,
+                                                     p_preventivo_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_preventivo_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cessa_contratto(
+                  p_contratto_id vendite.contratti.id%TYPE,
+                  p_valido_al    vendite.contratti.valido_al%TYPE)
+               RETURNS TABLE(contratto_id     vendite.contratti.id%TYPE,
+                             stato_precedente config.stati_doc_contratti.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_contratti.codice_interno%TYPE,
+                             programmata      boolean)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_contratti.codice_interno%TYPE;
+                  v_stato_da_id vendite.contratti.stato_doc_contratto_id%TYPE;
+                  v_cessato     config.stati_doc_contratti.codice_interno%TYPE;
+                  v_cessato_id  config.stati_doc_contratti.id%TYPE;
+                  v_oggi        vendite.contratti.valido_al%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: cessare un contratto alla data p_valido_al. Oggi:
+                  --   data e stato; futura: solo la data (la chiude il job).
+                  --   Vedi l'intestazione del changeSet.
+                  --   rev 2026-10-31 (20261031-11, brief-modello-documento-vendita §17): la destinazione
+                  --   e' lo stato di cessazione del vocabolario, non 'CESSATO'.
+                  -- Ritorna: contratto_id, stato_precedente, stato_nuovo
+                  --   (codice_interno), programmata (lo stato non e' cambiato).
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cessa_contratto');
+
+                  -- 1. Parametri.
+                  IF p_contratto_id IS NULL OR p_contratto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_contratto_id', p_contratto_id),
+                          NULL::uuid, 'vendite.fn_cessa_contratto',
+                          'p_contratto_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  IF p_valido_al IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_CONTRATTO_CESSAZIONE_SENZA_DATA',
+                          jsonb_build_object('contratto_id', p_contratto_id, 'campo', 'valido_al'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.contratti c
+                    WHERE c.id = p_contratto_id
+                      AND script.fn_scope_ef_whitelist_via_contratto(v_utente, c.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_CONTRATTO_NON_TROVATO', jsonb_build_object('id', p_contratto_id), NULL::uuid,
+                          p_contratto_id::text);
+                  END IF;
+
+                  SELECT c.stato_doc_contratto_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.contratti c
+                    JOIN config.stati_doc_contratti s ON s.id = c.stato_doc_contratto_id
+                   WHERE c.id = p_contratto_id;
+
+                  -- 3. La destinazione del passaggio: lo stato di cessazione, dal
+                  --    vocabolario; il suo codice per i messaggi e la risposta.
+                  v_cessato_id := script.fn_stato_cessazione_id('vendite.contratti'::regclass);
+                  IF v_cessato_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.stati_doc_contratti.cessazione'),
+                          NULL::uuid, 'stato di cessazione (config.stati_doc_contratti.cessazione)');
+                  END IF;
+                  v_cessato := script.fn_doc_stato_codice('vendite.contratti'::regclass, v_cessato_id);
+
+                  -- 4. Prima riga comune: lo stato che ha gia', azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.contratti'::regclass,
+                                                    v_stato_da_id, v_cessato_id);
+
+                  -- 5. La strada, dalla matrice: la cessazione programmata non
+                  --    scrive lo stato, e il guard di transizione non la vede.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM script.fn_doc_passaggio('vendite.contratti'::regclass,
+                                                                v_stato_da_id, v_cessato_id)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_CONTRATTO_STATO_TRANSIZIONE_INVALIDA',
+                          jsonb_build_object('contratto_id', p_contratto_id,
+                                             'stato_da', v_stato_da, 'stato_a', v_cessato,
+                                             'valido_al', p_valido_al),
+                          NULL::uuid,
+                          p_contratto_id::text, v_stato_da, v_cessato, p_valido_al::text);
+                  END IF;
+
+                  -- 6. Niente riscrittura storica: la data non e' nel passato.
+                  v_oggi := script.fn_data_operativa();
+                  IF p_valido_al < v_oggi THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_CONTRATTO_VALIDO_AL_RETROATTIVO',
+                          jsonb_build_object('contratto_id', p_contratto_id,
+                                             'valido_al',    p_valido_al,
+                                             'today',        v_oggi,
+                                             'campo',        'valido_al'),
+                          NULL::uuid,
+                          p_valido_al::text, v_oggi::text);
+                  END IF;
+
+                  -- 7. La data. I guard della testata la giudicano (le date di
+                  --    validita', il lucchetto fuori bozza).
+                  UPDATE vendite.contratti c
+                     SET valido_al = p_valido_al
+                   WHERE c.id = p_contratto_id
+                     AND c.valido_al IS DISTINCT FROM p_valido_al;
+
+                  -- 8. Oggi: lo stato, attraverso la porta. Futura: e' programmata.
+                  IF p_valido_al = v_oggi THEN
+                      PERFORM script.fn_doc_scrivi_stato('vendite.contratti'::regclass,
+                                                         p_contratto_id, v_cessato_id);
+                      RETURN QUERY SELECT p_contratto_id, v_stato_da, v_cessato, false;
+                  ELSE
+                      RETURN QUERY SELECT p_contratto_id, v_stato_da, v_stato_da, true;
+                  END IF;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_commessa(
+                  p_commessa_id vendite.commesse.id%TYPE,
+                  p_stato       vendite.stati_commessa.codice_interno%TYPE)
+               RETURNS TABLE(commessa_id vendite.commesse.id%TYPE,
+                             stato_da    vendite.stati_commessa.codice_interno%TYPE,
+                             stato_a     vendite.stati_commessa.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    vendite.stati_commessa.codice_interno%TYPE;
+                  v_stato_da_id vendite.commesse.stato_commessa_id%TYPE;
+                  v_stato_a_id  vendite.stati_commessa.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo di ogni cambio di stato manuale di una
+                  --   commessa (modello del documento: prima riga comune,
+                  --   scrittura comune). Matrice e condizioni dei passaggi le
+                  --   giudica il guard di transizione, all'UPDATE.
+                  -- Ritorna: commessa_id, stato_da, stato_a (codice_interno).
+                  -- rev 2026-10-26 (20261026-30, brief-modello-documento-
+                  --   vendita §14, C-4): sul verbo comune, DEFINER, senza p_user.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_commessa');
+
+                  -- 1. Parametri.
+                  IF p_commessa_id IS NULL OR p_commessa_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_commessa',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_commessa_id', p_commessa_id),
+                          NULL::uuid, 'vendite.fn_cambia_stato_commessa',
+                          'p_commessa_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT c.stato_commessa_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.commesse c
+                    JOIN vendite.stati_commessa s ON s.id = c.stato_commessa_id
+                   WHERE c.id = p_commessa_id
+                     AND script.fn_scope_ef_whitelist_via_commessa(v_utente, c.id)
+                     FOR UPDATE OF c;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_commessa',
+                          'E_COMMESSA_NON_TROVATA', jsonb_build_object('p_commessa_id', p_commessa_id),
+                          NULL::uuid, p_commessa_id::text);
+                  END IF;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.commesse'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_commessa',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('p_nuovo_stato', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: lo stato che ha gia', passaggio di
+                  --    processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.commesse'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica matrice e condizioni; il guard dell'annullo i
+                  --    legami.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.commesse'::regclass,
+                                                     p_commessa_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_commessa_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_contratto(
+                  p_contratto_id vendite.contratti.id%TYPE,
+                  p_stato        config.stati_doc_contratti.codice_interno%TYPE)
+               RETURNS TABLE(contratto_id     vendite.contratti.id%TYPE,
+                             stato_precedente config.stati_doc_contratti.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_contratti.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_contratti.codice_interno%TYPE;
+                  v_stato_da_id vendite.contratti.stato_doc_contratto_id%TYPE;
+                  v_stato_a_id  config.stati_doc_contratti.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo di ogni cambio di stato manuale di un
+                  --   contratto (modello del documento: prima riga comune,
+                  --   scrittura comune). Matrice e condizioni dei passaggi le
+                  --   giudica il guard di transizione, all'UPDATE.
+                  -- Ritorna: contratto_id, stato_precedente, stato_nuovo
+                  --   (codice_interno).
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_contratto');
+
+                  -- 1. Parametri.
+                  IF p_contratto_id IS NULL OR p_contratto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_contratto',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_contratto_id', p_contratto_id),
+                          NULL::uuid, 'vendite.fn_cambia_stato_contratto',
+                          'p_contratto_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT c.stato_doc_contratto_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.contratti c
+                    JOIN config.stati_doc_contratti s ON s.id = c.stato_doc_contratto_id
+                   WHERE c.id = p_contratto_id
+                     AND script.fn_scope_ef_whitelist_via_contratto(v_utente, c.id)
+                     FOR UPDATE OF c;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_contratto',
+                          'E_CONTRATTO_NON_TROVATO', jsonb_build_object('id', p_contratto_id), NULL::uuid,
+                          p_contratto_id::text);
+                  END IF;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.contratti'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_contratto',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('codice', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: lo stato che ha gia', passaggio di
+                  --    processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.contratti'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica matrice, prezzi, indirizzi, righe, sovrapposto
+                  --    all'attivazione e la data arrivata della cessazione.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.contratti'::regclass,
+                                                     p_contratto_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_contratto_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_lotto(
+                  p_lotto_id vendite.fatturazione_lotti.id%TYPE,
+                  p_stato    config.stati_doc_fiscale.codice_interno%TYPE)
+               RETURNS TABLE(lotto_id vendite.fatturazione_lotti.id%TYPE,
+                             stato_da config.stati_doc_fiscale.codice_interno%TYPE,
+                             stato_a  config.stati_doc_fiscale.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_stato_da_id vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
+                  v_stato_a_id  config.stati_doc_fiscale.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo dei passaggi manuali dello stato fiscale
+                  --   di un lotto (modello del documento: prima riga comune,
+                  --   scrittura comune). La matrice la giudica il guard di
+                  --   transizione, all'UPDATE.
+                  -- Ritorna: lotto_id, stato_da, stato_a (codice_interno).
+                  -- rev 2026-10-27 (20261027-08, brief-modello-documento-
+                  --   vendita §15): nasce.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_lotto');
+
+                  -- 1. Parametri.
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_lotto_id', p_lotto_id),
+                          NULL::uuid, 'vendite.fn_cambia_stato_lotto',
+                          'p_lotto_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. Il lotto FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT l.stato_doc_fiscale_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.fatturazione_lotti l
+                    JOIN config.stati_doc_fiscale s ON s.id = l.stato_doc_fiscale_id
+                   WHERE l.id = p_lotto_id
+                     AND script.fn_scope_ef_whitelist_via_lotto(v_utente, l.id)
+                     FOR UPDATE OF l;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_LOTTO_NON_TROVATO', jsonb_build_object('lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.fatturazione_lotti'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('p_nuovo_stato', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: lo stato che ha gia', passaggio di
+                  --    processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.fatturazione_lotti'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica la matrice; la coerenza lotto <-> fatture le
+                  --    fatture.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.fatturazione_lotti'::regclass,
+                                                     p_lotto_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_lotto_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_offerta(
+                  p_offerta_id   vendite.offerte_commerciali.id%TYPE,
+                  p_stato        config.stati_doc_offerte.codice_interno%TYPE,
+                  p_motivazione  vendite.offerte_commerciali.motivazione_rifiuto%TYPE)
+               RETURNS TABLE(offerta_id       vendite.offerte_commerciali.id%TYPE,
+                             stato_precedente config.stati_doc_offerte.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_offerte.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente       config.user_override_azioni.auth_user_id%TYPE;
+                  v_codice       vendite.offerte_commerciali.codice%TYPE;
+                  v_stato_da     config.stati_doc_offerte.codice_interno%TYPE;
+                  v_stato_da_id  vendite.offerte_commerciali.stato_doc_offerta_id%TYPE;
+                  v_stato_a_id   config.stati_doc_offerte.id%TYPE;
+                  v_stato_a_desc config.stati_doc_offerte.descrizione%TYPE;
+                  v_motivazione  vendite.offerte_commerciali.motivazione_rifiuto%TYPE;
+                  -- Un flag letto dal meta jsonb della riga del passaggio:
+                  -- nessuna colonna di cui sia il riflesso.
+                  v_richiesta    boolean;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo di ogni cambio di stato manuale di
+                  --   un'offerta (modello del documento: prima riga comune,
+                  --   motivazione, scrittura comune). Matrice e condizioni dei
+                  --   passaggi le giudica il guard di transizione, all'UPDATE.
+                  -- Ritorna: offerta_id, stato_precedente, stato_nuovo
+                  --   (codice_interno).
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_offerta');
+
+                  -- 1. Parametri. La motivazione vuota o di soli spazi manca.
+                  IF p_offerta_id IS NULL OR p_offerta_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_offerta',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_offerta_id', p_offerta_id),
+                          NULL::uuid, 'vendite.fn_cambia_stato_offerta',
+                          'p_offerta_id (obbligatorio, maggiore di zero)');
+                  END IF;
+                  v_motivazione := NULLIF(btrim(p_motivazione), '');
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT o.codice, o.stato_doc_offerta_id, s.codice_interno
+                    INTO v_codice, v_stato_da_id, v_stato_da
+                    FROM vendite.offerte_commerciali o
+                    JOIN config.stati_doc_offerte s ON s.id = o.stato_doc_offerta_id
+                   WHERE o.id = p_offerta_id
+                     AND script.fn_scope_ef_whitelist_via_offerta(v_utente, o.id)
+                     FOR UPDATE OF o;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_offerta',
+                          'E_OFFERTA_NON_TROVATA', jsonb_build_object('id', p_offerta_id), NULL::uuid,
+                          p_offerta_id::text);
+                  END IF;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.offerte_commerciali'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_offerta',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('codice', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: lo stato che ha gia', passaggio di
+                  --    processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.offerte_commerciali'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. La motivazione (O-3): obbligatoria dove la riga del
+                  --    passaggio la chiede, e AMMESSA solo li' (rev 2026-10-31,
+                  --    20261031-22, §17.8 (b)). Un passaggio fuori matrice non ha
+                  --    riga: lo rifiuta il guard di transizione, al punto 6.
+                  SELECT COALESCE((t.meta ->> 'requires_motivazione')::boolean, false)
+                    INTO v_richiesta
+                    FROM config.stati_doc_offerte_transizioni t
+                   WHERE t.stato_da_id = v_stato_da_id
+                     AND t.stato_a_id  = v_stato_a_id
+                     AND t.attivo IS TRUE;
+
+                  IF COALESCE(v_richiesta, false) AND v_motivazione IS NULL THEN
+                      SELECT s.descrizione INTO v_stato_a_desc
+                        FROM config.stati_doc_offerte s
+                       WHERE s.id = v_stato_a_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_offerta',
+                          'E_OFFERTA_MOTIVAZIONE_OBBLIGATORIA',
+                          jsonb_build_object('campo',      'motivazione_rifiuto',
+                                             'offerta_id', p_offerta_id,
+                                             'stato_da',   v_stato_da,
+                                             'stato_a',    p_stato),
+                          NULL::uuid,
+                          COALESCE(v_codice, p_offerta_id::text),
+                          COALESCE(v_stato_a_desc, p_stato));
+                  END IF;
+
+                  -- La riga c'e' e non la chiede: la motivazione non si scrive, si
+                  -- rifiuta (scartarla direbbe al chiamante che e' stata presa).
+                  IF v_richiesta IS FALSE AND v_motivazione IS NOT NULL THEN
+                      SELECT s.descrizione INTO v_stato_a_desc
+                        FROM config.stati_doc_offerte s
+                       WHERE s.id = v_stato_a_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_offerta',
+                          'E_OFFERTA_MOTIVAZIONE_NON_AMMESSA',
+                          jsonb_build_object('campo',      'motivazione_rifiuto',
+                                             'offerta_id', p_offerta_id,
+                                             'stato_da',   v_stato_da,
+                                             'stato_a',    p_stato),
+                          NULL::uuid,
+                          COALESCE(v_codice, p_offerta_id::text),
+                          COALESCE(v_stato_a_desc, p_stato));
+                  END IF;
+
+                  -- La motivazione si scrive prima dello stato, nella stessa
+                  -- transazione: il lock di testata la ammette negli stati da
+                  -- cui si rifiuta o si annulla.
+                  IF v_motivazione IS NOT NULL THEN
+                      UPDATE vendite.offerte_commerciali o
+                         SET motivazione_rifiuto = v_motivazione
+                       WHERE o.id = p_offerta_id;
+                  END IF;
+
+                  -- 6. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica matrice e condizioni; il guard dell'annullo i
+                  --    legami (la revisione precedente che torna emessa).
+                  PERFORM script.fn_doc_scrivi_stato('vendite.offerte_commerciali'::regclass,
+                                                     p_offerta_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_offerta_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_ordine(
+                  p_ordine_id vendite.ordini.id%TYPE,
+                  p_stato     config.stati_doc_ordini.codice_interno%TYPE)
+               RETURNS TABLE(ordine_id        vendite.ordini.id%TYPE,
+                             stato_precedente config.stati_doc_ordini.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_ordini.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_ordini.codice_interno%TYPE;
+                  v_stato_da_id vendite.ordini.stato_doc_ordine_id%TYPE;
+                  v_stato_a_id  config.stati_doc_ordini.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo di ogni cambio di stato manuale di un
+                  --   ordine (modello del documento: prima riga comune,
+                  --   scrittura comune). Matrice, righe, aliquote, prezzi e
+                  --   annullabilita' li giudica il guard di transizione,
+                  --   all'UPDATE.
+                  -- Ritorna: ordine_id, stato_precedente, stato_nuovo
+                  --   (codice_interno).
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_ordine');
+
+                  -- 1. Parametri.
+                  IF p_ordine_id IS NULL OR p_ordine_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_ordine',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('param', 'p_ordine_id', 'value', p_ordine_id),
+                          NULL::uuid,
+                          'p_ordine_id = ' || COALESCE(p_ordine_id::text, 'NULL'));
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT o.stato_doc_ordine_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.ordini o
+                    JOIN config.stati_doc_ordini s ON s.id = o.stato_doc_ordine_id
+                   WHERE o.id = p_ordine_id
+                     AND script.fn_scope_ef_whitelist_via_ordine(v_utente, o.id)
+                     FOR UPDATE OF o;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_ordine',
+                          'E_ORD_NOT_FOUND', jsonb_build_object('id', p_ordine_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.ordini'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_ordine',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('codice', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: passaggio di processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.ordini'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica matrice, righe attive alla conferma, aliquote,
+                  --    prezzi autorizzati e annullabilita'.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.ordini'::regclass,
+                                                     p_ordine_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_ordine_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_preventivo(
+                  p_preventivo_id vendite.preventivi.id%TYPE,
+                  p_stato         config.stati_doc_preventivi.codice_interno%TYPE)
+               RETURNS TABLE(preventivo_id    vendite.preventivi.id%TYPE,
+                             stato_precedente config.stati_doc_preventivi.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_preventivi.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_preventivi.codice_interno%TYPE;
+                  v_stato_da_id vendite.preventivi.stato_doc_preventivo_id%TYPE;
+                  v_stato_a_id  config.stati_doc_preventivi.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo di ogni cambio di stato manuale di un
+                  --   preventivo (modello del documento: prima riga comune,
+                  --   scrittura comune). Matrice, condizioni dell'emissione,
+                  --   prezzi all'accettazione, annullabilita' e legami li
+                  --   giudicano i guard della tabella, all'UPDATE.
+                  -- Ritorna: preventivo_id, stato_precedente, stato_nuovo
+                  --   (codice_interno).
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_preventivo');
+
+                  -- 1. Parametri.
+                  IF p_preventivo_id IS NULL OR p_preventivo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_preventivo',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('param', 'p_preventivo_id', 'value', p_preventivo_id),
+                          NULL::uuid,
+                          'p_preventivo_id = ' || COALESCE(p_preventivo_id::text, 'NULL'));
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT p.stato_doc_preventivo_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.preventivi p
+                    JOIN config.stati_doc_preventivi s ON s.id = p.stato_doc_preventivo_id
+                   WHERE p.id = p_preventivo_id
+                     AND script.fn_scope_ef_whitelist_via_preventivo(v_utente, p.id)
+                     FOR UPDATE OF p;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_preventivo',
+                          'E_PREV_NOT_FOUND', jsonb_build_object('id', p_preventivo_id), NULL::uuid,
+                          p_preventivo_id::text);
+                  END IF;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.preventivi'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_preventivo',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('codice', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: passaggio di processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.preventivi'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. I guard della tabella
+                  --    giudicano matrice, righe e condizioni dell'emissione
+                  --    (rev 2026-10-25, 20261025-50: le righe nel guard di
+                  --    transizione), prezzi all'accettazione, annullabilita' e
+                  --    legami.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.preventivi'::regclass,
+                                                     p_preventivo_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_preventivo_id, v_stato_da, p_stato;
+              END;
+              $function$;
+
+              CREATE OR REPLACE FUNCTION vendite.fn_cessa_contratto(
+                  p_contratto_id vendite.contratti.id%TYPE,
+                  p_valido_al    vendite.contratti.valido_al%TYPE)
+               RETURNS TABLE(contratto_id     vendite.contratti.id%TYPE,
+                             stato_precedente config.stati_doc_contratti.codice_interno%TYPE,
+                             stato_nuovo      config.stati_doc_contratti.codice_interno%TYPE,
+                             programmata      boolean)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_contratti.codice_interno%TYPE;
+                  v_stato_da_id vendite.contratti.stato_doc_contratto_id%TYPE;
+                  v_cessato     config.stati_doc_contratti.codice_interno%TYPE;
+                  v_cessato_id  config.stati_doc_contratti.id%TYPE;
+                  v_oggi        vendite.contratti.valido_al%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: cessare un contratto alla data p_valido_al. Oggi:
+                  --   data e stato; futura: solo la data (la chiude il job).
+                  --   Vedi l'intestazione del changeSet.
+                  --   rev 2026-10-31 (20261031-11, brief-modello-documento-vendita §17): la destinazione
+                  --   e' lo stato di cessazione del vocabolario, non 'CESSATO'.
+                  -- Ritorna: contratto_id, stato_precedente, stato_nuovo
+                  --   (codice_interno), programmata (lo stato non e' cambiato).
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cessa_contratto');
+
+                  -- 1. Parametri.
+                  IF p_contratto_id IS NULL OR p_contratto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_contratto_id', p_contratto_id),
+                          NULL::uuid, 'vendite.fn_cessa_contratto',
+                          'p_contratto_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  IF p_valido_al IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_CONTRATTO_CESSAZIONE_SENZA_DATA',
+                          jsonb_build_object('contratto_id', p_contratto_id, 'campo', 'valido_al'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT c.stato_doc_contratto_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.contratti c
+                    JOIN config.stati_doc_contratti s ON s.id = c.stato_doc_contratto_id
+                   WHERE c.id = p_contratto_id
+                     AND script.fn_scope_ef_whitelist_via_contratto(v_utente, c.id)
+                     FOR UPDATE OF c;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_CONTRATTO_NON_TROVATO', jsonb_build_object('id', p_contratto_id), NULL::uuid,
+                          p_contratto_id::text);
+                  END IF;
+
+                  -- 3. La destinazione del passaggio: lo stato di cessazione, dal
+                  --    vocabolario; il suo codice per i messaggi e la risposta.
+                  v_cessato_id := script.fn_stato_cessazione_id('vendite.contratti'::regclass);
+                  IF v_cessato_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.stati_doc_contratti.cessazione'),
+                          NULL::uuid, 'stato di cessazione (config.stati_doc_contratti.cessazione)');
+                  END IF;
+                  v_cessato := script.fn_doc_stato_codice('vendite.contratti'::regclass, v_cessato_id);
+
+                  -- 4. Prima riga comune: lo stato che ha gia', azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.contratti'::regclass,
+                                                    v_stato_da_id, v_cessato_id);
+
+                  -- 5. La strada, dalla matrice: la cessazione programmata non
+                  --    scrive lo stato, e il guard di transizione non la vede.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM script.fn_doc_passaggio('vendite.contratti'::regclass,
+                                                                v_stato_da_id, v_cessato_id)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_CONTRATTO_STATO_TRANSIZIONE_INVALIDA',
+                          jsonb_build_object('contratto_id', p_contratto_id,
+                                             'stato_da', v_stato_da, 'stato_a', v_cessato,
+                                             'valido_al', p_valido_al),
+                          NULL::uuid,
+                          p_contratto_id::text, v_stato_da, v_cessato, p_valido_al::text);
+                  END IF;
+
+                  -- 6. Niente riscrittura storica: la data non e' nel passato.
+                  v_oggi := script.fn_data_operativa();
+                  IF p_valido_al < v_oggi THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cessa_contratto',
+                          'E_CONTRATTO_VALIDO_AL_RETROATTIVO',
+                          jsonb_build_object('contratto_id', p_contratto_id,
+                                             'valido_al',    p_valido_al,
+                                             'today',        v_oggi,
+                                             'campo',        'valido_al'),
+                          NULL::uuid,
+                          p_valido_al::text, v_oggi::text);
+                  END IF;
+
+                  -- 7. La data. I guard della testata la giudicano (le date di
+                  --    validita', il lucchetto fuori bozza).
+                  UPDATE vendite.contratti c
+                     SET valido_al = p_valido_al
+                   WHERE c.id = p_contratto_id
+                     AND c.valido_al IS DISTINCT FROM p_valido_al;
+
+                  -- 8. Oggi: lo stato, attraverso la porta. Futura: e' programmata.
+                  IF p_valido_al = v_oggi THEN
+                      PERFORM script.fn_doc_scrivi_stato('vendite.contratti'::regclass,
+                                                         p_contratto_id, v_cessato_id);
+                      RETURN QUERY SELECT p_contratto_id, v_stato_da, v_cessato, false;
+                  ELSE
+                      RETURN QUERY SELECT p_contratto_id, v_stato_da, v_stato_da, true;
+                  END IF;
+              END;
+              $function$;

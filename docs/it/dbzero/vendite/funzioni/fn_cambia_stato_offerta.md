@@ -53,19 +53,26 @@ BEGIN
 
     -- 2. La testata FOR UPDATE, nel perimetro (predicato della
     --    policy: DEFINER). Fuori perimetro come inesistente.
-    SELECT o.codice, o.stato_doc_offerta_id, s.codice_interno
-      INTO v_codice, v_stato_da_id, v_stato_da
-      FROM vendite.offerte_commerciali o
-      JOIN config.stati_doc_offerte s ON s.id = o.stato_doc_offerta_id
-     WHERE o.id = p_offerta_id
-       AND script.fn_scope_ef_whitelist_via_offerta(v_utente, o.id)
-       FOR UPDATE OF o;
+    -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+    -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+    -- piu' la riga («non esiste» al posto del motivo vero).
+    PERFORM 1
+       FROM vendite.offerte_commerciali o
+      WHERE o.id = p_offerta_id
+        AND script.fn_scope_ef_whitelist_via_offerta(v_utente, o.id)
+        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
             'vendite', 'vendite.fn_cambia_stato_offerta',
             'E_OFFERTA_NON_TROVATA', jsonb_build_object('id', p_offerta_id), NULL::uuid,
             p_offerta_id::text);
     END IF;
+
+    SELECT o.codice, o.stato_doc_offerta_id, s.codice_interno
+      INTO v_codice, v_stato_da_id, v_stato_da
+      FROM vendite.offerte_commerciali o
+      JOIN config.stati_doc_offerte s ON s.id = o.stato_doc_offerta_id
+     WHERE o.id = p_offerta_id;
 
     -- 3. Lo stato chiesto: il codice di uno stato attivo.
     v_stato_a_id := script.fn_doc_stato_id('vendite.offerte_commerciali'::regclass, p_stato);

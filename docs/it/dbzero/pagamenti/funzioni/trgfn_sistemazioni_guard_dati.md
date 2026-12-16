@@ -22,6 +22,8 @@ DECLARE
     v_emittente_dest    vendite.fatture.emittente_soggetto_ruolo_id%TYPE;
     v_cliente_dest      anagrafiche.billing_account.soggetto_ruolo_id%TYPE;
     v_is_compensazione  pagamenti.centri_riscossione.is_compensazione%TYPE;
+    v_valuta_origine    config.valute.codice%TYPE;
+    v_valuta_dest       config.valute.codice%TYPE;
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -171,6 +173,44 @@ BEGIN
         END IF;
     END IF;
 
+    -- ── 4-bis. ...e nella stessa valuta ─────────────────────
+    --    ⭐ Un cambio pretende un tasso e una differenza, che un atto
+    --    di sistemazione non ha: venti euro non coprono venti dollari.
+    --    ⚠️ Non su un annullamento: scartare un atto sbagliato deve
+    --    restare possibile.
+    --    Le fatture si leggono da qui: gli atti li scrivono solo i
+    --    verbi del proprietario, che la row security non la incontrano.
+    IF NEW.fattura_destinazione_id IS NOT NULL AND NEW.stato <> 'ANNULLATA' THEN
+        SELECT v.codice INTO v_valuta_origine
+          FROM vendite.fatture f
+          JOIN config.valute v ON v.id = f.valuta_id
+         WHERE f.id = NEW.fattura_origine_id;
+
+        SELECT v.codice INTO v_valuta_dest
+          FROM vendite.fatture f
+          JOIN config.valute v ON v.id = f.valuta_id
+         WHERE f.id = NEW.fattura_destinazione_id;
+
+        IF v_valuta_origine IS DISTINCT FROM v_valuta_dest THEN
+            PERFORM script.fn_log_and_raise_error(
+                'database',
+                'pagamenti.trgfn_sistemazioni_guard_dati',
+                'E_SISTEMAZIONE_VALUTE_DIVERSE',
+                jsonb_build_object(
+                    'detail', 'i due documenti non hanno la stessa valuta',
+                    'campo',  'fattura_destinazione_id',
+                    'fattura_origine_id',      NEW.fattura_origine_id,
+                    'fattura_destinazione_id', NEW.fattura_destinazione_id,
+                    'valuta_origine',      v_valuta_origine,
+                    'valuta_destinazione', v_valuta_dest
+                ),
+                NULL::uuid,
+                COALESCE(v_valuta_origine, 'non indicata'),
+                COALESCE(v_valuta_dest, 'non indicata')
+            );
+        END IF;
+    END IF;
+
     -- ── 5. Il centro della compensazione ────────────────────
     --    ⭐ La regola viveva su vendite_contabili, appesa a
     --    compensazione_id. Girato il verso (D15-e) quella colonna
@@ -208,7 +248,7 @@ END
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_sistemazioni_guard_dati()
-IS 'Coerenza interna dell''atto di sistemazione: la destinazione vuole i documenti che le servono (un rimborso non ha un secondo documento, un riporto e una compensazione si'', e diverso dal primo); i due documenti sono dello stesso cliente e della stessa azienda (D15-b: compensare significa mettere insieme due documenti DI UN SOLO CLIENTE); cliente ed emittente dichiarati corrispondono alla fattura di partenza. ⭐ L''ultima regola ha un codice TECNICO apposta: quei due non li sceglie una persona in un modulo, li deriva chi costruisce l''atto — il codice si sceglie da CHI PUO'' RIMEDIARE. 🔴 Le fatture si leggono FUORI dalla row security (script.fn_get_fattura_intestazione): da SECURITY INVOKER il guard direbbe «e'' di un altro cliente» anche quando il cliente e'' lo stesso, solo perche'' una delle due non si vede. ⚠️ Ospita anche la regola del centro di compensazione, che su vendite_contabili non ha piu'' un momento in cui scattare: girato il verso del legame, alla nascita della contabile nessun atto la cita ancora. ⛔ NON decide chi puo'' scrivere: quello e'' trgfn_guard_emittente_scope, montato accanto su entrambe le colonne di fattura.';
+IS 'Coerenza interna dell''atto di sistemazione (BEFORE INSERT OR UPDATE). La destinazione vuole i documenti che le servono: un rimborso non ha un secondo documento, un riporto e una compensazione si'', diverso dal primo (E_SISTEMAZIONE_DOCUMENTI_INCOERENTI). Il motivo e'' obbligatorio su un riporto e su un annullamento (E_SISTEMAZIONE_MOTIVO_OBBLIGATORIO). I due documenti sono dello stesso cliente e della stessa azienda (E_SISTEMAZIONE_DOCUMENTI_NON_ABBINABILI) e nella stessa valuta (E_SISTEMAZIONE_VALUTE_DIVERSE; non si chiede su un annullamento, che deve restare possibile). Cliente ed emittente dichiarati corrispondono alla fattura di partenza: codice tecnico, E_PAGAMENTI_CHIAMATA_NON_VALIDA, perche'' li deriva chi costruisce l''atto e non una persona. La distinta di una compensazione sta sul centro dedicato (E_CENTRO_NON_ABILITATO_COMPENSAZIONE). Emittente e cliente delle fatture si leggono fuori dalla row security (script.fn_get_fattura_intestazione). Non decide chi puo'' scrivere: quello e'' script.trgfn_guard_emittente_scope, montato accanto su entrambe le colonne di fattura.';
 ```
 
 </div>

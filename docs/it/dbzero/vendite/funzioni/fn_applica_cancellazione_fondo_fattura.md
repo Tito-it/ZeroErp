@@ -251,21 +251,14 @@ BEGIN
 
     PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
 
-    -- Il fondo APPLICATO alla figlia. ℹ️ Il legame non e' una FK
-    -- verso l'atto — vendite.fatture_fondi_fattura non ha
-    -- fondo_source_id — ma la coppia (figlia, sorgente), che e'
-    -- esattamente come lo scrive fn_applica_fondi_fattura e come
-    -- lo cancellava fn_reset_fondi_fattura.
-    IF v_atto.fattura_figlia_id IS NOT NULL THEN
-        WITH del_ff AS (
-            DELETE FROM vendite.fatture_fondi_fattura ff
-             WHERE ff.fattura_id             = v_atto.fattura_figlia_id
-               AND ff.riferimento_fattura_id = v_atto.fattura_sorgente_id
-               AND ff.tipo_fondo_fattura_id  = v_atto.tipo_fondo_fattura_id
-             RETURNING ff.id
-        )
-        SELECT COUNT(*)::INTEGER INTO v_fondi FROM del_ff;
-    END IF;
+    -- Il fondo APPLICATO alla figlia: quello di QUESTO atto, dalla sua
+    -- colonna. Fra gli stessi due documenti possono esserci piu' atti.
+    WITH del_ff AS (
+        DELETE FROM vendite.fatture_fondi_fattura ff
+         WHERE ff.fondo_source_id = p_source_id
+         RETURNING ff.id
+    )
+    SELECT COUNT(*)::INTEGER INTO v_fondi FROM del_ff;
 
     WITH del_src AS (
         DELETE FROM vendite.fatture_fondi_fattura_source s
@@ -281,7 +274,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_applica_cancellazione_fondo_fattura(p_source_id bigint)
-IS 'La PRIMITIVA del gesto «cancella il fondo»: cancella un atto di fondo fattura che non e'' ancora diventato un fatto, oppure RIFIUTA dicendo perche''. Nessun guard del permesso: lo chiede chi la chiama (vendite.fn_cancella_fondo_fattura con governa_fondo_fattura, pagamenti.fn_annulla_sistemazione col livello TUTTO sull''area pagamenti, vendite.fn_reset_fondi_fattura dentro i verbi del reset del lotto). Riservata al proprietario: EXECUTE revocato all''app. SECURITY DEFINER, quindi rimette il perimetro una volta, sull''atto (l''emittente del suo emittente_soggetto_ruolo_id): fuori perimetro E_FONDO_NON_TROVATO, come un atto che non esiste. ⭐ Si cancella e non si annulla: un atto che non e'' mai diventato un fatto lascia il posto vuoto che aveva prima. ⭐ Il criterio sta in vendite.fn_check_fondo_cancellabile, letto UNA volta e mappato su quattro codici: E_FONDO_NON_TROVATO, E_FONDO_NON_CANCELLABILE per i tre motivi che parlano di denaro (con la cause nel contesto), E_FONDO_FIGLIA_CONGELATA e E_FONDO_TRATTENUTO_DA_SISTEMAZIONE. ⭐ E'' la sede UNICA dei tre DELETE, nell''ordine che le FK NO ACTION impongono (righe contabili, fondo applicato, atto). Le righe contabili le cancella sotto una GENERATA, dove il cestino dell''operatore risponde DISTINTA_NON_MANUALE: apre la porta di pagamenti.trgfn_vendite_contabili_righe_guard_contenuto con la GUC zeroerp.allow_contabile_riga_delete_override uguale all''id dell''atto, e la richiude subito dopo; il guard chiede anche il proprietario. ⚠️ La tabella non e'' storicizzata: il DELETE e'' definitivo. ⚠️ Cancellare RIAPRE la rigenerazione automatica (l''«atto unico» di fn_fondo_fattura_proponibile).';
+IS 'La primitiva del gesto «cancella il fondo»: cancella un atto di fondo fattura che non e'' ancora diventato un fatto, oppure rifiuta dicendo perche''. Nessun guard del permesso: lo chiede chi la chiama (vendite.fn_cancella_fondo_fattura con governa_fondo_fattura, pagamenti.fn_annulla_sistemazione col livello TUTTO sull''area pagamenti, vendite.fn_reset_fondi_fattura dentro i verbi del reset del lotto). Riservata al proprietario: EXECUTE revocato all''app. SECURITY DEFINER, quindi rimette il perimetro una volta, sull''atto: fuori perimetro E_FONDO_NON_TROVATO, come un atto che non esiste. Il criterio sta in vendite.fn_check_fondo_cancellabile, letto una volta e mappato su quattro codici: E_FONDO_NON_TROVATO, E_FONDO_NON_CANCELLABILE per i tre motivi che parlano di denaro (con la cause nel contesto), E_FONDO_FIGLIA_CONGELATA e E_FONDO_TRATTENUTO_DA_SISTEMAZIONE. Fa tre DELETE, nell''ordine che le FK impongono: righe contabili, riga applicata alla figlia, atto; le prime due si cercano per fondo_source_id, cosi'' un altro atto fra gli stessi documenti non si tocca. Le righe contabili le cancella sotto una GENERATA aprendo la porta di pagamenti.trgfn_vendite_contabili_righe_guard_contenuto con la GUC zeroerp.allow_contabile_riga_delete_override uguale all''id dell''atto, e la richiude subito dopo. Non ricalcola la figlia: il reset del lotto la chiama su una fattura che sta per cancellare, e gli altri due verbi chiamano vendite.fn_riallinea_figlia_fondo. La tabella degli atti non e'' storicizzata: il DELETE e'' definitivo, e riapre la rigenerazione automatica.';
 ```
 
 </div>
