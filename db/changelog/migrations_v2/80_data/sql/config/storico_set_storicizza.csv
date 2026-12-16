@@ -155,3 +155,4 @@ vendite.articoli_spesa,C
 vendite.articoli_tipologie,C
 vendite.stati_commessa,C
 vendite.tipi_fondi_fattura,C
+pagamenti.enti_incasso,C

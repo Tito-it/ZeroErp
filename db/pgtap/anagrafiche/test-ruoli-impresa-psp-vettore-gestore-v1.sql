@@ -207,16 +207,16 @@ WITH conto AS (
 )
 SELECT id AS legame_id FROM legame;
 
+-- Anche il canale: l'app legge soltanto enti_incasso, lo scrivono i suoi verbi.
 CREATE TEMP TABLE _ente AS
-WITH e AS (
-  INSERT INTO pagamenti.enti_incasso
-      (codice, descrizione, tipo, attivo, centro_riscossione_id, soggetto_ruolo_id,
-       soggetto_ruolo_conto_bancario_id)
-  SELECT 'PGTAP_T8C_ENTE', 'Canale pgTAP T8c', 'PSP', true,
-         (SELECT id FROM _centro), s.psp1_sr, (SELECT legame_id FROM _conto)
-    FROM _s s
-  RETURNING id)
-SELECT id FROM e;
+SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+            jsonb_build_object('codice', 'PGTAP_T8C_ENTE', 'descrizione', 'Canale pgTAP T8c',
+                               'tipo', 'PSP', 'attivo', true,
+                               'centro_riscossione_id', (SELECT id FROM _centro),
+                               'soggetto_ruolo_id', s.psp1_sr,
+                               'soggetto_ruolo_conto_bancario_id', (SELECT legame_id FROM _conto)))
+        ->> 'id')::bigint AS id
+  FROM _s s;
 
 -- Due bolle in bozza; la prima sceglie il vettore quando e' acceso.
 CREATE TEMP TABLE _ddt AS
@@ -263,27 +263,32 @@ SELECT throws_like(
 -- ============================================================
 -- 14-17) Il PSP e i suoi canali d'incasso
 -- ============================================================
-SELECT throws_like(
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
     $$UPDATE anagrafiche.psp SET attivo = false
-       WHERE soggetto_ruolo_id = (SELECT psp1_sr FROM _s)$$,
-    '%canali d''incasso attivi%',
-    '14) il PSP con un canale attivo non si spegne -> E_PSP_ENTI_INCASSO_ATTIVI');
+       WHERE soggetto_ruolo_id = (SELECT psp1_sr FROM _s)$$),
+    'E_PSP_ENTI_INCASSO_ATTIVI',
+    '14) il PSP con un canale in uso non si spegne');
 
 SELECT lives_ok(
-    $$UPDATE pagamenti.enti_incasso SET attivo = false WHERE id = (SELECT id FROM _ente);
+    $$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso', '{"attivo": false}'::jsonb,
+                 jsonb_build_object('id', (SELECT id FROM _ente)));
       UPDATE anagrafiche.psp SET attivo = false
        WHERE soggetto_ruolo_id = (SELECT psp1_sr FROM _s)$$,
     '15) spento il canale, il PSP si spegne');
 
 SELECT lives_ok(
-    $$UPDATE pagamenti.enti_incasso SET descrizione = 'Canale pgTAP T8c, chiuso'
-       WHERE id = (SELECT id FROM _ente)$$,
+    $$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+                 '{"descrizione": "Canale pgTAP T8c, chiuso"}'::jsonb,
+                 jsonb_build_object('id', (SELECT id FROM _ente)))$$,
     '16) il canale spento si modifica anche col PSP spento');
 
-SELECT throws_like(
-    $$UPDATE pagamenti.enti_incasso SET attivo = true WHERE id = (SELECT id FROM _ente)$$,
-    '%PSP%spento%',
-    '17) il canale non si riaccende col PSP spento -> E_ENTE_INCASSO_PSP_SPENTO');
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
+    $$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso', '{"attivo": true}'::jsonb,
+                 jsonb_build_object('id', (SELECT id FROM _ente)))$$),
+    'E_ENTE_INCASSO_PSP_SPENTO',
+    '17) il canale non si riaccende col PSP spento');
 
 -- ============================================================
 -- 18-21) Il vettore della bolla

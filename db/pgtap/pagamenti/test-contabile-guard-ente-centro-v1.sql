@@ -4,11 +4,11 @@
 -- Test: il canale di una distinta e il suo centro di riscossione dicono la
 --       stessa cosa — pagamenti.trgfn_vendite_contabili_guard_ente_centro
 --
--- Elenco test (plan 7):
---  1) fixture: un canale col centro BANCA, uno senza centro
+-- Elenco test (plan 8):
+--  1) fixture: un canale col centro BANCA
 --  2) una distinta col canale e il SUO centro nasce
 --  3) 🔴 col canale e un ALTRO centro: E_CONTABILE_CENTRO_ENTE_INCOERENTE
---  4) 🔴 con un canale senza centro: E_ENTE_INCASSO_SENZA_CENTRO
+--  4) 🔴 un canale senza centro non nasce (NOT NULL)
 --  5) 🔴 il centro di una distinta non cambia: E_CONTABILE_IDENTITA_IMMUTABILE (il lucchetto parla
 --     prima del guard)
 --  6) senza canale il guard tace: qualunque centro
@@ -23,9 +23,7 @@
 --    decide il CANALE: due valori che possono divergere sono due verita', e
 --    la distinta direbbe di essere arrivata da una parte quando il canale
 --    dice un'altra (3, 5). Il guard scatta anche sull'UPDATE (5);
---  - un canale senza centro e' una configurazione incompleta, e non si usa
---    per una distinta (4): la colonna del canale e' nullable, quindi il caso
---    il modello lo ammette;
+--  - un canale senza centro non esiste: lo rifiuta la colonna (4);
 --  - la distinta senza canale — manuale, interna — non e' affare di questo
 --    guard (6);
 --  - ⚠️ il canale si crea come nell'applicazione, sul conto di incasso
@@ -118,27 +116,27 @@ SELECT (SELECT c.id FROM pagamenti.centri_riscossione c
        (SELECT s.id FROM pagamenti.vendite_contabili_stati s
          WHERE s.codice_interno = 'BOZZA' ORDER BY s.id LIMIT 1)                               AS d_bozza;
 
--- Due canali sullo stesso conto: CB col centro BANCA, CN senza centro.
+-- Il canale col centro BANCA. Lo scrive la fixture: l'app legge soltanto enti_incasso.
+CREATE FUNCTION pg_temp.canale(p_codice text, p_centro bigint) RETURNS jsonb LANGUAGE sql AS $fn$
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+             jsonb_build_object('codice', p_codice, 'descrizione', 'canale pgtap guard ente centro',
+                                'tipo', 'ALTRO', 'attivo', true,
+                                'soggetto_ruolo_conto_bancario_id', (SELECT legame_id FROM tmp_legame),
+                                'centro_riscossione_id', p_centro,
+                                'meta', jsonb_build_object('test_scope',
+                                            (SELECT test_scope FROM tmp_costanti))))
+$fn$;
+
 CREATE TEMP TABLE tmp_enti AS
-WITH ins AS (
-  INSERT INTO pagamenti.enti_incasso
-      (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id,
-       centro_riscossione_id, meta)
-  SELECT 'PGTAP_ENTE_CENTRO_' || v.et, 'canale pgtap guard ente centro', 'ALTRO', true,
-         (SELECT legame_id FROM tmp_legame),
-         CASE v.et WHEN 'CB' THEN r.centro_banca_id END,
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)
-    FROM tmp_refs r
-    CROSS JOIN (VALUES ('CB'), ('CN')) AS v(et)
-  RETURNING id, meta ->> 'et' AS et
-)
-SELECT * FROM ins;
+SELECT (pg_temp.canale('PGTAP_ENTE_CENTRO_CB', r.centro_banca_id) ->> 'id')::bigint AS id,
+       'CB'::text AS et
+  FROM tmp_refs r;
 
 SELECT ok(
     (SELECT centro_banca_id IS NOT NULL AND centro_altro_id IS NOT NULL
             AND centro_banca_id <> centro_altro_id FROM tmp_refs)
-    AND (SELECT count(*) = 2 FROM tmp_enti),
-    '1) fixture: un canale col centro BANCA, uno senza centro, e due centri diversi');
+    AND (SELECT count(*) = 1 FROM tmp_enti),
+    '1) fixture: un canale col centro BANCA, e due centri diversi');
 
 -- ============================================================
 -- 2-4. Alla nascita
@@ -169,11 +167,10 @@ SELECT is(
     'E_CONTABILE_CENTRO_ENTE_INCOERENTE',
     '3) col canale e un ALTRO centro: rifiutata, il centro lo decide il canale');
 
-SELECT is(
-    pg_temp.codice_rifiuto(pg_temp.sql_distinta(
-        (SELECT id FROM tmp_enti WHERE et = 'CN'), (SELECT centro_banca_id FROM tmp_refs))),
-    'E_ENTE_INCASSO_SENZA_CENTRO',
-    '4) con un canale senza centro: rifiutata, la configurazione del canale e'' incompleta');
+SELECT throws_ok(
+    $q$SELECT pg_temp.canale('PGTAP_ENTE_CENTRO_CN', NULL)$q$,
+    '23502', NULL,
+    '4) un canale senza centro non nasce: la distinta trova sempre il centro da confrontare');
 
 -- ============================================================
 -- 5. Dopo la nascita

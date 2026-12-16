@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_modifica_distinta`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -68,7 +68,10 @@ stato. Altrimenti la risposta è `E_CONTABILE_NON_MODIFICABILE`:
 * la data contabile fuori dal suo anno la ferma
   [trgfn_vendite_contabili_guard_anno](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_anno);
 * il canale deve essere del centro e dell'azienda della distinta: lo dicono i trigger della
-  coerenza fra canale e centro e della sede dell'emittente.
+  coerenza fra canale e centro e della sede dell'emittente;
+* la distinta non si sposta su un canale ritirato: lo ferma
+  [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent).
+  Una bozza che sta già su quel canale si modifica nelle altre colonne.
 
 ---
 
@@ -92,6 +95,7 @@ da `PUBLIC`.
 * `E_CONTABILE_NON_TROVATA` — la distinta non esiste o è fuori dal perimetro di chi agisce.
 * `E_CONTABILE_NON_MODIFICABILE` — la distinta non è manuale, o non è in bozza.
 * `E_CONTABILE_ANNO_IMMUTABILE` — la data contabile nuova esce dall'anno del registro.
+* `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` — il canale nuovo è ritirato.
 * i codici dei trigger della testata (coerenza fra canale e centro, sede dell'emittente).
 
 ---

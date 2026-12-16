@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.centri_riscossione`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -20,6 +20,7 @@
 > * [pagamenti.trgfn_sistemazioni_guard_dati](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_dati) — pretende che la distinta di una compensazione stia sul centro di compensazione
 > * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — sceglie il centro dei fondi fattura
 > * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) — il verbo del pannello, che scrive anche questa tabella
+> * [pagamenti.trgfn_centri_riscossione_guard_interno](/dbzero/pagamenti/funzioni/trgfn_centri_riscossione_guard_interno) — un centro con dei canali non diventa interno
 > * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — il blocco dello spegnimento
 >
 > Guide:
@@ -82,6 +83,9 @@ una riga che il database garantisce unica.
 aggiungere.** Per questo il test di questa tabella prova il comportamento (un terzo centro
 neutro entra, un secondo centro di compensazione no) e non l'esistenza dei vincoli.
 
+⭐ **Un centro con dei canali d'incasso, anche ritirati, non diventa interno**
+(`E_CENTRO_RISCOSSIONE_CON_CANALI`), e un canale non si appoggia a un centro interno.
+
 Il `codice` si scrive in maiuscolo, e `codice_interno` non si modifica dopo la creazione.
 
 ---
@@ -97,7 +101,8 @@ le colonne che il CSV porta.
 La tabella però non ha solo il seme come scrittore:
 
 * è nel **pannello di configurazione** ([config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili)),
-  con la nascita di righe nuove ammessa: il verbo del pannello crea centri e ne modifica
+  con la nascita di righe nuove ammessa, **solo per un SUPER_ADMIN**: il catalogo è di tutte le
+  aziende. Il verbo del pannello crea centri e ne modifica
   `codice`, `descrizione`, `attivo`, `meta` e i due flag; `codice_interno` lo scrive alla
   nascita;
 * l'applicazione la **legge soltanto**: niente inserimento, modifica o cancellazione diretti.
@@ -118,10 +123,8 @@ centro non si ritira.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **I flag e il codice interno si cambiano dal pannello.** Nessuna colonna è
-  riservata al seme: spostare `is_fondo_fattura` o `is_compensazione` su un altro centro cambia
-  all'indietro l'`incassato` di ogni fattura e il centro che sistemazioni e fondi cercano, e una
-  riga nuova nata dal pannello entra in tutte le tendine.
+* **Un SUPER_ADMIN può ancora spostare un flag** su un centro senza canali, e cambia all'indietro
+  l'`incassato` di ogni fattura e il centro che sistemazioni e fondi cercano.
 * **Un centro usato da una distinta non si spegne più.** Il blocco conta ogni distinta, e il
   centro non ha un ritiro: resta acceso per sempre.
 
@@ -129,6 +132,8 @@ centro non si ritira.
 
 ### Codici errore
 
+* `E_CENTRO_RISCOSSIONE_CON_CANALI`: un centro con dei canali diventa interno.
+* `E_PERMESSO_NEGATO`: dal pannello scrive chi non è SUPER_ADMIN.
 * `E_CODICE_NON_MODIFICABILE`: un `UPDATE` cambia `codice_interno`.
 * `E_CODICE_TROPPO_LUNGO_IN_MAIUSCOLO`: il `codice` portato in maiuscolo supera la lunghezza della colonna.
 * `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`: si spegne un centro nominato da un canale acceso o da un movimento attivo.
@@ -142,6 +147,8 @@ centro non si ritira.
   sono dopo il solo giro delle migrazioni; un solo centro per ruolo, nessuno con entrambi; un
   terzo centro neutro entra, un secondo centro di compensazione o di fondo fattura no, un centro
   con entrambi i ruoli no.
+* `db/pgtap/pagamenti/test-enti-incasso-verbi-e-ritiro-v1.sql` — il centro con dei canali che non
+  diventa interno e non si spegne; il pannello, per un operatore e per un SUPER_ADMIN.
 
 ---
 
@@ -160,6 +167,7 @@ centro non si ritira.
   dichiarata prima: fino ad allora chi sceglieva quel centro prendeva il primo per id.
 * 2026-08-21 — la sede delle righe diventa il CSV, che porta anche `BANCA`, `POSTE` e `CASSA`.
 * 2026-12-14 — l'applicazione perde la scrittura diretta: restano il seme e il pannello.
+* 2026-12-16 — dal pannello la scrive solo un SUPER_ADMIN.
 
 ---
 

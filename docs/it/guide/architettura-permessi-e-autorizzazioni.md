@@ -1133,7 +1133,7 @@ non scrive le vesti; una veste revocata non la toccano.
 [`dbops.fn_pgtap_cancella_pagamenti`](/dbzero/dbops/funzioni/fn_pgtap_cancella_pagamenti)
 scrivono e tolgono le righe delle tabelle di `pagamenti` che l'applicazione legge soltanto
 (movimenti, sistemazioni, matrici e cataloghi degli stati, centri, mandati, la testata
-della distinta, i suoi legami coi lotti e le sue righe), per provare i trigger della tabella; il
+della distinta, i suoi legami coi lotti e le sue righe, i canali d'incasso), per provare i trigger della tabella; il
 guard di perimetro le giudica come ogni scrittura.
 [`dbops.fn_pgtap_crea_riga_contabile`](/dbzero/dbops/funzioni/fn_pgtap_crea_riga_contabile)
 passa dalla prima per una riga contabile nello stato del caso.
@@ -1300,6 +1300,10 @@ diversi con un solo form. Scrive con un verbo generico,
   colonne dell'installazione. Per le causali di magazzino la descrizione e
   l'ordine; il verso e le regole, che il codice interpreta, restano al
   programma;
+* **i cataloghi di tutte le aziende li scrive solo un SUPER_ADMIN**
+  (`solo_super_admin` nella lista): i centri di riscossione, i due cataloghi degli
+  stati contabili, i termini di pagamento. Il livello sull'area non basta, perche'
+  una modifica cambia il lavoro di ogni azienda;
 * **niente tabelle con perimetro**: il verbo, da proprietario, non vede la
   RLS, e ricopiare in un verbo generico le policy di ogni tabella ne farebbe
   una seconda sede. Le tabelle con RLS stanno nelle tendine e si scrivono dai

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_psp_dettaglio`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,14 +27,14 @@
 
 Una riga per PSP, col soggetto del suo ruolo: è la sorgente della lista dei PSP, nella schermata dei pagamenti accanto
 ai canali d'incasso. Porta le stesse colonne della vista dei vettori e in più `canali_attivi`, quanti canali d'incasso
-accesi usano il PSP.
+in uso, accesi e non ritirati, ha il PSP.
 
 ---
 
-### I canali accesi: quelli che chi legge vede
+### I canali in uso: quelli che chi legge vede
 
 I canali d'incasso hanno la row level security, e la vista è `security_invoker`: `canali_attivi` conta i canali che
-**chi legge** vede. Il guard che impedisce di spegnere un PSP con canali accesi li conta invece **tutti**, di ogni
+**chi legge** vede. Il guard che impedisce di spegnere un PSP con canali in uso li conta invece **tutti**, di ogni
 azienda. Un operatore con un perimetro stretto può quindi leggere 0 e ricevere comunque il rifiuto: la lista mostra ciò
 che si vede, il guard decide su tutto.
 

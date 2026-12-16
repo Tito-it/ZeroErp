@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_ripensamento_fuori_capienza`
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -40,7 +40,8 @@ opera su un'imputazione precisa: scritta dove non è servita, il dato direbbe il
 
 Con la **riga ripensata** e la **posizione** nel suo elenco di destinazioni, contata da 1. La coppia
 fattura e rata non basterebbe: due destinazioni possono stare sulla stessa rata. Fattura, rata,
-residuo e importo escono accanto, per mostrarli.
+residuo, importo e importo della rata escono accanto, per mostrarli. `importo_rata` dice il segno
+della rata, e con lui l'etichetta della destinazione: su una nota di credito la rata è negativa.
 
 Il residuo è lo spazio che la destinazione trova al suo turno, dopo gli storni e dopo le
 destinazioni che la precedono: può essere zero, o di segno opposto.

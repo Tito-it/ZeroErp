@@ -63,6 +63,7 @@ search:
 - [fn_check_documento_escludibile_da_giro](funzioni/fn_check_documento_escludibile_da_giro.md) — (latest review 2026-09-08)
 - [fn_check_documento_interno_registrabile](funzioni/fn_check_documento_interno_registrabile.md) — Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
 - [fn_check_documento_riga_scambiabile](funzioni/fn_check_documento_riga_scambiabile.md)
+- [fn_check_ente_incasso_ritirabile](funzioni/fn_check_ente_incasso_ritirabile.md) — **Dice se un canale d'incasso si può ritirare da una certa data.** Risponde `[]` se sì, altrimenti **tutti** i motivi per cui no. Non scrive e non solleva.
 - [fn_check_esclusione_articolo_documento](funzioni/fn_check_esclusione_articolo_documento.md) — (funzione nata il 2026-10-04, `20261004-43`)
 - [fn_check_famiglia_documento_disattivabile](funzioni/fn_check_famiglia_documento_disattivabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_famiglia_documento_struttura_modificabile](funzioni/fn_check_famiglia_documento_struttura_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*

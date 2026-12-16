@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_apri_distinta`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -67,6 +67,8 @@ uguale a quello che c'è, la riga non si tocca.
   anche dentro il verbo.
 * **Canale e centro** devono coincidere: lo dice
   [trgfn_vendite_contabili_guard_ente_centro](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_ente_centro).
+* **Un canale ritirato** non si sceglie per una distinta nuova: lo ferma
+  [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent).
 
 ---
 
@@ -88,6 +90,7 @@ da `PUBLIC`. L'applicazione legge la testata della distinta ma non la scrive.
 * `E_PERMESSO_NEGATO` — chi agisce non ha il livello `TUTTO` sull'area `pagamenti`.
 * `E_CONTABILE_DATI_OBBLIGATORI` — manca il centro di riscossione o la data contabile.
 * `E_CONTABILE_CENTRO_ENTE_INCOERENTE` — il canale non è del centro scelto.
+* `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` — il canale è ritirato.
 * i codici del building block, della sede dell'emittente e dei trigger della testata
   (nascita, perimetro, numeratore).
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_ripensa_righe`
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -75,6 +75,9 @@ dice che nasce da un ripensamento, di quale distinta e perché: il **motivo** è
 Dopo storni e destinazioni la registra il nucleo
 [fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna), senza
 dichiarazione: le righe le ha appena scritte il verbo.
+
+Nasce anche se il canale è stato **ritirato**: lo eredita dalla distinta che corregge, non lo
+sceglie.
 
 Più righe della stessa distinta registrata si ripensano in una chiamata sola, con una distinta
 sola.

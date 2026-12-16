@@ -187,18 +187,16 @@ WITH conto AS (
 )
 SELECT id AS legame_id FROM legame;
 
+-- Il canale lo scrive la fixture: l'app legge soltanto enti_incasso.
 CREATE TEMP TABLE tmp_ente AS
-WITH ente AS (
-  INSERT INTO pagamenti.enti_incasso
-      (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id,
-       centro_riscossione_id, meta)
-  SELECT 'PGTAP_SIS_BANCA', 'canale pgtap sistemazioni', 'ALTRO', true,
-         (SELECT legame_id FROM tmp_legame_sis),
-         r.centro_banca, jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ref r
-  RETURNING id
-)
-SELECT id AS ente_id FROM ente;
+SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+            jsonb_build_object('codice', 'PGTAP_SIS_BANCA', 'descrizione', 'canale pgtap sistemazioni',
+                               'tipo', 'ALTRO', 'attivo', true,
+                               'soggetto_ruolo_conto_bancario_id', (SELECT legame_id FROM tmp_legame_sis),
+                               'centro_riscossione_id', r.centro_banca,
+                               'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+        ->> 'id')::bigint AS ente_id
+  FROM tmp_ref r;
 
 CREATE TEMP TABLE tmp_esito AS
 SELECT * FROM pagamenti.fn_conferma_sistemazione(

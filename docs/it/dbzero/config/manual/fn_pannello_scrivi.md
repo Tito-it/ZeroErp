@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `config.fn_pannello_scrivi()`
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -32,6 +32,7 @@ Configurazione non modifica più le causali di magazzino.
 | --- | --- | --- |
 | 0 | la tabella è nella lista con `pannello`, esiste e non ha la RLS | `E_PANNELLO_TABELLA_NON_AMMESSA` |
 | 1 | chi agisce ha `TUTTO` sull'oggetto della tabella | `E_PERMESSO_NEGATO` |
+| 1-ter | se la tabella è `solo_super_admin`, chi agisce è un SUPER_ADMIN | `E_PERMESSO_NEGATO` |
 | 1-bis | per una riga nuova, la tabella ammette righe nuove | `E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE` |
 | 2 | c'è almeno un campo | `E_PANNELLO_DATI_VUOTI` |
 | 2 | ogni campo è una colonna che si può scrivere a mano | `E_PANNELLO_CAMPO_NON_AMMESSO`, con il campo |

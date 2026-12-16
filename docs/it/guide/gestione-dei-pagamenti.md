@@ -40,7 +40,7 @@
 > * I saldi: [pagamenti.fn_get_saldo_fattura](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura) · [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) · [pagamenti.fn_get_saldo_rata](/dbzero/pagamenti/funzioni/fn_get_saldo_rata) · [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) · [pagamenti.fn_get_saldi_rate_con_ipotesi](/dbzero/pagamenti/funzioni/fn_get_saldi_rate_con_ipotesi) · [pagamenti.fn_get_saldi_fatture](/dbzero/pagamenti/funzioni/fn_get_saldi_fatture) · [pagamenti.fn_get_importi_fatture](/dbzero/pagamenti/funzioni/fn_get_importi_fatture) · [pagamenti.fn_get_righe_in_lavorazione](/dbzero/pagamenti/funzioni/fn_get_righe_in_lavorazione) · [pagamenti.fn_get_eccedenze_fatture](/dbzero/pagamenti/funzioni/fn_get_eccedenze_fatture)
 > * Le sistemazioni: [pagamenti.fn_crea_sistemazione](/dbzero/pagamenti/funzioni/fn_crea_sistemazione) · [pagamenti.fn_conferma_sistemazione](/dbzero/pagamenti/funzioni/fn_conferma_sistemazione) · [pagamenti.fn_annulla_sistemazione](/dbzero/pagamenti/funzioni/fn_annulla_sistemazione) · [pagamenti.trgfn_sistemazioni_guard_transizione](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_transizione) · [pagamenti.trgfn_sistemazioni_guard_atto_terminale](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_atto_terminale) · [pagamenti.trgfn_sistemazioni_guard_dati](/dbzero/pagamenti/funzioni/trgfn_sistemazioni_guard_dati)
 > * I fondi fattura: [vendite.fatture_fondi_fattura](/dbzero/vendite/tabelle/fatture_fondi_fattura) (il fondo applicato a una fattura) · [vendite.fn_riallinea_figlia_fondo](/dbzero/vendite/funzioni/fn_riallinea_figlia_fondo) · [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) (la distinta del fondo) · [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source) · [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) · [vendite.fn_cancella_fondo_fattura](/dbzero/vendite/funzioni/fn_cancella_fondo_fattura) · [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) · [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) · [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura)
-> * I canali: [pagamenti.trgfn_enti_incasso_guard_conto_incasso](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_conto_incasso) · [pagamenti.trgfn_enti_incasso_guard_psp](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_psp) · [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) · [anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp) · [anagrafiche.trgfn_psp_guard_enti_incasso_attivi](/dbzero/anagrafiche/funzioni/trgfn_psp_guard_enti_incasso_attivi)
+> * I canali: [pagamenti.fn_crea_ente_incasso](/dbzero/pagamenti/funzioni/fn_crea_ente_incasso) · [pagamenti.fn_modifica_ente_incasso](/dbzero/pagamenti/funzioni/fn_modifica_ente_incasso) · [script.fn_check_ente_incasso_ritirabile](/dbzero/script/funzioni/fn_check_ente_incasso_ritirabile) · [pagamenti.trgfn_enti_incasso_emittente](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_emittente) · [pagamenti.trgfn_enti_incasso_guard_identita](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_identita) · [pagamenti.trgfn_enti_incasso_guard_ritiro](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_ritiro) · [pagamenti.trgfn_enti_incasso_guard_centro_interno](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_centro_interno) · [pagamenti.trgfn_centri_riscossione_guard_interno](/dbzero/pagamenti/funzioni/trgfn_centri_riscossione_guard_interno) · [pagamenti.trgfn_enti_incasso_guard_conto_incasso](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_conto_incasso) · [pagamenti.trgfn_enti_incasso_guard_psp](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_psp) · [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte) · [anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp) · [anagrafiche.trgfn_psp_guard_enti_incasso_attivi](/dbzero/anagrafiche/funzioni/trgfn_psp_guard_enti_incasso_attivi)
 > * Il perimetro e i permessi: [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) · [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) · [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area)
 >
 > **Vedi anche** — guide correlate:
@@ -115,13 +115,16 @@ Per questo i saldi danno due risposte diverse:
 
 Per chi sviluppa: [pagamenti.centri_riscossione](/dbzero/pagamenti/tabelle/centri_riscossione).
 Le bandiere `is_fondo_fattura` e `is_compensazione` sono esclusive, e ciascuna può stare su
-un solo centro, acceso o spento. Un centro usato da canali, distinte o movimenti non si
+un solo centro, acceso o spento. Un centro che ha dei canali non diventa interno
+(`E_CENTRO_RISCOSSIONE_CON_CANALI`), e un centro usato da canali, distinte o movimenti non si
 spegne.
 
-⚠️ **Che cosa oggi non copre.** Il catalogo dei centri è scrivibile dall'applicazione,
-bandiere comprese: spostare la bandiera del fondo su un altro centro cambia all'indietro il
-calcolo dell'incassato. Un centro usato una volta non si spegne più, perché la distinta non
-ha uno stato «spenta» che lo liberi.
+I centri e i due cataloghi degli stati sono condivisi da tutte le aziende: dal pannello di
+configurazione li scrive solo un SUPER_ADMIN.
+
+⚠️ **Che cosa oggi non copre.** Un SUPER_ADMIN può ancora spostare la bandiera del fondo su un
+centro senza canali, e cambia all'indietro il calcolo dell'incassato. Un centro usato una volta
+non si spegne più, perché la distinta non ha uno stato «spenta» che lo liberi.
 
 ---
 
@@ -135,38 +138,68 @@ conto pagare, e due aziende non incassano sullo stesso conto.
 
 Le regole del canale:
 
-* un canale `BANCA` ha la sua filiale; gli altri tipi no;
-* un canale `PSP` nomina un soggetto che sia davvero un PSP censito, e un canale acceso
-  vuole il PSP acceso. Un PSP con canali accesi non si spegne: prima si spengono i canali;
+* **l'azienda del canale viene dal conto**: nessuno la sceglie, e il conto deve essere di una
+  nostra azienda (`E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE`). La filiale è quella del conto. Il
+  codice è unico dentro l'azienda: due aziende possono avere un canale con lo stesso codice;
+* il canale ha sempre il suo centro, e non può essere uno dei due interni
+  (`E_ENTE_INCASSO_CENTRO_INTERNO`): da un canale arriva denaro vero;
+* un canale `PSP` nomina un soggetto che sia davvero un PSP censito, e un canale in uso
+  vuole il PSP acceso. Solo un canale `PSP` nomina un prestatore. Un PSP con canali in uso non
+  si spegne: prima si ritirano i canali;
 * su un conto ritirato non nasce un canale nuovo e non se ne sposta uno; i canali che ci
   sono già si modificano;
 * il conto del canale si sceglie fra quelli dell'azienda registrati per gli incassi: senza
   un conto così, il canale non si configura. Meglio fermarsi lì che produrre incassi che
   nessuno vede.
 
+### Un canale usato tiene la sua identità, e si ritira
+
+Appena una distinta nomina il canale, in qualunque stato, **conto, centro, tipo e prestatore**
+non cambiano più (`E_ENTE_INCASSO_IDENTITA_IMMUTABILE`): le distinte hanno preso da lui
+l'azienda e il centro, e direbbero un'altra cosa degli incassi già arrivati. Codice e
+descrizione si cambiano sempre. Per un conto nuovo si crea un canale nuovo e si ritira il
+vecchio.
+
+Un canale con delle distinte non si spegne: si **ritira**, con la data `obsoleto_dal`. Il
+ritiro vuole tre cose:
+
+* nessuna distinta ancora aperta sul canale (`E_ENTE_INCASSO_RITIRO_CON_DISTINTE_APERTE`);
+* una data non futura (`E_ENTE_INCASSO_RITIRO_DATA_FUTURA`);
+* una data non precedente all'ultima distinta (`E_ENTE_INCASSO_RITIRO_PRIMA_DI_UNA_DISTINTA`).
+  Le annullate e le distinte di un ripensamento non contano.
+
+| Su un canale ritirato | |
+| --- | --- |
+| una distinta nuova, o una spostata lì | no (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`) |
+| un rimborso che esce da lui | no, stesso codice |
+| il ripensamento dei suoi incassi | sì: la distinta nuova tiene il canale di quella che corregge |
+| lo spegnimento del suo PSP | sì, se non ha altri canali in uso |
+
+Il ritiro si toglie svuotando la data, se il PSP è acceso.
+
 Il conto, i legami e la loro unicità stanno in
 [Gestione Conti Bancari](/guide/gestione-conti-bancari); come nasce un PSP in
 [Soggetti e ruoli anagrafici](/guide/soggetti-e-ruoli-anagrafici#come-nasce-una-specializzazione).
 
-Per chi sviluppa: [pagamenti.enti_incasso](/dbzero/pagamenti/tabelle/enti_incasso), coi guard
+Per chi sviluppa: [pagamenti.enti_incasso](/dbzero/pagamenti/tabelle/enti_incasso), scritta dai
+verbi [fn_crea_ente_incasso](/dbzero/pagamenti/funzioni/fn_crea_ente_incasso) e
+[fn_modifica_ente_incasso](/dbzero/pagamenti/funzioni/fn_modifica_ente_incasso); i motivi del
+ritiro negato li elenca
+[script.fn_check_ente_incasso_ritirabile](/dbzero/script/funzioni/fn_check_ente_incasso_ritirabile).
+I guard sono
+[trgfn_enti_incasso_guard_identita](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_identita),
+[trgfn_enti_incasso_guard_ritiro](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_ritiro),
 [trgfn_enti_incasso_guard_conto_incasso](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_conto_incasso)
 e [trgfn_enti_incasso_guard_psp](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_guard_psp); il
 conto ritirato lo ferma
 [dbops.trgfn_child_requires_non_obsolete_via_ponte](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_via_ponte),
-il PSP con canali accesi
+il PSP con canali in uso
 [anagrafiche.trgfn_psp_guard_enti_incasso_attivi](/dbzero/anagrafiche/funzioni/trgfn_psp_guard_enti_incasso_attivi).
 I mandati SEPA ([pagamenti.sepa_mandati](/dbzero/pagamenti/tabelle/sepa_mandati)) poggiano
 sullo stesso legame col conto, e li descrive la guida dei conti.
 
-⚠️ **Che cosa oggi non copre.**
-
-* Il centro del canale è facoltativo: un canale senza centro si salva, e viene rifiutato
-  solo quando lo si usa in una distinta (`E_ENTE_INCASSO_SENZA_CENTRO`).
-* Il guard del conto controlla che il legame sia d'incasso, non che sia di un'azienda
-  emittente.
-* Conto, centro e tipo di un canale già usato si possono cambiare, e le distinte già scritte
-  restano col canale spostato.
-* Un canale usato una volta non si spegne più, e con lui il suo PSP.
+⚠️ **Che cosa oggi non copre.** Il formato del flusso e le regole di abbinamento del canale si
+scrivono, ma nessuna funzione li legge: l'import e l'abbinamento automatico non ci sono.
 
 ---
 
@@ -883,13 +916,12 @@ distinta, riga (per distinta e per fattura) e movimento (per fattura e per disti
 non hanno row security. Il permesso nel verbo segue
 [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni).
 
-### ⚠️ Un dominio a metà: la tabella che l'applicazione scrive ancora direttamente
+### Una scrittura, un verbo: l'applicazione non scrive le tabelle da sola
 
-`pagamenti` adotta il modello «una scrittura = un verbo» a tappe. I fatti (i movimenti e gli
+`pagamenti` segue il modello «una scrittura = un verbo». I fatti (i movimenti e gli
 atti di sistemazione), le matrici e i cataloghi degli stati, i centri, i mandati SEPA, la
 testata delle distinte, i loro legami coi lotti e le loro righe si scrivono solo dai verbi e dai
-processi; i canali l'applicazione li scrive ancora direttamente, coi soli guard della tabella a
-difenderli.
+processi, e così i canali.
 
 | Verbo con guard | Permesso |
 | --- | --- |
@@ -908,6 +940,8 @@ difenderli.
 | [fn_cambia_stato_riga_contabile](/dbzero/pagamenti/funzioni/fn_cambia_stato_riga_contabile) — sospendi, scarta, riprendi, riporta da abbinare | il livello `TUTTO` sull'area `pagamenti` |
 | [fn_elimina_riga_contabile](/dbzero/pagamenti/funzioni/fn_elimina_riga_contabile) — la riga digitata male | il livello `TUTTO` sull'area `pagamenti` |
 | [fn_prenota_fatture_distinta](/dbzero/pagamenti/funzioni/fn_prenota_fatture_distinta) — la fila per un giro di righe | il livello `TUTTO` sull'area `pagamenti` |
+| [fn_crea_ente_incasso](/dbzero/pagamenti/funzioni/fn_crea_ente_incasso) — un canale nuovo | il livello `TUTTO` sull'area `pagamenti` |
+| [fn_modifica_ente_incasso](/dbzero/pagamenti/funzioni/fn_modifica_ente_incasso) — il canale, ritiro compreso | il livello `TUTTO` sull'area `pagamenti` |
 
 A queste si aggiunge, fuori schema, [vendite.fn_cancella_fondo_fattura](/dbzero/vendite/funzioni/fn_cancella_fondo_fattura)
 (l'azione `governa_fondo_fattura`). La distinta del fondo la scrive
@@ -922,15 +956,13 @@ dalla fattura di partenza: chi lo crea non li sceglie.
 **Le tabelle in sola lettura** per l'applicazione: `vendite_movimenti`, `sistemazioni`,
 `transizioni_stati_contabile`, `transizioni_stati_contabile_riga`, `vendite_contabili_stati`,
 `vendite_contabili_righe_stati`, `centri_riscossione`, `sepa_mandati`, `vendite_contabili`,
-`vendite_contabili_lotti`, `vendite_contabili_righe`; la vista `vw_incassi_da_risolvere`. Il building block della
+`vendite_contabili_lotti`, `vendite_contabili_righe`, `enti_incasso`; la vista `vw_incassi_da_risolvere`. Il building block della
 nascita della distinta, quello che ne ricava l'azienda, il nucleo della registrazione e i tre
 dei verbi della riga (la riga bloccata, il cliente della fattura, la fila sulle fatture) non sono
 eseguibili dall'applicazione: ci si arriva dai verbi.
 
 Una distinta si lega solo a un lotto della sua azienda (`E_CONTABILE_LOTTO_ALTRA_AZIENDA`,
 [trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente)).
-
-**La tabella ancora aperta**: `enti_incasso`.
 
 ---
 

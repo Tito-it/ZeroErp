@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `pagamenti.vw_rate_fuori_capienza`
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -61,9 +61,9 @@ movimento.
 | `MOVIMENTO_CONTRARIO` | il residuo **supera l'importo**: è uscito denaro dove non era entrato; su una nota di credito, è entrato denaro invece di uscire | rata 100, rimborso 30 senza incasso | rata −20, il cliente paga 15 |
 
 Il vocabolario resta a **due** valori: la sfumatura della nota di credito la dice l'etichetta,
-non un terzo codice. E l'etichetta ha il dato per dirla: la riga porta la natura del documento
-(`natura_doc_codice_interno`, `natura_doc_descrizione`), su cui il frontend ramifica. La natura
-è obbligatoria sul documento, quindi unirla non toglie nessuna riga.
+non un terzo codice. E l'etichetta ha il dato per dirla: il segno dell'`importo` della rata, che è
+negativo quando il documento rende denaro. La riga porta anche la natura del documento
+(`natura_doc_codice_interno`, `natura_doc_descrizione`), per nominarlo.
 
 ⭐ Il nome dice entrambi i versi. «Rate sovra-incassate» avrebbe detto meno di ciò che l'elenco
 contiene: fuori capienza si esce in due versi, e il secondo (pagato 110, rimborso 15 invece di

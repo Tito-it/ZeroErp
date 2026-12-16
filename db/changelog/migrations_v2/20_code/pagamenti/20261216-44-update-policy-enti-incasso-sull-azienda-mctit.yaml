@@ -1,0 +1,77 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PERIMETRO DEI CANALI SI LEGGE DALLA LORO AZIENDA
+#   Brief: brief-db-revisione-pagamenti §20 (giro 5).
+#
+#   L'azienda e' una colonna della riga: il giro per il conto non serve. Cade anche il ramo del conto
+#   mancante, che lasciava parlare il NOT NULL: l'applicazione non scrive piu' la tabella, e si ferma prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261216-44-update-policy-enti-incasso-sull-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261216-44-update-policy-enti-incasso-sull-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La policy di pagamenti.enti_incasso legge emittente_soggetto_ruolo_id.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP POLICY IF EXISTS rls_enti_incasso_perimetro_incasso ON pagamenti.enti_incasso;
+              CREATE POLICY rls_enti_incasso_perimetro_incasso ON pagamenti.enti_incasso
+                  AS PERMISSIVE FOR ALL TO PUBLIC
+                  USING (
+                  (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+                      AND script.fn_scope_ef_perimetro(
+                          (SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.enti_incasso.rls_enti_incasso_perimetro_incasso'))),
+                          script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', emittente_soggetto_ruolo_id))
+                  )
+                  WITH CHECK (
+                  (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+                      AND script.fn_scope_ef_perimetro(
+                          (SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.enti_incasso.rls_enti_incasso_perimetro_incasso'))),
+                          script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', emittente_soggetto_ruolo_id))
+                  );
+              COMMENT ON POLICY rls_enti_incasso_perimetro_incasso ON pagamenti.enti_incasso IS
+                  'Il perimetro dei canali d''incasso: un operatore vede solo i canali di un''azienda del suo scope, letta da emittente_soggetto_ruolo_id, il titolare del conto. Stessa forma della policy di pagamenti.vendite_contabili. L''applicazione non scrive la tabella: scrivono i verbi del proprietario, che rimettono il perimetro da se''.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP POLICY IF EXISTS rls_enti_incasso_perimetro_incasso ON pagamenti.enti_incasso;
+              CREATE POLICY rls_enti_incasso_perimetro_incasso ON pagamenti.enti_incasso
+                  AS PERMISSIVE FOR ALL TO PUBLIC
+                  USING (
+                  (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+                      AND (num_nulls(soggetto_ruolo_conto_bancario_id) = 1
+                           OR EXISTS (SELECT 1 FROM anagrafiche.soggetti_ruoli_conti_bancari src
+                                       WHERE src.id = enti_incasso.soggetto_ruolo_conto_bancario_id
+                                         AND script.fn_scope_ef_perimetro(
+                          (SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.enti_incasso.rls_enti_incasso_perimetro_incasso'))),
+                          script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', src.soggetto_ruolo_id))))
+                  )
+                  WITH CHECK (
+                  (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+                      AND (num_nulls(soggetto_ruolo_conto_bancario_id) = 1
+                           OR EXISTS (SELECT 1 FROM anagrafiche.soggetti_ruoli_conti_bancari src
+                                       WHERE src.id = enti_incasso.soggetto_ruolo_conto_bancario_id
+                                         AND script.fn_scope_ef_perimetro(
+                          (SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('pagamenti.enti_incasso.rls_enti_incasso_perimetro_incasso'))),
+                          script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', src.soggetto_ruolo_id))))
+                  );
+              COMMENT ON POLICY rls_enti_incasso_perimetro_incasso ON pagamenti.enti_incasso IS
+                  'Il perimetro dei canali di incasso: un operatore vede e scrive solo i canali il cui conto appartiene a un emittente del suo scope. Il canale porta il conto su cui atterra il denaro, cioè di chi sono i soldi prima che esista una fattura. Il predicato sta sul conto e non sull''id del canale: un''espressione che rilegge pagamenti.enti_incasso per il proprio id non vede la riga che il comando sta inserendo, e ogni INSERT sarebbe rifiutato. Il ramo num_nulls(soggetto_ruolo_conto_bancario_id) = 1 lascia che un canale senza conto lo rifiuti il NOT NULL della colonna (23502, «manca un campo») e non la policy (42501, «non ti è consentito»): una policy non risponde a una domanda che un vincolo risponde meglio. Non è un buco: la colonna è NOT NULL, quindi in lettura il ramo non seleziona niente. Si scrive num_nulls e non IS NULL: su una colonna NOT NULL PostgreSQL riduce IS NULL (e IS NOT DISTINCT FROM NULL) a falso anche dentro la policy, che tornerebbe a coprire il vincolo; lo prova db/pgtap/pagamenti/test-enti-incasso-conto-incasso.sql. FOR ALL e non FOR SELECT: la RLS nega ciò che nessuna policy permette. Senza la veste OPERATORE in app.ruolo_applicativo la policy non ammette nessuna riga.';

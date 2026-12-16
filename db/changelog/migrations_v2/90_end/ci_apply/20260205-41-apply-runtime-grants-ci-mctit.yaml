@@ -386,6 +386,14 @@
 #   terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
 #
+# ── ⭐ PAGAMENTI, I CANALI DAI VERBI (dal 2026-12-16) ────────────────────────
+#   Brief: brief-db-revisione-pagamenti §20 (giro 5)
+#   `pagamenti.enti_incasso` entra in `v_tabelle_sola_lettura_app`: la scrivono
+#   `pagamenti.fn_crea_ente_incasso` e `pagamenti.fn_modifica_ente_incasso`. Era
+#   l'ultima tabella del dominio che l'app scriveva da sola. Forward su dev
+#   `90_end/20261216-47`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
 # ── ⭐ I TIPI DI TOKEN MONOUSO (dal 2026-12-14) ──────────────────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix, D2 (F9, F10)
 #   `config.tipi_token_monouso` entra in `v_tabelle_sola_lettura_app`: lo
@@ -789,6 +797,9 @@ databaseChangeLog:
                   --   processi DEFINER (brief-db-revisione-pagamenti §15). Forward
                   --   90_end/20261214-88.
                   'pagamenti.vendite_contabili_righe',
+                  -- ⭐ Dal 2026-12-16 anche i CANALI D'INCASSO: li scrivono i loro due verbi
+                  --   (brief-db-revisione-pagamenti §20). Forward 90_end/20261216-47.
+                  'pagamenti.enti_incasso',
                   -- ⭐ Dal 2026-12-14 i TIPI DI TOKEN MONOUSO: li possiede il CSV
                   --   (brief-db-revisione-anagrafiche-fix, D2). Forward 90_end/20261214-35.
                   'config.tipi_token_monouso'

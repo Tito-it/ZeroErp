@@ -111,6 +111,17 @@ SELECT max(id) FILTER (WHERE uso = 'INCASSO')   AS legame_incasso_id,
        max(id) FILTER (WHERE uso = 'PAGAMENTO') AS legame_pagamento_id
   FROM ins;
 
+-- I canali li scrive la fixture: l'app legge soltanto enti_incasso. Il centro c'e'
+-- sempre, o il caso 2 sarebbe verde per il centro mancante e non per il conto.
+CREATE FUNCTION pg_temp.canale(p_codice text, p_legame bigint) RETURNS jsonb LANGUAGE sql AS $fx$
+  SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+             jsonb_build_object('codice', p_codice, 'descrizione', 'Canale pgTAP del conto',
+                                'tipo', 'ALTRO', 'attivo', true,
+                                'centro_riscossione_id', (SELECT c.id FROM pagamenti.centri_riscossione c
+                                                           WHERE c.codice_interno = 'BANCA'),
+                                'soggetto_ruolo_conto_bancario_id', p_legame))
+$fx$;
+
 -- ============================================================
 -- 2. Un ente SENZA conto non si crea — e il tipo non c'entra
 -- ============================================================
@@ -121,8 +132,7 @@ SELECT max(id) FILTER (WHERE uso = 'INCASSO')   AS legame_incasso_id,
 -- ⚠️ 23502 = not_null_violation. Con lo SQLSTATE esplicito il test non accetta
 --    un rifiuto qualunque.
 SELECT throws_ok(
-  $sql$INSERT INTO pagamenti.enti_incasso (codice, descrizione, tipo, attivo)
-       VALUES ('PGTAP_SENZA_CONTO', 'Canale senza conto', 'ALTRO', true)$sql$,
+  $sql$SELECT pg_temp.canale('PGTAP_SENZA_CONTO', NULL)$sql$,
   '23502',
   NULL,
   'Un ente di incasso SENZA conto non si crea, nemmeno di tipo ALTRO'
@@ -133,9 +143,7 @@ SELECT throws_ok(
 -- ============================================================
 SELECT lives_ok(
   format(
-    $sql$INSERT INTO pagamenti.enti_incasso
-            (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id)
-         VALUES ('PGTAP_CANALE_OK', 'Canale con conto di incasso', 'ALTRO', true, %s)$sql$,
+    $sql$SELECT pg_temp.canale('PGTAP_CANALE_OK', %s)$sql$,
     l.legame_incasso_id
   ),
   'Un ente agganciato a un conto di INCASSO si crea'
@@ -148,15 +156,12 @@ SELECT lives_ok(
 --    (ex_src_bancari_conto_incasso_un_solo_soggetto) vive SOLO sulle righe con
 --    uso = 'INCASSO'. Un ente appeso alla riga dei pagamenti starebbe fuori da
 --    quella garanzia, e nessun errore lo direbbe.
-SELECT throws_ok(
-  format(
-    $sql$INSERT INTO pagamenti.enti_incasso
-            (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id)
-         VALUES ('PGTAP_CANALE_KO', 'Canale col conto sbagliato', 'ALTRO', true, %s)$sql$,
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    $sql$SELECT pg_temp.canale('PGTAP_CANALE_KO', %s)$sql$,
     l.legame_pagamento_id
-  ),
-  'P0001',
-  NULL,
+  )),
+  'E_ENTE_INCASSO_CONTO_NON_DI_INCASSO',
   'Un ente agganciato a un conto di PAGAMENTO e'' rifiutato'
 ) FROM tmp_legami l;
 
@@ -168,9 +173,7 @@ SELECT throws_ok(
 --    che cos'ha trovato il sistema, altrimenti non sa che conto cercare.
 SELECT throws_like(
   format(
-    $sql$INSERT INTO pagamenti.enti_incasso
-            (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id)
-         VALUES ('PGTAP_CANALE_KO2', 'Canale col conto sbagliato', 'ALTRO', true, %s)$sql$,
+    $sql$SELECT pg_temp.canale('PGTAP_CANALE_KO2', %s)$sql$,
     l.legame_pagamento_id
   ),
   '%PAGAMENTO%',
@@ -184,9 +187,9 @@ SELECT throws_like(
 --    rifiutato per una configurazione decisa mesi prima — e l'errore accuserebbe
 --    il gesto sbagliato.
 SELECT lives_ok(
-  $sql$UPDATE pagamenti.enti_incasso
-          SET descrizione = 'Canale con conto di incasso (rinominato)'
-        WHERE codice = 'PGTAP_CANALE_OK'$sql$,
+  $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+                '{"descrizione": "Canale con conto di incasso (rinominato)"}'::jsonb,
+                '{"codice": "PGTAP_CANALE_OK"}'::jsonb)$sql$,
   'Un UPDATE che non tocca il conto passa: il guard esce in testa'
 );
 

@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Una riga per PSP (anagrafiche.psp) col suo soggetto: codice, descrizione, attivo, ruolo, ragione sociale e identificativi fiscali del soggetto, date di audit, e canali_attivi, i canali di pagamenti.enti_incasso accesi sul ruolo del PSP che chi legge vede (i canali hanno la row security; il guard di spegnimento anagrafiche.trgfn_psp_guard_enti_incasso_attivi li conta tutti). Sorgente della lista configurabile pagamenti.psp. security_invoker.
+> Una riga per PSP (anagrafiche.psp) col suo soggetto: codice, descrizione, attivo, ruolo, ragione sociale e identificativi fiscali del soggetto, date di audit, e canali_attivi, i canali di pagamenti.enti_incasso accesi e non ritirati sul ruolo del PSP che chi legge vede (i canali hanno la row security; il guard di spegnimento anagrafiche.trgfn_psp_guard_enti_incasso_attivi li conta tutti). Sorgente della lista configurabile pagamenti.psp. security_invoker.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -34,7 +34,7 @@ SELECT p.id,
      LEFT JOIN ( SELECT e.soggetto_ruolo_id,
             count(*) AS canali_attivi
            FROM pagamenti.enti_incasso e
-          WHERE (e.attivo IS TRUE)
+          WHERE ((e.attivo IS TRUE) AND (NOT script.fn_e_obsoleto(e.obsoleto_dal)))
           GROUP BY e.soggetto_ruolo_id) c ON ((c.soggetto_ruolo_id = p.soggetto_ruolo_id)));
 ```
 

@@ -28,19 +28,23 @@
 --   lettura (1, 2, 15), i tre building block dei loro verbi fra i riservati (3), i cinque
 --   verbi fra quelli eseguibili (4). Sede: 90_end/20261214-88, il loop e il provisioning.
 --
+-- rev 2026-12-16 (giro 5, §20): i canali d'incasso entrano fra le tabelle in sola lettura
+--   (1, 2, 16) e i loro due verbi fra quelli eseguibili (4). Sede: 90_end/20261216-47, il
+--   loop e il provisioning.
+--
 -- ⭐ È il presidio delle TRE sedi (linee-guida-sql §11.8): sul database ricostruito
 --   da zero il provisioning gira per ultimo, e senza la sua riga riaprirebbe
 --   INSERT, UPDATE e DELETE in silenzio.
--- Gira come l'applicazione (runner di default): 5 … 9, 11, 12 e 15 provano il rifiuto vero.
+-- Gira come l'applicazione (runner di default): 5 … 9, 11, 12, 15 e 16 provano il rifiuto vero.
 --   Da proprietario passerebbero la scrittura: sono rossi per costruzione con
 --   PGTAP_RUNNER=owner.
 --
--- Elenco test (plan 15):
---    1) l'app legge le undici tabelle chiuse
---    2) l'app non inserisce, non aggiorna e non cancella nessuna delle undici, nemmeno una colonna
+-- Elenco test (plan 16):
+--    1) l'app legge le dodici tabelle chiuse
+--    2) l'app non inserisce, non aggiorna e non cancella nessuna delle dodici, nemmeno una colonna
 --    3) i sette building block riservati (la nascita della distinta, il nucleo della
 --       registrazione, i tre dei verbi delle righe): non eseguibili dall'app ne' da PUBLIC
---    4) i quindici verbi e la lettura della capienza: eseguibili dall'app, non da PUBLIC
+--    4) i diciassette verbi e la lettura della capienza: eseguibili dall'app, non da PUBLIC
 --    5) un INSERT diretto di un movimento: permesso negato (42501)
 --    6) un UPDATE diretto di un atto di sistemazione: permesso negato (42501)
 --    7) un DELETE diretto di una riga della matrice: permesso negato (42501)
@@ -52,12 +56,13 @@
 --   13) le viste degli incassi da risolvere e delle azioni per riga: l'app le legge soltanto, PUBLIC niente
 --   14) la registrazione tardiva e la distinta di correzione non ci sono piu'
 --   15) un UPDATE diretto di una riga della distinta: permesso negato (42501)
+--   16) un UPDATE diretto di un canale d'incasso: permesso negato (42501)
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(15);
+SELECT plan(16);
 
 -- Esegue un'istruzione e ne restituisce lo SQLSTATE, 'ok' se passa.
 CREATE OR REPLACE FUNCTION pg_temp.sqlstate(p_sql text) RETURNS text
@@ -76,13 +81,13 @@ INSERT INTO tmp_chiuse VALUES
     ('pagamenti.vendite_contabili_stati'), ('pagamenti.vendite_contabili_righe_stati'),
     ('pagamenti.centri_riscossione'), ('pagamenti.sepa_mandati'),
     ('pagamenti.vendite_contabili'), ('pagamenti.vendite_contabili_lotti'),
-    ('pagamenti.vendite_contabili_righe');
+    ('pagamenti.vendite_contabili_righe'), ('pagamenti.enti_incasso');
 
 SELECT is(
     (SELECT array_agg(nome ORDER BY nome) FROM tmp_chiuse
       WHERE NOT has_table_privilege('zeroerp_app', nome, 'SELECT')),
     NULL,
-    '1) l''app legge le undici tabelle chiuse');
+    '1) l''app legge le dodici tabelle chiuse');
 
 SELECT is(
     (SELECT array_agg(nome ORDER BY nome) FROM tmp_chiuse
@@ -92,7 +97,7 @@ SELECT is(
          OR has_any_column_privilege('zeroerp_app', nome, 'INSERT')
          OR has_any_column_privilege('zeroerp_app', nome, 'UPDATE')),
     NULL,
-    '2) l''app non inserisce, non aggiorna e non cancella nessuna delle undici, nemmeno una colonna');
+    '2) l''app non inserisce, non aggiorna e non cancella nessuna delle dodici, nemmeno una colonna');
 
 -- has_function_privilege conta anche PUBLIC: falso vuol dire «ne' l'app ne' PUBLIC».
 SELECT is(
@@ -130,13 +135,15 @@ SELECT is(
                       'pagamenti.fn_get_ripensamento_fuori_capienza'::regproc,
                       'pagamenti.fn_chiudi_scartata'::regproc,
                       'pagamenti.fn_prenota_fatture_distinta'::regproc,
+                      'pagamenti.fn_crea_ente_incasso'::regproc,
+                      'pagamenti.fn_modifica_ente_incasso'::regproc,
                       'vendite.fn_sync_contabili_fondo_fattura'::regproc)
         AND (NOT has_function_privilege('zeroerp_app', p.oid, 'EXECUTE')
              OR p.proacl IS NULL
              OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a
                          WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'))),
     NULL,
-    '4) i quindici verbi e la lettura della capienza: eseguibili dall''app, non da PUBLIC');
+    '4) i diciassette verbi e la lettura della capienza: eseguibili dall''app, non da PUBLIC');
 
 SELECT is(
     pg_temp.sqlstate('INSERT INTO pagamenti.vendite_movimenti (contabile_riga_id) SELECT 1 WHERE false'),
@@ -202,6 +209,11 @@ SELECT is(
     pg_temp.sqlstate('UPDATE pagamenti.vendite_contabili_righe SET forzata = forzata WHERE false'),
     '42501',
     '15) un UPDATE diretto di una riga della distinta: permesso negato');
+
+SELECT is(
+    pg_temp.sqlstate('UPDATE pagamenti.enti_incasso SET descrizione = descrizione WHERE false'),
+    '42501',
+    '16) un UPDATE diretto di un canale d''incasso: permesso negato');
 
 SELECT * FROM finish();
 ROLLBACK;
