@@ -162,8 +162,8 @@ def sql_set_clause(
 # Scopo: INSERT dinamico condiviso, fratello di `execute_dynamic_update`
 #        (estratto 2026-09-26, regola del 2 — il blocco `cols`/`vals` + dict
 #        `optional` era copiato identico in `create_ddt`/`create_ordine`/
-#        `create_reso`, e `listini_repository._prepare_insert_parts` e
-#        `pagamenti_repository.create_ente_incasso` lo riscrivevano).
+#        `create_reso`, e `listini_repository._prepare_insert_parts` lo
+#        riscriveva).
 #        Stesse convenzioni dell'UPDATE: `table` e `returning` sono LITERAL del
 #        chiamante (mai input), dict/list -> `::jsonb`, stringhe strip.
 #        `allowed`: whitelist delle colonne, OBBLIGATORIA da dichiarare —

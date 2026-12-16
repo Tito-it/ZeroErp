@@ -3,8 +3,10 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-16
 
 **Il giro 5, le anagrafiche, è applicato** il 2026-12-16 da Tid (`20261216-30 … -47`, §20.12, §20.13), su scratch e dbdev, coi
-pgTAP verdi e la doc rigenerata. Riparte il team BE/FE con le ricadute del §20.10, **per prima R-G5-1**: finché non c'è, elenco e
-dettaglio dei canali vanno in errore. La sessione DB può partire col giro dei metadati (§21). Le ricadute BE/FE del giro 4b sono fatte, riviste e
+pgTAP verdi e la doc rigenerata. Le sue sette ricadute BE/FE sono scritte il 2026-12-16 (§20.10, `dev/backend-tid`), coi test
+verdi sul database vero: **da committare**, e finché non arrivano in `Tito-dev` elenco e dettaglio dei canali vanno in errore.
+Riviste con `/verifica` lo stesso giorno (§20.10).
+Riparte la sessione DB, con R-DB-G5-1 (§20.10) e il giro dei metadati (§21). Le ricadute BE/FE del giro 4b sono fatte, riviste e
 committate il 2026-12-16 (§19.10, `dev/backend-tid`). La nota per la sessione DB (📮) entra nel giro 5 (§20.6, punto 7).
 Il giro 4b è chiuso lato DB: i changeSet `20261214-98 … 20261215-14` e `20261216-06 … -09` e la colonna `eccedenza_disponibile`
 della lista 53 (§18, R-G4a-3) sono applicati il 2026-12-16 da Tid, su scratch e dbdev, con i pgTAP verdi e la doc rigenerata.
@@ -23,17 +25,18 @@ Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`de
 | 6 | team BE/FE, poi Tid | ✅ Le ricadute del 4b: R-G4b-1 … R-G4b-6, con revisione e commit (2026-12-16) | §19.10 | — |
 | 7a | sessione DB | ✅ Giro 5, le anagrafiche: il disegno di dettaglio (2026-12-16) | §20.5 … §20.11 | — |
 | 7b | **Tid** | ✅ D-G5-1 (a), D-G5-2 (a), D-G5-3 (a), il via e il range (2026-12-16) | §20.8 | 7a |
-| 7c | **team BE/FE** ⏭️ | R-G5-1, **urgente**: la filiale del canale letta dal conto. L'apply è già fatto | §20.10 | 7b |
+| 7c | team BE/FE, poi Tid | ✅ R-G5-1: la filiale del canale letta dal conto (2026-12-16). Resta il commit | §20.10 | 7b |
 | 7d | sessione DB | ✅ Giro 5, la costruzione: 18 changeSet, CSV, pgTAP, guide, prove (2026-12-16) | §20.12 | 7b |
 | 7e | Tid | ✅ `/verifica-db`, apply, pgTAP verdi, doc rigenerata e commit (2026-12-16) | §20.12, §20.13 | 7d |
-| 8 | team BE/FE | Le ricadute del giro 5: i canali dai verbi, i form del pannello | §20.10 | 7e |
-| 9 | sessione DB | Il giro dei metadati (`COMMENT`) | §21 | 7e |
+| 8 | team BE/FE, poi Tid | ✅ Le altre ricadute del giro 5, R-G5-2 … R-G5-7 (2026-12-16). Resta il commit | §20.10 | 7e |
+| 8b | sessione DB | R-DB-G5-1: i `null` annidati che la creazione di un canale perde (`jsonb_strip_nulls`) | §20.10 | 7e |
+| 9 | **sessione DB** ⏭️ | Il giro dei metadati (`COMMENT`) | §21 | 7e |
 | 10 | sessione DB | I presidi che nessun giro ha portato | §22 | 7e |
 | 11 | Tid, sessione DB | La chiusura: suite intera, collaudo a video, residui, archiviazione | §23 | 1 … 10 |
 
 **Decisioni aperte di Tid:** nessuna. Quelle già prese per i giri rimasti sono al §19.1, al §19.8, al §20.1 e al §20.8.
-**Da committare:** niente. Il giro 4b e le sue ricadute BE/FE sono in
-`Tito-dev` con le PR #483 … #485.
+**Da committare:** le ricadute BE/FE del giro 5, su `dev/backend-tid`. Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
+le PR #483 … #485, il giro 5 lato DB con la #487.
 
 > **Ultima revisione:** 2026-12-16. **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** richiesta di Tid, 2026-12-12: una revisione dello schema `pagamenti` sullo stile di
@@ -119,7 +122,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
   * [x] La costruzione e la prova sullo scratch (2026-12-16, §20.12)
   * [x] `/verifica-db` (2026-12-16, §20.13)
   * [x] Apply, pgTAP come app, doc rigenerata (Tid, 2026-12-16)
-  * [ ] Le ricadute BE/FE (§20.10): R-G5-1 per prima, l'apply è già fatto
+  * [x] Le ricadute BE/FE (§20.10), 2026-12-16; il commit è di Tid
 * [ ] Il giro dei metadati (§21)
 * [ ] I presidi rimasti (§22)
 * [ ] La chiusura (§23)
@@ -822,10 +825,10 @@ nessun pgTAP la vede.
 
 > L'apply è del 2026-12-16: è tutto sbloccato, e R-G5-1 viene per prima. Completa il §20.3.
 
-* [ ] **R-G5-1 — urgente, l'apply è fatto (2026-12-16).** `_ENTE_INCASSO_SELECT` (`backend/apps/pagamenti/db/pagamenti_repository.py`) legge la filiale
+* [x] **R-G5-1 — urgente, l'apply è fatto (2026-12-16).** `_ENTE_INCASSO_SELECT` (`backend/apps/pagamenti/db/pagamenti_repository.py`) legge la filiale
   dal conto: `cb.bank_branch_id` al posto di `e.bank_branch_id`, nella colonna e nel join su `bank_branches`. ⛔ Finché
   resta com'è, l'elenco e il dettaglio dei canali vanno in errore.
-* [ ] **R-G5-2 — la scrittura dai verbi.** Fra l'apply e questa modifica, creare e modificare un canale dà un errore di permesso.
+* [x] **R-G5-2 — la scrittura dai verbi.** Fra l'apply e questa modifica, creare e modificare un canale dà un errore di permesso.
 
   | Gesto | Chiamata | Rende |
   | --- | --- | --- |
@@ -838,22 +841,67 @@ nessun pgTAP la vede.
   `obsoleto_dal`. `bank_branch_id` non c'è più. L'azienda non si manda: viene dal conto. Un campo fuori elenco è
   `E_CAMPO_NON_AMMESSO`. In modifica `p_dati` è un delta: si mandano i soli campi cambiati, e una chiave a `null` scrive `NULL`.
   Serve il livello `TUTTO` sull'area `pagamenti`.
-* [ ] **R-G5-3 — il form.** `CanaleIncassoDrawer.vue` perde la filiale, guadagna il ritiro (`obsoleto_dal`), rende obbligatorio il
+* [x] **R-G5-3 — il form.** `CanaleIncassoDrawer.vue` perde la filiale, guadagna il ritiro (`obsoleto_dal`), rende obbligatorio il
   centro, chiede il prestatore solo per il tipo `PSP`, e ferma conto, centro, tipo e prestatore dopo la prima distinta.
   `script.fn_check_ente_incasso_ritirabile` dice prima del gesto se il ritiro passa. I suoi motivi sono tre chiavi i18n da
   aggiungere ai testi: `pagamenti.canali.ritiro.blocco.data_futura`, `….prima_di_una_distinta`, `….con_distinte_aperte`.
-* [ ] **R-G5-4 — le tendine.** Quelle che scelgono un canale (`ApriDistintaDialog.vue`, `ConfermaSistemazioneDialog.vue`)
+* [x] **R-G5-4 — le tendine.** Quelle che scelgono un canale (`ApriDistintaDialog.vue`, `ConfermaSistemazioneDialog.vue`)
   escludono i ritirati; i filtri degli elenchi li tengono. Il `SELECT` deve quindi rendere `obsoleto_dal`, e anche l'azienda
   (`emittente_soggetto_ruolo_id`): da ora due aziende possono avere un canale con lo stesso `codice`.
-* [ ] **R-G5-5 — il pannello.** `config.tabelle_gestibili.solo_super_admin`: dove è `true` (i tre cataloghi di `pagamenti` e
+* [x] **R-G5-5 — il pannello.** `config.tabelle_gestibili.solo_super_admin`: dove è `true` (i tre cataloghi di `pagamenti` e
   `config.termini_pagamento`) chi non è SUPER_ADMIN legge e non scrive. Il database rifiuta comunque.
-* [ ] **R-G5-6 — gli errori.** In `enti_incasso_service.py` il vincolo `uq_enti_incasso_codice` diventa
+* [x] **R-G5-6 — gli errori.** In `enti_incasso_service.py` il vincolo `uq_enti_incasso_codice` diventa
   `uq_enti_incasso_emittente_codice`. Codici nuovi: `E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE`, `E_ENTE_INCASSO_IDENTITA_IMMUTABILE`,
   `E_ENTE_INCASSO_CENTRO_INTERNO`, `E_ENTE_INCASSO_RUOLO_SOLO_PSP`, `E_CENTRO_RISCOSSIONE_CON_CANALI`,
   `E_ENTE_INCASSO_RITIRO_DATA_FUTURA`, `E_ENTE_INCASSO_RITIRO_PRIMA_DI_UNA_DISTINTA`, `E_ENTE_INCASSO_RITIRO_CON_DISTINTE_APERTE`.
   Ritirato: `E_ENTE_INCASSO_SENZA_CENTRO` (`error_messages_fallback.py`, `error_policies_generated.py`). Una distinta su un
   canale ritirato è `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, che esiste già.
-* [ ] **R-G5-7 — il ripensamento.** `fn_get_ripensamento_fuori_capienza` rende in coda `importo_rata`: la usa `RipensaRigaDialog.vue`.
+* [x] **R-G5-7 — il ripensamento.** `fn_get_ripensamento_fuori_capienza` rende in coda `importo_rata`: la usa `RipensaRigaDialog.vue`.
+
+#### Risposta del team BE/FE (2026-12-16)
+
+* **R-G5-1** — elenco e dettaglio dei canali leggono la filiale dal conto. Il form la mostra in sola lettura.
+* **R-G5-2** — creare e modificare un canale passano dai due verbi. I campi ammessi li dice il database; il backend dichiara
+  solo il tipo di ogni campo, e un test confronta i due elenchi. Il form manda i soli campi cambiati.
+* **R-G5-3** — il form: il centro è obbligatorio e quelli interni non si propongono, il prestatore si chiede solo su `PSP`, e il
+  ritiro usa il componente comune di magazzini ed emittenti (`AttivoRitiroCampi`). Dopo la prima distinta conto, centro, tipo e
+  prestatore sono spenti, col motivo scritto. Il dettaglio dice anche se oggi il canale si può ritirare, e perché no, con le tre
+  chiavi richieste. Per i centri interni il lookup `pagamenti.centri_riscossione` porta una colonna in più, `interno`.
+* **R-G5-4** — le due tendine propongono solo i canali in uso, col filtro nuovo `ritirato=false` fatto dal backend. Quando i
+  canali sono di più aziende, la voce dice anche l'azienda. I filtri degli elenchi tengono i ritirati, e l'elenco dei canali li
+  segna «Ritirato».
+* **R-G5-5** — chi non è SUPER_ADMIN apre le quattro tabelle in sola lettura, col motivo, e non vede «Nuovo».
+* **R-G5-6** — policy rigenerate, gli otto codici nuovi hanno il messaggio di riserva, il codice ritirato è tolto. Il codice
+  doppio nella stessa azienda accende il campo.
+* **R-G5-7** — la finestra del ripensamento sceglie la frase dal segno di `importo_rata`. Chiude la seconda 📮 del §19.10.
+
+**Guide:** le sei del §20.11 sono coerenti con ciò che è stato scritto. Aggiornate le pagine API `api_pagamenti`, `api_psp`,
+`api_config_tables` e `api_lookup_codici`, e i cataloghi dei building block.
+
+**Provato:** i test del blocco, backend sul database vero e frontend, e i controlli di qualità del codice.
+**Non provato:** il collaudo a video. I passi nuovi sono in
+[collaudo-in-app-incassi-distinte-e-sistemazioni](collaudo-in-app-incassi-distinte-e-sistemazioni.md), da 1.2 a 1.8.
+
+#### La revisione BE/FE (`/verifica`, 2026-12-16)
+
+**Corretto**, nel form del canale (`CanaleIncassoDrawer.vue`), ognuno col suo test:
+
+* alla seconda apertura la tendina dei conti restava vuota, e un canale nuovo non si poteva configurare;
+* un canale di un'azienda diversa da quella di lavoro, col conto non più agganciabile, perdeva il conto a video senza dirlo;
+* aprendo due canali in fretta, la risposta del primo poteva riempire il form del secondo;
+* un rifiuto sul prestatore non accendeva il campo.
+
+In `api_pagamenti` il codice del canale non ha più il limite di 50 caratteri, che il backend non applica; il passo 1.2 del
+collaudo diceva che la filiale si legge già scegliendo il conto, e si legge invece riaprendo il canale.
+
+**Guide:** rilanciato `guide_coinvolte.py --oggetti`: le stesse sei del §20.11, coerenti col codice BE/FE.
+
+**Richiesta al team DB, R-DB-G5-1 — i `null` dentro `regole_match` e `meta`.** `pagamenti.fn_crea_ente_incasso` passa
+`jsonb_strip_nulls(p_dati)` alla scrittura, e quella funzione toglie i `null` **a ogni livello**: un canale creato con
+`regole_match = {"a": null}` nasce con `{}`, mentre la modifica lo conserva. La regola dichiarata («una chiave a `null` prende
+il `DEFAULT`») riguarda le sole chiavi di primo livello. La stessa chiamata sta almeno in `pagamenti.fn_crea_riga_contabile`,
+`magazzino.fn_crea_magazzino` e `magazzino.fn_aggiungi_inventario`: vanno censite insieme. Letto nel corpo delle funzioni, non
+provato sul database. Il form oggi non manda né `regole_match` né `meta`.
 
 ### 20.11 Guide verificate (2026-12-16)
 
@@ -912,7 +960,7 @@ stato scritto. Resta nella chiusura (§23).
 
 * [x] changeSet, CSV, pgTAP, guide, prove (2026-12-16)
 * [x] `/verifica-db` (2026-12-16, §20.13)
-* [ ] R-G5-1 in `Tito-dev` (team BE/FE): doveva precedere l'apply, ora è urgente
+* [ ] R-G5-1 in `Tito-dev` (team BE/FE): scritta e provata il 2026-12-16, aspetta il commit
 * [x] apply, `db-ci-apply`, pgTAP, doc rigenerata, commit (Tid, 2026-12-16)
 
 ### 20.13 La revisione (`/verifica-db`, 2026-12-16)

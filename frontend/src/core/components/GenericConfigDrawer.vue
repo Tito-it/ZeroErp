@@ -23,6 +23,7 @@ import { parseIsoDate, toDateStringOrNull } from '../utils/date'
 import AppDrawer from './AppDrawer.vue'
 import LookupSelect from './LookupSelect.vue'
 import InputText from 'primevue/inputtext'
+import Message from 'primevue/message'
 import InputNumber from 'primevue/inputnumber'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Textarea from 'primevue/textarea'
@@ -39,7 +40,10 @@ const props = defineProps({
   mode: { type: String, default: 'create' },
   rel: { type: String, required: true },
   label: { type: String, default: '' },
-  recordId: { type: Number, default: null }
+  recordId: { type: Number, default: null },
+  // Perche' questa tabella, per chi guarda, si legge e basta: con un testo il
+  // drawer mostra il motivo, spegne i campi e non offre il salvataggio.
+  motivoSolaLettura: { type: String, default: '' },
 })
 
 const emit = defineEmits(['update:visible', 'saved'])
@@ -81,6 +85,7 @@ const campi = computed(() =>
         ...c,
         widget,
         etichetta: labelOrCode(t, te, chiaveEtichettaCampo(c), c.name),
+        spenta: !c.scrivibile || Boolean(props.motivoSolaLettura),
         obbligatoria: c.scrivibile && !c.nullable && !c.has_default && widget !== WIDGET.BOOLEAN,
       }
     }),
@@ -227,11 +232,15 @@ async function handleSave() {
     :modificato="modificato"
     :conferma-uscita="chiudiConConferma"
     :loading="loading"
+    :readonly="Boolean(motivoSolaLettura)"
     :save-disabled="!canSave"
     @update:visible="(v) => emit('update:visible', v)"
     @save="handleSave"
   >
     <div class="form-grid">
+      <Message v-if="motivoSolaLettura" severity="info" :closable="false" size="small">
+        {{ motivoSolaLettura }}
+      </Message>
       <template v-for="col in campi" :key="col.name">
         <div class="form-field">
           <label>{{ col.etichetta }}{{ col.obbligatoria ? ' *' : '' }}</label>
@@ -243,7 +252,7 @@ async function handleSave() {
             v-model="form[col.name]"
             :rel="col.references"
             :value-field="col.references_column"
-            :disabled="!col.scrivibile"
+            :disabled="col.spenta"
             :invalid="campiErrati.includes(col.name)"
             show-clear
           />
@@ -251,8 +260,8 @@ async function handleSave() {
           <!-- FK verso una tabella che il lookup non serve: valore a mano,
                dichiarato — numero o testo secondo la colonna -->
           <template v-else-if="col.widget === WIDGET.FK_ID">
-            <InputNumber v-if="col.type === 'number'" v-model="form[col.name]" :use-grouping="false" :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
-            <InputText v-else v-model="form[col.name]" :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
+            <InputNumber v-if="col.type === 'number'" v-model="form[col.name]" :use-grouping="false" :disabled="col.spenta" :invalid="campiErrati.includes(col.name)" />
+            <InputText v-else v-model="form[col.name]" :disabled="col.spenta" :invalid="campiErrati.includes(col.name)" />
             <small class="app-text-muted">{{ t('config_panel.hint_fk_id', { tabella: col.references, colonna: col.references_column }) }}</small>
           </template>
 
@@ -260,18 +269,18 @@ async function handleSave() {
             v-else-if="col.widget === WIDGET.DATE"
             v-model="form[col.name]"
             :date-format="DATE_FORMAT"
-            :disabled="!col.scrivibile"
+            :disabled="col.spenta"
             :invalid="campiErrati.includes(col.name)"
             show-icon
           />
 
-          <InputNumber v-else-if="col.widget === WIDGET.NUMBER" v-model="form[col.name]" :use-grouping="false" :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
+          <InputNumber v-else-if="col.widget === WIDGET.NUMBER" v-model="form[col.name]" :use-grouping="false" :disabled="col.spenta" :invalid="campiErrati.includes(col.name)" />
 
-          <ToggleSwitch v-else-if="col.widget === WIDGET.BOOLEAN" v-model="form[col.name]" :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
+          <ToggleSwitch v-else-if="col.widget === WIDGET.BOOLEAN" v-model="form[col.name]" :disabled="col.spenta" :invalid="campiErrati.includes(col.name)" />
 
-          <Textarea v-else-if="col.widget === WIDGET.JSON" v-model="form[col.name]" rows="4" auto-resize :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
+          <Textarea v-else-if="col.widget === WIDGET.JSON" v-model="form[col.name]" rows="4" auto-resize :disabled="col.spenta" :invalid="campiErrati.includes(col.name)" />
 
-          <InputText v-else v-model="form[col.name]" :disabled="!col.scrivibile" :invalid="campiErrati.includes(col.name)" />
+          <InputText v-else v-model="form[col.name]" :disabled="col.spenta" :invalid="campiErrati.includes(col.name)" />
         </div>
       </template>
     </div>

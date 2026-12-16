@@ -472,6 +472,9 @@ class RipensamentoTests(_DbTestCase):
             (m["righe"]["S1"], 2, m["r1"]),
         )
         self.assertEqual((riga["residuo"], riga["importo"]), (Decimal("0.00"), Decimal("40.00")))
+        # L'importo della RATA, non cio' che si voleva imputare: il frontend ci
+        # legge il verso del residuo (R-G5-7).
+        self.assertEqual(riga["importo_rata"], Decimal("100.00"))
         self.assertEqual(dopo["count"], 0)
         self.assertEqual(forzate, {m["r2"]: False, m["r1"]: True})
 

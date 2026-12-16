@@ -88,7 +88,7 @@ Tutte sotto `/api/v1/pagamenti/`. ✅ = `Idempotency-Key` obbligatoria.
 | `GET` | `fatture/{fattura_id}/sistemazioni/` | gli atti di un documento (paginata) | — | ⚠️ `skip_area_check` |
 | `GET` | `fatture/{fattura_id}/sistemazioni/export/` | lo stesso elenco come file (`?formato=csv\|xlsx`) | — | ⚠️ `skip_area_check` |
 | `GET`/`POST` | `enti-incasso/` | i canali di incasso · creazione | ✅ su POST | area |
-| `GET`/`PATCH` | `enti-incasso/{ente_incasso_id}/` | il canale, col suo conto in chiaro · i campi compilabili | — | area |
+| `GET`/`PATCH` | `enti-incasso/{ente_incasso_id}/` | il canale, col suo conto in chiaro e ciò che si può ancora fare · la modifica e il ritiro | — | area |
 | `GET` | `conti-incasso/?soggetto_ruolo_id=` | i soli conti con `uso = 'INCASSO'` di un soggetto | — | area + perimetro |
 
 ⚠️ **L'ordine in `urlpatterns` conta**: le azioni (`righe/`, `stato/`,
@@ -739,7 +739,7 @@ scrive niente e non vuole l'`Idempotency-Key`. Stesso cancello,
 { "data": { "count": 1, "results": [
   { "contabile_riga_id": 93, "posizione": 1, "fattura_id": 820,
     "scadenza_id": 1301, "numero_rata": 1, "data_scadenza": "2026-12-31",
-    "residuo": "150.00", "importo": "200.00" } ] } }
+    "residuo": "150.00", "importo": "200.00", "importo_rata": "300.00" } ] } }
 ```
 
 La destinazione la nominano `contabile_riga_id` e `posizione`, il suo posto
@@ -747,7 +747,8 @@ nell'elenco `destinazioni` di quella riga, **da 1**: due destinazioni possono st
 sulla stessa rata. `residuo` è lo spazio che trova al suo turno, dopo gli storni e
 dopo le destinazioni che la precedono; può essere zero o di segno opposto. ⚠️ Per una
 destinazione senza rata `scadenza_id`, `numero_rata` e `data_scadenza` sono `null`, e
-`residuo` è quello del documento.
+`residuo` è quello del documento. `importo_rata` è l'importo della rata, col suo segno:
+dice se un residuo negativo è «di troppo» o «da rimborsare». È `null` senza rata.
 
 ⚠️ `count = 0` vuol dire «nessuna è senza spazio», non «il ripensamento passa»: ciò
 che è sbagliato per un'altra ragione lo rifiuta `ripensa/`. Dopo un 409 vuol dire che
@@ -1376,14 +1377,17 @@ anche a loro darebbe due strade per disfare lo stesso fatto.
 ### `GET /api/v1/pagamenti/enti-incasso/`
 
 Elenco paginato. Filtri: `tipo` (`BANCA` · `POSTE` · `PSP` · `ALTRO`, fuori
-vocabolario → 400), `centro_riscossione_id`, `attivo`. Default `codice` ASC.
-Cancello di perimetro emittente (`pagamenti.canali_incasso`,
+vocabolario → 400), `centro_riscossione_id`, `attivo`, `ritirato` (`false` = i soli
+canali in uso, quelli da proporre per una distinta nuova; assente = tutti). Default
+`codice` ASC. Cancello di perimetro emittente (`pagamenti.canali_incasso`,
 `perimetro_emittente = t` a catalogo): vale l'emittente dell'operatore.
 
-Ogni riga porta il **conto in chiaro**, ed è il punto:
+Ogni riga porta l'**azienda** e il **conto in chiaro**:
 
 ```json
-{ "id": 7, "codice": "BNK-01", "codice_interno": "BNK_01", "descrizione": "Conto incassi", "tipo": "BANCA", "attivo": true,
+{ "id": 7, "codice": "BNK-01", "codice_interno": "BNK_01", "descrizione": "Conto incassi", "tipo": "BANCA",
+  "attivo": true, "obsoleto_dal": null, "ritirato": false,
+  "emittente_soggetto_ruolo_id": 32, "emittente_codice": "…", "emittente_ragione_sociale": "…",
   "centro_riscossione_id": 3, "centro_codice": "BNK", "centro_descrizione": "Banca",
   "soggetto_ruolo_id": null, "soggetto_ragione_sociale": null,
   "bank_branch_id": 210, "bank_branch_nome": "…", "bank_branch_bank_code": "…",
@@ -1392,46 +1396,70 @@ Ogni riga porta il **conto in chiaro**, ed è il punto:
   "formato_flusso": null, "regole_match": {}, "meta": {} }
 ```
 
-⭐ Filiale e soggetto PSP **in chiaro**, e non è cosmesi: il drawer li mostra su
-un canale già configurato, e senza il nome resterebbe un campo vuoto accanto a
-un id valorizzato — cioè direbbe «non c'è filiale» di un canale `BANCA`, dove
-la filiale è obbligatoria. `conto_utility_descrizione` `null` si legge
-«nessuna utility», non come un campo vuoto (BE-11).
+* **L'azienda la ricava il database dal conto**, e non si manda. Il `codice` è unico
+  dentro l'azienda: due aziende possono avere lo stesso, quindi chi ne vede più d'una
+  mostra anche `emittente_codice`.
+* **La filiale è quella del conto** (dal 2026-12-16): il canale non ne ha una sua. Si
+  legge, non si scrive.
+* `ritirato` lo dice il database alla data operativa: il client non confronta
+  `obsoleto_dal` con l'oggi.
+* `conto_utility_descrizione` `null` si legge «nessuna utility», non come un campo vuoto
+  (BE-11).
 
 ### `POST /api/v1/pagamenti/enti-incasso/`
 
 ```json
 { "codice": "BNK-01", "descrizione": "Conto incassi", "tipo": "BANCA",
-  "soggetto_ruolo_conto_bancario_id": 55, "bank_branch_id": 210,
-  "centro_riscossione_id": 3, "soggetto_ruolo_id": null,
-  "formato_flusso": null, "regole_match": {}, "meta": {}, "attivo": true }
+  "soggetto_ruolo_conto_bancario_id": 55, "centro_riscossione_id": 3,
+  "soggetto_ruolo_id": null, "formato_flusso": null, "regole_match": {}, "meta": {} }
 ```
 
-Obbligatori: `codice` (max 50), `descrizione`, `tipo`,
-`soggetto_ruolo_conto_bancario_id`. Risponde `{ "ente_incasso": {…} }`.
+Obbligatori: `codice` (il database lo porta in maiuscolo), `descrizione`, `tipo`,
+`soggetto_ruolo_conto_bancario_id`, `centro_riscossione_id`. Risponde
+`{ "ente_incasso": {…} }`, nella forma del dettaglio. Scrive col verbo
+`pagamenti.fn_crea_ente_incasso`; i campi ammessi li dice
+`pagamenti.fn_enti_incasso_colonne_ammesse('crea')`, e una chiave fuori elenco è un 400.
+Il canale nasce acceso: `attivo` e `obsoleto_dal` si mandano solo in modifica.
 
-🔴 **Il conto è obbligatorio su tutti i tipi, non solo su `BANCA`**: un canale
-senza conto produrrebbe una coda di denaro che nessuno vede, e il conto è il
-punto da cui il database ricava **di chi sono i soldi**. Un conto postale ha
-un IBAN; il saldo di un PSP arriva sul conto di accredito dell'emittente.
+🔴 **Il conto è obbligatorio su tutti i tipi, non solo su `BANCA`**: è il punto da cui il
+database ricava **di chi sono i soldi**. Un conto postale ha un IBAN; il saldo di un PSP
+arriva sul conto di accredito dell'emittente. Il conto deve essere di incasso
+(`E_ENTE_INCASSO_CONTO_NON_DI_INCASSO`) e il suo titolare una nostra azienda
+(`E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE`).
 
-⚠️ **La filiale è un fatto diverso dal conto e vale solo per la banca**: su
-`BANCA` `bank_branch_id` è obbligatoria, su `POSTE`/`PSP`/`ALTRO` deve restare
-`null` — ripetuto nel service per farlo arrivare come «campo di troppo» invece
-che come violazione di `CHECK`. Su `PSP` il database pretende il soggetto
-(`E_ENTE_INCASSO_PSP_SOGGETTO_RUOLO_OBBLIGATORIO`, `…_RUOLO_NON_PSP`,
-`…_NON_CENSITO`), e rifiuta un conto che non sia di incasso
-(`E_ENTE_INCASSO_CONTO_NON_DI_INCASSO`, 400). Codice duplicato → 400.
+* **Il centro non può essere interno** (fondo fattura, compensazione):
+  `E_ENTE_INCASSO_CENTRO_INTERNO`. La tendina li esclude con la colonna `interno` del
+  lookup `pagamenti.centri_riscossione`.
+* **Il prestatore (`soggetto_ruolo_id`) va con il tipo `PSP`, e solo con quello**:
+  manca su `PSP` → `E_ENTE_INCASSO_PSP_SOGGETTO_RUOLO_OBBLIGATORIO`; c'è su un altro tipo →
+  `E_ENTE_INCASSO_RUOLO_SOLO_PSP`; non ha il ruolo, o non è censito →
+  `E_ENTE_INCASSO_PSP_RUOLO_NON_PSP`, `…_PSP_NON_CENSITO`.
+* Codice già usato nella stessa azienda → 400 sul campo `codice`.
 
 ### `GET` / `PATCH /api/v1/pagamenti/enti-incasso/{ente_incasso_id}/`
 
-Dettaglio e aggiornamento: entrambi rispondono `{ "ente_incasso": {…} }`
-(il canale nella forma della riga di lista). Campi
-compilabili: `codice`, `descrizione`, `tipo`, `attivo`,
-`centro_riscossione_id`, `soggetto_ruolo_id`, `bank_branch_id`,
-`soggetto_ruolo_conto_bancario_id`, `formato_flusso`, `regole_match`, `meta`.
-⛔ **`codice_interno` non è aggiornabile**: è la chiave stabile con cui il
-resto del sistema nomina il canale. `404 E_ENTE_INCASSO_NON_TROVATO`.
+Entrambi rispondono `{ "ente_incasso": {…} }`: la riga di lista, più ciò che il form deve
+sapere prima del gesto.
+
+| Campo (solo dettaglio) | Che cosa dice |
+| --- | --- |
+| `identita_ferma` | una distinta, in qualunque stato, nomina il canale: conto, centro, tipo e prestatore non si cambiano più |
+| `can_ritira` | se **oggi** il canale si può ritirare, dalla stessa funzione del guard (`script.fn_check_ente_incasso_ritirabile`) |
+| `can_ritira_reason` · `can_ritira_reason_key` · `can_ritira_dettaglio` | il motivo del no, la sua chiave i18n (`pagamenti.canali.ritiro.blocco.*`) e i dati per la frase |
+
+Il `PATCH` è un **delta**: si mandano i soli campi cambiati, e un corpo vuoto è un 400. `null`
+svuota `soggetto_ruolo_id`, `formato_flusso` e `obsoleto_dal`; su `regole_match` e `meta` vale
+`{}`; sugli altri campi è un 400. Compilabili: quelli della creazione, più `attivo` e `obsoleto_dal`. Scrive col verbo
+`pagamenti.fn_modifica_ente_incasso`. ⛔ **`codice_interno` non è aggiornabile**: è la chiave
+stabile con cui il resto del sistema nomina il canale. `404 E_ENTE_INCASSO_NON_TROVATO`.
+
+**Il ritiro** è `obsoleto_dal`, e `null` rimette in uso. Non si programma nel futuro
+(`E_ENTE_INCASSO_RITIRO_DATA_FUTURA`), non può precedere l'ultima distinta del canale
+(`…_RITIRO_PRIMA_DI_UNA_DISTINTA`) e aspetta che le distinte aperte si chiudano
+(`…_RITIRO_CON_DISTINTE_APERTE`). Su un canale ritirato non nascono distinte nuove
+(`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`), salvo quella di un ripensamento. Un canale già usato
+non si spegne con `attivo` (`E_ATTIVO_BLOCK_SI_RITIRA`, sul campo `obsoleto_dal`): si ritira.
+Riaccenderlo o rimetterlo in uso vuole il PSP acceso (`E_ENTE_INCASSO_PSP_SPENTO`).
 
 ### `GET /api/v1/pagamenti/conti-incasso/?soggetto_ruolo_id=`
 
@@ -1491,7 +1519,7 @@ arrivano dai guard e dalle madri, e il backend li fa passare intatti.
 | `E_CONTABILE_STATO_NON_CONFIGURATO` | 500 | verbi DB | uno stato che il verbo deve scrivere manca a catalogo. Il backend non lo solleva più (giro 3) |
 | `E_PAGAMENTI_CHIAMATA_NON_VALIDA` | 500 | verbi DB; il backend se la madre della conferma non risponde nessuna riga | chi chiama ha sbagliato la forma: rata o forzatura senza fattura, motivo senza forzatura |
 | `E_SCOPE_EMITTENTE` | 403 | repository | `conti-incasso/` su un soggetto fuori perimetro |
-| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409, campo `soggetto_ruolo_conto_bancario_id` | guard DB `anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato` | canale nuovo, o canale spostato, su un legame il cui conto è **ritirato**; il canale che c'era si modifica ancora |
+| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409, campo `soggetto_ruolo_conto_bancario_id` | guard DB `anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato` | canale nuovo, o canale spostato, su un legame il cui conto è **ritirato**; il canale che c'era si modifica ancora. Lo stesso codice ferma una distinta nuova su un **canale** ritirato |
 | `E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` | 422 | cancello di perimetro | lista con `lista_codice` chiesta da un multi-emittente senza emittente scelto |
 | `E_CONTABILE_TRANSIZIONE_NON_AMMESSA` · `E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA` · `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` | 409 | matrici DB | il passaggio di stato non è ammesso da dove si è |
 | `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` · `E_CONTABILE_DATI_OBBLIGATORI` · `E_CONTABILE_CENTRO_ENTE_INCOERENTE` | 400 | guard DB | la distinta non quadra, o i suoi dati non stanno insieme |
@@ -1513,8 +1541,12 @@ arrivano dai guard e dalle madri, e il backend li fa passare intatti.
 | `E_SISTEMAZIONE_DESTINAZIONE_CONGELATA` · `…_DESTINAZIONE_NON_CAPIENTE` | 409 | madre DB (giro 4b) | la fattura di destinazione non si modifica più, e il riporto non ci arriva · la compensazione supera quanto resta da coprire |
 | `E_SCADENZE_RATE_IMPEGNATE` | 409 | verbi DB (giro 4b) | il piano rate della destinazione non si rifà: una rata ha già un incasso |
 | `E_SISTEMAZIONE_DOCUMENTI_INCOERENTI` · `…_DOCUMENTI_NON_ABBINABILI` · `…_VALUTE_DIVERSE` · `…_MOTIVO_OBBLIGATORIO` | 400 | guard DB | i due documenti non stanno insieme · sono in valute diverse · manca la ragione |
-| `E_ENTE_INCASSO_CONTO_NON_DI_INCASSO` · `…_SENZA_CENTRO` · `…_PSP_SOGGETTO_RUOLO_OBBLIGATORIO` · `…_PSP_RUOLO_NON_PSP` | 400 | guard DB | il canale è configurato male |
-| `E_ENTE_INCASSO_PSP_NON_CENSITO` | 409 | guard DB | il PSP indicato non è censito |
+| `E_ENTE_INCASSO_CONTO_NON_DI_INCASSO` · `…_CONTO_NON_DI_EMITTENTE` · `…_CENTRO_INTERNO` · `…_RUOLO_SOLO_PSP` · `…_PSP_SOGGETTO_RUOLO_OBBLIGATORIO` · `…_PSP_RUOLO_NON_PSP` | 400 | guard DB | il canale è configurato male |
+| `E_ENTE_INCASSO_IDENTITA_IMMUTABILE` | 409 | guard DB | una distinta nomina il canale: conto, centro, tipo e prestatore sono fermi |
+| `E_ENTE_INCASSO_RITIRO_DATA_FUTURA` · `…_RITIRO_PRIMA_DI_UNA_DISTINTA` | 400 | guard DB | la data di ritiro non va bene |
+| `E_ENTE_INCASSO_RITIRO_CON_DISTINTE_APERTE` | 409 | guard DB | il canale ha distinte ancora da chiudere |
+| `E_ENTE_INCASSO_PSP_NON_CENSITO` · `…_PSP_SPENTO` | 409 | guard DB | il PSP indicato non è censito · è spento, e il canale è in uso |
+| `E_ATTIVO_BLOCK_SI_RITIRA` | 409, campo `obsoleto_dal` | guard DB | si spegne un canale che ha delle distinte: si ritira |
 | `E_CONFIG_MANCANTE` | 500 | madre DB | alla conferma manca un pezzo di configurazione (un centro interno): chi chiama non può rimediare |
 
 ⚠️ **Ogni codice vivo ha il suo ripiego senza segnaposto** in
@@ -1544,6 +1576,8 @@ li solleva più nessuno.
 | `pagamenti.vw_rate_fuori_capienza` · `vw_eccedenze_da_sistemare` | le due liste che «rendono onesta» la forzatura e presentano il denaro di troppo — `security_invoker` |
 | `pagamenti.vendite_contabili_stati` · `vendite_contabili_righe_stati` | i due cataloghi di stato coi flag `is_final`, `is_postabile`, `richiede_abbinamento` |
 | `script.fn_check_azione_processo('registra_distinta')` | il cancello dei due gesti irreversibili |
+| `pagamenti.fn_crea_ente_incasso(p_dati)` · `fn_modifica_ente_incasso(p_id, p_dati)` · `fn_enti_incasso_colonne_ammesse(p_gesto)` | i verbi del canale e i campi che ammettono (giro 5). L'app sui canali ha la sola lettura |
+| `script.fn_check_ente_incasso_ritirabile(p_id, p_data)` | se il canale si può ritirare, e perché no: la legge il dettaglio, la applica il guard |
 | `anagrafiche.vw_conti_bancari_per_ruolo` (fonte `RUOLO`, `uso = 'INCASSO'`) · `anagrafiche.soggetti_ruoli_conti_bancari` | i conti agganciabili a un canale: la vista dice quali legami sono candidati, la tabella porta i campi — **senza RLS**, perimetro nel repository |
 
 Firme lette dalla doc auto-generata in

@@ -53,6 +53,7 @@ const { destinazione: etichettaDestinazione } = useEtichettePagamenti()
 const {
   canali,
   caricati: canaliCaricati,
+  etichettaCanale,
   errore: erroreCanali,
   carica: caricaCanali,
   azzera: azzeraCanali,
@@ -137,7 +138,7 @@ const fotografia = useFotografiaDialog(() => ({ enteIncassoId: enteIncassoId.val
         <Select
           v-model="enteIncassoId"
           :options="canali"
-          option-label="descrizione"
+          :option-label="etichettaCanale"
           option-value="id"
           :placeholder="t('pagamenti.sistemazioni.campo_canale_placeholder')"
           :disabled="!canali.length"

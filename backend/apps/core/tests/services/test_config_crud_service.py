@@ -45,7 +45,7 @@ def _voce(rel: str, *, pannello: bool = True) -> dict:
     schema, table = rel.split(".", 1)
     return {"rel": rel, "schema": schema, "table": table, "app_label": schema,
             "model_name": table, "lookup": True, "pannello": pannello,
-            "ammette_righe_nuove": True}
+            "ammette_righe_nuove": True, "solo_super_admin": False}
 
 _VINCOLI = [
     {"name": "uq_x_codice", "type": "unique", "columns": ["codice"]},

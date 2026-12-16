@@ -15,8 +15,8 @@ Indice test eseguiti:
 2)  ContiIncassoTests.test_elenco_vuoto_lo_dichiara
 3)  ContiIncassoTests.test_elenco_pieno_non_lo_dichiara
 4)  CreaEnteTests.test_il_conto_e_obbligatorio_su_tutti_i_tipi
-5)  CreaEnteTests.test_banca_pretende_la_filiale
-6)  CreaEnteTests.test_gli_altri_tipi_vietano_la_filiale
+5)  CreaEnteTests.test_il_centro_e_obbligatorio
+6)  CreaEnteTests.test_filiale_attivo_e_ritiro_non_sono_della_nascita
 7)  CreaEnteTests.test_tipo_inventato_rifiutato
 8)  CreaEnteTests.test_tipo_normalizzato_maiuscolo
 9)  CreaEnteTests.test_codice_e_descrizione_obbligatori
@@ -26,10 +26,18 @@ Indice test eseguiti:
 13) ListaTests.test_tipo_fuori_vocabolario_rifiutato
 14) ListaTests.test_ordinamento_fuori_whitelist_rifiutato
 15) ListaTests.test_default_per_codice_crescente
+16) PatchTests.test_il_ritiro_viaggia_come_data_e_null_rimette_in_uso
+17) PatchTests.test_regole_match_a_null_diventa_vuoto
+18) ListaTests.test_il_filtro_dei_ritirati_arriva_al_repository
+19) CreaEnteTests.test_il_codice_doppio_nomina_azienda_e_campo
 """
 
+from datetime import date
 from unittest import TestCase
 from unittest.mock import MagicMock, create_autospec, patch
+
+from django.db import IntegrityError
+from psycopg.errors import UniqueViolation
 
 from apps.core.services.error_manager import ServiceError
 from apps.core.services.error_policies import ErrorPolicyRegistry
@@ -43,7 +51,15 @@ def _repo() -> MagicMock:
     repo = create_autospec(PagamentiRepository, instance=True)
     repo.get_ente_incasso.return_value = dict(_ENTE)
     repo.create_ente_incasso.return_value = 4
-    repo.update_ente_incasso.return_value = 1
+    repo.update_ente_incasso.return_value = None
+    # Le chiavi ammesse le dice il DB; qui il finto risponde quelle che il
+    # service sa leggere. L'uguaglianza col DB vero la prova
+    # `tests/db/test_enti_incasso_create_db.py`.
+    contratto = {
+        "crea": enti_incasso_service.CREATE_KEYS_ENTE_INCASSO,
+        "modifica": enti_incasso_service.UPDATE_KEYS_ENTE_INCASSO,
+    }
+    repo.colonne_ammesse_ente_incasso.side_effect = contratto.__getitem__
     repo.list_enti_incasso.return_value = ([], 0)
     repo.list_conti_incasso.return_value = [
         {"soggetto_ruolo_conto_bancario_id": 312, "iban": "IT22…", "predefinito": True}
@@ -96,6 +112,7 @@ class CreaEnteTests(_Base):
         "descrizione": "Conto principale",
         "tipo": "POSTE",
         "soggetto_ruolo_conto_bancario_id": 312,
+        "centro_riscossione_id": 2,
     }
 
     # Scopo: 🔴 Il conto e' obbligatorio su TUTTI i tipi, non solo su BANCA: un
@@ -105,22 +122,40 @@ class CreaEnteTests(_Base):
         for tipo in enti_incasso_service.TIPI:
             payload = {**self._OK, "tipo": tipo}
             payload.pop("soggetto_ruolo_conto_bancario_id")
-            if tipo == enti_incasso_service.TIPO_BANCA:
-                payload["bank_branch_id"] = 1
             with self.assertRaises(ServiceError, msg=f"tipo {tipo}"):
                 enti_incasso_service.crea_ente_incasso(payload)
         self.repo.create_ente_incasso.assert_not_called()
 
-    # Scopo: La filiale e' un fatto DIVERSO dal conto e vale solo per la banca.
-    def test_banca_pretende_la_filiale(self):
-        with self.assertRaises(ServiceError):
-            enti_incasso_service.crea_ente_incasso({**self._OK, "tipo": "BANCA"})
+    def test_il_centro_e_obbligatorio(self):
+        for payload in (
+            {k: v for k, v in self._OK.items() if k != "centro_riscossione_id"},
+            {**self._OK, "centro_riscossione_id": None},
+        ):
+            with self.assertRaises(ServiceError) as ctx:
+                enti_incasso_service.crea_ente_incasso(payload)
+            self.assertEqual(ctx.exception.context["field"], "centro_riscossione_id")
+        self.repo.create_ente_incasso.assert_not_called()
 
-    def test_gli_altri_tipi_vietano_la_filiale(self):
-        with self.assertRaises(ServiceError):
-            enti_incasso_service.crea_ente_incasso(
-                {**self._OK, "tipo": "POSTE", "bank_branch_id": 1}
-            )
+    # Scopo: la filiale e' quella del conto (la colonna del canale non c'e'
+    #        piu'), e un canale nasce in uso: i tre non sono del contratto.
+    def test_filiale_attivo_e_ritiro_non_sono_della_nascita(self):
+        for chiave, valore in (
+            ("bank_branch_id", 1), ("attivo", True), ("obsoleto_dal", "2026-12-01"),
+        ):
+            with self.subTest(chiave=chiave), self.assertRaises(ServiceError):
+                enti_incasso_service.crea_ente_incasso({**self._OK, chiave: valore})
+        self.repo.create_ente_incasso.assert_not_called()
+
+    # Scopo: il codice e' unico DENTRO l'azienda, e il campo si accende.
+    def test_il_codice_doppio_nomina_azienda_e_campo(self):
+        violazione = UniqueViolation("duplicate key")
+        errore = IntegrityError('viola "uq_enti_incasso_emittente_codice"')
+        errore.__cause__ = violazione
+        self.repo.create_ente_incasso.side_effect = errore
+        with self.assertRaises(ServiceError) as ctx:
+            enti_incasso_service.crea_ente_incasso(dict(self._OK))
+        self.assertIn("azienda", ctx.exception.message)
+        self.assertEqual(ctx.exception.context["field"], "codice")
 
     def test_tipo_inventato_rifiutato(self):
         with self.assertRaises(ServiceError):
@@ -170,7 +205,27 @@ class PatchTests(_Base):
         self.assertEqual(ErrorPolicyRegistry.resolve(ctx.exception.code).http_status, 404)
 
 
+    # Scopo: un canale usato si ritira; `null` lo rimette in uso.
+    def test_il_ritiro_viaggia_come_data_e_null_rimette_in_uso(self):
+        for valore, atteso in (("2026-12-01", date(2026, 12, 1)), (None, None)):
+            enti_incasso_service.aggiorna_ente_incasso(4, {"obsoleto_dal": valore})
+            self.assertEqual(
+                self.repo.update_ente_incasso.call_args.args, (4, {"obsoleto_dal": atteso})
+            )
+
+    # Scopo: la colonna e' NOT NULL: `null` vuol dire «nessuna regola», `{}`.
+    def test_regole_match_a_null_diventa_vuoto(self):
+        enti_incasso_service.aggiorna_ente_incasso(4, {"regole_match": None})
+        self.assertEqual(self.repo.update_ente_incasso.call_args.args, (4, {"regole_match": {}}))
+
+
 class ListaTests(_Base):
+    def test_il_filtro_dei_ritirati_arriva_al_repository(self):
+        enti_incasso_service.list_enti_incasso(attivo=True, ritirato=False)
+        kwargs = self.repo.list_enti_incasso.call_args.kwargs
+        self.assertIs(kwargs["ritirato"], False)
+        self.assertIs(kwargs["attivo"], True)
+
     def test_tipo_fuori_vocabolario_rifiutato(self):
         with self.assertRaises(ServiceError):
             enti_incasso_service.list_enti_incasso(tipo="CONTANTI")
