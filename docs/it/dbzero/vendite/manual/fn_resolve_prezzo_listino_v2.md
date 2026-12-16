@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_resolve_prezzo_listino_v2`
 
+> **Ultimo aggiornamento**: 16 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 **Guide generali:**
@@ -48,6 +50,14 @@ La risoluzione avviene in **stadi deterministici** (nessun tie-break): la prima 
 
 **FAST PATH — versione diretta (dal 2026-05-20)**: se `p_listino_versione_id_preferito IS NOT NULL`, il lookup contratto-via-BA (STADIO 1) viene saltato interamente. Il resolver usa la versione fornita direttamente per cercare bundle (`listini_righe_componenti`) e poi standalone (`listini_righe`). Se l'articolo **non e' presente** in quella versione, non alza errore: resetta e cade nel STADIO 2 (CATEGORIA). `contratto_id`, `tipo_eccezione` restano `NULL` nell'output. Pensato per contesti di anteprima (form atomic drawer) dove il caller gia' conosce la versione listino da usare.
 
+**CONTRATTO ESPLICITO**: se `p_contratto_id` è valorizzato il contratto non si cerca, si usa quello, in
+qualunque stato, purché sia del billing account della chiamata (altrimenti `E_PARAMETRO_INVALIDO`). Lo stadio 1
+procede come sempre (eccezioni, listino del contratto, variazione globale) e il prezzo del listino è convertito alla
+periodicità della sua ADESIONE ([`fn_prezzo_listino_a_periodicita`](/dbzero/vendite/manual/fn_prezzo_listino_a_periodicita)). Un articolo che il
+listino del contratto non ha è `E_PREZZO_LISTINO_RIGA_NON_TROVATA`, senza ripiego sulla categoria. È la strada di ciò che
+un contratto **addebita**; chi compra lo stesso articolo con un altro documento non lo passa. È alternativo a
+`p_listino_versione_id_preferito`: insieme sono `E_PARAMETRO_INVALIDO`.
+
 **STADIO 1a — tipo_eccezione (dal 2026-05-15)**: cerca riga in `contratti_righe` per `(contratto_id, articolo_id)` e legge `tipo_eccezione`. Tre esiti:
 
 * `OVERRIDE` → usa `prezzo_unitario` come prezzo finale, origine `CONTRATTO_OVERRIDE`. Bypassa sempre BUNDLE e listino.
@@ -79,7 +89,8 @@ vendite.fn_resolve_prezzo_listino_v2(
     p_emittente_soggetto_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE,
     p_classe_utenza_id              config.classi_utenze.id%TYPE DEFAULT NULL,
     p_articolo_padre_contesto       uuid DEFAULT NULL,
-    p_listino_versione_id_preferito vendite.listini_versioni.id%TYPE DEFAULT NULL
+    p_listino_versione_id_preferito vendite.listini_versioni.id%TYPE DEFAULT NULL,
+    p_contratto_id                  vendite.contratti.id%TYPE DEFAULT NULL
 )
 RETURNS TABLE (
     prezzo_finale                  vendite.listini_righe.prezzo%TYPE,
@@ -114,6 +125,7 @@ RETURNS TABLE (
 | `p_classe_utenza_id`            | integer | no           | Classe utenza derivata da contratto_utilities o precontrattuali   |
 | `p_articolo_padre_contesto`     | uuid    | no           | UUID articolo padre composito. Se fornito, attiva STADIO BUNDLE: cerca prezzo in `listini_righe_componenti` per (versione, padre, figlio, data). `NULL` = risoluzione standalone (default). |
 | `p_listino_versione_id_preferito` | bigint | no (>0 se fornito) | **Fast path**: se non NULL, salta il lookup contratto-via-BA e usa questa versione listino direttamente. Se l'articolo non e' in quella versione, fallback silenzioso a STADIO 2. `NULL` (default) = comportamento standard. |
+| `p_contratto_id` | bigint | no (>0 se fornito) | **Contratto esplicito**: usa questo contratto invece di cercare quello attivo, e converte il prezzo alla periodicità della sua ADESIONE. Alternativo a `p_listino_versione_id_preferito`. |
 
 ---
 

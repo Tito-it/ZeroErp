@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_resolve_prezzo_listino_v2_esito`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -35,7 +35,7 @@ il prezzo c'è**: le altre colonne valgono come sempre.
 | colonna | quando ha risolto | quando non ha risolto |
 |---|---|---|
 | `esito_codice` | `NULL` | il codice del motivo (es. `E_CATEGORIA_LISTINO_NON_MAPPATA`) |
-| `esito_context` | `NULL` | il contesto: **tutti i nove parametri della chiamata** più i dati dello stadio che ha fallito |
+| `esito_context` | `NULL` | il contesto: **tutti i parametri della chiamata** più i dati dello stadio che ha fallito |
 | `esito_valori` | `NULL` | i valori che riempiono i segnaposto del messaggio, nell'ordine |
 
 > ⚠️ **Una riga esce sempre.** Chi la legge con `SELECT … INTO` deve comunque
@@ -46,8 +46,9 @@ il prezzo c'è**: le altre colonne valgono come sempre.
 
 **Un parametro sbagliato è un errore; un prezzo che non c'è è un esito.**
 
-Restano errori — e vengono sollevati anche da questa funzione — i due
-`E_PARAMETRO_INVALIDO`: argomenti fuori dominio, e billing account inesistente.
+Restano errori — e vengono sollevati anche da questa funzione — gli
+`E_PARAMETRO_INVALIDO`: argomenti fuori dominio, billing account inesistente, contratto esplicito
+inesistente o di un altro billing account.
 Lì ha sbagliato chi chiama, o si sta parlando di qualcosa che non esiste.
 
 Diventano esito tutti e nove i casi in cui il prezzo semplicemente non si trova,
@@ -81,7 +82,8 @@ Da qui un nucleo che non solleva affatto, invece di un guscio che ingoia.
   modificare il calcolo dei prezzi lavora su questa funzione, altrimenti le due
   smettono di essere lo stesso corpo — che è l'unica cosa che rende la coppia
   sicura.
-- Firma identica al guscio (9 parametri, stessi nomi e default): passare
+- Firma identica al guscio (10 parametri, stessi nomi e default; l'ultimo è il
+  [contratto esplicito](/dbzero/vendite/manual/fn_resolve_prezzo_listino_v2)): passare
   dall'uno all'altro è cambiare un nome di funzione.
 
 ### Note

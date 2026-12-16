@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_resolve_prezzo_listino_v2_esito`
 
 ```sql
-CREATE FUNCTION fn_resolve_prezzo_listino_v2_esito(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer, p_articolo_padre_contesto uuid, p_listino_versione_id_preferito bigint)
+CREATE FUNCTION fn_resolve_prezzo_listino_v2_esito(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer, p_articolo_padre_contesto uuid, p_listino_versione_id_preferito bigint, p_contratto_id bigint)
 ```
 
 > 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
@@ -12,7 +12,7 @@ CREATE FUNCTION fn_resolve_prezzo_listino_v2_esito(p_articolo_id uuid, p_uom_id 
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION vendite.fn_resolve_prezzo_listino_v2_esito(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer DEFAULT NULL::integer, p_articolo_padre_contesto uuid DEFAULT NULL::uuid, p_listino_versione_id_preferito bigint DEFAULT NULL::bigint)
+CREATE OR REPLACE FUNCTION vendite.fn_resolve_prezzo_listino_v2_esito(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer DEFAULT NULL::integer, p_articolo_padre_contesto uuid DEFAULT NULL::uuid, p_listino_versione_id_preferito bigint DEFAULT NULL::bigint, p_contratto_id bigint DEFAULT NULL::bigint)
  RETURNS TABLE(prezzo_finale numeric, prezzo_base_snapshot numeric, tipo_variazione_applicata character varying, valore_variazione_applicata numeric, origine character varying, listino_id bigint, listino_versione_id bigint, listino_riga_id bigint, contratto_id bigint, promo_id bigint, categoria_cliente_listino_id bigint, categoria_cliente_id_snapshot smallint, classe_utenza_id_snapshot integer, tipo_eccezione vendite.tipo_eccezione_contratto, esito_codice text, esito_context jsonb, esito_valori text[])
  LANGUAGE plpgsql
  STABLE
@@ -22,9 +22,10 @@ DECLARE
     -- Accumulatori del risultato.
     v_prezzo_finale            vendite.listini_righe.prezzo%TYPE;
     v_prezzo_base              vendite.listini_righe.prezzo%TYPE;
+    v_prezzo_convertito        vendite.listini_righe.prezzo%TYPE;
     v_tipo_var                 anagrafiche.categorie_clienti_listini.tipo_variazione%TYPE;
     v_valore_var               anagrafiche.categorie_clienti_listini.valore_variazione%TYPE;
-    v_origine                  varchar(32);
+    v_origine                  vendite.commesse_attivita.origine_prezzo%TYPE;
     v_listino_id               vendite.listini.id%TYPE;
     v_listino_versione_id      vendite.listini_versioni.id%TYPE;
     v_listino_riga_id          vendite.listini_righe.id%TYPE;
@@ -39,7 +40,7 @@ DECLARE
     -- Dimensioni derivate dal BA.
     v_categoria_cliente_id     anagrafiche.billing_account.categoria_cliente_id%TYPE;
     v_partecipa_promo          anagrafiche.categorie_clienti.partecipa_promo%TYPE;
-    v_ba_found                 boolean;
+    v_ba_found                 boolean;  -- nudo: interruttore locale
 
     -- Buffer CONTRATTO.
     v_contr_listino_id            vendite.contratti.listino_id%TYPE;
@@ -80,7 +81,7 @@ DECLARE
     -- 2026-08-18. ⭐ Ci sono anche classe_utenza_id e
     -- listino_versione_id_preferito: senza, due chiamate con parametri diversi
     -- lasciano righe indistinguibili nel log.
-    v_ctx_base                 jsonb;
+    v_ctx_base                 jsonb;  -- nudo: costruito qui
 BEGIN
     -- Contesto di base: gli input, sempre gli stessi, per ogni esito (P-6).
     v_ctx_base := jsonb_build_object(
@@ -92,7 +93,8 @@ BEGIN
         'emittente_soggetto_ruolo_id',   p_emittente_soggetto_ruolo_id,
         'classe_utenza_id',              p_classe_utenza_id,
         'articolo_padre_contesto',       p_articolo_padre_contesto,
-        'listino_versione_id_preferito', p_listino_versione_id_preferito
+        'listino_versione_id_preferito', p_listino_versione_id_preferito,
+        'contratto_id_esplicito',        p_contratto_id
     );
 
     -- Guard input: ID > 0 obbligatori, data NOT NULL.
@@ -105,7 +107,10 @@ BEGIN
        OR p_emittente_soggetto_ruolo_id IS NULL
        OR p_emittente_soggetto_ruolo_id <= 0
        OR (p_listino_versione_id_preferito IS NOT NULL
-           AND p_listino_versione_id_preferito <= 0) THEN
+           AND p_listino_versione_id_preferito <= 0)
+       -- Il contratto esplicito porta la sua versione: le due scelte sono alternative.
+       OR (p_contratto_id IS NOT NULL
+           AND (p_contratto_id <= 0 OR p_listino_versione_id_preferito IS NOT NULL)) THEN
         PERFORM script.fn_log_and_raise_error(
             'vendite',
             'fn_resolve_prezzo_listino_v2_esito',
@@ -118,7 +123,8 @@ BEGIN
                 'utility_id', p_utility_id,
                 'emittente_soggetto_ruolo_id', p_emittente_soggetto_ruolo_id,
                 'classe_utenza_id', p_classe_utenza_id,
-                'listino_versione_id_preferito', p_listino_versione_id_preferito
+                'listino_versione_id_preferito', p_listino_versione_id_preferito,
+                'contratto_id_esplicito', p_contratto_id
             ),
             NULL::uuid,
             'parametri resolver pricing v2 non validi'
@@ -253,8 +259,30 @@ BEGIN
         --    se le due funzioni scegliessero contratti diversi sullo stesso
         --    overlap, prezzo e aliquota della STESSA riga verrebbero da
         --    forniture diverse, e nessuno se ne accorgerebbe.
-        v_contratto_id := vendite.fn_get_contratto_attivo(
-                              p_ba_id, p_utility_id, p_data_riferimento);
+        -- ⭐ Col contratto esplicito (p_contratto_id) non si cerca: chi addebita un
+        --    contratto sa quale. Vale anche CESSATO, e con due contratti sulla
+        --    stessa utility. Deve essere del billing account della chiamata.
+        IF p_contratto_id IS NULL THEN
+            v_contratto_id := vendite.fn_get_contratto_attivo(
+                                  p_ba_id, p_utility_id, p_data_riferimento);
+        ELSE
+            SELECT c.id
+              INTO v_contratto_id
+              FROM vendite.contratti c
+             WHERE c.id = p_contratto_id
+               AND c.billing_account_id = p_ba_id;
+
+            IF v_contratto_id IS NULL THEN
+                PERFORM script.fn_log_and_raise_error(
+                    'vendite',
+                    'fn_resolve_prezzo_listino_v2_esito',
+                    'E_PARAMETRO_INVALIDO',
+                    v_ctx_base,
+                    NULL::uuid,
+                    format('contratto %s inesistente o di un altro billing account', p_contratto_id)
+                );
+            END IF;
+        END IF;
 
         -- Le colonne che al pricing servono DOPO restano affar suo: sono
         -- snapshot del contratto, non il predicato che lo sceglie.
@@ -632,6 +660,26 @@ v_listino_versione_id := vendite.fn_listino_versione_in_vigore(v_matrice_listino
         END IF;
     END IF;
 
+    -- Col contratto esplicito il prezzo del listino si porta alla periodicita'
+    -- dell'ADESIONE del contratto (per il componente, quella del suo kit).
+    -- Solo li': chi compra lo stesso articolo con un altro documento lo paga
+    -- al prezzo del listino. prezzo_base_snapshot resta il prezzo del listino.
+    IF p_contratto_id IS NOT NULL AND v_contr_tipo_eccezione IS NULL THEN
+        SELECT vendite.fn_prezzo_listino_a_periodicita(
+                   v_prezzo_finale, v_listino_versione_id, cr.articolo_id,
+                   cr.periodicita, cr.tipo_erogazione, cr.fonte_quantita_attesa)
+          INTO v_prezzo_convertito
+          FROM vendite.contratti_righe cr
+         WHERE cr.contratto_id   = p_contratto_id
+           AND cr.articolo_id    = COALESCE(p_articolo_padre_contesto, p_articolo_id)
+           AND cr.tipo_eccezione = 'ADESIONE'::vendite.tipo_eccezione_contratto
+           AND cr.attivo;
+
+        IF FOUND THEN
+            v_prezzo_finale := v_prezzo_convertito;
+        END IF;
+    END IF;
+
     -- Proiezione finale.
     prezzo_finale                 := v_prezzo_finale;
     prezzo_base_snapshot          := v_prezzo_base;
@@ -658,8 +706,8 @@ v_listino_versione_id := vendite.fn_listino_versione_in_vigore(v_matrice_listino
 END
 $function$
 
-COMMENT ON FUNCTION vendite.fn_resolve_prezzo_listino_v2_esito(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer, p_articolo_padre_contesto uuid, p_listino_versione_id_preferito bigint)
-IS 'Nucleo del resolver prezzi: lo stesso corpo di vendite.fn_resolve_prezzo_listino_v2, ma non solleva e non logga gli esiti «prezzo che non c''e''»: li ritorna in esito_codice, esito_context, esito_valori (NULL = risolto). Restano errori i due E_PARAMETRO_INVALIDO: un parametro sbagliato e'' un difetto del chiamante, un prezzo che non c''e'' e'' un esito. Esiste perche'' script.fn_log_error_only scrive via dblink fuori transazione: catturare l''eccezione nasconderebbe l''errore ma non la riga di log, una per tentativo. Chi vuole che il prezzo mancante sollevi chiama il guscio vendite.fn_resolve_prezzo_listino_v2, con la stessa firma e lo stesso RETURNS. Il contratto attivo per (ba, utility, data) lo sceglie vendite.fn_get_contratto_attivo, la stessa sede del risolutore IVA: prezzo e aliquota della stessa riga vengono dallo stesso contratto. Il percorso rapido (p_listino_versione_id_preferito) non da'' prezzi da una versione in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni: esito E_PREZZO_LISTINO_VERSIONE_BOZZA (valori: codice della versione, codice del listino), non un ripiego allo stadio successivo; gli altri rami prendono la versione da vendite.fn_listino_versione_in_vigore, che la bozza la esclude.';
+COMMENT ON FUNCTION vendite.fn_resolve_prezzo_listino_v2_esito(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer, p_articolo_padre_contesto uuid, p_listino_versione_id_preferito bigint, p_contratto_id bigint)
+IS 'Nucleo del resolver prezzi: lo stesso corpo di vendite.fn_resolve_prezzo_listino_v2, ma non solleva e non logga gli esiti «prezzo che non c''e''»: li ritorna in esito_codice, esito_context, esito_valori (NULL = risolto). Restano errori i due E_PARAMETRO_INVALIDO: un parametro sbagliato e'' un difetto del chiamante, un prezzo che non c''e'' e'' un esito. Esiste perche'' script.fn_log_error_only scrive via dblink fuori transazione: catturare l''eccezione nasconderebbe l''errore ma non la riga di log, una per tentativo. Chi vuole che il prezzo mancante sollevi chiama il guscio vendite.fn_resolve_prezzo_listino_v2, con la stessa firma e lo stesso RETURNS. Il contratto attivo per (ba, utility, data) lo sceglie vendite.fn_get_contratto_attivo, la stessa sede del risolutore IVA: prezzo e aliquota della stessa riga vengono dallo stesso contratto. Il percorso rapido (p_listino_versione_id_preferito) non da'' prezzi da una versione in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni: esito E_PREZZO_LISTINO_VERSIONE_BOZZA (valori: codice della versione, codice del listino), non un ripiego allo stadio successivo; gli altri rami prendono la versione da vendite.fn_listino_versione_in_vigore, che la bozza la esclude. Col contratto esplicito (p_contratto_id, in coda; alternativo alla versione preferita) il contratto non si cerca: si usa quello, in qualunque stato, purche'' del billing account chiesto; il prezzo del listino porta la sua variazione globale ed e'' convertito alla periodicita'' della sua ADESIONE a canone (vendite.fn_prezzo_listino_a_periodicita), mentre prezzo_base_snapshot resta quello del listino; un articolo che il listino del contratto non ha e'' un esito, non un ripiego sul listino di categoria. E'' la strada del lister dei canoni.';
 ```
 
 </div>

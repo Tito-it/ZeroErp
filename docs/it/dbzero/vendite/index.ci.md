@@ -271,6 +271,7 @@ search:
 - [fn_preventivo_riga_componenti_init](manual/fn_preventivo_riga_componenti_init.md)
 - [fn_preventivo_riga_componenti_preview](manual/fn_preventivo_riga_componenti_preview.md)
 - [fn_prezzi_legame_oltre_la_fine](manual/fn_prezzi_legame_oltre_la_fine.md) — Dice **quali prezzi bundle di un legame di distinta vanno oltre una data di fine**, cioè quelli che una chiusura del legame a quella data tocca, e che cosa ne fa la chiusura. Lo leggono la check e il guard della distinta, il verbo di chiusura e la finestra di conferma.
+- [fn_prezzo_listino_a_periodicita](manual/fn_prezzo_listino_a_periodicita.md)
 - [fn_programma_chiusura_versione_listino](manual/fn_programma_chiusura_versione_listino.md)
 - [fn_promo_vincoli_temporali](manual/fn_promo_vincoli_temporali.md) — È **la regola del tempo** di una promo articolo, in una sede sola. Dalle date della promo contro il giorno rende tre cose:
 - [fn_provision_registri](manual/fn_provision_registri.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*

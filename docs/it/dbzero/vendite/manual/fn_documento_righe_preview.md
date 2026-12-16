@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_documento_righe_preview`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -63,6 +63,9 @@ riga eccezione, che il form di modifica rimanda al salvataggio, poi `periodicita
   ([`fn_listino_periodicita_articolo`](/dbzero/vendite/manual/fn_listino_periodicita_articolo),
   il kit compreso), che è la proposta di «Aderisci»; nessuna generazione, che allora è
   quella della testata.
+
+Il **prezzo di un'ADESIONE** a canone, coi prezzi dei componenti di un kit, è al periodo della riga
+([`fn_prezzo_listino_a_periodicita`](/dbzero/vendite/manual/fn_prezzo_listino_a_periodicita)): è quello che il contratto addebita. `prezzo_listino` resta quello del listino.
 
 ⚠️ Il blocco «documento fuori bozza» non è qui: è una regola del documento, non
 della riga.

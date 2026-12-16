@@ -14,7 +14,7 @@
 --
 -- Elenco test (1..11):
 --   1) (precondizione) la fixture ha trovato un contesto risolvibile
---   2) il nucleo esiste con la firma a 9 parametri
+--   2) il nucleo esiste con la firma a 10 parametri (l'ultimo e' il contratto esplicito)
 --   3) RISOLVE: nucleo e guscio danno lo STESSO prezzo_finale
 --   4) RISOLVE: ...e la stessa origine e la stessa listino_riga_id
 --   5) RISOLVE: esito_codice del nucleo e' NULL
@@ -159,8 +159,8 @@ SELECT c.soggetto_ruolo_id AS srid
 -- ============================================================
 SELECT has_function(
     'vendite', 'fn_resolve_prezzo_listino_v2_esito',
-    ARRAY['uuid','bigint','date','bigint','integer','bigint','integer','uuid','bigint'],
-    'vendite.fn_resolve_prezzo_listino_v2_esito esiste con i 9 parametri del resolver');
+    ARRAY['uuid','bigint','date','bigint','integer','bigint','integer','uuid','bigint','bigint'],
+    'vendite.fn_resolve_prezzo_listino_v2_esito esiste con i 10 parametri del resolver');
 
 -- ============================================================
 -- CASO RISOLVIBILE — le due funzioni devono essere indistinguibili.

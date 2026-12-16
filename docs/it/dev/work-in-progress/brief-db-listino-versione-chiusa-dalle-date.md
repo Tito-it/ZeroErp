@@ -1,9 +1,10 @@
 # Brief DB — La versione di listino: chiusa dalle date, non da uno stato scritto
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-15
+## ⏭️ Chi riparte — aggiornato al 2026-12-16
 
-**Riparte: la sessione DB col giro 1 (§7), al via di Tid.** Il censimento applicativo R-1 è fatto (§10) e le
-decisioni sono tutte prese (§6; D-7 e D-8 in §10.4). Il modello è deciso e confermato (§1): la versione di listino tiene la sola
+**Riparte: la sessione DB, al via di Tid, col giro 1a.** Il giro 0 (`20261216-01` … `-05`, §12.6) è applicato su dbdev il
+2026-12-16, con la doc rigenerata; l'esito dei suoi pgTAP come app è da riportare qui. In parallelo il team BE/FE con R-2 (§11.7) e R-3 (§12.6). L'ordine: giro 0 (sconto), giro 1a, metà BE/FE, giro 1b, giro 2
+(il contratto segue il listino, D-9). L'analisi critica del 2026-12-16 è nel §11; le decisioni **rilette dopo D-9** sono nel §12. Il modello è deciso e confermato (§1): la versione di listino tiene la sola
 distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita lo dicono le sue date. Il 2026-12-15 l'analisi critica ha riletto il censimento sul catalogo di dbdev e lo ha corretto
 (§3.2, §3.4, §4).
 
@@ -16,13 +17,21 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 | 4b | ✅ Tid | Il resto di D-3: `terminale` e il verbo restano come oggi (2026-12-15) | §6 | — |
 | 5 | ✅ team BE/FE | Il censimento dei lettori applicativi dello stato della versione (R-1, 2026-12-15) | §10 | — |
 | 5b | ✅ Tid | D-7 (l'attivazione chiude la precedente, come oggi) e D-8 (i prezzi dei kit seguono la fine della versione) (2026-12-15) | §10.4 | — |
-| 6 | sessione DB | Il giro 1: i lettori dalla data, il ritiro di CHIUSA, la conversione delle righe, i pgTAP, e le richieste R-DB-1 … R-DB-6 e D-8 | §7, §10.3, §10.4 | il via |
+| 5c | sessione DB | ✅ L'analisi critica dopo R-1, con D-8 riprodotta sul DB (2026-12-16) | §11 | — |
+| 5d | Tid | ✅ Il giro in due tempi, la parola «finita», D-9, le quote fisse nuove, lo sconto per primo (2026-12-16). D-8 nella forma del §11.2 confermata lo stesso giorno | §11.6 … §11.9 | — |
+| 5f | Tid | ✅ P-1 (vale la periodicità del contratto, il prezzo si converte), P-2 (i prezzi bloccati sul contratto si sviluppano, nel giro 2), P-3, P-4 (2026-12-16) | §12.4, §12.5 | — |
+| 5e | sessione DB | **Giro 0, il primo passo**: i canoni applicano lo sconto globale del contratto e convertono il prezzo alla periodicità della riga. ✅ Applicato su dbdev (2026-12-16); da riportare i pgTAP come app | §11.9, §12.4, §12.6 | — |
+| 5h | team BE/FE | R-3: il riallineamento e lo sblocco del prezzo di una riga nata da un contratto passano il contratto al risolutore | §12.6 | — (il giro 0 è applicato) |
+| 6 | sessione DB | Il giro 1a, che aggiunge: i lettori dalla data, lo stato visibile, D-2, D-5, D-8, i pgTAP | §7, §10.3, §10.4, §11 | 5d, 5e e il via |
 | 7 | team BE/FE | La sua metà, dal censimento di R-1 | §10.5 | 6 |
-| 7b | sessione DB | La colonna `stato` della lista 112 passa allo stato visibile | §10.3, R-DB-2 | 7 |
-| 8 | sessione DB | Le guide e la chiusura del brief | §5, §9 | 7b |
+| 7b | sessione DB | Il giro 1b, che toglie: la conversione delle righe, il ritiro di CHIUSA, la lista 112 sullo stato visibile | §11.3 | 7 |
+| 7c | team BE/FE | R-2: il censimento dei lettori della versione scritta sul contratto | §11.7 | — |
+| 7d | sessione DB, poi BE/FE | Il giro 2: il contratto segue il listino (D-9), salvo i contratti a prezzi bloccati (P-2) | §11.7, §12.2, §12.5 | 6, 7c, 5g |
+| 5g | Tid | ✅ B-1 … B-3, le regole dei prezzi bloccati (2026-12-16) | §12.5 | — |
+| 8 | sessione DB | Le guide e la chiusura del brief | §5, §9 | 7b, 7d |
 
-**Decisioni aperte di Tid**: nessuna. Manca il suo via al giro 1.
-**Da committare**: l'aggiornamento del 2026-12-15 di questo brief e della sua voce in `PROJECT_CONTEXT`.
+**Decisioni aperte di Tid**: nessuna. Il via al giro 0 è del 2026-12-16.
+**Da committare**: niente; il giro 0, questo brief e la sua voce in `PROJECT_CONTEXT` sono nel commit del 2026-12-16.
 
 **Brief vicini verificati** (2026-12-13):
 * nessun brief aperto lavora sugli stati della versione di listino;
@@ -46,6 +55,18 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 * `unita-di-misura` (aggiunta il 2026-12-15, col lettore mancante del §3.2): **guida indietro** dove dice che una
   conversione non lascia scoperto il prezzo di una versione «attiva»: diventa «attivata e non finita». Si
   aggiorna nel giro 1;
+* `distinta-dei-kit` (aggiunta il 2026-12-16, con D-8): **coerente** con la proposta del §11.2 («un prezzo bundle sta
+  dentro il periodo del suo legame», §4.3). Non dice che cosa succede ai prezzi quando un legame si allunga: si
+  completa nel giro 1;
+* `gestione-contratti` (aggiunta il 2026-12-16, con D-9): **lo sviluppo la contraddice** (§3.2, §4.2, §11.2: la
+  versione fissata all'attivazione). È il cambio di modello di D-9, deciso da Tid: si riscrive nel giro 2. Il §4-bis.3
+  («un giro saltato non perde niente») va riletto col §12.2, punto 3;
+* `gestione-offerte-commerciali` (aggiunta il 2026-12-16, con D-9): **guida indietro** nel giro 2 sulla versione
+  copiata nel contratto;
+* `fatturazione` e `configurazione-liste` (aggiunte il 2026-12-16): **coerenti**, non parlano del prezzo dei canoni né della
+  versione fissata;
+* giro 0 (2026-12-16): `gestione-contratti` §4-bis e `gestione-listini` §2.1 **indietro** sulla periodicità diversa dal
+  listino, aggiornate nello stesso giro;
 * `automazione-db` (aggiunta il 2026-12-15): **coerente**. Cita solo la tabella
   `dbops.automazione_chiusura_scadenze`, che resta per contratti e preventivi.
 
@@ -62,6 +83,25 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 - [x] Il resto di D-3 deciso (2026-12-15, §6)
 - [x] R-1, il censimento applicativo (team BE/FE, 2026-12-15, §10)
 - [x] D-7 e D-8 (Tid, 2026-12-15, §10.4)
+- [x] L'analisi critica dopo R-1 (2026-12-16, §11)
+- [x] Il giro in due tempi e la parola «finita» (Tid, 2026-12-16, §11.6)
+- [x] D-9, il contratto segue il listino (Tid, 2026-12-16, §11.7)
+- [x] D-8 nella forma del §11.2 (Tid, 2026-12-16)
+- [x] D-9 contro la generazione delle attività (2026-12-16, §11.8)
+- [x] Le due decisioni del §11.8 (Tid, 2026-12-16)
+- [x] Le decisioni rilette dopo D-9 (2026-12-16, §12)
+- [x] P-1 … P-4 (Tid, 2026-12-16, §12.4)
+- [x] B-1 … B-3, le regole dei prezzi bloccati (Tid, 2026-12-16, §12.5)
+- [ ] R-2, i lettori della versione sul contratto (team BE/FE, §11.7)
+
+**Fase 1-bis — Il giro 0, il primo passo (§11.9)**
+- [x] Il pgTAP che riproduce lo sconto mancante, rosso prima della correzione (2026-12-16)
+- [x] Il prezzo dei canoni con lo sconto globale del contratto (2026-12-16, §12.6)
+- [x] Il prezzo del listino convertito alla periodicità della riga (P-1, §12.4), col suo pgTAP rosso prima (2026-12-16)
+- [x] L'apply di `20261216-01` … `-05` e la doc autogenerata (Tid, 2026-12-16)
+- [ ] I pgTAP del perimetro come app, a partire da `vendite/test-canoni-sconto-e-periodicita-v1` (Tid)
+- [ ] R-3, il riallineamento col contratto esplicito (team BE/FE, §12.6)
+- [ ] Le attività già generate senza sconto o con la periodicità sbagliata: il censimento, e l'esito a Tid
 
 **Fase 2 — Il giro DB**
 - [ ] I pgTAP che costruiscono i casi del §4 (versione finita, finestra prima del job, versione futura)
@@ -74,6 +114,15 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 
 **Fase 3 — Il giro BE/FE**
 - [ ] La metà applicativa di R-1 (§10.5)
+
+**Fase 3-bis — Il giro 2, il contratto segue il listino (D-9, §11.7, §11.8)**
+- [ ] I pgTAP dei cinque casi del §11.8
+- [ ] Versione, quote e periodicità per ogni periodo; lo scarto «listino mancante»; lo storno sul pezzo com'era
+- [ ] I mesi scoperti che non si perdono, l'attivazione alla data d'inizio, l'articolo uscito dal listino (§12.2, punti 1, 3, 4)
+- [ ] I prezzi bloccati: colonna, congelamento solo per chi la sceglie, push dell'offerta, pgTAP (§12.5)
+- [ ] L'avviso dei contratti che restano senza prezzi (P-3)
+- [ ] Il ritiro della versione fissata sugli altri contratti, e la metà BE/FE da R-2 e dal §12.5
+- [ ] Le guide `gestione-contratti` e `gestione-offerte-commerciali`
 
 **Fase 4 — La chiusura**
 - [ ] I pgTAP del perimetro verdi come app, la suite alla chiusura
@@ -299,6 +348,8 @@ Non sono problemi:
 
 ## 7. Il giro 1 (da scrivere, dopo R-1 e il via di Tid)
 
+⚠️ Diviso in due il 2026-12-16: che cosa va nel 1a e che cosa nel 1b lo dice il §11.3.
+
 1. pgTAP che costruiscono i casi: la versione finita che non si riapre se ce n'è una successiva e si
    riapre se è l'ultima (anche con una bozza dopo, e con righe non più ammesse), la finestra prima
    del job che non c'è più, la versione futura che resta congelabile, la conversione delle righe CHIUSA (anche di
@@ -397,13 +448,15 @@ l'icona «Chiusura programmata, poi il job la chiude». I due giri vanno portati
 
 ### 10.4 Decisioni di Tid (2026-12-15)
 
+* ⚠️ Dopo D-9 tocca anche i contratti attivi: §12.1, P-3.
 * ✅ **D-7. L'attivazione chiude la versione precedente, come oggi**, anche quando la bozza è già finita. Le versioni di
   un listino sono periodi consecutivi: dopo la fine dell'ultima il listino non ha prezzi, e i documenti non ne
   prendono. Esempio: A vale dal 01/01/2025 senza fine; si attiva B, dal 01/03/2026 al 31/03/2026. A finisce il
   28/02/2026, e dal 01/04/2026 il listino non ha prezzi. Per riprendere i prezzi di A la si clona con inizio
   01/04/2026. `vendite.fn_versioni_listino_da_chiudere` non cambia su questo punto. Scartato: rifiutare
   l'attivazione di una bozza già finita che tocca una versione attivata.
-* ✅ **D-8. I prezzi dei kit seguono la validità della versione.** Non possono finire in una data diversa dalla sua.
+* ⚠️ **D-8, superata dalla forma del §11.2**, confermata da Tid il 2026-12-16. Il difetto c'è; la correzione scritta qui sotto ne apre un altro.
+  **I prezzi dei kit seguono la validità della versione.** Non possono finire in una data diversa dalla sua.
   Oggi il prezzo di un componente ha una fine propria, copiata dalla versione quando si scrive in bozza, e «Chiudi»
   sposta solo quella della versione. Esempio: versione con fine 30/06 prolungata al 31/12: dal 01/07 gli articoli
   semplici hanno il prezzo, i componenti dei kit no. Da correggere nel giro 1:
@@ -428,3 +481,366 @@ l'icona «Chiusura programmata, poi il job la chiude». I due giri vanno portati
 4. **Documenti**: `api_listini.md` (§3, §3.6-bis, §3.7), `modello-contratti.md`, `api_catalogo.md`, il catalogo BB FE
    (voce `statoVersioneListinoSeverity`, con l'indice rigenerato), `frontend-standards.md` §«Transizione a stato
    terminale con data», che porta il listino come esempio e non lo sarà più.
+
+## 11. L'analisi critica dopo R-1 (sessione DB, 2026-12-16)
+
+Riletti sul catalogo di dbdev i corpi nominati nel §10. Le prove del §11.1 girano in una transazione annullata, con
+una fixture costruita.
+
+### 11.1 D-8 riprodotta, e il caso che la correzione rompe
+
+`listini_righe` non ha date: il prezzo di un articolo semplice vale finché si legge la sua versione.
+`listini_righe_componenti` ha un periodo suo, e i lettori filtrano `validita @> data` anche quando la versione è
+**fissata** da un contratto. Un contratto attivo tiene la sua versione anche dopo la fine di questa
+(`script.fn_check_listino_congelabile`; `modello-contratti.md` §3: «cambi futuri del listino non toccano il contratto»).
+
+| Caso provato | Articolo semplice | Componenti del kit |
+| --- | --- | --- |
+| **A.** Contratto fissato su VA, senza fine; si attiva VB e VA finisce. Data dopo la fine di VA | prezzo di VA | **prezzo di VA: oggi è giusto**, perché la fine dei componenti resta aperta |
+| **B.** Versione fissata con la fine scritta già in bozza, data dopo la fine | prezzo della versione | **sbagliato già oggi**: un componente senza riga sua non ha prezzo (`E_LISTINO_VERSIONE_NON_ATTIVA`), uno con la riga prende 110 (articolo sciolto) invece di 80 (nel kit), senza errore |
+| **C.** Versione prolungata con «Chiudi», data dentro la parte nuova (il difetto di D-8) | prezzo della versione | come B: `E_PREZZO_LISTINO_RIGA_NON_TROVATA`, oppure 110 invece di 80 |
+| **D.** Bozza allungata dopo aver scritto i prezzi del kit | segue | la fine dei componenti resta quella vecchia. D-8 non nomina questa strada |
+
+⛔ **D-8 com'è scritta porta il caso A nel caso B**: se l'attivazione di VB accorcia anche i componenti di VA, ogni
+contratto attivo fissato su VA perde i prezzi dei kit dal giorno dopo.
+
+### 11.2 Proposta per D-8: il prezzo di un componente porta il periodo del legame, non quello della versione
+
+È lo stesso principio del §1: la fine della versione sta scritta in un posto solo, la versione. Il periodo del
+componente dice solo quando il componente sta nel kit. Quando la versione finisce, il kit finisce con lei, perché la
+versione non viene più scelta, come per un articolo semplice. L'intento di D-8 è rispettato, e i casi A, B, C e D
+tornano giusti senza copiare date.
+
+Che cosa cambia:
+* `script.trgfn_listini_righe_comp_guard_coerenza_bom`: il guard 7 (periodo della riga dentro la versione) si ritira.
+  È una **garanzia ritirata** (§9). I lettori DB passano tutti dalla versione: `fn_resolve_prezzo_listino_v2_esito`,
+  `fn_contratto_kit_componenti`, `fn_espandi_listino_versione`, `fn_contratti_addebiti_maturati_con_provenienza`,
+  `fn_check_esclusione_articolo_documento`. Resta la FK temporale verso il legame;
+* `vendite.fn_clona_versione_listino` e, lato BE, `upsert_bundle_componenti` scrivono il periodo del legame. Restano
+  fuori, come oggi, i legami che non toccano il periodo della versione;
+* `vendite.fn_prezzi_legame_oltre_la_fine` decide CHIUDE, TOGLIE e BLOCCA sull'inizio più alto fra riga e versione,
+  altrimenti TOGLIE e BLOCCA sparirebbero. Il conteggio da confermare comprende anche le versioni finite;
+* un legame **allungato** deve portare con sé i suoi prezzi: oggi la porta del guard ammette solo di accorciarli
+  (letto dal corpo, non riprodotto);
+* le righe esistenti si riallineano al legame con una conversione una tantum. Se una versione ha più periodi per lo
+  stesso legame (l'esclusione lo ammette), si allunga solo l'ultimo.
+
+Cade il punto aperto di D-8 («il legame che comincia dopo la nuova fine»): la riga resta, e nessuno la legge.
+
+Scartati: **copiare la fine in avanti e indietro** (il caso A); **copiarla solo in avanti** (A resta giusto, B no).
+
+### 11.3 Il giro DB in due tempi
+
+Il §10.3 chiude con una finestra in cui il video dice il falso, una CI rossa (R-DB-6) e un passo DB dopo il BE (7b).
+Hanno la stessa causa: il giro 1 aggiunge il nuovo e toglie il vecchio insieme. ✅ Deciso da Tid il 2026-12-16:
+
+| Giro | Chi | Che cosa |
+| --- | --- | --- |
+| **1a, aggiunge** | DB | il building block «finita», lo stato visibile, i lettori dalla data, D-2, D-5, D-8, il ritiro di `chk_listini_versioni_chiusa_con_fine`. CHIUSA resta nel vocabolario, il job continua a scriverla, gli helper pgTAP la conoscono |
+| **BE/FE** | BE/FE | il §10.5, e il test di R-DB-6 che non chiede più CHIUSA |
+| **1b, toglie** | DB | la conversione, il ritiro di CHIUSA, del passaggio, del verbo, della riga del job e del bersaglio, l'esclusione sul solo id 2, gli helper, la riga 1156 della lista 112, «Attivata» |
+
+Il 1a funziona con le righe CHIUSA ancora presenti, a una condizione: i lettori scrivono «attivata» come **non
+iniziale**, mai come `= 'ATTIVA'`. Vale anche per il BE (`chiusura_programmata`). Il CHECK esce già nel 1a, perché
+vieterebbe di togliere la fine a una CHIUSA (R-DB-5). I giri DB restano due, come oggi col 7b.
+
+### 11.4 Le richieste del BE, una per una
+
+| Richiesta | Esito |
+| --- | --- |
+| R-DB-1, lo stato visibile | **accolta**: codice e ordine, quattro valori |
+| R-DB-2, la lista 112 dopo il BE | **accolta**: entra nel giro 1b |
+| R-DB-3, `fn_prezzi_legame_oltre_la_fine` | **accolta**: mancava dal §3.2. La colonna dello stato visibile si **aggiunge**, `stato_versione` si ritira nel 1b |
+| R-DB-4, la chiave sua su «Chiudi» | **accolta**: stesso motivo e due chiavi, come già per `VERSIONE_NON_IN_BOZZA` |
+| R-DB-5, togliere la fine a una finita | **accolta**, con i controlli della riapertura |
+| R-DB-6, il test Django | **assorbita** dal §11.3: nel 1a l'helper conosce ancora CHIUSA |
+| La versione spenta senza un quinto valore | **confermata**: lo garantiscono la nascita in bozza, il guard per stato e l'attivabile |
+
+### 11.5 Correzioni al resto del brief
+
+* **§4.7, i controlli della riapertura.** Le unità di misura sono già coperte:
+  `trg_listini_versioni_a10_guard_uom_periodo_upd` scatta quando il periodo si allarga. Manca la struttura
+  dell'articolo: `script.fn_check_riga_documento_su_contesto` sulle righe della versione, la stessa di
+  `catalogo.fn_articolo_righe_vive_non_ammesse`. ⚠️ Quella check rifiuta anche l'articolo ritirato, che non ferma il
+  prolungamento di una versione in vigore: per la riapertura quel motivo si esclude, perché le righe di una finita
+  non si possono togliere.
+* **D-2 e due operatori insieme.** I verbi bloccano la sola versione. Mentre uno prolunga l'ultima finita, un altro può
+  attivare la successiva. L'esclusione evita la sovrapposizione, non la riapertura di una versione che ha appena avuto
+  una successiva: i due verbi bloccano prima la riga del listino.
+* **Commenti nei corpi.** `fn_resolve_prezzo_listino_v2_esito` è invariata nella logica, ma due suoi commenti e quelli di
+  `fn_listino_versione_in_vigore` nominano CHIUSA: si allineano alla prima riscrittura.
+* **Guide.** `gestione-listini` §5.2 («i prezzi bundle seguono il legame») è coerente col §11.2.
+  `modello-contratti.md` non dice che il kit segue la versione fissata: si completa nella metà BE/FE.
+* ⚠️ Il caso A si costruisce su un'**offerta**, non su un contratto (§12.1).
+* **pgTAP da aggiungere al §7**: i casi A, B, C e D del §11.1, il legame allungato coi suoi prezzi, una CHIUSA
+  prolungata nel giro 1a.
+
+### 11.6 Decisioni per Tid
+
+1. ✅ **D-8 rivista** (§11.2): il prezzo di un componente porta il periodo del legame. Deciso il 2026-12-16.
+   ⚠️ Il caso A cade con D-9 (§11.7): il contratto seguirà il listino. La forma resta questa, anche per i contratti a prezzi bloccati (§12.5).
+2. ✅ **Il giro in due tempi** (§11.3). Deciso il 2026-12-16.
+3. ✅ **La parola a video: «finita»** nei testi, i codici (`…_CHIUSA`) restano. Deciso il 2026-12-16. D-4 mostra «finita», D-5 tiene «chiusa» nei messaggi: l'operatore legge due parole per lo
+   stesso fatto. Corregge D-5 su questo punto.
+
+### 11.7 ✅ D-9: il contratto è legato al listino, non a una sua versione (Tid, 2026-12-16)
+
+⚠️ Un'eccezione decisa lo stesso giorno: il contratto a **prezzi bloccati** tiene la versione fissata (§12.5).
+
+⚠️ Che cosa comporta sulla generazione delle attività, con le prove: §11.8. «Togliere il blocco» non basta.
+
+Il contratto prende i prezzi della versione del listino **in vigore alla data della competenza**. Esempio: contratto di
+Rossi fino al 2028. Una versione nuova dal 01/01/2027: da quel giorno i prezzi sono i nuovi. Il listino chiuso al
+31/03/2027 senza altre versioni: le attività dal 01/04/2027 danno l'errore di listino mancante. Vale per articoli
+semplici e kit.
+
+**Che cosa revoca**: la versione fissata all'attivazione del contratto (`vendite.trgfn_contratti_freeze_listino_versione`,
+punto B; `gestione-contratti` §3 e §4.2; `modello-contratti.md` §3) e la parte di A-D2 del 2026-10-07 che rifiutava il
+contratto «galleggiante». **Resta** di A-D2: un contratto con listino non si attiva senza una versione in vigore.
+**Resta** la versione fissata dell'**offerta** all'emissione: è una proposta che il cliente firma.
+
+Lo stato di oggi, letto dai corpi:
+* `vendite.fn_listino_versione_operativa` rende la versione fissata, altrimenti quella in vigore **oggi**. Al contratto
+  serve quella in vigore **alla data della competenza**: generando ad aprile una competenza di marzo vale il prezzo di
+  marzo. Togliere solo il congelamento non basta;
+* `vendite.fn_contratti_addebiti_maturati_con_provenienza` prezza un pezzo di canone alla data del suo **inizio**: un
+  pezzo a cavallo di un aumento resta al prezzo vecchio fino alla fine. Non cambia;
+* senza prezzo, il pezzo esce con lo scarto `SENZA_PREZZO`, e non si genera. Serve un motivo suo per il listino mancante;
+* il push dell'offerta copia la versione sul contratto: smette;
+* uno storno usa il prezzo già addebitato, e le attività già generate tengono il loro: non cambiano.
+
+**Conseguenza da dichiarare**: i contratti già attivi passano ai prezzi in vigore dalla prima generazione successiva.
+
+**È una garanzia ritirata** («la versione sul contratto attivo è quella dei suoi prezzi»), quindi prima serve il
+censimento. **R-2, al team BE/FE: censisci i lettori di `vendite.contratti.listino_versione_id` che contano su «è la
+versione da cui vengono i prezzi del contratto»**. Già noti: il contesto pricing e il banner del drift,
+`contratti_service` (`listino_versione_id_preferito`), il resolver chiamato col percorso rapido. Lato DB i lettori sono
+quelli di `fn_documento_listino_operativo` e `fn_listino_versione_operativa`, da chiudere uno per uno nel giro.
+
+È un giro suo (**giro 2**), dopo R-2. Non blocca il giro 1a: la forma di D-8 del §11.2 dà il prezzo giusto sia prima
+sia dopo D-9, perché il periodo del componente non dipende dalla versione. Con D-9 la copia della fine non romperebbe
+più i contratti, ma resterebbe una data scritta in due posti.
+
+### 11.8 D-9 contro la generazione delle attività (2026-12-16)
+
+La catena: `vendite.fn_contratti_addebiti_maturati_con_provenienza` (una tantum, canoni, storni) →
+`vendite.fn_list_contratti_da_pushare` (senza gli scartati) → le attività di commessa → la fattura. I consumi e il
+riallineamento chiedono invece il prezzo al risolutore, per cliente, utility e data.
+
+Prova in una transazione annullata: contratto dal 01/06/2026 con sconto globale del 10%; versione V1 con le quote Q a
+100 e R a 40; dal 01/09 la versione V2 con Q a 120, senza R e con la quota nuova N a 15. Giro di novembre. La D-9
+«ingenua» è una copia temporanea del lister che legge la versione in vigore oggi al posto di quella fissata.
+
+| # | Che cosa si è visto | Natura |
+| --- | --- | --- |
+| 1 | ⛔ **Già oggi i canoni del listino ignorano lo sconto globale**: il lister dà 100, il risolutore 90 per lo stesso contratto, articolo e giorno. Il lister passa la versione come «preferita», e quel percorso non legge il contratto. `gestione-contratti` dice il contrario («con la variazione globale») | difetto esistente |
+| 2 | D-9 ingenua: i mesi arretrati da giugno escono a **120**, il prezzo di settembre | la versione è una per giro, non una per periodo |
+| 3 | D-9 ingenua: la quota **N** si addebita da giugno, prima di esistere | come sopra |
+| 4 | D-9 ingenua, listino finito: **zero righe**. Nessun errore e nessuno scarto: il canone sparisce | il contrario di D-9 |
+| 5 | Lo storno rimisura il pezzo con la periodicità di **adesso**. Trimestre luglio-settembre addebitato, contratto finito il 15/08: con TRIMESTRALE resta dovuto 0,49; se nel listino nuovo la voce è MENSILE resta dovuto 1, cioè **nessun rimborso** | oggi non capita perché la versione è fissa |
+
+Letti dai corpi, non provati:
+* una quota tolta dal listino nuovo esce dalle fonti, e con lei i suoi storni;
+* passare al risolutore nessuna versione non è il rimedio: `vendite.fn_get_contratto_attivo` cerca un contratto
+  **emesso** per cliente e utility e prende l'id più alto. Un contratto CESSATO, che genera ancora gli ultimi periodi,
+  prenderebbe il prezzo di categoria; con due contratti sulla stessa utility, quello dell'altro.
+
+**Nessuna contraddizione blocca D-9.** Reggono già: la chiave dei pezzi, che nomina l'articolo e non la riga di listino
+(nessun doppio addebito al cambio di versione); il prezzo scritto sull'attività; la versione registrata riga per riga;
+il riallineamento con la conferma «versione diversa»; i consumi, che chiedono il prezzo alla data.
+
+**Come si costruisce il giro 2:**
+1. il prezzo si chiede **per contratto e data**, col contratto esplicito: sconto, contratti cessati e più contratti
+   insieme tornano giusti, e si chiude il punto 1;
+2. versione, quote e periodicità si leggono **per ogni periodo**, al suo inizio. Se la periodicità cambia, la nuova
+   parte dal giorno dopo l'ultimo periodo addebitato;
+3. se a quella data il listino non ha una versione, il contratto esce con uno **scarto suo** (listino mancante), che la
+   dashboard mostra già come canone non generabile. Le righe col prezzo del contratto si generano lo stesso;
+4. lo storno misura il pezzo com'era quando è stato addebitato, e non dipende dal listino di oggi.
+
+**Deciso da Tid (2026-12-16):**
+* ✅ **(a)** il difetto 1 si corregge **per primo**, prima di ogni altro giro: §11.9;
+* ✅ **(b)** una quota fissa **nuova** nel listino si addebita anche ai contratti già attivi, dal primo periodo che
+  comincia con la versione nuova. È la stessa regola di D-9, e revoca `gestione-contratti` §4.2 («gli articoli non presenti
+  nella versione fissata non sono automaticamente disponibili»). Allo stesso modo una quota tolta dal listino smette di
+  addebitarsi. Conseguenza nota: su un contratto attivo oggi non si può aggiungere un'esclusione.
+
+### 11.9 Il giro 0: lo sconto del contratto sui canoni (primo passo, non iniziato)
+
+**Il difetto** (§11.8, punto 1): `vendite.fn_contratti_addebiti_maturati_con_provenienza` passa al risolutore la versione
+del listino come «preferita». Quel percorso salta il contratto e rende il prezzo senza la variazione globale. Riguarda
+i due punti del lister in cui il prezzo viene dal listino: l'ADESIONE, una tantum o a canone, e la quota fissa.
+
+**Il comportamento giusto** è già scritto in `gestione-contratti`: il prezzo del listino all'inizio del periodo, con la
+variazione globale. OVERRIDE e AGGIUNTA tengono il prezzo della riga. Sui componenti di un kit la variazione non si
+applica: resta così, è la regola del risolutore.
+
+**Da definire alla partenza:**
+* il prezzo si chiede col **contratto esplicito**, che serve anche al giro 2 (§11.8). Togliere solo la versione
+  preferita non va bene: un contratto cessato prenderebbe il prezzo di categoria, e con due contratti sulla stessa utility
+  si prenderebbe quello dell'altro;
+* gli altri chiamanti della versione preferita (anteprime di offerta e contratto, componenti dei kit) si censiscono uno
+  per uno: chi applica già lo sconto da sé non deve applicarlo due volte;
+* la provenienza scritta sull'attività deve portare il tipo e il valore della variazione, oggi «nessuna»;
+* le attività già generate senza sconto, distinte fra fatturate e no: l'elenco va a Tid, che decide che cosa farne. Il
+  riallineamento le ricalcola già col prezzo giusto.
+
+**pgTAP**: sconto in percentuale e a valore fisso; quota fissa e ADESIONE; una tantum; OVERRIDE e AGGIUNTA invariate; kit
+invariato; contratto cessato; due contratti dello stesso cliente sulla stessa utility; lo storno al prezzo addebitato.
+
+## 12. Le decisioni rilette dopo D-9 (sessione DB, 2026-12-16)
+
+D-1 … D-8 sono nate quando un contratto attivo aveva la sua versione fissata e non risentiva del listino. D-9 toglie
+questa protezione. Prove su dbdev in una transazione annullata; ciò che è solo letto dai corpi è indicato.
+
+### 12.1 Decisione per decisione
+
+| Decisione | Dopo D-9 |
+| --- | --- |
+| Il modello (§1), D-1, D-3, D-4, D-5 | **reggono**. L'addebito del contratto non legge «finita»: chiede la versione in vigore all'inizio del periodo |
+| D-2, la finita ferma se ha una successiva | **regge**. Se fra le due resta un vuoto, il rimedio è D-6: una versione per il solo periodo scoperto. Funziona solo col punto 3 del §12.2 |
+| D-6, la bozza già finita | **regge, e pesa di più**: decide i prezzi degli arretrati dei contratti. L'avviso lo dice |
+| D-7, l'attivazione chiude la precedente | **regge, ma l'effetto è cambiato**: se la versione nuova ha una fine, da quel giorno si fermano i canoni di tutti i contratti del listino. Prima non li toccava. Lo stesso vale per «Chiudi». P-3 |
+| D-8, il periodo del legame (§11.2) | **regge, con un motivo diverso**: il contratto non tiene più una versione finita, l'**offerta** sì. `vendite.fn_espandi_listino_versione` filtra i componenti a oggi: copiando la fine, il kit sparirebbe dall'ordine generato dopo (letto dai corpi) |
+| D-9 (b), le quote nuove e tolte | **regge** per le quote fisse. Non dice nulla dell'**ADESIONE**: §12.2, punti 1 e 2 |
+| A-D2, non si attiva senza versione in vigore | **resta, con la data sbagliata**: §12.2, punto 4 |
+| Il giro in due tempi (§11.3), il giro 0 (§11.9) | **reggono**. Il giro 0 ha una domanda in più: P-1 |
+
+### 12.2 Che cosa manca a D-9
+
+1. **L'articolo aderito che esce dal listino prende il prezzo di un altro listino.** Provato: ADESIONE a 20, la versione
+   nuova non ha l'articolo, da settembre si addebita **77**, il prezzo del listino di categoria, senza scarto. È il
+   ripiego del risolutore con la versione preferita. Oggi la versione fissata lo impedisce. Col contratto esplicito del
+   giro 0 il ripiego sparisce; nel giro 2 il pezzo esce con uno scarto suo, «articolo non più a listino». Una quota
+   fissa tolta invece smette e basta (D-9 b): il cliente non l'aveva scelta.
+2. **La periodicità dell'ADESIONE sta sulla riga, il prezzo sul listino.** Provato: riga MENSILE a 10, la versione nuova
+   porta la voce a 30 TRIMESTRALE, e il contratto addebita **30 al mese**. Il difetto c'è **già oggi**: riga TRIMESTRALE
+   su una voce a 10 MENSILE, si addebitano 10 a trimestre invece di 30. P-1.
+3. **Un mese rimasto senza listino si perde.** Il lister riparte dal giorno dopo l'**ultimo** pezzo addebitato. Provato:
+   maturati giugno-novembre, inviati ottobre e novembre, al giro dopo giugno-settembre non escono più, nemmeno come
+   scarto. Con D-9 il vuoto fra due versioni è un caso ordinario. Il giro 2 cerca i periodi **non coperti**, non
+   l'ultimo. Non si recuperano i periodi in cui la quota fissa non era nel listino.
+4. **L'attivazione guarda la versione di oggi, non quella dell'inizio.** Provato: contratto dal 01/01/2027 su un listino
+   che parte lo stesso giorno, oggi non si attiva. Con la versione fissata aveva senso; con D-9 si chiede la versione in
+   vigore alla più tarda fra oggi e l'inizio del contratto, e alla stessa data si controllano le righe.
+5. **I periodi non si calcolano più con una chiamata sola** (letto dai corpi). `vendite.fn_canone_periodi` prende una
+   periodicità unica: se cambia con la versione, si procede un periodo alla volta. È la parte più costosa del giro 2.
+
+### 12.3 Decisioni per Tid
+
+⚠️ Risposte di Tid e P-1 rivista: §12.4 (2026-12-16). Le proposte di P-1 e P-2 scritte qui sotto sono **superate**.
+
+* **P-1. La periodicità dell'ADESIONE.** Proposta: se la voce di listino ha una periodicità, vale quella, come per la
+  quota fissa; quella della riga conta solo se il listino non la dice. Il prezzo è per il periodo del listino. Revoca in
+  parte il «vince quella scritta dall'operatore» (2026-10-29, `test-righe-periodicita-da-listino-v1`, caso 5). La parte
+  di oggi può entrare nel giro 0.
+* **P-2. Il cliente a cui si promette il prezzo fermo.** Con D-9 non c'è modo di dirlo su un canone del listino:
+  l'ADESIONE segue, l'OVERRIDE fuori dalle quote fisse non si addebita, l'AGGIUNTA è rifiutata perché l'articolo è a
+  listino. Proposta: un listino dedicato, che esiste già nel modello. Alternativa: un «prezzi bloccati» sul contratto,
+  cioè la versione fissata come scelta.
+* **P-3. Chi ferma i contratti lo deve sapere.** Proposta: l'anteprima dell'attivazione e «Chiudi» dicono quanti contratti
+  attivi restano senza prezzi e da quale giorno, senza vietare. E `vendite.fn_listini_in_scadenza_senza_successore` non si
+  spegne più per una **bozza** successiva: una bozza non dà prezzi.
+* **P-4. L'offerta firmata con una versione, il contratto con un'altra.** Il cliente firma i prezzi di V1; se V2 parte
+  prima del contratto, il primo canone è già a V2. Proposta: si accetta, è D-9, ma l'offerta stampata dice che i prezzi
+  seguono il listino.
+
+### 12.4 Le risposte di Tid (2026-12-16)
+
+* ✅ **P-2**: i «prezzi bloccati» sul contratto **si sviluppano**, nel giro 2: §12.5. Il listino dedicato resta la strada
+  per prezzi diversi da quelli del listino.
+* ✅ **P-3**: come proposta.
+* ✅ **P-4**: segue P-2. L'offerta a prezzi bloccati porta nel contratto i prezzi che il cliente ha firmato; negli altri
+  casi vale il listino. L'offerta stampata dice quale dei due.
+* ✅ **P-1**: se la periodicità è scritta sul contratto vale quella. Il «vince quella scritta dall'operatore» del
+  2026-10-29 resta, si corregge il prezzo:
+  * vale la periodicità della riga, e il **prezzo del listino si converte**: prezzo × mesi della riga / mesi del listino
+    (`config.periodicita.mesi`). 10 al mese su una riga trimestrale: 30 a trimestre. Se il listino non dice la
+    periodicità, il prezzo si prende com'è;
+  * risolve anche il punto 2 del §12.2: se la voce passa a 30 TRIMESTRALE, la riga MENSILE paga 10 al mese. Per le righe
+    del contratto la periodicità non cambia più con la versione: il punto 5 resta per le sole quote fisse;
+  * si converte solo il prezzo che viene dal **listino** (ADESIONE). OVERRIDE e AGGIUNTA portano un prezzo scritto per
+    il periodo della riga;
+  * non si converte con la quantità a **durata**: il lister conta già i mesi o i giorni del periodo (letto dal corpo);
+  * ✅ definito nel giro 0 (§12.6): il pacchetto di ore a quantità fissa (10 ore al mese, prezzo all'ora), che convertito
+    moltiplicherebbe il prezzo dell'ora; l'arrotondamento (100 all'anno su una riga mensile: 8,33, cioè 99,96);
+  * **il campo non si può togliere**: serve all'AGGIUNTA, che non ha una voce di listino, e alle voci di listino senza
+    periodicità, che sono ammesse fuori dalle quote fisse. Si può togliere solo la scelta sull'ADESIONE.
+
+**D-8, dove sta la data.** Solo in `vendite.listini_righe_componenti` (`valido_dal`, `valido_al`). Le righe componenti di
+contratti, offerte, preventivi, ordini e DDT tengono prezzo e versione, senza date: ciò che è già scritto nei documenti non cambia.
+
+### 12.5 P-2: il contratto a prezzi bloccati (deciso da Tid il 2026-12-16, da costruire nel giro 2)
+
+**La regola.** Un contratto con listino segue il listino (D-9). Se è a prezzi bloccati, tiene per tutta la sua durata i
+prezzi della versione fissata: è il comportamento che oggi hanno tutti i contratti, e che diventa una scelta.
+
+**Perché nel giro 2 e non prima**: finché D-9 non c'è, tutti i contratti sono a prezzi bloccati e la scelta non avrebbe
+effetto. Nel giro 2 il congelamento resta, con una condizione, invece di sparire.
+
+**Che cosa comporta:**
+* le quote fisse nuove del listino **non** si addebitano, quelle tolte continuano: D-9 (b) non vale per lui;
+* la fine della versione non lo ferma, quindi P-3 non lo conta fra i contratti che restano senza prezzi;
+* i prezzi dei kit chiedono la forma di D-8 del §11.2: il giro 1a viene prima;
+* la variazione globale e la conversione di P-1 si applicano come agli altri;
+* canoni, consumi e riallineamento leggono la stessa versione: il risolutore la prende dal contratto.
+
+**DB** (letto dal catalogo di dbdev, 2026-12-16):
+* una colonna booleana, default «no», su `vendite.contratti` e `vendite.offerte_commerciali`, ammessa solo con un listino.
+  Nome proposto `listino_versione_bloccata`. ⛔ Non `prezzo_bloccato`: sulle attività di commessa esiste già e vuol dire
+  un prezzo corretto a mano;
+* `vendite.trgfn_contratti_freeze_listino_versione` fissa la versione solo se la colonna è vera, quella in vigore alla
+  più tarda fra oggi e l'inizio (§12.2, punto 4). Se arriva dall'offerta, resta quella dell'offerta;
+* la scelta della versione per periodo: la fissata se bloccato, altrimenti quella in vigore all'inizio del periodo. Una
+  sede sola, letta dal lister, dal risolutore e dalle anteprime;
+* `vendite.fn_push_offerta_a_contratto` copia la colonna, e la versione solo se è vera;
+  `vendite.fn_crea_revisione_offerta` la copia nella revisione; `fn_create_contratto` la accetta;
+* il lock delle testate (`vendite.trgfn_doc_testata_lock_fuori_bozza`, già montato su entrambe) la ferma fuori bozza;
+* la colonna nelle viste `vw_contratti_lista` e `vw_offerte_commerciali_lista`;
+* i contratti già attivi: nascono **non** bloccati, come D-9 ha già dichiarato. La versione scritta su di loro non si legge più.
+
+**Richiesta al team BE/FE** (dopo il giro 2 DB): il campo nelle API di contratto e offerta; la spunta «Prezzi bloccati» in
+`OffertaDrawer.vue` e nel drawer del contratto, modificabile solo in bozza; l'avviso «versione diversa» solo per i contratti
+non bloccati, o ritirato secondo R-2; la frase nell'offerta stampata (P-4).
+
+**pgTAP**: bloccato e no, con una versione nuova (prezzo, quota nuova, quota tolta, kit); versione finita; push da offerta
+bloccata e no, con la versione cambiata fra firma e partenza; modifica fuori bozza rifiutata; spunta senza listino rifiutata.
+
+**Decise da Tid (2026-12-16), come proposte:**
+* ✅ **B-1. Il blocco ha una scadenza sua?** no, dura quanto il contratto.
+* ✅ **B-2. Il rinnovo.** allungando la scadenza il blocco resta; un contratto nuovo riparte dal listino corrente, con
+  la spunta da scegliere di nuovo.
+* ✅ **B-3. Si può togliere o mettere a contratto attivo?** no, come il listino e la variazione globale.
+
+### 12.6 Il giro 0, applicato su dbdev il 2026-12-16
+
+| ChangeSet | Che cosa fa |
+| --- | --- |
+| `20261216-01` | `vendite.fn_prezzo_listino_a_periodicita`: la conversione, in una sede sola |
+| `20261216-02` | `vendite.fn_resolve_prezzo_listino_v2_esito`: `p_contratto_id` in coda, il **contratto esplicito**, con la sua variazione globale e la periodicità della sua ADESIONE. Ricrea `vendite.fn_contratto_kit_componenti`, che ne dipende, coi componenti convertiti |
+| `20261216-03` | `vendite.fn_resolve_prezzo_listino_v2`, il guscio: lo stesso parametro |
+| `20261216-04` | `vendite.fn_contratti_addebiti_maturati_con_provenienza`: passa il contratto al posto della versione preferita. `meta.periodicita_listino` quando il prezzo è convertito |
+| `20261216-05` | `vendite.fn_documento_righe_preview`: contratto e offerta mostrano il prezzo che si addebita |
+
+**Prove**, sullo scratch da owner, in `ROLLBACK`: `test-canoni-sconto-e-periodicita-v1` 15 su 15 (10 rossi senza `-04` e
+`-05`); i 33 pgTAP esistenti che leggono queste funzioni senza rossi nuovi (uno solo, `test-fn-contratto-righe-preview-nuovi-campi-v1`, ne aveva
+già uno da owner, lo stesso), salvo `test-fn-resolve-prezzo-listino-esito-v1`,
+che contava i parametri ed è aggiornato; andata e ritorno dei rollback, catalogo identico. Da app restano da lanciare, ora che è applicato.
+
+**Definito qui** (§12.4): le **ore** non si convertono (unità di tempo che non si conta dal calendario); la conversione
+arrotonda a 10 decimali, l'importo si arrotonda in fattura. La variazione a valore fisso si applica al prezzo del listino, prima
+della conversione.
+
+**Che cosa cambia oltre allo sconto:** sui canoni il ripiego silenzioso sul listino di categoria non c'è più (§12.2, punto 1):
+l'articolo che manca esce `SENZA_PREZZO`. Le righe nate dal listino citano il contratto (`contratto_id`).
+
+**Le righe già in commessa** tengono il prezzo con cui sono nate. ⚠️ Il censimento di quelle sbagliate **non è fatto**: come
+`zeroerp_app` senza operatore la sicurezza per riga ne mostra zero, che non vuol dire che non ce ne siano.
+
+**R-3, al team BE/FE.** `commesse_service._prezzo_dal_listino` (riallinea e sblocca) chiede il prezzo per cliente e data, senza
+contratto: su un'ADESIONE convertita riporterebbe 30 a 10. Per le righe con sorgente CONTRATTO passa `p_contratto_id` =
+`sorgente_id` (`argomenti_resolver`, `PricingService.resolve_prezzo`, `_sql_resolver`), anche per i componenti di un kit. Finché
+non è fatto, quelle righe non si riallineano.
+
+**Non toccato, da sapere:** l'ordine generato da un'offerta (`vendite.fn_offerta_righe_espanse`) porta il prezzo del periodo del
+listino: un ordine non ha periodicità.

@@ -85,9 +85,24 @@ BEGIN
             CASE
                 WHEN e.tipo_eccezione = 'OVERRIDE'   THEN e.prezzo_unitario
                 WHEN e.tipo_eccezione = 'ESCLUSIONE' THEN NULL
+                -- L'ADESIONE: il prezzo del listino alla periodicita' della riga,
+                -- lo stesso che addebita il lister dei canoni.
+                WHEN e.tipo_eccezione = 'ADESIONE'
+                    THEN vendite.fn_prezzo_listino_a_periodicita(
+                             base.prezzo_da_listino, v_listino_versione_id, base.articolo_id,
+                             e.periodicita, e.tipo_erogazione, e.fonte_quantita_attesa)
                 ELSE                                      base.prezzo_da_listino
             END,
-            base.componenti,
+            CASE
+                WHEN e.tipo_eccezione = 'ADESIONE' AND base.componenti IS NOT NULL
+                    THEN (SELECT jsonb_agg(k.c || jsonb_build_object('prezzo',
+                                     vendite.fn_prezzo_listino_a_periodicita(
+                                         (k.c ->> 'prezzo')::numeric, v_listino_versione_id,
+                                         base.articolo_id, e.periodicita, e.tipo_erogazione,
+                                         e.fonte_quantita_attesa)) ORDER BY k.n)
+                            FROM jsonb_array_elements(base.componenti) WITH ORDINALITY AS k(c, n))
+                ELSE base.componenti
+            END,
             e.quantita,
             e.qta_operativa,
             e.tipo_erogazione,
@@ -209,7 +224,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_documento_righe_preview(p_documento character varying, p_documento_id bigint)
-IS 'Le righe di un contratto o di un''offerta come le vede il drawer (p_documento = CONTRATTO | OFFERTA): righe della versione operativa del listino (vendite.fn_documento_listino_operativo) con l''overlay OVERRIDE/ESCLUSIONE, piu'' le AGGIUNTA standalone e bundle (eccezioni da vendite.fn_documento_righe_eccezione). Colonne in coda: riga_key, azioni (DA_LISTINO -> SOVRASCRIVI_PREZZO, ESCLUDI; OVERRIDE -> MODIFICA, RIPRISTINA_LISTINO; ESCLUSIONE -> RIPRISTINA_ARTICOLO; AGGIUNTA -> MODIFICA, RIMUOVI), escludi_blocco_codice (primo motivo di script.fn_check_esclusione_articolo_documento, lo stesso predicato del guard), ordine e uom_operativa_id della riga eccezione. Il blocco «fuori bozza» non e'' qui: e'' di documento. Documento assente o fuori perimetro (INVOKER): nessuna riga. Sorgente unica (regola del 2) di vendite.fn_contratto_righe_preview e vendite.fn_offerta_righe_preview, involucri di una riga. Nasce il 2026-10-04 dal corpo di fn_contratto_righe_preview (20261004-14), brief-db-righe-esclusione-solo-non-si-vende (R4). ⭐ rev 2026-10-19 (20261019-23, brief-db-grammatica-unica-documenti lotto 1, G-1 di Tid): il documento si nomina col codice della sorgente, CONTRATTO | OFFERTA_COMMERCIALE (era OFFERTA); dove sopra si legge OFFERTA come selettore, oggi e'' OFFERTA_COMMERCIALE. p_documento ancorato a config.sorgenti.codice_interno%TYPE: la firma passa da text a character varying (DROP + CREATE, nessun dipendente registrato). ⭐ rev 2026-10-31 (20261031-41, brief-db-contratto-righe-periodiche-in-commessa D-7): in coda periodicita e generazione_canone. Sulla riga con un''eccezione quelle della riga; sulla riga DA_LISTINO la periodicita'' del listino (vendite.fn_listino_periodicita_articolo, il kit compreso), proposta di «Aderisci», e nessuna generazione. 26 colonne.';
+IS 'Le righe di un contratto o di un''offerta come le vede il drawer (p_documento = CONTRATTO | OFFERTA_COMMERCIALE, il codice della sorgente): righe della versione operativa del listino (vendite.fn_documento_listino_operativo) con le eccezioni OVERRIDE, ESCLUSIONE e ADESIONE, piu'' le AGGIUNTA standalone e bundle (vendite.fn_documento_righe_eccezione). prezzo_finale dell''ADESIONE a canone, coi prezzi dei componenti, e'' alla periodicita'' della riga (vendite.fn_prezzo_listino_a_periodicita), come lo addebita il lister; prezzo_listino resta quello del listino. Colonne in coda: riga_key, azioni (DA_LISTINO -> SOVRASCRIVI_PREZZO, ESCLUDI, ADERISCI; OVERRIDE -> MODIFICA, RIPRISTINA_LISTINO; ESCLUSIONE -> RIPRISTINA_ARTICOLO; ADESIONE -> MODIFICA, RIMUOVI_ADESIONE; AGGIUNTA -> MODIFICA, RIMUOVI), escludi_blocco_codice (primo motivo di script.fn_check_esclusione_articolo_documento, lo stesso predicato del guard), ordine e uom_operativa_id della riga eccezione, periodicita e generazione_canone (quelle della riga; sulla riga DA_LISTINO la periodicita'' del listino, proposta di «Aderisci»). Il blocco «fuori bozza» non e'' qui: e'' di documento. Documento assente o fuori perimetro: nessuna riga. Sorgente unica di vendite.fn_contratto_righe_preview e vendite.fn_offerta_righe_preview. SECURITY INVOKER.';
 ```
 
 </div>
