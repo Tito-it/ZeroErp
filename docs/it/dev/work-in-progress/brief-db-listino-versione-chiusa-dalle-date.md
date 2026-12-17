@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-17
 
-**Riparte: la sessione DB**, col giro 2 (il contratto segue il listino, D-9). Le ricadute BE/FE del giro 1b sono fatte il
-2026-12-17 (§16.6); a Tid resta il giro a video (§14.3), che non blocca il giro 2. Il giro 1b, che ritira CHIUSA (`20261216-48` … `-57` e
+**Riparte: il team BE/FE**, con la metà del giro 2 (§17.5). D-10 è decisa il 2026-12-17: resta com'è oggi (§17.6). Il giro 2 (il contratto segue il listino, D-9, salvo i
+prezzi bloccati, P-2: `20261217-01` … `-26` e due CSV, §17) è applicato su dbdev il 2026-12-17, la doc è rigenerata e i pgTAP sono verdi. Le ricadute BE/FE del giro 1b sono fatte il
+2026-12-17 (§16.6); a Tid resta anche il giro a video (§14.3). Il giro 1b, che ritira CHIUSA (`20261216-48` … `-57` e
 nove CSV, §16), è applicato su dbdev il 2026-12-16; la doc è rigenerata e i pgTAP del §16.3 sono verdi il 2026-12-17.
 Il team BE/FE ha chiuso il 2026-12-16 la sua metà del giro 1a, R-3 e il censimento R-2 (§14). Il giro 1a (§13: `20261216-10` … `-29` e due CSV)
 è applicato su dbdev e sullo scratch il 2026-12-16, la doc è rigenerata e i pgTAP sono verdi. Il giro 0 (`20261216-01` … `-05`, §12.6) è applicato su dbdev il 2026-12-16 e i
@@ -34,12 +35,15 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 | 7f | team BE/FE | ✅ (2026-12-17) Le ricadute del 1b: policy rigenerate, il testo di ripiego, la chiave d'ordinamento `stato` ritirata, doc dell'API, commenti e test | §16.5, §16.6 | — |
 | 7g | Tid | Il giro a video: «Prolunga», la conferma su una bozza già finita, la chiusura di un legame | §14.3 | — |
 | 7c | team BE/FE | ✅ (2026-12-16) R-2: il censimento dei lettori della versione scritta sul contratto | §11.7, §14.2 | — |
-| 7d | sessione DB, poi BE/FE | Il giro 2: il contratto segue il listino (D-9), salvo i contratti a prezzi bloccati (P-2) | §11.7, §12.2, §12.5 | 6, 7c, 5g |
+| 7d | ✅ sessione DB | Il giro 2: il contratto segue il listino (D-9), salvo i contratti a prezzi bloccati (P-2). Scritto e provato sullo scratch (2026-12-17) | §11.7, §12.2, §12.5, §17 | — |
+| 7h | ✅ Tid | L'apply del giro 2, la doc rigenerata, i pgTAP verdi (2026-12-17) | §17.4 | — |
+| 7j | ✅ Tid | D-10: l'eccezione di riga si confronta col listino, come oggi, per il momento (2026-12-17) | §17.6 | — |
+| 7i | team BE/FE | La metà del giro 2: il campo, la spunta, gli avvisi, i testi | §17.5 | — |
 | 5g | Tid | ✅ B-1 … B-3, le regole dei prezzi bloccati (2026-12-16) | §12.5 | — |
-| 8 | sessione DB | Le guide e la chiusura del brief | §5, §9 | 7b, 7d |
+| 8 | sessione DB | La chiusura del brief | §9 | 7g, 7i |
 
 **Decisioni aperte di Tid**: nessuna. Il via al giro 0, al giro 1a e alla scrittura del giro 1b sono del 2026-12-16; l'apply del 1b lo fa Tid.
-**Da committare**: niente. Le ricadute BE/FE del giro 1b (§16.6) sono committate il 2026-12-17 su `dev/backend-tid`. Il giro 1b è nel commit `cf83e524f`, il giro 1a nel `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
+**Da committare**: niente; il giro 2 (§17) è committato il 2026-12-17 su `dev/db-tid`. Le ricadute BE/FE del giro 1b (§16.6) sono committate il 2026-12-17 su `dev/backend-tid`. Il giro 1b è nel commit `cf83e524f`, il giro 1a nel `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
 il 2026-12-16 su `dev/backend-tid`.
 
 **Brief vicini verificati** (2026-12-13):
@@ -85,6 +89,10 @@ il 2026-12-16 su `dev/backend-tid`.
   `gestione-offerte-commerciali` **indietro** sul codice della versione non attiva (in bozza o finita), aggiornata;
   `gestione-preventivi` **indietro** sul registro delle chiusure (nominava la versione di listino), aggiornata nella revisione;
   `distinta-dei-kit`, `pgtap-come-si-scrive-un-test` e `gestione-code-di-lavoro` **coerenti**;
+* giro 2 (2026-12-17): `gestione-contratti` e `gestione-listini` **indietro** (era previsto: è il cambio di modello di D-9), riscritte nello
+  stesso giro; `gestione-offerte-commerciali` e `cruscotti-fatturazione` (i motivi di un canone fermo) **indietro**, aggiornate. Coerenti:
+  `gestione-commesse`, `fatturazione`, `configurazione-liste`, `processi-pgagent-funzionali`, `automazione-db`,
+  `modello-documento-di-vendita`, `righe-del-documento`. Le altre trovate dallo script condividono solo oggetti che il giro legge;
 * `automazione-db` (aggiunta il 2026-12-15): **coerente**. Cita solo la tabella
   `dbops.automazione_chiusura_scadenze`, che resta per contratti e preventivi.
 
@@ -144,7 +152,7 @@ il 2026-12-16 su `dev/backend-tid`.
 - [x] I pgTAP, le guide e le pagine `manual/` (2026-12-16)
 - [x] L'apply di `20261216-48` … `-57` coi nove CSV (Tid, 2026-12-16), e la doc autogenerata (2026-12-17)
 - [x] I pgTAP del §16.3, verdi su dbdev (2026-12-17)
-- [ ] Le ricadute BE/FE del §16.5
+- [x] Le ricadute BE/FE del §16.5 (2026-12-17, §16.6)
 
 **Fase 3 — Il giro BE/FE**
 - [x] La metà applicativa di R-1 e del giro 1a (§10.5, §13.5), coi test verdi (2026-12-16, §14.1)
@@ -152,13 +160,17 @@ il 2026-12-16 su `dev/backend-tid`.
 - [ ] Il giro a video (§14.3)
 
 **Fase 3-bis — Il giro 2, il contratto segue il listino (D-9, §11.7, §11.8)**
-- [ ] I pgTAP dei cinque casi del §11.8
-- [ ] Versione, quote e periodicità per ogni periodo; lo scarto «listino mancante»; lo storno sul pezzo com'era
-- [ ] I mesi scoperti che non si perdono, l'attivazione alla data d'inizio, l'articolo uscito dal listino (§12.2, punti 1, 3, 4)
-- [ ] I prezzi bloccati: colonna, congelamento solo per chi la sceglie, push dell'offerta, pgTAP (§12.5)
-- [ ] L'avviso dei contratti che restano senza prezzi (P-3)
-- [ ] Il ritiro della versione fissata sugli altri contratti, e la metà BE/FE da R-2 e dal §12.5
-- [ ] Le guide `gestione-contratti` e `gestione-offerte-commerciali`
+- [x] I pgTAP dei cinque casi del §11.8 (2026-12-17, §17)
+- [x] Versione, quote e periodicità per ogni periodo; lo scarto «listino mancante»; lo storno sul pezzo com'era (2026-12-17, §17)
+- [x] I mesi scoperti che non si perdono, l'attivazione alla data d'inizio, l'articolo uscito dal listino (§12.2, punti 1, 3, 4) (2026-12-17, §17)
+- [x] I prezzi bloccati: colonna, congelamento solo per chi la sceglie, push dell'offerta, pgTAP (§12.5) (2026-12-17, §17)
+- [x] L'avviso dei contratti che restano senza prezzi (P-3): la funzione e la scadenza (2026-12-17, §17); a video lo porta il BE/FE
+- [x] Il ritiro della versione fissata sugli altri contratti (2026-12-17, §17)
+- [x] Le guide `gestione-contratti`, `gestione-offerte-commerciali`, `gestione-listini`, `cruscotti-fatturazione` e le pagine `manual/` (2026-12-17)
+- [x] L'apply di `20261217-01` … `-26` coi due CSV, e la doc autogenerata (Tid, 2026-12-17)
+- [x] I pgTAP del §17.4 verdi (Tid, 2026-12-17)
+- [x] D-10, il prezzo con cui si confronta un'eccezione di riga: il listino, come oggi (Tid, 2026-12-17, §17.6)
+- [ ] La metà BE/FE da R-2 e dal §12.5 (§17.5)
 
 **Fase 4 — La chiusura**
 - [ ] I pgTAP del perimetro verdi come app, la suite alla chiusura
@@ -1033,7 +1045,7 @@ portale, i documenti stampati, l'AI. ⚠️ Il riallineamento di una riga di com
 ⚠️ **d) Trovato, non corretto: per il giro 2.** Il prezzo suggerito e i controlli di riga del contratto passano al
 risolutore la versione (`listino_versione_id_preferito`), non il contratto. Danno quindi il prezzo **senza** la variazione
 globale e **senza** la conversione alla periodicità, mentre l'anteprima e l'addebito dal giro 0 le applicano. Va deciso
-nel giro 2 con quale prezzo si confronta un'eccezione: quello del listino o quello del contratto.
+nel giro 2 con quale prezzo si confronta un'eccezione: quello del listino o quello del contratto. Deciso il 2026-12-17: il listino, per il momento (D-10, §17.6).
 
 ### 14.3 Prove
 
@@ -1211,3 +1223,110 @@ Nessun file frontend toccato. **Non provato**: il giro a video (§14.3).
 
 **Guide verificate**: `gestione-listini` e `distinta-dei-kit` coerenti, già aggiornate dal giro 1b; le altre trovate dallo script
 condividono solo oggetti che queste modifiche non cambiano.
+
+---
+
+## 17. Il giro 2, scritto e applicato il 2026-12-17
+
+### 17.1 I changeSet
+
+| Numero | Fase | Che cosa fa |
+| --- | --- | --- |
+| `-01` | `00_schema` | `listino_versione_bloccata` su `vendite.contratti` e `vendite.offerte_commerciali`, default «no»; sul contratto vuole un listino |
+| `-02` | `20_code` | `vendite.fn_listino_versione_alla_data`: la fissata, altrimenti quella in vigore a una data. La sede della regola |
+| `-03` … `-06` | `20_code` | L'attivazione e le righe guardano la più tarda fra oggi e l'inizio del contratto (§12.2, punto 4): versione operativa, risolutore delle righe, check del listino, capability |
+| `-07`, `-08` | `20_code` | Un contratto non bloccato non porta una versione; l'attivazione la fissa solo a chi blocca i prezzi |
+| `-09` … `-11` | `20_code` | I componenti dei kit e il controllo dell'esclusione alla stessa data del resto |
+| `-12` | `20_code` | `vendite.fn_listino_quote_fisse`: le quote fisse di una versione, riga o kit |
+| `-13` | `20_code` | `vendite.fn_contratto_canone_pezzi`: cammina i periodi non coperti, e per ognuno legge versione, quota e periodicità |
+| `-14` | `20_code` | `vendite.fn_contratto_prezzo_scarto`: listino mancante, articolo non più a listino, senza prezzo |
+| `-15` | `20_code` | Il lister degli addebiti sulle tre funzioni nuove; gli storni dalle attività addebitate, misurate col loro `meta` |
+| `-16` … `-18` | `20_code` | Push dell'offerta, revisione e creazione del contratto portano la scelta |
+| `-19` | `20_code` | I lock di testata di contratto e offerta fermano la scelta fuori bozza |
+| `-20`, `-21` | `20_code` | La colonna in coda a `vw_contratti_lista` e `vw_offerte_commerciali_lista` |
+| `-22`, `-23` | `20_code` | P-3: `vendite.fn_listino_contratti_senza_prezzi`, e una bozza non spegne più l'avviso di scadenza |
+| `-24` | `80_data` | Via la versione dai contratti non bloccati |
+| `-25` | `90_end` | Il CHECK: versione solo a prezzi bloccati |
+| `-26` | `20_code` | Il COMMENT di `fn_list_contratti_da_pushare` |
+
+CSV: `messaggi_errore` e `codici_errore`, il testo di `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO` (diceva «oggi»).
+
+### 17.2 Definito qui
+
+* **Un cambio di periodicità** a metà di un periodo: il periodo cominciato finisce col suo prezzo, poi i periodi nuovi si contano dal
+  giorno dopo.
+* **Un vuoto che finisce a metà periodo**: il periodo intero resta scoperto finché una versione non ne copre il primo giorno.
+* **Un pezzo a cavallo dell'anno** prende la versione del suo primo giorno, quindi i due pezzi possono avere prezzi diversi.
+* **Trovato e corretto**: lo storno di un pezzo già tagliato dalla fine del contratto si misurava contro il periodo intero.
+
+### 17.3 Prove sullo scratch, da proprietario, in `ROLLBACK`
+
+* **I 26 changeSet** girano insieme, e i rollback in ordine inverso riportano il catalogo identico (funzioni, commenti, permessi, viste,
+  trigger, vincoli di `vendite` e `script`).
+* **La bonifica** su un contratto attivato col codice di prima: la versione si toglie, il rollback la rimette, il lock resta acceso.
+* **pgTAP nuovi**: `vendite/test-contratto-segue-listino-v1` (22) e `vendite/test-contratto-prezzi-bloccati-v1` (18), verdi.
+* **Regressione**: 164 file che toccano contratti, offerte e listini, senza e con i changeSet. Nessun rosso nuovo dopo l'adeguamento di
+  nove test alla regola nuova (§17.4).
+* **Tempi del lister**: 40 contratti con 23 mesi di arretrati, 2,3 s contro 1,6; a regime 0,32 s contro 0,28. Stesse righe.
+* **Non provato**: il caricamento dei CSV da Liquibase, i test come applicazione, la ricostruzione da zero, il backend.
+
+### 17.4 Che cosa toccava a Tid: fatto il 2026-12-17
+
+1. L'apply, e la doc rigenerata: le guide rimandano già alle pagine delle funzioni nuove.
+2. I pgTAP: i due nuovi, e i nove cambiati: `vendite/test-testata-dopo-emissione-v1`, `-dopo-emissione-rdb-v1`, `test-contratti-step23-v1`,
+   `test-listino-versione-in-vigore-v1`, `test-listini-in-scadenza-senza-successore-v1`, `test-fn-elimina-versione-listino-v1`,
+   `vendite/offerte_commerciali/test-offerta-emissione-congela-listino-v1`, `dbops/test-fn-apply-chiusura-scadenze-v1`,
+   `dbops/test-fn-pgtap-crea-contratto-v1`.
+
+⚠️ **Che cosa succede ai dati** (dbdev, 2026-12-17: 540 contratti attivi o cessati con una versione, e una bozza):
+
+* dal primo giro dopo l'apply tutti seguono il listino. Escono anche gli **arretrati**: le quote entrate nel listino con una versione già
+  cominciata, dal primo periodo di quella versione, e i mesi persi dalla regola di prima (§12.2, punto 3). Quanti siano non è stato misurato;
+* la versione tolta **non si conserva** sul contratto: resta sulle righe di commessa. Il rollback la ricostruisce dalla data d'inizio, quindi in
+  modo approssimato.
+
+### 17.5 Al team BE/FE: si può partire
+
+Nessuna urgenza: le firme cambiate hanno il parametro nuovo in coda con un default, e il backend di oggi continua a girare. Finché la metà
+BE/FE non c'è, nessuno può scegliere i prezzi bloccati e tutti i contratti seguono il listino.
+
+1. **Il campo** `listino_versione_bloccata` nelle API di contratto e offerta, in lettura, creazione e modifica. Mai `null`. Fuori bozza il DB
+   risponde `E_DOC_CONDIZIONI_FUORI_BOZZA`; su un contratto senza listino il CHECK dà un 23514 senza frase, quindi va fermato prima.
+2. **La spunta «Prezzi bloccati»** in `OffertaDrawer.vue` e nel drawer del contratto, solo in bozza e solo con un listino. Togliendola, o
+   cambiando listino, il DB svuota la versione: dopo il salvataggio si rilegge.
+3. **Il contesto dei prezzi** (`contratti_repository.resolve_contesto_pricing_contratto`): passare `valido_dal` come terzo argomento di
+   `vendite.fn_listino_versione_operativa`. «Fissata» e drift valgono solo per i prezzi bloccati (§14.2 a).
+4. **L'avviso P-3**: `vendite.fn_listino_contratti_senza_prezzi(versione, fine)` nell'anteprima dell'attivazione e in «Chiudi»: quanti contratti e
+   da quale giorno. Non vieta.
+5. **La colonna nelle liste**: prima la whitelist dei due repository, poi una richiesta al DB per la riga di `lista_colonna`. La colonna della versione nella
+   lista contratti resta piena solo per i bloccati.
+6. **Il prezzo suggerito e i controlli di riga** (§14.2 d): nessuna modifica, restano sul listino (D-10, §17.6).
+7. **I testi** che dicono «oggi»: le due chiavi `listino_senza_versione_in_vigore` di `it.json` (quella del contratto), il ripiego in
+   `error_messages_fallback.py`. Rigenerare `error_policies_generated.py`: cambia una nota.
+8. **L'offerta stampata** (P-4): una frase che dice se i prezzi seguono il listino o sono bloccati.
+9. **La doc**: `api_contratti.md` e `modello-contratti.md` descrivono la versione fissata all'attivazione. I motivi nuovi di scarto
+   (`LISTINO_MANCANTE`, `ARTICOLO_NON_A_LISTINO`) se qualche vista li mostra per nome.
+
+### 17.6 D-10, decisa da Tid
+
+* **D-10. Con quale prezzo si confronta un'eccezione di riga del contratto** (§14.2 d). **Decisa il 2026-12-17: per il momento resta il
+  listino, come oggi.** Il prezzo suggerito e le soglie di approvazione usano il prezzo di listino, senza la variazione globale e senza la
+  conversione alla periodicità della riga. Con uno sconto globale del 10% su una voce da 100 €, un'eccezione a 88 € vale uno sconto di 12 €.
+  Nessuna modifica, né al DB né al BE/FE.
+* **Non scelta**: il prezzo che il contratto darebbe senza l'eccezione, cioè con variazione e periodicità (2 € nello stesso esempio). Se si
+  riapre, si riparte da qui.
+* ⚠️ **Conseguenza da tenere presente**: su una riga con periodicità diversa da quella del listino il confronto mette insieme importi di periodi
+  diversi. Letto dal §14.2 d, non provato.
+
+### 17.7 Garanzie ritirate
+
+| Che cosa si toglie | Chi ci contava | Esito |
+| --- | --- | --- |
+| «Un contratto attivo con un listino ha una versione, ed è quella dei suoi prezzi» | lato DB: il lister, i kit, il risolutore delle righe e dei prezzi, la capability | si adeguano: chiedono la versione a una data (`-02`) |
+| | lato applicativo: i lettori del §14.2 a | nel §17.5; senza la versione leggono quella in vigore oggi |
+| «Una bozza successiva copre la scadenza di un listino» | `fn_listini_in_scadenza_senza_successore` e chi la mostra | ritirata di proposito (P-3): l'avviso resta acceso |
+
+### 17.8 Un limite di prima, non corretto
+
+La chiave di un pezzo è a mese. Se un contratto finisce a metà mese, quel mezzo mese è addebitato, e poi la fine si sposta in avanti, il resto del mese avrebbe la
+stessa chiave e non esce. Letto dal corpo, non provato. Non nasce da questo giro.

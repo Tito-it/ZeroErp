@@ -1,6 +1,6 @@
 # Guida — Gestione Contratti vendita
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -14,7 +14,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [vendite.fn_resolve_prezzo_listino_v2](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2) — resolver pricing bundle-aware, STADIO 1
-> * [vendite.trgfn_contratti_freeze_listino_versione](/dbzero/vendite/manual/trgfn_contratti_freeze_listino_versione) — snapshot versione listino a DRAFT→ATTIVO
+> * [vendite.trgfn_contratti_freeze_listino_versione](/dbzero/vendite/manual/trgfn_contratti_freeze_listino_versione) — all'attivazione: il listino ha i prezzi? e, a prezzi bloccati, la versione si fissa
 > * [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — che cosa della testata si cambia ancora dopo la bozza
 > * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/manual/trgfn_doc_righe_lock_fuori_bozza) — righe solo in bozza (building block condiviso con DDT e ordini)
 > * [script.fn_check_articolo_riga](/dbzero/script/funzioni/fn_check_articolo_riga) — quali articoli ammette una riga (contratto e offerta): AGGIUNTA già in listino, OVERRIDE ed ESCLUSIONE solo su un articolo del listino, solo componente, kit senza componenti, figlio di bundle
@@ -87,7 +87,8 @@ Contiene il contesto commerciale e i parametri di pricing:
 * **chi** (`billing_account_id`, `istanza_utility_id`)
 * **per cosa** (`utility_id`, `ambito`: COMMODITY / COMMERCIO)
 * **quando** (`data`, `valido_dal`, `valido_al`)
-* **listino** (`listino_id` nullable, `listino_versione_id` nullable — fissato all'attivazione)
+* **listino** (`listino_id` nullable) e **prezzi bloccati** (`listino_versione_bloccata`): se i prezzi seguono il
+  listino o restano quelli di una sua versione, `listino_versione_id` (§4.2)
 * **variazione globale** (`tipo_variazione_globale`, `valore_variazione_globale`) — opzionale;
   si applica a tutte le righe listino salvo override puntuale
 * **canone**: il mese da cui si contano i periodi (`mese_partenza_canone`) e se i
@@ -96,8 +97,8 @@ Contiene il contesto commerciale e i parametri di pricing:
 * **categoria cliente** al momento della creazione (`categoria_cliente_id`) — snapshot
   congelato, non segue variazioni anagrafica
 
-I campi `listino_id`, `listino_versione_id`, `tipo_variazione_globale`,
-`valore_variazione_globale` diventano **immutabili** al passaggio in ATTIVO
+I campi `listino_id`, `listino_versione_bloccata`, `listino_versione_id`,
+`tipo_variazione_globale`, `valore_variazione_globale` diventano **immutabili** al passaggio in ATTIVO
 (lock post-attivazione — vedi §6).
 
 ### 2.2 Eccezioni `contratti_righe`
@@ -241,7 +242,7 @@ i successori perderebbero il riferimento da cui nascono.
 > più un semplice cambio-stato "Attiva": l'operatore usa l'azione **Emetti**
 > (endpoint `POST /api/v1/vendite/contratti/<id>/emetti/`, dialog
 > `ContrattoEmissioneDialog`), che in **una transazione atomica** esegue il cambio
-> stato + il freeze della versione listino + la **generazione del PDF** (con
+> stato + i controlli sul listino + la **generazione del PDF** (con
 > eventuali allegati). Vale l'invariante "contratto ATTIVO ⇒ esiste un documento
 > PDF". Un `cambia_stato` diretto verso ATTIVO è **rifiutato**.
 
@@ -255,9 +256,12 @@ interviene BEFORE UPDATE sulla colonna `stato_doc_contratto_id`. In sequenza:
    `E_CONTRATTO_NEGOZIATO_PURO_SENZA_RIGHE` (451). Su un contratto senza listino
    l'OVERRIDE non è applicabile (presuppone l'articolo presente nel listino):
    l'unica via di valorizzazione è l'AGGIUNTA con prezzo.
-2. **Snapshot versione listino**: se il contratto ha `listino_id` valorizzato,
-   cerca la versione attiva alla data corrente e scrive `listino_versione_id`.
-   Da quel momento la versione è **congelata** (§4.2 per le implicazioni runtime).
+2. **Il listino deve avere i prezzi**: se il contratto ha un listino, serve una versione in
+   vigore dal primo giorno del contratto, o da oggi se il contratto è già cominciato;
+   altrimenti `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO`. Un contratto che parte fra un
+   mese si attiva quindi oggi anche se il listino comincia lo stesso giorno.
+   Se i **prezzi sono bloccati**, quella versione si scrive in `listino_versione_id` e resta
+   fissata (§4.2). Se ce n'è già una, quella dell'offerta firmata, resta quella.
 3. **Lock**: da ATTIVO in poi, testata e righe sono immutabili (§6).
 
 ---
@@ -270,32 +274,43 @@ Il resolver prezzi `fn_resolve_prezzo_listino_v2` valuta tre stadi in cascata:
 
 ```text
 STADIO 0: promo_articoli (overlay)
-STADIO 1: contratto attivo (OVERRIDE / ESCLUSIONE / AGGIUNTA + listino con versione fissata)
+STADIO 1: contratto attivo (OVERRIDE / ESCLUSIONE / AGGIUNTA + listino del contratto)
 STADIO 2: matrice categorie_clienti_listini (listino categoria)
 ```
 
 Il contratto è **STADIO 1**: se esiste un contratto ATTIVO per il BA alla data
 richiesta, i prezzi vengono risolti da lì prima di guardare la categoria cliente.
 
-### 4.2 Versione listino fissata all'attivazione
+### 4.2 Il contratto segue il listino, salvo i prezzi bloccati
 
-In DRAFT il contratto "segue" la versione corrente del listino: ogni volta che
-si legge la preview righe, il resolver usa la versione attiva alla data odierna.
+Il contratto è legato al **listino**, non a una sua versione. Il prezzo di una data è quello della
+versione in vigore **quel giorno**: quando ne esce una nuova, il contratto la segue dal suo primo giorno, in
+bozza come da attivo. La versione da cui viene un prezzo sta su ogni riga di commessa, non sulla testata.
 
-Alla transizione DRAFT → ATTIVO il trigger **fissa** `listino_versione_id`:
+Chi promette al cliente un prezzo fermo sceglie i **prezzi bloccati** (`listino_versione_bloccata`):
 
-* da quel momento il contratto legge **sempre quella versione specifica** del
-  listino, anche se nel frattempo ne esce una v6, v7, ecc.
-* il cliente ha un prezzo prevedibile per tutta la durata del contratto
-* gli articoli non presenti nella versione fissata (aggiunti in versioni
-  successive) **non** sono automaticamente disponibili nel contratto
+* il contratto tiene per **tutta la sua durata** i prezzi di una versione, `listino_versione_id`, anche
+  quando quella versione è finita;
+* la versione si fissa all'attivazione: quella in vigore dal primo giorno del contratto, o oggi se è già
+  cominciato. Se il contratto nasce da un'[offerta](/guide/gestione-offerte-commerciali) a prezzi
+  bloccati, è quella che il cliente ha firmato, anche se nel frattempo il listino è cambiato;
+* valgono anche per le quote fisse e per i kit: §4-bis.3 dice che cosa cambia;
+* la variazione globale e le eccezioni si applicano come negli altri contratti.
 
-**Conseguenza in DRAFT**: se durante la lavorazione della bozza viene pubblicata
-una nuova versione del listino, la preview si aggiorna automaticamente ai nuovi
-prezzi. Gli OVERRIDE e AGGIUNTA già inseriti restano validi (puntano all'articolo,
-non alla versione). Il banner UI segnala il drift: "Il listino è stato aggiornato
-alla v6 — le tue eccezioni fanno ancora riferimento alla v5, rivedi prima di
-attivare".
+La scelta si fa **in bozza** e solo con un listino. Da attivo non si mette e non si toglie (§6.1). Non ha
+una scadenza sua: allungando il contratto il blocco resta, un contratto nuovo riparte dal listino. In bozza,
+togliere la scelta o cambiare listino toglie anche la versione.
+
+Per un cliente con prezzi **diversi** da quelli del listino la strada resta un'altra: un'eccezione sulla riga, o un
+listino dedicato.
+
+**Le eccezioni e una versione nuova.** OVERRIDE e AGGIUNTA puntano all'articolo, non alla versione, e restano
+valide. Su una bozza conviene rivederle: il prezzo di listino con cui si confrontano può essere cambiato.
+
+**Chi gestisce il listino lo deve sapere.** Chiudere un listino, o attivare una versione con una fine, può lasciare
+senza prezzi i contratti che lo seguono: quanti sono, e da quale giorno, lo dice
+[`vendite.fn_listino_contratti_senza_prezzi`](/dbzero/vendite/funzioni/fn_listino_contratti_senza_prezzi). Quelli a prezzi bloccati non
+contano.
 
 ### 4.3 Logica di risoluzione prezzo (STADIO 1)
 
@@ -308,8 +323,8 @@ Dato un articolo richiesto per il contratto, il resolver cerca in `contratti_rig
    il prezzo negoziato definitivo.
 3. **Riga AGGIUNTA** → usa `prezzo_unitario` (`origine = CONTRATTO_AGGIUNTA`).
    Vale anche se il contratto non ha listino.
-4. **Nessuna eccezione + listino presente** → legge il prezzo dalla versione
-   listino fissata e applica eventuale `tipo_variazione_globale` + `valore_variazione_globale`
+4. **Nessuna eccezione + listino presente** → legge il prezzo dalla versione del
+   listino in vigore alla data (quella fissata, a prezzi bloccati: §4.2) e applica eventuale `tipo_variazione_globale` + `valore_variazione_globale`
    (`origine = CONTRATTO_LISTINO`).
 5. **Nessuna eccezione + nessun listino** → `E_ARTICOLO_NON_NEGOZIATO_SU_CONTRATTO_C`.
 
@@ -392,8 +407,9 @@ Come si calcola il periodo:
   proporzione**: i mesi interi a mesi, il mese a metà a giorni;
 * un periodo che **scavalca il 31 dicembre** si spezza in due righe di commessa, una per
   anno, per la competenza contabile;
-* i periodi **arretrati** si recuperano: ogni giro riparte dal giorno dopo l'ultimo
-  periodo addebitato, quindi un giro saltato non perde niente.
+* i periodi **arretrati** si recuperano: ogni giro cerca i periodi **non ancora addebitati**
+  dall'inizio del contratto, anche se stanno in mezzo a periodi già addebitati. Un giro saltato,
+  o un mese che il listino non copriva, non si perde.
 
 La quantità del periodo:
 
@@ -404,6 +420,21 @@ La quantità del periodo:
 
 Il prezzo è quello della riga (OVERRIDE, AGGIUNTA), oppure quello del listino del
 contratto **all'inizio del periodo**, con la variazione globale (ADESIONE, quota fissa).
+Se il listino cambia a metà di un periodo, il periodo cominciato finisce col suo prezzo.
+
+Quando il listino ha una **versione nuova**, dal primo periodo che comincia dopo:
+
+| Nella versione nuova | Il contratto che segue il listino | Il contratto a prezzi bloccati |
+| --- | --- | --- |
+| una voce cambia prezzo | paga il prezzo nuovo | paga il prezzo di prima |
+| una quota fissa cambia periodicità | finisce il periodo in corso, poi usa la nuova | tiene la sua |
+| una quota fissa in più | comincia a pagarla | non la paga |
+| una quota fissa in meno | smette di pagarla | continua |
+| manca un articolo preso con un'ADESIONE | l'addebito si ferma e si vede nel Backlog (§4-bis.5) | continua |
+
+> **Esempio.** Quota da 100 € al mese, versione nuova dal 1° settembre a 120 €. Al primo giro di novembre un
+> contratto di giugno che segue il listino addebita giugno, luglio e agosto a 100 €, e settembre, ottobre e
+> novembre a 120 €. Lo stesso contratto a prezzi bloccati ne addebita sei da 100 €.
 
 Se l'ADESIONE ha una **periodicità diversa da quella del listino**, vale quella della riga e il prezzo si converte:
 una voce da 10 € al mese su una riga trimestrale costa 30 € a trimestre, una da 30 € a trimestre su una riga mensile
@@ -413,8 +444,8 @@ stampato mostrano lo stesso prezzo che si addebita. Il prezzo di un OVERRIDE o d
 della riga.
 
 Un **kit** che il contratto non negozia (la quota fissa di un kit, l'ADESIONE su un kit,
-una tantum o a canone) non ha componenti sulla riga: li prende dal listino del contratto,
-alla data del pezzo, ciascuno al prezzo che il listino gli dà dentro il kit. Il prezzo del
+una tantum o a canone) non ha componenti sulla riga: li prende dal listino del contratto
+(dalla versione fissata, a prezzi bloccati), alla data del pezzo, ciascuno al prezzo che il listino gli dà dentro il kit. Il prezzo del
 kit è la loro somma (prezzo × coefficiente della distinta). Oggi, sui componenti di un kit,
 la variazione globale non si applica: è la regola del resolver, la stessa dell'anteprima
 delle righe. In commessa il kit arriva coi suoi componenti, come quello negoziato (§5).
@@ -435,7 +466,8 @@ come **periodo** le date del pezzo addebitato.
 Con il canone anticipato, quando il contratto cessa a metà periodo il periodo è già
 stato addebitato per intero. Il push allora **storna la parte non goduta**: una riga
 negativa, allo stesso prezzo, per quanto si sarebbe addebitato in meno con la fine
-nota. Le righe negative vanno nella fattura successiva: se lì si compensano con altri
+nota. Conta il periodo com'è stato addebitato: se intanto il listino ha cambiato periodicità, o non ha
+più quella quota, lo storno non cambia. Le righe negative vanno nella fattura successiva: se lì si compensano con altri
 addebiti, la fattura resta una fattura con una riga negativa; se il documento somma
 negativo, nasce **nota di credito**, e cita le fatture dei periodi che storna (vedi
 [Fatturazione](/guide/fatturazione#la-natura-la-da-il-segno-del-documento)).
@@ -456,13 +488,19 @@ Un canone **non parte** se:
 * la quota fissa del listino non si eroga più a canone (il catalogo è cambiato dopo
   l'attivazione del listino);
 * è a durata su un'unità di misura che non si conta dal calendario;
-* il listino non ha un prezzo alla data del periodo.
+* il **listino non ha una versione** il primo giorno del periodo (è finito, o fra due versioni c'è un
+  vuoto). Nessun periodo si perde: appena una versione copre quel giorno, anche a ritroso, il
+  periodo si addebita. Ai contratti a prezzi bloccati non succede;
+* l'articolo di un'ADESIONE **non è più nel listino**: il contratto non prende il prezzo di un altro
+  listino, si ferma e lo dice;
+* la voce c'è ma non ha un prezzo alla data del periodo.
 
 Il contratto compare allora nel **Backlog** come anomalia, «Rivedi il contratto»; quello
 che ha solo addebiti maturati da mandare compare come «Esegui il push dei canoni» (vedi
 [Cruscotti fatturazione §4](/guide/cruscotti-fatturazione)). Le righe sono chiuse fuori
 dalla bozza (§6.2): un canone che non può partire su un contratto attivo si risolve fuori
-dalla riga, con un contratto nuovo o con il prezzo nel listino. Una quota fissa del listino
+dalla riga, con un contratto nuovo, con una versione del listino che copra il vuoto o con l'articolo
+nella versione nuova. Una quota fissa del listino
 senza periodicità, invece, nasce solo da un cambio del catalogo: il listino la pretende
 all'attivazione e non la lascia togliere dopo
 ([Gestione listini §2.1](/guide/gestione-listini#21-listino)).
@@ -474,7 +512,10 @@ canone a quantità fissa sull'unità di misura delle ore.
 Dove sta la regola, per chi sviluppa: una funzione sola, che il push e la dashboard
 leggono tutti e due —
 [`vendite.fn_contratti_addebiti_maturati`](/dbzero/vendite/manual/fn_contratti_addebiti_maturati).
-I periodi li calcola [`vendite.fn_canone_periodi`](/dbzero/vendite/funzioni/fn_canone_periodi).
+I periodi di un contratto, con la versione, la quota e la periodicità di ciascuno, li cammina
+[`vendite.fn_contratto_canone_pezzi`](/dbzero/vendite/funzioni/fn_contratto_canone_pezzi); la regola del calendario è
+[`vendite.fn_canone_periodi`](/dbzero/vendite/funzioni/fn_canone_periodi). Quale versione vale a una data lo dice
+[`vendite.fn_listino_versione_alla_data`](/dbzero/vendite/funzioni/fn_listino_versione_alla_data).
 
 ---
 
@@ -526,7 +567,7 @@ Dopo l'attivazione il contratto è un documento firmato: quasi tutto resta com'e
 | data, valuta | fermi | fermi |
 | cliente (billing account, istanza) | fermo | fermo |
 | utility, azienda che emette | ferme (già in bozza) | ferme |
-| listino, versione, variazioni globali, ambito, decorrenza, contratto padre, categoria cliente | fermi | fermi |
+| listino, prezzi bloccati, versione, variazioni globali, ambito, decorrenza, contratto padre, categoria cliente | fermi | fermi |
 | offerta e sorgente da cui nasce | ferme | ferme |
 | fine validità (`valido_al`), CIG, CUP, codice commessa, note | **si cambiano** | fermi |
 
@@ -614,7 +655,7 @@ variazione globale) passa per tre gate:
    │ + eccezioni righe │                             └─────────────┘
    └────────┬──────────┘
             │
-            │ Emissione (/emetti/): genera PDF + fissa listino_versione_id
+            │ Emissione (/emetti/): genera PDF + fissa la versione a prezzi bloccati
             │               + blocca testata e righe (transazione atomica)
             │
    ┌────────▼──────────┐
@@ -649,6 +690,7 @@ L'attivazione fallisce (oltre alle guard trigger) se:
   riceve `E_CONTRATTO_OVERLAP_ESISTENTE`, col numero di quel contratto. La regola
   sta in [`script.fn_check_contratto_sovrapposto`](/dbzero/script/funzioni/fn_check_contratto_sovrapposto),
   e il vincolo di esclusione resta la difesa dura
+* il listino del contratto non ha una versione in vigore dal suo primo giorno, o da oggi se è già cominciato (§3.2)
 * il contratto è "negoziato puro" (senza listino) e non ha **almeno una riga
   AGGIUNTA con prezzo valorizzato**
 * ci sono approvazioni prezzo PENDING non risolte
@@ -666,8 +708,8 @@ L'attivazione fallisce (oltre alle guard trigger) se:
 5. Nessuna eccezione necessaria → clicca **"Emetti"** → si apre il dialog di
    emissione (scelta template + eventuali allegati) → conferma: il sistema genera il
    PDF e **attiva** il contratto nella stessa operazione
-6. L'emissione fissa la versione listino corrente — il cliente mantiene i prezzi
-   della v5 anche quando viene pubblicata la v6
+6. Quando il listino passa dalla v5 alla v6, il cliente paga i prezzi della v6 con lo stesso sconto. Se gli si
+   sono promessi quelli della v5, in bozza si scelgono i **prezzi bloccati** (§4.2)
 
 ### 9.2 Cliente VIP con override su articoli specifici
 
@@ -726,13 +768,13 @@ Codici sollevati dal dominio contratti (registrati in `config.messaggi_errore`):
 | `E_DELETE_CONTRATTO_CON_SUCCESSIVI` | 1452 | 409 | Eliminazione di un contratto che è il precedente di altri contratti |
 | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 500 | 409 | Un contratto nuovo (anche il rinnovo) per un'azienda ritirata ([Gli Emittenti Fiscali](/guide/emittenti-fiscali)) |
 | `E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA` | 1574 | 409 | La scadenza di un contratto di un'azienda ritirata allungata o tolta: il contratto in corso arriva alla sua scadenza; accorciarla (cessazione) passa |
-| `E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO`          | 450 | 422  | AGGIUNTA su articolo già presente nel listino fissato — usare OVERRIDE                                                   |
+| `E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO`          | 450 | 422  | AGGIUNTA su articolo già presente nel listino del contratto — usare OVERRIDE                                                   |
 | `E_CONTRATTO_NEGOZIATO_PURO_SENZA_RIGHE`       | 451 | 422  | Attivazione contratto senza listino e senza almeno una riga AGGIUNTA con prezzo valorizzato                              |
 | `E_CONTRATTO_CAMPI_BLOCCATI_POST_ATTIVAZIONE`  | 452 | 422  | ⛔ Ritirato il 2026-10-10: il pricing di un contratto fuori bozza lo ferma `E_DOC_CONDIZIONI_FUORI_BOZZA` (§6.1)         |
 | `E_ARTICOLO_ESCLUSO_DA_CONTRATTO`              | 453 | 422  | Resolver chiede prezzo per articolo con ESCLUSIONE attiva                                                                |
 | `E_CONTRATTO_LISTINO_RIMOZIONE_CON_ECCEZIONI`  | 454 | 422  | ⛔ Ritirato il 2026-10-11: ora `E_DOC_LISTINO_RIMOZIONE_CON_ECCEZIONI` (§6.3), comune a contratto e offerta              |
 | `E_CONTRATTO_ESCLUSIONE_FIGLIO_BUNDLE_VIETATA` | 455 | 422  | ESCLUSIONE su un articolo che è componente (figlio) di un bundle del listino — escludere il padre bundle                 |
-| `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO` | 1201 | 409 | Attivazione di un contratto con listino che non ha una versione in vigore oggi (il DB congela la versione all'attivazione). In DRAFT il listino si sceglie comunque |
+| `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO` | 1201 | 409 | Attivazione di un contratto il cui listino non ha una versione in vigore dal primo giorno del contratto (da oggi, se è già cominciato). In DRAFT il listino si sceglie comunque |
 | `E_ARTICOLO_NON_NEGOZIATO_SU_CONTRATTO_C`      | —   | 422  | Contratto senza listino e nessuna eccezione per l'articolo                                                               |
 | `E_OFFERTA_ORDINE_GIA_GENERATO`                | 478 | 409  | Push offerta → contratto quando l'offerta ha già generato un **ordine** (mutua esclusività XOR)                          |
 | `E_OFFERTA_CONTRATTO_GIA_GENERATO`             | —   | 409  | Push offerta → contratto già generato (idempotenza)                                                                      |
@@ -757,20 +799,18 @@ vivono **solo le eccezioni**. Il listino è un riferimento esterno letto in runt
 dal resolver. Questo mantiene la tabella snella e la semantica delle righe sempre
 chiara: se una riga esiste, è un'eccezione intenzionale.
 
-### 11.2 Snapshot della versione e immutabilità
+### 11.2 Il prezzo si fotografa quando si addebita
 
-La fissazione di `listino_versione_id` all'attivazione è l'equivalente contrattuale
-degli snapshot riga-per-riga dei preventivi: la fotografia dei prezzi viene congelata
-al momento della firma. La versione listino, già immutabile per design
-(`valido_dal/valido_al` non modificabili sulle righe), garantisce che il contratto
-non risenta di modifiche future al catalogo prezzi.
+Il preventivo fotografa i prezzi riga per riga, quando si scrive. Il contratto no: porta le condizioni (listino,
+variazione, eccezioni), e il prezzo si fotografa sulla riga di **commessa**, quando il periodo si addebita,
+insieme alla versione di listino da cui viene. Ciò che è già addebitato non cambia più, qualunque cosa faccia il
+listino. I prezzi bloccati spostano la fotografia alla firma: il contratto tiene la versione, che fuori dalla
+bozza non si modifica.
 
-Parallelo con i preventivi:
-
-| Artefatto  | Snapshot di                                                | Destinazione                     |
-| ---------- | ---------------------------------------------------------- | -------------------------------- |
-| Preventivo | Prezzo riga-per-riga (materializzato in `prezzo_unitario`) | Commessa → fattura una tantum    |
-| Contratto  | Versione listino (snap di `listino_versione_id`)           | Pipeline fatturazione ricorrente |
+| Artefatto  | Che cosa si fotografa, e quando                                      | Destinazione                     |
+| ---------- | -------------------------------------------------------------------- | -------------------------------- |
+| Preventivo | Il prezzo di ogni riga, quando si scrive                             | Commessa → fattura una tantum    |
+| Contratto  | Il prezzo del periodo, quando si addebita; a prezzi bloccati, la versione del listino all'attivazione | Pipeline fatturazione ricorrente |
 
 ### 11.3 Trigger DB come ultima difesa
 
@@ -800,8 +840,8 @@ sono gli stessi in tutti i domini. Vedi [modello componenti BoM](/dev/manual/mod
 | **ADESIONE**                 | Eccezione di riga: articolo del listino che il cliente prende, al prezzo del listino. Si addebita                   |
 | **Quota fissa**              | Voce del listino a canone che ogni contratto del listino paga da sé, a periodi, salvo un'eccezione che la cambia     |
 | **Storno del canone**        | Riga negativa che restituisce la parte di un canone anticipato non goduta dopo la cessazione                        |
-| **Versione listino fissata** | `listino_versione_id` snapshot all'attivazione. Il contratto legge sempre quella versione                           |
-| **Drift listino**            | In DRAFT, se esce una nuova versione del listino mentre si lavorano le eccezioni, il banner UI avverte              |
+| **Prezzi bloccati**          | `listino_versione_bloccata`: il contratto tiene per tutta la durata i prezzi di una versione, `listino_versione_id` |
+| **Drift listino**            | In DRAFT, una nuova versione del listino esce mentre si lavorano le eccezioni: conviene rivederle                   |
 | **Lock post-attivazione**    | Da ATTIVO in poi, testata e righe sono immutabili — trigger DB enforced                                             |
 | **Negoziato puro**           | Contratto senza listino: tutte le righe sono AGGIUNTA, nessun listino di riferimento                                |
 | **STADIO 1**                 | Posizione del contratto nella cascata del resolver pricing v5 (dopo promo, prima di categoria)                      |
@@ -830,8 +870,8 @@ Il parallelo nel modello:
 Perché i due documenti esistono separati e non si usa il preventivo come proposta di
 contratto? Il preventivo è una fotografia riga-per-riga a un dato istante (snapshot
 materializzato, articoli + quantità + prezzi specifici). L'offerta commerciale è una
-proposta di **condizioni quadro** (listino + variazione + delta), e il suo "snapshot"
-è la versione del listino — la stessa struttura del contratto. La simmetria del modello
+proposta di **condizioni quadro** (listino + variazione + delta), la stessa struttura del
+contratto, e il suo "snapshot" è la versione del listino. La simmetria del modello
 implica che i due artefatti abbiano snapshot strutturalmente diversi, e usare il
 preventivo come offerta commerciale sarebbe una forzatura semantica.
 

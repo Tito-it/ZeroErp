@@ -6,6 +6,8 @@
 --   vendite.fn_listini_in_scadenza_senza_successore (20261031-27) e il suo
 --   parametro LISTINI_SCADENZA_PREAVVISO_GIORNI (seed config/parameters.csv).
 --   Brief: brief-db-liste-datatable-grezze-secondo-giro §3.1.
+-- ⚠️ Attesa cambiata, rev 2026-12-17 (brief-db-listino-versione-chiusa-dalle-date, giro 2, P-3, 20261217-23):
+--   una bozza non da' prezzi, quindi non e' un successore: L3 e' in scadenza (5).
 --
 -- ⭐ TUTTO COSTRUITO: mondo e listini dai builder dbops.fn_pgtap_crea_*, i
 --   successori scritti qui. N non si assume: si legge dal parametro con la
@@ -15,7 +17,7 @@
 -- I LISTINI COSTRUITI (oggi = la data operativa, N = il preavviso):
 --   L1  versione ATTIVA fino a oggi+N, nessun successore            → in scadenza
 --   L2  versione ATTIVA fino a oggi+N+1                             → fuori finestra
---   L3  fino a oggi+N, successore in BOZZA dal giorno dopo          → coperto
+--   L3  fino a oggi+N, successore in BOZZA dal giorno dopo          → in scadenza
 --   L4  fino a oggi+N, successore ATTIVO dal giorno dopo            → coperto
 --   L5  fino a oggi+N, BOZZA che nasce PRIMA della fine             → non e' un successore
 --
@@ -24,9 +26,9 @@
 --    2) il parametro c'e' ed e' un intero positivo
 --    3) L1 e' in scadenza, coi giorni rimanenti = N
 --    4) L2 non e' in scadenza: la fine cade il giorno dopo la finestra
---    5) L3 non e' in scadenza: il successore in preparazione lo copre
+--    5) L3 e' in scadenza: un successore in bozza non da' prezzi
 --    6) L4 non e' in scadenza: il successore operativo lo copre
---    7) L5 e' in scadenza: una bozza che nasce prima della fine non subentra
+--    7) L5 e' in scadenza: nemmeno una bozza che nasce prima della fine
 --    8) a una data diversa da oggi i giorni rimanenti si contano da quella data
 --    9) una riga per versione: nessun listino della fixture esce due volte
 -- ------------------------------------------------------------
@@ -131,14 +133,14 @@ SELECT is(pg_temp.giorni('L1'), (SELECT n FROM tmp_lss_n),
 SELECT is(pg_temp.giorni('L2'), NULL::integer,
     '4) L2 (fine a oggi+N+1) non e'' in scadenza: la fine cade fuori dalla finestra');
 
-SELECT is(pg_temp.giorni('L3'), NULL::integer,
-    '5) L3 non e'' in scadenza: il successore in preparazione (BOZZA dal giorno dopo) lo copre');
+SELECT is(pg_temp.giorni('L3'), (SELECT n FROM tmp_lss_n),
+    '5) L3 e'' in scadenza: il successore in BOZZA dal giorno dopo non da'' prezzi');
 
 SELECT is(pg_temp.giorni('L4'), NULL::integer,
     '6) L4 non e'' in scadenza: il successore operativo (ATTIVA dal giorno dopo) lo copre');
 
 SELECT is(pg_temp.giorni('L5'), (SELECT n FROM tmp_lss_n),
-    '7) L5 e'' in scadenza: una bozza che nasce prima della fine non e'' un successore');
+    '7) L5 e'' in scadenza: una bozza non e'' un successore, da qualunque giorno parta');
 
 -- ============================================================
 -- 8..9 — la data e la grana
@@ -150,8 +152,8 @@ SELECT is(
     (SELECT count(*)::integer
        FROM vendite.fn_listini_in_scadenza_senza_successore() s
        JOIN tmp_lss_l l ON l.listino_id = s.listino_id),
-    2,
-    '9) una riga per versione: della fixture escono L1 e L5, una volta ciascuno');
+    3,
+    '9) una riga per versione: della fixture escono L1, L3 e L5, una volta ciascuno');
 
 SELECT * FROM finish();
 ROLLBACK;

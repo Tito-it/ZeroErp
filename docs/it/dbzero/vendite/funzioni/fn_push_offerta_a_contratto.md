@@ -215,6 +215,7 @@ BEGIN
             utility_id,
             listino_id,
             listino_versione_id,
+            listino_versione_bloccata,
             valore_variazione_globale,
             tipo_variazione_globale,
             valido_dal,
@@ -232,7 +233,11 @@ BEGIN
             v_offerta.istanza_utility_id,
             v_offerta.utility_id,
             v_offerta.listino_id,
-            v_offerta.listino_versione_id,
+            -- A prezzi bloccati il contratto tiene la versione che il cliente
+            -- ha firmato; altrimenti segue il listino e non ne porta una.
+            CASE WHEN v_offerta.listino_versione_bloccata
+                 THEN v_offerta.listino_versione_id END,
+            v_offerta.listino_versione_bloccata,
             v_offerta.valore_variazione_globale,
             v_offerta.tipo_variazione_globale,
             v_offerta.validita_dal,
@@ -460,21 +465,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_push_offerta_a_contratto(p_offerta_id bigint, p_pratica_id bigint, p_chiudi_contratto_esistente boolean)
-IS 'Genera un contratto DRAFT da un''offerta commerciale in uno stato di accettazione. Blocca l''offerta (FOR UPDATE,
-sotto RLS) prima di cercarne i documenti, come vendite.fn_genera_ordine_da_offerta: i due verbi sulla stessa
-offerta si mettono in fila. Un''offerta genera al piu'' un documento vivo fra contratto e ordine, letti da
-vendite.fn_offerta_documenti_vivi (E_OFFERTA_CONTRATTO_GIA_GENERATO, E_OFFERTA_ORDINE_GIA_GENERATO), col
-bersaglio sul documento gia'' generato, in un array; un documento annullato conserva la provenienza ma non
-consuma l''offerta. Applica la successione dei contratti (lucchetto di transazione sulla combinazione conto,
-istanza, utility e ambito, sovrapposizione, instradamento; p_chiudi_contratto_esistente). La testata porta la
-provenienza: OFFERTA_COMMERCIALE con la chiave dell''offerta da script.fn_sorgente_provenienza (letta una volta
-per testata e righe). Copia gli indirizzi ammessi per CONTRATTO, le utility, e le eccezioni dell''offerta come
-righe del contratto, una per eccezione nell''ordine dell''id, coi loro componenti e con le marche di approvazione
-prezzo 1:1. Ogni riga porta la provenienza: OFFERTA_COMMERCIALE con la chiave dell''offerta da
-script.fn_sorgente_provenienza, e in sorgente_riga l''eccezione copiata. L''aggancio facoltativo alla pratica
-(p_pratica_id) scrive il contratto come COLLEGATO in pratiche.pratiche_sorgenti, con la sua chiave testuale:
-l''id, perche'' il tipo CONTRATTO ha chiave id. Gli indici unici uq_contratti_sorgente_offerta e
-uq_ordini_v_sorgente_offerta valgono sui soli documenti vivi. SECURITY INVOKER.';
+IS 'Genera un contratto DRAFT da un''offerta commerciale in uno stato di accettazione. Blocca l''offerta (FOR UPDATE, sotto RLS) prima di cercarne i documenti, come vendite.fn_genera_ordine_da_offerta: i due verbi sulla stessa offerta si mettono in fila. Un''offerta genera al piu'' un documento vivo fra contratto e ordine, letti da vendite.fn_offerta_documenti_vivi (E_OFFERTA_CONTRATTO_GIA_GENERATO, E_OFFERTA_ORDINE_GIA_GENERATO), col bersaglio sul documento gia'' generato, in un array; un documento annullato conserva la provenienza ma non consuma l''offerta. Applica la successione dei contratti (lucchetto di transazione sulla combinazione conto, istanza, utility e ambito, sovrapposizione, instradamento; p_chiudi_contratto_esistente). La testata copia le condizioni dell''offerta, compresa la scelta dei prezzi bloccati (listino_versione_bloccata): se e'' vera porta anche la versione di listino firmata dal cliente, altrimenti listino_versione_id resta NULL e il contratto segue il listino. La testata porta la provenienza: OFFERTA_COMMERCIALE con la chiave dell''offerta da script.fn_sorgente_provenienza (letta una volta per testata e righe). Copia gli indirizzi ammessi per CONTRATTO, le utility, e le eccezioni dell''offerta come righe del contratto, una per eccezione nell''ordine dell''id, coi loro componenti e con le marche di approvazione prezzo 1:1. Ogni riga porta la provenienza: OFFERTA_COMMERCIALE con la chiave dell''offerta da script.fn_sorgente_provenienza, e in sorgente_riga l''eccezione copiata. L''aggancio facoltativo alla pratica (p_pratica_id) scrive il contratto come COLLEGATO in pratiche.pratiche_sorgenti, con la sua chiave testuale: l''id, perche'' il tipo CONTRATTO ha chiave id. Gli indici unici uq_contratti_sorgente_offerta e uq_ordini_v_sorgente_offerta valgono sui soli documenti vivi. SECURITY INVOKER.';
 ```
 
 </div>

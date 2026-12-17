@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_contratto_kit_componenti(p_contratto_id, p_articolo_padre_id, p_data)`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -20,7 +20,8 @@ negoziato porta i suoi componenti sulla riga (`contratti_righe_componenti`). Due
 * l'**ADESIONE** su un kit: la riga c'è, ma non ha prezzo né componenti suoi.
 
 Per questi la funzione dà i componenti della versione di listino del contratto
-([`fn_documento_listino_operativo`](/dbzero/vendite/funzioni/fn_documento_listino_operativo)),
+([`fn_listino_versione_alla_data`](/dbzero/vendite/funzioni/fn_listino_versione_alla_data): quella in
+vigore a `p_data`, o la fissata a prezzi bloccati),
 validi alla data, **nella stessa forma** che l'espansore del backend legge dalle
 `*_righe_componenti`: componente, unità operativa (quella del componente), coefficiente della
 distinta, prezzo unitario, esposizione in fattura e la **provenienza del prezzo**: origine,

@@ -1,6 +1,6 @@
 # Guida — Gestione Listini e Pricing
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA
 >
@@ -143,6 +143,17 @@ e lo stato del documento lo cambiano solo operazioni del database.
   lettore ([vendite.fn_versioni_listino_da_chiudere](/dbzero/vendite/funzioni/fn_versioni_listino_da_chiudere)).
 * **La scadenza**: quando la fine validità passa, la versione è finita da sola, dal giorno dopo. Non c'è un
   passaggio di stato né un lavoro automatico che la chiude.
+
+⭐ **Una versione nuova cambia i prezzi dei contratti.** Un contratto segue il suo listino: dal primo periodo che
+comincia con la versione nuova paga i prezzi nuovi, le quote fisse nuove, e smette di pagare quelle tolte. Fanno
+eccezione i contratti a **prezzi bloccati**
+([Gestione contratti §4.2](/guide/gestione-contratti#42-il-contratto-segue-il-listino-salvo-i-prezzi-bloccati)).
+
+* Se il listino finisce, o fra due versioni resta un vuoto, i contratti che lo seguono restano **senza prezzi** per quei
+  giorni: i canoni si fermano, si vedono nel Backlog, e ripartono quando una versione copre il vuoto. Quanti contratti
+  riguarda una fine, e da quale giorno, lo dice
+  [vendite.fn_listino_contratti_senza_prezzi](/dbzero/vendite/funzioni/fn_listino_contratti_senza_prezzi).
+* Un listino in scadenza resta segnalato finché la versione successiva non è **attivata**: una bozza non dà prezzi.
 
 Che cosa si cambia in ogni stato: in **bozza** tutto (righe, prezzi dei componenti, periodicità dei
 kit, variazione percentuale), e la versione si può eliminare; di una versione **in vigore o futura** solo la

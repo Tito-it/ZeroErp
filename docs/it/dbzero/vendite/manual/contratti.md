@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.contratti`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -199,15 +199,19 @@ Campi pricing sulla testata:
 | `listino_id` | bigint | YES | FK a `vendite.listini(id)`. NULL = contratto senza listino di riferimento |
 | `tipo_variazione_globale` | varchar(16) | YES | `PERCENTUALE` o `VALORE_FISSO`. Opzionale anche con listino. |
 | `valore_variazione_globale` | numeric | YES | Valore della variazione globale applicata al listino |
-| `listino_versione_id` | bigint | YES | FK a `vendite.listini_versioni(id)`. NULL in DRAFT; fissato all'attivazione (snapshot versione). Immutabile post-attivazione. |
+| `listino_versione_bloccata` | boolean | NO | Prezzi bloccati. Default `false`: il contratto segue il listino |
+| `listino_versione_id` | bigint | YES | FK a `vendite.listini_versioni(id)`. La versione fissata, solo a prezzi bloccati; altrimenti NULL. Immutabile post-attivazione. |
 | `categoria_cliente_id_snapshot` | smallint | YES | FK a `anagrafiche.categorie_clienti`. Snapshot categoria BA. Auto-populate su INSERT. |
 
-**Snapshot versione listino** (`listino_versione_id`): in DRAFT il contratto segue
-la versione corrente del listino; all'attivazione (DRAFT→ATTIVO) il trigger
+**Prezzi bloccati** (`listino_versione_bloccata`): il contratto segue il listino, e ogni periodo
+prende la versione in vigore al suo primo giorno. Con la scelta attiva tiene invece una versione sola,
+`listino_versione_id`, per tutta la durata: la fissa il trigger
 `trg_contratti_a10_freeze_listino_versione_upd`
 (→ [`trgfn_contratti_freeze_listino_versione`](/dbzero/vendite/funzioni/trgfn_contratti_freeze_listino_versione))
-fissa la versione attiva al momento dell'attivazione — da quel punto il contratto legge sempre quella
-versione, anche se ne esce una successiva.
+all'attivazione, o arriva dall'offerta firmata. Senza la scelta la versione non si scrive:
+`trg_contratti_a01_versione_solo_se_bloccata_ins_upd` la toglie, e lo garantisce
+`chk_contratti_versione_solo_se_bloccata`. La scelta vuole un listino
+(`chk_contratti_versione_bloccata_con_listino`) e fuori dalla bozza non si cambia.
 
 **Righe come eccezioni del listino**: `vendite.contratti_righe` contiene solo le
 **eccezioni** rispetto al listino (non le righe del listino copiate). Ogni riga ha
@@ -229,7 +233,7 @@ Qualsiasi combinazione di listino e variazione globale è ammessa.
 `trg_contratti_a10_freeze_listino_versione_upd`:
 
 * Transizione DRAFT→ATTIVO con `listino_id IS NULL`: richiede almeno una riga AGGIUNTA con `prezzo_unitario NOT NULL`. Errore: `E_CONTRATTO_NEGOZIATO_PURO_SENZA_RIGHE` (451).
-* Transizione DRAFT→ATTIVO con `listino_id IS NOT NULL`: fissa `listino_versione_id` sulla versione attiva a `CURRENT_DATE`. Se non trovata: attivazione consentita, `listino_versione_id` resta NULL (§4.4).
+* Transizione DRAFT→ATTIVO con `listino_id IS NOT NULL`: vuole una versione in vigore alla più tarda fra oggi e `valido_dal`, altrimenti `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO` (1201). A prezzi bloccati la scrive in `listino_versione_id`.
 * Il guard di transizione (`vendite.trgfn_contratti_guard_transizione_stato`) rifiuta
   anche un contratto con una riga che la regola intera (articolo, erogazione, fonte) non ammette
   più: `script.fn_check_righe_documento`, `E_DOC_RIGA_NON_AMMESSA`; la capability spegne «Attiva»
@@ -449,6 +453,9 @@ emittente_fiscale_id)`.
   diventa `uq_contratti_sorgente_offerta`; la cancellazione passa sotto la regola della bozza
   vuota, e la FK del contratto precedente (`fk_contratti_parent`) diventa `NO ACTION`
   (brief-db-sorgente-documento-e-riga).
+* 2026-12-17 — il contratto segue il listino. Arriva `listino_versione_bloccata`; la versione scritta sui
+  contratti attivati prima si toglie, perché nascono tutti non bloccati. Resta sulle righe di commessa già
+  addebitate (brief-db-listino-versione-chiusa-dalle-date).
 
 ---
 

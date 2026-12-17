@@ -1,5 +1,7 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- ⚠️ rev 2026-12-17 (brief-db-listino-versione-chiusa-dalle-date, giro 2, 20261217-08, -19): la versione si fissa solo
+--   sui contratti a prezzi bloccati, e il contratto LV (6) lo e'; la scelta e' fra le colonne ferme (2).
 -- rev 2026-10-26 (brief-modello-documento-vendita §11): il contratto ha la porta sulla colonna di
 --   stato (E_DOC_STATO_SOLO_DAL_VERBO). Le due attivazioni del setup (ATT, LV) passano dalla
 --   fixture dbops.fn_pgtap_porta_a_stato (il verbo, con emetti_contratto concessa); i test 4 e 5
@@ -16,14 +18,14 @@
 -- Indice test (1..13):
 --   Struttura:
 --   1)  Trigger freeze_listino_versione presente su contratti
---   2)  Le quattro colonne di pricing nel lock di testata fuori bozza (rev 2026-10-10: ritirato
+--   2)  Le cinque colonne di pricing nel lock di testata fuori bozza (rev 2026-10-10: ritirato
 --       trg_contratti_a10_lock_post_attivazione_upd, brief-db-testata-dopo-emissione fase 2)
 --   3)  Il BB delle righe (trg_contratti_righe_a05_doc_righe_lock_fuori_bozza) presente su contratti_righe (rev 22-09)
 --
 --   Freeze versione e guard negoziato puro:
 --   4)  DRAFT→ATTIVO senza listino + nessuna AGGIUNTA -> errore E_CONTRATTO_NEGOZIATO_PURO_SENZA_RIGHE
 --   5)  DRAFT→ATTIVO senza listino + AGGIUNTA con prezzo -> ok
---   6)  (COND) DRAFT→ATTIVO con listino + versione attiva -> listino_versione_id fissato
+--   6)  (COND) DRAFT→ATTIVO a prezzi bloccati, con listino + versione attiva -> listino_versione_id fissato
 --
 --   Lock post-attivazione testata (contratti ATTIVI):
 --   7)  UPDATE listino_id su contratto ATTIVO -> bloccato
@@ -169,10 +171,10 @@ SELECT 'PGTAP_S23_DRAFT',
 -- Contratto LV: DRAFT, con listino (per test 6 — condizionale)
 INSERT INTO vendite.contratti(
     numero, billing_account_id, istanza_utility_id, utility_id,
-    stato_doc_contratto_id, valido_dal, valido_al, listino_id)
+    stato_doc_contratto_id, valido_dal, valido_al, listino_id, listino_versione_bloccata)
 SELECT 'PGTAP_S23_LV',
        c.ba_id, c.istanza_utility_id, c.utility_id,
-       c.id_draft, '2074-01-01', '2074-12-31', c.listino_id
+       c.id_draft, '2074-01-01', '2074-12-31', c.listino_id, true
   FROM tmp_s23_ctx c
  WHERE c.listino_id IS NOT NULL;
 
@@ -205,7 +207,7 @@ SELECT ok(
 );
 
 -- ============================================================
--- 2) Le quattro colonne di pricing sono bloccate fuori bozza
+-- 2) Le cinque colonne di pricing sono bloccate fuori bozza
 --    rev 2026-10-10 (brief-db-testata-dopo-emissione, fase 2): il lock
 --    post-attivazione (solo ATTIVO, fascia a10) e' ritirato; le blocca il
 --    building block di testata in ogni stato fuori bozza, e parla prima del
@@ -213,7 +215,7 @@ SELECT ok(
 -- ============================================================
 SELECT ok(
     (SELECT bool_and(script.fn_doc_colonna_ferma_dal_montaggio('vendite.contratti'::regclass, c.col::name, s.stato))
-       FROM (VALUES ('listino_id'), ('listino_versione_id'), ('tipo_variazione_globale'),
+       FROM (VALUES ('listino_id'), ('listino_versione_id'), ('listino_versione_bloccata'), ('tipo_variazione_globale'),
                     ('valore_variazione_globale')) AS c(col),
             (VALUES ('ATTIVO'), ('CESSATO'), ('ANNULLATO')) AS s(stato))
     AND NOT EXISTS (SELECT 1 FROM pg_trigger t
@@ -272,7 +274,7 @@ SELECT CASE
         (SELECT listino_versione_id IS NOT NULL
            FROM vendite.contratti
           WHERE numero = 'PGTAP_S23_LV'),
-        '6) DRAFT→ATTIVO con listino + versione attiva -> listino_versione_id fissato dal freeze trigger'
+        '6) DRAFT→ATTIVO a prezzi bloccati, con listino + versione attiva -> listino_versione_id fissato dal freeze trigger'
     )
 END;
 

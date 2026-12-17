@@ -153,6 +153,7 @@ BEGIN
         utility_id,
         listino_id,
         listino_versione_id,
+        listino_versione_bloccata,
         valore_variazione_globale,
         tipo_variazione_globale,
         validita_dal,
@@ -175,6 +176,7 @@ BEGIN
         -- congela alla SUA emissione. Con la copia, una revisione su una
         -- versione nel frattempo chiusa non si emetteva piu'.
         NULL,
+        oc.listino_versione_bloccata,
         oc.valore_variazione_globale,
         oc.tipo_variazione_globale,
         oc.validita_dal,
@@ -388,7 +390,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_crea_revisione_offerta(p_offerta_id bigint)
-IS 'Crea la revisione N+1 di un''offerta nello stato di emissione del vocabolario (altrimenti E_OFFERTA_REVISIONE_STATO_NON_AMMESSO; E_OFFERTA_NON_TROVATA se l''offerta non c''e'') e ne ritorna l''id. Rifiuta se un prezzo e'' in attesa: il primo motivo di script.fn_check_prezzi_in_attesa, lo stesso con cui la capability spegne «Crea revisione». Copia la testata con il listino e la variazione globale; listino_versione_id nasce NULL e la versione si congela all''emissione della revisione (trgfn_offerte_commerciali_guard_transizione). Copia le eccezioni attive e, per ciascuna, tutti i suoi componenti, anche gli opzionali spenti, rimappati sull''eccezione nuova, e le note di riga di ogni eccezione copiata, col loro flag di stampa (script.fn_note_righe_copia); le note di testata restano della revisione N. Le marche di approvazione prezzo si copiano 1:1; il componente spento in attesa si copia senza marca e senza pratica. Copia le utility e gli indirizzi, tutti gli slot con snapshot e origini. uid e codice nascono nuovi; lo stato iniziale lo mette script.trgfn_doc_stato_iniziale, e il trigger della revisione porta il padre a SUPERATA. Chi crea la revisione lo scrive il trigger di audit, dall''operatore della sessione.';
+IS 'Crea la revisione N+1 di un''offerta nello stato di emissione del vocabolario (altrimenti E_OFFERTA_REVISIONE_STATO_NON_AMMESSO; E_OFFERTA_NON_TROVATA se l''offerta non c''e'') e ne ritorna l''id. Rifiuta se un prezzo e'' in attesa: il primo motivo di script.fn_check_prezzi_in_attesa, lo stesso con cui la capability spegne «Crea revisione». Copia la testata con il listino, la scelta dei prezzi bloccati e la variazione globale; listino_versione_id nasce NULL e la versione si congela all''emissione della revisione (trgfn_offerte_commerciali_guard_transizione). Copia le eccezioni attive e, per ciascuna, tutti i suoi componenti, anche gli opzionali spenti, rimappati sull''eccezione nuova, e le note di riga di ogni eccezione copiata, col loro flag di stampa (script.fn_note_righe_copia); le note di testata restano della revisione N. Le marche di approvazione prezzo si copiano 1:1; il componente spento in attesa si copia senza marca e senza pratica. Copia le utility e gli indirizzi, tutti gli slot con snapshot e origini. uid e codice nascono nuovi; lo stato iniziale lo mette script.trgfn_doc_stato_iniziale, e il trigger della revisione porta il padre a SUPERATA. Chi crea la revisione lo scrive il trigger di audit, dall''operatore della sessione.';
 ```
 
 </div>

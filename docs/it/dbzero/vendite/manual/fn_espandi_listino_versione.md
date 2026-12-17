@@ -1,6 +1,6 @@
 # fn_espandi_listino_versione
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 
 ### Scopo
 
@@ -69,6 +69,7 @@ LANGUAGE plpgsql STABLE
 ## Note operative
 
 - `p_listino_versione_id IS NULL` → zero righe (no raise).
+- I componenti dei kit sono quelli validi oggi o, per una versione che deve ancora cominciare, al suo primo giorno.
 - `STABLE`, nessun side effect.
 - Non risolve la *versione operativa* (snapshot vs lookup): è responsabilità del consumer passare la versione già risolta.
 - Non risolve IVA né eccezioni: sono responsabilità del consumer di dominio.

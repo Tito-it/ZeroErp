@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_push_offerta_a_contratto`
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -92,7 +92,8 @@ sicurezza.
 
 ### Che cosa copia
 
-* **Testata**: billing account, istanza utility, utility, listino e sua versione, variazione
+* **Testata**: billing account, istanza utility, utility, listino, la scelta dei prezzi bloccati e, solo se
+  sono bloccati, la versione firmata, variazione
   globale, validità (dalla validità dell'offerta), `meta`, ed emittente fiscale 1:1
   dall'offerta. Il trigger di default dell'emittente salta (il campo è già valorizzato) e il
   guard di coerenza fra billing account ed emittente lo valida.
@@ -192,6 +193,7 @@ fn_push_offerta_a_contratto
 * 2026-12-15 — il push blocca l'offerta, come il verbo gemello. Prima la leggeva senza bloccarla: un push e una
   generazione d'ordine insieme lasciavano un contratto e un ordine vivi dalla stessa offerta
   (`brief-db-revisione-anagrafiche-fix`).
+* 2026-12-17 — la versione passa al contratto solo a prezzi bloccati (brief-db-listino-versione-chiusa-dalle-date).
 
 ---
 

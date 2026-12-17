@@ -10,6 +10,8 @@
 --
 -- ⚠️ Attesa cambiata (brief-db-listino-versione-chiusa-dalle-date, giro 1b): test 2, 5 e 12. Una
 --   versione finita resta ATTIVA: l'esclusione vale per quel solo stato.
+-- ⚠️ rev 2026-12-17 (giro 2, 20261217-02, -03): test 13. «La fissata, altrimenti quella in vigore» sta
+--   in vendite.fn_listino_versione_alla_data, per qualunque data; la versione operativa la chiede a lei.
 --
 -- Test: la versione del listino in vigore a una data, in UNA sede.
 --   vendite.fn_listino_versione_in_vigore, il vincolo
@@ -225,12 +227,20 @@ SELECT is(
 --   righe, la check del congelamento e i due guard che congelano (emissione
 --   dell'offerta, attivazione del contratto). Chiedono questa funzione
 --   direttamente solo lei e il risolutore dei prezzi.
+-- rev 2026-12-17: al posto suo vendite.fn_listino_versione_alla_data, la stessa
+--   regola a una data data; la leggono la versione operativa, i pezzi dei
+--   canoni, le quote e lo scarto del prezzo.
 SELECT is(
     (SELECT count(*)::integer FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE ((n.nspname, p.proname) IN (
-              ('vendite', 'fn_listino_versione_operativa'),
+              ('vendite', 'fn_listino_versione_alla_data'),
               ('vendite', 'fn_resolve_prezzo_listino_v2_esito'))
              AND regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_listino_versione_in_vigore\s*\(')
+         OR ((n.nspname, p.proname) IN (
+              ('vendite', 'fn_listino_versione_operativa'),
+              ('vendite', 'fn_contratto_canone_pezzi'),
+              ('vendite', 'fn_contratto_prezzo_scarto'))
+             AND regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_listino_versione_alla_data\s*\(')
          OR ((n.nspname, p.proname) IN (
               ('vendite', 'fn_documento_listino_operativo'),
               ('script',  'fn_check_listino_congelabile'),
@@ -249,8 +259,8 @@ SELECT is(
               ('vendite', 'fn_documento_righe_preview'),
               ('vendite', 'fn_offerta_righe_espanse'))
              AND regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_documento_listino_operativo\s*\(')),
-    10,
-    '13) i consumatori chiedono la versione alla sede unica: due direttamente, quattro dalla regola sui valori, quattro dal risolutore delle righe');
+    13,
+    '13) i consumatori chiedono la versione alla sede unica: due direttamente, tre a una data, quattro dalla regola sui valori, quattro dal risolutore delle righe');
 
 SELECT * FROM finish();
 ROLLBACK;

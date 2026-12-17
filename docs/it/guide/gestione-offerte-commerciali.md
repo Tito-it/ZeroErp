@@ -1,6 +1,6 @@
 # Guida — Gestione Offerte commerciali
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -115,6 +115,7 @@ Contiene il contesto commerciale e i parametri di pricing:
 * **chi emette** (`emittente_fiscale_id`) — copiato 1:1 nel contratto generato
 * **listino** (`listino_id` obbligatorio, `listino_versione_id` nullable — fissato
   all'emissione)
+* **prezzi bloccati** (`listino_versione_bloccata`): che cosa succede ai prezzi dopo la firma (§8.3)
 * **variazione globale** (`tipo_variazione_globale`, `valore_variazione_globale`) — opzionale
 * **quando** (`validita_dal`, `validita_al` nullable = senza scadenza)
 * **valuta** (`valuta_id`) — riempita di default dal resolver (vedi §9)
@@ -508,8 +509,8 @@ contratto. Il cuore è la funzione
 
 ### 8.2 Cosa viene copiato 1:1
 
-* **Testata** → contratto DRAFT: billing account, istanza/utility, listino e
-  versione fissata, variazione globale, date di validità, emittente fiscale, valuta,
+* **Testata** → contratto DRAFT: billing account, istanza/utility, listino, la scelta dei
+  prezzi bloccati e, solo se sono bloccati, la versione (§8.3), variazione globale, date di validità, emittente fiscale, valuta,
   metadati. Il nuovo contratto registra l'offerta come sua provenienza.
 * **Eccezioni** → `contratti_righe`: articolo, tipo eccezione, prezzo, quantità,
   parametri di fornitura, e — per ogni eccezione composita — i **componenti BoM**,
@@ -520,6 +521,19 @@ contratto. Il cuore è la funzione
 
 Il contratto nasce in **DRAFT**: il push non lo attiva. Da lì segue il proprio ciclo
 di vita (vedi [Gestione Contratti](/guide/gestione-contratti)).
+
+### 8.3 I prezzi dopo la firma
+
+L'offerta emessa porta la versione del listino di quel giorno: sono i prezzi che il cliente legge e firma. Che
+cosa paga dopo dipende dalla scelta fatta in bozza:
+
+* **senza prezzi bloccati** il contratto segue il listino. Se una versione nuova parte prima del contratto, il primo
+  canone è già al prezzo nuovo;
+* **a prezzi bloccati** il contratto tiene la versione dell'offerta per tutta la sua durata, anche se il listino è
+  cambiato fra la firma e l'inizio.
+
+A offerta emessa la scelta non si cambia: si fa una revisione, che la copia e la riapre in bozza. La regola completa è
+nella [guida dei contratti §4.2](/guide/gestione-contratti#42-il-contratto-segue-il-listino-salvo-i-prezzi-bloccati).
 
 ---
 

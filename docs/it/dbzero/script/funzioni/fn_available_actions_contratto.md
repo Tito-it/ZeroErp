@@ -153,7 +153,7 @@ BEGIN
     -- il contratto con listino non si attiva: lo stesso predicato,
     -- script.fn_check_listino_congelabile, con cui
     -- trgfn_contratti_freeze_listino_versione solleva e poi congela.
-    v_mot_attiva := script.fn_check_listino_congelabile('CONTRATTO', v_listino_id, v_listino_versione_id)
+    v_mot_attiva := script.fn_check_listino_congelabile('CONTRATTO', v_listino_id, v_listino_versione_id, v_valido_dal)
                  || script.fn_check_prezzi_autorizzati('vendite.contratti'::regclass,
                                                        p_contratto_id)
                  -- rev 2026-10-11 (brief-db-indirizzi-documento-seguono-il-cliente,
