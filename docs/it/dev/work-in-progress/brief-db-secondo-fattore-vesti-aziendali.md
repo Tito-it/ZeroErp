@@ -1,9 +1,10 @@
 # Brief DB — Il secondo fattore obbligatorio per chi entra per un'azienda (D-M5)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-16
+## ⏭️ Chi riparte — aggiornato al 2026-12-17
 
-**Riparte: la sessione DB** col §5, al via di Tid. La parte BE/FE che va prima dell'apply (§6, R-BE-1, R-BE-2 e
-R-BE-4) è fatta il 2026-12-16: deve essere committata e nel branch su cui si fa l'apply.
+**Riparte: la sessione DB**, su `dev/db-tid`, col §5, R-DB-1 (§10) e R-DB-2 (§11), al via di Tid. Il lavoro DB non è
+ancora iniziato. La parte BE/FE che va prima dell'apply (§6, R-BE-1, R-BE-2 e R-BE-4) è fatta, committata
+(`b93c49765`) e già in `dev/db-tid`.
 
 ⚠️ Fino al 2026-12-15 qui c'era «prima il DB, poi il team BE/FE»: l'analisi critica (§8) ha trovato che un motivo
 sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django diventano rossi.
@@ -15,13 +16,14 @@ sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django 
 | 3 | ~~team BE/FE~~ | ~~La frase del motivo nuovo, il censimento dei lettori, i test Django~~ ✅ 2026-12-16 | §6, R-BE-1, R-BE-2, R-BE-4; esito al §10 | — |
 | 4 | `/verifica-db` | La verifica del giro, in una sessione nuova | — | 2 |
 | 5 | Tid | Apply, pgTAP su dbdev come app, i due `EXPLAIN`, doc rigenerata, commit | §5.2, §5.4 | 3, 4 |
-| 6 | team BE/FE | La prova con una chiamata vera, la doc dell'API | §6, R-BE-3, R-BE-5 | 5 |
+| 6 | team BE/FE | La prova con una chiamata vera, la doc dell'API, `error_policies_generated.py` rigenerato | §6, R-BE-3, R-BE-5; §11, R-DB-2 | 5 |
 | 7 | Tid | Collaudo a video: un cliente di un'azienda senza telefono configurato entra dalla porta | §6 | 6 |
 | 8 | sessione DB | Archiviazione | — | 7 |
 
 **Decise da Tid:** D-SF-1 … D-SF-4 il 2026-12-14, D-SF-5 e D-SF-6 il 2026-12-15 (§4).
 **Decisioni aperte di Tid:** nessuna. D-SF-7, gli utenti di prova del portale, decisa il 2026-12-16 (§4; il lavoro è R-DB-1, §10).
-**Da committare:** la verifica (§9), il lavoro BE/FE (§10) e la sua revisione (§11) del 2026-12-16. La revisione del 2026-12-15 è nel commit `17eb7da0d`.
+**Da committare:** solo questo aggiornamento della testata (2026-12-17). La verifica (§9), il lavoro BE/FE (§10) e la sua
+revisione (§11) sono nel commit `b93c49765`.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-14, su richiesta di Tid, dopo la verifica dello stato
 > reale di [analisi-modello-area-clienti](analisi-modello-area-clienti.md). **A chi:** Tid, team DB; poi il team BE/FE.
