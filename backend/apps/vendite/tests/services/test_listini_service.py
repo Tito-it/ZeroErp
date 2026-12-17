@@ -283,7 +283,8 @@ class ListiniServiceTests(TestCase):
 
     # Scopo: Da qui si chiede solo l'attivazione, l'unico passaggio manuale
     #        della matrice (giro 12): la chiusura si programma con «Chiudi»
-    #        (rotta `chiusura/`, §16.16) e la scrive il job. Il 400 e' sul campo, e il verbo non si chiama.
+    #        (rotta `chiusura/`, §16.16) e finita la dicono le date. Il 400 e' sul
+    #        campo, e il verbo non si chiama.
     @patch("apps.vendite.services.listini_service.ListiniRepository", autospec=True)
     def test_change_versione_state_solo_attivazione(self, mock_repo_cls):
         from apps.vendite.services.listini_service import fn_change_versione_state
@@ -292,7 +293,7 @@ class ListiniServiceTests(TestCase):
         repo.get_versione.return_value = {"id": 101, "listino_id": 10, "stato": "ATTIVA"}
 
         with self.assertRaises(ServiceError) as ctx:
-            fn_change_versione_state(10, 101, {"stato": "CHIUSA"})
+            fn_change_versione_state(10, 101, {"stato": "BOZZA"})
         self.assertEqual(ctx.exception.code, "E_VENDITE_VALIDATION")
         self.assertEqual(ctx.exception.context.get("field"), "stato")
         self.assertIn("chiusura/", ctx.exception.detail or "")
@@ -378,7 +379,7 @@ class ListiniServiceTests(TestCase):
                 )
                 self.assertIsNone(data["periodicita"])
 
-    # Scopo: simmetrico per la modifica (CHIUSA) e l'eliminazione: il rifiuto
+    # Scopo: simmetrico per la modifica (versione finita) e l'eliminazione: il rifiuto
     #        e' del guard, col suo codice (giro 6f-ter, BE-L1).
     @patch("apps.vendite.services.listini_service.transaction.atomic")
     @patch("apps.vendite.services.listini_service.ListiniRepository", autospec=True)
@@ -386,10 +387,10 @@ class ListiniServiceTests(TestCase):
         from apps.vendite.services.listini_service import fn_update_riga
 
         repo = mock_repo_cls.return_value
-        repo.get_versione.return_value = {"id": 101, "listino_id": 10, "stato": "CHIUSA"}
+        repo.get_versione.return_value = {"id": 101, "listino_id": 10, "stato": "ATTIVA"}
         repo.get_riga.return_value = {"id": 555}
         repo.update_riga.side_effect = make_db_error(
-            "La versione e' chiusa.", codice="E_RIGA_LISTINO_VERSIONE_CHIUSA",
+            "La versione e' finita.", codice="E_RIGA_LISTINO_VERSIONE_CHIUSA",
         )
 
         with self.assertRaises(ServiceError) as ctx:
@@ -440,7 +441,7 @@ class ListiniServiceTests(TestCase):
         from apps.vendite.services.listini_service import fn_update_versione
 
         repo = mock_repo_cls.return_value
-        repo.get_versione.return_value = {"id": 101, "listino_id": 10, "stato": "CHIUSA"}
+        repo.get_versione.return_value = {"id": 101, "listino_id": 10, "stato": "ATTIVA"}
         repo.update_versione.return_value = True
 
         fn_update_versione(10, 101, {"codice_versione": "V001-bis"})
@@ -680,7 +681,7 @@ class ListiniServiceTests(TestCase):
 
         repo = mock_repo_cls.return_value
         repo.get_versione.return_value = {"id": 101, "listino_id": 10, "stato": "ATTIVA"}
-        for corpo in ({}, {"valido_al": "2026-12-31", "stato": "CHIUSA"}):
+        for corpo in ({}, {"valido_al": "2026-12-31", "stato": "ATTIVA"}):
             with self.subTest(corpo=corpo), self.assertRaises(ServiceError) as ctx:
                 fn_programma_chiusura_versione(10, 101, corpo)
             self.assertEqual(ctx.exception.code, "E_VENDITE_VALIDATION")
@@ -917,7 +918,7 @@ class ListiniServiceTests(TestCase):
     # Scopo: N6 - la rettifica e' il verbo DB `vendite.fn_rettifica_riga_listino`
     #        (giro 6f-ter, BE-L3): il service passa riga, prezzo e motivo, e la
     #        risposta e' il ritorno del verbo (il prezzo alla scala della
-    #        colonna). Le regole (bozza, chiusa, non in vigore, propagata,
+    #        colonna). Le regole (bozza, finita, non in vigore, propagata,
     #        motivo) sono del verbo: le prova il pgTAP
     #        `vendite/test-listino-rettifica-riga-v1`, e la giuntura
     #        `test_prezzo_riga_commessa_db`.

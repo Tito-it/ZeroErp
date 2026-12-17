@@ -1797,7 +1797,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_VENDITE_SBLOCCO_PREZZO_NON_AMMESSO": "Sblocco prezzo non ammesso: il prezzo non e` bloccato.",
     "E_VENDITE_VALIDATION": "Parametri non validi.",
     "E_VENDITE_VARIAZIONE_PREZZO_NON_AMMESSA": "Operazione prezzo non ammessa sullo stato corrente.",
-    "E_VERSIONE_STATO_TRANSIZIONE_INVALIDA": "Chiusura versione non consentita via cambio stato. Per chiudere impostare valido_al (PATCH); la chiusura avviene automaticamente a finestra scaduta.",
+    "E_VERSIONE_STATO_TRANSIZIONE_INVALIDA": "Passaggio di stato non ammesso: una versione di listino passa solo da bozza ad attivata. Per chiuderla si scrive la sua fine validita' con «Chiudi».",
     "E_VESTE_AZIENDA_INCOERENTE": "L'azienda dell'accesso non e' coerente col suo tipo: la indica solo l'accesso di un cliente, e li' e' obbligatoria.",
     "E_VESTE_AZIENDA_SENZA_CONTO": "Il cliente non ha nessun conto con questa azienda: l'accesso da quell'azienda non vedrebbe niente.",
     "E_VESTE_NON_ATTIVA": "Non hai accesso a questo canale.",

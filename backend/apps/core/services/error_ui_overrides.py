@@ -661,8 +661,9 @@ UI_ACTION_OVERRIDE: dict[str, str] = {
     "E_VENDITE_VARIAZIONE_PREZZO_NON_AMMESSA": "show_toast_error",  # classe CONFLITTO_STATO
     # Il guard di transizione della versione di listino rifiuta un passaggio
     # fuori dalla matrice (brief-db-listini-stato-chiusa-sync; dal 2026-10-28
-    # legge `config.transizioni_stati_listino_versioni`, giro 12). La chiusura
-    # si programma con PATCH valido_al e la scrive il job a finestra scaduta.
+    # legge `config.transizioni_stati_listino_versioni`, giro 12). Il passaggio
+    # e' uno solo, da bozza ad attivata: che una versione sia finita lo dice la
+    # sua fine validita', scritta con «Chiudi».
     # La copia applicativa (`listini_service._validate_versione_state_transition`)
     # e' ritirata nello stesso giro: la regola e' solo del DB.
     "E_VERSIONE_STATO_TRANSIZIONE_INVALIDA": "show_toast_error",  # classe CONFLITTO_STATO
