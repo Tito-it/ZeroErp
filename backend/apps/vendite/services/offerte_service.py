@@ -255,6 +255,10 @@ CREATE_KEYS_OFFERTA: frozenset[str] = frozenset({
     "utility_id",
     "listino_id",
     "listino_versione_id",
+    # Prezzi bloccati: la scelta passa al contratto col push, che a prezzi
+    # bloccati tiene la versione firmata dal cliente (§17 di brief-db-listino-
+    # versione-chiusa-dalle-date).
+    "listino_versione_bloccata",
     # Snapshot valuta fissato al CREATE, opzionale: se non passato, il
     # trigger DB `_a*_set_valuta_default_ins` risolve via
     # `vendite.fn_get_valuta_id` (catena BA → emittente → gestore, brief
@@ -291,6 +295,7 @@ UPDATE_KEYS_OFFERTA: frozenset[str] = frozenset({
     "istanza_utility_id",
     "listino_id",
     "listino_versione_id",
+    "listino_versione_bloccata",
     "valore_variazione_globale",
     "tipo_variazione_globale",
     "validita_dal",
@@ -561,6 +566,20 @@ class OfferteService:
     # Create / Update / Delete testata
     # =================================================================
 
+    # Scopo: Le sole colonne della testata, dal corpo di creazione o modifica,
+    #        nella forma del DB: senza `utility` (sta in un'altra tabella), i due
+    #        campi del canone dal BB `con_campi_canone`, i prezzi bloccati come
+    #        booleano (non `bool(...)`, che prende "false" per vero).
+    #        ⭐ `null` si omette: sono colonne NOT NULL col default.
+    def _colonne_testata(self, payload: dict[str, Any]) -> dict[str, Any]:
+        data = con_campi_canone(self._v, payload)
+        data.pop("utility", None)
+        data.pop("listino_versione_bloccata", None)
+        bloccata = self._v.optional_bool(payload, "listino_versione_bloccata")
+        if bloccata is not None:
+            data["listino_versione_bloccata"] = bloccata
+        return self._con_meta_normalizzato(data)
+
     # Scopo: Crea offerta in stato BOZZA. Il codice `OFC-*` e' generato
     #        dal trigger DB `trgfn_offerte_commerciali_gen_codice` (Step 5,
     #        atterrato 2026-05-25): non va nel payload (rifiutato dalla
@@ -599,11 +618,7 @@ class OfferteService:
         # Lo stato non si passa: l'offerta nasce nello stato iniziale del suo
         # vocabolario, e lo mette il DB (BB `script.trgfn_doc_stato_iniziale`,
         # brief-modello-documento-vendita P-2).
-        # I due campi del canone nella forma del DB (BB `con_campi_canone`):
-        # codice in maiuscolo, `null` omesso (NOT NULL col default).
-        data: dict[str, Any] = self._con_meta_normalizzato(
-            {k: v for k, v in con_campi_canone(self._v, payload).items() if k != "utility"},
-        )
+        data: dict[str, Any] = self._colonne_testata(payload)
         # `codice` NON in payload (vedi nota CREATE_KEYS_OFFERTA): il trigger
         # BEFORE INSERT genera OFC-NNNNNNN via `script.fn_generate_codice`.
         # `revisione_numero` ha default DB = 1.
@@ -700,9 +715,7 @@ class OfferteService:
                 message="Campo 'utility' deve essere oggetto.",
                 context={"got": type(utility_payload).__name__},
             )
-        testata_payload = self._con_meta_normalizzato(
-            {k: v for k, v in con_campi_canone(self._v, payload).items() if k != "utility"},
-        )
+        testata_payload = self._colonne_testata(payload)
         # Almeno un campo, della testata o della scheda: `{"utility": {}}` da
         # solo non e' una modifica (fino al 2026-10-14 passava, e la risposta
         # era «salvata» senza aver scritto niente).

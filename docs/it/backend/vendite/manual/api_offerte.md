@@ -245,7 +245,7 @@ Errori: `E_BILLING_ACCOUNT_NOT_FOUND` (404) se `billing_account_id` non esiste o
 | `solo_ultima_revisione` | bool    | Default `true`: solo la revisione non rimpiazzata per lineage (`vw_offerte_commerciali_lista.is_superata IS FALSE`). Filtra sulla posizione nella catena, non sullo stato: le ANNULLATE restano visibili. `false` = storico revisioni completo |
 | `limit`                | int      | Default 25                                                                                  |
 | `offset`               | int      | Default 0                                                                                   |
-| `order_by`             | string   | `campo_sorgente` catalogo `vendite.offerte`: `codice` \| `ragione_sociale_completa` \| `ba_codice` \| `id_fiscale_univoco_cf_piva` \| `utility_codice` \| `utility_descrizione` \| `listino_codice` \| `validita_dal` \| `validita_al` \| `data_emissione` \| `data_accettazione` \| `data_rifiuto` \| `data_annullamento` \| `stato_descrizione` \| `data_insert` \| `pratica_numero` \| `fase` (default `data_insert`). Fuori whitelist → 400. `revisione_numero` **non ordinabile** |
+| `order_by`             | string   | `campo_sorgente` catalogo `vendite.offerte`: `codice` \| `ragione_sociale_completa` \| `ba_codice` \| `id_fiscale_univoco_cf_piva` \| `utility_codice` \| `utility_descrizione` \| `listino_codice` \| `listino_versione_bloccata` \| `validita_dal` \| `validita_al` \| `data_emissione` \| `data_accettazione` \| `data_rifiuto` \| `data_annullamento` \| `stato_descrizione` \| `data_insert` \| `pratica_numero` \| `fase` (default `data_insert`). Fuori whitelist → 400. `revisione_numero` **non ordinabile** |
 | `order_dir`            | string   | `asc` \| `desc`. Assente: `asc` sulla colonna chiesta, date comprese; `desc` solo senza `order_by` o su `data_insert`, il default della lista (dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
 
 > **`search` corto o vuoto**: vuoto, whitespace-only o sotto 3 caratteri →
@@ -262,6 +262,10 @@ Errori: `E_BILLING_ACCOUNT_NOT_FOUND` (404) se `billing_account_id` non esiste o
 > Fino a quel giorno la lista offerte era l'unica di testata del dominio senza
 > — il «B1» dell'analisi RLS. Presidio:
 > `apps/vendite/tests/db/test_offerte_scope_emittente.py`.
+
+Ogni riga porta anche `listino_versione_bloccata` (booleano, dal 2026-12-17). La
+colonna a video aspetta la sua riga in `ui.lista_colonna`
+(brief-db-listino-versione-chiusa-dalle-date §17.10).
 
 ### Export lista offerte `GET /api/v1/vendite/offerte/export/`
 
@@ -289,6 +293,7 @@ con la DataTable a video (config runtime: preferenza + preset + permessi).
   "utility_id": 3,
   "listino_id": 50,
   "listino_versione_id": 5,
+  "listino_versione_bloccata": false,
   "valuta_id": 1,
   "tipo_variazione_globale": "PERCENTUALE",
   "valore_variazione_globale": "-5.00",
@@ -341,6 +346,13 @@ Note:
   campo (400). Fuori bozza li ferma il lock di testata
   (`E_DOC_CONDIZIONI_FUORI_BOZZA`, 409). Il passaggio a contratto li copia. Una
   riga a canone con `generazione_canone` vuota segue la testata.
+- **Prezzi bloccati** (dal 2026-12-17, P-2 di
+  brief-db-listino-versione-chiusa-dalle-date), in creazione e in PATCH:
+  `listino_versione_bloccata`, booleano JSON, default `false`, mai `null`. Dice che
+  cosa avra' il contratto: `true` = tiene per tutta la durata la versione firmata
+  dal cliente, `false` = segue il listino. L'offerta congela comunque la sua
+  versione all'emissione. Fuori bozza `E_DOC_CONDIZIONI_FUORI_BOZZA` (409). Il
+  passaggio a contratto e la revisione la copiano.
 - Coerenza coppia variazione globale: `tipo_variazione_globale` +
   `valore_variazione_globale` entrambi NULL o entrambi NOT NULL (CHECK DB
   `chk_offerte_variazione_globale_coerenza`).
@@ -367,6 +379,7 @@ che la vista chiama (D-SCAD): dettaglio e lista dicono la stessa cosa. `contator
     "listino_id": 50, "listino_versione_id": 5,
     "listino_codice": "LST-GAS-2026", "listino_descrizione": "Listino gas 2026",
     "listino_versione_codice": "V5",
+    "listino_versione_bloccata": false,
     "valuta_id": 1,
     "valuta_codice": "EUR",
     "valuta_descrizione": "Euro",
@@ -490,7 +503,8 @@ decide il lock di testata del DB (`trgfn_doc_testata_lock_fuori_bozza`, il 409
 compresa, il lucchetto di colonna (`trg_offerte_commerciali_a03_lock_columns_upd`,
 dal 2026-12-06). Offerta inesistente o fuori perimetro → 404. Whitelist campi
 mutabili (`UPDATE_KEYS_OFFERTA`): `billing_account_id`, `istanza_utility_id`,
-`listino_id`, `listino_versione_id`, `valore_variazione_globale`,
+`listino_id`, `listino_versione_id`, `listino_versione_bloccata`,
+`valore_variazione_globale`,
 `tipo_variazione_globale`, `validita_dal`, `validita_al`,
 `generazione_canone`, `mese_partenza_canone`, `meta`, `utility` (sub-oggetto
 opzionale). Ogni altra chiave → 400 `E_VENDITE_VALIDATION`.
@@ -794,7 +808,8 @@ essere in stato `ACCETTATA`). Effetti:
 2. La fn DB applica guard ACCETTATA + idempotenza UNIQUE su
    `vendite.contratti.offerta_id` e copia 1:1:
    - testata (`billing_account_id`, `istanza_utility_id`, `utility_id`,
-     `listino_id`, `listino_versione_id`, variazione globale,
+     `listino_id`, `listino_versione_bloccata` (e `listino_versione_id` solo a
+     prezzi bloccati), variazione globale,
      `valido_dal/al` da `validita_dal/al`, `meta`)
    - eccezioni → `contratti_righe`, con `stato_approvazione_prezzo` e
      `pratica_approvazione_prezzo_id` **copiati 1:1** dall'eccezione offerta

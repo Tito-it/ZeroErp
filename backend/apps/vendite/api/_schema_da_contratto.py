@@ -103,6 +103,8 @@ TIPI: Tipi = {
     "parent_contratto_id": (_intero, True),
     "listino_id": (_intero, True),
     "listino_versione_id": (_intero, True),
+    # Prezzi bloccati: NOT NULL a DB col default, `null` non si manda.
+    "listino_versione_bloccata": (_booleano, False),
     "categoria_cliente_id_snapshot": (_intero, True),
     # ── testate: dati del documento ──────────────────────────
     "data": (_data, False),

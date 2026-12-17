@@ -513,8 +513,28 @@ che sostituisce (`post_accesso = "change"`: senza, la POST chiederebbe `add`).
 | Campo | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|
 | `valido_al` | date \| null | Si | la nuova fine; `null` toglie la fine. ⚠️ La chiave e' obbligatoria anche quando e' `null`: un corpo vuoto e' un `400` |
+| `dry_run` | bool | No | Se `true`, l'anteprima: il verbo gira in un savepoint annullato, rifiuta con gli stessi codici e non scrive. Solo il booleano JSON |
 
 Altre chiavi → `400 E_VENDITE_VALIDATION`. Risposta: il dettaglio della versione (§3.1).
+
+Con `dry_run: true` la risposta dice chi resterebbe senza prezzi (P-3, 2026-12-17):
+
+```json
+{
+  "data": {
+    "dry_run": true,
+    "versione_id": 101,
+    "valido_al": "2026-12-31",
+    "contratti_senza_prezzi": { "contratti": 3, "dal": "2027-01-01" }
+  }
+}
+```
+
+`contratti_senza_prezzi` conta i contratti attivi che seguono il listino e durano
+oltre la fine senza un'altra versione attivata che la copra; `dal` e' il primo
+giorno scoperto (`null` con 0). Lo calcola
+`vendite.fn_listino_contratti_senza_prezzi`: i contratti a prezzi bloccati non
+contano, e si contano quelli che l'operatore vede. E' un avviso, non vieta.
 
 #### Errori tipici
 
@@ -591,6 +611,7 @@ che si mostra e' quello che si fa.
     "versione_id": 202,
     "nuovo_stato": "ATTIVA",
     "stato_visibile": "IN_VIGORE",
+    "contratti_senza_prezzi": { "contratti": 0, "dal": null },
     "auto_close": [
       {
         "id": 101,
@@ -607,6 +628,9 @@ che si mostra e' quello che si fa.
 `stato_visibile` e' lo stato con cui la versione resterebbe, letto dopo il verbo e prima
 dell'annullamento. `FINITA` vuol dire che la bozza ha gia' la fine nel passato:
 l'attivazione e' ammessa, e il client chiede una conferma in piu' (2026-12-16).
+
+`contratti_senza_prezzi` (2026-12-17) e' lo stesso di «Chiudi» (§3.6-bis), per la fine
+della versione che si attiva: senza fine e' sempre 0.
 
 ⚠️ Fino al 2026-10-28 l'anteprima leggeva il solo lettore e non verificava i
 motivi: a un client senza il pulsante spento proponeva la chiusura delle
@@ -907,6 +931,10 @@ brief-db-liste-datatable-grezze-secondo-giro §7.2), una riga per versione in
 vigore che scade entro N giorni senza un successore, coi giorni rimanenti. N è
 il parametro `LISTINI_SCADENZA_PREAVVISO_GIORNI` (15 dal seed, con override):
 **non si passa più dal client**.
+
+⚠️ Dal 2026-12-17 il successore conta solo se è **attivato**: una bozza non dà
+prezzi, quindi l'avviso resta acceso finché non la si attiva (P-3 di
+brief-db-listino-versione-chiusa-dalle-date).
 
 La leggono, con una `LEFT JOIN` per query:
 

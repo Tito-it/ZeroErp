@@ -7,6 +7,9 @@
 //        senza. Nessuna data proposta, perche' fino a quando lo decide
 //        l'operatore, e un avviso: la versione e' un periodo solo, quindi i
 //        suoi prezzi tornano in uso anche per i giorni rimasti scoperti.
+//        ⭐ Per la data a video il backend dice quanti contratti resteranno senza
+//        prezzi (P-3 dello stesso brief): un avviso, che non vieta. Si richiede a
+//        ogni cambio di data.
 // Note: ⭐ Il verbo «Chiudi» del DB (`fn_programma_chiusura_versione_listino`,
 //        brief-modello-documento-vendita §16.16, FE-C1): la fine nel passato la
 //        rifiuta il DB sul campo `valido_al`. ⛔ Ritirato il `:min-date` del
@@ -14,7 +17,7 @@
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApiHandler } from '../../core/composables/useApiHandler'
-import { programmaChiusuraVersione } from '../api/listini'
+import { anteprimaChiusuraVersione, programmaChiusuraVersione } from '../api/listini'
 import { getVersioneCloseDefaults } from '../api/formDefaults'
 import { displayDate, toDateString, giornoDi, parseIsoDate, oggiAziendale } from '../../core/utils/date'
 import AppDialog from '../../core/components/AppDialog.vue'
@@ -23,6 +26,7 @@ import Button from 'primevue/button'
 import FormFooter from '../../core/components/FormFooter.vue'
 import Message from 'primevue/message'
 import { useFotografiaDialog } from '../../core/composables/useFotografiaDialog'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { DATE_FORMAT } from '../../core/constants'
 import { STATO_VISIBILE_VERSIONE_LISTINO } from '../constants'
 
@@ -73,6 +77,37 @@ watch(() => props.visible, async (v) => {
   if (!v || !props.versione) return
   await loadDefaults()
   fotografia.fissa()
+})
+
+// Quanti contratti restano senza prezzi con la fine a video, {contratti, dal}.
+// Finche' non si sa, «Conferma» aspetta: l'avviso arriverebbe dopo il gesto. Un
+// rifiuto (4xx, la fine nel passato) qui tace: lo dice il salvataggio, sul campo.
+// ⚠️ Ogni altro errore (rete, 5xx) il salvataggio potrebbe non ripeterlo: si dice
+// che il conteggio manca, senza vietare la conferma.
+const senzaPrezzi = ref(null)
+const conteggioMancante = ref(false)
+const contando = ref(false)
+const conteggio = useFetchVersion()
+watch(() => (props.visible ? toDateString(dataChiusura.value) : null), async (fine) => {
+  const tag = conteggio.tag()
+  senzaPrezzi.value = null
+  conteggioMancante.value = false
+  contando.value = fine != null
+  if (fine == null) return
+  let esito
+  let mancante = false
+  try {
+    const res = await anteprimaChiusuraVersione(props.listinoId, props.versione.id, fine)
+    esito = res?.data?.data?.contratti_senza_prezzi ?? null
+  } catch (err) {
+    esito = null
+    const status = err?.response?.status
+    mancante = !(status >= 400 && status < 500)
+  }
+  if (!conteggio.isCurrent(tag)) return
+  senzaPrezzi.value = esito
+  conteggioMancante.value = mancante
+  contando.value = false
 })
 
 function onHide() {
@@ -130,6 +165,13 @@ const fotografia = useFotografiaDialog(() => ({ dataChiusura: dataChiusura.value
       {{ t('vendite.listini.chiudi_versione_warning', { data_dopo: dataDopoLabel }) }}
     </Message>
 
+    <Message v-if="senzaPrezzi?.contratti" severity="warn" :closable="false">
+      {{ t('vendite.listini.contratti_senza_prezzi', { n: senzaPrezzi.contratti, dal: displayDate(senzaPrezzi.dal) }, senzaPrezzi.contratti) }}
+    </Message>
+    <Message v-if="conteggioMancante" severity="warn" :closable="false">
+      {{ t('vendite.listini.contratti_senza_prezzi_non_disponibile') }}
+    </Message>
+
     <div class="form-grid">
       <div class="form-field">
         <label>{{ finita ? t('vendite.listini.field_valido_al') : t('vendite.listini.chiudi_versione_data') }}</label>
@@ -155,7 +197,7 @@ const fotografia = useFotografiaDialog(() => ({ dataChiusura: dataChiusura.value
         :save-label="finita ? t('vendite.listini.prolunga') : t('vendite.listini.chiudi_versione_conferma')"
         save-severity="warn"
         :loading="loading"
-        :disabled="!dataChiusura"
+        :disabled="!dataChiusura || contando"
         @cancel="chiudi"
         @save="conferma"
       />

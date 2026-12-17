@@ -16,16 +16,23 @@
 //  3) finita coi default che non arrivano: nessuna data neanche nel ripiego
 //  4) finita: «Riapri senza fine» manda null
 //  5) finita: il campo non dice «Chiudi al», e la data scelta si manda
+//  6) P-3: i contratti che restano senza prezzi, richiesti a ogni data; una
+//     risposta vecchia non copre la nuova, e intanto non si conferma
+//  7) P-3: nessun contratto, o un'anteprima rifiutata: nessun avviso, si conferma
+//  8) P-3: anteprima caduta (rete, 5xx): «conteggio non disponibile», si conferma;
+//     una data nuova che risponde lo toglie
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }))
-vi.mock('../api/listini', () => ({ programmaChiusuraVersione: vi.fn() }))
+vi.mock('../api/listini', () => ({
+  programmaChiusuraVersione: vi.fn(), anteprimaChiusuraVersione: vi.fn(),
+}))
 vi.mock('../api/formDefaults', () => ({ getVersioneCloseDefaults: vi.fn() }))
 
-const { programmaChiusuraVersione } = await import('../api/listini')
+const { anteprimaChiusuraVersione, programmaChiusuraVersione } = await import('../api/listini')
 const { getVersioneCloseDefaults } = await import('../api/formDefaults')
 const { monta } = await import('../../../test/montaggio')
 const { default: ChiudiVersioneDialog } = await import('./ChiudiVersioneDialog.vue')
@@ -46,19 +53,22 @@ const FINITA = { id: 101, stato: 'ATTIVA', stato_visibile: 'FINITA', valido_al: 
 // Il dialog legge i default quando si APRE: si monta chiuso e poi si apre.
 async function apri(versione) {
   const w = monta(ChiudiVersioneDialog, { visible: false, listinoId: 10, versione }, {
-    messages: { vendite: { listini: { prolunga_versione_warning: 'finita il {data}' } } },
+    messages: { vendite: { listini: { prolunga_versione_warning: 'finita il {data}', contratti_senza_prezzi: 'uno dal {dal} | {n} dal {dal}', contratti_senza_prezzi_non_disponibile: 'conteggio assente' } } },
     global: { stubs: { AppDialog: CorniceFinta, FormFooter: PiedeFinto, DatePicker: true } },
   })
   await w.setProps({ visible: true })
   await flushPromises()
   return w
 }
+const conto = (contratti, dal) => ({ data: { data: { contratti_senza_prezzi: { contratti, dal } } } })
+const errore = (status) => Object.assign(new Error('risposta'), { response: { status } })
 const piede = (w) => w.findComponent(PiedeFinto)
 const data = (w) => w.findComponent({ name: 'DatePicker' }).props('modelValue')
 
 describe('ChiudiVersioneDialog', () => {
   beforeEach(() => {
     programmaChiusuraVersione.mockReset().mockResolvedValue({ data: { data: {} } })
+    anteprimaChiusuraVersione.mockReset().mockResolvedValue(conto(0, null))
     getVersioneCloseDefaults.mockReset().mockResolvedValue({ data: { data: { default_valido_al: null } } })
   })
 
@@ -102,5 +112,53 @@ describe('ChiudiVersioneDialog', () => {
     piede(w).vm.$emit('save')
     await flushPromises()
     expect(programmaChiusuraVersione).toHaveBeenCalledWith(10, 101, '2027-01-31')
+  })
+
+  it('6) quanti contratti restano senza prezzi, per la data a video', async () => {
+    getVersioneCloseDefaults.mockResolvedValue({ data: { data: { default_valido_al: '2026-12-20' } } })
+    anteprimaChiusuraVersione.mockResolvedValue(conto(2, '2026-12-21'))
+    const w = await apri(IN_VIGORE)
+    expect(anteprimaChiusuraVersione).toHaveBeenCalledWith(10, 101, '2026-12-20')
+    expect(w.text()).toContain('2 dal 21/12/2026')
+
+    let arriva
+    anteprimaChiusuraVersione.mockReturnValueOnce(new Promise((r) => { arriva = r }))
+    const scegli = async (d) => {
+      w.findComponent({ name: 'DatePicker' }).vm.$emit('update:modelValue', d)
+      await flushPromises()
+    }
+    await scegli(new Date(2027, 0, 31))
+    expect(w.text()).not.toContain('21/12/2026')
+    expect(piede(w).props('disabled')).toBe(true)
+    anteprimaChiusuraVersione.mockResolvedValue(conto(1, '2027-03-01'))
+    await scegli(new Date(2027, 1, 28))
+    arriva(conto(9, '2027-02-01'))
+    await flushPromises()
+    expect(w.text()).toContain('uno dal 01/03/2027')
+    expect(piede(w).props('disabled')).toBe(false)
+  })
+
+  it('7) nessuno, o anteprima rifiutata: nessun avviso e si conferma', async () => {
+    getVersioneCloseDefaults.mockResolvedValue({ data: { data: { default_valido_al: '2026-12-20' } } })
+    for (const risposta of [async () => conto(0, null), async () => { throw errore(409) }]) {
+      anteprimaChiusuraVersione.mockImplementation(risposta)
+      const w = await apri(IN_VIGORE)
+      expect(w.text()).not.toMatch(/ dal \d/)
+      expect(w.text()).not.toContain('conteggio assente')
+      expect(piede(w).props('disabled')).toBe(false)
+    }
+  })
+
+  it('8) anteprima caduta: il conteggio manca, lo dice e si conferma', async () => {
+    getVersioneCloseDefaults.mockResolvedValue({ data: { data: { default_valido_al: '2026-12-20' } } })
+    for (const caduta of [new Error('rete'), errore(500)]) {
+      anteprimaChiusuraVersione.mockReset().mockRejectedValueOnce(caduta).mockResolvedValue(conto(0, null))
+      const w = await apri(IN_VIGORE)
+      expect(w.text()).toContain('conteggio assente')
+      expect(piede(w).props('disabled')).toBe(false)
+      w.findComponent({ name: 'DatePicker' }).vm.$emit('update:modelValue', new Date(2027, 0, 31))
+      await flushPromises()
+      expect(w.text()).not.toContain('conteggio assente')
+    }
   })
 })

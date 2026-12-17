@@ -61,6 +61,7 @@ def _testata_row(*, listino_id: int | None = 100) -> dict[str, Any]:
         "listino_descrizione": "Listino 2026" if listino_id else None,
         "listino_versione_id": 55 if listino_id else None,
         "listino_versione_codice": "V1" if listino_id else None,
+        "listino_versione_bloccata": listino_id is not None,
         "tipo_variazione_globale": "PERCENTUALE" if listino_id else None,
         "valore_variazione_globale": "10.00" if listino_id else None,
         "stato_doc_offerta_id": 2,
@@ -115,6 +116,7 @@ class BuildContextOffertaTests(SimpleTestCase):
         self.assertEqual(
             ctx["offerta"]["pricing"]["valore_variazione_globale"], "10,00",
         )
+        self.assertIs(ctx["offerta"]["listino"]["prezzi_bloccati"], True)
         self.assertEqual(ctx["offerta"]["stato"]["codice"], "EMESSA")
         self.assertEqual(ctx["offerta"]["emittente_fiscale"]["codice"], "EF-3")
         self.assertEqual(ctx["cliente"]["denominazione"], "Cliente Offerta Srl")

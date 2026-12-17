@@ -64,6 +64,12 @@ export function programmaChiusuraVersione(listinoId, verId, valido_al) {
   return api.post(`${BASE}/${listinoId}/versioni/${verId}/chiusura/`, { valido_al })
 }
 
+// L'anteprima di «Chiudi» (`dry_run`): il verbo gira e si annulla, e la risposta
+// dice quanti contratti resterebbero senza prezzi (`contratti_senza_prezzi`).
+export function anteprimaChiusuraVersione(listinoId, verId, valido_al) {
+  return api.post(`${BASE}/${listinoId}/versioni/${verId}/chiusura/`, { valido_al, dry_run: true })
+}
+
 // Clona una versione esistente (da qualunque stato) in una nuova versione BOZZA
 // dello stesso listino, copiando le righe attive. D2 (target.valido_dal >=
 // src.valido_dal) la dice il verbo del DB, sul campo valido_dal.

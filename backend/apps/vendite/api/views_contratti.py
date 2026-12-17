@@ -388,8 +388,9 @@ class ApiContrattoContestoPricing(DomainAPIView):
     """GET /api/v1/vendite/contratti/<id>/contesto-pricing/
 
     Ritorna il contesto pricing applicato al contratto: forma (con/senza
-    listino), riferimento listino e versione (FISSATA se ATTIVO, CORRENTE se
-    DRAFT), variazione globale, categoria cliente. Mutuato dal pattern
+    listino), riferimento listino e versione (FISSATA a prezzi bloccati,
+    altrimenti quella in vigore, oggi o all'inizio del contratto), variazione
+    globale, categoria cliente. Mutuato dal pattern
     preventivi (`/preventivi/<id>/contesto-pricing/`) per la simmetria UI:
     il drawer contratto mostra un badge informativo nell'header.
 
@@ -415,6 +416,7 @@ class ApiContrattoContestoPricing(DomainAPIView):
                     "listino_descrizione": serializers.CharField(allow_null=True),
                     "listino_versione_id": serializers.IntegerField(allow_null=True),
                     "listino_versione_codice": serializers.CharField(allow_null=True),
+                    "listino_versione_bloccata": serializers.BooleanField(),
                     "listino_versione_fissata": serializers.BooleanField(),
                     "listino_versione_corrente_id": serializers.IntegerField(allow_null=True),
                     "listino_versione_corrente_codice": serializers.CharField(allow_null=True),

@@ -22,28 +22,35 @@ In forma "con_listino" la variazione globale (`tipo_variazione_globale` +
 non-eccezione lette dal listino. Il vecchio vincolo "A/B/C" e' droppato:
 qualunque combinazione di listino + variazione + eccezioni e' ammessa.
 
-### Snapshot versione listino all'attivazione
+### Il contratto segue il listino, salvo i prezzi bloccati
 
-Il contratto referenzia `listino_id` + nuovo campo `listino_versione_id`.
-In `DRAFT` la versione e' NULL (il contratto segue la versione **in vigore
-oggi**, `vendite.fn_documento_listino_operativo`: la stessa per righe, pricing e
-capability). All'attivazione, il trigger
-`trgfn_contratti_freeze_listino_versione` fissa quella versione:
-da quel momento la versione e' **immutabile** (Profilo A), e cambi del
-listino non si propagano al contratto. Le eccezioni sono blindate in
-ogni fase.
+Dal 2026-12-17 (D-9 e P-2 di brief-db-listino-versione-chiusa-dalle-date) il
+contratto è legato al **listino**, non a una sua versione: il prezzo di una data è
+quello della versione in vigore quel giorno, in bozza come da attivo.
 
-⛔ **Un contratto con listino non si attiva senza una versione in vigore**
-(decisione A-D2 di Tid, 2026-10-07, brief-db-offerta-emissione-ed-erogazione):
-il freeze lo rifiuta con `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO`
-(409), e la capability spegne «Attiva» col motivo (`reason_key`
-`vendite.contratti.azione_reason.listino_senza_versione_in_vigore`), dalla
-stessa check `script.fn_check_listino_congelabile`. Fino a quel giorno il
-contratto si attivava con la versione NULL e poi **galleggiava** sulla versione
-in vigore di ogni giorno: l'opposto di «congela all'attivazione» (§4.4 del
-2026-05-18, rovesciato). Una versione gia' fissata dal push dell'offerta resta,
-anche se nel frattempo si e' chiusa. Il negoziato puro (`listino_id` NULL)
-resta fuori.
+Con `listino_versione_bloccata: true` («Prezzi bloccati») il contratto tiene per
+tutta la durata i prezzi di **una** versione, `listino_versione_id`:
+
+- la fissa il trigger `trgfn_contratti_freeze_listino_versione` all'attivazione:
+  quella in vigore alla più tarda fra oggi e l'inizio del contratto, oppure
+  quella firmata nell'offerta da cui il contratto nasce;
+- si sceglie in bozza e solo con un listino. Fuori bozza
+  `E_DOC_CONDIZIONI_FUORI_BOZZA` (409); senza listino `E_VENDITE_VALIDATION`
+  (400) sul campo `listino_versione_bloccata`, dal CHECK
+  `chk_contratti_versione_bloccata_con_listino`;
+- tolta la scelta, o cambiato il listino, il DB svuota `listino_versione_id`.
+  Nei contratti che seguono il listino è sempre `null`.
+
+⛔ **Un contratto con listino non si attiva se il listino non ha una versione in
+vigore alla data da cui il contratto vale** (A-D2, 2026-10-07; la data dal
+2026-12-17): `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO` (409), e la
+capability spegne «Attiva» col motivo (`reason_key`
+`vendite.contratti.azione_reason.listino_senza_versione_in_vigore`), dalla stessa
+check `script.fn_check_listino_congelabile`. Il negoziato puro (`listino_id`
+NULL) resta fuori.
+
+Fino al 2026-12-17 ogni contratto con listino fissava la versione all'attivazione,
+e le versioni nuove non lo toccavano.
 
 Riferimento: [refactor-contratti-modalita.md](/dev/work-done/2026/refactor-contratti-modalita) §3-bis-A/A-schema.
 
@@ -66,7 +73,7 @@ Riferimento: [refactor-contratti-modalita.md](/dev/work-done/2026/refactor-contr
   coerenza tipo_eccezione/prezzo) sono enforced dai trigger DB e dal
   temporal UNIQUE PG18:
   - `trgfn_contratti_freeze_listino_versione_upd` — fissa
-    `listino_versione_id` al passaggio DRAFT→ATTIVO
+    `listino_versione_id` al passaggio DRAFT→ATTIVO, solo a prezzi bloccati
   - `trgfn_doc_testata_lock_fuori_bozza` (building block di testata, dal
     2026-10-10 al posto di `trgfn_contratti_lock_post_attivazione`) — quali
     colonne della testata si cambiano fuori bozza, colonna per colonna e per
@@ -161,13 +168,18 @@ Errori: `E_BILLING_ACCOUNT_NOT_FOUND` (404) se `billing_account_id` non esiste o
 | `scadenza_mese` | string | `YYYY-MM`: contratti con `valido_al` (ultimo giorno di validità) nel mese indicato |
 | `limit` | int | Default 25, max 200 |
 | `offset` | int | Default 0 |
-| `order_by` | string | Default `data`. Whitelist `_ORDER_COLS_CONTRATTI`: `numero` `data` `valido_dal` `valido_al` `ba_codice` `ragione_sociale_completa` `id_fiscale_univoco_cf_piva` `utility_codice` `utility_descrizione` `ambito` `listino_codice` `listino_versione_codice` `tipo_variazione_globale` `valore_variazione_globale` `valuta_codice` `stato_descrizione` `categoria_cliente_snapshot_codice` `data_insert` `data_update` `pratica_numero` `fase`. Fuori whitelist → `400 E_VENDITE_VALIDATION` (`stato_codice` non è ordinabile: si ordina per `stato_descrizione`) |
+| `order_by` | string | Default `data`. Whitelist `_ORDER_COLS_CONTRATTI`: `numero` `data` `valido_dal` `valido_al` `ba_codice` `ragione_sociale_completa` `id_fiscale_univoco_cf_piva` `utility_codice` `utility_descrizione` `ambito` `listino_codice` `listino_versione_codice` `listino_versione_bloccata` `tipo_variazione_globale` `valore_variazione_globale` `valuta_codice` `stato_descrizione` `categoria_cliente_snapshot_codice` `data_insert` `data_update` `pratica_numero` `fase`. Fuori whitelist → `400 E_VENDITE_VALIDATION` (`stato_codice` non è ordinabile: si ordina per `stato_descrizione`) |
 | `order_dir` | string | `asc` o `desc`. Assente: `desc` sulla colonna di default (`data`, «dal più recente») e sulle colonne data (`valido_dal`, `valido_al`, `data_insert`, `data_update`), `asc` sulle altre. `valido_al` vuoto ordina come `infinity` |
 
 Scope emittente applicato a livello DB (RLS `security_invoker` sulla vista) +
 filtro applicativo `fn_get_emittenti_scope_pk_ids` (defense-in-depth). Lista ed
 export dichiarano `lista_codice = "vendite.contratti"`: il cancello di perimetro
 emittente può rispondere `422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE`.
+
+Ogni riga porta anche `listino_versione_bloccata` (booleano, dal 2026-12-17);
+`listino_versione_codice` e' pieno solo a prezzi bloccati. La colonna a video
+aspetta la sua riga in `ui.lista_colonna`
+(brief-db-listino-versione-chiusa-dalle-date §17.10).
 
 ### Export lista `GET /api/v1/vendite/contratti/export/`
 
@@ -198,6 +210,7 @@ permessi — colonne nascoste escluse, ordine utente rispettato).
   "valido_al": "2026-12-31",
   "data": "2026-01-01",
   "listino_id": 100,
+  "listino_versione_bloccata": false,
   "valuta_id": 1,
   "emittente_fiscale_id": 2,
   "tipo_variazione_globale": "PERCENTUALE",
@@ -220,6 +233,7 @@ Note (refactor 2026-05-15):
 - Chiavi ammesse (`CREATE_KEYS_TESTATA`): `emittente_fiscale_id`,
   `billing_account_id`, `istanza_utility_id`, `utility_id`, `ambito`,
   `valido_dal`, `valido_al`, `parent_contratto_id`, `data`, `listino_id`,
+  `listino_versione_bloccata` (booleano JSON, default `false`),
   `tipo_variazione_globale`, `valore_variazione_globale`,
   `categoria_cliente_id_snapshot`, `fatturazione_immediata` (booleano JSON),
   `valuta_id`, i riferimenti dell'atto `codice_cig` / `codice_cup` (max 15) e
@@ -261,6 +275,11 @@ Note (refactor 2026-05-15):
 
 ### Detail `GET /api/v1/vendite/contratti/<id>/`
 
+La testata porta `listino_versione_bloccata` (booleano, mai `null`) accanto a
+`listino_versione_id` e `listino_versione_codice`, valorizzati solo a prezzi
+bloccati: la versione che da' i prezzi agli altri contratti la dice
+`…/contesto-pricing/`.
+
 Output: testata + `utility` + `righe[]` + **`capabilities`**
 (Fase 1.B2 refactor frontend vendite, da `script.fn_available_actions_contratto`;
 non fuse nella testata dal 2026-09-23, [api.md §«Il blob sta SOTTO `capabilities`»](../../../dev/api.md)).
@@ -283,7 +302,8 @@ Il frontend (`ContrattoDrawer.vue`) usa `default_date`/`min_date` dell'azione
 
 Chiavi ammesse (`UPDATE_KEYS_CONTRATTO`): `billing_account_id`,
 `istanza_utility_id`, `ambito`, `valido_dal`, `valido_al`,
-`parent_contratto_id`, `data`, `listino_id`, `tipo_variazione_globale`,
+`parent_contratto_id`, `data`, `listino_id`, `listino_versione_bloccata`
+(booleano JSON), `tipo_variazione_globale`,
 `valore_variazione_globale`, `categoria_cliente_id_snapshot`,
 `fatturazione_immediata` (booleano JSON), `codice_cig`, `codice_cup`,
 `codice_commessa`, `generazione_canone`, `mese_partenza_canone`, `meta` e la
@@ -425,7 +445,7 @@ Nuovo endpoint multipart 2026-05-28. Mirror del flusso offerta/preventivo
 
 - Semantica transazionale: la view apre `transaction.atomic()` che
   racchiude (in ordine): `ContrattiService().emetti(contratto_id)`
-  (cambio stato DRAFT→ATTIVO + freeze `listino_versione_id` via trigger
+  (cambio stato DRAFT→ATTIVO + freeze `listino_versione_id`, a prezzi bloccati, via trigger
   `trgfn_contratti_freeze_listino_versione`) →
   `_resolve_contesto_contratto` → `DocumentGenerationService.genera_documento(allegati=...)`.
   Se il render fallisce o un allegato viola MIME/size, l'atomic esterno
@@ -434,7 +454,7 @@ Nuovo endpoint multipart 2026-05-28. Mirror del flusso offerta/preventivo
   `documenti_generati` con `sorgente_tipo=CONTRATTO,
   sorgente_id=contratto.id`.
 - Regole pre-attivazione (validate dal trigger DB):
-  - Con listino: una versione in vigore oggi da congelare
+  - Con listino: una versione in vigore alla data da cui il contratto vale
     (`script.fn_check_listino_congelabile`), altrimenti
     `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO` (409, dal 2026-10-07)
   - Forma "senza_listino" → almeno una riga AGGIUNTA con prezzo
@@ -447,7 +467,7 @@ Nuovo endpoint multipart 2026-05-28. Mirror del flusso offerta/preventivo
   - `E_CONTRATTO_NEGOZIATO_PURO_SENZA_RIGHE` (422) — forma senza_listino
     senza righe valorizzate
   - `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO` (409) — il listino non ha
-    una versione in vigore oggi
+    una versione in vigore alla data da cui il contratto vale
   - `E_DOCUMENTI_VALIDATION` (400/422) — emittente non risolto / sorgente
     CONTRATTO non attiva / template assente / MIME/size allegato non
     ammesso
@@ -661,7 +681,7 @@ direzione downstream (dashboard / log / pratiche); user_message generico
 **Fast path resolver per contratti** (refactor 2026-05-20). Il pricing gate L2
 invoca `fn_resolve_prezzo_listino_v2` passando come 9° argomento il
 `listino_versione_id` letto da `vendite.fn_documento_listino_operativo`
-(la fissata se ATTIVO, altrimenti quella in vigore oggi: la stessa delle righe a
+(la fissata a prezzi bloccati, altrimenti quella in vigore: la stessa delle righe a
 video; dal 2026-10-07, prima una copia Python che la cercava a `valido_dal`).
 Questo
 attiva lo stadio `CONTRATTO_LISTINO` del resolver e impedisce il drift
@@ -729,6 +749,7 @@ Ritorna la "forma" derivata e i riferimenti pricing per il banner FE:
     "listino_descrizione": "Listino energia 2026",
     "listino_versione_id": 5,
     "listino_versione_codice": "V5",
+    "listino_versione_bloccata": true,
     "listino_versione_fissata": true,
     "tipo_variazione_globale": "PERCENTUALE",
     "valore_variazione_globale": "-5.00",
@@ -739,15 +760,21 @@ Ritorna la "forma" derivata e i riferimenti pricing per il banner FE:
 }
 ```
 
-`listino_versione_fissata` = `true` se `c.listino_versione_id IS NOT NULL`
-(contratto ATTIVO con snapshot). Versione FE: badge "Versione fissata"
+`listino_versione_id` è la versione che dà i prezzi
+(`vendite.fn_listino_versione_operativa`): la fissata a prezzi bloccati,
+altrimenti quella in vigore oggi, o all'inizio del contratto se deve ancora
+cominciare. `listino_versione_bloccata` è la scelta dell'operatore;
+`listino_versione_fissata` = `true` quando la versione c'è già
+(`c.listino_versione_id IS NOT NULL`: prezzi bloccati, dall'attivazione o
+dall'offerta). Versione FE: badge "Versione fissata"
 nell'header del drawer righe.
 
 Campi di drift (sempre presenti):
 `listino_versione_corrente_id` / `listino_versione_corrente_codice` — la
-versione del listino in vigore oggi (`null` se non ce n'è);
+versione che il contratto avrebbe se seguisse il listino: quella in vigore oggi, o
+all'inizio del contratto se deve ancora cominciare (`null` se non ce n'è);
 `drift_versione_listino` — `true` quando il contratto ha una versione fissata
-e quella in vigore oggi è un'altra (in DRAFT mai).
+e quella è un'altra. Chi segue il listino non ce l'ha mai.
 
 Contratto inesistente o fuori perimetro → `404 E_VENDITE_NOT_FOUND` (fino al
 2026-10-20 rispondeva `200` con `{}`).
@@ -934,7 +961,7 @@ tipo_documento_output_id)`. Il context builder backend e'
   non viene persistito in `documenti.documenti_generati`.
 - La transizione `DRAFT → ATTIVO` passa ora per l'endpoint dedicato
   `POST /<id>/emetti/` (multipart), che in `transaction.atomic()` cambia
-  stato (con freeze `listino_versione_id` via trigger) e persiste il PDF
+  stato (con freeze `listino_versione_id` via trigger, a prezzi bloccati) e persiste il PDF
   contrattuale + allegati come `documenti_generati` con
   `sorgente=CONTRATTO`. Invariante: `stato=ATTIVO` ⇒ almeno un record
   documentale generato.
@@ -1007,7 +1034,7 @@ alle righe di contratto via `target_riga_id`.
 1. Numero contratto generato dalla funzione madre DB `vendite.fn_create_contratto` (mai in payload).
 2. Stato iniziale DRAFT; transizioni via endpoint dedicato.
    La transizione `DRAFT -> ATTIVO` genera e salva il documento contratto +
-   fissa `listino_versione_id` alla versione corrente del listino.
+   fissa `listino_versione_id`, se i prezzi sono bloccati.
 3. Cliente (`billing_account_id`, `istanza_utility_id`) modificabile solo in
    DRAFT; utility, numero e stato mai — fuori bozza per cambiare cliente si
    crea un nuovo contratto.
@@ -1017,6 +1044,7 @@ alle righe di contratto via `target_riga_id`.
    vecchi guard di "modalita' C" rimossi col refactor 2026-05-15.
 5. **Profilo A — congelamento post-attivazione**: dopo `DRAFT → ATTIVO`,
    tutti i campi pricing della testata (`listino_id`, `listino_versione_id`,
+   `listino_versione_bloccata`,
    `tipo_variazione_globale`, `valore_variazione_globale`) sono immutabili,
    cosi' come le eccezioni in `contratti_righe`. Tentativi di modifica
    sollevano `E_DOC_CONDIZIONI_FUORI_BOZZA` (409, lock di testata, dal
@@ -1085,7 +1113,7 @@ alle righe di contratto via `target_riga_id`.
 
 | Codice | HTTP | Origine | Trigger DB |
 |---|---|---|---|
-| `E_VENDITE_VALIDATION` | 400 | Service (struttura/coerenza coppia variazione globale, tipo_eccezione obbligatorio + coerenza prezzo, componenti_overrides non finito o non numerico, preview senza emittente/utility/valido_dal) | — |
+| `E_VENDITE_VALIDATION` | 400 | Service (struttura/coerenza coppia variazione globale, prezzi bloccati senza listino sul campo `listino_versione_bloccata` (CHECK `chk_contratti_versione_bloccata_con_listino`, 2026-12-17), tipo_eccezione obbligatorio + coerenza prezzo, componenti_overrides non finito o non numerico, preview senza emittente/utility/valido_dal) | — |
 | `E_VENDITE_NOT_FOUND` | 404 | Service (contratto/riga/componente; riga o componente non del contratto/riga dell'URL; contesto-pricing di contratto inesistente o fuori perimetro) | — |
 | `E_PRICING_OVERRIDE_NON_AUTORIZZATO` | 403 | Service — prezzo manuale (riga o componente) senza l'azione `prezzo_override_manuale` | — |
 | `E_VENDITE_DUPLICATO` | 400 | UNIQUE `uq_contratti_numero` o `uq_contratti_utilities_contratto_id` o `uq_contrighe_one_eccezione_per_articolo` o `uq_contrighe_one_aggiunta_per_articolo` | — |
@@ -1110,7 +1138,7 @@ alle righe di contratto via `target_riga_id`.
 | `E_RIGA_QUANTITA_CON_FONTE_A_VALLE` | 400 | DB P0001 (2026-10-07, rivisto 2026-10-08) — `qta_operativa` valorizzata con una fonte a valle (MANUALE, LETTURE, TIMESHEET). Campo `qta_operativa`. `quantita` la svuota il DB, non e' materia del rifiuto. Stesso codice sull'offerta | `script.trgfn_righe_guard_quantita_per_fonte` |
 | `E_DOC_LISTINO_UTILITY_DIVERSA` | 400 | DB P0001 (2026-10-08) — il listino e' di un'altra utility. Campo `listino_id`. Stesso codice sull'offerta | `script.trgfn_doc_guard_listino_documento` |
 | `E_DOC_LISTINO_EMITTENTE_DIVERSO` | 400 | DB P0001 (2026-10-08) — il listino e' di un'altra azienda emittente (anche uno che chi agisce non legge, per RLS). Campo `listino_id`. Stesso codice sull'offerta | `script.trgfn_doc_guard_listino_documento` |
-| `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO` | 409 | DB P0001 (2026-10-07, A-D2) — attivazione di un contratto con listino che non ha una versione in vigore oggi | `trgfn_contratti_freeze_listino_versione` |
+| `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO` | 409 | DB P0001 (2026-10-07, A-D2) — attivazione di un contratto con listino che non ha una versione in vigore alla data da cui il contratto vale | `trgfn_contratti_freeze_listino_versione` |
 | `E_RIGA_ESCLUSIONE_CON_DATI` | 400 | DB P0001 (2026-10-04) — INSERT di un'ESCLUSIONE con un dato di fatturazione valorizzato. Campo (il primo valorizzato) in `error.fields`. Stesso codice sull'offerta | `script.trgfn_righe_guard_esclusione_senza_dati` |
 | `E_ARTICOLO_ESCLUSO_DA_CONTRATTO` | 422 | DB P0001 (resolver pricing) — tentativo di prezzare un articolo che ha eccezione ESCLUSIONE sul contratto attivo del cliente | `fn_resolve_prezzo_listino_v2` (STADIO 1 eccezioni) |
 | `E_DOC_IDENTITA_FUORI_BOZZA` · `E_DOC_CONDIZIONI_FUORI_BOZZA` · `E_DOC_CLIENTE_FUORI_BOZZA` · `E_DOC_SORGENTE_FUORI_BOZZA` · `E_DOC_CHIUSO` | 409 | DB P0001 (2026-10-10, brief-db-testata-dopo-emissione) — PATCH testata su una colonna che lo stato non ammette, una famiglia per codice; `E_DOC_CHIUSO` a contratto cessato o annullato. Al posto di `E_CONTRATTO_CAMPI_BLOCCATI_POST_ATTIVAZIONE` (ritirato) e della tabella per stato del service | `trgfn_doc_testata_lock_fuori_bozza` |

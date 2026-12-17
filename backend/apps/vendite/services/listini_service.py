@@ -1245,7 +1245,10 @@ def fn_delete_versione(listino_id: int, versione_id: int) -> dict[str, Any]:
 #        righe oggi ci potrebbero stare (E_LISTINO_VERSIONE_RIAPERTURA_RIGA_NON_AMMESSA).
 #        ⛔ Nessuna regola di stato qui: il PATCH generico della fine di una
 #        ATTIVA lo rifiuta il DB (C-4 = a, E_LISTINO_VERSIONE_FINE_SOLO_DAL_VERBO).
-# Ritorna: il dettaglio della versione.
+#        Con `dry_run=true` il verbo gira in un savepoint annullato e si
+#        restituisce `contratti_senza_prezzi` (P-3): quanti contratti la fine
+#        lascia scoperti, e da quando. E' un avviso, non vieta.
+# Ritorna: il dettaglio della versione, o l'anteprima con `dry_run`.
 def fn_programma_chiusura_versione(
     listino_id: int, versione_id: int, payload: dict[str, Any],
 ) -> dict[str, Any]:
@@ -1254,7 +1257,7 @@ def fn_programma_chiusura_versione(
     _get_versione_or_raise(listino_id, versione_id, function_name=function_name)
     message = "Payload chiusura versione non valido."
     _V.validate_allowed_keys(
-        payload, allowed=frozenset({"valido_al"}), function_name=function_name,
+        payload, allowed=frozenset({"valido_al", "dry_run"}), function_name=function_name,
     )
     # ⚠️ La chiave e' OBBLIGATORIA anche quando il valore e' null (toglie la
     #    chiusura): un corpo vuoto non deve diventare una rimozione muta.
@@ -1271,10 +1274,15 @@ def fn_programma_chiusura_versione(
         payload, "valido_al", function_name=function_name, nullable=True, message=message,
     )
     assert valido_al is not _MISSING  # la chiave c'e', vedi sopra
+    dry_run = _V.optional_bool(payload, "dry_run") is True
     repository = ListiniRepository()
+    senza_prezzi: dict[str, Any] = {}
     try:
-        with transaction.atomic():
-            repository.programma_chiusura(versione_id, valido_al)
+        if dry_run:
+            senza_prezzi = repository.anteprima_chiusura(versione_id, valido_al)
+        else:
+            with transaction.atomic():
+                repository.programma_chiusura(versione_id, valido_al)
     except IntegrityError as exc:
         _translate_integrity_error(exc, function_name=function_name, entity="versione")
     except DatabaseError as exc:
@@ -1283,6 +1291,13 @@ def fn_programma_chiusura_versione(
             context={"listino_id": listino_id, "versione_id": versione_id},
             function_name=function_name,
         )
+    if dry_run:
+        return {
+            "dry_run": True,
+            "versione_id": versione_id,
+            "valido_al": valido_al,
+            "contratti_senza_prezzi": senza_prezzi,
+        }
     return fn_get_versione(listino_id, versione_id)
 
 
@@ -1303,6 +1318,8 @@ def fn_programma_chiusura_versione(
 #        stesso lettore che usa il verbo (`vendite.fn_versioni_listino_da_chiudere`),
 #        e lo `stato_visibile` con cui la versione resterebbe: `FINITA` = la
 #        bozza ha gia' la fine nel passato, e il dialogo lo fa confermare (D-6).
+#        `contratti_senza_prezzi` ({contratti, dal}): chi resta scoperto dopo la
+#        fine della versione (P-3). E' un avviso, non vieta.
 # ⛔ Ritirate nel giro 12 (BE-L2) le copie del service: le transizioni
 #    (`_validate_versione_state_transition`), la pianificazione e il conteggio
 #    delle righe (`_plan_versione_state_change`), la chiusura e l'UPDATE dello
@@ -1361,6 +1378,7 @@ def fn_change_versione_state(listino_id: int, versione_id: int, payload: dict[st
             "versione_id": versione_id,
             "nuovo_stato": nuovo_stato,
             "stato_visibile": anteprima["stato_visibile"],
+            "contratti_senza_prezzi": anteprima["contratti_senza_prezzi"],
             "auto_close": [
                 {
                     "id": int(row["versione_id"]),

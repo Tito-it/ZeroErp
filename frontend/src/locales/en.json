@@ -2793,7 +2793,7 @@
       "preview_listino": "price list {codice}",
       "preview_variazione": "variation {tipo} {valore}",
       "preview_hint": "Rows are read from the price list. Add an override to customise an article's price.",
-      "preview_listino_senza_versione": "Price list {codice} has no operational version today: no prices to display. Activate a price list version to compute pricing.",
+      "preview_listino_senza_versione": "Price list {codice} has no version in force on the date the contract applies from: no prices to display. Activate a price list version to compute pricing.",
       "banner_locked_attivo": "Contract in status {stato}: use the Terminate button or create a new contract for changes.",
       "banner_locked_cessato": "Contract in status {stato}: terminal status, no edits allowed.",
       "field_data_cessazione": "Termination date",
@@ -2854,7 +2854,7 @@
       "tipo_erogazione_orario": "Hourly",
       "erogazioni_articolo_non_ammesso": "This item cannot be sold on this document: its type is not among those allowed by the utility.",
       "azione_reason": {
-        "listino_senza_versione_in_vigore": "The price list has no version in force today: the contract cannot be activated.",
+        "listino_senza_versione_in_vigore": "The price list has no version in force on the date the contract applies from: the contract cannot be activated.",
         "contratto_sovrapposto": "The period overlaps contract {0}, already binding for the same customer and supply point: change the dates or close that contract first."
       },
       "pdf": {
@@ -3707,6 +3707,10 @@
       "prolunga_versione_senza_fine": "Reopen with no end",
       "prolunga_versione_successo": "Version extended to {data}",
       "chiudi_versione_togli_fine": "Remove the end",
+      "contratti_senza_prezzi": "1 contract that follows this price list is left without prices from {dal}. | {n} contracts that follow this price list are left without prices, the first from {dal}.",
+      "contratti_senza_prezzi_non_disponibile": "Count not available: it was not possible to check whether any contracts are left without prices. You can still confirm.",
+      "field_prezzi_bloccati": "Locked prices",
+      "hint_prezzi_bloccati": "The contract keeps the prices of one price list version for its whole duration. If off, it follows the price list: a new version changes the prices from its first day.",
       "attivazione_gia_finita": "The version ends on {fine}, a date already past: from {dal} it gives no prices. If the price list has no other version for those days, it is left without prices.",
       "attivazione_gia_finita_conferma": "Activate the already ended version anyway",
       "chiudi_versione_titolo": "Close version",

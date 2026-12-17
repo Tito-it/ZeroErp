@@ -64,6 +64,7 @@ import {
 import ListinoDocumentoSelect from '../../components/ListinoDocumentoSelect.vue'
 import TipoVariazioneSelect from '../../components/TipoVariazioneSelect.vue'
 import CampiCanoneTestata from '../../_shared/canoni/CampiCanoneTestata.vue'
+import PrezziBloccatiCampo from '../../_shared/pricing/PrezziBloccatiCampo.vue'
 import {
   campiCanoneDaDettaglio, campiCanoneDaForm, campiCanoneVuoti,
 } from '../../_shared/canoni/campiCanone'
@@ -304,6 +305,7 @@ function defaultForm() {
     utility_id: utilityDefaultId.value,
     listino_id: null,
     listino_versione_id: null,
+    listino_versione_bloccata: false,
     valuta_id: null,
     tipo_variazione_globale: null,
     valore_variazione_globale: null,
@@ -339,6 +341,7 @@ function populateFromDetail(d) {
     utility_id: d.utility_id,
     listino_id: d.listino_id,
     listino_versione_id: d.listino_versione_id,
+    listino_versione_bloccata: d.listino_versione_bloccata ?? false,
     valuta_id: d.valuta_id,
     tipo_variazione_globale: d.tipo_variazione_globale,
     valore_variazione_globale: d.valore_variazione_globale,
@@ -517,6 +520,8 @@ function buildPayload() {
     istanza_utility_id: f.istanza_utility_id,
     listino_id: f.listino_id,
     listino_versione_id: f.listino_versione_id || null,
+    // Prezzi bloccati: NOT NULL a DB, sempre un booleano e mai `null`.
+    listino_versione_bloccata: !!f.listino_versione_bloccata,
     // Valuta inviata SOLO in CREATE: snapshot immutabile post-INSERT.
     // In EDIT (PATCH) il BE rifiuta come unknown_key. Se f.valuta_id è
     // null in CREATE, il trigger DB la risolve via fn_get_valuta_id.
@@ -1140,6 +1145,13 @@ const footerDrawer = useFooterDocumento({
                 {{ t('vendite.offerte.hint_versione_fissata', { codice: detail.listino_versione_codice }) }}
               </small>
             </div>
+
+            <PrezziBloccatiCampo
+              v-model="form.listino_versione_bloccata"
+              :listino-id="form.listino_id"
+              :bloccato="testata.bloccato('listino_versione_bloccata')"
+              :campi-errati="campiErrati"
+            />
 
             <div class="form-grid-2col">
               <div class="form-field">

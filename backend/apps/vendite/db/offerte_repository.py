@@ -90,6 +90,7 @@ _ORDER_COLS_OFFERTE: dict[str, str] = {
     "utility_codice": "v.utility_codice",
     "utility_descrizione": "v.utility_descrizione",
     "listino_codice": "v.listino_codice",
+    "listino_versione_bloccata": "v.listino_versione_bloccata",
     "validita_dal": "v.validita_dal",
     # Il vuoto («non scade mai») va come il massimo: lo dichiara il catalogo
     # (`ui.lista_colonna.vuoto_ordinato_come_massimo`), non questa whitelist.
@@ -169,6 +170,7 @@ _SELECT_COLS_OFFERTA = """
     l.codice                 AS listino_codice,
     l.descrizione            AS listino_descrizione,
     o.listino_versione_id,
+    o.listino_versione_bloccata,
     lv.codice_versione       AS listino_versione_codice,
     o.valuta_id,
     v_val.codice             AS valuta_codice,
@@ -603,6 +605,7 @@ class OfferteRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositoryM
         "utility_id",
         "listino_id",
         "listino_versione_id",
+        "listino_versione_bloccata",
         "valuta_id",
         "valore_variazione_globale",
         "tipo_variazione_globale",
@@ -626,6 +629,7 @@ class OfferteRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositoryM
         "utility_id",
         "listino_id",
         "listino_versione_id",
+        "listino_versione_bloccata",
         "valore_variazione_globale",
         "tipo_variazione_globale",
         "validita_dal",

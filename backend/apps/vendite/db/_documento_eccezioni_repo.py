@@ -18,8 +18,8 @@
 #
 # ⛔ NON sono regole di dominio: sono le LETTURE di regole che vivono nel DB.
 #   · la versione di listino: `vendite.fn_documento_listino_operativo` — la
-#     fissata se c'e', altrimenti quella in vigore oggi. La stessa che governa
-#     le righe a video e che i guard congelano all'emissione dell'offerta e
+#     fissata se c'e', altrimenti quella in vigore oggi (per un contratto che
+#     deve ancora cominciare, al suo inizio). La stessa che governa le righe a video e che i guard congelano all'emissione dell'offerta e
 #     all'attivazione del contratto. Fino al 2026-10-07 ne vivevano due copie in
 #     Python (`ListiniRepository.get_versione_attiva_alla_data`,
 #     `ContrattiRepository.get_listino_versione_attiva_alla_data`), gia'
@@ -44,7 +44,8 @@ DocumentoEccezioni = Literal["CONTRATTO", "OFFERTA_COMMERCIALE"]
 
 
 # Scopo: La versione di listino che governa il documento: quella fissata se
-#        c'e', altrimenti quella in vigore oggi; None senza listino, senza
+#        c'e', altrimenti quella in vigore oggi (per un contratto che deve
+#        ancora cominciare, al suo inizio); None senza listino, senza
 #        versione in vigore, o se il documento non c'e' (o non si vede).
 def listino_versione_operativa(
     documento: DocumentoEccezioni, documento_id: int,
