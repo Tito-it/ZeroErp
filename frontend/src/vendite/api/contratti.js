@@ -74,7 +74,7 @@ export const { listRigheLista, exportRigheLista } = makeRigheListaApi(BASE)
 export const { listRigaErogazioni } = makeRigaErogazioniApi(BASE)
 
 // Contesto pricing contratto (FE 2.2): forma, listino + versione fissata
-// (post-attivazione) o corrente (DRAFT), variazione, categoria cliente.
+// (a prezzi bloccati) o in vigore, variazione, categoria cliente.
 // Lettura informativa per il banner header drawer righe.
 export function getContrattoContestoPricing(contrattoId) {
   return api.get(`${BASE}/${contrattoId}/contesto-pricing/`)

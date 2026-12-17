@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -44,6 +44,8 @@
 > * [anagrafiche.trgfn_identita_digitali_guard_revoca_dal_verbo](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca_dal_verbo) — la revoca si scrive solo dai verbi
 > * [anagrafiche.trgfn_identita_digitali_guard_revoca](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_revoca) — una veste revocata non si riaccende
 > * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — quando una veste conta «oggi»
+> * [script.fn_totp_obbligatorio](/dbzero/script/funzioni/fn_totp_obbligatorio) — chi deve usare il secondo fattore, e perché
+> * [anagrafiche.fn_natura_e_privato](/dbzero/anagrafiche/funzioni/fn_natura_e_privato) — chi è un privato, e chi entra per un'azienda
 > * [script.fn_stato_veste](/dbzero/script/funzioni/fn_stato_veste) — lo stato di una veste per le liste: accesa, revocata, invito pendente, invito non spedito, spenta
 > * [script.fn_categoria_accesso](/dbzero/script/funzioni/fn_categoria_accesso) — in quale lista degli accessi cade una credenziale
 > * [script.fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso) — la stessa regola per tutte le credenziali insieme, la sua sede
@@ -734,17 +736,20 @@ Dopo la password, un codice di sei cifre che cambia ogni 30 secondi, generato da
 un'app sul telefono (Google Authenticator, Microsoft Authenticator, Aegis, 2FAS…).
 È della **credenziale**: un dispositivo per persona, valido su tutte le porte.
 
-**Chi deve usarlo.** Obbligo = flag sulla credenziale **oppure** un profilo che lo
-richiede:
+**Chi deve usarlo.** Obbligo = flag sulla credenziale, **oppure** un profilo che lo
+richiede, **oppure** l'ingresso per un'azienda:
 
 | Fonte | Chi la decide |
 | --- | --- |
 | Flag sulla credenziale | Il SUPER_ADMIN, dal drawer dell'operatore («Obbligatorio per questo accesso») |
 | Profilo con «richiede il secondo fattore» | Chi amministra i profili (per il reparto: editor del profilo di reparto) |
 | Profilo SUPER_ADMIN | Sempre: non si spegne (vincolo a DB) |
+| Veste di cliente o di fornitore su un soggetto che non è un privato | Il soggetto: società, ente, ditta individuale, o soggetto senza natura. Non si spegne |
 
-L'obbligo segue i profili: chi riceve il reparto lo ha, chi lo lascia non più.
-Senza obbligo, chiunque può attivarlo lo stesso.
+L'obbligo segue i profili e i soggetti: chi riceve il reparto lo ha, chi lo lascia
+non più; chi entra per un'azienda lo ha finché la sua veste è utilizzabile. È della
+credenziale: chi ha anche un conto da privato, o è un operatore, lo usa da ogni
+porta. Il **privato** non è obbligato. Senza obbligo, chiunque può attivarlo lo stesso.
 
 **Come si configura.** Badge dell'utente in alto a sinistra → «Sicurezza
 dell'accesso», con la password dell'accesso; con l'obbligo

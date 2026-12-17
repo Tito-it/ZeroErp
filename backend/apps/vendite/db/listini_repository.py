@@ -699,16 +699,56 @@ class ListiniRepository:
     #        gia' la fine nel passato, e il dialogo chiede una conferma in piu'
     #        (D-6 di brief-db-listino-versione-chiusa-dalle-date). La regola
     #        resta del DB: qui non si confrontano date.
-    # Ritorna: {da_chiudere: le righe di `versioni_da_chiudere`, stato_visibile}.
+    #        ⭐ `contratti_senza_prezzi`: chi la fine della versione lascia
+    #        scoperto, letto anch'esso dopo il verbo (P-3).
+    # Ritorna: {da_chiudere: le righe di `versioni_da_chiudere`, stato_visibile,
+    #           contratti_senza_prezzi: {contratti, dal}}.
     def anteprima_attivazione(self, versione_id: int) -> dict[str, Any]:
         with transaction.atomic():
             da_chiudere = self.versioni_da_chiudere(versione_id)
             self.attiva_versione(versione_id)
             stato_visibile = self._stato_visibile(versione_id)
+            senza_prezzi = self._contratti_senza_prezzi(versione_id)
             # ⚠️ Ultima istruzione del blocco: dentro un atomic marcato per il
             #    rollback Django vieta altre query.
             transaction.set_rollback(True)
-        return {"da_chiudere": da_chiudere, "stato_visibile": stato_visibile}
+        return {
+            "da_chiudere": da_chiudere,
+            "stato_visibile": stato_visibile,
+            "contratti_senza_prezzi": senza_prezzi,
+        }
+
+    # Scopo: L'anteprima di «Chiudi» (`dry_run`), come quella dell'attivazione:
+    #        il verbo in un savepoint che si annulla, e in mezzo il conto dei
+    #        contratti che la fine nuova lascia senza prezzi (P-3).
+    # Ritorna: {contratti, dal}.
+    def anteprima_chiusura(self, versione_id: int, valido_al: date | None) -> dict[str, Any]:
+        with transaction.atomic():
+            self.programma_chiusura(versione_id, valido_al)
+            senza_prezzi = self._contratti_senza_prezzi(versione_id)
+            transaction.set_rollback(True)  # l'ultima istruzione, come sopra
+        return senza_prezzi
+
+    # Scopo: Quanti contratti restano senza prezzi dopo la fine della versione, e
+    #        dal quale giorno: lo dice `vendite.fn_listino_contratti_senza_prezzi`
+    #        (P-3 di brief-db-listino-versione-chiusa-dalle-date). Si chiama DOPO il
+    #        verbo, nel suo savepoint: la fine e' quella che il verbo ha scritto.
+    #        ⚠️ Conta i contratti che l'operatore vede (RLS).
+    # Ritorna: {contratti, dal}; 0 e None se non ne resta nessuno.
+    def _contratti_senza_prezzi(self, versione_id: int) -> dict[str, Any]:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT f.contratti, f.dal
+                  FROM vendite.listini_versioni v
+                 CROSS JOIN LATERAL vendite.fn_listino_contratti_senza_prezzi(v.id, v.valido_al) f
+                 WHERE v.id = %s
+                """,
+                [versione_id],
+            )
+            result = row_to_dict(cursor)
+        assert result is not None  # la funzione torna sempre una riga
+        return result
 
     # Scopo: Il codice dello stato visibile di una versione, dalla sede del DB.
     def _stato_visibile(self, versione_id: int) -> str:

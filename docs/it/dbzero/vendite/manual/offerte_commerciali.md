@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.offerte_commerciali` (testata)
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -139,6 +139,8 @@ a `meta` JSONB.
 - `listino_versione_id` — versione congelata all'emissione (§5.3). NULL ammesso solo
   in BOZZA; il trigger guard blocca il passaggio BOZZA → EMESSA se NULL o versione
   non ATTIVA.
+- `listino_versione_bloccata` — prezzi bloccati, promessi al cliente. Passa al contratto, e con lei la versione
+  firmata; senza, il contratto segue il listino. Si sceglie in BOZZA. Default `false`.
 - `tipo_variazione_globale` — `PERCENTUALE | VALORE_FISSO | NULL` (NULL = nessuna
   variazione). CHECK `chk_offerte_tipo_variazione_globale` (specchio di `contratti`).
 - `valore_variazione_globale` — percentuale o valore fisso (numeric(10,4), default 0).
@@ -237,6 +239,7 @@ emittente_fiscale_id)`. Brief `brief-db-offerta-emissione-ed-erogazione` §F.2.
 * 2026-11-06 — ritirata `vendite.contratti.offerta_id` con il suo indice unico: il legame del
   contratto all'offerta è la provenienza `sorgente_*`, e l'unicità vale sui soli documenti vivi
   (brief-db-sorgente-documento-e-riga).
+* 2026-12-17 — arriva `listino_versione_bloccata` (brief-db-listino-versione-chiusa-dalle-date).
 
 ---
 

@@ -1,6 +1,6 @@
 # Sicurezza e qualità statica — strumenti, presidi, configurazione
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > **Destinatari**: chi sviluppa su backend, frontend o DB, e chi mette in piedi una macchina.
 > La versione descrittiva, per tutti, è la guida [Sicurezza di ZeroErp](../guide/sicurezza.md).
@@ -333,7 +333,10 @@ una sua copia.
   (il workflow gira sui cambi). A mano:
   `pip-audit --no-deps --disable-pip -r backend/requirements.txt -r requirements.txt`.
 * **Trivy** — `ci.yaml`, sull'immagine Docker costruita: fallisce su vulnerabilità HIGH/CRITICAL
-  che hanno una correzione disponibile (`ignore-unfixed`).
+  che hanno una correzione disponibile (`ignore-unfixed`). Gira **prima** della pubblicazione: con
+  Trivy rosso l'immagine non arriva su GHCR. Le correzioni Debian le porta l'`apt-get upgrade` del
+  `Dockerfile`, che la CI riesegue alla prima build di ogni giorno (`APT_REFRESH`, la data): senza,
+  il passo resterebbe in cache e l'immagine terrebbe i pacchetti vecchi.
 * **npm** — le correzioni di sicurezza di dipendenze transitive si fissano in
   `frontend/package.json` → `overrides`. **`npm audit --audit-level=high`** in `ci-frontend.yaml`,
   dopo `npm ci`: il gemello di `pip-audit`. Ferma solo
@@ -460,7 +463,7 @@ dettaglio sta nel documento che lo possiede.
 | --- | --- | --- | --- | --- |
 | 1 | **nginx** | unico ingresso HTTPS; rate limit (più stretto su login e reset); 404 su admin e Swagger | vhost + `zeroerp-ratelimit.conf` (fuori dal repo) | [Configurazione Django](backend/configurazione-django.md) |
 | 2 | **Django — superficie** | nessun admin, Swagger solo con `API_DOCS_ENABLED`, solo JSON, cookie `Secure` senza DEBUG, IP del client dal solo proxy fidato | `settings.py`, `api_docs_gate.py`, `request_context.get_client_ip` | idem |
-| 3 | **Autenticazione** | JWT con rotazione e blacklist del refresh, freno sui tentativi per credenziale e provenienza, throttle per IP, **secondo fattore TOTP** (login a due passi con sfida firmata, anti-replay sul passo a DB, codici di recupero monouso; obbligatorio per credenziale o profilo, sempre per il SUPER_ADMIN), cancello degli obblighi (cambio password, configurazione del secondo fattore), token monouso con hash | `jwt_audit_authentication.py`, `auth_views.py`, `secondo_fattore_token_views.py`, `secondo_fattore_service.py`, `throttling.py`, `cancello_obblighi.py` | [Multi face auth](../guide/architettura-multi-face-auth.md), [Risorse umane e accessi](../guide/risorse-umane-e-accessi.md) |
+| 3 | **Autenticazione** | JWT con rotazione e blacklist del refresh, freno sui tentativi per credenziale e provenienza, throttle per IP, **secondo fattore TOTP** (login a due passi con sfida firmata, anti-replay sul passo a DB, codici di recupero monouso; obbligatorio per credenziale, per profilo o per chi entra per un'azienda, sempre per il SUPER_ADMIN), cancello degli obblighi (cambio password, configurazione del secondo fattore), token monouso con hash | `jwt_audit_authentication.py`, `auth_views.py`, `secondo_fattore_token_views.py`, `secondo_fattore_service.py`, `throttling.py`, `cancello_obblighi.py` | [Multi face auth](../guide/architettura-multi-face-auth.md), [Risorse umane e accessi](../guide/risorse-umane-e-accessi.md) |
 | 4 | **Permessi** | ogni endpoint dichiara un'area; senza area si nega (fail-closed); TUTTO / LETTURA / BLOCCATO; dentro l'area, oggetti e azioni di processo col livello dell'area come tetto | `ZeroERPPermission` in `core/api/permissions.py` | [Permessi](../guide/architettura-permessi-e-autorizzazioni.md) |
 | 5 | **Identità al DB** | i GUC `app.*` si azzerano a ogni richiesta e si impostano dal token; una funzione che li trova vuoti rifiuta | `jwt_audit_middleware.py` | [Contratto GUC APP](../guide/contratto-guc-app.md) |
 | 6 | **RLS PostgreSQL** | anche un bug nel backend non fa vedere righe fuori perimetro; i ruoli che la scavalcano non sono usabili dal web | policy nei changeSet, `system_context.connection_role_bypasses_rls` | [RLS](../postgresql/row-level-security.md), [Provisioning ruoli](backend/provisioning-db-roles.md) |

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_conferma_sistemazione`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -182,7 +182,7 @@ forzatura: si registra un atto più piccolo.
 * `db/pgtap/pagamenti/test-sistemazioni-giro-completo.sql` — il rimborso senza canale
   rifiutato e con il canale eseguito, il segno della riga sulla fattura sovra-incassata, la
   riconferma rifiutata, le due righe a somma zero della compensazione, l'eccedenza
-  insufficiente rifiutata alla conferma.
+  insufficiente rifiutata alla conferma, il centro delle compensazioni che manca.
 * `db/pgtap/pagamenti/test-sistemazioni-giro-4b-v1.sql` — l'eccedenza già impegnata, la destinazione
   congelata o senza spazio, il segno del fondo, il documento a totale zero.
 * `db/pgtap/pagamenti/test-distinta-numerazione-registro-v1.sql` — i test 12 e 13: la funzione è

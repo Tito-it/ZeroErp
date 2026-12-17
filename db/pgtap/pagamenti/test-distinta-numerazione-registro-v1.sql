@@ -361,22 +361,23 @@ SELECT is(
 -- ============================================================
 -- 9) ⛔ Senza canale e senza emittente in sessione: rifiuto parlante
 -- ============================================================
--- ⭐ Arriva la NOSTRA frase e non E_SCOPE_SENZA_UTENTE ne' un 42501: i BEFORE
+-- ⭐ Arriva il NOSTRO codice e non E_SCOPE_SENZA_UTENTE ne' un 42501: i BEFORE
 --   ROW scattano prima della WITH CHECK, e fra i BEFORE a10_emittente precede
 --   a10_guard_emittente_scope — e' l'ordine alfabetico di L3 che qui si misura.
 -- ⚠️ La GUC si svuota e si RIMETTE subito dopo: transazione unica.
 SELECT set_config('app.current_user_id', '', true);
 
-SELECT throws_like(
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   format(
     $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
             jsonb_build_object('centro_riscossione_id', %s,
                                'data_contabile', script.fn_data_operativa(),
                                'data_registrazione', script.fn_data_operativa(),
                                'stato_id', %s, 'origine', 'MANUALE'))$sql$,
-    (SELECT centro_cassa FROM tmp_ab), (SELECT stato_bozza FROM tmp_ab)),
-  '%indicare l''emittente%',
-  '9) Senza canale e senza emittente in sessione: E_CONTABILE_EMITTENTE_OBBLIGATORIO, con la frase per il form'
+    (SELECT centro_cassa FROM tmp_ab), (SELECT stato_bozza FROM tmp_ab))),
+  'E_CONTABILE_EMITTENTE_OBBLIGATORIO',
+  '9) Senza canale e senza emittente in sessione: E_CONTABILE_EMITTENTE_OBBLIGATORIO'
 );
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
@@ -385,7 +386,8 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 -- ============================================================
 -- 10) ⛔ Emittente A + canale di B: dissenso
 -- ============================================================
-SELECT throws_like(
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   format(
     $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
             jsonb_build_object('centro_riscossione_id', %s,
@@ -395,8 +397,8 @@ SELECT throws_like(
                                'data_registrazione', script.fn_data_operativa(),
                                'stato_id', %s, 'origine', 'MANUALE'))$sql$,
     (SELECT centro_banca FROM tmp_ab), (SELECT a_sr FROM tmp_ab),
-    (SELECT ente_b FROM tmp_enti), (SELECT stato_bozza FROM tmp_ab)),
-  '%non di %',
+    (SELECT ente_b FROM tmp_enti), (SELECT stato_bozza FROM tmp_ab))),
+  'E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE',
   '10) Emittente A indicato con il canale di B: E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE'
 );
 
@@ -468,12 +470,13 @@ SELECT is(
 -- ============================================================
 -- 15) ⛔ Spostare una distinta di B sul canale di A: rifiuto (livello 1 su UPDATE)
 -- ============================================================
-SELECT throws_like(
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   format(
     $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
             jsonb_build_object('ente_incasso_id', %s), jsonb_build_object('id', %s))$sql$,
-    (SELECT ente_a FROM tmp_enti), (SELECT id FROM tmp_dist_b1)),
-  '%non di %',
+    (SELECT ente_a FROM tmp_enti), (SELECT id FROM tmp_dist_b1))),
+  'E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE',
   '15) Un UPDATE che sposta la distinta di B sul canale di A e'' rifiutato: il canale deve essere dell''emittente della riga'
 );
 

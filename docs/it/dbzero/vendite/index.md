@@ -163,7 +163,9 @@ search:
 - [fn_conferma_reso](funzioni/fn_conferma_reso.md) — (rev 2026-07-13)
 - [fn_contratti_addebiti_maturati](funzioni/fn_contratti_addebiti_maturati.md) — Gli **addebiti maturati** dei contratti ATTIVO e CESSATO a questo giro e non ancora in commessa, **con gli scartati** e il motivo (`scarto`). È la **sede unica** della regola del push dei contratti (dal 2026-10-31, `20261031-02`), letta da due posti:
 - [fn_contratti_addebiti_maturati_con_provenienza](funzioni/fn_contratti_addebiti_maturati_con_provenienza.md)
+- [fn_contratto_canone_pezzi](funzioni/fn_contratto_canone_pezzi.md)
 - [fn_contratto_kit_componenti](funzioni/fn_contratto_kit_componenti.md)
+- [fn_contratto_prezzo_scarto](funzioni/fn_contratto_prezzo_scarto.md)
 - [fn_contratto_riga_componenti_init](funzioni/fn_contratto_riga_componenti_init.md)
 - [fn_contratto_riga_componenti_preview](funzioni/fn_contratto_riga_componenti_preview.md)
 - [fn_contratto_righe_preview](funzioni/fn_contratto_righe_preview.md)
@@ -270,8 +272,11 @@ search:
 - [fn_listini_attivi_uom_non_convertibili](funzioni/fn_listini_attivi_uom_non_convertibili.md) — Elenca i prezzi delle versioni di listino attivate e **non ancora finite** ([`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita)) in un'unità che, con le conversioni di adesso, in un giorno del periodo non si converte per l'articolo: quelli che una chiusura nel catalogo lascia scoperti. Per la mappatura si filtra su articolo e unità; per la conversione generale su una delle due unità, per gli articoli la cui base è l'altra.
 - [fn_listini_in_scadenza_senza_successore](funzioni/fn_listini_in_scadenza_senza_successore.md)
 - [fn_listini_selezionabili](funzioni/fn_listini_selezionabili.md)
+- [fn_listino_contratti_senza_prezzi](funzioni/fn_listino_contratti_senza_prezzi.md)
 - [fn_listino_ha_storia](funzioni/fn_listino_ha_storia.md) — (rev 2026-10-22, decisione di Tid del 2026-10-21 e D-1 del 2026-10-22)
 - [fn_listino_periodicita_articolo](funzioni/fn_listino_periodicita_articolo.md)
+- [fn_listino_quote_fisse](funzioni/fn_listino_quote_fisse.md)
+- [fn_listino_versione_alla_data](funzioni/fn_listino_versione_alla_data.md)
 - [fn_listino_versione_ferma](funzioni/fn_listino_versione_ferma.md)
 - [fn_listino_versione_in_vigore](funzioni/fn_listino_versione_in_vigore.md) — (funzione nata il 2026-09-28, `20260928-35`)
 - [fn_listino_versione_operativa](funzioni/fn_listino_versione_operativa.md)
@@ -402,7 +407,7 @@ search:
 - [trgfn_commesse_guard_transizione](funzioni/trgfn_commesse_guard_transizione.md) — (rev 2026-06-07)
 - [trgfn_commesse_sorgenti_guard_emittente](funzioni/trgfn_commesse_sorgenti_guard_emittente.md) — (latest review 26-08-26)
 - [trgfn_contratti_default_valuta](funzioni/trgfn_contratti_default_valuta.md) — (rev 2026-08-21)
-- [trgfn_contratti_freeze_listino_versione](funzioni/trgfn_contratti_freeze_listino_versione.md) — Il modello unificato prevede che un contratto ATTIVO abbia una versione listino **fissa e immutabile**: dal momento dell'attivazione il resolver prezzi legge sempre quella versione, anche se il listino ha versioni successive. Questo garantisce stabilità del pricing per tutta la durata del contratto.
+- [trgfn_contratti_freeze_listino_versione](funzioni/trgfn_contratti_freeze_listino_versione.md) — Un contratto segue il suo listino, e la versione di ogni prezzo si sceglie all'inizio del periodo addebitato. Sulla testata non serve. Fa eccezione il contratto a **prezzi bloccati**, che per tutta la durata legge una versione sola: qui la si fissa. Vedi la [guida dei contratti §4.2](/guide/gestione-contratti#42-il-contratto-segue-il-listino-salvo-i-prezzi-bloccati).
 - [trgfn_contratti_gen_codice](funzioni/trgfn_contratti_gen_codice.md) — La trigger function `vendite.trgfn_contratti_gen_codice()` genera automaticamente `numero` contratto quando il valore non viene fornito.
 - [trgfn_contratti_guard_rinnovo_emittente_ritirato](funzioni/trgfn_contratti_guard_rinnovo_emittente_ritirato.md) — Il contratto di un'azienda **ritirata** arriva alla sua scadenza e fattura, ma **non si rinnova**: allungare `valido_al`, o toglierla, è respinto. Il rinnovo come contratto nuovo lo ferma già la nascita (il guard del ritiro su `vendite.contratti`); questo trigger chiude l'altra strada, l'allungamento della scadenza di un contratto che esiste, che il lucchetto della testata non ferma.
 - [trgfn_contratti_guard_transizione_stato](funzioni/trgfn_contratti_guard_transizione_stato.md) — La trigger function **`vendite.trgfn_contratti_guard_transizione_stato()`** giudica ogni cambio di stato del contratto. La monta `trg_contratti_a10_guard_transizione_stato_upd` (`BEFORE UPDATE` dello stato), dopo la porta: lo stato lo scrivono solo i verbi del contratto, e qui si decide se il passaggio si può fare.
@@ -410,6 +415,7 @@ search:
 - [trgfn_contratti_set_categoria_cliente_snapshot](funzioni/trgfn_contratti_set_categoria_cliente_snapshot.md) — Alla **nascita** del contratto riempie `categoria_cliente_id_snapshot`, copiandola dal billing account, se chi crea non l'ha passata. Un valore passato esplicitamente non viene toccato.
 - [trgfn_contratti_snapshot_precontrattuali](funzioni/trgfn_contratti_snapshot_precontrattuali.md) — (latest review 12/10/26)
 - [trgfn_contratti_utilities_guard_tipo_classe](funzioni/trgfn_contratti_utilities_guard_tipo_classe.md) — (rev 2026-08-21 — pricing v5)
+- [trgfn_contratti_versione_solo_se_bloccata](funzioni/trgfn_contratti_versione_solo_se_bloccata.md)
 - [trgfn_coppie_fattura_provision_registri](funzioni/trgfn_coppie_fattura_provision_registri.md)
 - [trgfn_ddt_default_magazzino](funzioni/trgfn_ddt_default_magazzino.md)
 - [trgfn_ddt_gen_numero_emesso](funzioni/trgfn_ddt_gen_numero_emesso.md) — (rev 2026-08-31, sera)

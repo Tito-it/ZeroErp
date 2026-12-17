@@ -1,5 +1,7 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- ⚠️ rev 2026-12-17 (brief-db-listino-versione-chiusa-dalle-date, giro 2, 20261217-08): l'attivazione fissa la
+--   versione di listino solo sui contratti a prezzi bloccati. CON_ATTIVA (18, 19) lo e'; attese invariate.
 -- rev 2026-10-28 (brief-modello-documento-vendita §16, giro 12): la versione di oggi del listino nasce
 --   in bozza senza stato e si attiva dal verbo (dbops.fn_pgtap_porta_a_stato), non con un UPDATE dello stato.
 -- rev 2026-10-26 (brief-modello-documento-vendita §13, giro 9): l'emissione di OFF_EMETTI (prima del 13) dal
@@ -51,7 +53,7 @@
 --  16) EMESSA: la capability spegne fornitura e indirizzi; motivazione_rifiuto resta modificabile (D-10)
 --  17) RIFIUTATA: motivazione_rifiuto fra i non modificabili (documento chiuso, dal montaggio)
 --  Il contratto e il congelamento del listino
---  18) DRAFT -> ATTIVO: la versione del listino si congela (quella in vigore)
+--  18) DRAFT -> ATTIVO a prezzi bloccati: la versione del listino si congela (quella in vigore)
 --  19) ATTIVO: la versione congelata non si cambia piu'
 --  20) ATTIVO: la fornitura e gli indirizzi chiusi, e la capability lo dice
 --  Il listino sotto le righe (R-DB-4, D-11)
@@ -457,11 +459,12 @@ BEGIN
     -- oggi; gli altri, uno per anno, piu' avanti.
     FOREACH v_k IN ARRAY ARRAY['CON_ATTIVA', 'CON_RIGHE', 'CON_AGGIUNTA', 'CON_VUOTO'] LOOP
         INSERT INTO vendite.contratti (numero, billing_account_id, istanza_utility_id, utility_id,
-               stato_doc_contratto_id, listino_id, valido_dal, valido_al)
+               stato_doc_contratto_id, listino_id, listino_versione_bloccata, valido_dal, valido_al)
         SELECT 'PGT-RDB-' || v_k || '-' || substr(gen_random_uuid()::text, 1, 8),
                m.billing_account_id, m.istanza_utility_id, m.utility_id,
                (SELECT id FROM config.stati_doc_contratti WHERE codice_interno = 'DRAFT'),
                l.listino_id,
+               v_k = 'CON_ATTIVA',
                script.fn_data_operativa() + v_n * 400,
                script.fn_data_operativa() + v_n * 400 + 365
           FROM _m m, _l l
@@ -479,7 +482,7 @@ SELECT dbops.fn_pgtap_porta_a_stato('vendite.contratti'::regclass, pg_temp.doc('
 SELECT is(
     (SELECT c.listino_versione_id FROM vendite.contratti c WHERE c.id = pg_temp.doc('CON_ATTIVA')),
     (SELECT id FROM _v),
-    '18) DRAFT -> ATTIVO: l''attivazione congela la versione del listino in vigore'
+    '18) DRAFT -> ATTIVO a prezzi bloccati: l''attivazione congela la versione del listino in vigore'
 );
 
 SELECT is(

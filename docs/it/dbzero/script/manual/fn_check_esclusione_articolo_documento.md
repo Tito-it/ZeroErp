@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_esclusione_articolo_documento`
 
+> **Ultimo aggiornamento**: 17 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > **Consumatori:**
@@ -42,7 +44,7 @@ l'articolo. `dettaglio`: documento, id, articolo, listino e versione.
 
 **Quale versione del listino**: la dice
 [`vendite.fn_documento_listino_operativo`](/dbzero/vendite/funzioni/fn_documento_listino_operativo)
-— la fissata, o in bozza quella in vigore oggi. Senza versione: nessun bundle,
+— la fissata, altrimenti quella in vigore oggi o, se il contratto deve ancora cominciare, il suo primo giorno. Senza versione: nessun bundle,
 nessun motivo. Il componente deve essere valido **oggi** nella versione.
 
 ---

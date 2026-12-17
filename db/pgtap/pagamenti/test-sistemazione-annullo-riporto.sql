@@ -3,7 +3,7 @@
 -- pgTAP test per Zero ERP
 -- Test: annullare un RIPORTO confermato fa cadere il fondo che aveva creato
 --
--- Elenco test (plan 13):
+-- Elenco test (plan 14):
 --  1) Riferimenti minimi presenti, e la fattura di partenza e' sovra-incassata
 --  2) Il RIPORTO confermato ha creato il suo fondo, e nasce ASSEGNATO
 --  3) Il predicato dice SISTEMAZIONE_ATTIVA: la FK detta PRIMA che scatti
@@ -18,8 +18,7 @@
 -- 10) ⭐ Il composito dell'esito cade INTERO
 -- 11) ⭐ ...ma la memoria di quando era stato eseguito resta nel meta
 -- 12) Una COMPENSAZIONE confermata non si annulla, e il rifiuto e' UN ALTRO
--- 13) Assert finale cleanup — ⚠️ ritirato il 2026-12-14: il movimento e' immutabile e il
---     ROLLBACK basta
+-- 13) ...col suo codice, E_SISTEMAZIONE_ANNULLO_NON_AMMESSO
 --
 -- Scopo:
 --  - ⭐ i test 5, 6 e 7 presidiano la parola «chirurgico»: il varco di G-4 apre
@@ -70,7 +69,7 @@ END $perm$;
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(13);
+SELECT plan(14);
 
 -- ============================================================
 -- Fixture — due fatture dello stesso cliente, la prima sovra-incassata
@@ -314,6 +313,14 @@ SELECT throws_like(
          (SELECT atto_id FROM tmp_compensazione)),
   '%distinta contabile%',
   '12) Una COMPENSAZIONE confermata non si annulla, e il rifiuto nomina la distinta'
+);
+
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    $sql$SELECT pagamenti.fn_annulla_sistemazione(%s, 'ci ho ripensato')$sql$,
+    (SELECT atto_id FROM tmp_compensazione))),
+  'E_SISTEMAZIONE_ANNULLO_NON_AMMESSO',
+  '13) ...col codice che rimanda alla distinta, non con quello dell''atto immutabile'
 );
 
 SELECT * FROM finish();

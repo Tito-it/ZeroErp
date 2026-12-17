@@ -8,8 +8,9 @@
 #        Modello contratto post refactor 2026-05-15: un unico tipo di
 #        contratto con due forme derivate (non scelte dall'operatore):
 #          - "con_listino"  : `listino_id` valorizzato. Le righe del listino
-#                             sono lette via resolver (versione fissata
-#                             all'attivazione). Le eccezioni vivono in
+#                             sono lette via resolver (versione in vigore
+#                             alla data, o fissata a prezzi bloccati). Le
+#                             eccezioni vivono in
 #                             `contratti_righe` come OVERRIDE / ESCLUSIONE /
 #                             AGGIUNTA. Variazione globale opzionale.
 #          - "senza_listino": `listino_id` NULL. Tutte le righe sono AGGIUNTA
@@ -196,6 +197,10 @@ CREATE_KEYS_TESTATA: frozenset[str] = frozenset({
     "parent_contratto_id",
     "data",
     "listino_id",
+    # Prezzi bloccati (giro 2 di brief-db-listino-versione-chiusa-dalle-date,
+    # §17.5): il contratto tiene una versione del listino invece di seguirlo.
+    # Come `fatturazione_immediata`: un booleano o la chiave assente, mai `null`.
+    "listino_versione_bloccata",
     "tipo_variazione_globale",
     "valore_variazione_globale",
     # Snapshot categoria cliente: opzionale. Se fornito, congela il valore
@@ -264,6 +269,7 @@ UPDATE_KEYS_TESTATA: frozenset[str] = frozenset({
     "parent_contratto_id",
     "data",
     "listino_id",
+    "listino_versione_bloccata",
     "tipo_variazione_globale",
     "valore_variazione_globale",
     "categoria_cliente_id_snapshot",
@@ -464,9 +470,15 @@ _MSG_BA_FUORI_COPPIA = (
     "Il billing account non e' quello dell'istanza e della utility del contratto."
 )
 # I domini della testata che vivono in un CHECK, tradotti sul campo del form:
-# oggi i due del canone (BB `check_campi_canone`, lo stesso dell'offerta).
+# i due del canone (BB `check_campi_canone`, lo stesso dell'offerta) e i prezzi
+# bloccati, che vogliono un listino (sull'offerta il listino c'e' sempre).
 _CHECK_CONSTRAINTS: dict[str, tuple] = {
     **check_campi_canone("contratti", E_VENDITE_VALIDATION),
+    "chk_contratti_versione_bloccata_con_listino": (
+        E_VENDITE_VALIDATION,
+        "I prezzi si bloccano solo su un contratto con un listino.",
+        "listino_versione_bloccata",
+    ),
 }
 _FK_CONSTRAINTS: dict[str, tuple] = {
     # FK composta (billing_account_id, istanza_utility_id, utility_id) verso il
@@ -1879,7 +1891,7 @@ class ContrattiService:
         self._apply_optional_positive_int(
             payload, data, "valuta_id", message=_MESSAGE,
         )
-        self._apply_fatturazione_immediata(payload, data)
+        self._apply_flag_testata(payload, data)
         # ⭐ SLICE S3-b (2026-08-31): i tre riferimenti dell'atto entrano anche
         #    in CREATE, ora che `20260831-24` li ha messi nella whitelist
         #    interna di `vendite.fn_create_contratto`.
@@ -1929,7 +1941,8 @@ class ContrattiService:
                 )
             data[key] = value
 
-    # Scopo: Porta `fatturazione_immediata` dal payload al dict che raggiunge il
+    # Scopo: Porta i flag della testata (`fatturazione_immediata`,
+    #        `listino_versione_bloccata`) dal payload al dict che raggiunge il
     #        DB. Esiste come metodo suo, condiviso da create e update, perche' i
     #        due mapper del contratto copiano campo per campo: aggiungere la
     #        chiave alla sola whitelist non basta, ed e' esattamente il difetto
@@ -1941,18 +1954,19 @@ class ContrattiService:
     #        NULL e la fn madre filtra sulla PRESENZA della chiave, quindi un
     #        `None` propagato diventerebbe un 23502 invece del DEFAULT false
     #        (contratto §C4 del brief DB).
-    def _apply_fatturazione_immediata(
+    def _apply_flag_testata(
         self, payload: dict[str, Any], data: dict[str, Any],
     ) -> None:
-        valore = self._v.optional_bool(payload, "fatturazione_immediata")
-        if valore is not None:
-            data["fatturazione_immediata"] = valore
+        for campo in ("fatturazione_immediata", "listino_versione_bloccata"):
+            valore = self._v.optional_bool(payload, campo)
+            if valore is not None:
+                data[campo] = valore
 
     # Scopo: Compone il dict di update testata. Rivalida coerenza coppia
     #        variazione globale con la foto attuale (listino_id in DRAFT si
     #        cambia finche' non ci sono righe attive o eccezioni: lo ferma
     #        `script.trgfn_doc_guard_listino_con_righe`; il trigger attivazione fissa
-    #        `listino_versione_id` su transizione DRAFT -> ATTIVO).
+    #        `listino_versione_id` su DRAFT -> ATTIVO, solo a prezzi bloccati).
     #        `existing` e' la riga corrente dal DB: serve per applicare il
     #        validator alla coppia effettiva quando il patch tocca solo una
     #        dimensione (es. variazione globale senza listino_id nel payload).
@@ -2010,7 +2024,7 @@ class ContrattiService:
         self._apply_optional_positive_int(
             payload, data, "categoria_cliente_id_snapshot", message=_MESSAGE,
         )
-        self._apply_fatturazione_immediata(payload, data)
+        self._apply_flag_testata(payload, data)
         self._apply_codici_atto(payload, data)
         # I due campi del canone (BB `campi_canone`): i mapper copiano campo
         # per campo, e `null` si omette (NOT NULL col default).
@@ -2422,7 +2436,8 @@ def _load_contratto_context_for_pricing(
     # CONTRATTO_LISTINO. Evita il drift verso stadio CATEGORIA quando il BA
     # ha una mappa categorie_clienti_listini su un listino diverso.
     # ⭐ La versione la dice il DB (`vendite.fn_documento_listino_operativo`):
-    # la fissata all'attivazione, altrimenti quella in vigore oggi — la stessa
+    # la fissata a prezzi bloccati, altrimenti quella in vigore oggi, o
+    # all'inizio del contratto se deve ancora cominciare — la stessa
     # che governa le righe a video, quindi preview e pricing coincidono per
     # costruzione. Senza listino: None (resolver senza fast path).
     # ⛔ Fino al 2026-10-07 qui c'era una copia Python che la cercava alla data

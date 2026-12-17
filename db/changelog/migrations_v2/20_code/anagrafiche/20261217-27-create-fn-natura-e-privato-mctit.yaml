@@ -1,0 +1,73 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# «E' UN PRIVATO?» IN UNA SEDE SOLA: anagrafiche.fn_natura_e_privato
+#   Brief: brief-db-secondo-fattore-vesti-aziendali §5 (D-SF-6).
+#
+#   Privato = persona fisica (tipo_soggetto_id PF) la cui natura non ammette una partita
+#   IVA (formato_piva NON_APPLICABILE). La ditta individuale e' PF e non e' un privato.
+#   Si legge la natura, non il soggetto: una ditta individuale resta tale anche se la sua
+#   partita IVA non e' ancora scritta.
+#
+#   ⛔ Risponde sempre, mai NULL: la natura assente o inesistente e' «non un privato». I
+#   chiamanti la negano, e un NULL negato spegnerebbe l'obbligo del secondo fattore.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261217-27-create-fn-natura-e-privato-mctit.yaml
+
+  - changeSet:
+      id: 20261217-27-create-fn-natura-e-privato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_natura_e_privato(natura di dettaglio) -> boolean: persona fisica la cui natura
+        non ammette la partita IVA; false, mai NULL, senza natura. Brief:
+        brief-db-secondo-fattore-vesti-aziendali §5.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - columnExists:
+                { schemaName: config, tableName: tipi_soggetto_dettaglio, columnName: formato_piva }
+            - columnExists:
+                { schemaName: config, tableName: tipi_soggetto_dettaglio, columnName: tipo_soggetto_id }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_natura_e_privato(
+                  p_tipo_soggetto_dettaglio_id config.tipi_soggetto_dettaglio.id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM config.tipi_soggetto_dettaglio tsd
+                       WHERE tsd.id = p_tipo_soggetto_dettaglio_id
+                         AND tsd.tipo_soggetto_id = 'PF'
+                         AND tsd.formato_piva = 'NON_APPLICABILE');
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_natura_e_privato(config.tipi_soggetto_dettaglio.id%TYPE) IS
+                  'Building block: la natura di dettaglio e'' quella di un privato? Vero se e'' una persona fisica (tipo_soggetto_id PF) e non ammette una partita IVA (formato_piva NON_APPLICABILE). La ditta individuale e'' una persona fisica e non e'' un privato; un ente senza partita IVA non e'' una persona fisica. Natura NULL o inesistente: false, mai NULL, cosi'' chi la nega tratta il soggetto senza natura come un''azienda. Dice la natura, non i dati del soggetto: la partita IVA scritta la guarda chi chiama. La usano script.fn_totp_obbligatorio (l''obbligo del secondo fattore di chi entra per un''azienda) e anagrafiche.fn_esito_conferma_iscrizione (solo un privato si aggancia da se''). INVOKER, STABLE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_natura_e_privato(config.tipi_soggetto_dettaglio.id%TYPE);

@@ -1,6 +1,6 @@
 # Configurazione GitHub — branch, CI e pubblicazione
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > **Destinatari**: chi sviluppa su ZeroERP (DB, backend, frontend) e chi deve capire perché una corsa della CI è rossa
 >
@@ -93,8 +93,8 @@ Gira sui push a `main`, cioè al merge della PR da `Tito-dev`. Due job:
 * **`build`**: ricostruisce il database da zero (stessi passi di `ci-validate`), genera la doc
   auto-generata dal database vivo (`scripts/gen_db_docs.py`), applica le firme, costruisce il sito
   (`scripts/build_docs_zensical.py`) e lo **pubblica**;
-* **`docker`**: costruisce l'immagine, la **pubblica** su GHCR, la scansiona con Trivy e la avvia
-  per uno smoke test.
+* **`docker`**: costruisce l'immagine, la scansiona con Trivy, la avvia per uno smoke test e, solo se
+  entrambi passano, la **pubblica** su GHCR.
 
 Lanciato a mano su un altro branch, `ci.yaml` costruisce l'immagine senza pubblicarla.
 
@@ -183,7 +183,7 @@ della corsa.
 | Che cosa             | Dove                                                                 | Quando                    |
 | -------------------- | -------------------------------------------------------------------- | ------------------------- |
 | sito della doc       | branch `gh-pages` del repository `Tito-it/ZeroErp-docs` (GitHub Pages) | a ogni push su `main`     |
-| immagine Docker      | `ghcr.io/<owner>/zeroerp`, con i tag `:<sha>` e `:latest`             | a ogni push su `main`     |
+| immagine Docker      | `ghcr.io/<owner>/zeroerp`, con i tag `:<sha>` e `:latest`             | a ogni push su `main`, se Trivy e smoke test passano |
 
 La doc auto-generata del database (`docs/it/dbzero/<schema>/tabelle|views|funzioni`) è rigenerata
 da `ci.yaml` sul database costruito in quella corsa, in modalità ridotta: sul sito le pagine portano

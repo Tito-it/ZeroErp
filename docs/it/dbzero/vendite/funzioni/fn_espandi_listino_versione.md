@@ -25,10 +25,19 @@ AS $function$
 --   listino_riga_id: la riga di listino da cui il prezzo viene (NULL per bundle:
 --     il suo prezzo sta in listini_righe_componenti, non in listini_righe).
 -- Core condiviso: nessuna eccezione di dominio.
+DECLARE
+    v_data vendite.listini_versioni.valido_dal%TYPE;
 BEGIN
     IF p_listino_versione_id IS NULL THEN
         RETURN;
     END IF;
+
+    -- I componenti si leggono a oggi, o all'inizio della versione se deve
+    -- ancora cominciare: prima di quel giorno i suoi kit non hanno righe.
+    SELECT greatest(script.fn_data_operativa(), lv.valido_dal)
+      INTO v_data
+      FROM vendite.listini_versioni lv
+     WHERE lv.id = p_listino_versione_id;
 
     -- STANDALONE: articoli semplici dal listino, prezzo con variazione globale.
     RETURN QUERY
@@ -74,7 +83,7 @@ BEGIN
             FROM vendite.listini_righe_componenti lrc_p
            WHERE lrc_p.listino_versione_id = p_listino_versione_id
              AND lrc_p.attivo              = TRUE
-             AND lrc_p.validita           @> (SELECT script.fn_data_operativa())
+             AND lrc_p.validita           @> v_data
       ) padri
       JOIN catalogo.articoli a
         ON a.id           = padri.articolo_padre_id
@@ -89,7 +98,7 @@ BEGIN
            WHERE lrc2.listino_versione_id = p_listino_versione_id
              AND lrc2.articolo_padre_id   = a.id
              AND lrc2.attivo              = TRUE
-             AND lrc2.validita           @> (SELECT script.fn_data_operativa())
+             AND lrc2.validita           @> v_data
       ) bsum
       CROSS JOIN LATERAL (
           SELECT jsonb_agg(jsonb_build_object(
@@ -114,13 +123,13 @@ BEGIN
            WHERE lrc.listino_versione_id = p_listino_versione_id
              AND lrc.articolo_padre_id   = a.id
              AND lrc.attivo              = TRUE
-             AND lrc.validita           @> (SELECT script.fn_data_operativa())
+             AND lrc.validita           @> v_data
       ) bcomp;
 END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_espandi_listino_versione(p_listino_versione_id bigint, p_tipo_var character varying, p_valore_var numeric)
-IS 'Core condiviso: espande una versione di listino in righe piatte, una per articolo. Le semplici hanno il prezzo della riga di listino (prezzo_listino) con la variazione globale data (PERCENTUALE o VALORE_FISSO; altrimenti nessuna) in prezzo_da_listino, e in listino_riga_id la riga di listino da cui il prezzo viene. I kit (padri compositi con righe in listini_righe_componenti valide alla data operativa) hanno prezzo_da_listino = somma prezzo x coefficiente dei componenti, senza variazione, prezzo_listino e listino_riga_id NULL, e i componenti in jsonb (articolo_componente_id, componente, unita'', coeff_qta, prezzo, obbligatorio, esposizione_in_fattura). Versione NULL: nessuna riga. Nessuna eccezione di dominio. La leggono vendite.fn_offerta_righe_espanse, vendite.fn_documento_righe_preview e script.fn_articolo_riga_contesto (gli articoli del listino). STABLE, SECURITY INVOKER.';
+IS 'Core condiviso: espande una versione di listino in righe piatte, una per articolo. Le semplici hanno il prezzo della riga di listino (prezzo_listino) con la variazione globale data (PERCENTUALE o VALORE_FISSO; altrimenti nessuna) in prezzo_da_listino, e in listino_riga_id la riga di listino da cui il prezzo viene. I kit (padri compositi con righe in listini_righe_componenti valide oggi, o all''inizio della versione se deve ancora cominciare) hanno prezzo_da_listino = somma prezzo x coefficiente dei componenti, senza variazione, prezzo_listino e listino_riga_id NULL, e i componenti in jsonb (articolo_componente_id, componente, unita'', coeff_qta, prezzo, obbligatorio, esposizione_in_fattura). Versione NULL: nessuna riga. Nessuna eccezione di dominio. La leggono vendite.fn_offerta_righe_espanse, vendite.fn_documento_righe_preview e script.fn_articolo_riga_contesto (gli articoli del listino). STABLE, SECURITY INVOKER.';
 ```
 
 </div>

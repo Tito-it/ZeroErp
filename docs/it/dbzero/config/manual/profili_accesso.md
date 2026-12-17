@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.profili_accesso`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -70,9 +70,10 @@ del telefono oltre alla password.
   (`chk_profili_accesso_super_admin_secondo_fattore`).
 * Il segno vale **su tutte le porte**: la persona ha una password sola, e il
   secondo fattore protegge quella, anche quando entra dal portale.
-* L'altra ragione per l'obbligo è un segno sulla **credenziale** della singola
-  persona ([config.credenziali](/dbzero/config/tabelle/credenziali)). La
-  risposta che mette insieme le due è una sola:
+* Le altre ragioni per l'obbligo sono due: un segno sulla **credenziale** della
+  singola persona ([config.credenziali](/dbzero/config/tabelle/credenziali)), e
+  l'ingresso **per un'azienda**, come cliente o come fornitore. La risposta che
+  mette insieme le tre è una sola:
   [fn_totp_obbligatorio](/dbzero/script/funzioni/fn_totp_obbligatorio).
 
 Perché un segno e non una regola che deduce il privilegio dalle aree e dai

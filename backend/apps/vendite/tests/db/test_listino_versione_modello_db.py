@@ -217,19 +217,23 @@ class VersioneListinoModelloDbTests(unittest.TestCase):
         versioni, _ = self.repo.list_versioni_pagina(self.listino_id)
         return {v["id"] for v in versioni if v["giorni_alla_scadenza"] is not None}
 
-    # 6. Le scadenze: V1 in vigore oggi che scade fra 10 giorni compare; con
-    #    una BOZZA che le subentra (lo stato letto dal vocabolario) no. Fra 10
-    #    giorni: dentro il preavviso del seed (15).
+    # 6. Le scadenze: V1 in vigore oggi che scade fra 10 giorni compare, anche
+    #    con una BOZZA pronta a subentrarle (non da' prezzi: P-3 di brief-db-
+    #    listino-versione-chiusa-dalle-date); attivata la bozza, no. Lo stato e'
+    #    letto dal vocabolario. Fra 10 giorni: dentro il preavviso del seed (15).
     def test_le_scadenze_leggono_il_vocabolario(self) -> None:
         fn_programma_chiusura_versione(
             self.listino_id, self.v1, {"valido_al": (self.oggi + timedelta(days=10)).isoformat()},
         )
         fn_delete_versione(self.listino_id, self.v2)
         self.assertIn(self.v1, self._in_scadenza())
-        self.repo.create_versione(
+        successore = self.repo.create_versione(
             self.listino_id,
             {"codice_versione": "SUCC", "valido_dal": self.oggi + timedelta(days=11)},
         )
+        self._con_un_prezzo(successore)
+        self.assertIn(self.v1, self._in_scadenza())
+        fn_change_versione_state(self.listino_id, successore, {"stato": "ATTIVA"})
         self.assertNotIn(self.v1, self._in_scadenza())
 
     # 7. «Elimina» e «Chiudi» si spengono dalla superficie del DB col primo

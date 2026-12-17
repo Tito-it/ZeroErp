@@ -1,6 +1,6 @@
 ### 🔁 Il cambio di natura del soggetto
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 
 La **natura** di un soggetto è la sua natura di dettaglio (`tipo_soggetto_dettaglio_id`: privato, ditta
 individuale, società di capitali, società di persone, ente…), e ogni natura di dettaglio appartiene a una
@@ -76,6 +76,13 @@ nella stessa transazione.
 I controlli al COMMIT sono constraint trigger differiti: dentro la transazione l'ordine dei passi è libero, e
 conta lo stato finale. Fa eccezione la forma giuridica: il suo guard sui dati societari è immediato e confronta
 la forma con la natura salvata, quindi si cambia **prima la natura, poi la forma**.
+
+#### L'accesso di chi entra per quel soggetto
+
+Il cambio sposta anche l'**obbligo del secondo fattore** di chi ha una veste di cliente o di fornitore su quel
+soggetto. Un privato che diventa ditta individuale lo accende, dalla prima richiesta dopo il cambio; una ditta
+individuale che diventa un privato lo toglie, se non resta un'altra ragione. Non è un motivo di rifiuto e non si scrive
+niente: la regola (`script.fn_totp_obbligatorio`) legge la natura ogni volta. Il telefono già configurato resta.
 
 #### ⭐ Una regola, due lettori
 

@@ -1,5 +1,7 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- rev 2026-12-17 (brief-db-listino-versione-chiusa-dalle-date, giro 2, 20261217-07): il contratto che cita VC e' a prezzi bloccati, gli
+--   altri non portano una versione. Attese invariate.
 -- pgTAP test per Zero ERP
 --
 -- Test: l'eliminazione di una versione di listino
@@ -125,7 +127,7 @@ SELECT * FROM dbops.fn_pgtap_crea_contratto(
     p_billing_account_id => (SELECT billing_account_id FROM t_mondo),
     p_listino_id         => (SELECT listino_id FROM t_lst));
 
-UPDATE vendite.contratti SET listino_versione_id = pg_temp.ver('VC')
+UPDATE vendite.contratti SET listino_versione_bloccata = true, listino_versione_id = pg_temp.ver('VC')
  WHERE id = (SELECT contratto_id FROM t_ctr);
 
 -- Scopo: l'inizio del messaggio di un codice, fino al primo segnaposto, per

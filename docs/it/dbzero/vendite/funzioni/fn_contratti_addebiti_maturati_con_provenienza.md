@@ -16,44 +16,28 @@ CREATE OR REPLACE FUNCTION vendite.fn_contratti_addebiti_maturati_con_provenienz
  LANGUAGE plpgsql
 AS $function$
 -- Scopo: gli addebiti maturati dei contratti a questo giro e non ancora in
---   commessa, con la PROVENIENZA del prezzo (R-3 di
---   brief-db-provenienza-prezzo-segue-il-prezzo, 2026-11-13): le dieci
---   colonne della riga di commessa, in coda. Il corpo e' quello di
---   vendite.fn_contratti_addebiti_maturati (20261112-01), che ora ne e'
---   la proiezione senza la provenienza (20261113-15).
--- Prima di questa revisione: gli addebiti maturati dei contratti a questo giro e non ancora in
---   commessa, CON gli scartati e il motivo (scarto). Sede unica della regola:
---   la leggono il lister del push (vendite.fn_list_contratti_da_pushare, solo
---   scarto NULL) e la dashboard (vendite.vw_dash_fatturazione_contratti,
---   tutte e due). Tre rami (brief-db-contratto-righe-periodiche-in-commessa
---   §6.12, §6.13):
---   1. UNA_TANTUM: una volta, il giorno di attivazione (come dal 20261013-24);
---   2. CANONE: i pezzi di periodo maturati e non ancora addebitati, da
---      vendite.fn_canone_periodi, per ogni riga a canone del contratto e per
---      ogni quota fissa del listino che il contratto non ritocca;
+--   commessa, con gli scartati e il motivo (scarto) e la provenienza del
+--   prezzo, le dieci colonne della riga di commessa in coda. Sede unica
+--   della regola: la leggono il lister del push
+--   (vendite.fn_list_contratti_da_pushare, solo scarto NULL) e, senza la
+--   provenienza, vendite.fn_contratti_addebiti_maturati (la dashboard).
+-- Tre rami:
+--   1. UNA_TANTUM: una volta, il giorno di attivazione;
+--   2. CANONE: i pezzi di periodo maturati e non ancora addebitati, per ogni
+--      riga a canone del contratto e per ogni quota fissa che il listino ha
+--      avuto nella vita del contratto e che il contratto non ritocca.
+--      Quali pezzi, e con quale versione e periodicita', lo dice
+--      vendite.fn_contratto_canone_pezzi;
 --   3. STORNO: la parte non goduta di un pezzo addebitato oltre valido_al,
---      come differenza dal gia' stornato (la fine si puo' spostare).
---   Regola completa nell'intestazione dei changeSet 20261030-01 e 20261031-01.
--- rev 2026-10-30 (20261030-01): i tre rami; prima solo UNA_TANTUM.
---   Gli scartati (scarto):
---   · SENZA_PERIODICITA: una fonte a canone senza periodicita' (riga del
---     contratto, o quota fissa del listino);
---   · DURATA_SENZA_CALENDARIO: una fonte a durata su un'unita' che non si
---     conta dal calendario;
---     per questi due una riga per fonte, ramo 3, senza pezzo (competenza,
---     chiave, quantita' NULL);
---   · SENZA_PREZZO: un pezzo (o la una tantum) senza prezzo alla data.
--- Nasce il 2026-10-31 (20261031-02) dal corpo del lister del 20261031-01.
--- rev 2026-10-31 (20261031-13, brief-modello-documento-vendita §17): gli stati del push
---   (emissione, cessazione) dal vocabolario, non 'ATTIVO' e 'CESSATO'.
--- rev 2026-10-31 (20261031-35, brief-db-contratto-righe-periodiche-in-commessa §7.7,
---   L14): i KIT del listino. La quota fissa di un kit si addebita (periodicita'
---   da vendite.listini_kit; senza, scarto SENZA_PERIODICITA); il prezzo del kit
---   che il contratto non negozia (quota fissa, ADESIONE) e' la somma dei
---   componenti del listino (vendite.fn_contratto_kit_componenti); la
---   periodicita' di una quota fissa dalla sede (vendite.fn_listino_periodicita_articolo);
---   una quota fissa che non si eroga a canone esce con lo scarto
---   QUOTA_FISSA_SENZA_CANONE, invece di sparire.
+--      come differenza dal gia' stornato (la fine si puo' spostare). Parte
+--      dalle attivita' addebitate, non dal listino di oggi.
+-- Gli scartati (scarto):
+--   · SENZA_PREZZO, ARTICOLO_NON_A_LISTINO, LISTINO_MANCANTE: un addebito
+--     senza prezzo alla sua data (vendite.fn_contratto_prezzo_scarto);
+--   · LISTINO_MANCANTE anche di un tratto intero, col suo primo giorno, per
+--     una fonte che prende il prezzo dal listino;
+--   · SENZA_PERIODICITA, DURATA_SENZA_CALENDARIO, QUOTA_FISSA_SENZA_CANONE:
+--     una fonte che non si puo' addebitare, una riga senza pezzo.
 DECLARE
   v_stato_attivo_id     config.stati_doc_contratti.id%TYPE;
   v_stato_cessato_id    config.stati_doc_contratti.id%TYPE;
@@ -109,33 +93,49 @@ BEGIN
            c.istanza_utility_id, c.fatturazione_immediata, c.stato_doc_contratto_id,
            c.valido_dal, c.valido_al, c.data, c.generazione_canone, c.mese_partenza_canone,
            anagrafiche.fn_get_emittente_fiscale_id(c.billing_account_id) AS emittente_id,
-           lo.listino_versione_id
+           c.listino_id, c.listino_versione_id
       FROM vendite.contratti c
-      LEFT JOIN LATERAL vendite.fn_documento_listino_operativo('CONTRATTO', c.id) lo ON true
      WHERE c.stato_doc_contratto_id IN (v_stato_attivo_id, v_stato_cessato_id)
        AND (p_billing_account_id IS NULL OR c.billing_account_id = p_billing_account_id)
        AND (p_contratto_id IS NULL OR c.id = p_contratto_id)
   ),
+  quote AS (
+    -- Le quote fisse che il listino ha avuto nella vita del contratto: della
+    -- versione fissata a prezzi bloccati, altrimenti di tutte le versioni
+    -- attivate che toccano la validita' del contratto. Se e da quando una
+    -- quota si addebita lo dice il cammino dei periodi. Quale versione ne da'
+    -- l'erogazione e' indifferente: e' un fatto dell'articolo.
+    SELECT DISTINCT ON (c.id, q.articolo_id)
+           c.id AS contratto_id, q.articolo_id, q.uom_id, q.kit,
+           q.fonte_quantita_attesa
+      FROM ctr c
+      JOIN vendite.listini_versioni lv
+        ON lv.listino_id = c.listino_id
+       AND CASE WHEN c.listino_versione_id IS NOT NULL
+                THEN lv.id = c.listino_versione_id
+                ELSE lv.attivo IS TRUE
+                     AND lv.validita && daterange(c.valido_dal, c.valido_al, '[]') END
+      JOIN config.stati_doc_listino_versioni sv
+        ON sv.id = lv.stato_doc_listino_versione_id AND NOT sv.iniziale
+     CROSS JOIN LATERAL vendite.fn_listino_quote_fisse(lv.id) q
+     ORDER BY c.id, q.articolo_id, lv.valido_dal DESC
+  ),
   fonti AS (
-    -- Chi si addebita a canone (G-0, F-1). Una riga per articolo e contratto.
+    -- Chi si addebita a canone. Una riga per articolo e contratto.
     --   · Le righe del contratto: ADESIONE e AGGIUNTA; l'OVERRIDE solo su una
     --     quota fissa (prende il posto della riga di listino che ritocca):
-    --     altrove l'OVERRIDE e' solo il prezzo del cliente (F-1).
+    --     altrove l'OVERRIDE e' solo il prezzo del cliente.
     --   · Le quote fisse del listino senza una riga del contratto sullo stesso
     --     articolo (un'eccezione la sostituisce o, l'ESCLUSIONE, la toglie):
-    --     quantita' 1 per periodo, periodicita' della riga di listino.
-    -- Senza periodicita', o a durata su un'unita' che non si conta dal
-    -- calendario, la fonte non si puo' addebitare: esce con lo scarto.
-    SELECT c.id AS contratto_id, cr.id AS riga_id, cr.articolo_id,
-           a.uom_id, cr.periodicita,
-           coalesce(cr.generazione_canone, c.generazione_canone) AS generazione,
-           cr.fonte_quantita_attesa AS fonte, um.conta_dal_calendario AS calendario,
+    --     quantita' 1 per periodo.
+    -- Una fonte che non si puo' addebitare esce con lo scarto.
+    SELECT c.id AS contratto_id, cr.id AS riga_id, cr.articolo_id, a.uom_id,
            cr.quantita AS qta, cr.qta_operativa, cr.uom_operativa_id, cr.factor_to_base,
-           cr.prezzo_unitario AS prezzo, NULL::bigint AS listino_riga_id,
-           -- La provenienza del prezzo della riga (R-3).
+           cr.prezzo_unitario AS prezzo,
+           -- La provenienza del prezzo della riga.
            cr.origine_prezzo AS r_origine, cr.listino_versione_id AS r_versione,
            cr.listino_riga_id AS r_riga, cr.prezzo_resolver_context AS r_contesto,
-           c.uid::text AS uid_chiave, 'RIGA'::text AS origine,
+           'RIGA'::text AS origine,
            a.is_composito AS kit,
            CASE WHEN cr.periodicita IS NULL THEN 'SENZA_PERIODICITA'
                 WHEN cr.fonte_quantita_attesa = 'DURATA' AND um.conta_dal_calendario IS NULL
@@ -153,75 +153,34 @@ BEGIN
             OR (cr.tipo_eccezione = 'OVERRIDE'::vendite.tipo_eccezione_contratto
                 AND t.e_quota_fissa IS TRUE))
     UNION ALL
-    SELECT q.contratto_id, NULL::bigint, q.articolo_id, q.uom_id, q.periodicita,
-           q.generazione, q.fonte, q.calendario, 1::numeric, 1::numeric, q.uom_id, 1::numeric,
-           NULL::numeric, q.listino_riga_id,
+    SELECT q.contratto_id, NULL::bigint, q.articolo_id, q.uom_id,
+           1::numeric, 1::numeric, NULL::bigint, 1::numeric,
+           NULL::numeric,
            NULL::varchar, NULL::bigint, NULL::bigint, NULL::jsonb,
-           -- La chiave della quota fissa nomina l'ARTICOLO, non la riga di
-           -- listino: una versione nuova cambia la riga, non la quota.
-           q.uid::text || ':A:' || q.articolo_id::text, 'LISTINO'::text,
+           'LISTINO'::text,
            q.kit,
-           -- rev 2026-10-31 (-35): una quota fissa che non si eroga a canone
-           -- non sparisce piu': esce con il suo scarto (§7.3, la strada visibile).
-           CASE WHEN q.canone IS NOT TRUE THEN 'QUOTA_FISSA_SENZA_CANONE'
-                WHEN q.periodicita IS NULL THEN 'SENZA_PERIODICITA'
-                WHEN q.fonte = 'DURATA' AND q.calendario IS NULL
-                  THEN 'DURATA_SENZA_CALENDARIO' END
-      FROM (
-        SELECT s.contratto_id, s.uid, s.articolo_id, s.uom_id, s.listino_riga_id, s.kit,
-               -- La periodicita' dalla sede (regola del 2, 20261031-32): il kit
-               -- da vendite.listini_kit, gli altri dalla riga di listino.
-               vendite.fn_listino_periodicita_articolo(s.listino_versione_id, s.articolo_id) AS periodicita,
-               s.generazione, er.fonte_quantita_attesa AS fonte, (er.fonte_quantita_attesa IS NOT NULL) AS canone,
-               um.conta_dal_calendario AS calendario
-          FROM (
-            -- Le righe di listino delle quote fisse. Due righe sullo stesso
-            -- articolo: vince quella con la periodicita' (ne da' uom e riga).
-            (SELECT DISTINCT ON (c.id, lr.articolo_id)
-                   c.id AS contratto_id, c.uid, c.listino_versione_id, lr.articolo_id, lr.uom_id,
-                   lr.id AS listino_riga_id, false AS kit, c.generazione_canone AS generazione
-              FROM ctr c
-              JOIN vendite.listini_righe lr
-                ON lr.listino_versione_id = c.listino_versione_id
-               AND lr.attivo IS TRUE
-              JOIN catalogo.articoli a ON a.id = lr.articolo_id
-              JOIN config.listini_tipologie t
-                ON t.id = a.listino_tipologia_id AND t.e_quota_fissa IS TRUE
-             ORDER BY c.id, lr.articolo_id, (lr.periodicita IS NULL), lr.id)
-            UNION ALL
-            -- rev 2026-10-31 (-35): i KIT di quota fissa del listino. Il kit sul
-            -- listino non ha una riga: e' sul listino se ha componenti attivi
-            -- nella versione. L'unita' e' quella del kit.
-            SELECT DISTINCT c.id, c.uid, c.listino_versione_id, a.id, a.uom_id,
-                   NULL::bigint, true, c.generazione_canone
-              FROM ctr c
-              JOIN vendite.listini_righe_componenti lrc
-                ON lrc.listino_versione_id = c.listino_versione_id
-               AND lrc.attivo IS TRUE
-              JOIN catalogo.articoli a ON a.id = lrc.articolo_padre_id AND a.is_composito IS TRUE
-              JOIN config.listini_tipologie t
-                ON t.id = a.listino_tipologia_id AND t.e_quota_fissa IS TRUE
-          ) s
-          LEFT JOIN catalogo.unita_misura um ON um.id = s.uom_id
-          -- L'erogazione di default dell'articolo: si addebita da se' solo se e'
-          -- un canone. rev 2026-10-31 (-35): LEFT, cosi' l'altra resta visibile.
-          LEFT JOIN LATERAL (
-            SELECT e.fonte_quantita_attesa
-              FROM vendite.fn_articolo_erogazioni(s.articolo_id) e
-             WHERE e.e_default IS TRUE AND e.tipo_erogazione = 'CANONE'
-             LIMIT 1) er ON true
-         WHERE NOT EXISTS (
-                 SELECT 1 FROM vendite.contratti_righe cx
-                  WHERE cx.contratto_id = s.contratto_id
-                    AND cx.articolo_id = s.articolo_id
-                    AND cx.attivo)
-      ) q
+           -- Una quota fissa che non si eroga a canone non sparisce: esce
+           -- col suo scarto.
+           CASE WHEN q.fonte_quantita_attesa IS NULL THEN 'QUOTA_FISSA_SENZA_CANONE' END
+      FROM quote q
+     WHERE NOT EXISTS (
+             SELECT 1 FROM vendite.contratti_righe cx
+              WHERE cx.contratto_id = q.contratto_id
+                AND cx.articolo_id = q.articolo_id
+                AND cx.attivo)
   ),
-  fonti_k AS (
-    SELECT f.*, script.fn_segment_key('CONTRATTO', f.uid_chiave, f.riga_id) AS prefisso,
-           p.mesi
+  pezzi AS MATERIALIZED (
+    -- Letti due volte, da canoni e da scartate.
+    SELECT f.contratto_id, f.riga_id, f.articolo_id, f.kit, f.origine,
+           f.qta, f.qta_operativa, f.uom_operativa_id, f.factor_to_base,
+           f.prezzo, f.r_origine, f.r_versione, f.r_riga, f.r_contesto,
+           p.periodo_dal, p.periodo_al, p.competenza_mese, p.frazione,
+           p.periodo_intero_dal, p.periodo_intero_al, p.segment_key,
+           p.periodicita, p.generazione, p.uom_id, p.fonte_quantita_attesa,
+           p.conta_dal_calendario, p.listino_versione_id, p.scarto
       FROM fonti f
-      JOIN config.periodicita p ON p.codice = f.periodicita
+     CROSS JOIN LATERAL vendite.fn_contratto_canone_pezzi(
+             f.contratto_id, f.articolo_id, f.riga_id, v_data_giro) p
      WHERE f.scarto IS NULL
   ),
   una_tantum AS (
@@ -265,7 +224,8 @@ BEGIN
       pv.classe_utenza_id_snapshot AS prov_classe,
       0 AS ramo,
       CASE WHEN COALESCE(cr.prezzo_unitario, CASE WHEN a.is_composito THEN kp.prezzo ELSE rp.prezzo_finale END) IS NULL
-           THEN 'SENZA_PREZZO' END AS scarto
+           THEN vendite.fn_contratto_prezzo_scarto(
+                  c.listino_id, c.listino_versione_id, cr.articolo_id, c.valido_dal) END AS scarto
     FROM ctr c
     JOIN vendite.contratti_righe cr
       ON cr.contratto_id = c.id
@@ -313,24 +273,24 @@ BEGIN
     SELECT
       c.id AS contratto_id, c.uid AS contratto_uid, f.riga_id,
       c.billing_account_id, c.utility_id, c.emittente_id,
-      p.periodo_dal AS competenza_dal, p.periodo_al AS competenza_al,
+      f.periodo_dal AS competenza_dal, f.periodo_al AS competenza_al,
       c.fatturazione_immediata,
-      script.fn_segment_key('CONTRATTO', f.uid_chiave, f.riga_id, p.periodo_dal) AS segment_key,
+      f.segment_key,
       f.articolo_id, c.istanza_utility_id,
-      p.periodo_dal AS data_attivita,
+      f.periodo_dal AS data_attivita,
       f.uom_id,
       -- La quantita' del pezzo: a quantita' fissa la riga per la frazione del
       -- periodo; a durata i giorni del pezzo, o i mesi (frazione x mesi), e
       -- il periodo incompleto e' gia' dentro (G-9).
-      CASE WHEN f.fonte = 'DURATA' THEN m.misura
+      CASE WHEN f.fonte_quantita_attesa = 'DURATA' THEN m.misura
            ELSE round(COALESCE(f.qta, 1) * m.misura, 6) END AS quantita,
-      CASE WHEN f.fonte = 'DURATA' THEN m.misura
+      CASE WHEN f.fonte_quantita_attesa = 'DURATA' THEN m.misura
            ELSE round(COALESCE(f.qta_operativa, f.qta, 1) * m.misura, 6) END AS qta_operativa,
-      CASE WHEN f.fonte = 'DURATA' THEN f.uom_id
+      CASE WHEN f.fonte_quantita_attesa = 'DURATA' THEN f.uom_id
            ELSE COALESCE(f.uom_operativa_id, f.uom_id) END AS uom_operativa_id,
-      CASE WHEN f.fonte = 'DURATA' THEN 1::numeric
+      CASE WHEN f.fonte_quantita_attesa = 'DURATA' THEN 1::numeric
            ELSE COALESCE(f.factor_to_base, 1::numeric) END AS factor_to_base,
-      p.competenza_mese,
+      f.competenza_mese,
       -- Il prezzo: quello della riga (OVERRIDE, AGGIUNTA), o quello del
       -- listino del contratto all'inizio del pezzo (ADESIONE, quota fissa),
       -- con la variazione globale (G-0), alla periodicita' della riga: lo dice il
@@ -340,12 +300,12 @@ BEGIN
       jsonb_build_object(
         'contratto_numero',      c.numero,
         'tipo_erogazione',       'CANONE',
-        'fonte_quantita_attesa', f.fonte,
+        'fonte_quantita_attesa', f.fonte_quantita_attesa,
         'periodicita',           f.periodicita,
         'generazione_canone',    f.generazione,
-        'periodo_dal',           p.periodo_intero_dal,
-        'periodo_al',            p.periodo_intero_al,
-        'frazione',              p.frazione,
+        'periodo_dal',           f.periodo_intero_dal,
+        'periodo_al',            f.periodo_intero_al,
+        'frazione',              f.frazione,
         'origine_canone',        f.origine,
         'tipo_commessa',         'AUTO',
         'policy_fatturazione',   'DA_DOCUMENTO'
@@ -366,35 +326,21 @@ BEGIN
       pv.classe_utenza_id_snapshot AS prov_classe,
       1 AS ramo,
       CASE WHEN COALESCE(f.prezzo, CASE WHEN f.kit THEN kp.prezzo ELSE rp.prezzo_finale END) IS NULL
-           THEN 'SENZA_PREZZO' END AS scarto
-    FROM fonti_k f
+           THEN vendite.fn_contratto_prezzo_scarto(
+                  c.listino_id, c.listino_versione_id, f.articolo_id, f.periodo_dal) END AS scarto
+    FROM pezzi f
     JOIN ctr c ON c.id = f.contratto_id
-    -- Il «da» del giro (G-2): il giorno dopo l'ultimo pezzo addebitato di
-    -- questa fonte (gli storni, negativi, non contano; i componenti di un
-    -- kit hanno la base del pezzo e contano).
-    LEFT JOIN LATERAL (
-      SELECT max(ca.competenza_al) AS al
-        FROM vendite.commesse_attivita ca
-       WHERE ca.sorgente_tipo_id = (SELECT so.id FROM config.sorgenti so WHERE so.codice_interno = 'CONTRATTO')
-         AND ca.sorgente_id = c.id
-         AND ca.segment_base::text ~>=~ (f.prefisso || ':M:')
-         AND ca.segment_base::text ~<~ (f.prefisso || ':M;')
-         AND ca.tipo_movimento = 'NORMALE'
-         AND ca.quantita > 0
-         AND ca.stato_emissione <> 'ANNULLATA') u ON true
-    CROSS JOIN LATERAL vendite.fn_canone_periodi(
-      c.valido_dal, c.valido_al, f.periodicita, c.mese_partenza_canone,
-      f.generazione, v_data_giro, u.al + 1) p
+    JOIN config.periodicita per ON per.codice = f.periodicita
     CROSS JOIN LATERAL (
-      SELECT CASE WHEN f.fonte = 'DURATA' AND f.calendario = 'GIORNO'
-                    THEN (p.periodo_al - p.periodo_dal + 1)::numeric
-                  WHEN f.fonte = 'DURATA'
-                    THEN round(p.frazione * f.mesi, 6)
-                  ELSE p.frazione END AS misura) m
+      SELECT CASE WHEN f.fonte_quantita_attesa = 'DURATA' AND f.conta_dal_calendario = 'GIORNO'
+                    THEN (f.periodo_al - f.periodo_dal + 1)::numeric
+                  WHEN f.fonte_quantita_attesa = 'DURATA'
+                    THEN round(f.frazione * per.mesi, 6)
+                  ELSE f.frazione END AS misura) m
     LEFT JOIN LATERAL (
       SELECT r.*
         FROM vendite.fn_resolve_prezzo_listino_v2_esito(
-               f.articolo_id, f.uom_id, p.periodo_dal, c.billing_account_id,
+               f.articolo_id, f.uom_id, f.periodo_dal, c.billing_account_id,
                c.utility_id, c.emittente_id, NULL::integer, NULL::uuid,
                NULL::bigint, c.id) r
        WHERE f.prezzo IS NULL
@@ -404,12 +350,12 @@ BEGIN
     LEFT JOIN LATERAL (
       SELECT CASE WHEN count(*) = 0 OR bool_or(k.prezzo_unitario IS NULL) THEN NULL
                   ELSE sum(k.prezzo_unitario * k.coeff_qta_snapshot) END AS prezzo
-        FROM vendite.fn_contratto_kit_componenti(c.id, f.articolo_id, p.periodo_dal) k
+        FROM vendite.fn_contratto_kit_componenti(c.id, f.articolo_id, f.periodo_dal) k
        WHERE f.prezzo IS NULL
          AND f.kit IS TRUE) kp ON true
     CROSS JOIN LATERAL (
       SELECT vendite.fn_listino_periodicita_articolo(
-               COALESCE(rp.listino_versione_id, c.listino_versione_id), f.articolo_id) AS periodicita) pl
+               COALESCE(rp.listino_versione_id, f.listino_versione_id), f.articolo_id) AS periodicita) pl
     -- La provenienza (R-3): della riga se la riga ha il prezzo (OVERRIDE,
     -- AGGIUNTA); COMPONENTI per il kit a somma; del resolver per l'ADESIONE e la
     -- quota fissa del listino.
@@ -420,11 +366,14 @@ BEGIN
       CASE WHEN f.prezzo IS NOT NULL THEN f.r_versione ELSE rp.listino_versione_id END,
       CASE WHEN f.prezzo IS NOT NULL THEN f.r_riga ELSE rp.listino_riga_id END,
       CASE WHEN f.prezzo IS NOT NULL THEN f.r_contesto ELSE to_jsonb(rp) END) pv ON true
+    WHERE f.scarto IS NULL
   ),
   storni AS (
     -- Lo storno (G-5): un pezzo addebitato che va oltre valido_al si storna
-    -- per la parte non goduta, con la stessa regola dei mesi e dei giorni
-    -- (F-2): addebitato meno quanto si sarebbe addebitato con la fine nota.
+    -- per la parte non goduta, con la stessa regola dei mesi e dei giorni:
+    -- addebitato meno quanto si sarebbe addebitato con la fine nota. Il pezzo
+    -- si misura com'era quando e' stato addebitato: periodicita', durata e
+    -- tratto stanno sulla sua riga, e il listino di oggi non c'entra.
     -- Una riga per ogni riga addebitata (anche i componenti di un kit), al
     -- prezzo addebitato.
     -- La fine si puo' spostare finche' il contratto e' ATTIVO (prima, dopo,
@@ -469,14 +418,14 @@ BEGIN
       ca.classe_utenza_id_snapshot AS prov_classe,
       2 AS ramo,
       NULL::text AS scarto
-    FROM fonti_k f
-    JOIN ctr c ON c.id = f.contratto_id
-    -- I pezzi addebitati della fonte: le righe del canone, non le rettifiche.
+    FROM ctr c
+    -- I pezzi di canone addebitati dal contratto, non le rettifiche. Dalle
+    -- attivita' e non dalle fonti di oggi: una quota uscita dal listino, o
+    -- una riga tolta, si storna lo stesso.
     JOIN vendite.commesse_attivita ca
       ON ca.sorgente_tipo_id = (SELECT so.id FROM config.sorgenti so WHERE so.codice_interno = 'CONTRATTO')
      AND ca.sorgente_id = c.id
-     AND ca.segment_base::text ~>=~ (f.prefisso || ':M:')
-     AND ca.segment_base::text ~<~ (f.prefisso || ':M;')
+     AND ca.meta ->> 'tipo_erogazione' = 'CANONE'
      AND ca.segment_key::text !~ '#STO'
      AND ca.tipo_movimento = 'NORMALE'
      AND ca.quantita > 0
@@ -494,25 +443,34 @@ BEGIN
          AND s.segment_base = ca.segment_base
          AND s.segment_key::text ~ '#STO'
          AND s.meta ->> 'storno_di_attivita_id' = ca.id::text) g
-    -- La misura del pezzo com'era e come sarebbe con la fine di oggi.
+    -- Come si misura una durata: dall'unita' della riga addebitata; per un
+    -- componente di kit, da quella del kit.
+    LEFT JOIN catalogo.unita_misura um
+      ON um.id = COALESCE((ca.meta ->> 'uom_padre_id')::bigint, ca.uom_id)
+    -- La misura del pezzo com'era, e come sarebbe con la fine di oggi.
     CROSS JOIN LATERAL (
-      SELECT x.frazione, (x.periodo_al - x.periodo_dal + 1) AS giorni
-        FROM vendite.fn_canone_periodi(c.valido_dal, NULL, f.periodicita,
-               c.mese_partenza_canone, 'INIZIO_PERIODO', ca.competenza_dal,
-               ca.competenza_dal) x
-       WHERE x.periodo_dal = ca.competenza_dal
+      SELECT x.frazione, (ca.competenza_al - ca.competenza_dal + 1) AS giorni
+        FROM vendite.fn_canone_periodi(ca.competenza_dal, ca.competenza_al,
+               (ca.meta ->> 'periodicita')::varchar,
+               c.mese_partenza_canone, 'INIZIO_PERIODO', ca.competenza_dal) x
        LIMIT 1) prima
-    LEFT JOIN LATERAL (
-      SELECT x.frazione, (x.periodo_al - x.periodo_dal + 1) AS giorni
-        FROM vendite.fn_canone_periodi(c.valido_dal, c.valido_al, f.periodicita,
-               c.mese_partenza_canone, 'INIZIO_PERIODO', ca.competenza_dal,
-               ca.competenza_dal) x
-       WHERE x.periodo_dal = ca.competenza_dal
-       LIMIT 1) dopo ON true
     CROSS JOIN LATERAL (
-      SELECT CASE WHEN f.fonte = 'DURATA' AND f.calendario = 'GIORNO'
-                    THEN COALESCE(dopo.giorni, 0)::numeric / prima.giorni
-                  ELSE COALESCE(dopo.frazione, 0) / NULLIF(prima.frazione, 0) END AS rapporto) r
+      -- La fine di oggi dentro il pezzo. greatest tiene validi i parametri
+      -- quando il contratto finisce prima che il pezzo cominci: li' resta 0.
+      SELECT greatest(least(c.valido_al, ca.competenza_al), ca.competenza_dal) AS al,
+             (c.valido_al IS NULL OR c.valido_al >= ca.competenza_dal) AS goduto) fine
+    CROSS JOIN LATERAL (
+      SELECT x.frazione, (fine.al - ca.competenza_dal + 1) AS giorni
+        FROM vendite.fn_canone_periodi(ca.competenza_dal, fine.al,
+               (ca.meta ->> 'periodicita')::varchar,
+               c.mese_partenza_canone, 'INIZIO_PERIODO', ca.competenza_dal) x
+       LIMIT 1) dopo
+    CROSS JOIN LATERAL (
+      SELECT CASE WHEN NOT fine.goduto THEN 0::numeric
+                  WHEN ca.meta ->> 'fonte_quantita_attesa' = 'DURATA'
+                       AND um.conta_dal_calendario = 'GIORNO'
+                    THEN dopo.giorni::numeric / prima.giorni
+                  ELSE dopo.frazione / NULLIF(prima.frazione, 0) END AS rapporto) r
     CROSS JOIN LATERAL (
       SELECT round(ca.quantita * r.rapporto, 6) - ca.quantita - g.q AS quantita,
              round(ca.qta_operativa * r.rapporto, 6) - ca.qta_operativa - g.qo AS qta_operativa) d
@@ -522,11 +480,12 @@ BEGIN
       AND ((c.valido_al IS NOT NULL AND ca.competenza_al > c.valido_al) OR g.n > 0)
   ),
   scartate AS (
-    -- Le fonti che non si possono addebitare: una riga per fonte, senza pezzo.
+    -- Cio' che non si puo' addebitare: una riga per fonte, senza pezzo; per il
+    -- listino mancante una per tratto.
     SELECT
       c.id AS contratto_id, c.uid AS contratto_uid, f.riga_id,
       c.billing_account_id, c.utility_id, c.emittente_id,
-      NULL::date AS competenza_dal, NULL::date AS competenza_al,
+      f.dal AS competenza_dal, f.al AS competenza_al,
       c.fatturazione_immediata,
       NULL::varchar AS segment_key,
       f.articolo_id, c.istanza_utility_id,
@@ -554,12 +513,32 @@ BEGIN
       pv.classe_utenza_id_snapshot AS prov_classe,
       3 AS ramo,
       f.scarto
-    FROM fonti f
+    FROM (
+      SELECT f0.contratto_id, f0.riga_id, f0.articolo_id, f0.uom_id, f0.prezzo,
+             f0.origine, f0.r_origine, f0.r_versione, f0.r_riga, f0.r_contesto,
+             NULL::date AS dal, NULL::date AS al, f0.scarto
+        FROM fonti f0
+       WHERE f0.scarto IS NOT NULL
+      UNION ALL
+      -- I tratti che il cammino dei periodi non puo' addebitare. Il listino
+      -- mancante porta il suo tratto; gli altri sono della fonte: una riga,
+      -- anche se due versioni hanno lo stesso difetto.
+      (SELECT DISTINCT ON (z.contratto_id, z.riga_id, z.articolo_id, z.scarto,
+                          CASE WHEN z.scarto = 'LISTINO_MANCANTE' THEN z.periodo_dal END)
+             z.contratto_id, z.riga_id, z.articolo_id, z.uom_id, z.prezzo,
+             z.origine, z.r_origine, z.r_versione, z.r_riga, z.r_contesto,
+             CASE WHEN z.scarto = 'LISTINO_MANCANTE' THEN z.periodo_dal END,
+             CASE WHEN z.scarto = 'LISTINO_MANCANTE' THEN z.periodo_al END,
+             z.scarto
+        FROM pezzi z
+       WHERE z.scarto IS NOT NULL
+       ORDER BY z.contratto_id, z.riga_id, z.articolo_id, z.scarto,
+                CASE WHEN z.scarto = 'LISTINO_MANCANTE' THEN z.periodo_dal END, z.periodo_dal)
+    ) f
     JOIN ctr c ON c.id = f.contratto_id
     -- La provenienza del prezzo della riga, se ne ha uno.
     LEFT JOIN LATERAL vendite.fn_provenienza_prezzo_esplosa(
       f.r_origine, f.r_versione, f.r_riga, f.r_contesto) pv ON true
-    WHERE f.scarto IS NOT NULL
   ),
   tutte AS (
     SELECT * FROM una_tantum
@@ -598,7 +577,7 @@ END
 $function$
 
 COMMENT ON FUNCTION vendite.fn_contratti_addebiti_maturati_con_provenienza(p_competenza_mese date, p_billing_account_id bigint, p_contratto_id bigint)
-IS 'Gli addebiti maturati dei contratti ATTIVO e CESSATO a questo giro e non ancora in commessa, con gli scartati e il motivo (scarto), e la provenienza del prezzo di ciascuno nelle dieci colonne della riga di commessa (origine_prezzo, listino_versione_id, listino_riga_id, prezzo_base_snapshot, tipo_variazione_applicata, valore_variazione_applicata, promo_id, prezzo_contratto_id, categoria_cliente_id_snapshot, classe_utenza_id_snapshot). Sede unica della regola del push dei contratti: la leggono vendite.fn_list_contratti_da_pushare (scarto NULL) e vendite.fn_contratti_addebiti_maturati (la stessa cosa senza la provenienza, per la dashboard). Rami: 0 una tantum, 1 canoni a periodi (vendite.fn_canone_periodi), 2 storni come differenza dal gia'' stornato, 3 fonti scartate (una riga per fonte, senza pezzo). Le fonti del canone sono le righe del contratto (ADESIONE, AGGIUNTA, l''OVERRIDE di una quota fissa) e le quote fisse del listino senza una riga del contratto sullo stesso articolo, kit compresi (quota fissa da vendite.listini_kit, prezzo non negoziato = somma dei componenti da vendite.fn_contratto_kit_componenti; periodicita'' da vendite.fn_listino_periodicita_articolo). Il prezzo del listino lo da'' il resolver col contratto esplicito: con la variazione globale e, per l''ADESIONE, convertito alla periodicita'' della riga; il meta porta periodicita_listino quando e'' diversa. Un articolo che il listino del contratto non ha esce SENZA_PREZZO. Scarto: SENZA_PERIODICITA, DURATA_SENZA_CALENDARIO, QUOTA_FISSA_SENZA_CANONE (ramo 3), SENZA_PREZZO. La provenienza: quella della riga del contratto se la riga ha il prezzo; COMPONENTI per il kit a somma; quella del resolver per l''ADESIONE e la quota fissa del listino; per uno storno quella del pezzo che storna (vendite.fn_provenienza_prezzo_esplosa). Le righe gia'' inviate (script.fn_get_stato_push_segment <> LIBERA) e le quantita'' a zero non escono.';
+IS 'Gli addebiti maturati dei contratti nello stato di emissione o di cessazione a questo giro e non ancora in commessa, con gli scartati e il motivo (scarto), e la provenienza del prezzo di ciascuno nelle dieci colonne della riga di commessa (origine_prezzo, listino_versione_id, listino_riga_id, prezzo_base_snapshot, tipo_variazione_applicata, valore_variazione_applicata, promo_id, prezzo_contratto_id, categoria_cliente_id_snapshot, classe_utenza_id_snapshot). Sede unica della regola del push dei contratti: la leggono vendite.fn_list_contratti_da_pushare (scarto NULL) e vendite.fn_contratti_addebiti_maturati (la stessa cosa senza la provenienza, per la dashboard). Rami: 0 una tantum, 1 canoni a periodi, 2 storni come differenza dal gia'' stornato, 3 scartati senza pezzo. Le fonti del canone sono le righe del contratto (ADESIONE, AGGIUNTA, l''OVERRIDE di una quota fissa) e le quote fisse del listino senza una riga del contratto sullo stesso articolo, kit compresi. Il contratto segue il listino: versione, quote e periodicita'' sono quelle in vigore all''inizio di ogni pezzo, e un mese rimasto scoperto esce appena il listino lo copre (vendite.fn_contratto_canone_pezzi); a prezzi bloccati vale la versione fissata per tutta la durata. Il prezzo del listino lo da'' il resolver col contratto esplicito, alla data del pezzo: con la variazione globale e, per l''ADESIONE, convertito alla periodicita'' della riga; il meta porta periodicita_listino quando e'' diversa. Il prezzo di un kit non negoziato e'' la somma dei componenti (vendite.fn_contratto_kit_componenti). Scarto: LISTINO_MANCANTE (il listino non ha una versione in vigore: ramo 3 con competenza_dal il primo giorno scoperto e competenza_al la vigilia della versione successiva, NULL se non c''e''; sulla una tantum, ramo 0), ARTICOLO_NON_A_LISTINO (la versione non ha l''articolo che il contratto ha aderito), SENZA_PREZZO, e in ramo 3 senza competenza SENZA_PERIODICITA, DURATA_SENZA_CALENDARIO, QUOTA_FISSA_SENZA_CANONE. Una quota fissa uscita dal listino smette, senza scarto. Gli storni partono dai pezzi addebitati e li misurano com''erano (periodicita'' e durata dal meta della riga), al prezzo addebitato: non dipendono dal listino ne'' dalle righe di oggi. La provenienza: quella della riga del contratto se la riga ha il prezzo; COMPONENTI per il kit a somma; quella del resolver per l''ADESIONE e la quota fissa del listino; per uno storno quella del pezzo che storna (vendite.fn_provenienza_prezzo_esplosa). Le righe gia'' inviate (script.fn_get_stato_push_segment <> LIBERA) e le quantita'' a zero non escono.';
 ```
 
 </div>

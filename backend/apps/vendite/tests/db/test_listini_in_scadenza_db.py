@@ -26,6 +26,9 @@
 Indice test eseguiti:
 1) ListiniInScadenzaDbTests.test_senza_successore_e_in_scadenza_col_giorno_giusto
 2) ListiniInScadenzaDbTests.test_il_successore_contiguo_la_toglie_dall_alert
+2bis) ListiniInScadenzaDbTests.test_un_successore_in_bozza_lascia_l_alert
+   Una bozza non da' prezzi: dal giro 2 di brief-db-listino-versione-chiusa-
+   dalle-date (P-3) l'avviso resta acceso finche' non la si attiva.
 3) ListiniInScadenzaDbTests.test_il_filtro_non_in_scadenza_e_il_complemento
    Il ramo `in_scadenza=False` (`s.listino_id IS NULL`): il listino con il
    successore c'e', quello senza no — e il listino senza fine c'e' sempre.
@@ -44,6 +47,7 @@ from __future__ import annotations
 
 import unittest
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Any, TypeVar
 from uuid import uuid4
 
@@ -74,11 +78,12 @@ class ListiniInScadenzaDbTests(unittest.TestCase):
         richiedi_db_provvisto()
 
     # Scopo: un listino con la versione ATTIVA che scade fra 5 giorni; se
-    #        `successore`, una BOZZA che parte il giorno dopo e non finisce.
+    #        `successore`, una versione che parte il giorno dopo e non finisce,
+    #        attivata (con un prezzo, o il verbo la rifiuta) o lasciata in bozza.
     #        Accanto, un secondo listino della stessa utility che non finisce
     #        (fine vuota: non scade, `giorni_alla_scadenza` NULL). Ritorna le
     #        letture delle due liste, prese nella transazione annullata.
-    def _letture(self, *, successore: bool) -> dict[str, Any]:
+    def _letture(self, *, successore: bool, attivato: bool = True) -> dict[str, Any]:
         etichetta = f"scadenza {uuid4().hex[:8]}"
         with transaction.atomic():
             try:
@@ -93,7 +98,7 @@ class ListiniInScadenzaDbTests(unittest.TestCase):
                         "SELECT * FROM dbops.fn_pgtap_crea_listino(%s, %s, %s::date - 10, %s::date + 5)",
                         [utility_id, etichetta, oggi, oggi],
                     )
-                    listino_id, versione_id, _tipologia = cur.fetchone()
+                    listino_id, versione_id, tipologia_id = cur.fetchone()
                     cur.execute(
                         "SELECT * FROM dbops.fn_pgtap_crea_listino(%s, %s, %s::date - 10, NULL)",
                         [utility_id, f"{etichetta} aperto", oggi],
@@ -111,6 +116,22 @@ class ListiniInScadenzaDbTests(unittest.TestCase):
                         )
                         successore_id = cur.fetchone()[0]
                 repo = ListiniRepository()
+                if successore_id is not None and attivato:
+                    with connection.cursor() as cur:
+                        cur.execute(
+                            "SELECT dbops.fn_pgtap_crea_articolo("
+                            "%s, false, p_listino_tipologia_id => %s::smallint)",
+                            [f"SCAD-{uuid4().hex[:8].upper()}", tipologia_id],
+                        )
+                        cur.execute(
+                            "SELECT id::text, uom_id FROM catalogo.articoli WHERE id = %s",
+                            [cur.fetchone()[0]],
+                        )
+                        articolo_id, uom_id = cur.fetchone()
+                    repo.create_riga(successore_id, {
+                        "articolo_id": articolo_id, "uom_id": uom_id, "prezzo": Decimal("10"),
+                    })
+                    repo.attiva_versione(successore_id)
                 nostri = (listino_id, aperto_id)
 
                 # I listini della utility (solo i due del test, nell'ordine
@@ -165,6 +186,11 @@ class ListiniInScadenzaDbTests(unittest.TestCase):
         letture = self._letture(successore=True)
         self.assertEqual(letture["in_scadenza"], [])
         self.assertIsNone(letture["giorni"][letture["versione_id"]])
+
+    def test_un_successore_in_bozza_lascia_l_alert(self) -> None:
+        letture = self._letture(successore=True, attivato=False)
+        self.assertEqual([r["id"] for r in letture["in_scadenza"]], [letture["listino_id"]])
+        self.assertEqual(letture["giorni"][letture["versione_id"]], 5)
 
     # ⭐ Il ramo `False` del filtro e' il complemento del `True`, non «tutti»:
     #    il listino col successore e' fra i non in scadenza (e non fra gli

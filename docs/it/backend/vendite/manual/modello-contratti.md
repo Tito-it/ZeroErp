@@ -16,8 +16,8 @@ di validita'. E' il ponte tra:
 
 - il **cliente** (`billing_account` + `istanza_utility`), che identifica
   *chi paga* e *quale punto di erogazione*;
-- il **listino di riferimento** (`listino_id` + `listino_versione_id`,
-  opzionale), che identifica *da dove arrivano i prezzi base*;
+- il **listino di riferimento** (`listino_id`, opzionale; a prezzi bloccati
+  anche `listino_versione_id`), che identifica *da dove arrivano i prezzi base*;
 - la **variazione globale** (opzionale), che modifica uniformemente tutti
   i prezzi del listino;
 - le **eccezioni** (`contratti_righe`), che derogano puntualmente al listino
@@ -25,8 +25,8 @@ di validita'. E' il ponte tra:
 
 Il contratto **non** materializza le righe del listino. Resta un "delta" del
 listino: solo le eccezioni vivono nella sua tabella righe. Il resto e' letto
-dinamicamente dal listino (in DRAFT: versione corrente; in ATTIVO: versione
-fissata, vedi §3).
+dinamicamente dal listino: la versione in vigore alla data, o quella fissata se
+il contratto è a prezzi bloccati (§3).
 
 ## 2. Forma derivata: "con_listino" / "senza_listino"
 
@@ -52,35 +52,40 @@ entrambi NULL o entrambi NOT NULL. Validato in
 `_validate_variazione_globale_coppia_coerente` (service) + check DB
 (`chk_contratti_tipo_variazione_globale`).
 
-## 3. Snapshot della versione listino all'attivazione
+## 3. Il contratto segue il listino, salvo i prezzi bloccati
 
 Il listino e' versionato (`listini_versioni.validita`): nel tempo escono
-versioni nuove. Il contratto deve essere blindato dai cambi di listino
-post-attivazione (Profilo A). La soluzione:
+versioni nuove. Dal 2026-12-17 (D-9 di
+brief-db-listino-versione-chiusa-dalle-date) il contratto e' legato al listino e
+non a una versione:
 
-- in **DRAFT**: `c.listino_versione_id` e' `NULL`. Righe, pricing e
-  capability leggono la versione **in vigore oggi**
-  (`vendite.fn_documento_listino_operativo`, una sede per le tre). Cambi del
-  listino durante DRAFT si propagano (utile per costruzione: il banner FE
-  segnala il drift).
-- alla **transizione DRAFT → ATTIVO**: il trigger
-  `trgfn_contratti_freeze_listino_versione` fissa quella versione, dopo
-  averla verificata con `script.fn_check_listino_congelabile` (la stessa
-  check che spegne «Attiva»). Una eventuale BOZZA con date sovrapposte viene
-  ignorata — non e' mai snapshot (fix Bug A 2026-05-16). Da quel momento la
-  versione e' **immutabile** (lock di testata
-  `trgfn_doc_testata_lock_fuori_bozza`, dal 2026-10-10: assorbe il vecchio
-  `trgfn_contratti_lock_post_attivazione`).
-- in **ATTIVO**: il pricing legge la versione fissata. Cambi futuri del
-  listino non toccano il contratto.
+- **di norma** il prezzo di una data e' quello della versione in vigore quel
+  giorno, in DRAFT come in ATTIVO. Una versione nuova vale dal suo primo giorno.
+  `c.listino_versione_id` e' sempre `NULL`;
+- **a prezzi bloccati** (`c.listino_versione_bloccata`, P-2) il contratto tiene per
+  tutta la durata i prezzi di una versione, anche finita. La fissa il trigger
+  `trgfn_contratti_freeze_listino_versione` alla transizione DRAFT → ATTIVO, alla
+  piu' tarda fra oggi e l'inizio del contratto; se il contratto nasce da
+  un'offerta a prezzi bloccati, e' quella firmata dal cliente. Si sceglie in bozza
+  e solo con un listino; tolta la scelta, o cambiato il listino, il DB svuota la
+  versione.
 
-⛔ **Un contratto con listino senza una versione in vigore oggi non si
-attiva** (decisione A-D2 di Tid, 2026-10-07,
-brief-db-offerta-emissione-ed-erogazione): `E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO`.
-Fino a quel giorno si attivava con `listino_versione_id` NULL e poi seguiva la
-versione in vigore di ogni giorno, cioe' cambiava prezzi in silenzio: l'opposto
-di «congela all'attivazione». Resta il caso del DRAFT, in cui la preview e'
-vuota e il drawer delle righe lo dice con un avviso.
+La regola «quale versione» ha una sede sola, `vendite.fn_listino_versione_operativa`.
+Per un contratto che deve ancora cominciare guarda il suo primo giorno, non oggi.
+Una versione in bozza non da' mai prezzi.
+
+⛔ **Un contratto con listino non si attiva se il listino non ha una versione in
+vigore alla data da cui il contratto vale** (decisione A-D2 di Tid, 2026-10-07):
+`E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO`, dalla stessa check che spegne
+«Attiva» (`script.fn_check_listino_congelabile`). In DRAFT la preview e' vuota e il
+drawer delle righe lo dice con un avviso.
+
+⚠️ Chi chiude un listino, o attiva una versione con una fine, puo' lasciare senza
+prezzi i contratti che lo seguono. «Chiudi» e «Attiva» lo dicono prima, senza
+vietarlo ([api_listini](api_listini.md), §3.6-bis e §3.7).
+
+Fino al 2026-12-17 ogni contratto con listino fissava la versione
+all'attivazione (Profilo A), e le versioni nuove non lo toccavano.
 
 ## 4. Eccezioni: i 3 tipi
 
@@ -133,7 +138,7 @@ STADIO 1 — c'e' un contratto attivo per (BA, utility, data)?
   │       │   negoziato sul contratto)
   │       └── c.listino_id NOT NULL:
   │           ├── leggi riga listino dalla versione FISSATA
-  │           │   (c.listino_versione_id) o CORRENTE (se NULL)
+  │           │   (prezzi bloccati) o IN VIGORE alla data
   │           ├── applica c.tipo_variazione_globale (se valorizzato)
   │           └── prezzo = listino * (1 + variazione_pct) o + variazione_fissa
   │
@@ -149,17 +154,18 @@ I due artefatti modellano momenti diversi del processo commerciale:
 
 | Aspetto | Preventivo | Contratto |
 | --- | --- | --- |
-| Cosa fissa | Il **prezzo della singola riga** | La **versione del listino** + le eccezioni |
-| Tipo snapshot | Riga-per-riga (`preventivi_righe.prezzo_unitario` materializzato) | Versione listino (`c.listino_versione_id` fisso, righe non duplicate) |
+| Cosa fissa | Il **prezzo della singola riga** | Il **listino** (a prezzi bloccati, una sua versione) + le eccezioni |
+| Tipo snapshot | Riga-per-riga (`preventivi_righe.prezzo_unitario` materializzato) | Nessuno: segue il listino. A prezzi bloccati la versione (`c.listino_versione_id`), righe non duplicate |
 | Scope | Una transazione puntuale | Una relazione duratura |
 | Cosa diventa accettato | Commessa → fattura una-tantum | Pipeline fatturazione ricorrente |
 
 Quando il prezzo del listino cambia dopo la creazione:
 
 - nel **preventivo** le righe sono fisse (prezzo materializzato): non cambiano;
-- nel **contratto DRAFT** la preview riflette il nuovo listino (drift visibile
-  via banner FE);
-- nel **contratto ATTIVO** la versione e' fissata: il pricing resta blindato.
+- nel **contratto**, in bozza e attivo, valgono i prezzi nuovi dal primo giorno
+  della versione nuova;
+- nel **contratto a prezzi bloccati** restano quelli della versione fissata (il
+  banner FE segnala che il listino e' andato avanti).
 
 Approfondimento dominio:
 [`analisi-offerta-commerciale.md`](/dev/work-done/2026/analisi-offerta-commerciale)
@@ -180,7 +186,7 @@ che leggono lo stesso montaggio.
 | Campo | In ATTIVO | Codice del rifiuto |
 | --- | --- | --- |
 | `data`, `valuta_id` | ❌ | `E_DOC_IDENTITA_FUORI_BOZZA` |
-| `listino_id`, `listino_versione_id`, `tipo_variazione_globale`, `valore_variazione_globale`, `categoria_cliente_id_snapshot`, `ambito`, `valido_dal`, `parent_contratto_id` | ❌ | `E_DOC_CONDIZIONI_FUORI_BOZZA` |
+| `listino_id`, `listino_versione_id`, `listino_versione_bloccata`, `tipo_variazione_globale`, `valore_variazione_globale`, `categoria_cliente_id_snapshot`, `ambito`, `valido_dal`, `parent_contratto_id` | ❌ | `E_DOC_CONDIZIONI_FUORI_BOZZA` |
 | `billing_account_id`, `istanza_utility_id`, `utility_id` | ❌ | `E_DOC_CLIENTE_FUORI_BOZZA` |
 | `offerta_id`, `sorgente_tipo_id`, `sorgente_uid` | ❌ | `E_DOC_SORGENTE_FUORI_BOZZA` |
 | Eccezioni in `contratti_righe` (INSERT/UPDATE/DELETE) | ❌ | `E_RIGA_DOC_NON_BOZZA` (building block `trgfn_doc_righe_lock_fuori_bozza`) |
@@ -295,11 +301,11 @@ Stesse regole sull'offerta: le due tabelle di riga hanno gli stessi trigger.
 | **ESCLUSIONE** | Eccezione che rende un articolo del listino non disponibile per il cliente. Non porta dati di fatturazione: prezzo, quantita', UdM, erogazione e fonte restano NULL (`E_RIGA_ESCLUSIONE_CON_DATI`, 2026-10-04), e non si modifica. Ammessa su articoli standalone o su padri bundle. **Vietata su figli bundle** (trigger su `script.trgfn_righe_guard_esclusione_figlio_bundle`, errore 455) — l'esclusione si applica al bundle padre, non al singolo componente. Nessun gate (no prezzo = no L1/L2/L3). |
 | **AGGIUNTA** | Eccezione che aggiunge un articolo fuori-listino al contratto. L1 sempre (permesso override richiesto). L2/L3 condizionali: si applicano solo se il resolver bundle-aware trova comunque un prezzo di riferimento (matrice categoria_cliente_listino stadio 3 o promo stadio 0). Senza base, prezzo manuale puro (Alternativa B confermata 2026-05-18). |
 | **Versione operativa** | Versione listino **attivata** (il suo stato non e' quello iniziale) e `validita @> data`. Che sia finita oggi non conta: per una data dentro il suo periodo resta quella giusta. La BOZZA e' uno stato di preparazione, esclusa dai lookup operativi. |
-| **Versione fissata** | `c.listino_versione_id` valorizzato post-attivazione: snapshot della versione operativa al momento dell'attivazione. Il contratto e' blindato da cambi del listino. |
-| **Drift del listino** | Disallineamento fra la `listino_versione_id` fissata sul contratto e la versione del listino in vigore oggi. Si verifica quando il listino pubblica una nuova versione operativa dopo l'attivazione del contratto: il contratto resta sulla fissata (i prezzi non cambiano), ma l'operatore vede nel banner contesto pricing un Tag drift con la versione corrente. Informativo, non bloccante. Esposto dal payload `/contesto-pricing/` come `drift_versione_listino: bool` + `listino_versione_corrente_codice`. |
+| **Versione fissata** | `c.listino_versione_id`, solo a prezzi bloccati (`listino_versione_bloccata`): la versione che il contratto tiene per tutta la durata, fissata all'attivazione o firmata nell'offerta. |
+| **Drift del listino** | Disallineamento fra la `listino_versione_id` fissata sul contratto e la versione che avrebbe se seguisse il listino (in vigore oggi, o all'inizio del contratto se deve ancora cominciare). Si verifica quando il listino pubblica una nuova versione operativa dopo che la versione e' stata fissata. Riguarda solo i prezzi bloccati: il contratto resta sulla fissata (i prezzi non cambiano), ma l'operatore vede nel banner contesto pricing un Tag drift con la versione corrente. Informativo, non bloccante. Esposto dal payload `/contesto-pricing/` come `drift_versione_listino: bool` + `listino_versione_corrente_codice`. |
 | **Gate L2 variazione globale** | Check sulla variazione globale al PATCH testata: se eccede la soglia → 403 retryable. **Solo PERCENTUALE** ammesso lato testata (decisione 2026-05-18 §3-bis-E): VALORE_FISSO globale vietato perche' opacizza la natura della variazione (sconto secco € insensibile alla magnitudine del listino). VALORE_FISSO resta ammesso per OVERRIDE su singola riga. |
 | **VALORE_FISSO globale (vietato)** | Tipo variazione testata non ammesso dal 2026-05-18. Whitelist `_TIPI_VARIAZIONE_GLOBALE_AMMESSI = frozenset({"PERCENTUALE"})` in `contratti_service`; lookup FE `tipi-variazione-contratto` ritorna solo PERCENTUALE. |
-| **Contesto pricing** | Endpoint readonly `/contratti/<id>/contesto-pricing/` che ritorna forma + listino + versione fissata + versione corrente (drift detection) + variazione globale + categoria cliente. Alimenta il banner header del drawer righe. Mutuato dal pattern preventivi. |
+| **Contesto pricing** | Endpoint readonly `/contratti/<id>/contesto-pricing/` che ritorna forma + listino + versione che da' i prezzi + versione corrente (drift detection) + variazione globale + categoria cliente. Alimenta il banner header del drawer righe. Mutuato dal pattern preventivi. |
 | **Permesso "variare prezzi"** | Label UX della azione di processo. Codename DB stabile: `prezzo_override_manuale` (decisione 2026-05-18: rename solo della label, codename invariato per non rompere il binding). Richiesto da L1 per qualunque OVERRIDE/AGGIUNTA su riga contratto, dalla creazione preventivi con prezzo manuale, e dalle azioni componenti BoM con override prezzo. |
 | **Listino selezionabile** | Dal 2026-10-08 (F-2 di brief-db-offerta-emissione-ed-erogazione): il listino di un contratto o di un'offerta è della **stessa utility e dello stesso emittente** del documento. La regola sta in `script.fn_check_listino_documento`, letta dal guard della testata (`E_DOC_LISTINO_UTILITY_DIVERSA`, `E_DOC_LISTINO_EMITTENTE_DIVERSO`, campo `listino_id`) e dalla tendina del form (`vendite.fn_listini_selezionabili`, `GET /vendite/lookup/listini-selezionabili/`). ⛔ La versione non c'entra più: la decisione 2026-05-18 §4.4 («senza versione ATTIVA non si seleziona», guard Python `_guard_listino_ha_versione_attiva`, codice `E_CONTRATTO_LISTINO_SENZA_VERSIONE_ATTIVA`) è ritirata col D.4.3 del 2026-10-07: in DRAFT un listino senza versione in vigore si sceglie, lo rifiuta l'attivazione (`E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO`). |
 | **Richiesta approvazione (L3)** | Workflow di escalation Sprint E quando un OVERRIDE/AGGIUNTA viola L2: il payload riga puo' includere `richiesta_approvazione=true` e il service crea una pratica APPROVAZIONE_PREZZO + salva la riga con `stato_approvazione_prezzo='PENDING'` + FK alla pratica. Trigger DB blocca modifiche struttura sulle righe PENDING (allowlist: workflow + meta + audit). **Cablato sia su preventivi che su contratti dal 2026-05-19** (migrations DB `20260518-01/02` per simmetria contratti_righe + cablaggio BE in `ContrattiService.create_riga`/`update_riga` + endpoint `/righe-contratto/<id>/approva-prezzo/` e `/rifiuta-prezzo/`). Il service di esito (`approvazioni_prezzo_service.approva/rifiuta`) e' sorgente-agnostico con parametro `sorgente='preventivo'` o `'contratto'` che fa dispatch su tabella e repository corretti via `_SORGENTE_CONFIG`. |

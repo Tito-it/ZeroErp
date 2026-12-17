@@ -228,12 +228,12 @@ WITH ins AS (
 )
 SELECT (riga ->> 'id')::bigint AS contabile_id FROM ins;
 
-SELECT throws_ok(
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   $$ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
            jsonb_build_object('stato_id', (SELECT st_bozza FROM tmp_coq)),
-           jsonb_build_object('id', (SELECT contabile_id FROM tmp_coq_gen))) $$,
-  'P0001',
-  NULL,
+           jsonb_build_object('id', (SELECT contabile_id FROM tmp_coq_gen))) $$),
+  'E_CONTABILE_RIAPERTURA_NON_MANUALE',
   'Una distinta non manuale non si riapre: la matrice lo ammette, il guard no'
 );
 

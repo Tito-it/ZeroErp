@@ -3,7 +3,7 @@
 -- pgTAP test per Zero ERP
 -- Test: il REGISTRO delle sistemazioni — la tabella e i suoi guard
 --
--- Elenco test (plan 14):
+-- Elenco test (plan 15):
 --  1) Riferimenti minimi presenti
 --  2) La tabella si chiama `sistemazioni`, e `compensazioni` non esiste piu'
 --  3) ⭐ E nessun oggetto suo nomina ancora il vecchio nome
@@ -17,7 +17,8 @@
 -- 11) Un atto non nasce gia' CONFERMATO
 -- 12) 🔴 Una COMPENSAZIONE che registra su una distinta fuori dal centro delle compensazioni e' rifiutata
 -- 13) ...e l'atto e' rimasto in BOZZA
--- 14) Assert finale cleanup
+-- 14) Da BOZZA un atto non va in uno stato che non sia CONFERMATA o ANNULLATA
+-- 15) Assert finale cleanup
 --
 -- Scopo:
 --  - collaudare S4-1 e S4-2: il guscio `compensazioni` e' diventato il registro
@@ -55,7 +56,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(14);
+SELECT plan(15);
 
 -- ============================================================
 -- Fixture — due fatture dello stesso cliente e una di un altro
@@ -268,7 +269,8 @@ SELECT throws_ok(
   '10) Un emittente dichiarato diverso da quello della fattura e'' rifiutato'
 ) FROM tmp_ref r;
 
-SELECT throws_ok(
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   format(
     $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
              jsonb_build_object(
@@ -278,8 +280,8 @@ SELECT throws_ok(
                'cliente_soggetto_ruolo_id', %s,
                'emittente_soggetto_ruolo_id', %s,
                'fattura_origine_id', %s))$sql$,
-    r.cliente_sr, r.emittente_sr, r.fattura_a),
-  'P0001', NULL,
+    r.cliente_sr, r.emittente_sr, r.fattura_a)),
+  'E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA',
   '11) Un atto non nasce gia'' CONFERMATO: nasce come decisione'
 ) FROM tmp_ref r;
 
@@ -351,9 +353,22 @@ SELECT is(
 );
 
 -- ============================================================
--- 14. Cleanup
+-- 14. Da BOZZA si va solo a CONFERMATA o ad ANNULLATA
 -- ============================================================
-SELECT ok(true, '14) Cleanup: la transazione viene annullata, nessun residuo');
+-- ⚠️ Uno stato fuori vocabolario: il guard (BEFORE) parla prima del CHECK.
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sistemazioni',
+              '{"stato": "SOSPESA"}'::jsonb, jsonb_build_object('id', %s))$sql$,
+    (SELECT atto FROM tmp_atto_comp))),
+  'E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA',
+  '14) Da BOZZA un atto va a CONFERMATA o ad ANNULLATA, e a nient''altro'
+);
+
+-- ============================================================
+-- 15. Cleanup
+-- ============================================================
+SELECT ok(true, '15) Cleanup: la transazione viene annullata, nessun residuo');
 
 SELECT * FROM finish();
 ROLLBACK;

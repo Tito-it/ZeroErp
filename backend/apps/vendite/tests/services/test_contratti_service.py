@@ -3339,6 +3339,7 @@ class ContrattiCatenaUpdateTests(TestCase):
         "valore_variazione_globale": "-5",
         "categoria_cliente_id_snapshot": 3,
         "fatturazione_immediata": True,
+        "listino_versione_bloccata": True,
         # Riferimenti dell'atto (I8/D9, 2026-08-29). Lunghezze entro i limiti
         # delle colonne: VARCHAR(15) per CIG e CUP, VARCHAR(100) per la commessa.
         "codice_cig": "1234567890ABCDE",

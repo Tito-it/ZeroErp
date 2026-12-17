@@ -1,6 +1,6 @@
 ### 📝 La domanda d'iscrizione
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 
 Chi vuole diventare cliente di un'azienda può chiederlo da sé, dalla porta di quell'azienda, senza un operatore.
 Subito non nasce niente: nasce una **domanda** (`anagrafiche.iscrizioni`). Il soggetto, il cliente, la credenziale e
@@ -95,12 +95,12 @@ cerca con la chiave dell'indice unico dei soggetti, lo stato e l'identificativo 
 | La credenziale ha una veste su un'altra persona | `RICHIESTA` | `ALTRA_PERSONA` |
 | Il soggetto è da verificare | `RICHIESTA` | `DA_VERIFICARE` |
 | L'email non è fra i contatti del soggetto | `RICHIESTA` | `EMAIL_NON_TRA_I_CONTATTI` |
-| Il soggetto non è una persona fisica, o ha la partita IVA | `RICHIESTA` | `PARTITA_IVA` |
+| Il soggetto non è un privato (`anagrafiche.fn_natura_e_privato`), o ha la partita IVA | `RICHIESTA` | `PARTITA_IVA` |
 | Altrimenti | `AGGANCIA` | — |
 
 ⭐ Si aggancia da solo soltanto un **privato già verificato** che ha l'email della domanda fra i suoi contatti. Per
-una partita IVA, una società o un ente un contatto non prova il potere di rappresentarli: decide un operatore. La
-revoca tiene sempre, come per l'invito.
+una partita IVA, una ditta individuale, una società o un ente un contatto non prova il potere di rappresentarli:
+decide un operatore. La ditta individuale ci va anche se la sua partita IVA non è ancora scritta. La revoca tiene sempre, come per l'invito.
 
 #### ⭐ Una madre per la conferma e per l'approvazione
 

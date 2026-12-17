@@ -14,8 +14,10 @@ WORKDIR /app
 # chiudere: applicarle e' la risposta giusta, silenziare lo scanner no.
 #
 # ⚠️ Il layer resta in cache finche' l'istruzione e i layer sopra non cambiano:
-# l'aggiornamento NON si ri-applica a ogni build. Il rinfresco naturale arriva
-# quando cambia il digest dell'immagine base (che Docker ricostruisce spesso).
+# da solo, l'aggiornamento NON si ri-applica a ogni build. Per questo il `RUN`
+# dipende da `APT_REFRESH`: `ci.yaml` gli passa la data del giorno, e la prima
+# build di ogni giorno riesegue l'upgrade. A mano:
+# `docker build --build-arg APT_REFRESH=$(date -u +%F) .`
 # Se il gate Trivy tornasse rosso su pacchetti di sistema, e' qui che si guarda.
 #
 # Le librerie native (Pango/Cairo/HarfBuzz/PixBuf) servono a WeasyPrint per il
@@ -28,7 +30,9 @@ WORKDIR /app
 #    installato anche sulle macchine di sviluppo (`apt install`).
 # ⚠️ L'elenco e' ricopiato in `.github/workflows/ci-validate.yaml`
 #    (passo «Librerie native di WeasyPrint»): se cambia qui, cambia la'.
-RUN apt-get update \
+ARG APT_REFRESH=non-impostato
+RUN echo "Rinfresco pacchetti Debian: ${APT_REFRESH}" \
+  && apt-get update \
   && apt-get upgrade -y \
   && apt-get install -y --no-install-recommends \
        libpango-1.0-0 \

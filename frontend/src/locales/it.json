@@ -2793,7 +2793,7 @@
       "preview_listino": "listino {codice}",
       "preview_variazione": "variazione {tipo} {valore}",
       "preview_hint": "Le righe sono lette dal listino. Aggiungi un override per personalizzare il prezzo di un articolo.",
-      "preview_listino_senza_versione": "Il listino {codice} non ha una versione operativa oggi: nessun prezzo da mostrare. Attivare una versione del listino per calcolare il pricing.",
+      "preview_listino_senza_versione": "Il listino {codice} non ha una versione in vigore alla data da cui il contratto vale: nessun prezzo da mostrare. Attivare una versione del listino per calcolare il pricing.",
       "banner_locked_attivo": "Contratto in stato {stato}: per modifiche utilizzare il pulsante Cessa o creare un nuovo contratto.",
       "banner_locked_cessato": "Contratto in stato {stato}: stato terminale, nessuna modifica ammessa.",
       "field_data_cessazione": "Data cessazione",
@@ -2854,7 +2854,7 @@
       "tipo_erogazione_orario": "A ore",
       "erogazioni_articolo_non_ammesso": "Questo articolo non si vende su questo documento: la sua tipologia non è fra quelle previste dalla utility.",
       "azione_reason": {
-        "listino_senza_versione_in_vigore": "Il listino non ha una versione in vigore oggi: il contratto non si può attivare.",
+        "listino_senza_versione_in_vigore": "Il listino non ha una versione in vigore alla data da cui il contratto vale: il contratto non si può attivare.",
         "contratto_sovrapposto": "Il periodo si sovrappone al contratto {0}, già vincolante per lo stesso cliente e punto di fornitura: cambia le date o chiudi prima quel contratto."
       },
       "pdf": {
@@ -3707,6 +3707,10 @@
       "prolunga_versione_senza_fine": "Riapri senza fine",
       "prolunga_versione_successo": "Versione prolungata fino al {data}",
       "chiudi_versione_togli_fine": "Togli la fine",
+      "contratti_senza_prezzi": "1 contratto che segue questo listino resta senza prezzi dal {dal}. | {n} contratti che seguono questo listino restano senza prezzi, il primo dal {dal}.",
+      "contratti_senza_prezzi_non_disponibile": "Conteggio non disponibile: non è stato possibile verificare se dei contratti restano senza prezzi. Si può confermare lo stesso.",
+      "field_prezzi_bloccati": "Prezzi bloccati",
+      "hint_prezzi_bloccati": "Il contratto tiene per tutta la sua durata i prezzi di una versione del listino. Se spento, segue il listino: una versione nuova cambia i prezzi dal suo primo giorno.",
       "attivazione_gia_finita": "La versione finisce il {fine}, una data già passata: dal {dal} non dà prezzi. Se il listino non ha un'altra versione per quei giorni, resta senza prezzi.",
       "attivazione_gia_finita_conferma": "Attiva comunque la versione già finita",
       "chiudi_versione_titolo": "Chiudi versione",

@@ -1,5 +1,7 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- ⚠️ Attesa cambiata, rev 2026-12-17 (brief-db-listino-versione-chiusa-dalle-date, giro 2, 20261217-07): il contratto segue il listino, e
+--   attivo non porta una versione (3).
 -- rev 2026-11-07 (brief-db-sorgente-documento-e-riga, giro T.5, 20261106-97): contratti.offerta_id e'
 --   ritirata; il contratto nato dall'offerta si riconosce dalla provenienza (sorgente_uid = l'uid
 --   dell'offerta, col tipo OFFERTA_COMMERCIALE). Attese invariate.
@@ -29,8 +31,8 @@
 -- Elenco test (plan 14):
 --   1) la funzione esiste con la firma dichiarata
 --   2) ATTIVO dal nulla: testata ATTIVO, con numero, BA ed emittente tornati
---   3) ATTIVO: il contratto ha un listino dell'azienda di chi agisce, e la
---      versione congelata all'attivazione
+--   3) ATTIVO: il contratto ha un listino dell'azienda di chi agisce, e lo
+--      segue: nessuna versione sulla testata
 --   4) terzo parametro, DRAFT: stesso cliente, contratto nuovo, nessun listino
 --   5) terzo parametro, ANNULLATO: lo stato e' quello del verbo
 --   6) senza terzo parametro: cliente nuovo, stessa azienda
@@ -106,12 +108,12 @@ SELECT is(
 --   builder da' il listino, le righe restano al test.
 SELECT is(
     (SELECT (l.emittente_soggetto_ruolo_id = t.emittente_soggetto_ruolo_id)::text
-         || ' ' || (k.listino_versione_id IS NOT NULL)::text
+         || ' ' || (k.listino_versione_id IS NULL)::text
        FROM t_k1 t
        JOIN vendite.contratti k ON k.id = t.contratto_id
        JOIN vendite.listini l ON l.id = k.listino_id),
     'true true',
-    '3) ATTIVO: listino dell''azienda di chi agisce, versione congelata all''attivazione'
+    '3) ATTIVO: listino dell''azienda di chi agisce, e nessuna versione sulla testata'
 );
 
 -- ============================================================

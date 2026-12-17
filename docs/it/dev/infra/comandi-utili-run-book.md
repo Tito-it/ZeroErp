@@ -1,6 +1,6 @@
 # Runbook dettagliato – Nodo Proxmox + VM (dbdev/backend)
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 
 ## Indice
 
@@ -523,12 +523,17 @@ lista Operatori li nasconde finché non si chiede di vederli.
 | `dev.lettura` | operatore, lettura su tutte le aree, solo A | sola lettura, login senza secondo passo |
 | `dev.bloccato` | come `dev.lettura`, contratti bloccati | il pannello dell'accesso bloccato |
 | `dev.emittente` | operatore, tutto su tutte le aree, **solo A** | la RLS (`smoke-test-rls-emittente-operatore.sh`) |
-| `dev.portale1`, `dev.portale2` | portale clienti sui clienti di prova 1 e 2 | che un cliente non veda l'altro |
-| `dev.fornitore` | portale fornitori sul fornitore di prova 1 | il portale fornitori |
-| `dev.multiveste` | operatore (come `dev.lettura`) e portale sul cliente di prova 3 | il token multi-veste |
+| `dev.portale1` | portale clienti sul privato di prova 1 | l'ingresso con la sola password; con `dev.portale2`, che un cliente non veda l'altro |
+| `dev.portale2` | portale clienti sulla società di prova 2 | l'ingresso per un'azienda: il secondo fattore è obbligatorio |
+| `dev.fornitore` | portale fornitori sulla società fornitore di prova 1 | il portale fornitori; il secondo fattore è obbligatorio |
+| `dev.multiveste` | operatore (come `dev.lettura`) e portale sulla sua stessa persona, un privato | il token multi-veste |
 
 Le email sono `<username>@sviluppo.invalid` (dominio riservato: nessuna email
 esce davvero); i portali entrano con l'email.
+
+⚠️ `dev.portale2` e `dev.fornitore` entrano per un'azienda, e al primo ingresso
+finiscono sulla pagina «Sicurezza dell'accesso»: il telefono si configura a mano,
+il comando non lo fa per loro.
 
 ### 11.2 Crearli, o rimetterli a posto
 
@@ -540,7 +545,9 @@ cd backend
 
 * Si può rilanciare: ritrova gli utenti dalla loro etichetta e rimette a posto
   vesti, profili (su tutte le aree che ci sono in quel momento), emittenti,
-  eccezioni ed emittente attivo.
+  eccezioni ed emittente attivo. Spegne le vesti di portale che l'elenco non ha
+  più: dove `dev.portale1` e `dev.multiveste` stavano su una società di prova,
+  basta rilanciarlo.
 * Le **password** le genera il comando: per gli utenti appena creati, e per
   tutti con `--nuove-password`. Gli altri tengono la loro.
 * Il **secondo fattore** di `dev.smoke` lo configura il comando, già

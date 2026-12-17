@@ -92,9 +92,9 @@ const apiComponenti = {
 }
 
 // === Contesto pricing contratto (FE 2.2) ===
-// Forma, listino + versione fissata (post-attivazione) o corrente (DRAFT),
-// variazione, categoria cliente: il banner sopra la lista. Si legge col padre
-// della lista (`fetchExtra` del BB), e «Ricarica» riallinea entrambi: banner e
+// Forma, listino + versione (fissata a prezzi bloccati, altrimenti quella in
+// vigore, oggi o all'inizio del contratto: la sceglie il DB), variazione,
+// categoria cliente: il banner sopra la lista. Si legge col padre della lista (`fetchExtra` del BB), e «Ricarica» riallinea entrambi: banner e
 // righe dipendono dalla stessa versione del listino.
 const contestoPricing = ref(null)
 
@@ -102,7 +102,8 @@ const contestoPricing = ref(null)
 const formaEffettiva = computed(() => contestoPricing.value?.forma || props.contrattoForma)
 const isSenzaListino = computed(() => formaEffettiva.value === FORMA_CONTRATTO.SENZA_LISTINO)
 
-// Listino associato ma senza versione operativa oggi: la lista ha le sole
+// Listino associato ma senza versione in vigore (oggi, o all'inizio del
+// contratto): la lista ha le sole
 // eccezioni, e l'operatore deve attivare una versione del listino.
 // ⭐ Dal contesto pricing, che sceglie la versione con la regola del contratto.
 const listinoSenzaVersione = computed(() => (
@@ -167,7 +168,8 @@ watch(() => props.visible, (v) => {
 
     <template #avvisi>
       <!-- Banner contesto pricing: forma derivata + listino + versione
-           fissata (post-attivazione) o corrente (DRAFT) + categoria cliente. -->
+           (fissata a prezzi bloccati, altrimenti quella in vigore, oggi o
+           all'inizio del contratto) + categoria cliente. -->
       <Message v-if="contestoPricing"
         :severity="isSenzaListino ? 'warn' : 'info'"
         :closable="false" size="small">
@@ -183,8 +185,8 @@ watch(() => props.visible, (v) => {
                :value="t('vendite.contratti.contesto_versione_fissata')"
                severity="success" class="ml-05" />
           <!-- Deriva: il contratto e' fissato a una versione del listino
-               diversa da quella oggi ATTIVA. Informativo: i prezzi restano
-               calcolati sulla fissata per progetto. -->
+               diversa da quella che avrebbe seguendolo. Informativo: i prezzi
+               restano calcolati sulla fissata per progetto. -->
           <Tag v-if="contestoPricing.drift_versione_listino"
                :value="t('vendite.contratti.contesto_drift_versione', {
                  versione_corrente: contestoPricing.listino_versione_corrente_codice,
@@ -214,7 +216,7 @@ watch(() => props.visible, (v) => {
         {{ t('vendite.contratti.righe_senza_listino_warn') }}
       </Message>
 
-      <!-- Listino associato ma senza versione operativa oggi: la lista ha le
+      <!-- Listino associato ma senza versione in vigore: la lista ha le
            sole eccezioni, legittimamente. -->
       <Message v-if="listinoSenzaVersione"
         severity="warn" :closable="false" size="small">

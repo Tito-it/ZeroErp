@@ -1,0 +1,46 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.contratti: una versione fissata solo a prezzi bloccati
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, P-2, §12.5.
+#
+#   Su questa regola si reggono i lettori che chiedono «la fissata, altrimenti quella in vigore alla data».
+#   Il trigger a01 (20261217-07) la tiene vera; il vincolo la dice a chi non passa di li'.
+#   In 90_end perche' prima serve la bonifica delle righe (80_data, 20261217-24).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261217-25-alter-contratti-add-chk-versione-solo-se-bloccata-mctit.yaml
+
+  - changeSet:
+      id: 20261217-25-alter-contratti-add-chk-versione-solo-se-bloccata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        CHECK: listino_versione_id piena solo con listino_versione_bloccata.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.contratti
+                  ADD CONSTRAINT chk_contratti_versione_solo_se_bloccata CHECK (
+                      listino_versione_id IS NULL OR listino_versione_bloccata);
+
+              COMMENT ON CONSTRAINT chk_contratti_versione_solo_se_bloccata ON vendite.contratti IS
+                  'Un contratto porta una versione di listino solo se e'' a prezzi bloccati: gli altri seguono il listino. La tiene vera vendite.trgfn_contratti_versione_solo_se_bloccata.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.contratti
+                  DROP CONSTRAINT IF EXISTS chk_contratti_versione_solo_se_bloccata;

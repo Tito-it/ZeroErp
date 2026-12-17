@@ -51,10 +51,11 @@ BEGIN
     SELECT EXISTS (
         SELECT 1
           FROM vendite.listini_righe_componenti lrc
+          JOIN vendite.listini_versioni lv ON lv.id = lrc.listino_versione_id
          WHERE lrc.listino_versione_id = v_listino_versione_id
            AND lrc.articolo_figlio_id  = p_articolo_id
            AND lrc.attivo              = TRUE
-           AND lrc.validita           @> (SELECT script.fn_data_operativa())
+           AND lrc.validita           @> greatest((SELECT script.fn_data_operativa()), lv.valido_dal)
     ) INTO v_e_figlio_bundle;
 
     -- ---- MOTIVO 1 — e' un componente di un bundle ------------------
@@ -79,7 +80,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_esclusione_articolo_documento(p_documento character varying, p_documento_id bigint, p_articolo_id uuid)
-IS 'Check pura (fn_check_*): i motivi per cui un articolo NON si puo'' escludere da un contratto o da un''offerta (p_documento = CONTRATTO | OFFERTA). Oggi un motivo: l''articolo e'' componente (articolo_figlio_id) di un bundle della versione operativa del listino del documento (vendite.fn_documento_listino_operativo) — il bundle si vende come unita'', si esclude il padre (E_CONTRATTO_ESCLUSIONE_FIGLIO_BUNDLE_VIETATA, reason FIGLIO_DI_BUNDLE). [] = ammesso; nessuna versione operativa = []. Consumatori: il guard script.trgfn_righe_guard_esclusione_figlio_bundle (solleva il primo motivo) e vendite.fn_documento_righe_preview (escludi_blocco_codice): pulsante ed errore non divergono. Prende il posto di script.fn_check_esclusione_articolo_contratto (ritirata nello stesso giro), che valeva per il solo contratto: fn_push_offerta_a_contratto copia le righe 1:1 e la regola deve valere ai due capi. Nasce il 2026-10-04, brief-db-righe-esclusione-solo-non-si-vende (R4, R5c). ⭐ rev 2026-10-19 (20261019-20, brief-db-grammatica-unica-documenti lotto 1, G-1 di Tid): il documento si nomina col codice della sorgente, CONTRATTO | OFFERTA_COMMERCIALE (era OFFERTA); dove sopra si legge OFFERTA come selettore, oggi e'' OFFERTA_COMMERCIALE. p_documento ancorato a config.sorgenti.codice_interno%TYPE: la firma passa da text a character varying (DROP + CREATE, nessun dipendente registrato).';
+IS 'Check pura (fn_check_*): i motivi per cui un articolo NON si puo'' escludere da un contratto o da un''offerta (p_documento = CONTRATTO o OFFERTA_COMMERCIALE, il codice della sorgente in config.sorgenti). Un motivo: l''articolo e'' componente (articolo_figlio_id) di un kit della versione operativa del listino del documento (vendite.fn_documento_listino_operativo), letto a oggi o all''inizio della versione se deve ancora cominciare, come lo mostra vendite.fn_espandi_listino_versione. Il kit si vende come unita'': si esclude il padre (E_CONTRATTO_ESCLUSIONE_FIGLIO_BUNDLE_VIETATA, reason FIGLIO_DI_BUNDLE). [] = ammesso; nessuna versione operativa = []. Consumatori: il guard script.trgfn_righe_guard_esclusione_figlio_bundle (solleva il primo motivo) e vendite.fn_documento_righe_preview (escludi_blocco_codice): pulsante ed errore non divergono. Vale per le due testate perche'' il push dell''offerta copia le righe 1:1.';
 ```
 
 </div>

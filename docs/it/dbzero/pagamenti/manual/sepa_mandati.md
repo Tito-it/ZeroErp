@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.sepa_mandati`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -136,8 +136,10 @@ esistono avanzano e si modificano.
 * `db/pgtap/dbops/test-stati-check-scrittori-v1.sql` — la tabella è esente dal censimento degli
   scrittori di stato, perché scrittori non ne ha.
 
-Nessun test prova il rifiuto di `E_DATA_ERRATA`, i vincoli sulle date o le unicità del mandato
-attivo.
+* `db/pgtap/pagamenti/test-sepa-mandati-date-v1.sql` — un mandato `ATTIVO` senza data di attivazione
+  è rifiutato, alla nascita e dopo; l'ordine fra firma, attivazione e revoca.
+
+Nessun test prova le unicità del mandato attivo.
 
 ---
 

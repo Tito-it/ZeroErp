@@ -49,6 +49,9 @@ DECLARE
         -- 20261029-15). Stesso difetto delle due righe sopra: le
         -- colonne c'erano, la chiave veniva scartata in silenzio.
         'generazione_canone', 'mese_partenza_canone',
+        -- Prezzi bloccati: la scelta, non la versione, che la fissa
+        -- l'attivazione. NOT NULL col default: un null non si manda.
+        'listino_versione_bloccata',
         'meta'
     ];
     v_util_allowed text[] := ARRAY[

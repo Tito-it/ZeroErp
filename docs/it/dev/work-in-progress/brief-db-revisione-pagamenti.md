@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-17
 
-**Riparte: la sessione DB**, coi presidi (§22). Poi resta la chiusura (§23).
+**Riparte: Tid**, con la suite pgTAP intera (§23); i presidi (§22) sono committati. Poi la sessione DB chiude il brief.
 
 **Il giro dei metadati e R-DB-G5-1 sono applicati** il 2026-12-17 da Tid (`20261216-58 … -63`, §21.1; `-64 … -67`, §21.2), su
 scratch e dbdev, coi pgTAP verdi e la doc rigenerata. Per il BE/FE non c'è niente da fare.
@@ -37,8 +37,8 @@ Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`de
 | 8b | sessione DB | ✅ R-DB-G5-1: i `null` annidati. D-META-1 (a) di Tid, building block, quindici nascite, pgTAP, prove (2026-12-17) | §21.2 | — |
 | 9a | sessione DB | ✅ Il giro dei metadati: sei changeSet, presidio, prove (2026-12-17) | §21.1 | 7e |
 | 9b | Tid | ✅ D-META-2 (b) sul `20261216-45`, apply di `20261216-58 … -67`, pgTAP verdi, doc rigenerata e commit (2026-12-17) | §21.1 … §21.3 | 8b, 9a |
-| 10 | **sessione DB** ⏭️ | I presidi che nessun giro ha portato | §22 | 7e |
-| 11 | Tid, sessione DB | La chiusura: suite intera, collaudo a video, residui, archiviazione | §23 | 1 … 10 |
+| 10 | sessione DB | ✅ I presidi che nessun giro ha portato: undici pgTAP, nessun changeSet (2026-12-17) | §22 | 7e |
+| 11 | **Tid** ⏭️, sessione DB | La chiusura: suite intera, collaudo a video, residui, archiviazione | §23 | 1 … 10 |
 
 **Decisioni aperte di Tid:** nessuna. Quelle già prese per i giri rimasti sono al §19.1, al §19.8, al §20.1 e al §20.8.
 **Da committare:** niente. Il giro dei metadati, R-DB-G5-1 e la modifica al `20261216-45` sono su `dev/db-tid`, da portare in `Tito-dev`. Le ricadute BE/FE del giro 5 sono in `Tito-dev` (PR #488). Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
@@ -137,7 +137,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
   * [x] D-META-1 (a), Tid (2026-12-17)
   * [x] Il building block, le quindici nascite, i pgTAP, la doc e le prove (2026-12-17)
   * [x] Apply, pgTAP verdi, doc rigenerata, commit (Tid, 2026-12-17)
-* [ ] I presidi rimasti (§22)
+* [x] I presidi rimasti (§22), 2026-12-17
 * [ ] La chiusura (§23)
 
 ## 18. La richiesta al team BE/FE del giro 4a
@@ -1156,19 +1156,52 @@ viva, ma di regola un changelog pushato non si modifica.
 Col cancello rosso la CI si fermava prima di Liquibase e dei pgTAP: la corsa dopo il push è la prima che prova la ricostruzione
 da zero coi changeSet di questi giri.
 
-## 22. I presidi
+## 22. I presidi (2026-12-17)
 
-Codici d'errore che nessun pgTAP asserisce **per codice**: un test che controlla solo «solleva qualcosa» passerebbe anche con
-un altro errore. Lo strumento è `dbops.fn_pgtap_codice_errore`. Cercati per nome sui file pgTAP il 2026-12-16.
+Nessun changeSet: cambiano solo i pgTAP e le pagine `manual/`. Per il BE/FE non c'è niente da fare.
 
-| Area | Codici | Chi li porta |
-| --- | --- | --- |
-| Canali e mandati | `E_ENTE_INCASSO_PSP_SOGGETTO_RUOLO_OBBLIGATORIO`, `E_ENTE_INCASSO_PSP_RUOLO_NON_PSP`, `E_ENTE_INCASSO_PSP_NON_CENSITO`, `E_ENTE_INCASSO_CONTO_NON_DI_INCASSO`; `E_DATA_ERRATA` di `sepa_mandati` (dal §6.6, non ricontrollato) | giro 5 |
-| Sistemazioni | ✅ cinque codici su sei asseriti in `test-sistemazioni-giro-4b-v1` (2026-12-16). Restano `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` (dai verbi risponde prima `E_SISTEMAZIONE_IMMUTABILE`) ed `E_CONFIG_MANCANTE` nella conferma | passo 10 |
-| Distinta e righe | `E_CONTABILE_RIAPERTURA_NON_MANUALE`, `E_CONTABILE_SISTEMAZIONE_CON_LOTTO`, `E_CONTABILE_DATI_OBBLIGATORI`, `E_CONTABILE_STATO_NON_CONFIGURATO`, `E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO`, `E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA` | passo 10 |
+L'elenco del 2026-12-16 era in parte superato: i quattro codici dei canali, il blocco dello spegnimento di canali e centri e il
+lucchetto di `codice_interno` li aveva già chiusi il giro 5. Il censimento è stato quindi rifatto dal catalogo: i codici sollevati
+dalle funzioni di `pagamenti`, dai trigger delle sue tabelle e dalle check di `script` sullo stesso dominio, cercati nei pgTAP.
+Mancavano **dodici** codici di questo schema, cinque dei quali l'elenco non nominava; in più `E_CONFIG_MANCANTE` nella conferma ed
+`E_DATA_ERRATA` sui mandati, asseriti altrove ma non qui. Quasi tutti avevano già un test, che però si accontentava di `P0001` o di un pezzo di frase: si è corretto quello.
 
-Senza test di comportamento al censimento: il blocco dello spegnimento di canali e centri (giro 5), `chk_sepa_mandati_date`, il
-lucchetto di `codice_interno` sui due cataloghi.
+| Codice | Dove si asserisce |
+| --- | --- |
+| `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` | `test-sistemazioni-registro`, 11 e 14 (nuovo: da `BOZZA` verso un altro stato) |
+| `E_CONFIG_MANCANTE` nella conferma | `test-sistemazioni-giro-completo`, 13 e 13-bis (nuovi: senza il centro delle compensazioni) |
+| `E_CONTABILE_DATI_OBBLIGATORI` | `test-sistemazioni-giro-completo`, 4; `test-fn-get-or-create-vendite-contabile`, 8 e 10 (nuovo: la data) |
+| `E_CONTABILE_SISTEMAZIONE_CON_LOTTO` | `test-sistemazioni-giro-completo`, 9 |
+| `E_CONTABILE_STATO_NON_CONFIGURATO` | `test-fn-get-or-create-vendite-contabile`, 11 e 12 (nuovi: stato assente, stato spento) |
+| `E_CONTABILE_RIAPERTURA_NON_MANUALE` | `test-contabili-origine-e-quadratura`, 8 |
+| `E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO` | `test-righe-contabili-guard-dati`, 2 e 3 |
+| `E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA` | `test-contabile-validabile-v1`, 14 |
+| `E_DATA_ERRATA` e `chk_sepa_mandati_date` di `sepa_mandati` | `test-sepa-mandati-date-v1` (file nuovo, 8 casi) |
+| `E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE`, `E_CONTABILE_EMITTENTE_OBBLIGATORIO` | `test-distinta-numerazione-registro-v1`, 9, 10 e 15 |
+| `E_RATA_NON_TROVATA` | `test-fn-get-saldi-rate-v1`, 6 |
+| `E_RIGA_CONTABILE_RATA_INCOERENTE` | `test-abbinamento-rata`, 2 |
+| `E_SISTEMAZIONE_ANNULLO_NON_AMMESSO` | `test-sistemazione-annullo-riporto`, 13 (nuovo) |
+
+**Un verde falso, trovato così.** Il caso 9 di `test-sistemazioni-giro-completo` pescava «l'ultimo lotto» dal database. Senza lotti
+il rifiuto era `E_CONTABILE_LOTTO_ALTRA_AZIENDA`, di un altro guard: il presidio dichiarato non girava. Ora il lotto si costruisce,
+nella stessa azienda della distinta.
+
+**Provato** sullo scratch, in `ROLLBACK`, da proprietario e come app: gli undici file sono verdi come app. Da proprietario
+`test-distinta-numerazione-registro-v1` ha due rossi, gli stessi di prima: provano la RLS. Prova di mutazione, da proprietario: tolta
+la regola, diventa rosso il caso che la dichiara. Non è stata fatta per `E_RATA_NON_TROVATA`, `E_CONTABILE_EMITTENTE_OBBLIGATORIO`,
+il centro mancante nel caso 8 e lo stato assente nel caso 11. I due cancelli statici dei pgTAP sono verdi.
+
+**Restano scoperti, dichiarati:**
+
+* `E_CONTABILE_STATO_NON_CONFIGURATO` è asserito in una sola delle cinque funzioni che lo sollevano: nelle altre quattro lo stato è
+  scritto nel corpo, e spegnerlo lo vietano i guard sulle righe che lo usano;
+* le unicità del mandato attivo, che nascono col cantiere SDD (S-A13);
+* undici codici di building block comuni (`script.trgfn_storico_generic`, `dbops.trgfn_tx_id_managed` e altri), fuori da questo
+  schema.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti`, 2026-12-17): `gestione-dei-pagamenti`, `uso-di-obsoleto`,
+`gestione-conti-bancari`, `pgtap-come-si-scrive-un-test`. Nessuna è indietro: non cambia nessun comportamento. Corrette sette pagine
+`manual/`; quella di `transizioni_stati_contabile_riga` diceva, già a torto, che nessun test prova il rifiuto del guard.
 
 ✅ Il blocco di riga e la lettura dello stato nella stessa frase: presidio scritto il 2026-12-16 (§19.13).
 

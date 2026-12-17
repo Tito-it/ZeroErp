@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_documento_listino_operativo`
 
+> **Ultimo aggiornamento**: 17 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > **La regola della versione in vigore:** [vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore)
@@ -21,11 +23,11 @@
 **Quale versione del listino vale per le righe di questo contratto, o di
 questa offerta?** La risposta, in un posto solo:
 
-1. se il documento ha già una versione fissata (il contratto all'attivazione,
+1. se il documento ha già una versione fissata (il contratto a prezzi bloccati,
    l'offerta all'emissione), è quella;
-2. altrimenti, se ha un listino, la versione **in vigore oggi**, dalla sede
-   unica [`fn_listino_versione_in_vigore`](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore)
-   (attiva o chiusa; la bozza non conta);
+2. altrimenti, se ha un listino, la versione **in vigore**, dalla sede unica
+   [`fn_listino_versione_in_vigore`](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore)
+   (la bozza non conta): oggi, o il primo giorno del contratto se deve ancora cominciare;
 3. senza listino (solo un contratto può non averlo), nessuna versione.
 
 Restituisce anche la variazione globale del documento (tipo e valore), che

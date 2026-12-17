@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_sistemazioni_guard_transizione`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -107,7 +107,7 @@ Della metà a05 (`pagamenti.trgfn_sistemazioni_guard_atto_terminale`), che parla
   `E_SISTEMAZIONE_IMMUTABILE` (test 7b: l'atto terminale parla prima), l'annullamento del
   riporto passa, e su una compensazione il rifiuto è quello che nomina l'alternativa.
 * `db/pgtap/pagamenti/test-sistemazioni-registro.sql` — il test 11: un atto non nasce già
-  confermato.
+  confermato; il test 14: da `BOZZA` non va in uno stato diverso da `CONFERMATA` e `ANNULLATA`.
 * `db/pgtap/pagamenti/test-sistemazioni-giro-completo.sql` — il test 8: modificare l'importo di un
   atto eseguito è rifiutato.
 

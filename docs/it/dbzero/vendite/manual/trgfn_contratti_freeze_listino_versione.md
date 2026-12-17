@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger Function `vendite.trgfn_contratti_freeze_listino_versione()`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -19,16 +19,17 @@
 >
 > [vendite.trgfn_doc_testata_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_testata_lock_fuori_bozza) — il lock di testata: fuori bozza la versione congelata non si cambia
 
-La trigger function **`vendite.trgfn_contratti_freeze_listino_versione()`** gestisce due responsabilità al momento dell'attivazione di un contratto (DRAFT→ATTIVO):
+La trigger function **`vendite.trgfn_contratti_freeze_listino_versione()`** fa tre cose quando un contratto si attiva (DRAFT→ATTIVO):
 
-1. **Freeze versione listino**: fissa `listino_versione_id` sulla versione attiva al momento dell'attivazione.
-2. **Guard negoziato puro**: impedisce l'attivazione di contratti senza listino che non hanno righe AGGIUNTA con prezzo.
+1. **Guard negoziato puro**: senza listino, il contratto deve avere almeno una riga AGGIUNTA con prezzo.
+2. **Il listino ha i prezzi**: con un listino, deve esserci una versione in vigore dal primo giorno del contratto, o da oggi se è già cominciato.
+3. **Prezzi bloccati**: solo se `listino_versione_bloccata`, scrive quella versione in `listino_versione_id`.
 
 ---
 
 ### 🎯 Scopo Principale
 
-Il modello unificato prevede che un contratto ATTIVO abbia una versione listino **fissa e immutabile**: dal momento dell'attivazione il resolver prezzi legge sempre quella versione, anche se il listino ha versioni successive. Questo garantisce stabilità del pricing per tutta la durata del contratto.
+Un contratto segue il suo listino, e la versione di ogni prezzo si sceglie all'inizio del periodo addebitato. Sulla testata non serve. Fa eccezione il contratto a **prezzi bloccati**, che per tutta la durata legge una versione sola: qui la si fissa. Vedi la [guida dei contratti §4.2](/guide/gestione-contratti#42-il-contratto-segue-il-listino-salvo-i-prezzi-bloccati).
 
 ---
 
@@ -39,8 +40,11 @@ Attiva solo sul passaggio dallo stato iniziale allo stato di emissione, che il v
 | Scenario | Condizione | Comportamento |
 | --- | --- | --- |
 | **Negoziato puro** | `listino_id IS NULL` | Verifica presenza almeno una riga AGGIUNTA con `prezzo_unitario IS NOT NULL` e `attivo = TRUE`. Se assente: raise `E_CONTRATTO_NEGOZIATO_PURO_SENZA_RIGHE`. |
-| **Con listino, senza versione** | `listino_id IS NOT NULL` + `listino_versione_id IS NULL` | Cerca versione con `validita @> CURRENT_DATE AND attivo = TRUE`. Se trovata: imposta `NEW.listino_versione_id`. Se non trovata: attivazione consentita, versione resta NULL (§4.4). |
-| **Con listino, versione già fissata** | `listino_versione_id IS NOT NULL` | Nessuna azione. |
+| **Segue il listino** | `listino_versione_bloccata` falso | Controlla che ci sia una versione; `listino_versione_id` resta NULL. |
+| **Prezzi bloccati, senza versione** | `listino_versione_bloccata` vero, `listino_versione_id IS NULL` | Scrive la versione in vigore alla più tarda fra oggi e `valido_dal`. |
+| **Prezzi bloccati, versione già scritta** | dall'offerta firmata | La tiene, anche se è finita. |
+
+Il controllo è [`script.fn_check_listino_congelabile`](/dbzero/script/funzioni/fn_check_listino_congelabile), lo stesso che spegne «Attiva»; la versione la sceglie [`vendite.fn_listino_versione_operativa`](/dbzero/vendite/funzioni/fn_listino_versione_operativa).
 
 ---
 
@@ -57,17 +61,10 @@ Ordine lessicografico: `freeze` < `guard_transizione_stato` → questo trigger s
 
 ---
 
-### Codice errore sollevato
+### Codici errore sollevati
 
-**`E_CONTRATTO_NEGOZIATO_PURO_SENZA_RIGHE`** (id 451) — `config.messaggi_errore`.
-
-HTTP mapping (BE): `422 Unprocessable Entity`.
-
----
-
-### Nota §4.4 — Listino senza versione attiva
-
-Se il listino esiste ma non ha versioni con `validita @> CURRENT_DATE AND attivo = TRUE`, l'attivazione è consentita con `listino_versione_id = NULL`. La UI dovrà mostrare un warning ("listino senza versione attiva"). Il resolver prezzi in questo caso seguirà il comportamento di fallback (nessuna riga listino trovata).
+* **`E_CONTRATTO_NEGOZIATO_PURO_SENZA_RIGHE`** (id 451) — HTTP `422`.
+* **`E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO`** (id 1201) — HTTP `409`: il listino non ha una versione in vigore alla data.
 
 ---
 
@@ -75,14 +72,15 @@ Se il listino esiste ma non ha versioni con `validita @> CURRENT_DATE AND attivo
 
 | Trigger | Ordine | Cosa fa |
 | --- | --- | --- |
-| **Questo trigger** (`freeze_listino_versione`) | 1° (lex.) | Freeze versione + guard negoziato puro |
+| `a01_versione_solo_se_bloccata` | prima (`a01`) | Toglie la versione a un contratto che non ha i prezzi bloccati |
+| **Questo trigger** (`freeze_listino_versione`) | 1° (lex.) | Guard negoziato puro, listino coi prezzi, versione a prezzi bloccati |
 | `guard_transizione_stato` | 2° (lex.) | Valida matrice transizioni + check componenti PENDING |
-| `a05_lock_fuori_bozza` (BB di testata) | prima (`a05`) | Fuori bozza blocca listino, versione e variazioni (dal 2026-10-10; ha ritirato `lock_post_attivazione`) |
+| `a05_lock_fuori_bozza` (BB di testata) | prima (`a05`) | Fuori bozza blocca listino, prezzi bloccati, versione e variazioni (dal 2026-10-10; ha ritirato `lock_post_attivazione`) |
 
 <!-- rev-2026-09-28-liste-righe -->
 ### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
 
-La versione del listino in vigore da fissare all'attivazione non è più scelta qui: la dice [vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore) (`20260928-38`). Per ogni data la versione in vigore è **al più una**, per costruzione (nessuna sovrapposizione fra versioni ATTIVE e CHIUSE, date di una CHIUSA bloccate), quindi «la prima» e «tutte le valide» sono la stessa cosa. Stesso esito, provato sui dati di dev.
+La versione del listino in vigore non è più scelta qui: la dice [vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore) (`20260928-38`). Per ogni data la versione in vigore è **al più una**, per costruzione (nessuna sovrapposizione fra le versioni attivate), quindi «la prima» e «tutte le valide» sono la stessa cosa. Stesso esito, provato sui dati di dev.
 
 ---
 

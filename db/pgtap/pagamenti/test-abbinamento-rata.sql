@@ -167,10 +167,10 @@ SELECT dbops.fn_pgtap_apri_distinta(
 -- ============================================================
 -- 2) COERENZA — si rifiuta, ed e' un'incoerenza logica
 -- ============================================================
--- ⚠️ `throws_like` e non `throws_ok`: P0001 direbbe solo «errore di dominio».
---   Qui il discriminante e' la frase, perche' il punto e' PROPRIO quale delle
---   due domande ha risposto.
-SELECT throws_like(
+-- ⚠️ Si asserisce il codice: il punto e' PROPRIO quale delle due domande ha
+--   risposto, la coerenza o la capienza.
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
       'contabile_id', %s,
       'importo', 10.00,
@@ -182,8 +182,8 @@ SELECT throws_like(
          (SELECT id FROM tmp_fatture WHERE ruolo = 'F'),
          (SELECT billing_account_id FROM tmp_refs),
          (SELECT id FROM tmp_rate WHERE etichetta = 'RG'),
-         (SELECT stato_abbinata_id FROM tmp_refs)),
-  '%non appartiene alla fattura%',
+         (SELECT stato_abbinata_id FROM tmp_refs))),
+  'E_RIGA_CONTABILE_RATA_INCOERENTE',
   '2) Una rata di un''altra fattura e'' rifiutata'
 );
 

@@ -1,0 +1,87 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_contratto_prezzo_scarto: perche' un addebito non ha il prezzo
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, §11.8 punto 3, §12.2 punto 1.
+#
+#   Un addebito senza prezzo usciva sempre SENZA_PREZZO. Col contratto che segue il listino i casi da
+#   distinguere sono tre, perche' il rimedio e' diverso: manca la versione, l'articolo e' uscito dal
+#   listino, la riga c'e' ma il prezzo no.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261217-14-create-fn-contratto-prezzo-scarto-mctit.yaml
+
+  - changeSet:
+      id: 20261217-14-create-fn-contratto-prezzo-scarto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il motivo di un addebito di contratto che non ha il prezzo a quel giorno.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION vendite.fn_contratto_prezzo_scarto(
+                  p_listino_id          vendite.listini.id%TYPE,
+                  p_listino_versione_id vendite.listini_versioni.id%TYPE,
+                  p_articolo_id         catalogo.articoli.id%TYPE,
+                  p_data                vendite.contratti.valido_dal%TYPE)
+              -- nudo: un motivo calcolato, nessuna colonna di cui sia il riflesso
+              RETURNS text
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: il motivo di un addebito di contratto senza prezzo al giorno
+              --   p_data. Si chiama solo quando il prezzo manca.
+              DECLARE
+                  v_versione vendite.listini_versioni.id%TYPE;
+              BEGIN
+                  -- Negoziato puro: il prezzo doveva stare sulla riga.
+                  IF p_listino_id IS NULL THEN
+                      RETURN 'SENZA_PREZZO';
+                  END IF;
+
+                  v_versione := vendite.fn_listino_versione_alla_data(p_listino_id, p_listino_versione_id, p_data);
+                  IF v_versione IS NULL THEN
+                      RETURN 'LISTINO_MANCANTE';
+                  END IF;
+
+                  IF NOT EXISTS (SELECT 1
+                                   FROM vendite.listini_righe lr
+                                  WHERE lr.listino_versione_id = v_versione
+                                    AND lr.articolo_id = p_articolo_id
+                                    AND lr.attivo IS TRUE)
+                     AND NOT EXISTS (SELECT 1
+                                       FROM vendite.listini_righe_componenti lrc
+                                      WHERE lrc.listino_versione_id = v_versione
+                                        AND lrc.articolo_padre_id = p_articolo_id
+                                        AND lrc.attivo IS TRUE
+                                        AND lrc.validita @> p_data) THEN
+                      RETURN 'ARTICOLO_NON_A_LISTINO';
+                  END IF;
+
+                  RETURN 'SENZA_PREZZO';
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_contratto_prezzo_scarto(vendite.listini.id%TYPE, vendite.listini_versioni.id%TYPE, catalogo.articoli.id%TYPE, vendite.contratti.valido_dal%TYPE) IS
+                  'Perche'' un addebito di contratto non ha il prezzo a un giorno, dai valori della testata (listino e versione fissata): LISTINO_MANCANTE, il listino non ha una versione in vigore quel giorno; ARTICOLO_NON_A_LISTINO, la versione c''e'' ma l''articolo no (ne'' una riga attiva ne'' componenti di kit validi); SENZA_PREZZO, l''articolo c''e'' ma il prezzo non si ricava (un componente del kit senza prezzo), o il contratto non ha un listino. Non dice se il prezzo c''e'': si chiama quando manca. Lettore: vendite.fn_contratti_addebiti_maturati_con_provenienza, una tantum e canoni. STABLE, SECURITY INVOKER.';
+
+              GRANT EXECUTE ON FUNCTION vendite.fn_contratto_prezzo_scarto(vendite.listini.id%TYPE, vendite.listini_versioni.id%TYPE, catalogo.articoli.id%TYPE, vendite.contratti.valido_dal%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION vendite.fn_contratto_prezzo_scarto(vendite.listini.id%TYPE, vendite.listini_versioni.id%TYPE, catalogo.articoli.id%TYPE, vendite.contratti.valido_dal%TYPE);
