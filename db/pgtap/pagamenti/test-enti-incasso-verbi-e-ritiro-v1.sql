@@ -14,7 +14,7 @@
 -- ChangeSet: 00_schema/20261216-30 e -31, 20_code/20261216-32 … -45
 -- Brief: brief-db-revisione-pagamenti §20 (giro 5)
 --
--- Elenco test (plan 47):
+-- Elenco test (plan 48):
 --   Il verbo che crea
 --    1) senza il livello sull'area: E_PERMESSO_NEGATO
 --    2) col livello il canale nasce acceso e non ritirato, e l'azienda viene dal conto
@@ -70,6 +70,8 @@
 --   46) ...ma il codice interno non lo cambia nemmeno lui
 --   La struttura
 --   47) il canale dipende dalla distinta che nasce: il trigger dell'azienda lo tiene bloccato
+--   I null dentro le colonne jsonb
+--   48) alla nascita i null dentro regole_match e meta restano
 --
 -- ⚠️ Il caso 47 legge il corpo della funzione: la corsa fra chi ritira e chi apre una
 --   distinta vuole due sessioni, e un pgTAP ne ha una sola.
@@ -92,7 +94,7 @@ $fx$;
 DO $ctx$ BEGIN PERFORM pg_temp.agisce('A'); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(47);
+SELECT plan(48);
 
 -- ============================================================
 -- Fixture: i conti, il prestatore, i centri
@@ -564,6 +566,19 @@ SELECT matches(
     WHERE p.oid = 'pagamenti.trgfn_vendite_contabili_emittente'::regproc),
   'FOR KEY SHARE',
   '47) la distinta che nasce tiene bloccato il suo canale');
+
+-- ============================================================
+-- 48) I null dentro le colonne jsonb
+-- ============================================================
+CREATE TEMP TABLE _nulli AS
+SELECT pagamenti.fn_crea_ente_incasso(pg_temp.dati('PGTAP_CV_NULLI',
+         '{"regole_match": {"prefisso": null, "lunghezza": 5}, "meta": {"nota": null}}'::jsonb)) AS id;
+
+SELECT is(
+  (SELECT jsonb_build_array(e.regole_match, e.meta)
+     FROM pagamenti.enti_incasso e WHERE e.id = (SELECT id FROM _nulli)),
+  '[{"prefisso": null, "lunghezza": 5}, {"nota": null}]'::jsonb,
+  '48) i null dentro regole_match e meta restano');
 
 SELECT * FROM finish();
 ROLLBACK;

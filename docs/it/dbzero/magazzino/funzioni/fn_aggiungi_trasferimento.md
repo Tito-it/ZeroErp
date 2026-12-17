@@ -46,7 +46,7 @@ BEGIN
 
     RETURN (script.fn_scrivi_riga_da_jsonb(
                 'magazzino.trasferimenti'::regclass,
-                jsonb_strip_nulls(v_campi || jsonb_build_object(
+                script.fn_togli_chiavi_null(v_campi || jsonb_build_object(
                                      'magazzino_id_from', p_magazzino_id_from,
                                      'magazzino_id_to',   p_magazzino_id_to)))
             ->> 'id')::bigint;

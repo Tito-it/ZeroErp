@@ -32,7 +32,7 @@ BEGIN
 
     -- Una chiave a null prende il DEFAULT, come una chiave assente.
     RETURN (script.fn_scrivi_riga_da_jsonb(
-                'pagamenti.enti_incasso'::regclass, jsonb_strip_nulls(p_dati))
+                'pagamenti.enti_incasso'::regclass, script.fn_togli_chiavi_null(p_dati))
             ->> 'id')::bigint;
 END;
 $function$

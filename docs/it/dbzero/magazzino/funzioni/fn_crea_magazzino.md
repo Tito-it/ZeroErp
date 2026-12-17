@@ -44,11 +44,11 @@ BEGIN
         'magazzino', 'magazzino.fn_crea_magazzino',
         jsonb_build_object('codice', p_codice));
 
-    -- jsonb_strip_nulls: anche l'emittente NULL resta fuori, e lo
-    -- mette il trigger dalla sessione.
+    -- Anche l'emittente NULL resta fuori: lo mette il trigger dalla
+    -- sessione.
     RETURN (script.fn_scrivi_riga_da_jsonb(
                 'magazzino.magazzini'::regclass,
-                jsonb_strip_nulls(
+                script.fn_togli_chiavi_null(
                     v_campi
                     || jsonb_build_object('codice',                 p_codice,
                                           'descrizione',            p_descrizione,

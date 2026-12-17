@@ -33,8 +33,8 @@ BEGIN
     --
     -- ⚠️ La RATA resta FACOLTATIVA anche sugli stati abbinati: la
     --    riga del fondo fattura ha fattura si' e rata no, perche'
-    --    e' un saldo per trasferimento. Quando arrivera'
-    --    scadenza_id (slice 2) questa funzione NON va toccata.
+    --    e' un saldo per trasferimento. Se scadenza_id e' della
+    --    fattura della riga lo dice guard_rata, non questo guard.
     -- =========================================================
 
     SELECT s.richiede_abbinamento, s.codice_interno
@@ -90,7 +90,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati()
-IS 'Guard stato <-> dati della riga contabile: uno stato con richiede_abbinamento pretende fattura_id e billing_account_id. Meta'' «bagaglio» di D14-a, di cui pagamenti.trgfn_vendite_contabili_righe_guard_transizione e'' la meta'' «percorso». ⚠️ La RATA resta facoltativa di proposito (la riga del fondo fattura non ne ha una): quando arrivera'' scadenza_id questa funzione NON va toccata. La lista degli stati che pretendono l''abbinamento sta nel CATALOGO, non qui.';
+IS 'Guard fra stato e dati della riga contabile: uno stato con vendite_contabili_righe_stati.richiede_abbinamento vera pretende fattura_id e billing_account_id, altrimenti E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO col campo che manca. Quali stati lo pretendono lo dice il catalogo. La rata resta facoltativa: la riga del fondo fattura ha la fattura e non la rata. Il percorso fra gli stati lo tiene pagamenti.trgfn_vendite_contabili_righe_guard_transizione.';
 ```
 
 </div>

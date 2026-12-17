@@ -54,10 +54,10 @@ BEGIN
     END IF;
 
     -- La testata della riga, in una lettura sola. ⚠️ Sotto la row
-    -- security: chi vede la riga vede la testata per la stessa
-    -- catena di scope (via contabile), quindi «non trovata» qui
-    -- vuol dire «non esiste» oppure «non e' tua» — e le due risposte
-    -- devono restare indistinguibili.
+    -- security: una riga si vede anche dalla sua fattura, e chi la
+    -- vede cosi' non vede la testata. «Non trovata» qui vuol dire
+    -- «non esiste», «non e' tua» oppure «la distinta non e' tua», e
+    -- le risposte devono restare indistinguibili.
     SELECT c.*
       INTO v_contabile
       FROM pagamenti.vendite_contabili_righe r
@@ -84,7 +84,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_riga_contabile_eliminabile(p_riga_id bigint)
-IS 'Pure check (§12.5.1): i motivi che impediscono di ELIMINARE una riga contabile — attivo = false, oppure DELETE. Ritorna [] se si puo'' (la distinta e'' MANUALE e in BOZZA), altrimenti array ORDINATO di {codice, reason, reason_key, dettaglio, valori}. NOMINA i codici e non solleva (salvo i due guard di chiamata). ⭐ Rev 2026-10-21: LEGGE E DELEGA. I motivi — tutti sulla testata — stanno in script.fn_check_riga_contabile_eliminabile_su_distinta, SEDE UNICA del predicato; qui restano la lettura di riga e testata sotto la row security e i due guard di chiamata. pagamenti.trgfn_vendite_contabili_righe_guard_contenuto la CHIAMA su UPDATE OF attivo (true -> false) e su DELETE e solleva il codice del primo motivo con fn_raise_primo_motivo_se_presente; il backend la usa sul dettaglio di una riga. ⛔ Le LISTE non la chiamano per riga: e'' SECURITY INVOKER, ogni chiamata e'' un''istruzione a se'' e ricalcolerebbe il perimetro dell''utente per ogni riga (linee-guida-sql §13.2) — chiamano la meta'' su distinta con la testata che hanno gia'' letto. ⚠️ L''ORDINE dei motivi e'' il contratto: vedi la meta'' su distinta. ⚠️ SECURITY INVOKER e legge sotto la row security: chi vede la riga vede la testata per la stessa catena di scope (via contabile). Riga non leggibile — inesistente o di un altro — solleva E_RIGA_CONTABILE_NON_TROVATA (404, no-leak): rispondere [] sarebbe un fail-open. ⛔ Guard di parametro su E_PAGAMENTI_CHIAMATA_NON_VALIDA (TECNICO), non su E_PARAMETRO_INVALIDO. Brief: brief-db-riga-manuale-nasce-abbinata-ed-elimina-riga §2.2 (D17), §4 P-1; brief-db-righe-distinta-annullata-fuori-dalle-code §4.2, §8.1 (D-2, D-3).';
+IS 'Pure check: i motivi che impediscono di eliminare una riga contabile, cioe'' portarla ad attivo = false o cancellarla. Ritorna [] se si puo'' (la distinta e'' MANUALE e in BOZZA), altrimenti un array ORDINATO di {codice, reason, reason_key, dettaglio, valori}; l''ordine e'' il contratto. Legge la riga e la sua distinta e delega: i motivi, tutti sulla distinta, stanno in script.fn_check_riga_contabile_eliminabile_su_distinta. La chiamano pagamenti.trgfn_vendite_contabili_righe_guard_contenuto, che solleva il primo motivo, e il backend sul dettaglio di una riga. Le liste chiamano la seconda, con la distinta che hanno gia'' letto: questa, riga per riga, ricalcolerebbe ogni volta il perimetro. INVOKER, legge sotto la row security di chi chiama: se la riga o la sua distinta non si leggono solleva E_RIGA_CONTABILE_NON_TROVATA, perche'' rispondere [] vorrebbe dire «si puo'' eliminare». Vale anche per chi vede la riga solo dalla fattura, e quindi non ne vede la distinta. Un id nullo o non positivo e'' E_PAGAMENTI_CHIAMATA_NON_VALIDA (TECNICO).';
 ```
 
 </div>

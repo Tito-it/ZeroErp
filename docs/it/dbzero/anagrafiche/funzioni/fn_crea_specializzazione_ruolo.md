@@ -76,7 +76,7 @@ BEGIN
 
     v_id := (script.fn_scrivi_riga_da_jsonb(
                  p_tabella,
-                 jsonb_strip_nulls(v_campi)
+                 script.fn_togli_chiavi_null(v_campi)
                  || jsonb_build_object('soggetto_ruolo_id', v_sr_id)
                  || COALESCE(p_fissi, '{}'::jsonb))
              ->> 'id')::bigint;

@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Matrice delle transizioni ammesse fra stati della RIGA contabile (pagamenti.vendite_contabili_righe). Grafo letto da pagamenti.trgfn_vendite_contabili_righe_guard_transizione. Percorso di D14-a: DA_ABBINARE -&gt; ABBINATA|SOSPESA|SCARTATA, ABBINATA -&gt; POSTATA|DA_ABBINARE|SOSPESA, SOSPESA -&gt; ABBINATA|DA_ABBINARE|SCARTATA, SCARTATA -&gt; SOSPESA, POSTATA TERMINALE. ⚠️ SCARTATA non e' finale: da li' si torna a SOSPESA per riprenderla in mano. ⚠️ Le uscite da IMPORTATA non sono seminate finche' l'import da flusso non esiste.
+> Matrice delle transizioni fra stati della riga contabile (pagamenti.vendite_contabili_righe), letta da pagamenti.trgfn_vendite_contabili_righe_guard_transizione: un passaggio che non e' qui, o e' spento, si rifiuta. Percorso: DA_ABBINARE -&gt; ABBINATA | SOSPESA | SCARTATA; ABBINATA -&gt; POSTATA | SOSPESA; SOSPESA -&gt; ABBINATA | DA_ABBINARE | SCARTATA | DA_ATTRIBUIRE; SCARTATA -&gt; SOSPESA, per riprenderla in mano; POSTATA e DA_ATTRIBUIRE terminali, e le raggiunge solo la registrazione. ABBINATA -&gt; DA_ABBINARE e' spenta. IMPORTATA non ha uscite, perche' nessuna riga arriva da un file.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

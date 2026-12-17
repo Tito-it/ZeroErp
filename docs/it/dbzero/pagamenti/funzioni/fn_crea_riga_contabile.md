@@ -51,7 +51,7 @@ BEGIN
         'database', 'pagamenti.fn_crea_riga_contabile',
         jsonb_build_object('contabile_id', p_contabile_id));
 
-    v_dati    := jsonb_strip_nulls(
+    v_dati    := script.fn_togli_chiavi_null(
                      p_dati || jsonb_build_object(
                          'motivo_forzatura',
                          NULLIF(btrim(p_dati ->> 'motivo_forzatura'), '')));

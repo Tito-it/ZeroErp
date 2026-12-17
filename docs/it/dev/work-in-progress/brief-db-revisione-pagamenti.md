@@ -1,12 +1,17 @@
 # Brief DB — Revisione dello schema `pagamenti`: ciò che resta da fare
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-16
+## ⏭️ Chi riparte — aggiornato al 2026-12-17
+
+**Riparte: la sessione DB**, coi presidi (§22). Poi resta la chiusura (§23).
+
+**Il giro dei metadati e R-DB-G5-1 sono applicati** il 2026-12-17 da Tid (`20261216-58 … -63`, §21.1; `-64 … -67`, §21.2), su
+scratch e dbdev, coi pgTAP verdi e la doc rigenerata. Per il BE/FE non c'è niente da fare.
 
 **Il giro 5, le anagrafiche, è applicato** il 2026-12-16 da Tid (`20261216-30 … -47`, §20.12, §20.13), su scratch e dbdev, coi
 pgTAP verdi e la doc rigenerata. Le sue sette ricadute BE/FE sono scritte il 2026-12-16 (§20.10, `dev/backend-tid`), coi test
-verdi sul database vero, e committate: finché non arrivano in `Tito-dev` elenco e dettaglio dei canali vanno in errore.
+verdi sul database vero, committate e in `Tito-dev` (PR #488).
 Riviste con `/verifica` lo stesso giorno (§20.10).
-Riparte la sessione DB, con R-DB-G5-1 (§20.10) e il giro dei metadati (§21). Le ricadute BE/FE del giro 4b sono fatte, riviste e
+Le ricadute BE/FE del giro 4b sono fatte, riviste e
 committate il 2026-12-16 (§19.10, `dev/backend-tid`). La nota per la sessione DB (📮) entra nel giro 5 (§20.6, punto 7).
 Il giro 4b è chiuso lato DB: i changeSet `20261214-98 … 20261215-14` e `20261216-06 … -09` e la colonna `eccedenza_disponibile`
 della lista 53 (§18, R-G4a-3) sono applicati il 2026-12-16 da Tid, su scratch e dbdev, con i pgTAP verdi e la doc rigenerata.
@@ -29,16 +34,17 @@ Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`de
 | 7d | sessione DB | ✅ Giro 5, la costruzione: 18 changeSet, CSV, pgTAP, guide, prove (2026-12-16) | §20.12 | 7b |
 | 7e | Tid | ✅ `/verifica-db`, apply, pgTAP verdi, doc rigenerata e commit (2026-12-16) | §20.12, §20.13 | 7d |
 | 8 | team BE/FE, poi Tid | ✅ Le altre ricadute del giro 5, R-G5-2 … R-G5-7, con revisione e commit (2026-12-16) | §20.10 | 7e |
-| 8b | sessione DB | R-DB-G5-1: i `null` annidati che la creazione di un canale perde (`jsonb_strip_nulls`) | §20.10 | 7e |
-| 9 | **sessione DB** ⏭️ | Il giro dei metadati (`COMMENT`) | §21 | 7e |
-| 10 | sessione DB | I presidi che nessun giro ha portato | §22 | 7e |
+| 8b | sessione DB | ✅ R-DB-G5-1: i `null` annidati. D-META-1 (a) di Tid, building block, quindici nascite, pgTAP, prove (2026-12-17) | §21.2 | — |
+| 9a | sessione DB | ✅ Il giro dei metadati: sei changeSet, presidio, prove (2026-12-17) | §21.1 | 7e |
+| 9b | Tid | ✅ D-META-2 (b) sul `20261216-45`, apply di `20261216-58 … -67`, pgTAP verdi, doc rigenerata e commit (2026-12-17) | §21.1 … §21.3 | 8b, 9a |
+| 10 | **sessione DB** ⏭️ | I presidi che nessun giro ha portato | §22 | 7e |
 | 11 | Tid, sessione DB | La chiusura: suite intera, collaudo a video, residui, archiviazione | §23 | 1 … 10 |
 
 **Decisioni aperte di Tid:** nessuna. Quelle già prese per i giri rimasti sono al §19.1, al §19.8, al §20.1 e al §20.8.
-**Da committare:** niente. Le ricadute BE/FE del giro 5 sono su `dev/backend-tid`, da portare in `Tito-dev`. Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
+**Da committare:** niente. Il giro dei metadati, R-DB-G5-1 e la modifica al `20261216-45` sono su `dev/db-tid`, da portare in `Tito-dev`. Le ricadute BE/FE del giro 5 sono in `Tito-dev` (PR #488). Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
 le PR #483 … #485, il giro 5 lato DB con la #487.
 
-> **Ultima revisione:** 2026-12-16. **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
+> **Ultima revisione:** 2026-12-17. **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** richiesta di Tid, 2026-12-12: una revisione dello schema `pagamenti` sullo stile di
 > [brief-db-revisione-magazzino](../work-done/2026/brief-db-revisione-magazzino.md).
 >
@@ -123,7 +129,14 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
   * [x] `/verifica-db` (2026-12-16, §20.13)
   * [x] Apply, pgTAP come app, doc rigenerata (Tid, 2026-12-16)
   * [x] Le ricadute BE/FE (§20.10), 2026-12-16
-* [ ] Il giro dei metadati (§21)
+* **Il giro dei metadati** (§21)
+  * [x] L'elenco rigenerato dal catalogo, i testi, i changeSet, il presidio e le prove (2026-12-17, §21.1)
+  * [x] `/verifica-db`, insieme a R-DB-G5-1 (2026-12-17, §21.3)
+  * [x] Apply, pgTAP verdi, doc rigenerata, commit (Tid, 2026-12-17)
+* **R-DB-G5-1**, i `null` annidati (§21.2)
+  * [x] D-META-1 (a), Tid (2026-12-17)
+  * [x] Il building block, le quindici nascite, i pgTAP, la doc e le prove (2026-12-17)
+  * [x] Apply, pgTAP verdi, doc rigenerata, commit (Tid, 2026-12-17)
 * [ ] I presidi rimasti (§22)
 * [ ] La chiusura (§23)
 
@@ -994,6 +1007,8 @@ girato. **Non provato:** la ricostruzione da zero.
 I `COMMENT` si riscrivono interi, al presente, secondo `linee-guida-sql.md` §5d, dopo i giri di codice: un oggetto che il 4b o
 il 5 riscrive prende lì il suo testo nuovo. Riletto sul catalogo di dbdev il 2026-12-16.
 
+⚠️ L'elenco qui sotto è quello di partenza. Che cosa si è fatto davvero è al §21.1.
+
 **Dicono ancora il falso** (la numerazione M è del §7; M3 è chiusa per la funzione ritirata):
 
 | # | Dove | Che cosa |
@@ -1018,6 +1033,128 @@ Già corrette dai giri, riscrivendo l'oggetto: M4, M5, M7, M8, M11, M13.
 
 **Senza `COMMENT`**: `sistemazioni.user_esecuzione`; `id`, `stato_da_id`, `stato_a_id`, `attivo` delle due matrici; le colonne
 d'audit di tutte le tabelle.
+
+### 21.1 La costruzione (2026-12-17)
+
+Sei changeSet, `20261216-58 … -63`, applicati il 2026-12-17. Nessuna istruzione cambia: per il BE/FE non c'è niente da fare.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `-58` | 65 `COMMENT`: centri, canali, cataloghi degli stati, matrici, mandati, `sistemazioni` |
+| `-59` | 37 `COMMENT`: distinta, lotti, righe, movimento, con le loro policy, trigger e funzioni |
+| `-60` | `vw_rate_fuori_capienza` e `vw_saldi_rate` |
+| `-61` | Quattro guard di `pagamenti`: `COMMENT` e commenti del corpo |
+| `-62` | `script.fn_check_riga_contabile_eliminabile`, lo stesso |
+| `-63` | `anagrafiche.trgfn_sepa_mandati_guard`, lo stesso |
+
+M10 e M17 erano già chiuse dal giro 4b. Tutte le altre voci della tabella sono chiuse qui.
+
+**Falsi che l'elenco non aveva:**
+
+* `trgfn_sistemazioni_guard_atto_terminale` rimandava alla correzione guidata, ritirata: ora nomina il ripensamento;
+* `righe_lavorabili` diceva che sotto una `CHIUSA` le righe si lavorano ancora;
+* la policy delle distinte e altri testi dicevano che l'operatore «scrive»: l'applicazione legge soltanto;
+* il registro della distinta era chiamato `DISTINTA`: la famiglia è `DISTINTA_INCASSO`;
+* M2, M3, M9, M15 e la correzione guidata stavano anche nei commenti dei **corpi**, non solo M6.
+
+**Il presidio:** `pagamenti` entra in `dbops/test-comment-al-presente-v1`, con la check di `script` fra gli oggetti fuori schema.
+
+**Provato** sullo scratch, da proprietario, in `ROLLBACK`: i sei changeSet per intero; il presidio da 3 rossi a verde; i 14 pgTAP
+vicini, stesso esito con e senza; nei sei corpi le istruzioni sono identiche, tolti i commenti; il rollback riporta
+catalogo e corpi com'erano. L'apply vero è del 2026-12-17.
+
+**Restano senza `COMMENT`** le colonne delle cinque viste, come nelle altre famiglie già riscritte: non erano nell'elenco.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti`, 2026-12-17), contro i testi nuovi:
+
+* `gestione-dei-pagamenti`, letta per intero: **coerente**. L'azienda che la guida fa venire dal lotto la passa
+  `fn_get_or_create_vendite_contabile` a `fn_get_emittente_distinta` come azienda data: i due testi dicono la stessa cosa;
+* `gestione-conti-bancari` (i mandati SEPA), `uso-di-obsoleto` (il canale, gli stati, gli elenchi) e
+  `pgtap-come-si-scrive-un-test` (le fixture di `pagamenti`), lette nelle sole parti che toccano questi oggetti: **coerenti**.
+
+Nelle pagine `manual/` i falsi si sono cercati per parola, non con una rilettura: «correzione guidata» resta in tre pagine,
+nelle note storiche.
+
+### 21.2 R-DB-G5-1 — i `null` annidati, e D-META-1
+
+La richiesta è al §20.10. Confermata su PostgreSQL: `jsonb_strip_nulls` toglie i `null` a ogni livello, mentre la regola
+dichiarata («una chiave a `null` prende il `DEFAULT`») riguarda solo il primo.
+
+**Il censimento** (2026-12-17). La stessa regola è scritta in quindici funzioni di nascita, quelle che passano i dati ricevuti a
+`script.fn_scrivi_riga_da_jsonb`:
+
+* **perdono dati, cinque**, perché ammettono una colonna `jsonb`: `pagamenti.fn_crea_ente_incasso` (`regole_match`, `meta`) e
+  `magazzino.fn_crea_magazzino`, `fn_crea_ubicazione`, `fn_crea_lotto`, `fn_crea_asset` (`meta`);
+* **non ne perdono, dieci**, perché ammettono solo colonne semplici: `pagamenti.fn_crea_riga_contabile`, le sei
+  `magazzino.fn_aggiungi_…` dei documenti interni, `anagrafiche.fn_crea_billing_account`, `fn_crea_specializzazione_ruolo`,
+  `fn_crea_cliente`.
+
+⛔ La cura non sta in `fn_scrivi_riga_da_jsonb`: lì un `null` in modifica vuol dire «scrivi `NULL`».
+
+**D-META-1 — dove sta la regola? Deciso: (a), Tid, 2026-12-17.**
+
+* **(a), consigliata: un building block in `script`** che toglie le chiavi a `null` del solo primo livello, usato da tutte e
+  quindici. La regola ha una sede sola, e una colonna `jsonb` aggiunta domani a un elenco non riapre il difetto.
+* (b) Il building block solo nelle cinque che perdono dati: meno funzioni ricreate, ma dieci copie della regola restano.
+
+**La costruzione (2026-12-17).** Quattro changeSet, applicati il 2026-12-17: gli altri tre pretendono il primo.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `-64` | `script.fn_togli_chiavi_null`, il building block: pura, `IMMUTABLE`, solo il primo livello |
+| `-65` | Le dieci nascite di `magazzino` |
+| `-66` | Le tre di `anagrafiche` |
+| `-67` | Le due di `pagamenti` |
+
+Nei corpi cambia solo quella chiamata (e due righe di commento che nominavano la vecchia); firme, GRANT e `COMMENT` restano.
+**Che cosa cambia per chi chiama:** un `null` dentro `regole_match` o `meta` ora si conserva. Per il BE/FE non c'è niente da fare.
+
+**Il presidio:** `script/test-fn-togli-chiavi-null-v1` (10 casi): nessuna funzione che scrive una riga da jsonb usa
+`jsonb_strip_nulls`, e le quindici chiamano il building block. Il comportamento lo provano il caso 48 di
+`pagamenti/test-enti-incasso-verbi-e-ritiro-v1` e i casi 23 e 24 di `magazzino/test-colonne-ammesse-e-nascita-anagrafiche-v1`.
+
+**Provato** sullo scratch, da proprietario, in `ROLLBACK`: il caso 48 e il 23 sono rossi senza i changeSet e verdi con; gli altri
+pgTAP che toccano queste funzioni, lanciati coi dieci changeSet insieme, danno gli stessi conteggi con e senza; il rollback
+riporta funzioni, GRANT e `COMMENT` com'erano. L'apply vero e i pgTAP di Tid, verdi, sono del 2026-12-17.
+`anagrafiche/test-clienti-garanzia-tipo-catalogo-v1` da proprietario si interrompe anche senza questi changeSet.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti` sulle quindici, 2026-12-17): nessuna descrive che cosa succede a un `null`
+annidato, quindi nessuna è indietro: `gestione-dei-pagamenti` letta per intero; `gestione-magazzino`, `generazione-cliente`,
+`gestione-delle-istanze-utility` cercate sui punti che nominano queste funzioni. `soggetti-e-ruoli-anagrafici`,
+`architettura-multi-face-auth`, `pgtap-come-si-scrive-un-test` e la nota `_emittente-del-billing-account` nominano funzioni il
+cui comportamento non cambia. Aggiornate le pagine `manual/` del canale, delle quattro anagrafiche di magazzino e di
+`fn_scrivi_riga_da_jsonb`; nuova quella del building block.
+
+### 21.3 La verifica (`/verifica-db`, 2026-12-17)
+
+Corretto prima dell'apply, solo testi:
+
+* `-58`: `lavorata` la leggono anche `script.fn_check_riga_ripensabile` e `script.fn_check_scarto_chiudibile`;
+  `is_registrabile` anche `pagamenti.fn_modifica_distinta`. Il `COMMENT` non li nominava;
+* `-61`, `trgfn_sistemazioni_guard_atto_terminale`: `chk_sistemazioni_eseguita` non guarda `user_esecuzione`. La svuota
+  `fn_annulla_sistemazione`, e nessun vincolo la controlla;
+* `-61`, `trgfn_vendite_contabili_righe_marca_fondo_eseguito`: il corpo citava strade verso `POSTATA` che non esistono
+  (correzione a mano, import, seconda registrazione);
+* documentazione: `linee-guida-sql.md` §5d (l'elenco degli schemi del presidio era fermo a `ui`), la pagina di
+  `vendite_contabili_righe_stati` e la data su quella di `fn_scrivi_riga_da_jsonb`.
+
+**Riprovato** sullo scratch, da proprietario, in `ROLLBACK`: i dieci changeSet e 55 pgTAP, nessuna asserzione peggiora.
+
+Corretto dopo l'apply: `script/test-rubinetto-primo-motivo-v1` contava 78 funzioni sull'helper del primo motivo. Sono 79 dal
+`20261216-35`, il guard del ritiro dei canali.
+
+**D-META-2 — il `20261216-45`. Deciso: (b), Tid, 2026-12-17.** Il changeSet era applicato e pushato, e la CI era rossa al cancello
+`guardrail_forme_changeset.py`: `p_tabella` ha perso il `%TYPE`, `p_id` è un id nudo senza la ragione. Una
+modifica al file riscrive la firma e aggiunge `validCheckSums: ANY`. La firma risultante è identica a quella
+viva, ma di regola un changelog pushato non si modifica.
+
+* (a), consigliata: si ripristina il file e si aggiungono in testa le due righe `# type-perso: ammesso — …` e
+  `# id-senza-type: ammesso — …`. Sono commenti YAML, il checksum non cambia. Un changeSet nuovo ri-ancora la firma a corpo
+  identico, come il `20261125-48` per il `-39`.
+* **(b)** Si tiene la modifica: un file solo, ma il checksum del `-45` non si controlla più.
+
+Col cancello rosso la CI si fermava prima di Liquibase e dei pgTAP: la corsa dopo il push è la prima che prova la ricostruzione
+da zero coi changeSet di questi giri.
 
 ## 22. I presidi
 

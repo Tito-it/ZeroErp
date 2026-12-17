@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_scrivi_riga_da_jsonb()`
 
+> **Ultimo aggiornamento**: 17 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 > [script.fn_prima_chiave_estranea](/dbzero/script/manual/fn_prima_chiave_estranea) ·
@@ -42,6 +44,9 @@ lo stesso, è un errore (`E_SCRIPT_CHIAMATA_NON_VALIDA`), non un `NULL` muto.
   estranea, la creazione del contratto la scarta: sono regole diverse, e
   restano a ciascun verbo. Per rifiutare c'è
   [fn_prima_chiave_estranea](/dbzero/script/manual/fn_prima_chiave_estranea).
+* **Un `null` si scrive.** Alla nascita chi chiama toglie prima le chiavi a `null` con
+  [fn_togli_chiavi_null](/dbzero/script/manual/fn_togli_chiavi_null), così la colonna prende il
+  DEFAULT; in modifica un `null` svuota la colonna.
 * `SECURITY INVOKER`: scrive coi privilegi di chi chiama.
 * Chiamata malformata (tabella mancante, dati che non sono un oggetto, chiave
   di riga vuota): `E_SCRIPT_CHIAMATA_NON_VALIDA`.

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_crea_ente_incasso`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,7 +27,8 @@
 È il gesto «nuovo canale d'incasso». Riceve i campi del form in `p_dati` e rende l'id del canale.
 
 Il canale nasce **acceso e non ritirato**: `attivo` e `obsoleto_dal` non sono campi della nascita.
-Un campo assente, o mandato a `null`, prende il valore predefinito della colonna.
+Un campo assente, o mandato a `null`, prende il valore predefinito della colonna. I `null` **dentro** `regole_match` e
+`meta` sono dati di chi compila, e restano ([script.fn_togli_chiavi_null](/dbzero/script/funzioni/fn_togli_chiavi_null)).
 
 ---
 
@@ -58,7 +59,7 @@ L'azienda del canale è il titolare del suo conto: la scrive la tabella. Mandarl
 
 ### Test
 
-* `db/pgtap/pagamenti/test-enti-incasso-verbi-e-ritiro-v1.sql` — i casi da 1 a 9.
+* `db/pgtap/pagamenti/test-enti-incasso-verbi-e-ritiro-v1.sql` — i casi da 1 a 9, e il 48 sui `null`.
 * `db/pgtap/rls/test-rls-pagamenti-perimetro.sql` — sul proprio conto sì, su quello di un'altra azienda no.
 
 ---

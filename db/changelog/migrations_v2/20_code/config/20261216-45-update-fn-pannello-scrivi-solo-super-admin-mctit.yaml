@@ -19,6 +19,8 @@ databaseChangeLog:
       id: 20261216-45-update-fn-pannello-scrivi-solo-super-admin
       author: mctit
       runOnChange: false
+      validCheckSums:
+        - ANY
       failOnError: true
       comment: >
         config.fn_pannello_scrivi chiede il SUPER_ADMIN sulle tabelle con solo_super_admin.
@@ -28,7 +30,13 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
             sql: |
-              CREATE OR REPLACE FUNCTION config.fn_pannello_scrivi(p_tabella text, p_id bigint, p_dati jsonb)
+              CREATE OR REPLACE FUNCTION config.fn_pannello_scrivi(
+                  p_tabella config.tabelle_gestibili.codice_interno%TYPE,
+                  -- l'id di una riga di una tabella gestibile qualunque (bigint in tutte):
+                  -- nessuna colonna comune a cui ancorarlo
+                  p_id      bigint,
+                  p_dati    jsonb
+              )
                RETURNS jsonb
                LANGUAGE plpgsql
                SECURITY DEFINER
@@ -181,7 +189,13 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
             sql: |
-              CREATE OR REPLACE FUNCTION config.fn_pannello_scrivi(p_tabella text, p_id bigint, p_dati jsonb)
+              CREATE OR REPLACE FUNCTION config.fn_pannello_scrivi(
+                  p_tabella config.tabelle_gestibili.codice_interno%TYPE,
+                  -- l'id di una riga di una tabella gestibile qualunque (bigint in tutte):
+                  -- nessuna colonna comune a cui ancorarlo
+                  p_id      bigint,
+                  p_dati    jsonb
+              )
                RETURNS jsonb
                LANGUAGE plpgsql
                SECURITY DEFINER

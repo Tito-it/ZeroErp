@@ -17,7 +17,7 @@
 --   90_end/20261122-10): la nascita si prova dai verbi fn_aggiungi_*, che
 --   chiamano i BB. Le regole sono quelle dei BB, la strada e' quella dell'app.
 --
--- Elenco test (plan 22):
+-- Elenco test (plan 24):
 --   le liste
 --    1-4) ogni colonna di ogni lista, nei due gesti, esiste nella sua tabella
 --    5) nessuna lista nomina una colonna di sistema o l'emittente
@@ -41,6 +41,9 @@
 --   20) seriale con emittente_fiscale_id fra i campi: E_CAMPO_NON_AMMESSO
 --   21) campi che non sono un oggetto: E_SCRIPT_CHIAMATA_NON_VALIDA
 --   22) magazzino con attivo fra i campi: E_CAMPO_NON_AMMESSO, come prima
+--   i null
+--   23) dentro meta un null resta, nelle quattro anagrafiche
+--   24) una chiave a null prende il DEFAULT
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -49,7 +52,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(22);
+SELECT plan(24);
 
 CREATE TEMP TABLE t_op AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore();
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM t_op)); END $ctx$;
@@ -230,6 +233,39 @@ SELECT is(
         dbops.fn_pgtap_crea_indirizzo_dettaglio('PGT-NAS-MX'), '{"attivo": false}'::jsonb)$$),
     'E_CAMPO_NON_AMMESSO',
     '22. magazzino con attivo fra i campi: E_CAMPO_NON_AMMESSO, come prima');
+
+-- ============================================================
+-- I null
+-- ============================================================
+CREATE TEMP TABLE t_n AS
+SELECT magazzino.fn_aggiungi_magazzino('PGT-NAS-MN', 'Magazzino coi null',
+           dbops.fn_pgtap_crea_indirizzo_dettaglio('PGT-NAS-MN'),
+           '{"usa_ubicazioni": null, "meta": {"x": null}}'::jsonb)                         AS mag,
+       magazzino.fn_aggiungi_ubicazione(f.mag, 'PGT-NAS-UN', f.tipo,
+           '{"meta": {"x": null}}'::jsonb)                                                 AS ubi,
+       magazzino.fn_aggiungi_lotto(f.art_lotti, 'PGT-NAS-LN', DATE '2026-11-01',
+           '{"meta": {"x": null}}'::jsonb)                                                 AS lotto,
+       magazzino.fn_aggiungi_asset(f.art_ser, 'PGT-NAS-SNN', f.stato, f.prop,
+           '{"meta": {"x": null}}'::jsonb)                                                 AS asset
+  FROM t_f f;
+
+SELECT is(
+    (SELECT jsonb_build_array(m.meta, u.meta, l.meta, a.meta)
+       FROM t_n n
+       JOIN magazzino.magazzini  m ON m.id = n.mag
+       JOIN magazzino.ubicazioni u ON u.id = n.ubi
+       JOIN magazzino.lotti      l ON l.id = n.lotto
+       JOIN magazzino.assets     a ON a.id = n.asset),
+    '[{"x": null}, {"x": null}, {"x": null}, {"x": null}]'::jsonb,
+    '23. dentro meta un null resta, nelle quattro anagrafiche');
+
+SELECT is(
+    (SELECT m.usa_ubicazioni::text FROM t_n n JOIN magazzino.magazzini m ON m.id = n.mag),
+    (SELECT pg_get_expr(d.adbin, d.adrelid)
+       FROM pg_attrdef d
+       JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
+      WHERE d.adrelid = 'magazzino.magazzini'::regclass AND a.attname = 'usa_ubicazioni'),
+    '24. una chiave a null prende il DEFAULT');
 
 SELECT * FROM finish();
 

@@ -10,7 +10,7 @@
 --  3) ⭐ zero punti NON CLASSIFICATI — un presidio che non sa leggere un sito
 --        deve diventare ROSSO, non saltarlo
 --  4) il debito FUORI perimetro non cresce (soglia 6, puo' solo calare)
---  5) le venticinque funzioni bonificate CHIAMANO davvero l'helper (una
+--  5) le funzioni bonificate CHIAMANO davvero l'helper (una
 --        chiamata, non una menzione: i commenti sono fuori dal conteggio)
 --  6) ⚠️ il marcatore non e' troppo LARGO: un codice LETTERALE resta fuori
 --  7) ⭐⭐ la canarina: il marcatore non e' troppo STRETTO
@@ -184,7 +184,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    78,
+    79,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -450,7 +450,12 @@ SELECT is(
     --   pagamenti.fn_abbina_riga_contabile (-84) e
     --   pagamenti.fn_cambia_stato_riga_contabile (-85), che sollevano il primo
     --   motivo delle loro check (-80): lavorabile per due, modificabile per la prima.
-    'le settantotto funzioni bonificate chiamano l''helper');
+    -- ⭐ 2026-12-17: da 78 a 79. Un sito NUOVO sull'helper col giro degli enti
+    --   d'incasso dello stesso brief: il guard
+    --   pagamenti.trgfn_enti_incasso_guard_ritiro (20261216-35), che solleva il
+    --   primo motivo della check del ritiro. Il numero era rimasto a 78: rosso
+    --   nella corsa del 2026-12-17.
+    'le settantanove funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. vendite.fn_cleanup_fatture_by_ids
 --    solleva un codice LETTERALE e dal primo motivo legge solo un valore per la

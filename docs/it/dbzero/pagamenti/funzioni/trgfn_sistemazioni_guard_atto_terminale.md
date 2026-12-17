@@ -51,15 +51,17 @@ BEGIN
         --   1. la transizione: solo CONFERMATA -> ANNULLATA;
         --   2. la destinazione: solo RIPORTO — gli altri due
         --      lasciano una DISTINTA, e per quella il rimedio
-        --      esiste gia' (correzione guidata, S6);
+        --      e' il ripensamento (pagamenti.fn_ripensa_righe);
         --   3. le colonne: solo quelle dell'esito.
         -- ⚠️ Il puntatore al fondo DEVE uscire azzerato: la FK
         --   fk_sistemazioni_fondo_source e' NO ACTION, quindi
         --   finche' l'atto lo punta il fondo non si cancella. E
-        --   con lui cadono data_esecuzione e user_esecuzione,
-        --   perche' chk_sistemazioni_eseguita li vuole tutti NULL
-        --   fuori da CONFERMATA: sono un dato COMPOSITO, e si
-        --   sposta intero o non si sposta.
+        --   con lui cadono data_esecuzione, che
+        --   chk_sistemazioni_eseguita vuole NULL fuori da
+        --   CONFERMATA, e user_esecuzione, che nessun vincolo
+        --   controlla: la svuota il verbo
+        --   (pagamenti.fn_annulla_sistemazione), perche' e' un
+        --   dato COMPOSITO e si sposta intero.
         v_varco :=
                 OLD.stato        =  'CONFERMATA'
             AND OLD.destinazione =  'RIPORTO'
@@ -73,9 +75,7 @@ BEGIN
             -- ⭐ Il gesto «annulla» su un atto che lascia una
             --   distinta NON e' semplicemente vietato: ha
             --   un'altra strada, e il rifiuto deve nominarla.
-            --   «Questo atto e' immutabile» e' vero e non aiuta —
-            --   e' l'autocritica scritta nel COMMENT di questo
-            --   stesso guard.
+            --   «Questo atto e' immutabile» e' vero e non aiuta.
             IF OLD.stato        =  'CONFERMATA'
                AND NEW.stato    =  'ANNULLATA'
                AND OLD.destinazione IN ('RIMBORSO', 'COMPENSAZIONE')
@@ -119,7 +119,7 @@ END
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_sistemazioni_guard_atto_terminale()
-IS 'Guard BEFORE UPDATE di pagamenti.sistemazioni, fase a05: un atto terminale (CONFERMATA, ANNULLATA) non si modifica -> E_SISTEMAZIONE_IMMUTABILE. Un varco solo, CONFERMATA -> ANNULLATA sul ramo RIPORTO: le altre due destinazioni lasciano dietro una DISTINTA, e per quella il rimedio esiste gia'' (la correzione guidata), mentre il RIPORTO lascia un FONDO in vendite. Il varco e'' chirurgico su tre assi: la transizione, la destinazione e le COLONNE. Passano solo stato, motivo, data_esecuzione, user_esecuzione, fondo_source_id, meta e le colonne fuori confronto: il confronto elenca le AMMESSE, cosi'' una colonna nuova nasce CHIUSA. fondo_source_id deve uscire azzerato (fk_sistemazioni_fondo_source e'' NO ACTION), e con lui data_esecuzione e user_esecuzione, che chk_sistemazioni_eseguita vuole NULL fuori da CONFERMATA. L''annullamento di un RIMBORSO o di una COMPENSAZIONE nomina l''alternativa: E_SISTEMAZIONE_ANNULLO_NON_AMMESSO. Parla prima dei guard del perimetro e della matrice da BOZZA (pagamenti.trgfn_sistemazioni_guard_transizione).';
+IS 'Guard BEFORE UPDATE di pagamenti.sistemazioni, fase a05: un atto terminale (CONFERMATA, ANNULLATA) non si modifica, E_SISTEMAZIONE_IMMUTABILE. Un varco solo, CONFERMATA -> ANNULLATA su un RIPORTO: le altre due destinazioni lasciano una distinta, e un rimborso o una compensazione sbagliati si correggono ripensandone le righe (pagamenti.fn_ripensa_righe), mentre il riporto lascia un fondo in vendite. Il varco guarda tre cose: la transizione, la destinazione e le colonne. Passano solo stato, motivo, data_esecuzione, user_esecuzione, fondo_source_id, meta e le colonne fuori confronto: si elencano le ammesse, cosi'' una colonna nuova nasce chiusa. fondo_source_id deve uscire vuoto (fk_sistemazioni_fondo_source e'' NO ACTION): lo pretende il varco. Con lui si svuotano data_esecuzione, che vuole vuota chk_sistemazioni_eseguita, e user_esecuzione, che nessun vincolo controlla: la svuota pagamenti.fn_annulla_sistemazione. L''annullo di un RIMBORSO o di una COMPENSAZIONE ha il suo rifiuto, che nomina l''alternativa: E_SISTEMAZIONE_ANNULLO_NON_AMMESSO. Parla prima dei guard del perimetro e della matrice da BOZZA (pagamenti.trgfn_sistemazioni_guard_transizione).';
 ```
 
 </div>
