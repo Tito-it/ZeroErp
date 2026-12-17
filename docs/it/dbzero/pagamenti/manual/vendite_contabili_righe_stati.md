@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_righe_stati`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,6 +25,7 @@
 > * [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) — la stessa somma, per fattura
 > * [vendite.fn_saldo_sorgente_fondo](/dbzero/vendite/funzioni/fn_saldo_sorgente_fondo) — la stessa somma, per la fattura sorgente di un fondo
 > * [script.fn_check_contabile_validabile](/dbzero/script/funzioni/fn_check_contabile_validabile) — legge `lavorata` alla validazione
+> * [script.fn_check_riga_ripensabile](/dbzero/script/funzioni/fn_check_riga_ripensabile) e [script.fn_check_scarto_chiudibile](/dbzero/script/funzioni/fn_check_scarto_chiudibile) — con `lavorata` e `ha_movimento` riconoscono una riga scartata
 > * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — chiama la check di validazione entrando in `VALIDATA`
 > * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) — il verbo del pannello, che scrive anche questo catalogo
 >

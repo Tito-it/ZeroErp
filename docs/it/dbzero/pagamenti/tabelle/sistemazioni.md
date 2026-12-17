@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Il REGISTRO delle sistemazioni: che cosa e' stato deciso di fare di un'eccedenza, e che cosa ne e' venuto fuori. ⭐ Tre destinazioni — RIPORTO su un'altra fattura, RIMBORSO con bonifico, COMPENSAZIONE fra due documenti — e nessuna macchina nuova sotto: il riporto e' un fondo fattura con origine MANUALE, il rimborso e' una contabile a importi negativi, la compensazione e' una contabile sul centro dedicato (D15-a). ⭐ Si accoppia con vw_eccedenze_da_sistemare: la vista dice CHE COSA C'E' DA FARE, questa tabella CHE COSA E' STATO FATTO. ⚠️ Si chiamava `compensazioni` fino al 2026-08-22: il nome copriva una sola delle tre azioni, e chiamare «compensazione» un bonifico di rimborso sarebbe stato falso. ⛔ Scartato `regolazioni`, che in contabilita' sarebbe la parola piu' esatta: in un ERP per le utilities «regolazione» vuol dire un'altra cosa.
+> Il registro delle sistemazioni: che cosa si e' deciso di fare dell'eccedenza di un documento, e che cosa ne e' nato. Tre destinazioni: RIPORTO su un'altra fattura (un fondo fattura di origine MANUALE), RIMBORSO (una distinta contabile di restituzione), COMPENSAZIONE fra due documenti (una distinta sul centro di compensazione). Si accoppia con pagamenti.vw_eccedenze_da_sistemare: la vista dice che cosa c'e' da fare, questa tabella che cosa si e' deciso. L'applicazione legge soltanto: scrivono pagamenti.fn_crea_sistemazione, pagamenti.fn_conferma_sistemazione e pagamenti.fn_annulla_sistemazione.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

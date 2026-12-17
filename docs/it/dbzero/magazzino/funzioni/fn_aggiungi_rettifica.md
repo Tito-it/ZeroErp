@@ -35,7 +35,7 @@ BEGIN
 
     RETURN (script.fn_scrivi_riga_da_jsonb(
                 'magazzino.rettifiche'::regclass,
-                jsonb_strip_nulls(v_campi || jsonb_build_object('magazzino_id', p_magazzino_id)))
+                script.fn_togli_chiavi_null(v_campi || jsonb_build_object('magazzino_id', p_magazzino_id)))
             ->> 'id')::bigint;
 END;
 $function$

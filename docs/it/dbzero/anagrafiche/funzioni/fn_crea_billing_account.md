@@ -88,7 +88,7 @@ BEGIN
     IF v_ist_id IS NULL THEN
         v_ist_id := (script.fn_scrivi_riga_da_jsonb(
                          'anagrafiche.istanze_utilities'::regclass,
-                         jsonb_strip_nulls(v_istanza)
+                         script.fn_togli_chiavi_null(v_istanza)
                          || jsonb_build_object('soggetto_id', v_soggetto_id,
                                                'fittizia',    true))
                      ->> 'id')::bigint;
@@ -99,7 +99,7 @@ BEGIN
     --    vede solo dopo il legame scritto dal trigger AFTER.
     v_ba_id := (script.fn_scrivi_riga_da_jsonb(
                     'anagrafiche.billing_account'::regclass,
-                    jsonb_strip_nulls(v_campi)
+                    script.fn_togli_chiavi_null(v_campi)
                     || jsonb_build_object('istanza_utility_id', v_ist_id,
                                           'soggetto_ruolo_id',  p_soggetto_ruolo_id,
                                           'utility_id',         p_utility_id),

@@ -78,7 +78,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_transizione()
-IS 'Guard del grafo degli stati della riga contabile, da pagamenti.transizioni_stati_contabile_riga. Solo UPDATE OF stato_id. ⭐ Con POSTATA terminale chiude per costruzione il difetto C-2: il sync dei fondi non puo'' piu'' riportare ad ABBINATA una riga il cui movimento esiste gia''.';
+IS 'Guard del percorso degli stati della riga contabile (BEFORE UPDATE OF stato_id): il passaggio deve esistere ed essere attivo in pagamenti.transizioni_stati_contabile_riga, altrimenti E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA. Da POSTATA e DA_ATTRIBUIRE non si esce: la riga ha il suo movimento. In quali stati una riga puo'' nascere lo dice pagamenti.trgfn_vendite_contabili_righe_guard_nascita.';
 ```
 
 </div>

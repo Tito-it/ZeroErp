@@ -1,0 +1,130 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.trgfn_sepa_mandati_guard: COMMENT E COMMENTI DEL CORPO, AL PRESENTE
+#   Promettevano l'IBAN della firma. Il mandato puo' cambiare conto con lo stesso UMR (Q7 (b),
+#   Tid, 2026-12-13), e lo snapshot segue il conto. Cambiano solo le righe di commento.
+#   Brief: brief-db-revisione-pagamenti (§21, il giro dei metadati).
+#   Rollback: i testi di prima, letti dal catalogo dello scratch il 2026-12-17 (NULL dove
+#   il COMMENT non c'era).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261216-63-update-trgfn-sepa-mandati-guard-testi-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261216-63-update-trgfn-sepa-mandati-guard-testi-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard del mandato SEPA, testi al presente; nessuna istruzione cambia.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: |
+              SELECT (SELECT count(*) FROM pg_catalog.pg_proc WHERE oid = to_regprocedure('anagrafiche.trgfn_sepa_mandati_guard()'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_sepa_mandati_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: il mandato SEPA (pagamenti.sepa_mandati), BEFORE
+                  --   INSERT OR UPDATE.
+                  --   1) stato ATTIVO vuole data_attivazione (E_DATA_ERRATA);
+                  --   2) l'UMR senza spazi, per il confronto e l'unicita';
+                  --   3) iban_snapshot e' l'IBAN del conto del legame addebitato
+                  --      (soggetto_ruolo_conto_id): un derivato, scritto qui a
+                  --      ogni scrittura. Se il mandato passa a un altro legame
+                  --      lo snapshot lo segue: non e' l'IBAN della firma. Un
+                  --      legame che non c'e' lo rifiuta la FK.
+                  -- =========================================================
+                  IF NEW.stato = 'ATTIVO' AND NEW.data_attivazione IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'trgfn_sepa_mandati_guard',
+                          'E_DATA_ERRATA',
+                          jsonb_build_object(
+                            'campo', 'data_attivazione',
+                            'tabella','pagamenti.sepa_mandati',
+                            'stato', NEW.stato,
+                            'data_attivazione', NEW.data_attivazione
+                          ), NULL::uuid, 'data attivazione per stato ATTIVO');
+                  END IF;
+
+                  IF NEW.umr IS NOT NULL THEN
+                      NEW.umr := regexp_replace(NEW.umr, '\s+', '', 'g');
+                  END IF;
+
+                  SELECT c.iban
+                    INTO NEW.iban_snapshot
+                    FROM anagrafiche.soggetti_ruoli_conti_bancari l
+                    JOIN anagrafiche.conti_bancari c ON c.id = l.conto_bancario_id
+                   WHERE l.id = NEW.soggetto_ruolo_conto_id;
+
+                  RETURN NEW;
+              END
+              $function$;
+              COMMENT ON FUNCTION anagrafiche.trgfn_sepa_mandati_guard() IS $c$BEFORE INSERT OR UPDATE su pagamenti.sepa_mandati. Un mandato ATTIVO ha la data di attivazione (E_DATA_ERRATA, campo data_attivazione); l'UMR si salva senza spazi; iban_snapshot e' l'IBAN del conto addebitato (soggetto_ruolo_conto_id), scritto qui a ogni scrittura: un valore mandato da fuori si sovrascrive. L'IBAN di un conto e il conto di un legame non cambiano, ma il mandato puo' passare a un altro legame con lo stesso UMR, e lo snapshot lo segue: non e' l'IBAN della firma. intestatario_snapshot resta il dato scritto da chi crea il mandato.$c$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_sepa_mandati_guard()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: il mandato SEPA (pagamenti.sepa_mandati), BEFORE
+                  --   INSERT OR UPDATE.
+                  --   1) stato ATTIVO vuole data_attivazione (E_DATA_ERRATA);
+                  --   2) l'UMR senza spazi, per il confronto e l'unicita';
+                  --   3) iban_snapshot e' l'IBAN del conto del legame addebitato
+                  --      (soggetto_ruolo_conto_id): un derivato, scritto qui a
+                  --      ogni scrittura. IBAN del conto e conto del legame non
+                  --      cambiano (lucchetti), quindi lo snapshot resta quello
+                  --      della firma. Un legame che non c'e' lo rifiuta la FK.
+                  -- =========================================================
+                  IF NEW.stato = 'ATTIVO' AND NEW.data_attivazione IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'trgfn_sepa_mandati_guard',
+                          'E_DATA_ERRATA',
+                          jsonb_build_object(
+                            'campo', 'data_attivazione',
+                            'tabella','pagamenti.sepa_mandati',
+                            'stato', NEW.stato,
+                            'data_attivazione', NEW.data_attivazione
+                          ), NULL::uuid, 'data attivazione per stato ATTIVO');
+                  END IF;
+
+                  IF NEW.umr IS NOT NULL THEN
+                      NEW.umr := regexp_replace(NEW.umr, '\s+', '', 'g');
+                  END IF;
+
+                  SELECT c.iban
+                    INTO NEW.iban_snapshot
+                    FROM anagrafiche.soggetti_ruoli_conti_bancari l
+                    JOIN anagrafiche.conti_bancari c ON c.id = l.conto_bancario_id
+                   WHERE l.id = NEW.soggetto_ruolo_conto_id;
+
+                  RETURN NEW;
+              END
+              $function$;
+              COMMENT ON FUNCTION anagrafiche.trgfn_sepa_mandati_guard() IS $c$BEFORE INSERT OR UPDATE su pagamenti.sepa_mandati. Un mandato ATTIVO ha la data di attivazione (E_DATA_ERRATA, campo data_attivazione); l'UMR si salva senza spazi; iban_snapshot e' sempre l'IBAN del conto del legame addebitato (soggetto_ruolo_conto_id), scritto qui a ogni scrittura: un valore mandato da fuori si sovrascrive. IBAN del conto e conto del legame hanno il lucchetto, quindi lo snapshot resta quello con cui il mandato e' nato. intestatario_snapshot resta il dato scritto da chi crea il mandato.$c$;

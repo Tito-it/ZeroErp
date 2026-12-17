@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_crea_lotto`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,7 +27,7 @@
 
 L'articolo, il codice e la data di arrivo sono obbligatori; l'articolo è l'identità della nascita. Un lotto nasce attivo, e l'azienda non si sceglie: la mette la sessione.
 
-Gli altri campi sono facoltativi e devono stare nella lista «crea»: uno sconosciuto è rifiutato col suo nome. Un campo assente, o mandato vuoto, prende il valore di default.
+Gli altri campi sono facoltativi e devono stare nella lista «crea»: uno sconosciuto è rifiutato col suo nome. Un campo assente, o mandato vuoto, prende il valore di default. I `null` dentro `meta` sono dati, e restano ([script.fn_togli_chiavi_null](/dbzero/script/funzioni/fn_togli_chiavi_null)).
 
 ---
 

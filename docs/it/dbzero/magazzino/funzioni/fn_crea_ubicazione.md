@@ -45,7 +45,7 @@ BEGIN
 
     RETURN (script.fn_scrivi_riga_da_jsonb(
                 'magazzino.ubicazioni'::regclass,
-                jsonb_strip_nulls(
+                script.fn_togli_chiavi_null(
                     v_campi
                     || jsonb_build_object('magazzino_id', p_magazzino_id,
                                           'codice',       p_codice,

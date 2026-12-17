@@ -399,6 +399,7 @@ search:
 - [fn_subentro_cliente](funzioni/fn_subentro_cliente.md) — (latest review 01-03-26)
 - [fn_tabelle_che_trattengono](funzioni/fn_tabelle_che_trattengono.md)
 - [fn_tipo_contatto_proposto_id](funzioni/fn_tipo_contatto_proposto_id.md) — **Il tipo di contatto che si propone quando chi crea un soggetto non lo dice.** Ritorna l'id di `config.tipi_contatti` indicato dal parametro `TIPO_CONTATTO_PROPOSTO`, che contiene il **codice interno** del tipo (in dotazione `PRINCIPALE`).
+- [fn_togli_chiavi_null](funzioni/fn_togli_chiavi_null.md) — **Alla nascita, un campo mandato a `null` vale come un campo non mandato**: la colonna prende il suo valore predefinito. La funzione riceve i campi e restituisce gli stessi campi, senza quelli a `null`.
 - [fn_totp_conferma_device](funzioni/fn_totp_conferma_device.md) — (scritta il 29-09-2026)
 - [fn_totp_consuma_recovery](funzioni/fn_totp_consuma_recovery.md) — (scritta il 29-09-2026)
 - [fn_totp_disabilita_device](funzioni/fn_totp_disabilita_device.md) — (scritta il 29-09-2026)
