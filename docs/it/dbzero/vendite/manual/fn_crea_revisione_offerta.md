@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_crea_revisione_offerta(...)`
 
+> **Ultimo aggiornamento**: 17 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
@@ -66,6 +68,7 @@ attive coi loro componenti e utility (1:1). Il pattern riusa concettualmente
   [`script.trgfn_righe_guard_pending`](/dbzero/script/funzioni/trgfn_righe_guard_pending)
   (blocco struttura mentre `PENDING`). *Caveat lifecycle pratica su `PENDING` in
   revisione SUPERATA: di competenza del dominio approvazioni (livello applicativo).*
+- **Prezzi bloccati**: la scelta (`listino_versione_bloccata`) si copia; la versione no, la fissa l'emissione della revisione.
 - **Utility copiata**: 1:1, un solo record per offerta (UNIQUE `offerta_id`).
 - **Marcatura padre SUPERATA**: gestita automaticamente dal trigger
   `trg_offerte_commerciali_z90_revisione_ins` (AFTER INSERT), non da questa

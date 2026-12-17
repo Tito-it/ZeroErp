@@ -1,0 +1,162 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_documento_listino_operativo: il contratto futuro vede la sua versione
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, D-9, §12.2 punto 4.
+#
+#   Per il contratto la versione si chiede alla piu' tarda fra oggi e valido_dal: sono le righe di listino
+#   che paghera' quando comincia. L'offerta resta a oggi, il giorno in cui si fa.
+#
+# id-senza-type: ammesso — p_documento_id e' l'id della testata nominata da p_documento, una fra piu' tabelle
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261217-04-update-fn-documento-listino-operativo-decorrenza-mctit.yaml
+
+  - changeSet:
+      id: 20261217-04-update-fn-documento-listino-operativo-decorrenza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La versione operativa del contratto tiene conto della sua decorrenza.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_documento_listino_operativo(
+                  p_documento    config.sorgenti.codice_interno%TYPE,
+                  p_documento_id bigint)
+              RETURNS TABLE(
+                  listino_id                vendite.listini.id%TYPE,
+                  listino_versione_id       vendite.listini_versioni.id%TYPE,
+                  tipo_variazione_globale   vendite.contratti.tipo_variazione_globale%TYPE,
+                  valore_variazione_globale vendite.contratti.valore_variazione_globale%TYPE)
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+
+              -- Scopo: la versione di listino che governa le righe di un
+              --   contratto o di un'offerta, con la variazione globale.
+              --   Versione fissata se c'e'; altrimenti quella in vigore oggi, o
+              --   all'inizio del contratto se deve ancora cominciare;
+              --   NULL senza listino. La regola e' vendite.fn_listino_versione_operativa
+              --   (rev 2026-10-07, la stessa che congela all'emissione e all'attivazione).
+              -- Ritorna: zero righe se il documento non c'e' (o non si vede).
+              -- ⚠️ p_documento e' il codice della sorgente (CONTRATTO |
+              --   OFFERTA_COMMERCIALE), ancorato a config.sorgenti.codice_interno
+              --   (grammatica unica dei tipi di documento, lotto 1). p_documento_id
+              --   nudo DICHIARATO: un id polimorfo (due testate).
+              BEGIN
+                  IF p_documento = 'CONTRATTO' THEN
+                      RETURN QUERY
+                      SELECT c.listino_id,
+                             vendite.fn_listino_versione_operativa(c.listino_id, c.listino_versione_id, c.valido_dal),
+                             c.tipo_variazione_globale,
+                             c.valore_variazione_globale
+                        FROM vendite.contratti c
+                       WHERE c.id = p_documento_id;
+
+                  ELSIF p_documento = 'OFFERTA_COMMERCIALE' THEN
+                      RETURN QUERY
+                      SELECT o.listino_id,
+                             vendite.fn_listino_versione_operativa(o.listino_id, o.listino_versione_id),
+                             o.tipo_variazione_globale,
+                             o.valore_variazione_globale
+                        FROM vendite.offerte_commerciali o
+                       WHERE o.id = p_documento_id;
+
+                  ELSE
+                      -- Errore di CHIAMANTE, non di dato (stesso codice del
+                      -- lettore di stato delle testate).
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'fn_documento_listino_operativo',
+                          'E_DOC_TIPO_NON_GESTITO',
+                          jsonb_build_object('documento',    p_documento,
+                                             'documento_id', p_documento_id),
+                          NULL::uuid,
+                          COALESCE(p_documento, '<null>'));
+                  END IF;
+
+                  RETURN;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_documento_listino_operativo(config.sorgenti.codice_interno%TYPE, bigint) IS
+                  'La versione di listino che governa adesso le righe di un documento di vendita con eccezioni (p_documento = CONTRATTO o OFFERTA_COMMERCIALE, il codice della sorgente in config.sorgenti), da vendite.fn_listino_versione_operativa: listino_versione_id della testata se fissata (contratto a prezzi bloccati, offerta emessa), anche finita; altrimenti quella in vigore oggi, o per un contratto che deve ancora cominciare quella in vigore al suo inizio; NULL senza listino. Serve a comporre il documento e a mostrarne le righe: non e'' la versione di un addebito, che si chiede alla data dell''addebito (vendite.fn_listino_versione_alla_data). Porta anche la variazione globale della testata. Zero righe se il documento non c''e'' o non si vede (INVOKER, testate in RLS). Altro p_documento: E_DOC_TIPO_NON_GESTITO.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_documento_listino_operativo(
+                  p_documento    config.sorgenti.codice_interno%TYPE,
+                  p_documento_id bigint)
+              RETURNS TABLE(
+                  listino_id                vendite.listini.id%TYPE,
+                  listino_versione_id       vendite.listini_versioni.id%TYPE,
+                  tipo_variazione_globale   vendite.contratti.tipo_variazione_globale%TYPE,
+                  valore_variazione_globale vendite.contratti.valore_variazione_globale%TYPE)
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+
+              -- Scopo: la versione di listino che governa le righe di un
+              --   contratto o di un'offerta, con la variazione globale.
+              --   Versione fissata se c'e'; altrimenti quella in vigore oggi;
+              --   NULL senza listino. La regola e' vendite.fn_listino_versione_operativa
+              --   (rev 2026-10-07, la stessa che congela all'emissione e all'attivazione).
+              -- Ritorna: zero righe se il documento non c'e' (o non si vede).
+              -- ⚠️ p_documento e' il codice della sorgente (CONTRATTO |
+              --   OFFERTA_COMMERCIALE), ancorato a config.sorgenti.codice_interno
+              --   (grammatica unica dei tipi di documento, lotto 1). p_documento_id
+              --   nudo DICHIARATO: un id polimorfo (due testate).
+              BEGIN
+                  IF p_documento = 'CONTRATTO' THEN
+                      RETURN QUERY
+                      SELECT c.listino_id,
+                             vendite.fn_listino_versione_operativa(c.listino_id, c.listino_versione_id),
+                             c.tipo_variazione_globale,
+                             c.valore_variazione_globale
+                        FROM vendite.contratti c
+                       WHERE c.id = p_documento_id;
+
+                  ELSIF p_documento = 'OFFERTA_COMMERCIALE' THEN
+                      RETURN QUERY
+                      SELECT o.listino_id,
+                             vendite.fn_listino_versione_operativa(o.listino_id, o.listino_versione_id),
+                             o.tipo_variazione_globale,
+                             o.valore_variazione_globale
+                        FROM vendite.offerte_commerciali o
+                       WHERE o.id = p_documento_id;
+
+                  ELSE
+                      -- Errore di CHIAMANTE, non di dato (stesso codice del
+                      -- lettore di stato delle testate).
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'fn_documento_listino_operativo',
+                          'E_DOC_TIPO_NON_GESTITO',
+                          jsonb_build_object('documento',    p_documento,
+                                             'documento_id', p_documento_id),
+                          NULL::uuid,
+                          COALESCE(p_documento, '<null>'));
+                  END IF;
+
+                  RETURN;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_documento_listino_operativo(config.sorgenti.codice_interno%TYPE, bigint) IS
+                  'La versione di listino che governa le righe di un documento di vendita con eccezioni (p_documento = CONTRATTO o OFFERTA_COMMERCIALE, il codice della sorgente in config.sorgenti): listino_versione_id della testata se fissata (attivazione del contratto, emissione dell''offerta), altrimenti la versione in vigore oggi (vendite.fn_listino_versione_operativa, la stessa regola sui valori con cui i guard congelano la versione), NULL senza listino. La fissata vale anche quando e'' finita. Porta anche la variazione globale della testata. Zero righe se il documento non c''e'' o non si vede (INVOKER, testate in RLS). Altro p_documento: E_DOC_TIPO_NON_GESTITO. Sede unica per script.fn_check_esclusione_articolo_documento, script.trgfn_righe_guard_aggiunta_fuori_listino e vendite.fn_documento_righe_preview.';

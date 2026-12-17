@@ -1,0 +1,84 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_listino_contratti_senza_prezzi: chi resta senza prezzi quando una versione finisce
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, P-3, §12.3.
+#
+#   Col contratto che segue il listino, dare una fine a una versione ferma i canoni di tutti i contratti del
+#   listino dal giorno dopo, se nessuna versione subentra. Vale per «Chiudi» e per l'attivazione di una
+#   bozza che ha una fine. Chi lo fa lo deve sapere prima: il numero e il giorno, senza vietare.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261217-22-create-fn-listino-contratti-senza-prezzi-mctit.yaml
+
+  - changeSet:
+      id: 20261217-22-create-fn-listino-contratti-senza-prezzi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Quanti contratti emessi restano senza prezzi se la versione finisce il giorno dato, e da quando.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION vendite.fn_listino_contratti_senza_prezzi(
+                  p_versione_id vendite.listini_versioni.id%TYPE,
+                  p_valido_al   vendite.listini_versioni.valido_al%TYPE)
+              RETURNS TABLE(
+                  -- nudo: un conteggio
+                  contratti integer,
+                  dal       vendite.listini_versioni.valido_dal%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              BEGIN ATOMIC
+                SELECT count(*)::integer, min(x.giorno)
+                  FROM vendite.listini_versioni lv
+                  JOIN vendite.contratti c
+                    ON c.listino_id = lv.listino_id
+                   AND NOT c.listino_versione_bloccata
+                  JOIN config.stati_doc_contratti sc
+                    ON sc.id = c.stato_doc_contratto_id AND sc.emissione
+                 -- Il primo giorno del contratto senza questa versione.
+                 CROSS JOIN LATERAL (SELECT greatest(p_valido_al + 1, c.valido_dal) AS giorno) x
+                 WHERE lv.id = p_versione_id
+                   AND p_valido_al IS NOT NULL
+                   AND (c.valido_al IS NULL OR c.valido_al >= x.giorno)
+                   -- Subentra una versione attivata che comincia dopo questa. Le
+                   -- precedenti no: l'attivazione le chiude, e prima di questa finiscono.
+                   AND NOT EXISTS (
+                       SELECT 1
+                         FROM vendite.listini_versioni succ
+                         JOIN config.stati_doc_listino_versioni ss
+                           ON ss.id = succ.stato_doc_listino_versione_id AND NOT ss.iniziale
+                        WHERE succ.listino_id = lv.listino_id
+                          AND succ.attivo IS TRUE
+                          AND succ.valido_dal > lv.valido_dal
+                          AND succ.validita @> x.giorno);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_listino_contratti_senza_prezzi(vendite.listini_versioni.id%TYPE, vendite.listini_versioni.valido_al%TYPE) IS
+                  'Quanti contratti restano senza prezzi se la versione di listino finisce il giorno p_valido_al, e il primo giorno in cui succede: per avvisare prima di «Chiudi» e prima di attivare una bozza che ha una fine. Sempre una riga: 0 e NULL se non ne resta nessuno, o se p_valido_al e'' NULL (nessuna fine). Conta i contratti nello stato di emissione (config.stati_doc_contratti.emissione) che seguono quel listino e durano oltre la fine; non quelli a prezzi bloccati, che tengono la loro versione. Un contratto e'' coperto se al giorno dopo la fine, o al suo inizio se viene dopo, vale un''altra versione attivata che comincia dopo questa; una bozza non conta, perche'' non da'' prezzi. Dice il primo vuoto, non quelli dopo. Conta cio'' che chi chiede vede: SECURITY INVOKER, la sicurezza per riga dei contratti si applica. Non vieta e non scrive. STABLE, BEGIN ATOMIC.';
+
+              GRANT EXECUTE ON FUNCTION vendite.fn_listino_contratti_senza_prezzi(vendite.listini_versioni.id%TYPE, vendite.listini_versioni.valido_al%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION vendite.fn_listino_contratti_senza_prezzi(vendite.listini_versioni.id%TYPE, vendite.listini_versioni.valido_al%TYPE);

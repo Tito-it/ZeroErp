@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_create_contratto`
 
+> **Ultimo aggiornamento**: 17 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > Tabelle:
@@ -52,7 +54,8 @@ vendite.fn_create_contratto(
 `istanza_utility_id`, `utility_id`, `ambito`, `valido_dal`, `valido_al`,
 `parent_contratto_id`, `data`, `listino_id`, `tipo_variazione_globale`,
 `valore_variazione_globale`, `categoria_cliente_id_snapshot`, `valuta_id`,
-`meta`.
+`fatturazione_immediata`, `codice_cig`, `codice_cup`, `codice_commessa`,
+`generazione_canone`, `mese_partenza_canone`, `listino_versione_bloccata`, `meta`.
 **Whitelist utility:** `istanza_utility_id`, `utility_id`,
 `istanza_dati_precontrattuali_id`, `tipo_utenza_id`, `classe_utenza_id`,
 `param_1_num`, `param_2_txt`, `meta`.

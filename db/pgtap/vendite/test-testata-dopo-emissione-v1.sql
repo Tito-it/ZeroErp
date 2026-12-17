@@ -1,5 +1,7 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- rev 2026-12-17 (brief-db-listino-versione-chiusa-dalle-date, giro 2, 20261217-19): il lock di offerta
+--   e contratto ferma anche la scelta dei prezzi bloccati (1).
 -- rev 2026-11-07 (brief-db-sorgente-documento-e-riga, giro T.5, 20261106-95): il lock di ordine e
 --   contratto non nomina piu' le colonne parallele (ordini.documento_origine_*, contratti.offerta_id),
 --   ritirate in -96 e -97: escono dall'elenco atteso. Piano invariato.
@@ -111,7 +113,7 @@ INSERT INTO _atteso VALUES
   ('offerte_commerciali','valuta_id',''),('offerte_commerciali','billing_account_id',''),
   ('offerte_commerciali','istanza_utility_id',''),
   ('offerte_commerciali','listino_id',''),
-  ('offerte_commerciali','listino_versione_id',''),('offerte_commerciali','tipo_variazione_globale',''),
+  ('offerte_commerciali','listino_versione_id',''),('offerte_commerciali','listino_versione_bloccata',''),('offerte_commerciali','tipo_variazione_globale',''),
   ('offerte_commerciali','valore_variazione_globale',''),('offerte_commerciali','validita_dal',''),
   ('offerte_commerciali','validita_al',''),
   -- rev 2026-10-29 (brief-db-contratto-righe-periodiche-in-commessa §6.6, 20261029-20): i canoni
@@ -121,7 +123,7 @@ INSERT INTO _atteso VALUES
   -- contratto (D-3, D-5, D-6, D-7, D-10; sorgente_id dal giro T.3 di brief-db-sorgente-documento-e-riga)
   ('contratti','data',''),('contratti','valuta_id',''),('contratti','billing_account_id',''),
   ('contratti','istanza_utility_id',''),
-  ('contratti','listino_id',''),('contratti','listino_versione_id',''),('contratti','tipo_variazione_globale',''),
+  ('contratti','listino_id',''),('contratti','listino_versione_id',''),('contratti','listino_versione_bloccata',''),('contratti','tipo_variazione_globale',''),
   ('contratti','valore_variazione_globale',''),('contratti','ambito',''),('contratti','valido_dal',''),
   ('contratti','parent_contratto_id',''),('contratti','categoria_cliente_id_snapshot',''),('contratti','sorgente_tipo_id',''),
   ('contratti','sorgente_uid',''),('contratti','sorgente_id',''),

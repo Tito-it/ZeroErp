@@ -1,0 +1,84 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Prezzi bloccati: la scelta sulle testate di contratto e offerta
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, P-2, §12.5.
+#
+#   Un contratto con listino segue il listino: prende i prezzi della versione in vigore all'inizio di ogni
+#   periodo. Se e' a prezzi bloccati tiene quelli di una versione sola per tutta la durata.
+#   NOT NULL con default false: i contratti che ci sono seguono il listino, e chi crea un documento senza
+#   saperlo non manda niente di nuovo. Senza listino non c'e' niente da bloccare: sul contratto lo dice il
+#   CHECK, sull'offerta il listino e' gia' obbligatorio.
+#   Il vincolo fra la scelta e la versione scritta e' in 90_end (20261217-25), dopo la conversione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261217-01-alter-contratti-offerte-listino-versione-bloccata-mctit.yaml
+
+  - changeSet:
+      id: 20261217-01-alter-contratti-offerte-listino-versione-bloccata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        listino_versione_bloccata sulle testate di vendite.contratti e vendite.offerte_commerciali.
+      preConditions:
+        - onFail: HALT
+        - not:
+            - columnExists:
+                schemaName: vendite
+                tableName: contratti
+                columnName: listino_versione_bloccata
+        - not:
+            - columnExists:
+                schemaName: vendite
+                tableName: offerte_commerciali
+                columnName: listino_versione_bloccata
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.contratti
+                  ADD COLUMN listino_versione_bloccata boolean NOT NULL DEFAULT false,
+                  ADD CONSTRAINT chk_contratti_versione_bloccata_con_listino CHECK (
+                      NOT listino_versione_bloccata OR listino_id IS NOT NULL);
+
+              ALTER TABLE vendite.offerte_commerciali
+                  ADD COLUMN listino_versione_bloccata boolean NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN vendite.contratti.listino_versione_bloccata IS
+                  'Prezzi bloccati. Vero: il contratto tiene per tutta la sua durata i prezzi della versione di listino fissata in listino_versione_id (all''attivazione, o portata dall''offerta), anche quando e'' finita; le quote fisse nuove del listino non si addebitano, quelle tolte continuano. Falso (il default): il contratto segue il listino, versione in vigore all''inizio di ogni periodo, e listino_versione_id resta NULL. Vero solo con un listino. Si sceglie in bozza: fuori non cambia (lock di testata). Non e'' vendite.commesse_attivita.prezzo_bloccato, che dice un prezzo corretto a mano.';
+
+              COMMENT ON COLUMN vendite.contratti.listino_versione_id IS
+                  'La versione di listino fissata, solo sui contratti a prezzi bloccati (listino_versione_bloccata): si scrive all''attivazione, quella in vigore alla piu'' tarda fra oggi e l''inizio del contratto, oppure la porta l''offerta. NULL su tutti gli altri: seguono il listino, e la versione di un giorno la dice vendite.fn_listino_versione_alla_data. La versione da cui viene un prezzo gia'' addebitato sta sulla riga di commessa (vendite.commesse_attivita.listino_versione_id).';
+
+              COMMENT ON COLUMN vendite.offerte_commerciali.listino_versione_bloccata IS
+                  'Prezzi bloccati, promessi al cliente: il contratto che nasce dall''offerta tiene la versione di listino dell''offerta (listino_versione_id) per tutta la durata. Falso (il default): il contratto segue il listino. Non cambia l''offerta, che congela comunque la sua versione all''emissione. Copiata sul contratto e sulla revisione. Si sceglie in bozza: fuori non cambia (lock di testata).';
+
+              COMMENT ON COLUMN vendite.offerte_commerciali.listino_versione_id IS
+                  'La versione di listino dell''offerta, fissata all''emissione: sono i prezzi che il cliente firma. NULL in bozza. Passa al contratto solo se l''offerta e'' a prezzi bloccati (listino_versione_bloccata).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.contratti
+                  DROP CONSTRAINT IF EXISTS chk_contratti_versione_bloccata_con_listino,
+                  DROP COLUMN IF EXISTS listino_versione_bloccata;
+
+              ALTER TABLE vendite.offerte_commerciali
+                  DROP COLUMN IF EXISTS listino_versione_bloccata;
+
+              COMMENT ON COLUMN vendite.contratti.listino_versione_id IS
+                  'Versione listino fissata al momento dell''attivazione (DRAFT→ATTIVO). NULL in DRAFT: il contratto segue la versione corrente del listino. NOT NULL post-attivazione: enforced da trigger Step 2.3. Immutabile post-attivazione (lock trigger Step 2.3).';
+
+              COMMENT ON COLUMN vendite.offerte_commerciali.listino_versione_id IS
+                  'FK -> vendite.listini_versioni.id. Versione del listino fissata all''emissione (decisione §5.3). NULL ammesso solo in stato BOZZA; il trigger guard (Step 4) blocca BOZZA->EMESSA se NULL o se la versione non e'' ATTIVA. Copiata sul contratto al push.';

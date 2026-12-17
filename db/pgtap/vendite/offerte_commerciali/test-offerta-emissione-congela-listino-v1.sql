@@ -1,5 +1,8 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- ⚠️ rev 2026-12-17 (brief-db-listino-versione-chiusa-dalle-date, giro 2, 20261217-03, -05, -08): il contratto fissa
+--   la versione solo se e' a prezzi bloccati. C2 e C3 (20, 21) lo sono, attese invariate; chi segue il
+--   listino sta in test-contratto-segue-listino-v1. Le due funzioni hanno la decorrenza in coda (1, 2).
 -- pgTAP test per Zero ERP
 --
 -- Test: l'offerta vive sulla versione di listino in vigore e la CONGELA
@@ -53,8 +56,8 @@
 --   Contratto
 --   18) listino senza versione in vigore: «Attiva» spento, reason (A-D2)
 --   19) …e l'attivazione e' rifiutata con E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO
---   20) listino in vigore: l'attivazione congela la versione in vigore
---   21) versione gia' fissata (anche finita): l'attivazione la tiene
+--   20) prezzi bloccati, listino in vigore: l'attivazione congela la versione in vigore
+--   21) prezzi bloccati, versione gia' fissata (anche finita): l'attivazione la tiene
 --   Catalogo
 --   22) E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO a catalogo, CONFLITTO_STATO, frase in italiano
 -- ------------------------------------------------------------
@@ -149,13 +152,13 @@ END $fx$;
 -- ============================================================
 SELECT is(
     (SELECT format('%s/%s/%s', p.provolatile, p.proisstrict, p.prosecdef) FROM pg_proc p
-      WHERE p.oid = 'vendite.fn_listino_versione_operativa(bigint,bigint)'::regprocedure),
+      WHERE p.oid = 'vendite.fn_listino_versione_operativa(bigint,bigint,date)'::regprocedure),
     's/f/f',
     '1) vendite.fn_listino_versione_operativa: STABLE, non STRICT, SECURITY INVOKER');
 
 SELECT is(
     (SELECT format('%s/%s/%s', p.provolatile, p.proisstrict, p.prosecdef) FROM pg_proc p
-      WHERE p.oid = 'script.fn_check_listino_congelabile(character varying,bigint,bigint)'::regprocedure),
+      WHERE p.oid = 'script.fn_check_listino_congelabile(character varying,bigint,bigint,date)'::regprocedure),
     's/f/f',
     '2) script.fn_check_listino_congelabile: STABLE, non STRICT, SECURITY INVOKER');
 
@@ -294,10 +297,12 @@ BEGIN
         'congela listino contratto ' || p_slot, (SELECT utility_id FROM tmp_cl_utility));
     INSERT INTO vendite.contratti
         (numero, billing_account_id, istanza_utility_id, utility_id,
-         stato_doc_contratto_id, emittente_fiscale_id, listino_id, listino_versione_id)
+         stato_doc_contratto_id, emittente_fiscale_id, listino_id, listino_versione_id,
+         listino_versione_bloccata)
     SELECT 'PGT-CL-' || p_slot || '-' || substring(md5(clock_timestamp()::text) FOR 6),
            c.billing_account_id, c.istanza_utility_id, c.utility_id,
-           ctx.stato_draft_id, ctx.emittente_fiscale_id, p_listino, p_versione
+           ctx.stato_draft_id, ctx.emittente_fiscale_id, p_listino, p_versione,
+           p_slot IN ('C2', 'C3')
       FROM tmp_cl_ctx ctx
     RETURNING id INTO v_id;
     INSERT INTO tmp_cl_ctr VALUES (p_slot, v_id);
@@ -342,7 +347,7 @@ SELECT is(
     (SELECT d.listino_versione_id FROM vendite.contratti d
       WHERE d.id = (SELECT contratto_id FROM tmp_cl_ctr WHERE slot = 'C2')),
     (SELECT versione_ok FROM tmp_cl_ctx),
-    '20b) …e congela la versione in vigore');
+    '20b) …e, a prezzi bloccati, congela la versione in vigore');
 
 -- ⚠️ Il verbo e la lettura in due istruzioni: nella stessa, la lettura vedrebbe
 --   la fotografia di prima del verbo.

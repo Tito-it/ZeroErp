@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_pgtap_crea_contratto`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -109,8 +109,8 @@ dalla push). Esce con i vincoli richiusi (`IMMEDIATE`).
 ### Test
 
 * `db/pgtap/dbops/test-fn-pgtap-crea-contratto-v1.sql` — contratto attivo dal nulla, con numero,
-  conto ed emittente, e un listino dell'azienda di chi agisce con la versione congelata
-  all'attivazione; bozza e annullato sullo stesso cliente; cliente nuovo nella stessa azienda;
+  conto ed emittente, e un listino dell'azienda di chi agisce, senza una versione sulla
+  testata; bozza e annullato sullo stesso cliente; cliente nuovo nella stessa azienda;
   conto di un'altra azienda e stato cessato rifiutati; il figlio di un'offerta annullato col legame
   dichiarato, un secondo figlio attivo della stessa offerta col suo listino, un conto diverso da
   quello dell'offerta rifiutato; periodo, data e listino del test.

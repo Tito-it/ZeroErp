@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_listino_versione_in_vigore`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -8,7 +8,8 @@
 >
 > • [vendite.fn_resolve_prezzo_listino_v2_esito](/dbzero/vendite/funzioni/fn_resolve_prezzo_listino_v2_esito) — il risolutore del prezzo, alla data del documento
 > • [vendite.fn_documento_listino_operativo](/dbzero/vendite/funzioni/fn_documento_listino_operativo) — la versione che governa le righe di un contratto o di un'offerta (dal 2026-10-04 la chiedono a lei la lista delle righe, le righe espanse dell'offerta e i guard delle eccezioni)
-> • [vendite.trgfn_contratti_freeze_listino_versione](/dbzero/vendite/funzioni/trgfn_contratti_freeze_listino_versione) — la versione fissata all'attivazione del contratto
+> • [vendite.trgfn_contratti_freeze_listino_versione](/dbzero/vendite/funzioni/trgfn_contratti_freeze_listino_versione) — all'attivazione del contratto: il listino ha i prezzi, e la versione da fissare a prezzi bloccati
+> • [vendite.fn_listino_versione_alla_data](/dbzero/vendite/funzioni/fn_listino_versione_alla_data) — la versione fissata, altrimenti quella in vigore a una data: la leggono i canoni dei contratti
 >
 > **Ciò che la rende univoca:**
 >

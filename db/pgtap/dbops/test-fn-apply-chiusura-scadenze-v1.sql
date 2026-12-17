@@ -17,6 +17,8 @@
 --   7) Testata sotto la porta senza verbo_chiusura -> raise
 --   8) verbo_chiusura che non e' una funzione viva -> raise
 --
+-- rev 2026-12-17 (brief-db-listino-versione-chiusa-dalle-date, giro 2, 20261217-07): il contratto 2022 tiene la sua versione perche' e'
+--   a prezzi bloccati. Attese invariate.
 -- rev 2026-12-16 (brief-db-listino-versione-chiusa-dalle-date, giro 1b): la
 --   versione di listino esce dal framework (che sia finita lo dice la data). Il
 --   caso 1 passa al preventivo, i casi 4, 5, 7 e 8 al contratto.
@@ -148,7 +150,8 @@ SELECT * FROM dbops.fn_pgtap_crea_contratto(
                  (SELECT listino_id FROM tmp_listino));
 
 UPDATE vendite.contratti c
-   SET listino_versione_id = l.listino_versione_id,
+   SET listino_versione_bloccata = true,
+       listino_versione_id = l.listino_versione_id,
        tipo_variazione_globale  = 'PERCENTUALE',
        valore_variazione_globale = -10
   FROM tmp_listino l
