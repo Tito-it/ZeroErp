@@ -32,13 +32,14 @@
 --       ruolo, azienda, stato, utilizzabile, nell'ordine ruolo e id
 --    6) cliente_ids: il cliente dell'azienda della veste, e solo su quella
 --    7) fornitore_id solo sulla veste FORNITORE_PORTALE
---    8) secondo_fattore_obbligatorio: vero solo dove e' imposto
+--    8) secondo_fattore_obbligatorio: vero dove e' imposto (u1) e per chi entra per
+--       un'azienda (multi, fornitore societa'); falso per i clienti privati
 --    9) vesti e i riassunti (vesti_elenco, stato_accesso) leggono le stesse vesti,
 --       su ogni riga della vista: il FROM e' scritto due volte
 --   Il costo
 --   10) l'obbligo del secondo fattore: 2 giri per una pagina da 2
 --   11) le vesti: 2 giri per una pagina da 2
---   12) filtrare sull'obbligo funziona ancora: la sola credenziale che lo ha
+--   12) filtrare sull'obbligo funziona ancora: le due credenziali che lo hanno
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -55,7 +56,10 @@ SELECT * FROM dbops.fn_pgtap_crea_cliente('costo pagina B', NULL, (SELECT sogget
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondi WHERE lato = 'A')); END $ctx$;
 CREATE TEMP TABLE _ca AS
-SELECT * FROM dbops.fn_pgtap_crea_cliente('costo pagina A', NULL, (SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'A'));
+SELECT * FROM dbops.fn_pgtap_crea_cliente('costo pagina A', NULL, (SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'A'),
+    -- Un privato: la sua veste non porta l'obbligo del secondo fattore.
+    p_soggetto_ruolo_id := dbops.fn_pgtap_crea_soggetto_ruolo(
+        dbops.fn_pgtap_crea_soggetto_pf('Costo pagina'), 'CL'));
 SET CONSTRAINTS ALL IMMEDIATE;
 
 SELECT plan(12);
@@ -81,7 +85,8 @@ BEGIN
 END $$;
 
 -- nuda: nessuna veste. multi: CLIENTE su A accesa, CLIENTE su B spenta,
--- FORNITORE_PORTALE accesa. u1..u4: una veste CLIENTE su A; u1 con l'obbligo.
+-- FORNITORE_PORTALE accesa, su una societa': ha l'obbligo. u1..u4: una veste
+-- CLIENTE su A, su un privato; u1 con l'obbligo imposto.
 CREATE TEMP TABLE _c AS
 SELECT n AS nome, pg_temp.credenziale(n) AS auth_user_id
   FROM unnest(ARRAY['nuda', 'multi', 'u1', 'u2', 'u3', 'u4']) n;
@@ -204,8 +209,8 @@ SELECT is(
 SELECT is(
     (SELECT string_agg(c.nome || '=' || v.secondo_fattore_obbligatorio::text, ',' ORDER BY c.nome)
        FROM _c c JOIN anagrafiche.vw_accessi_altri v ON v.auth_user_id = c.auth_user_id),
-    'multi=false,nuda=false,u1=true,u2=false,u3=false,u4=false',
-    '8) secondo_fattore_obbligatorio: vero solo dove e'' imposto');
+    'multi=true,nuda=false,u1=true,u2=false,u3=false,u4=false',
+    '8) secondo_fattore_obbligatorio: imposto su u1, del fornitore societa'' per multi, non dei privati');
 
 -- ⭐ vesti e i riassunti hanno ognuno il suo FROM: se uno cambia senza l'altro,
 --   una riga mostra una veste che il filtro non vede.
@@ -250,7 +255,7 @@ SELECT is(
     (SELECT string_agg(c.nome, ',' ORDER BY c.nome)
        FROM anagrafiche.vw_accessi_altri v JOIN _c c ON c.auth_user_id = v.auth_user_id
       WHERE v.secondo_fattore_obbligatorio),
-    'u1',
+    'multi,u1',
     '12) filtrare sull''obbligo funziona ancora');
 
 SELECT * FROM finish();

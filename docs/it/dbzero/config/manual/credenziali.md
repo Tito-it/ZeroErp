@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.credenziali`
 
+> **Ultimo aggiornamento**: 17 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 > **La figlia:** [config.credenziali_provenienze](/dbzero/config/tabelle/credenziali_provenienze) — il freno sulla provenienza
@@ -28,8 +30,8 @@ non alla singola porta:
 * se un amministratore l'ha **bloccata**, chi, quando e perché;
 * se al prossimo accesso deve **cambiare la password**;
 * se un amministratore le ha imposto il **secondo fattore** (dal 29-09-2026).
-  È una delle due ragioni per cui una persona deve usarlo: l'altra è avere un
-  profilo privilegiato. Chi deve usarlo, e perché, lo dice una funzione sola,
+  È una delle tre ragioni per cui una persona deve usarlo: le altre sono avere un
+  profilo privilegiato ed entrare per un'azienda. Chi deve usarlo, e perché, lo dice una funzione sola,
   [fn_totp_obbligatorio](/dbzero/script/funzioni/fn_totp_obbligatorio).
 
 Fino al 2026-09-25 queste informazioni stavano su `anagrafiche.identita_digitali`,

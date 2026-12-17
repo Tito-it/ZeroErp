@@ -32,7 +32,7 @@ BEGIN
     --   RICHIESTA o RIFIUTATA, col motivo; il soggetto trovato
     --   e la credenziale dell'email, se ci sono.
     --
-    -- Regole (punto 8 del §5.6.5, in quest'ordine):
+    -- Regole, in quest'ordine:
     --   - soggetto assente, domanda di una persona fisica,
     --     credenziale con una veste su un'altra persona
     --     fisica: RICHIESTA ALTRA_PERSONA;
@@ -44,8 +44,9 @@ BEGIN
     --   - soggetto da verificare: RICHIESTA DA_VERIFICARE;
     --   - email non fra i contatti del soggetto: RICHIESTA
     --     EMAIL_NON_TRA_I_CONTATTI;
-    --   - non un privato (partita IVA, societa', ente):
-    --     RICHIESTA PARTITA_IVA;
+    --   - non un privato (anagrafiche.fn_natura_e_privato: ditta
+    --     individuale, societa', ente, natura assente) o con una
+    --     partita IVA scritta: RICHIESTA PARTITA_IVA;
     --   - altrimenti: AGGANCIA.
     --   - domanda che non c'e': E_SCRIPT_CHIAMATA_NON_VALIDA.
     -- =========================================================
@@ -67,7 +68,7 @@ BEGIN
     v_auth := script.fn_get_auth_user_id_for_email(v_isc.email);
     auth_user_id := v_auth;
 
-    -- Il soggetto, con la chiave dell'indice unico (F-7).
+    -- Il soggetto, con la chiave dell'indice unico.
     SELECT s.*
       INTO v_soggetto
       FROM anagrafiche.soggetti s
@@ -106,7 +107,7 @@ BEGIN
      WHERE sr.soggetto_id = v_soggetto.id
        AND tr.codice_interno = 'CL';
 
-    -- La revoca tiene sempre (R-4).
+    -- La revoca tiene sempre.
     IF v_auth IS NOT NULL AND v_sr_cl IS NOT NULL AND EXISTS (
            SELECT 1
              FROM anagrafiche.identita_digitali idg
@@ -147,12 +148,8 @@ BEGIN
         RETURN;
     END IF;
 
-    SELECT tsd.tipo_soggetto_id
-      INTO v_tipo
-      FROM config.tipi_soggetto_dettaglio tsd
-     WHERE tsd.id = v_soggetto.tipo_soggetto_dettaglio_id;
-
-    IF v_tipo IS DISTINCT FROM 'PF' OR v_soggetto.partita_iva IS NOT NULL THEN
+    IF NOT anagrafiche.fn_natura_e_privato(v_soggetto.tipo_soggetto_dettaglio_id)
+       OR v_soggetto.partita_iva IS NOT NULL THEN
         esito  := 'RICHIESTA';
         motivo := 'PARTITA_IVA';
         RETURN NEXT;
@@ -166,7 +163,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_esito_conferma_iscrizione(p_iscrizione_id bigint)
-IS 'Che cosa produce la conferma di una domanda d''iscrizione, senza scrivere. Il soggetto si cerca con la chiave dell''indice unico (stato, script.fn_id_fiscale_univoco_cf_piva), la credenziale con l''email. NUOVO: il soggetto non c''e'' e nasce. AGGANCIA: un privato verificato con l''email fra i suoi contatti riceve la veste sull''azienda della porta, e un cliente sotto di lei se non ce l''ha. RICHIESTA, col motivo, passa all''operatore: ALTRA_PERSONA (la credenziale ha una veste su un''altra persona fisica), DA_VERIFICARE, EMAIL_NON_TRA_I_CONTATTI, PARTITA_IVA (una partita IVA, una societa'' o un ente: il contatto non prova il potere di rappresentarla). RIFIUTATA, VESTE_REVOCATA: la veste su credenziale, soggetto e azienda e'' revocata, e la revoca tiene. La leggono la madre della conferma, sotto il suo lucchetto, e la lettura del token, per dire se serve la password. Interna: l''app non la esegue.';
+IS 'Che cosa produce la conferma di una domanda d''iscrizione, senza scrivere. Il soggetto si cerca con la chiave dell''indice unico (stato, script.fn_id_fiscale_univoco_cf_piva), la credenziale con l''email. NUOVO: il soggetto non c''e'' e nasce. AGGANCIA: un privato verificato con l''email fra i suoi contatti riceve la veste sull''azienda della porta, e un cliente sotto di lei se non ce l''ha. RICHIESTA, col motivo, passa all''operatore: ALTRA_PERSONA (la credenziale ha una veste su un''altra persona fisica), DA_VERIFICARE, EMAIL_NON_TRA_I_CONTATTI, PARTITA_IVA (una partita IVA, o una natura che non e'' di un privato per anagrafiche.fn_natura_e_privato: ditta individuale, societa'', ente, natura assente: il contatto non prova il potere di rappresentarla). RIFIUTATA, VESTE_REVOCATA: la veste su credenziale, soggetto e azienda e'' revocata, e la revoca tiene. La leggono la madre della conferma, sotto il suo lucchetto, e la lettura del token, per dire se serve la password. Interna: l''app non la esegue.';
 ```
 
 </div>

@@ -1,0 +1,201 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL TERZO MOTIVO DELL'OBBLIGO: CHI ENTRA PER UN'AZIENDA (SOGGETTO)
+#   Brief: brief-db-secondo-fattore-vesti-aziendali §5 (D-SF-1 … D-SF-6).
+#
+#   Le fonti sono tre, in quest'ordine: CREDENZIALE, PROFILO, SOGGETTO. La terza: una veste
+#   CLIENTE o FORNITORE_PORTALE utilizzabile oggi (script.fn_veste_utilizzabile) su un
+#   soggetto che non e' un privato (anagrafiche.fn_natura_e_privato).
+#
+#   ⛔ L'ordine non si cambia: il backend conta sul fatto che CREDENZIALE vinca, perche' e' la
+#   sola fonte che l'amministratore spegne dalla credenziale.
+#   ⛔ Nessuna JOIN sulla natura: un soggetto senza natura uscirebbe dal conto, e resterebbe
+#   senza obbligo. La natura assente la risolve il building block.
+#   ⛔ ROWS 1 si ripete: senza, il CREATE OR REPLACE la riporta a 1000 (20261210-57).
+#
+#   L'obbligo e' della credenziale e vale su tutte le porte: un operatore con una veste
+#   CLIENTE sulla sua ditta individuale ce l'ha anche in azienda.
+#   SECURITY DEFINER: identita_digitali e' sotto RLS, e al login non c'e' un contesto.
+#   Con la funzione cambiano i due COMMENT che elencano le fonti: la colonna
+#   config.credenziali.totp_obbligatorio e script.fn_imposta_totp_obbligatorio.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261217-29-update-fn-totp-obbligatorio-soggetto-mctit.yaml
+
+  - changeSet:
+      id: 20261217-29-update-fn-totp-obbligatorio-soggetto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_totp_obbligatorio: terzo motivo SOGGETTO, una veste CLIENTE o FORNITORE_PORTALE
+        utilizzabile oggi su un soggetto che non e' un privato. Brief:
+        brief-db-secondo-fattore-vesti-aziendali §5.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "3"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('anagrafiche', 'fn_natura_e_privato'), ('script', 'fn_totp_obbligatorio'), ('script', 'fn_veste_utilizzabile'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Esplicito: django.auth_user.id, niente %TYPE su colonne django.*.
+              CREATE OR REPLACE FUNCTION script.fn_totp_obbligatorio(p_auth_user_id integer)
+              RETURNS TABLE (
+                  obbligatorio config.credenziali.totp_obbligatorio%TYPE,
+                  motivo       text
+              )
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              ROWS 1
+              SET search_path = pg_catalog, public, pg_temp
+              AS $function$
+              -- Scopo: dire se la credenziale deve usare il secondo fattore, e
+              --   perche': CREDENZIALE, PROFILO, SOGGETTO o nessun obbligo (NULL).
+              DECLARE
+                  v_credenziale config.credenziali.totp_obbligatorio%TYPE;
+              BEGIN
+                  IF p_auth_user_id IS NULL OR p_auth_user_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_totp_obbligatorio', 'E_AUTH_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('parametro', 'p_auth_user_id', 'valore', p_auth_user_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY['script.fn_totp_obbligatorio',
+                                         'credenziale assente o non valida']);
+                  END IF;
+
+                  -- 1. La credenziale. Riga assente: SELECT INTO lascia NULL = false.
+                  SELECT c.totp_obbligatorio
+                    INTO v_credenziale
+                    FROM config.credenziali c
+                   WHERE c.auth_user_id = p_auth_user_id;
+
+                  IF COALESCE(v_credenziale, false) THEN
+                      RETURN QUERY SELECT true, 'CREDENZIALE'::text;
+                      RETURN;
+                  END IF;
+
+                  -- 2. I profili: quelli applicabili in qualunque veste, e il
+                  --    SUPER_ADMIN, che fra quelli non c'e' e ha sempre il segno.
+                  IF script.fn_is_super_admin_account(p_auth_user_id)
+                     OR EXISTS (
+                         SELECT 1
+                           FROM script.fn_get_profili_accesso_applicabili(p_auth_user_id, NULL) ap
+                           JOIN config.profili_accesso pa
+                             ON pa.id = ap.profilo_accesso_id
+                          WHERE pa.richiede_secondo_fattore) THEN
+                      RETURN QUERY SELECT true, 'PROFILO'::text;
+                      RETURN;
+                  END IF;
+
+                  -- 3. Il soggetto: una veste esterna utilizzabile oggi su chi non e' un
+                  --    privato. La natura assente e' «non un privato»: l'obbligo c'e'.
+                  IF EXISTS (
+                      SELECT 1
+                        FROM anagrafiche.identita_digitali idg
+                        JOIN anagrafiche.soggetti_ruoli sr ON sr.id = idg.soggetto_ruolo_id
+                        JOIN anagrafiche.soggetti s        ON s.id = sr.soggetto_id
+                       WHERE idg.auth_user_id = p_auth_user_id
+                         AND idg.ruolo_applicativo IN ('CLIENTE', 'FORNITORE_PORTALE')
+                         AND NOT anagrafiche.fn_natura_e_privato(s.tipo_soggetto_dettaglio_id)
+                         AND script.fn_veste_utilizzabile(idg.id)) THEN
+                      RETURN QUERY SELECT true, 'SOGGETTO'::text;
+                      RETURN;
+                  END IF;
+
+                  RETURN QUERY SELECT false, NULL::text;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_totp_obbligatorio(integer) IS
+                  'La risposta unica sull''obbligo del secondo fattore (TOTP) di una CREDENZIALE, con il motivo della prima fonte che risponde si'', in quest''ordine. CREDENZIALE: config.credenziali.totp_obbligatorio. PROFILO: un profilo applicabile in qualunque veste con richiede_secondo_fattore, o la credenziale e'' SUPER_ADMIN per script.fn_is_super_admin_account (il SUPER_ADMIN non e'' fra i profili di script.fn_get_profili_accesso_applicabili, e script.fn_is_super_admin si spegne fuori dalla veste OPERATORE). SOGGETTO: una veste CLIENTE o FORNITORE_PORTALE utilizzabile oggi (script.fn_veste_utilizzabile) su un soggetto che non e'' un privato per anagrafiche.fn_natura_e_privato (ditta individuale, societa'', ente, o natura assente). NULL: nessun obbligo. La credenziale e'' una e l''obbligo vale per tutte le porte. La chiama il backend al login e nel controllo che porta alla configurazione; il motivo serve a spiegare perche''. Credenziale inesistente: (false, NULL), e'' una lettura; id NULL o <= 0: E_AUTH_CHIAMATA_NON_VALIDA. SECURITY DEFINER: le vesti sono sotto row level security e al login non c''e'' un contesto, quindi la risposta non dipende da cosa vede chi chiede. STABLE, ROWS 1, search_path bloccato.';
+
+              -- Gli altri due testi che elencano le fonti.
+              COMMENT ON COLUMN config.credenziali.totp_obbligatorio IS
+                  'Secondo fattore (TOTP) obbligatorio per questa CREDENZIALE, deciso da un SUPER_ADMIN (script.fn_imposta_totp_obbligatorio). E'' una delle tre fonti dell''obbligo: le altre sono un profilo con richiede_secondo_fattore (config.profili_accesso) e una veste CLIENTE o FORNITORE_PORTALE utilizzabile oggi su un soggetto che non e'' un privato. La risposta unica e'' script.fn_totp_obbligatorio. Riga assente = false.';
+
+              COMMENT ON FUNCTION script.fn_imposta_totp_obbligatorio(integer, boolean) IS
+                  'Accende o spegne l''obbligo del secondo fattore (TOTP) sulla CREDENZIALE: upsert su config.credenziali.totp_obbligatorio, dove la riga nasce alla prima scrittura. Prima riga script.fn_guard_super_admin(app.current_user_id): e'' gestione accessi, come il blocco. Credenziale inesistente -> E_CREDENZIALE_NON_TROVATA (la FK verso django.auth_user in CI non esiste). ACCENDERE l''obbligo su una credenziale di categoria SISTEMA (script.fn_categoria_accesso: processo o API_CLIENT) -> E_CREDENZIALE_DI_SISTEMA, da ogni strada: una macchina non ha un telefono e l''obbligo la ferma. SPEGNERLO passa: e'' l''uscita. Spegnere l''obbligo non toglie il device, e non toglie l''obbligo che viene da un profilo o dal soggetto di una veste: la risposta unica e'' script.fn_totp_obbligatorio. SECURITY DEFINER del PROPRIETARIO, search_path bloccato: l''app su config.credenziali ha solo SELECT.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Esplicito: django.auth_user.id, niente %TYPE su colonne django.*.
+              CREATE OR REPLACE FUNCTION script.fn_totp_obbligatorio(p_auth_user_id integer)
+              RETURNS TABLE (
+                  obbligatorio config.credenziali.totp_obbligatorio%TYPE,
+                  motivo       text
+              )
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              ROWS 1
+              SET search_path = pg_catalog, public, pg_temp
+              AS $function$
+              -- Scopo: dire se la credenziale deve usare il secondo fattore, e
+              --   perche': CREDENZIALE, PROFILO o nessun obbligo (NULL).
+              DECLARE
+                  v_credenziale config.credenziali.totp_obbligatorio%TYPE;
+              BEGIN
+                  IF p_auth_user_id IS NULL OR p_auth_user_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_totp_obbligatorio', 'E_AUTH_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('parametro', 'p_auth_user_id', 'valore', p_auth_user_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY['script.fn_totp_obbligatorio',
+                                         'credenziale assente o non valida']);
+                  END IF;
+
+                  -- 1. La credenziale. Riga assente: SELECT INTO lascia NULL = false.
+                  SELECT c.totp_obbligatorio
+                    INTO v_credenziale
+                    FROM config.credenziali c
+                   WHERE c.auth_user_id = p_auth_user_id;
+
+                  IF COALESCE(v_credenziale, false) THEN
+                      RETURN QUERY SELECT true, 'CREDENZIALE'::text;
+                      RETURN;
+                  END IF;
+
+                  -- 2. I profili: quelli applicabili in qualunque veste, e il
+                  --    SUPER_ADMIN, che fra quelli non c'e' e ha sempre il segno.
+                  IF script.fn_is_super_admin_account(p_auth_user_id)
+                     OR EXISTS (
+                         SELECT 1
+                           FROM script.fn_get_profili_accesso_applicabili(p_auth_user_id, NULL) ap
+                           JOIN config.profili_accesso pa
+                             ON pa.id = ap.profilo_accesso_id
+                          WHERE pa.richiede_secondo_fattore) THEN
+                      RETURN QUERY SELECT true, 'PROFILO'::text;
+                      RETURN;
+                  END IF;
+
+                  RETURN QUERY SELECT false, NULL::text;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_totp_obbligatorio(integer) IS
+                  'La risposta unica sull''obbligo del secondo fattore (TOTP) di una CREDENZIALE: il flag sulla credenziale (CREDENZIALE) oppure un profilo privilegiato o il SUPER_ADMIN (PROFILO); NULL = nessun obbligo. Credenziale inesistente: (false, NULL); id NULL o <= 0: E_AUTH_CHIAMATA_NON_VALIDA. SECURITY DEFINER, STABLE, ROWS 1, search_path bloccato.';
+
+              COMMENT ON COLUMN config.credenziali.totp_obbligatorio IS
+                  'Secondo fattore (TOTP) obbligatorio per questa CREDENZIALE, deciso da un SUPER_ADMIN (script.fn_imposta_totp_obbligatorio). E'' una delle due fonti dell''obbligo: l''altra e'' un profilo con richiede_secondo_fattore (config.profili_accesso). La risposta unica e'' script.fn_totp_obbligatorio. Riga assente = false.';
+
+              COMMENT ON FUNCTION script.fn_imposta_totp_obbligatorio(integer, boolean) IS
+                  'Accende o spegne l''obbligo del secondo fattore (TOTP) sulla CREDENZIALE: upsert su config.credenziali.totp_obbligatorio. Spegnere l''obbligo non toglie il device, e non toglie l''obbligo che viene da un profilo: la risposta unica e'' script.fn_totp_obbligatorio. SECURITY DEFINER del PROPRIETARIO, search_path bloccato.';

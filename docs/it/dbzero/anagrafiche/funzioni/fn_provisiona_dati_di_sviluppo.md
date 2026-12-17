@@ -38,18 +38,20 @@ DECLARE
     v_ef_a       anagrafiche.emittenti_fiscali.id%TYPE;
     v_emittenti  jsonb := '{}'::jsonb;   -- codice -> {ef, sr}
     v_radici     jsonb := '{}'::jsonb;   -- chiave soggetto -> soggetto_id
+    v_vesti      anagrafiche.identita_digitali.id%TYPE[] := '{}';  -- le vesti dell'elenco, in questa corsa
     v_fatte      text[] := ARRAY[]::text[];  -- credenziali gia' restituite
     v_profili    jsonb := '{}'::jsonb;   -- codice profilo -> id
     v_aree       jsonb;  -- le aree del profilo, composte qui: nessuna colonna
     -- I cataloghi che i dati di prova usano: seed di 80_data.
     v_tsd_sc     config.tipi_soggetto_dettaglio.id%TYPE;
+    v_tsd_pr     config.tipi_soggetto_dettaglio.id%TYPE;
     v_forma_srl  config.forme_giuridiche.id%TYPE;
     v_prov       config.province.id%TYPE;
     v_valuta     config.valute.id%TYPE;
     v_utility    config.utilities.id%TYPE;
     v_categoria  anagrafiche.categorie_clienti.id%TYPE;
     v_qualifica  config.qualifiche.id%TYPE;
-    -- ⭐ L'ELENCO: il contratto del software (brief BE §7.2, §7.3).
+    -- ⭐ L'ELENCO: il contratto del software.
     c_emittenti  CONSTANT jsonb := '[
         {"chiave": "DEV-EMITTENTE-A", "codice": "DEVA", "ragione_sociale": "Emittente di prova A", "magazzino": "DEVA-MAG"},
         {"chiave": "DEV-EMITTENTE-B", "codice": "DEVB", "ragione_sociale": "Emittente di prova B", "magazzino": "DEVB-MAG"}]';
@@ -58,6 +60,11 @@ DECLARE
         {"chiave": "DEV-CLIENTE-2", "ragione_sociale": "Cliente di prova 2", "emittente": "DEVA"},
         {"chiave": "DEV-CLIENTE-3", "ragione_sociale": "Cliente di prova 3", "emittente": "DEVA"},
         {"chiave": "DEV-CLIENTE-B", "ragione_sociale": "Cliente di prova B", "emittente": "DEVB"}]';
+    c_privati    CONSTANT jsonb := '[
+        {"chiave": "DEV-PRIVATO-1", "cognome": "Privato", "nome": "Prova", "emittente": "DEVA"}]';
+    -- Le persone degli operatori che sono anche clienti: lo stesso soggetto.
+    c_persone_clienti CONSTANT jsonb := '[
+        {"chiave": "DEV-PERSONA-MULTIVESTE", "emittente": "DEVA"}]';
     c_fornitori  CONSTANT jsonb := '[
         {"chiave": "DEV-FORNITORE-1", "ragione_sociale": "Fornitore di prova 1"}]';
     c_profili    CONSTANT jsonb := '[
@@ -71,16 +78,16 @@ DECLARE
         {"username": "dev.emittente",  "super_admin": false, "profilo": "DEV_OPERATIVO", "whitelist": true,  "secondo_fattore": false, "override": []},
         {"username": "dev.multiveste", "super_admin": false, "profilo": "DEV_LETTURA",   "whitelist": true,  "secondo_fattore": false, "override": []}]';
     c_vesti      CONSTANT jsonb := '[
-        {"username": "dev.portale1",   "veste": "CLIENTE",           "radice": "DEV-CLIENTE-1",   "ruolo": "CL", "emittente": "DEVA"},
+        {"username": "dev.portale1",   "veste": "CLIENTE",           "radice": "DEV-PRIVATO-1",   "ruolo": "CL", "emittente": "DEVA"},
         {"username": "dev.portale2",   "veste": "CLIENTE",           "radice": "DEV-CLIENTE-2",   "ruolo": "CL", "emittente": "DEVA"},
         {"username": "dev.fornitore",  "veste": "FORNITORE_PORTALE", "radice": "DEV-FORNITORE-1", "ruolo": "FO", "emittente": null},
-        {"username": "dev.multiveste", "veste": "CLIENTE",           "radice": "DEV-CLIENTE-3",   "ruolo": "CL", "emittente": "DEVA"}]';
+        {"username": "dev.multiveste", "veste": "CLIENTE",           "radice": "DEV-PERSONA-MULTIVESTE", "ruolo": "CL", "emittente": "DEVA"}]';
 BEGIN
     -- =========================================================
     -- Scopo:
     --   Creare o riallineare i dati di sviluppo dell'elenco
-    --   (emittenti A e B coi magazzini, clienti 1, 2 e B,
-    --   fornitore 1, gli utenti dev.* con persone, vesti,
+    --   (emittenti A e B coi magazzini, societa' clienti 1, 2,
+    --   3 e B, privato 1, fornitore 1, gli utenti dev.* con persone, vesti,
     --   profili, whitelist, override ed emittente attivo), e
     --   etichettarne le radici. Una riga per radice.
     --
@@ -89,6 +96,8 @@ BEGIN
     --     valore vero dell'ambiente);
     --   - una radice si ritrova dalla sua etichetta; un omonimo
     --     senza etichetta e' E_RADICE_DI_PROVA_SENZA_ETICHETTA;
+    --   - una veste esterna accesa su un soggetto di prova e non
+    --     piu' nell'elenco si spegne (non si revoca);
     --   - le GUC di sessione si rimettono com'erano.
     -- =========================================================
 
@@ -116,6 +125,8 @@ BEGIN
     -- I cataloghi.
     SELECT t.id INTO v_tsd_sc FROM config.tipi_soggetto_dettaglio t
      WHERE t.codice_interno = 'SC' AND t.stato_iso2 = 'IT';
+    SELECT t.id INTO v_tsd_pr FROM config.tipi_soggetto_dettaglio t
+     WHERE t.codice_interno = 'PR' AND t.stato_iso2 = 'IT';
     SELECT fg.id INTO v_forma_srl FROM config.forme_giuridiche fg
      WHERE fg.codice = 'SRL' AND fg.attivo;
     SELECT min(p.id) INTO v_prov FROM config.province p;
@@ -242,6 +253,48 @@ BEGIN
                JOIN config.tipi_indirizzi ti ON ti.id = m.tipo_indirizzo_id
               WHERE m.tipo_soggetto_dettaglio_id = v_tsd_sc AND anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura(
                v_tsd_sc, m.tipo_indirizzo_id, script.fn_data_operativa());
+            INSERT INTO dbops.soggetti_di_prova (soggetto_id, chiave) VALUES (v_sog, v_el ->> 'chiave');
+
+            PERFORM anagrafiche.fn_crea_cliente(
+                p_soggetto_id                 := v_sog,
+                p_utility_id                  := v_utility,
+                p_billing_account             := jsonb_build_object('categoria_cliente_id', v_categoria,
+                                                                    'valuta_id', v_valuta),
+                p_indirizzi                   := jsonb_build_array(jsonb_build_object(
+                                                     'indirizzo_dettaglio_id', v_det,
+                                                     'tipo_indirizzo_codice_interno', 'FATT')),
+                p_emittente_soggetto_ruolo_id := (v_emittenti -> (v_el ->> 'emittente') ->> 'sr')::bigint);
+            v_esito := 'creata';
+        ELSE
+            v_esito := 'riallineata';
+        END IF;
+
+        v_radici := v_radici || jsonb_build_object(v_el ->> 'chiave', v_sog);
+        tipo := 'SOGGETTO'; chiave := v_el ->> 'chiave'; radice_id := v_sog::text;
+        esito := v_esito; secondo_fattore := NULL;
+        RETURN NEXT;
+    END LOOP;
+
+    -- 3-bis. I CLIENTI PRIVATI: persone fisiche senza partita IVA.
+    FOR v_el IN SELECT e FROM jsonb_array_elements(c_privati) AS e LOOP
+        SELECT sp.soggetto_id INTO v_sog FROM dbops.soggetti_di_prova sp
+         WHERE sp.chiave = v_el ->> 'chiave';
+
+        IF v_sog IS NULL THEN
+            v_sog := anagrafiche.fn_crea_soggetto_pf(
+                         p_cognome                    := v_el ->> 'cognome',
+                         p_nome                       := v_el ->> 'nome',
+                         p_codice_fiscale             := dbops.fn_pgtap_cf_libero(
+                                                             v_el ->> 'cognome', v_el ->> 'nome', 'M'),
+                         p_email                      := lower(v_el ->> 'chiave') || '@sviluppo.invalid',
+                         p_sesso                      := 'M',
+                         p_stato_iso2                 := 'IT',
+                         p_tipo_soggetto_dettaglio_id := v_tsd_pr);
+            PERFORM anagrafiche.fn_crea_indirizzo_soggetto(v_sog, jsonb_build_object('tipo_indirizzo_codice_interno', ti.codice_interno, 'indirizzo_dettaglio_id', v_det))
+               FROM config.tipi_soggetto_dettaglio_tipi_indirizzo m
+               JOIN config.tipi_indirizzi ti ON ti.id = m.tipo_indirizzo_id
+              WHERE m.tipo_soggetto_dettaglio_id = v_tsd_pr AND anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura(
+               v_tsd_pr, m.tipo_indirizzo_id, script.fn_data_operativa());
             INSERT INTO dbops.soggetti_di_prova (soggetto_id, chiave) VALUES (v_sog, v_el ->> 'chiave');
 
             PERFORM anagrafiche.fn_crea_cliente(
@@ -445,6 +498,36 @@ BEGIN
         RETURN NEXT;
     END LOOP;
 
+    -- 5-bis. LE PERSONE DEGLI OPERATORI CHE SONO ANCHE CLIENTI: lo stesso
+    --    soggetto, perche' una credenziale e' di una persona fisica sola.
+    --    La riga della radice l'ha gia' resa il passo 5.
+    FOR v_el IN SELECT e FROM jsonb_array_elements(c_persone_clienti) AS e LOOP
+        SELECT sp.soggetto_id INTO v_sog FROM dbops.soggetti_di_prova sp
+         WHERE sp.chiave = v_el ->> 'chiave';
+        v_azienda := (v_emittenti -> (v_el ->> 'emittente') ->> 'sr')::bigint;
+
+        IF NOT EXISTS (
+               SELECT 1
+                 FROM anagrafiche.soggetti_ruoli sr
+                 JOIN config.tipi_ruoli tr ON tr.id = sr.tipo_ruolo_id AND tr.codice_interno = 'CL'
+                 JOIN anagrafiche.billing_account ba ON ba.soggetto_ruolo_id = sr.id
+                 JOIN anagrafiche.emittenti_fiscali_billing_account efba ON efba.billing_account_id = ba.id
+                WHERE sr.soggetto_id = v_sog
+                  AND efba.emittente_soggetto_ruolo_id = v_azienda) THEN
+            PERFORM anagrafiche.fn_crea_cliente(
+                p_soggetto_id                 := v_sog,
+                p_utility_id                  := v_utility,
+                p_billing_account             := jsonb_build_object('categoria_cliente_id', v_categoria,
+                                                                    'valuta_id', v_valuta),
+                p_indirizzi                   := jsonb_build_array(jsonb_build_object(
+                                                     'indirizzo_dettaglio_id', v_det,
+                                                     'tipo_indirizzo_codice_interno', 'FATT')),
+                p_emittente_soggetto_ruolo_id := v_azienda);
+        END IF;
+
+        v_radici := v_radici || jsonb_build_object(v_el ->> 'chiave', v_sog);
+    END LOOP;
+
     -- 6. I MAGAZZINI PREDEFINITI degli emittenti, per conto di
     --    dev.smoke dentro l'emittente: il guard di scope della
     --    tabella vuole un operatore (dentro una DEFINER senza
@@ -518,12 +601,14 @@ BEGIN
            AND idg.ruolo_applicativo = (v_el ->> 'veste')::config.ruolo_applicativo
            AND idg.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM v_azienda;
         IF v_idg IS NULL THEN
-            PERFORM anagrafiche.fn_crea_veste(v_au, v_sr,
-                                              (v_el ->> 'veste')::config.ruolo_applicativo, v_azienda, true);
+            v_idg := anagrafiche.fn_crea_veste(v_au, v_sr,
+                                               (v_el ->> 'veste')::config.ruolo_applicativo, v_azienda, true);
         ELSE
             PERFORM anagrafiche.fn_accendi_veste(v_idg, v_au,
                                                  ARRAY[(v_el ->> 'veste')]::config.ruolo_applicativo[]);
         END IF;
+
+        v_vesti := v_vesti || v_idg;
 
         -- Una credenziale con piu' vesti (dev.multiveste) si dice una volta.
         IF NOT (v_el ->> 'username') = ANY (v_fatte) THEN
@@ -534,6 +619,25 @@ BEGIN
         END IF;
     END LOOP;
 
+    -- 8. LE VESTI CHE L'ELENCO NON HA: si spengono, se stanno su un
+    --    soggetto di prova. Senza, una credenziale spostata su un privato
+    --    terrebbe l'obbligo del secondo fattore della societa' di prima.
+    --    ⛔ Non si revocano: la revoca e' una decisione, e tiene.
+    UPDATE anagrafiche.identita_digitali idg
+       SET attivo = false
+     WHERE idg.attivo
+       AND idg.ruolo_applicativo IN ('CLIENTE', 'FORNITORE_PORTALE')
+       AND NOT idg.id = ANY (v_vesti)
+       AND idg.auth_user_id IN (
+               SELECT cp.auth_user_id
+                 FROM dbops.credenziali_di_prova cp
+                 JOIN jsonb_array_elements(c_vesti) AS e ON e ->> 'username' = cp.chiave)
+       AND EXISTS (
+               SELECT 1
+                 FROM anagrafiche.soggetti_ruoli sr
+                 JOIN dbops.soggetti_di_prova sp ON sp.soggetto_id = sr.soggetto_id
+                WHERE sr.id = idg.soggetto_ruolo_id);
+
     -- Le GUC com'erano.
     PERFORM set_config('app.current_user_id', COALESCE(v_guc_user, ''), true);
     PERFORM set_config('app.current_emittente_id', COALESCE(v_guc_ef, ''), true);
@@ -542,7 +646,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_provisiona_dati_di_sviluppo(p_password_hash jsonb)
-IS 'Verbo dei dati di sviluppo: crea o riallinea gli utenti e i soggetti di prova (le aziende DEVA e DEVB coi magazzini predefiniti; i clienti 1, 2 e 3 su A, B su B, con il billing account legato alla loro azienda; il fornitore 1; gli operatori dev.smoke SUPER_ADMIN, dev.lettura e dev.bloccato col profilo DEV_LETTURA, dev.bloccato con vendite.contratto BLOCCATO, dev.emittente con DEV_OPERATIVO, dev.multiveste; le vesti CLIENTE sull''azienda A di dev.portale1, dev.portale2 e di dev.multiveste, sul cliente 3, e la veste FORNITORE_PORTALE di dev.fornitore) e ne etichetta le radici in dbops.credenziali_di_prova e dbops.soggetti_di_prova (anche le persone degli operatori, DEV-PERSONA-<NOME>). Per prima cosa l''ambiente: fuori da SVILUPPO E_DATI_DI_SVILUPPO_IN_PRODUZIONE (dbops.fn_dati_di_sviluppo_ammessi_su_valori), non dichiarato E_CONFIG_MANCANTE. Idempotente per chiave: una radice etichettata si riallinea (vesti accese, ritrovate per credenziale, ruolo, tipo e azienda; profili riscritti su tutte le aree, whitelist su A, override, azienda attiva A, password se data); un omonimo senza etichetta (username, sigla di un''azienda) e'' E_RADICE_DI_PROVA_SENZA_ETICHETTA. p_password_hash: username -> hash Django; assente alla nascita = password inutilizzabile, assente dopo = invariata. Scrive solo dai building block e dalle madri (le vesti con anagrafiche.fn_crea_veste, gli indirizzi dei soggetti con anagrafiche.fn_crea_indirizzo_soggetto); sue sono le etichette e la password di una credenziale riallineata. SECURITY DEFINER: e'' l''unico scrittore delle etichette. Le GUC app.current_user_id e app.current_emittente_id le governa lui (vuote per i billing account, dev.smoke per i magazzini) e le rimette com''erano. Il secondo fattore lo fa il backend dopo: la colonna secondo_fattore dice chi deve averlo. Ritorna una riga per radice (tipo, chiave, radice_id, esito creata o riallineata, secondo_fattore).';
+IS 'Verbo dei dati di sviluppo: crea o riallinea gli utenti e i soggetti di prova (le aziende DEVA e DEVB coi magazzini predefiniti; le societa'' clienti 1, 2 e 3 su A, B su B, e il privato 1 su A, con il billing account legato alla loro azienda; il fornitore 1; gli operatori dev.smoke SUPER_ADMIN, dev.lettura e dev.bloccato col profilo DEV_LETTURA, dev.bloccato con vendite.contratto BLOCCATO, dev.emittente con DEV_OPERATIVO, dev.multiveste; le vesti CLIENTE sull''azienda A di dev.portale1, sul privato 1, di dev.portale2, sulla societa'' 2, e di dev.multiveste, sulla sua stessa persona, e la veste FORNITORE_PORTALE di dev.fornitore) e ne etichetta le radici in dbops.credenziali_di_prova e dbops.soggetti_di_prova (anche le persone degli operatori, DEV-PERSONA-<NOME>). Per prima cosa l''ambiente: fuori da SVILUPPO E_DATI_DI_SVILUPPO_IN_PRODUZIONE (dbops.fn_dati_di_sviluppo_ammessi_su_valori), non dichiarato E_CONFIG_MANCANTE. Idempotente per chiave: una radice etichettata si riallinea (vesti accese, ritrovate per credenziale, ruolo, tipo e azienda; persona, rapporto e veste degli operatori resi validi oggi; profili riscritti su tutte le aree, whitelist su A, override, azienda attiva A, password se data); le vesti esterne di queste credenziali su un soggetto di prova che l''elenco non ha si spengono, senza revocarle; un omonimo senza etichetta (username, sigla di un''azienda) e'' E_RADICE_DI_PROVA_SENZA_ETICHETTA. p_password_hash: username -> hash Django; assente alla nascita = password inutilizzabile, assente dopo = invariata. Scrive dai building block e dalle madri (le vesti con anagrafiche.fn_crea_veste, gli indirizzi dei soggetti con anagrafiche.fn_crea_indirizzo_soggetto); sue sono le etichette, la password di una credenziale riallineata e il riallineamento di vesti, persone e rapporti. SECURITY DEFINER: e'' l''unico scrittore delle etichette. Le GUC app.current_user_id e app.current_emittente_id le governa lui (vuote per i billing account, dev.smoke per i magazzini) e le rimette com''erano. La colonna secondo_fattore dice a chi il backend lo configura dopo (dev.smoke), non chi ne ha l''obbligo: quello lo dice script.fn_totp_obbligatorio, e dev.portale2 e dev.fornitore, che entrano per una societa'', se lo configurano al primo ingresso. Ritorna una riga per radice (tipo, chiave, radice_id, esito creata o riallineata, secondo_fattore).';
 ```
 
 </div>
