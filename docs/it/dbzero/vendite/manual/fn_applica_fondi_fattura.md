@@ -87,9 +87,7 @@ si muove.
 >
 > 🔴 E nell'estrarla è saltato fuori un difetto che nessuno cercava: la capienza
 > veniva calcolata **due volte sulla stessa riga**, una per il segno e una per il
-> valore assoluto. È una funzione `VOLATILE` che interroga `pagamenti`: non solo
-> il doppio del lavoro, ma **due valutazioni indipendenti** che in teoria possono
-> rispondere numeri diversi — accettando metà condizione e rifiutando l'altra.
+> valore assoluto: il doppio delle letture su `pagamenti`, per un numero solo.
 > Adesso si legge una volta, in `LATERAL`.
 
 ---

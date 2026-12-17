@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_listino_riga_rettificabile(p_listino_riga_id)`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -20,8 +20,8 @@ solleva.
 | # | Codice | `reason` | Quando |
 | --- | --- | --- | --- |
 | 1 | `E_RIGA_LISTINO_RETTIFICA_IN_BOZZA` | `VERSIONE_IN_BOZZA` | la versione è in bozza: la riga si modifica, non si rettifica |
-| 2 | `E_RIGA_LISTINO_VERSIONE_CHIUSA` | `VERSIONE_CHIUSA` | la versione è CHIUSA |
-| 3 | `E_RIGA_LISTINO_RETTIFICA_NON_IN_VIGORE` | `NON_IN_VIGORE` | la versione non è quella in vigore alla data operativa: non è ancora iniziata, o è già finita |
+| 2 | `E_RIGA_LISTINO_VERSIONE_CHIUSA` | `VERSIONE_CHIUSA` | la versione è finita: la sua fine è passata |
+| 3 | `E_RIGA_LISTINO_RETTIFICA_NON_IN_VIGORE` | `NON_IN_VIGORE` | la versione non è quella in vigore alla data operativa: non è ancora iniziata |
 | 4 | `E_RIGA_LISTINO_PROPAGATA` | `RIGA_PROPAGATA` | il prezzo della riga è già stato usato da un documento |
 
 Le `reason_key`: `vendite.listini.azione_reason.versione_in_bozza`, `.versione_chiusa`,

@@ -16,9 +16,9 @@ CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_colonne
  RETURNS trigger
  LANGUAGE plpgsql
 AS $function$
--- Scopo: le colonne del ripensamento e dell'esito dello scarto le
+-- Scopo: le colonne del fondo, del ripensamento e dell'esito dello scarto le
 --   scrive solo il verbo che ne e' la sede, e solo nel momento giusto.
--- Uso: BEFORE INSERT OR UPDATE OF <le sei colonne> FOR EACH ROW, a10.
+-- Uso: BEFORE INSERT OR UPDATE OF <le sette colonne> FOR EACH ROW, a10.
 -- ⭐ «Il verbo» e' il proprietario della tabella
 --    (script.fn_is_proprietario_tabella): dentro un verbo SECURITY
 --    DEFINER si', per l'applicazione mai. Nessuna GUC: il fatto lo
@@ -43,6 +43,12 @@ BEGIN
         THEN
             v_colonna := 'ripensa_riga_id';
             v_motivo  := 'RIPENSAMENTO_SOLO_DAL_VERBO';
+        -- Il legame col fondo nasce solo dal sync dei fondi.
+        ELSIF num_nulls(NEW.fondo_source_id) = 0
+              AND v_proprietario IS NOT TRUE
+        THEN
+            v_colonna := 'fondo_source_id';
+            v_motivo  := 'FONDO_SOLO_DAL_VERBO';
         -- Nessuna riga nasce con lo scarto gia' chiuso.
         ELSIF num_nulls(NEW.esito_scarto, NEW.nota_esito_scarto,
                         NEW.data_esito_scarto, NEW.user_esito_scarto) < 4
@@ -57,6 +63,10 @@ BEGIN
         THEN
             v_colonna := 'ripensa_riga_id';
             v_motivo  := 'RIPENSAMENTO_IMMUTABILE';
+        -- Il fondo da cui la riga nasce non cambia, per nessuno.
+        ELSIF NEW.fondo_source_id IS DISTINCT FROM OLD.fondo_source_id THEN
+            v_colonna := 'fondo_source_id';
+            v_motivo  := 'FONDO_IMMUTABILE';
         ELSIF NEW.esito_scarto IS DISTINCT FROM OLD.esito_scarto
            OR NEW.nota_esito_scarto IS DISTINCT FROM OLD.nota_esito_scarto
            OR NEW.data_esito_scarto IS DISTINCT FROM OLD.data_esito_scarto
@@ -100,7 +110,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_colonne_verbo()
-IS 'Guard delle colonne della riga contabile che scrive solo un verbo (BEFORE INSERT OR UPDATE OF ripensa_riga_id, ruolo_ripensamento, esito_scarto, nota_esito_scarto, data_esito_scarto, user_esito_scarto; fase a10). Il verbo e'' il proprietario della tabella (script.fn_is_proprietario_tabella), cioe'' una funzione SECURITY DEFINER. (1) ripensa_riga_id e ruolo_ripensamento si scrivono alla nascita e solo dal proprietario (pagamenti.fn_ripensa_righe), e poi non cambiano per nessuno. (2) Le quattro colonne dell''esito dello scarto non si scrivono alla nascita; si scrivono dal proprietario (pagamenti.fn_chiudi_scartata), con esito_scarto valorizzato, senza cambiare lo stato, e solo dove lo scarto si chiude: lo dice script.fn_check_scarto_chiudibile sulla riga com''era, la stessa check del verbo e della superficie (riga attiva di una distinta registrata, scartata, senza esito, non ripensata). Ogni violazione solleva E_RIGA_CONTABILE_COLONNA_DEL_VERBO (TECNICO), con il motivo nel dettaglio: RIPENSAMENTO_SOLO_DAL_VERBO, RIPENSAMENTO_IMMUTABILE, ESITO_ALLA_NASCITA, ESITO_SOLO_DAL_VERBO, ESITO_ASSENTE, STATO_CAMBIATO, o il primo motivo della check (DISTINTA_NON_REGISTRATA, NON_ATTIVA, NON_SCARTATA, GIA_CHIUSA, RIPENSATA). La completezza delle colonne la dicono i vincoli CHECK della tabella.';
+IS 'Guard delle colonne della riga contabile che scrive solo un verbo (BEFORE INSERT OR UPDATE OF fondo_source_id, ripensa_riga_id, ruolo_ripensamento, esito_scarto, nota_esito_scarto, data_esito_scarto, user_esito_scarto; fase a10). Il verbo e'' il proprietario della tabella (script.fn_is_proprietario_tabella), cioe'' una funzione SECURITY DEFINER. (1) ripensa_riga_id e ruolo_ripensamento si scrivono alla nascita e solo dal proprietario (pagamenti.fn_ripensa_righe), e poi non cambiano per nessuno. (2) Le quattro colonne dell''esito dello scarto non si scrivono alla nascita; si scrivono dal proprietario (pagamenti.fn_chiudi_scartata), con esito_scarto valorizzato, senza cambiare lo stato, e solo dove lo scarto si chiude: lo dice script.fn_check_scarto_chiudibile sulla riga com''era, la stessa check del verbo e della superficie (riga attiva di una distinta registrata, scartata, senza esito, non ripensata). Ogni violazione solleva E_RIGA_CONTABILE_COLONNA_DEL_VERBO (TECNICO), con il motivo nel dettaglio: RIPENSAMENTO_SOLO_DAL_VERBO, RIPENSAMENTO_IMMUTABILE, ESITO_ALLA_NASCITA, ESITO_SOLO_DAL_VERBO, ESITO_ASSENTE, STATO_CAMBIATO, o il primo motivo della check (DISTINTA_NON_REGISTRATA, NON_ATTIVA, NON_SCARTATA, GIA_CHIUSA, RIPENSATA). (3) fondo_source_id, l''atto del fondo fattura da cui la riga nasce, si scrive alla nascita e solo dal proprietario (vendite.fn_sync_contabili_fondo_fattura), e poi non cambia: FONDO_SOLO_DAL_VERBO, FONDO_IMMUTABILE. La completezza delle colonne la dicono i vincoli CHECK della tabella.';
 ```
 
 </div>

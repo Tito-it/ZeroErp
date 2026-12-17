@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_listino_versione_in_vigore`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -25,14 +25,14 @@
 
 **La versione di un listino in vigore a una data**: quella fuori dalla bozza (non nello
 stato che il vocabolario `config.stati_doc_listino_versioni` marca `iniziale`; col seed,
-ATTIVA o CHIUSA), attiva, la cui validità contiene la data. `NULL` se non ce n'è una. La
+ATTIVA), accesa, la cui validità contiene la data. `NULL` se non ce n'è una. La
 bozza non è mai in vigore: una bozza non è operativa. È la stessa lettura di
 `vendite.fn_listino_ha_storia` e del percorso rapido del resolver, che la bozza la leggono
 anche loro da `iniziale`.
 
 ⚠️ Che la versione valida sia al più una lo garantisce `ex_listini_versioni_no_overlap`, che
-porta nel predicato gli id del seed fuori dalla bozza (un vincolo non legge un'altra
-tabella): li confronta coi codici `vendite/test-listino-versione-al-modello-v1`.
+porta nel predicato l'id del seed fuori dalla bozza (un vincolo non legge un'altra
+tabella): lo confronta col codice `vendite/test-listino-versione-al-modello-v1`.
 
 ---
 
@@ -51,15 +51,14 @@ due risposte **si chiude**. Le sette copie sono state ritirate nello stesso giro
 
 | Regola | Dove |
 | --- | --- |
-| una versione passa ad ATTIVA → CHIUSA solo a fine validità già passata | `trgfn_listini_versioni_guard_transizione_stato` |
-| due versioni **ATTIVE o CHIUSE** dello stesso listino non si sovrappongono | `ex_listini_versioni_no_overlap` (esteso a CHIUSA il 2026-09-28) |
-| di una versione **CHIUSA** non si modifica niente, date comprese (rev 2026-10-28) | `trgfn_listini_versioni_guard_per_stato` |
+| due versioni **fuori dalla bozza** dello stesso listino non si sovrappongono | `ex_listini_versioni_no_overlap`: vale per ogni versione attivata, anche finita |
+| di una versione finita con una successiva non si modifica niente, date comprese; di ogni altra versione attivata si cambia la sola fine, dai verbi | `trgfn_listini_versioni_guard_per_stato` |
 
 Per questo la funzione **non ordina né limita**: se un giorno le righe fossero
 due, il difetto sarebbe il vincolo, e va corretto lì. «Una» e «tutte le valide»
 sono la stessa cosa.
 
-⭐ **Risponde anche per il passato**: una versione CHIUSA è in vigore per il suo
+⭐ **Risponde anche per il passato**: una versione finita è in vigore per il suo
 periodo. È ciò che serve al risolutore del prezzo, che lavora sulla data del
 documento, non su oggi.
 

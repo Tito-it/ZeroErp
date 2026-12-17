@@ -31,8 +31,8 @@ DECLARE
 BEGIN
     -- ==========================================================
     -- Scopo: attivare una versione di listino, chiudendo le
-    --   precedenti. Vedi l'intestazione dei changeSet 20261028-12, -32
-    --   e 20261029-09.
+    --   precedenti che si sovrappongono e non sono finite.
+    --   'ATTIVA' per codice: questo verbo e' l'unico che la scrive.
     -- ==========================================================
     v_utente := script.fn_utente_di_sessione('vendite.fn_attiva_versione_listino');
 
@@ -46,13 +46,26 @@ BEGIN
             'p_versione_id (obbligatorio, maggiore di zero)');
     END IF;
 
-    SELECT lv.stato_doc_listino_versione_id, s.codice_interno
-      INTO v_stato_da_id, v_stato_da
-      FROM vendite.listini_versioni lv
-      JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
-     WHERE lv.id = p_versione_id
-       AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
-       FOR UPDATE OF lv;
+    -- Prima la riga del listino: due gesti sulle versioni dello stesso
+    -- listino passano uno alla volta. Senza, uno riaprirebbe una finita
+    -- mentre l'altro attiva la successiva. Fuori perimetro non blocca
+    -- niente, e risponde il blocco della versione qui sotto.
+    PERFORM 1
+       FROM vendite.listini l
+      WHERE l.id = (SELECT lv.listino_id
+                      FROM vendite.listini_versioni lv
+                     WHERE lv.id = p_versione_id
+                       AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id))
+        FOR NO KEY UPDATE;
+
+    -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+    -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+    -- piu' la riga («non esiste» al posto del motivo vero).
+    PERFORM 1
+       FROM vendite.listini_versioni lv
+      WHERE lv.id = p_versione_id
+        AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
             'vendite', 'vendite.fn_attiva_versione_listino',
@@ -61,6 +74,12 @@ BEGIN
             jsonb_build_object('id', p_versione_id), NULL::uuid,
             VARIADIC ARRAY[]::text[]);
     END IF;
+
+    SELECT lv.stato_doc_listino_versione_id, s.codice_interno
+      INTO v_stato_da_id, v_stato_da
+      FROM vendite.listini_versioni lv
+      JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+     WHERE lv.id = p_versione_id;
 
     -- 2. Prima riga comune: lo stato che ha gia', l'azione.
     v_stato_a_id := script.fn_doc_stato_id('vendite.listini_versioni'::regclass, c_attiva);
@@ -87,7 +106,7 @@ BEGIN
     -- 4. Le precedenti che si sovrappongono si chiudono il giorno
     --    prima della decorrenza nuova: lo stesso lettore
     --    dell'anteprima. Una alla volta, con la porta aperta
-    --    sulla sua versione (il guard per stato, 20261029-07).
+    --    sulla sua versione (il guard per stato).
     FOR v_prec_id, v_fine IN
         SELECT d.versione_id, d.valido_al_dopo
           FROM vendite.fn_versioni_listino_da_chiudere(p_versione_id) d
@@ -109,7 +128,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_attiva_versione_listino(p_versione_id bigint)
-IS 'VERBO dell''attivazione di una versione di listino (BOZZA -> ATTIVA), in una transazione: la versione FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_listino_versione: DEFINER, la RLS non c''e''; fuori perimetro E_VENDITE_LISTINO_VERSIONE_NOT_FOUND); la prima riga comune (script.fn_guard_passaggio: E_DOC_GIA_NELLO_STATO, l''azione attiva_listino della riga del passaggio); prima cio'' che vieta (il primo motivo di script.fn_check_versione_listino_attivabile: spenta, senza prezzi); poi le versioni precedenti che si sovrappongono prendono valido_al = decorrenza - 1 (vendite.fn_versioni_listino_da_chiudere, lo stesso lettore dell''anteprima: decisione D3 di sviluppo-listini-v2); infine lo stato dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta). Ritorna versione, stati (codice_interno) e quante versioni ha chiuso. Prende il posto di listini_service.fn_change_versione_state (regole, chiusura delle precedenti e UPDATE dello stato nel backend). EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §16 (L-3, L-4, Tid 2026-10-28). Rev 2026-10-29 (20261029-09, §16.15, C-4 = a di Tid): le precedenti si chiudono una alla volta con la porta aperta sulla loro versione (GUC transazionale zeroerp.listino_versione_fine = id: la onora vendite.trgfn_listini_versioni_guard_per_stato insieme al proprietario della tabella), perche'' la fine di una ATTIVA cambia solo dai verbi.';
+IS 'VERBO dell''attivazione di una versione di listino (BOZZA -> ATTIVA), in una transazione: prima la riga del listino (FOR NO KEY UPDATE: i gesti sulle versioni dello stesso listino passano uno alla volta), poi la versione FOR UPDATE, nel perimetro (script.fn_scope_ef_whitelist_via_listino_versione: DEFINER, la RLS non c''e''; fuori perimetro E_VENDITE_LISTINO_VERSIONE_NOT_FOUND); la prima riga comune (script.fn_guard_passaggio: E_DOC_GIA_NELLO_STATO, l''azione attiva_listino della riga del passaggio); prima cio'' che vieta (il primo motivo di script.fn_check_versione_listino_attivabile); poi le versioni precedenti che si sovrappongono e non sono ancora finite prendono valido_al = decorrenza - 1 (vendite.fn_versioni_listino_da_chiudere, lo stesso lettore dell''anteprima), una alla volta con la porta aperta sulla loro versione (GUC transazionale zeroerp.listino_versione_fine = id: la onora vendite.trgfn_listini_versioni_guard_per_stato insieme al proprietario della tabella); infine lo stato dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta). ATTIVA vuol dire «non e'' piu'' una bozza»: se la versione e'' futura, in vigore o finita lo dicono le date. Il codice e'' scritto qui perche'' questo verbo e'' l''unico che lo scrive. Una bozza con la fine gia'' passata si attiva, e nasce finita. Ritorna versione, stati (codice_interno) e quante versioni ha chiuso. Il permesso d''area resta al backend. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''applicazione.';
 ```
 
 </div>

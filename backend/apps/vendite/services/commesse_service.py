@@ -1238,6 +1238,8 @@ def _prezzo_dal_listino(
         utility_id=att.get("utility_id"),
         emittente_soggetto_ruolo_id=att.get("emittente_soggetto_ruolo_id"),
         meta=_V.optional_meta(att, "meta", function_name=function_name),
+        sorgente_codice_interno=att.get("sorgente_codice_interno"),
+        sorgente_id=att.get("sorgente_id"),
     )
     ErrorManager.require(
         argomenti is not None,

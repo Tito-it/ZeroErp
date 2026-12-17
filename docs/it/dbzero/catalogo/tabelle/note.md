@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/catalogo/manual/note.md" %}
 # 📚 Tabella `note`
 
+> 📝 **Descrizione**
+>
+> Note testuali di catalogo, ancorate a un articolo o a un legame di distinta. Tabella padre partizionata per target_tipo, col codice di config.tipi_entita: ARTICOLO nella partizione catalogo.note_articoli, ARTICOLO_COMPONENTE in catalogo.note_articoli_componenti. Ha la forma delle note degli altri schemi: un testo non vuoto (chk_note_testo_non_vuoto), user_insert e user_update text, tx_id. Annota l'anagrafica intera, mai una riga (chk_note_catalogo_ancora_documento). La nota non tiene acceso il suo bersaglio e non chiede che sia acceso: e' un'eccezione dell'automazione ATTIVO (dbops.automazione_attivo_eccezioni). Si scrive sulla partizione; si legge da catalogo.vw_note.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

@@ -67,7 +67,7 @@ export function getVersioneCloneDefaults(listinoId, srcVersioneId) {
 }
 
 // Scopo: Defaults chiusura versione: default_valido_al (existing oppure
-//        oggi+lead_gg), current_valido_al (per UX "ha gia chiusura").
+//        oggi+lead_gg; null su una versione finita), current_valido_al (per UX "ha gia chiusura").
 export function getVersioneCloseDefaults(listinoId, versioneId) {
   return api.get(`/vendite/listini/${listinoId}/versioni/${versioneId}/close-defaults/`)
 }

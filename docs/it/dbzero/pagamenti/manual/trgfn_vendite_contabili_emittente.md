@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_emittente`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,6 +42,15 @@ riceve dell'emittente che il canale o la sessione indicano.
   obbligatoria. Riempirlo di nuovo sarebbe un cambio di emittente che nessuno ha chiesto.
 * Con emittente e canale entrambi presenti, il trigger controlla soltanto che il canale sia
   dell'emittente: spostare la distinta sul canale di un altro emittente è rifiutato.
+
+---
+
+### Il canale resta fermo mentre la distinta nasce
+
+Prima di risolvere, il trigger prende il canale nominato con un lucchetto condiviso
+(`FOR KEY SHARE`). Chi modifica il canale col suo verbo lo prende intero: così una distinta e un
+cambio di conto, o un ritiro, scritti nello stesso momento si mettono in fila, e il secondo giudica
+ciò che il primo ha scritto.
 
 ---
 

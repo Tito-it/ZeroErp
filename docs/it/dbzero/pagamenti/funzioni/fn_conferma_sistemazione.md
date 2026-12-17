@@ -34,6 +34,9 @@ DECLARE
     v_operatore       pagamenti.sistemazioni.user_esecuzione%TYPE;
     v_utente          config.user_override_aree.auth_user_id%TYPE;
     v_trovato         boolean;
+    v_dest_congelata  config.stati_doc_fiscale.congela_fiscale%TYPE;
+    v_dest_numero     vendite.fatture.numero%TYPE;
+    v_dest_residuo    vendite.fatture.totale_a_pagare%TYPE;
 BEGIN
     -- ── 0. Il permesso, prima di ogni altra cosa ─────────────
     -- Lo stesso della gemella fn_annulla_sistemazione: il livello
@@ -108,37 +111,81 @@ BEGIN
         );
     END IF;
 
-    -- ── 2. L'eccedenza, ADESSO ──────────────────────────────
+    -- ── 2. I documenti, e la fila ───────────────────────────
+    -- ⭐ Il riporto entra nel TOTALE della fattura di destinazione: la si
+    --   puo' toccare finche' non e' uno snapshot fiscale, la stessa soglia
+    --   che vendite.fn_check_fondo_cancellabile usa per disfarlo.
+    -- ⚠️ La riga si BLOCCA prima di leggerne lo stato, o un'altra sessione
+    --   potrebbe portarla oltre la soglia subito dopo. E si blocca prima
+    --   della fila qui sotto: e' l'ordine del ricalcolo.
+    -- ⛔ Blocco e lettura in DUE istruzioni. In una sola, dopo l'attesa PostgreSQL
+    --   rilegge la riga bloccata ma non lo stato in join: una fattura congelata
+    --   nel frattempo risulterebbe ancora modificabile.
+    IF v_atto.destinazione = 'RIPORTO' THEN
+        PERFORM 1
+           FROM vendite.fatture f
+          WHERE f.id = v_atto.fattura_destinazione_id
+            FOR NO KEY UPDATE;
+
+        SELECT COALESCE(sd.congela_fiscale, false), f.numero
+          INTO v_dest_congelata, v_dest_numero
+          FROM vendite.fatture f
+          LEFT JOIN config.stati_doc_fiscale sd ON sd.id = f.stato_doc_fiscale_id
+         WHERE f.id = v_atto.fattura_destinazione_id;
+
+        IF v_dest_congelata THEN
+            PERFORM script.fn_log_and_raise_error(
+                'database', 'pagamenti.fn_conferma_sistemazione',
+                'E_SISTEMAZIONE_DESTINAZIONE_CONGELATA',
+                jsonb_build_object(
+                    'detail', 'la fattura di destinazione e'' oltre la soglia di congelamento',
+                    'sistemazione_id', v_atto.id,
+                    'fattura_destinazione_id', v_atto.fattura_destinazione_id,
+                    'soglia', 'congela_fiscale',
+                    'bersaglio', jsonb_build_array(
+                        jsonb_build_object('tipo', 'FATTURA',
+                                           'id',   v_atto.fattura_destinazione_id::text))),
+                NULL::uuid,
+                COALESCE(v_dest_numero::text, 'con id ' || v_atto.fattura_destinazione_id::text)
+            );
+        END IF;
+    END IF;
+
+    -- ⭐ In fila su TUTTI i documenti dell'atto, con una chiamata sola e
+    --   prima di leggere lo spazio: due conferme sulla stessa eccedenza la
+    --   leggerebbero intera tutte e due. Un rimborso ne ha uno solo: il
+    --   NULL non chiede niente.
+    PERFORM pagamenti.fn_prendi_lucchetti_fatture(
+        ARRAY[v_atto.fattura_origine_id, v_atto.fattura_destinazione_id]);
+
+    -- ── 2-bis. L'eccedenza DISPONIBILE, adesso ──────────────
     SELECT * INTO v_fattura
       FROM vendite.fatture
      WHERE id = v_atto.fattura_origine_id;
 
-    SELECT s.saldo INTO v_saldo
-      FROM pagamenti.fn_get_saldo_fattura(v_atto.fattura_origine_id) s;
+    -- ⭐ La regola sta in pagamenti.fn_get_eccedenze_fatture, la stessa
+    --   dell'elenco: cio' che un altro atto confermato ha gia' impegnato
+    --   non si puo' usare due volte, anche se il suo denaro non e' ancora
+    --   registrato.
+    SELECT e.saldo, COALESCE(e.eccedenza_disponibile, 0)
+      INTO v_saldo, v_eccedenza
+      FROM pagamenti.fn_get_eccedenze_fatture(ARRAY[v_atto.fattura_origine_id]) e;
 
-    -- ⭐ «Il residuo ha cambiato segno», la stessa condizione della
-    --   vista e senza estremi fissi: vale identica su una fattura
-    --   e su una nota di credito.
-    v_eccedenza := CASE
-        WHEN sign(v_saldo) = -sign(v_fattura.totale_a_pagare) THEN abs(v_saldo)
-        ELSE 0
-    END;
-
-    IF abs(v_atto.importo) > v_eccedenza THEN
+    IF v_atto.importo > v_eccedenza THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'pagamenti.fn_conferma_sistemazione',
             'E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE',
             jsonb_build_object(
-                'detail', 'eccedenza attuale insufficiente',
+                'detail', 'eccedenza disponibile insufficiente',
                 'sistemazione_id', v_atto.id,
                 'fattura_origine_id', v_atto.fattura_origine_id,
-                'eccedenza', v_eccedenza,
+                'eccedenza_disponibile', v_eccedenza,
                 'importo', v_atto.importo
             ),
             NULL::uuid,
             v_atto.fattura_origine_id::text,
             to_char(v_eccedenza, 'FM999999990.00'),
-            to_char(abs(v_atto.importo), 'FM999999990.00')
+            to_char(v_atto.importo, 'FM999999990.00')
         );
     END IF;
 
@@ -148,7 +195,43 @@ BEGIN
     --   fattura sovra-incassata (saldo negativo) la riga esce
     --   negativa, su una nota sovra-rimborsata (saldo positivo)
     --   esce positiva. Nessun IF su «fattura o nota».
-    v_importo_riga := sign(v_saldo) * abs(v_atto.importo);
+    v_importo_riga := sign(v_saldo) * v_atto.importo;
+
+    -- ⭐ La compensazione copre il residuo della destinazione: se non ci
+    --   sta, sposterebbe l'eccedenza da un documento all'altro. Qui non c'e'
+    --   una forzatura: si registra un atto piu' piccolo. La regola e' quella
+    --   del guard della rata, che sulle righe di sistema tace.
+    -- ⚠️ Un totale non calcolato da' NULL, e vale «nessuno spazio».
+    IF v_atto.destinazione = 'COMPENSAZIONE' THEN
+        SELECT s.saldo - COALESCE(s.in_lavorazione, 0)
+          INTO v_dest_residuo
+          FROM pagamenti.fn_get_saldo_fattura(v_atto.fattura_destinazione_id) s;
+
+        IF NOT COALESCE(script.fn_check_importo_in_capienza(- v_importo_riga, v_dest_residuo), false) THEN
+            PERFORM script.fn_log_and_raise_error(
+                'database', 'pagamenti.fn_conferma_sistemazione',
+                'E_SISTEMAZIONE_DESTINAZIONE_NON_CAPIENTE',
+                jsonb_build_object(
+                    'detail', 'il documento di destinazione non ha spazio per l''importo',
+                    'sistemazione_id', v_atto.id,
+                    'fattura_destinazione_id', v_atto.fattura_destinazione_id,
+                    'residuo', v_dest_residuo,
+                    'importo', - v_importo_riga,
+                    'bersaglio', jsonb_build_array(
+                        jsonb_build_object('tipo', 'FATTURA',
+                                           'id',   v_atto.fattura_destinazione_id::text))),
+                NULL::uuid,
+                (SELECT COALESCE(f.numero::text, 'con id ' || f.id::text)
+                   FROM vendite.fatture f
+                  WHERE f.id = v_atto.fattura_destinazione_id),
+                -- Nel verso di questo atto: un documento gia' in credito non ha
+                -- niente da coprire, e il suo residuo negativo non si mostra.
+                to_char(CASE WHEN sign(v_dest_residuo) = sign(- v_importo_riga)
+                             THEN abs(v_dest_residuo) ELSE 0 END, 'FM999999990.00'),
+                to_char(v_atto.importo, 'FM999999990.00')
+            );
+        END IF;
+    END IF;
 
     -- ── 3. La strada ───────────────────────────────────────
     IF v_atto.destinazione = 'RIPORTO' THEN
@@ -198,19 +281,33 @@ BEGIN
         -- ⭐ Nasce ASSEGNATO, non DISPONIBILE: il riporto nomina gia'
         --   la fattura di destinazione, e un fondo disponibile
         --   sarebbe un credito che aspetta una decisione gia' presa.
+        -- ⭐ Col segno del saldo, come le righe delle altre due strade: un
+        --   credito del cliente e' NEGATIVO, e toglie dal totale della
+        --   fattura che lo riceve.
         INSERT INTO vendite.fatture_fondi_fattura_source (
             fattura_sorgente_id, tipo_fondo_fattura_id, importo, stato,
             fattura_figlia_id, data_assegnazione, user_assegnazione,
             billing_account_id, utility_id, tipo_doc_fiscale_id,
             emittente_soggetto_ruolo_id, valuta_id, origine, motivo, meta
         ) VALUES (
-            v_atto.fattura_origine_id, v_tipo_fondo_id, abs(v_atto.importo), 'ASSEGNATO',
+            v_atto.fattura_origine_id, v_tipo_fondo_id, v_importo_riga, 'ASSEGNATO',
             v_atto.fattura_destinazione_id, now(), v_operatore,
             v_fattura.billing_account_id, v_fattura.utility_id, v_fattura.tipo_doc_fiscale_id,
             v_atto.emittente_soggetto_ruolo_id, v_fattura.valuta_id, 'MANUALE', v_atto.motivo,
             jsonb_build_object('origine', 'SISTEMAZIONE', 'sistemazione_id', v_atto.id)
         )
         RETURNING id INTO v_fondo_id;
+
+        -- ⭐ E si APPLICA alla destinazione: senza questa riga il fondo
+        --   esisterebbe e la fattura non ne saprebbe niente.
+        INSERT INTO vendite.fatture_fondi_fattura (
+            fattura_id, tipo_fondo_fattura_id, importo,
+            riferimento_fattura_id, fondo_source_id, meta
+        ) VALUES (
+            v_atto.fattura_destinazione_id, v_tipo_fondo_id, v_importo_riga,
+            v_atto.fattura_origine_id, v_fondo_id,
+            jsonb_build_object('origine', 'SISTEMAZIONE', 'sistemazione_id', v_atto.id)
+        );
 
     ELSE
         -- RIMBORSO e COMPENSAZIONE: tutte e due producono una distinta.
@@ -346,6 +443,13 @@ BEGIN
            fondo_source_id = v_fondo_id
      WHERE s.id = v_atto.id;
 
+    -- ── 5. La fattura che riceve il riporto ─────────────────
+    -- ⚠️ DOPO l'atto: il ricalcolo riallinea i fondi, e deve trovare
+    --   questo gia' trattenuto dalla sua sistemazione.
+    IF v_atto.destinazione = 'RIPORTO' THEN
+        PERFORM vendite.fn_riallinea_figlia_fondo(v_atto.fattura_destinazione_id);
+    END IF;
+
     RETURN QUERY
     SELECT v_contabile_id,
            v_fondo_id,
@@ -358,7 +462,7 @@ END
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_conferma_sistemazione(p_sistemazione_id bigint, p_ente_incasso_id bigint)
-IS 'VERBO che esegue un atto di sistemazione: sceglie la strada e ci mette sopra il denaro. Prima riga script.fn_guard_livello_area(utente, pagamenti, TUTTO), lo stesso di fn_annulla_sistemazione: sotto il livello, o senza utente, E_PERMESSO_NEGATO. Poi le GUC delle porte spente, il lucchetto sull''atto e il perimetro (l''emittente dell''atto): inesistente o fuori perimetro, E_SISTEMAZIONE_NON_TROVATA. Si conferma solo una BOZZA (E_SISTEMAZIONE_NON_CONFERMABILE). L''eccedenza si misura adesso, sul saldo della fattura d''origine: «il residuo ha cambiato segno»; un importo oltre l''eccedenza e'' E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE. Il segno delle righe lo da'' il saldo, sign(saldo) x |importo|. RIPORTO: un fondo fattura MANUALE in ASSEGNATO sulla fattura di destinazione (E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE se la fattura d''origine non ha servizio, tipo documento o valuta). RIMBORSO: una distinta GENERATA in BOZZA sul canale p_ente_incasso_id, obbligatorio (E_CONTABILE_DATI_OBBLIGATORI), con una riga ABBINATA sulla fattura d''origine. COMPENSAZIONE: una distinta sul centro di compensazione con due righe opposte, origine e destinazione. Ogni atto ha la sua distinta, creata qui e non da fn_get_or_create_vendite_contabile; il codice lo assegna il registro DISTINTA dell''emittente dell''atto. Configurazione mancante: E_CONFIG_MANCANTE. L''atto va a CONFERMATA con data, operatore ed esito. Ritorna la distinta o il fondo e l''esito (FONDO_CREATO, DISTINTA_RIMBORSO_CREATA, DISTINTA_COMPENSAZIONE_CREATA). SECURITY DEFINER del proprietario, search_path bloccato.';
+IS 'Verbo che esegue un atto di sistemazione: sceglie la strada e ci mette sopra il denaro. Prima riga script.fn_guard_livello_area(utente, pagamenti, TUTTO), lo stesso di fn_annulla_sistemazione: sotto il livello, o senza utente, E_PERMESSO_NEGATO. Poi le GUC delle porte spente, il lucchetto sull''atto e il perimetro (l''emittente dell''atto): inesistente o fuori perimetro, E_SISTEMAZIONE_NON_TROVATA. Si conferma solo una BOZZA (E_SISTEMAZIONE_NON_CONFERMABILE). Prima di leggere lo spazio prende i lucchetti dei due documenti (pagamenti.fn_prendi_lucchetti_fatture); su un riporto, prima ancora, blocca la riga della fattura di destinazione. L''importo deve stare nell''eccedenza DISPONIBILE della fattura d''origine (pagamenti.fn_get_eccedenze_fatture, la regola dell''elenco), cioe'' tolto cio'' che altri atti hanno gia'' impegnato: oltre, E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE. Il segno di cio'' che scrive lo da'' il residuo dell''origine: sign(saldo) x importo. RIPORTO: la destinazione deve essere sotto la soglia congela_fiscale (E_SISTEMAZIONE_DESTINAZIONE_CONGELATA) e l''origine avere servizio, tipo documento e valuta (E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE); nasce un fondo fattura MANUALE in ASSEGNATO, si applica alla destinazione, e vendite.fn_riallinea_figlia_fondo ne rifa'' totali e rate (E_SCADENZE_RATE_IMPEGNATE se una rata ha gia'' un incasso). RIMBORSO: una distinta GENERATA in BOZZA sul canale p_ente_incasso_id, obbligatorio (E_CONTABILE_DATI_OBBLIGATORI), con una riga ABBINATA sulla fattura d''origine. COMPENSAZIONE: l''importo deve stare nel residuo della destinazione, tolto cio'' che e'' in lavorazione (E_SISTEMAZIONE_DESTINAZIONE_NON_CAPIENTE, senza forzatura; un totale non calcolato vale nessuno spazio); nasce una distinta sul centro di compensazione con due righe opposte, origine e destinazione. Ogni atto ha la sua distinta; il codice lo assegna il registro delle distinte dell''azienda dell''atto. Configurazione mancante: E_CONFIG_MANCANTE. L''atto va a CONFERMATA con data, operatore ed esito. Ritorna la distinta o il fondo e l''esito (FONDO_CREATO, DISTINTA_RIMBORSO_CREATA, DISTINTA_COMPENSAZIONE_CREATA). SECURITY DEFINER del proprietario, search_path bloccato.';
 ```
 
 </div>

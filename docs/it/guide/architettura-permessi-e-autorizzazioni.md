@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -35,12 +35,14 @@
 > * [config.fn_imposta_override_aree](/dbzero/config/funzioni/fn_imposta_override_aree) / [config.fn_imposta_override_azioni](/dbzero/config/funzioni/fn_imposta_override_azioni) / [config.fn_imposta_override_oggetti](/dbzero/config/funzioni/fn_imposta_override_oggetti) — i verbi che assegnano le eccezioni di un utente (aree, azioni, oggetti), riservati al SUPER_ADMIN
 > * [dbops.fn_pgtap_fixture_crea_operatore](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_operatore) / [dbops.fn_pgtap_fixture_crea_utente_tecnico](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_utente_tecnico) — le fixture dei pgTAP senza permesso, chiuse dall'ambiente
 > * [dbops.fn_pgtap_apri_distinta](/dbzero/dbops/funzioni/fn_pgtap_apri_distinta) — la fixture che apre la distinta contabile di un test dal building block della nascita, chiusa dall'ambiente
+> * [dbops.fn_pgtap_crea_riga_contabile](/dbzero/dbops/funzioni/fn_pgtap_crea_riga_contabile) — la fixture che crea una riga contabile nello stato che serve al test
 > * [anagrafiche.fn_crea_primo_amministratore](/dbzero/anagrafiche/funzioni/fn_crea_primo_amministratore) — il solo verbo senza guard: il primo SUPER_ADMIN, chiuso dalla sua condizione
 > * [config.trgfn_user_emittenti_fiscali_guard_delete](/dbzero/config/funzioni/trgfn_user_emittenti_fiscali_guard_delete) — il guard del `DELETE` della riga di scope, e la porta del verbo
 > * [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) / [script.fn_guard_livello](/dbzero/script/funzioni/fn_guard_livello) / [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) / [script.fn_guard_super_admin](/dbzero/script/funzioni/fn_guard_super_admin) / [script.fn_guard_utente_stesso](/dbzero/script/funzioni/fn_guard_utente_stesso) — il permesso nella prima riga di un verbo di scrittura
 > * [script.fn_area_di_oggetto](/dbzero/script/funzioni/fn_area_di_oggetto) — l'area a cui appartiene un oggetto, sede unica per DB e backend
 > * [vendite.fn_porta_reset_lotto_aperta](/dbzero/vendite/funzioni/fn_porta_reset_lotto_aperta) — la porta del reset del lotto: l'interruttore che apre solo al proprietario
 > * [vendite.fn_applica_cancellazione_fondo_fattura](/dbzero/vendite/funzioni/fn_applica_cancellazione_fondo_fattura) — una primitiva riservata dietro tre verbi, ognuno col suo permesso; apre la porta delle righe contabili sulla riga
+> * [vendite.fn_riallinea_figlia_fondo](/dbzero/vendite/funzioni/fn_riallinea_figlia_fondo) — riservata al proprietario: rifà totali e rate della fattura che riceve o perde un fondo, dopo che il verbo ha già chiesto il permesso
 > * [vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura) — una funzione del proprietario senza guard: conseguenza del ricalcolo della fattura, col perimetro sulla fattura figlia
 > * [magazzino.trgfn_documento_interno_guard_stato_strada](/dbzero/magazzino/funzioni/trgfn_documento_interno_guard_stato_strada) / [magazzino.fn_documento_interno_blocca](/dbzero/magazzino/funzioni/fn_documento_interno_blocca) — la porta della registrazione dei documenti interni di magazzino, e la presa della testata che la spegne in ogni altro verbo
 > * [script.fn_notify_permessi_catalogo](/dbzero/script/funzioni/fn_notify_permessi_catalogo) / [script.trgfn_notify_permessi_catalogo](/dbzero/script/funzioni/trgfn_notify_permessi_catalogo) — l'avviso al backend che il catalogo dei permessi è cambiato
@@ -1131,8 +1133,10 @@ non scrive le vesti; una veste revocata non la toccano.
 [`dbops.fn_pgtap_cancella_pagamenti`](/dbzero/dbops/funzioni/fn_pgtap_cancella_pagamenti)
 scrivono e tolgono le righe delle tabelle di `pagamenti` che l'applicazione legge soltanto
 (movimenti, sistemazioni, matrici e cataloghi degli stati, centri, mandati, la testata
-della distinta e i suoi legami coi lotti), per provare i trigger della tabella; il guard
-di perimetro le giudica come ogni scrittura.
+della distinta, i suoi legami coi lotti e le sue righe, i canali d'incasso), per provare i trigger della tabella; il
+guard di perimetro le giudica come ogni scrittura.
+[`dbops.fn_pgtap_crea_riga_contabile`](/dbzero/dbops/funzioni/fn_pgtap_crea_riga_contabile)
+passa dalla prima per una riga contabile nello stato del caso.
 [`dbops.fn_pgtap_apri_distinta`](/dbzero/dbops/funzioni/fn_pgtap_apri_distinta) apre la
 distinta di cui un test ha bisogno chiamando il building block della nascita, che
 l'applicazione non esegue: la nascita la giudicano comunque i trigger della tabella.
@@ -1167,7 +1171,10 @@ l'amministratore ragiona come sempre, per area, azione e oggetto.
   fattura cade dalla stessa primitiva da tre verbi (il gesto «cancella il fondo» con
   la sua azione, l'annullo di una sistemazione col livello sull'area `pagamenti`, il
   reset del lotto col suo permesso), e nessuno dei tre pretende il permesso degli
-  altri. Un guard che deve sapere se e' attraversato da un verbo lo chiede a
+  altri. Dove la primitiva serve anche all'applicazione, le si mette davanti un verbo:
+  `pagamenti.fn_prendi_lucchetti_fatture` è riservata, e chi crea più righe passa da
+  [`pagamenti.fn_prenota_fatture_distinta`](/dbzero/pagamenti/funzioni/fn_prenota_fatture_distinta), che chiede il
+  livello e controlla il perimetro. Un guard che deve sapere se e' attraversato da un verbo lo chiede a
   `script.fn_is_proprietario_tabella`;
 * un guard che lascia passare una scrittura quando una GUC e' accesa e' una
   **porta**, e si scrive come dice «Le porte», in fondo a questa sezione.
@@ -1293,6 +1300,10 @@ diversi con un solo form. Scrive con un verbo generico,
   colonne dell'installazione. Per le causali di magazzino la descrizione e
   l'ordine; il verso e le regole, che il codice interpreta, restano al
   programma;
+* **i cataloghi di tutte le aziende li scrive solo un SUPER_ADMIN**
+  (`solo_super_admin` nella lista): i centri di riscossione, i due cataloghi degli
+  stati contabili, i termini di pagamento. Il livello sull'area non basta, perche'
+  una modifica cambia il lavoro di ogni azienda;
 * **niente tabelle con perimetro**: il verbo, da proprietario, non vede la
   RLS, e ricopiare in un verbo generico le policy di ogni tabella ne farebbe
   una seconda sede. Le tabelle con RLS stanno nelle tendine e si scrivono dai

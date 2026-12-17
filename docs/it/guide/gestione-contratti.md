@@ -1,6 +1,6 @@
 # Guida — Gestione Contratti vendita
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -348,7 +348,7 @@ contratti**, che gira a ogni giro del push e prende quello che è maturato.
 
 | Riga del contratto | Si addebita? | A che prezzo |
 | --- | --- | --- |
-| **ADESIONE** — un articolo del listino che il cliente prende | sì | quello del listino, con la variazione globale |
+| **ADESIONE** — un articolo del listino che il cliente prende | sì | quello del listino, con la variazione globale, alla periodicità della riga |
 | **AGGIUNTA** — un articolo fuori listino | sì | quello della riga |
 | **OVERRIDE** — il prezzo del cliente per un articolo del listino | **no**, salvo su una quota fissa (sotto) | — |
 | **ESCLUSIONE** | no | — |
@@ -381,7 +381,7 @@ Una riga **a canone** si addebita a periodi. Lo decidono tre dati:
 
 | Dato | Dove sta | Che cosa dice |
 | --- | --- | --- |
-| **Periodicità** | sulla riga (sulla quota fissa: sul listino, riga o kit) | mensile, bimestrale, trimestrale, quadrimestrale, semestrale, annuale. Sull'ADESIONE e sull'OVERRIDE la propone il listino, sull'AGGIUNTA la sceglie l'operatore. Una riga a canone senza periodicità non si salva |
+| **Periodicità** | sulla riga (sulla quota fissa: sul listino, riga o kit) | mensile, bimestrale, trimestrale, quadrimestrale, semestrale, annuale. Sull'ADESIONE e sull'OVERRIDE la propone il listino e l'operatore può cambiarla, sull'AGGIUNTA la sceglie l'operatore. Una riga a canone senza periodicità non si salva |
 | **Mese di partenza** | sulla testata | da quale mese si contano i periodi. Gennaio = il calendario normale (trimestri gen-mar, apr-giu…); febbraio = feb-apr, mag-lug… |
 | **Anticipato o normale** | sulla testata; una riga può forzarlo | *anticipato*: il periodo si addebita appena **comincia**; *normale*: appena **finisce** |
 
@@ -404,6 +404,13 @@ La quantità del periodo:
 
 Il prezzo è quello della riga (OVERRIDE, AGGIUNTA), oppure quello del listino del
 contratto **all'inizio del periodo**, con la variazione globale (ADESIONE, quota fissa).
+
+Se l'ADESIONE ha una **periodicità diversa da quella del listino**, vale quella della riga e il prezzo si converte:
+una voce da 10 € al mese su una riga trimestrale costa 30 € a trimestre, una da 30 € a trimestre su una riga mensile
+10 € al mese. Vale anche per un kit. Non si converte quando il listino non dice la periodicità, quando la quantità è a
+durata (i mesi sono già contati) e per i pacchetti di ore (il prezzo è all'ora). L'anteprima delle righe e il documento
+stampato mostrano lo stesso prezzo che si addebita. Il prezzo di un OVERRIDE o di un'AGGIUNTA è già quello del periodo
+della riga.
 
 Un **kit** che il contratto non negozia (la quota fissa di un kit, l'ADESIONE su un kit,
 una tantum o a canone) non ha componenti sulla riga: li prende dal listino del contratto,

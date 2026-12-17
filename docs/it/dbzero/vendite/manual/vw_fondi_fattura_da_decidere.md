@@ -10,7 +10,7 @@
 > **Tabelle:**
 >
 > • [vendite.fatture_fondi_fattura_source](/dbzero/vendite/tabelle/fatture_fondi_fattura_source)
-> • [vendite.fatture](/dbzero/vendite/tabelle/fatture) — ⚠️ è lei a portare la RLS
+> • [vendite.fatture](/dbzero/vendite/tabelle/fatture) — la sorgente del fondo
 >
 > **Piano:** [brief-db-fondo-fattura-ricalcolo-e-governo](/dev/work-done/2026/brief-db-fondo-fattura-ricalcolo-e-governo) §8.2 D-10
 
@@ -90,20 +90,13 @@ i quattro» resta verde anche quando ne compare un quinto.
 
 ---
 
-### 🔴 Sicurezza: la reloption non basta
+### 🔴 Sicurezza: la reloption va ripetuta
 
-`security_invoker=on` è obbligatorio — `vendite.fatture` ha la RLS operatori,
-`fatture_fondi_fattura_source` **no** — e va **ri-specificato a ogni
+`security_invoker=on` è obbligatorio — `vendite.fatture` e
+`vendite.fatture_fondi_fattura_source` hanno la RLS — e va **ri-specificato a ogni
 `CREATE OR REPLACE`**, perché non è visibile in `pg_get_viewdef` e PostgreSQL lo
-azzera in silenzio.
-
-Ma il punto delicato è un altro:
-
-> ⚠️ **Il ramo `NON_PIU_CAPIENTE` parte dalla tabella che la RLS non ce l'ha.**
-> È protetto dal `JOIN` **INNER** con `vendite.fatture`, non da un filtro proprio.
-> Chi un giorno lo trasformasse in `LEFT JOIN`, o lo togliesse perché «i dati
-> della fattura non servono in questa colonna», aprirebbe l'elenco ai fondi di
-> **tutti** gli emittenti senza accorgersene.
+azzera in silenzio. Senza, la vista leggerebbe coi diritti del proprietario e
+mostrerebbe i fondi di **tutti** gli emittenti.
 
 ⚠️ Lato backend: va letta con la connessione **dell'utente**, mai con un ruolo di
 servizio, altrimenti il perimetro salta comunque.
@@ -114,7 +107,7 @@ servizio, altrimenti il perimetro salta comunque.
 
 **1. Il pre-filtro `DEFINITIVA + minimo` è un pezzo di inviluppo scritto in un
 secondo posto**, e sta lì perché la vista non ha uno scope mentre
-`fn_fondo_fattura_proponibile` è `VOLATILE`: senza, verrebbe chiamata su ogni
+`fn_fondo_fattura_proponibile` si chiama una volta per documento: senza, verrebbe chiamata su ogni
 fattura del database. **Restringe, non decide** — se un giorno l'inviluppo si
 allargasse oltre `minimo`, la vista mostrerebbe meno del vero.
 

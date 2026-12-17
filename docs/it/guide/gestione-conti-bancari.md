@@ -1,6 +1,6 @@
 # Guida — Gestione dei Conti Bancari
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -126,8 +126,7 @@ su un ruolo che non è una banca.
   il suo stato. In due paesi diversi gli stessi codici sono due sportelli.
 * **I codici di una filiale con conti** cambiano solo se gli IBAN dei suoi conti continuano a portarli
   (`E_FILIALE_CODICI_CONTI_INCOERENTI`).
-* Una filiale non si cancella: si spegne, e solo quando nessun conto attivo e nessun canale di incasso attivo la
-  nomina.
+* Una filiale non si cancella: si spegne, e solo quando nessun conto attivo la nomina.
 
 ---
 
@@ -168,7 +167,8 @@ legami:
 ammesso. La validità non entra: un IBAN non passa di mano. I due vincoli non si incrociano, e un conto d'incasso sul
 soggetto A e sul ruolo di B non si incontrano: è voluto, perché il perimetro degli incassi legge solo il legame del
 ruolo. Un canale di incasso ([pagamenti.enti_incasso](/dbzero/pagamenti/tabelle/enti_incasso)) nomina un legame del
-ruolo, e il suo guard pretende che sia d'incasso: è lì che l'esclusione diventa il perimetro.
+ruolo, e i suoi guard pretendono che sia d'incasso e di una nostra azienda: è lì che l'esclusione diventa il perimetro.
+L'azienda e la filiale del canale sono quelle del conto.
 
 ---
 
@@ -210,7 +210,7 @@ Un conto che la banca ha chiuso non si spegne: si **ritira**, con la data `obsol
   legame che c'era già (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). Mandati e canali poggiano sul legame del ruolo, e il
   database guarda il conto che sta dietro;
 * **la storia resta**: i legami, i mandati e i canali che esistono non si chiudono e si modificano (le date, lo stato,
-  la descrizione). Solo spostare un canale su un legame del conto ritirato è rifiutato, perché è una scelta nuova;
+  la descrizione). Il canale col conto chiuso si ritira a sua volta, con la sua data. Solo spostare un canale su un legame del conto ritirato è rifiutato, perché è una scelta nuova;
 * **il conto non si propone più**: la vista delle candidate lo toglie, anche quando il legame in corso è il
   predefinito, e la funzione di scelta passa al conto successivo della cascata.
 
@@ -348,7 +348,8 @@ erDiagram
     enti_incasso {
         bigint id PK
         bigint soggetto_ruolo_conto_bancario_id FK
-        bigint bank_branch_id FK
+        bigint emittente_soggetto_ruolo_id FK
+        date obsoleto_dal
     }
 
     sepa_mandati {

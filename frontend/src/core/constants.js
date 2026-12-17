@@ -315,10 +315,15 @@ export const AZIONE_RIGA_ISCRIZIONE = Object.freeze({
   RIFIUTA: 'RIFIUTA_ISCRIZIONE',
 })
 
-// Da dove viene l'obbligo del secondo fattore (`motivo` dello stato).
+// Da dove viene l'obbligo del secondo fattore (`motivo` dello stato), come lo
+// dice `script.fn_totp_obbligatorio`. SOGGETTO: la persona entra per un soggetto
+// che non e' un privato (D-M5, brief-db-secondo-fattore-vesti-aziendali).
+// ⚠️ Ogni motivo vuole la sua frase in `auth.secondo_fattore.motivo`: la pagina
+// «Sicurezza» la compone dal codice.
 export const MOTIVO_OBBLIGO_SECONDO_FATTORE = {
   CREDENZIALE: 'CREDENZIALE',
-  PROFILO: 'PROFILO'
+  PROFILO: 'PROFILO',
+  SOGGETTO: 'SOGGETTO'
 }
 
 // Scopo: Risolve un canale dalla sua key (es. 'ADMIN'). Ritorna il canale

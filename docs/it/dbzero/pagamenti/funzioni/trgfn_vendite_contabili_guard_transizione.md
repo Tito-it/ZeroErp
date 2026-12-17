@@ -81,7 +81,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_guard_transizione()
-IS 'Guard del grafo degli stati della distinta contabile: la transizione deve esistere e essere attiva in pagamenti.transizioni_stati_contabile. Solo UPDATE OF stato_id — l''INSERT resta libero perche'' una distinta puo'' nascere in uno stato qualunque. Nato il 2026-08-21: fino ad allora pagamenti era l''unico dominio con degli stati e nessuna regola su come ci si passa.';
+IS 'Guard del percorso degli stati della distinta contabile (BEFORE UPDATE OF stato_id): il passaggio deve esistere ed essere attivo in pagamenti.transizioni_stati_contabile, altrimenti E_CONTABILE_TRANSIZIONE_NON_AMMESSA. In quali stati una distinta puo'' nascere lo dice pagamenti.trgfn_vendite_contabili_guard_nascita.';
 ```
 
 </div>

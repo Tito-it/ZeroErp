@@ -24,7 +24,7 @@ databaseChangeLog:
             schemaName: pagamenti
             separator: ","
             encoding: UTF-8
-            primaryKey: "codice"
+            primaryKey: "codice_interno"
             columns:
               - column: { name: codice, type: STRING }
               - column: { name: codice_interno, type: STRING }

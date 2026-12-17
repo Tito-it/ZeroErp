@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/acquisti/manual/note.md" %}
 # 📚 Tabella `note`
 
+> 📝 **Descrizione**
+>
+> Note ancorabili a documenti/righe (acquisti); parent partizionato per target_tipo. Rev 2026-10-25 (20261025-55, brief-db-grammatica-unica-documenti lotto 3, G-3/G-7): ricostruita per portare target_tipo a varchar(50) col codice di config.tipi_entita (DDT_ACQUISTO, ORDINE_ACQUISTO); le partizioni sono le stesse, staccate e riattaccate.
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

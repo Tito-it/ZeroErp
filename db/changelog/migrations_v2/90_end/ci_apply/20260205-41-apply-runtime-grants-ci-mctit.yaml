@@ -366,6 +366,34 @@
 #   dev `90_end/20261214-23`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
 #
+# ── ⭐ PAGAMENTI, LE RIGHE DAI VERBI (dal 2026-12-15) ────────────────────────
+#   Brief: brief-db-revisione-pagamenti §15 (giro 3)
+#   `pagamenti.vendite_contabili_righe` entra in `v_tabelle_sola_lettura_app`: le
+#   righe le scrivono i cinque verbi (fn_crea_riga_contabile,
+#   fn_modifica_riga_contabile, fn_abbina_riga_contabile,
+#   fn_cambia_stato_riga_contabile, fn_elimina_riga_contabile), il ripensamento, la
+#   chiusura dello scarto, la registrazione, il sync dei fondi e la conferma delle
+#   sistemazioni. In `v_fn_riservate` i tre building block dei verbi:
+#   `fn_prendi_riga_contabile`, `fn_get_cliente_fattura_da_abbinare`,
+#   `fn_prendi_lucchetti_fatture`. Forward su dev `90_end/20261214-88`; terza sede il
+#   blocco del provisioning; pgTAP `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
+# ── ⭐ PAGAMENTI, IL RIPORTO ARRIVA SULLA FATTURA (dal 2026-12-16) ────────────
+#   Brief: brief-db-revisione-pagamenti §19 (giro 4b)
+#   `vendite.fn_riallinea_figlia_fondo` entra in `v_fn_riservate`: rifa' totali e
+#   rate della fattura che riceve o perde un fondo, senza permesso suo. Forward su
+#   dev `90_end/20261215-14`, che apre all'app `pagamenti.fn_prenota_fatture_distinta`;
+#   terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
+# ── ⭐ PAGAMENTI, I CANALI DAI VERBI (dal 2026-12-16) ────────────────────────
+#   Brief: brief-db-revisione-pagamenti §20 (giro 5)
+#   `pagamenti.enti_incasso` entra in `v_tabelle_sola_lettura_app`: la scrivono
+#   `pagamenti.fn_crea_ente_incasso` e `pagamenti.fn_modifica_ente_incasso`. Era
+#   l'ultima tabella del dominio che l'app scriveva da sola. Forward su dev
+#   `90_end/20261216-47`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql`.
+#
 # ── ⭐ I TIPI DI TOKEN MONOUSO (dal 2026-12-14) ──────────────────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix, D2 (F9, F10)
 #   `config.tipi_token_monouso` entra in `v_tabelle_sola_lettura_app`: lo
@@ -474,6 +502,11 @@ databaseChangeLog:
                   'vendite.fn_cleanup_fatture_by_ids',
                   'vendite.fn_reset_fondi_fattura',
                   'vendite.fn_applica_cancellazione_fondo_fattura',
+                  -- ⭐ Dal 2026-12-16 il riallineamento di totali e rate della fattura che
+                  --   riceve o perde un fondo: ci arrivano la conferma e l'annullo di una
+                  --   sistemazione e «cancella il fondo».
+                  --   Brief: brief-db-revisione-pagamenti §19.7 (90_end/20261215-14).
+                  'vendite.fn_riallinea_figlia_fondo',
                   -- ⭐ Dal 2026-11-26 le primitive dell'accesso e i passi interni della
                   --   creazione dell'operatore: scrivono scope, legami, profili e
                   --   operatori senza permesso; l'app ci arriva solo dai verbi DEFINER
@@ -538,6 +571,12 @@ databaseChangeLog:
                   --   pagamenti.fn_posta_contabile e pagamenti.fn_ripensa_righe.
                   --   Brief: brief-db-revisione-pagamenti §14.9.3 (90_end/20261214-23).
                   'pagamenti.fn_registra_distinta_interna',
+                  -- ⭐ Dal 2026-12-15 i building block dei verbi delle righe contabili: l'app ci
+                  --   arriva dai verbi e dal ripensamento.
+                  --   Brief: brief-db-revisione-pagamenti §15.2 (90_end/20261214-88).
+                  'pagamenti.fn_prendi_riga_contabile',
+                  'pagamenti.fn_get_cliente_fattura_da_abbinare',
+                  'pagamenti.fn_prendi_lucchetti_fatture',
                   -- ⭐ Dal 2026-12-14 le funzioni interne di anagrafiche: l'app ci arriva solo
                   --   dai verbi DEFINER e dalle madri riservate. Le INVOKER, chiamate dall'app,
                   --   risponderebbero sotto la RLS; le DEFINER leggono oltre la RLS.
@@ -754,6 +793,13 @@ databaseChangeLog:
                   --   §14.2). Forward 90_end/20261213-18.
                   'pagamenti.vendite_contabili',
                   'pagamenti.vendite_contabili_lotti',
+                  -- ⭐ Dal 2026-12-15 le RIGHE della distinta: le scrivono i cinque verbi e i
+                  --   processi DEFINER (brief-db-revisione-pagamenti §15). Forward
+                  --   90_end/20261214-88.
+                  'pagamenti.vendite_contabili_righe',
+                  -- ⭐ Dal 2026-12-16 anche i CANALI D'INCASSO: li scrivono i loro due verbi
+                  --   (brief-db-revisione-pagamenti §20). Forward 90_end/20261216-47.
+                  'pagamenti.enti_incasso',
                   -- ⭐ Dal 2026-12-14 i TIPI DI TOKEN MONOUSO: li possiede il CSV
                   --   (brief-db-revisione-anagrafiche-fix, D2). Forward 90_end/20261214-35.
                   'config.tipi_token_monouso'

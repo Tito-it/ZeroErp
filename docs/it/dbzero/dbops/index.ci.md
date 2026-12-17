@@ -158,6 +158,7 @@ search:
 - [fn_pgtap_crea_preventivo_con_righe](manual/fn_pgtap_crea_preventivo_con_righe.md) — Un preventivo con **una riga valida per l'emissione**, nello stato chiesto (di norma **emesso**), in una chiamata sola, per la strada vera del dominio: la riga in bozza, poi lo stato per la matrice, dal verbo.
 - [fn_pgtap_crea_reso](manual/fn_pgtap_crea_reso.md) — Un reso su una bolla, nello stato chiesto (di norma **confermato**), in una chiamata sola: la testata legata alla bolla, la riga legata alla riga della bolla e alla riga d'ordine che essa evade, e la conferma dal verbo del dominio.
 - [fn_pgtap_crea_rettifica](manual/fn_pgtap_crea_rettifica.md) — Fixture pgTAP: **una rettifica in bozza nel magazzino dato**, dal verbo dell'operatore.
+- [fn_pgtap_crea_riga_contabile](manual/fn_pgtap_crea_riga_contabile.md) — Fixture dei test: crea una riga contabile **nello stato che serve al caso**, e rende la riga scritta. In `p_dati` le colonne, per nome.
 - [fn_pgtap_crea_riga_inventario](manual/fn_pgtap_crea_riga_inventario.md) — Fixture pgTAP: **una riga dell'inventario dato**, dal verbo dell'operatore.
 - [fn_pgtap_crea_riga_rettifica](manual/fn_pgtap_crea_riga_rettifica.md) — Fixture pgTAP: **una riga della rettifica data**, dal verbo dell'operatore.
 - [fn_pgtap_crea_riga_trasferimento](manual/fn_pgtap_crea_riga_trasferimento.md) — Fixture pgTAP: **una riga del trasferimento dato**, dal verbo dell'operatore.

@@ -46,12 +46,13 @@ BEGIN
 
     -- 2) La distinta, bloccata, nel perimetro di chi agisce: «non esiste»
     --    e «non e' tua» rispondono uguale.
-    SELECT c.codice, c.origine, s.descrizione, s.is_final, s.is_registrabile
-      INTO v_codice, v_origine, v_stato, v_finale, v_registrabile
-      FROM pagamenti.vendite_contabili c
-      JOIN pagamenti.vendite_contabili_stati s ON s.id = c.stato_id
-     WHERE c.id = p_contabile_id
-       FOR UPDATE OF c;
+    -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+    -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+    -- piu' la riga («non esiste» al posto del motivo vero).
+    PERFORM 1
+       FROM pagamenti.vendite_contabili c
+      WHERE c.id = p_contabile_id
+        FOR UPDATE;
     v_trovata := FOUND;
 
     IF NOT v_trovata
@@ -66,6 +67,12 @@ BEGIN
             NULL::uuid,
             COALESCE(p_contabile_id::text, '(nessuna)'));
     END IF;
+
+    SELECT c.codice, c.origine, s.descrizione, s.is_final, s.is_registrabile
+      INTO v_codice, v_origine, v_stato, v_finale, v_registrabile
+      FROM pagamenti.vendite_contabili c
+      JOIN pagamenti.vendite_contabili_stati s ON s.id = c.stato_id
+     WHERE c.id = p_contabile_id;
 
     -- 3) Si modifica la bozza di una distinta manuale: ne' finale ne'
     --    registrabile. Lo dice il catalogo, non il letterale dello stato.

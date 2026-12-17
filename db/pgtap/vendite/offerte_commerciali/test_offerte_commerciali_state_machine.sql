@@ -116,14 +116,10 @@ WITH ins AS (
 )
 INSERT INTO tmp_sm_ids SELECT 'A', id FROM ins;
 
--- Slot B: BOZZA, versione NON ATTIVA (test 3). 2026-10-08 (§F.2): la versione
---   CHIUSA si costruisce: e' quella del listino scaduto dello slot A, chiusa qui
---   (ATTIVA -> CHIUSA e' ammessa perche' valido_al e' passato). Prima era «la
---   prima versione non ATTIVA di un listino qualsiasi», scollegata dal listino.
---   Lo slot A non cambia esito: il listino resta senza versione in vigore.
-SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni'::regclass,
-                                    (SELECT listino_versione_id FROM tmp_sm_listino_scaduto), 'CHIUSA');
-
+-- Slot B: BOZZA, versione finita (test 3). 2026-10-08 (§F.2): la versione e'
+--   quella del listino scaduto dello slot A, con la fine gia' passata. Prima era
+--   «la prima versione non ATTIVA di un listino qualsiasi», scollegata dal
+--   listino. Lo slot A non cambia esito: il listino e' senza versione in vigore.
 WITH ins AS (
     INSERT INTO vendite.offerte_commerciali (
         emittente_fiscale_id, billing_account_id, istanza_utility_id, utility_id,

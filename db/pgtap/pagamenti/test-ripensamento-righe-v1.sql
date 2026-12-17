@@ -25,7 +25,8 @@
 --    4) ⛔ una destinazione di segno opposto, anche se la somma torna: stesso codice
 --    5) ⛔ una riga di un'altra distinta: E_RIGA_CONTABILE_NON_RIPENSABILE
 --    6) ⛔ una riga di una distinta non registrata: stesso codice
---    7) ⛔ un tipo di destinazione che non esiste: E_PAGAMENTI_CHIAMATA_NON_VALIDA
+--    7) ⛔ un tipo di destinazione che non esiste, o un motivo senza la forzatura:
+--       E_PAGAMENTI_CHIAMATA_NON_VALIDA
 --    8) ⛔ una fattura che non c'e': E_FATTURA_NON_TROVATA
 --    9) ⭐ ...e i rifiuti non hanno scritto niente: nessuna distinta di ripensamento
 --   10) ⭐ il ripensamento: righe ripensate, righe create, movimenti, esito
@@ -164,26 +165,29 @@ SELECT 'DB'::text, dbops.fn_pgtap_apri_distinta(
 -- RB sotto la bozza.
 CREATE TEMP TABLE tmp_righe AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili_righe
-      (contabile_id, riferimento_ente, data_pagamento, data_valuta, importo,
-       fattura_id, billing_account_id, scadenza_id, stato_id, motivo_sospeso, meta)
-  SELECT (SELECT id FROM tmp_distinte WHERE et = v.dist), 'PGTAP_RIP_' || v.et,
-         script.fn_data_operativa(), script.fn_data_operativa(), v.importo,
-         CASE WHEN v.stato = 'ABB' THEN (SELECT id FROM tmp_fatture WHERE et = 'F1') END,
-         CASE WHEN v.stato = 'ABB' THEN r.billing_account_id END,
-         CASE WHEN v.stato = 'ABB' THEN (SELECT id FROM tmp_rate WHERE et = 'R1') END,
-         CASE v.stato WHEN 'ABB' THEN r.stato_abbinata_id
-                      WHEN 'SOS' THEN r.stato_sospesa_id
-                      ELSE r.stato_scartata_id END,
-         CASE WHEN v.stato <> 'ABB' THEN 'da capire' END,
-         jsonb_build_object('test_scope', 'pgtap_ripensamento_righe', 'et', v.et)
+  SELECT nata.id, nata.meta ->> 'et' AS et
     FROM tmp_refs r,
          (VALUES ('RA', 'D',  'ABB', 100.00),
                  ('RS', 'D',  'SOS',  30.00),
                  ('RX', 'D',  'SCA',  10.00),
                  ('RY', 'D',  'SCA',   5.00),
                  ('RB', 'DB', 'SOS',   7.00)) v(et, dist, stato, importo)
-  RETURNING id, meta ->> 'et' AS et
+   CROSS JOIN LATERAL jsonb_populate_record(
+          NULL::pagamenti.vendite_contabili_righe,
+          dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+      'contabile_id', (SELECT id FROM tmp_distinte WHERE et = v.dist),
+      'riferimento_ente', 'PGTAP_RIP_' || v.et,
+      'data_pagamento', script.fn_data_operativa(),
+      'data_valuta', script.fn_data_operativa(),
+      'importo', v.importo,
+      'fattura_id', CASE WHEN v.stato = 'ABB' THEN (SELECT id FROM tmp_fatture WHERE et = 'F1') END,
+      'billing_account_id', CASE WHEN v.stato = 'ABB' THEN r.billing_account_id END,
+      'scadenza_id', CASE WHEN v.stato = 'ABB' THEN (SELECT id FROM tmp_rate WHERE et = 'R1') END,
+      'stato_id', CASE v.stato WHEN 'ABB' THEN r.stato_abbinata_id
+      WHEN 'SOS' THEN r.stato_sospesa_id
+      ELSE r.stato_scartata_id END,
+      'motivo_sospeso', CASE WHEN v.stato <> 'ABB' THEN 'da capire' END,
+      'meta', jsonb_build_object('test_scope', 'pgtap_ripensamento_righe', 'et', v.et)))) nata
 )
 SELECT * FROM ins;
 
@@ -277,12 +281,19 @@ SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.ripensa(jsonb_build_array(jsonb_b
   'E_RIGA_CONTABILE_NON_RIPENSABILE',
   '6) una riga di una distinta non registrata non si ripensa: si lavora');
 
-SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.ripensa(jsonb_build_array(jsonb_build_object(
+SELECT is(
+  ARRAY[
+    dbops.fn_pgtap_codice_errore(pg_temp.ripensa(jsonb_build_array(jsonb_build_object(
           'contabile_riga_id', pg_temp.riga('RX'),
           'destinazioni', jsonb_build_array(
              jsonb_build_object('tipo', 'REGALO', 'importo', 10.00)))))),
-  'E_PAGAMENTI_CHIAMATA_NON_VALIDA',
-  '7) un tipo di destinazione che non esiste');
+    dbops.fn_pgtap_codice_errore(pg_temp.ripensa(jsonb_build_array(jsonb_build_object(
+          'contabile_riga_id', pg_temp.riga('RS'),
+          'destinazioni', jsonb_build_array(
+             jsonb_build_object('tipo', 'FATTURA', 'importo', 30.00, 'fattura_id', pg_temp.fattura('F2'),
+                                'motivo_forzatura', 'senza la forzatura'))))))],
+  ARRAY['E_PAGAMENTI_CHIAMATA_NON_VALIDA', 'E_PAGAMENTI_CHIAMATA_NON_VALIDA'],
+  '7) una destinazione malformata: un tipo che non esiste, un motivo senza la forzatura');
 
 SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.ripensa(jsonb_build_array(jsonb_build_object(
           'contabile_riga_id', pg_temp.riga('RS'),

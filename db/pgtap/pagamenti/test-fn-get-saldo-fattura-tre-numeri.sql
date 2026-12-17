@@ -173,15 +173,20 @@ SELECT dbops.fn_pgtap_apri_distinta(
 -- ⭐ L'id della riga si tiene: e' la riga che i test 6, 7 e 11 escludono.
 CREATE TEMP TABLE tmp_riga_a AS
 WITH ins AS (
-  INSERT INTO pagamenti.vendite_contabili_righe
-      (contabile_id, riferimento_ente, data_pagamento, data_valuta, importo,
-       fattura_id, billing_account_id, stato_id, meta)
-  SELECT (SELECT contabile_id FROM tmp_contabile_banca), 'PGTAP_SALDO_A',
-         script.fn_data_operativa(), script.fn_data_operativa(), 100.00,
-         (SELECT id FROM tmp_fattura), r.billing_account_id, r.stato_abbinata_id,
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
+  SELECT nata.id
     FROM tmp_refs r
-  RETURNING id
+   CROSS JOIN LATERAL jsonb_populate_record(
+          NULL::pagamenti.vendite_contabili_righe,
+          dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+      'contabile_id', (SELECT contabile_id FROM tmp_contabile_banca),
+      'riferimento_ente', 'PGTAP_SALDO_A',
+      'data_pagamento', script.fn_data_operativa(),
+      'data_valuta', script.fn_data_operativa(),
+      'importo', 100.00,
+      'fattura_id', (SELECT id FROM tmp_fattura),
+      'billing_account_id', r.billing_account_id,
+      'stato_id', r.stato_abbinata_id,
+      'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))) nata
 )
 SELECT id AS riga_id FROM ins;
 
@@ -290,14 +295,17 @@ SELECT dbops.fn_pgtap_apri_distinta(
     p_origine               => 'GENERATA'
   ) AS contabile_id;
 
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, data_valuta, importo,
-     fattura_id, billing_account_id, stato_id, meta)
-SELECT (SELECT contabile_id FROM tmp_contabile_fondo), 'PGTAP_SALDO_B',
-       script.fn_data_operativa(), script.fn_data_operativa(), 50.00,
-       (SELECT id FROM tmp_fattura), r.billing_account_id, r.stato_abbinata_id,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_refs r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile_fondo),
+    'riferimento_ente', 'PGTAP_SALDO_B',
+    'data_pagamento', script.fn_data_operativa(),
+    'data_valuta', script.fn_data_operativa(),
+    'importo', 50.00,
+    'fattura_id', (SELECT id FROM tmp_fattura),
+    'billing_account_id', r.billing_account_id,
+    'stato_id', r.stato_abbinata_id,
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_refs r; END $fx$;
 
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
     jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs)),

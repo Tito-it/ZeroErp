@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_attiva_versione_listino(p_versione_id)`
 
-> **Ultimo aggiornamento**: 29 ottobre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -17,7 +17,8 @@ in uso e chiude le versioni precedenti che si sovrappongono, in una transazione.
 
 ### In ordine
 
-1. La versione, presa `FOR UPDATE`, nel perimetro dell'utente
+1. La riga del listino, bloccata: i gesti sulle versioni dello stesso listino passano uno alla volta (così
+   nessuno riapre l'ultima versione finita mentre un altro ne attiva una successiva). Poi la versione, presa `FOR UPDATE`, nel perimetro dell'utente
    (`script.fn_scope_ef_whitelist_via_listino_versione`; la funzione è `SECURITY DEFINER`).
    Fuori perimetro o inesistente: `E_VENDITE_LISTINO_VERSIONE_NOT_FOUND`.
 2. La prima riga comune (`script.fn_guard_passaggio`): già attiva → `E_DOC_GIA_NELLO_STATO`;
@@ -25,7 +26,7 @@ in uso e chiude le versioni precedenti che si sovrappongono, in una transazione.
 3. Prima ciò che vieta: il primo motivo di
    [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile)
    (`E_LISTINO_VERSIONE_SPENTA`, `E_LISTINO_VERSIONE_SENZA_RIGHE`), prima di toccare altre versioni.
-4. Le versioni attive precedenti che si sovrappongono prendono la fine al giorno prima della
+4. Le versioni precedenti non ancora finite che si sovrappongono prendono la fine al giorno prima della
    decorrenza nuova, dal lettore
    [vendite.fn_versioni_listino_da_chiudere](/dbzero/vendite/funzioni/fn_versioni_listino_da_chiudere)
    (lo stesso dell'anteprima: quello che si mostra è quello che si fa). Una alla volta, con la

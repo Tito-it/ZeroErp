@@ -17,7 +17,7 @@ CREATE OR REPLACE FUNCTION anagrafiche.fn_crea_cliente(p_soggetto_id uuid, p_uti
  LANGUAGE plpgsql
 AS $function$
 DECLARE
-    v_campi      jsonb := jsonb_strip_nulls(COALESCE(p_campi, '{}'::jsonb));
+    v_campi      jsonb := script.fn_togli_chiavi_null(COALESCE(p_campi, '{}'::jsonb));
     v_ba         jsonb := COALESCE(p_billing_account, '{}'::jsonb);
     v_istanza    jsonb := COALESCE(p_istanza, '{}'::jsonb);
     v_nascita    jsonb := '{}'::jsonb;

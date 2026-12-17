@@ -104,11 +104,13 @@ const codaCorrente = computed({
 function onRowClick(data) { emit('row-click', data) }
 
 // ── azioni di riga ────────────────────────────────────────────────
-// I fatti della testata arrivano SULLA RIGA (BE-4: `contabile_righe_lavorabili`,
-// `contabile_registrata`), perche' qui ogni riga viene da una distinta
-// diversa e non c'e' un dettaglio da cui leggerli. ⚠️ La coda seleziona gia'
-// le sole righe lavorabili: la bandiera si passa lo stesso, perche' la regola
-// del kebab non deve dipendere dal filtro da cui la riga e' passata.
+// Se la distinta e' registrata arriva SULLA RIGA (BE-4:
+// `contabile_registrata`), perche' qui ogni riga viene da una distinta diversa
+// e non c'e' un dettaglio da cui leggerlo. ⭐ Che cosa si accende lo dice il
+// registro delle azioni di riga, con le colonne `lavorazione_blocco_*` che la
+// coda porta come l'elenco della distinta (giro 3).
+// ⚠️ Niente «Modifica» da qui (nessun `onModifica`): la coda abbina e smista,
+//    i fatti della riga si correggono nella sua distinta.
 // ⚠️ Niente «Ripensa» ne' «Chiudi lo scarto» da qui (nessun `onRipensa`):
 //    sotto una distinta registrata le righe non sono lavorabili, e la coda
 //    non le mostra — si ripensano dal drawer della distinta e dall'elenco
@@ -117,7 +119,6 @@ const { buildRowActions } = useAzioniRigaContabile({
   statiRiga: () => store.statiRiga,
   transizioniRiga: () => store.transizioniRiga,
   testataDi: (riga) => ({
-    righeLavorabili: riga.contabile_righe_lavorabili,
     registrata: riga.contabile_registrata === true,
   }),
   readonly: () => isReadonly.value,

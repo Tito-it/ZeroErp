@@ -13,7 +13,7 @@
 //       ⚠️ Si monta il dialog VERO; si fingono l'API e la cornice `AppDialog`.
 //
 // Indice test:
-//  1) con prezzi: la conferma dichiara il numero letto
+//  1) con prezzi: la conferma dichiara il numero letto, la riga dice lo stato visibile
 //  2) la lettura va al legame e alla data della chiamata in sospeso
 //  3) prezzi spariti: conferma senza dichiarazione, frase propria
 //  4) finche' la lettura non arriva, la conferma e' spenta
@@ -46,7 +46,7 @@ function prezzi(righe) {
 function prezzo(extra) {
   return {
     riga_id: 1, listino_versione_id: 3, listino_id: 2, listino_codice: 'LIST1', codice_versione: 'V1',
-    stato_versione: 'ATTIVA', valido_dal: '2026-09-01', valido_al: null, prezzo: '11', importo_per_kit: '22',
+    stato_visibile: 'FINITA', valido_dal: '2026-09-01', valido_al: null, prezzo: '11', importo_per_kit: '22',
     attivo: true, nel_perimetro: true, esito: 'CHIUDE',
     ...extra,
   }
@@ -60,7 +60,7 @@ async function montaDialog() {
       domanda: { messaggio: 'Chiudendo il componente F si chiudono anche 1 prezzi bundle' },
     },
     {
-      messages: { catalogo: { chiusura_prezzi: { riga: 'Listino {listino} {versione}' } } },
+      messages: { catalogo: { chiusura_prezzi: { riga: 'Listino {listino} {versione} ({stato})' } } },
       global: { stubs: { AppDialog: CorniceFinta } },
     },
   )
@@ -71,12 +71,13 @@ async function montaDialog() {
 describe('ChiusuraLegamePrezziDialog', () => {
   beforeEach(() => { chiamate.length = 0 })
 
-  it('1) con prezzi: la conferma dichiara il numero letto', async () => {
+  it('1) con prezzi: la conferma dichiara il numero letto, la riga dice lo stato visibile', async () => {
     risposta = prezzi([prezzo(), prezzo({ riga_id: 2, esito: 'TOGLIE' })])
     const wrapper = await montaDialog()
     wrapper.findComponent(CorniceFinta).vm.$emit('save')
     expect(wrapper.emitted('conferma')[0][0]).toEqual({ prezzi_confermati: 2 })
-    expect(wrapper.text()).toContain('LIST1')
+    // Senza messaggi la chiave manca, e l'etichetta ripiega sul codice.
+    expect(wrapper.text()).toContain('LIST1 V1 (FINITA)')
   })
 
   it('2) la lettura va al legame e alla data della chiamata in sospeso', async () => {

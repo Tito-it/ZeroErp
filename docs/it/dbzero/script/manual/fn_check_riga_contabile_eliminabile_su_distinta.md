@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_riga_contabile_eliminabile_su_distinta`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,6 +12,7 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_check_riga_contabile_eliminabile](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile) — la firma per id: legge riga e testata, poi delega qui; la chiamano il guard del contenuto e il dettaglio
+> * [script.fn_check_riga_contabile_modificabile](/dbzero/script/funzioni/fn_check_riga_contabile_modificabile) — la stessa domanda per chi corregge i fatti
 > * [script.fn_check_articolo_riga_su_contesto](/dbzero/script/funzioni/fn_check_articolo_riga_su_contesto) — il precedente della stessa forma
 >
 > Guide:
@@ -30,6 +31,10 @@ La chiamano la firma per id e il backend, in `LATERAL` sulle liste delle righe c
 l'alias della testata. Le regole e i codici sono quelli di
 [`fn_check_riga_contabile_eliminabile`](/dbzero/script/funzioni/fn_check_riga_contabile_eliminabile):
 qui c'è la stessa risposta, data su una distinta **già letta**.
+
+La chiama anche [fn_check_riga_contabile_modificabile](/dbzero/script/funzioni/fn_check_riga_contabile_modificabile):
+il contenuto di una distinta si tocca, per correggere come per eliminare, solo se è compilata a mano e
+in bozza.
 
 ---
 
@@ -105,6 +110,7 @@ I motivi e i loro codici sono quelli della firma per id
 * 2026-12-14 — revisione pagamenti, giro 2b: la `CHIUSA` perde `righe_lavorabili`, e il motivo
   `DISTINTA_ANNULLATA` chiede anche che la distinta non sia registrata (`is_registrata`); la
   registrata cade in `DISTINTA_FINALE`.
+* 2026-12-15 — revisione pagamenti, giro 3: la chiama anche la check della correzione.
 
 ---
 

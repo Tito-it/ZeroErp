@@ -169,13 +169,13 @@ BEGIN
     LOOP
         PERFORM script.fn_pgtap_set_contesto_operatore(m.auth_user_id);
 
-        INSERT INTO pagamenti.enti_incasso
-            (codice, descrizione, tipo, attivo,
-             soggetto_ruolo_conto_bancario_id, centro_riscossione_id)
-        VALUES ('PGTAP_CTBL_' || m.lato || '_' || m.legame_id,
-                'Canale pgTAP manifesto lotti', 'ALTRO', true,
-                m.legame_id, v_cat.centro_banca)
-        RETURNING id INTO v_ente;
+        v_ente := (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+                       jsonb_build_object('codice', 'PGTAP_CTBL_' || m.lato || '_' || m.legame_id,
+                                          'descrizione', 'Canale pgTAP manifesto lotti',
+                                          'tipo', 'ALTRO', 'attivo', true,
+                                          'soggetto_ruolo_conto_bancario_id', m.legame_id,
+                                          'centro_riscossione_id', v_cat.centro_banca))
+                   ->> 'id')::bigint;
 
         INSERT INTO pagamenti.vendite_contabili
             (codice, centro_riscossione_id, data_contabile, data_registrazione,

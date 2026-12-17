@@ -1,0 +1,653 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# QUATTRO GUARD DI pagamenti: COMMENT E COMMENTI DEL CORPO, AL PRESENTE
+#   I commenti del corpo dicevano cose non piu' vere: la distinta interna visibile a tutti, la
+#   rata che deve ancora arrivare, il fondo senza row security, la correzione guidata.
+#   Cambiano solo le righe di commento: nessuna istruzione dei corpi e' toccata.
+#   Brief: brief-db-revisione-pagamenti (§21, il giro dei metadati).
+#   Rollback: i testi di prima, letti dal catalogo dello scratch il 2026-12-17 (NULL dove
+#   il COMMENT non c'era).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261216-61-update-pagamenti-guard-testi-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261216-61-update-pagamenti-guard-testi-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Quattro guard di pagamenti, COMMENT e commenti del corpo al presente; nessuna istruzione cambia.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 4
+            sql: |
+              SELECT (SELECT count(*) FROM pg_catalog.pg_proc WHERE oid = to_regprocedure('pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione()'))
+                   + (SELECT count(*) FROM pg_catalog.pg_proc WHERE oid = to_regprocedure('pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati()'))
+                   + (SELECT count(*) FROM pg_catalog.pg_proc WHERE oid = to_regprocedure('pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito()'))
+                   + (SELECT count(*) FROM pg_catalog.pg_proc WHERE oid = to_regprocedure('pagamenti.trgfn_sistemazioni_guard_atto_terminale()'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_sistemazione_id pagamenti.sistemazioni.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Impedire di agganciare a un lotto di fatturazione una
+                  --   distinta contabile nata da una SISTEMAZIONE.
+                  --
+                  -- ⭐ Un lotto raccoglie le fatture prodotte in un giro di
+                  --   emissione; una distinta di sistemazione registra un
+                  --   rimborso o una compensazione decisi su documenti gia'
+                  --   emessi. Non appartiene a nessun giro.
+                  --
+                  -- 🔴 La domanda si fa FUORI dalla row security: pagamenti.sistemazioni
+                  --   ha la RLS, e questo guard e' SECURITY INVOKER. Letta sotto la
+                  --   RLS, un atto che chi scrive non vede sembrerebbe un atto che
+                  --   non c'e', e il guard tacerebbe.
+                  -- =========================================================
+
+                  v_sistemazione_id :=
+                      script.fn_get_sistemazione_di_contabile(NEW.contabile_id);
+
+                  IF v_sistemazione_id IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione',
+                          'E_CONTABILE_SISTEMAZIONE_CON_LOTTO',
+                          jsonb_build_object(
+                              'detail', 'distinta nata da una sistemazione: non si collega a un lotto',
+                              'contabile_id', NEW.contabile_id,
+                              'lotto_id', NEW.lotto_id,
+                              'sistemazione_id', v_sistemazione_id
+                          ),
+                          NULL::uuid,
+                          NEW.contabile_id::text
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$;
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_richiede  pagamenti.vendite_contabili_righe_stati.richiede_abbinamento%TYPE;
+                  v_codice    pagamenti.vendite_contabili_righe_stati.codice_interno%TYPE;
+                  v_mancanti  text;
+                  v_campo     text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Una riga contabile in uno stato che PRETENDE l'abbinamento
+                  --   deve dire a quale fattura e a quale cliente appartiene.
+                  --   Sono i due dati da cui nasce il movimento contabile.
+                  --
+                  -- ⭐ Quali stati lo pretendano NON e' scritto qui: e' la
+                  --    bandiera richiede_abbinamento del catalogo (D14-a).
+                  --
+                  -- ⚠️ La RATA resta FACOLTATIVA anche sugli stati abbinati: la
+                  --    riga del fondo fattura ha fattura si' e rata no, perche'
+                  --    e' un saldo per trasferimento. Se scadenza_id e' della
+                  --    fattura della riga lo dice guard_rata, non questo guard.
+                  -- =========================================================
+
+                  SELECT s.richiede_abbinamento, s.codice_interno
+                    INTO v_richiede, v_codice
+                    FROM pagamenti.vendite_contabili_righe_stati s
+                   WHERE s.id = NEW.stato_id;
+
+                  -- Stato sconosciuto: non e' compito di questo guard: la FK
+                  -- fk_vendite_contabili_righe_stato lo impedisce gia'.
+                  IF COALESCE(v_richiede, false) IS FALSE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF NEW.fattura_id IS NOT NULL AND NEW.billing_account_id IS NOT NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Che cosa manca, detto all'operatore e non al programma. Il
+                  -- campo da accendere e' UNO: se mancano entrambi si indica il
+                  -- primo del percorso, perche' scegliendo la fattura il cliente
+                  -- viene con lei.
+                  v_mancanti := CASE
+                      WHEN NEW.fattura_id IS NULL AND NEW.billing_account_id IS NULL
+                          THEN 'la fattura e il cliente'
+                      WHEN NEW.fattura_id IS NULL THEN 'la fattura'
+                      ELSE 'il cliente'
+                  END;
+                  v_campo := CASE
+                      WHEN NEW.fattura_id IS NULL THEN 'fattura_id'
+                      ELSE 'billing_account_id'
+                  END;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      'pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati',
+                      'E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO',
+                      jsonb_build_object(
+                          'campo',              v_campo,
+                          'contabile_riga_id',  NEW.id,
+                          'contabile_id',       NEW.contabile_id,
+                          'stato_id',           NEW.stato_id,
+                          'stato',              v_codice,
+                          'fattura_id',         NEW.fattura_id,
+                          'billing_account_id', NEW.billing_account_id
+                      ),
+                      NULL::uuid,
+                      COALESCE(v_codice, 'NULL'),
+                      v_mancanti
+                  );
+
+                  RETURN NEW;
+              END;
+              $function$;
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_codice pagamenti.vendite_contabili_righe_stati.codice_interno%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Quando la riga contabile nata da un fondo fattura entra
+                  --   in uno stato REGISTRATO, l'atto che l'ha generata passa
+                  --   a ESEGUITO.
+                  --
+                  -- ⭐ Perche' qui e non nella registrazione
+                  --    (pagamenti.fn_registra_distinta_interna): un trigger
+                  --    sulla tabella protegge il DATO, qualunque strada porti
+                  --    la riga in POSTATA; una riga dentro una funzione
+                  --    protegge QUELLA funzione.
+                  --
+                  -- ⚠️ Scrive da `pagamenti` verso `vendite`: quella tabella ha
+                  --    la RLS, ma la riga la scrive solo un verbo del
+                  --    proprietario, a cui la RLS non si applica. L'UPDATE fa
+                  --    scattare il guard delle transizioni del fondo.
+                  --
+                  -- Uso: AFTER INSERT OR UPDATE OF stato_id FOR EACH ROW
+                  -- =========================================================
+
+                  -- La riga non viene da un fondo: e' il caso della
+                  -- stragrande maggioranza, e non c'e' niente da marcare.
+                  IF NEW.fondo_source_id IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Una riga disattivata non e' in nessun conto: dire che il
+                  -- denaro si e' mosso sarebbe falso.
+                  IF NEW.attivo IS NOT TRUE THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Nessun movimento di stato: niente da marcare.
+                  IF TG_OP = 'UPDATE' AND NEW.stato_id IS NOT DISTINCT FROM OLD.stato_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT s.codice_interno
+                    INTO v_codice
+                    FROM pagamenti.vendite_contabili_righe_stati s
+                   WHERE s.id = NEW.stato_id;
+
+                  -- ⚠️ Confronto contro codice_interno, la chiave immutabile:
+                  --    `codice` e' l'etichetta e l'utente puo' rinominarla.
+                  IF v_codice IS DISTINCT FROM 'POSTATA' THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- ⭐ Idempotente e non forzante: si tocca solo un atto
+                  --    ancora ASSEGNATO. Un atto gia' ESEGUITO
+                  --    non cambia; uno ANNULLATO o DISPONIBILE non si
+                  --    resuscita — quella transizione la matrice la
+                  --    rifiuterebbe, e l'errore accuserebbe questo trigger
+                  --    invece di chi ha portato l'atto dov'e'.
+                  UPDATE vendite.fatture_fondi_fattura_source s
+                     SET stato = 'ESEGUITO'
+                   WHERE s.id = NEW.fondo_source_id
+                     AND s.stato = 'ASSEGNATO';
+
+                  RETURN NULL;
+              END;
+              $function$;
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_sistemazioni_guard_atto_terminale()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  -- ⭐ Le colonne che il varco lascia cambiare. Si elencano le
+                  --   AMMESSE e non le vietate: cosi' una colonna nuova sulla
+                  --   tabella nasce CHIUSA invece di diventare modificabile in
+                  --   silenzio.
+                  v_ammesse   text[] := ARRAY[
+                      'stato', 'motivo', 'data_esecuzione', 'user_esecuzione',
+                      'fondo_source_id', 'meta']::text[]
+                      -- fuori dal confronto: le tecniche (le scrivono i trigger di
+                      -- audit e di tx_id) e le generate, vuote in NEW
+                      || script.fn_colonne_fuori_confronto(TG_RELID);
+                  v_varco     boolean;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un atto terminale (CONFERMATA, ANNULLATA) non si modifica,
+                  --   con UN varco: CONFERMATA -> ANNULLATA sul ramo RIPORTO.
+                  --   Fase a05: e' l'immutabilita' di uno stato (CONFERMATA
+                  --   ammette solo l'annullo), e parla prima della chiave
+                  --   inesistente (a09), dei guard del perimetro e della matrice
+                  --   da BOZZA (a10, pagamenti.trgfn_sistemazioni_guard_transizione).
+                  -- =========================================================
+
+                  -- ── L'ATTO TERMINALE ─────────────────────────────────────
+                  -- ⭐ Su un atto TERMINALE si rifiuta OGNI modifica, non solo
+                  --   quelle che cambiano stato: un atto confermato ha generato
+                  --   un documento, e se il registro potesse cambiare sotto
+                  --   racconterebbe una cosa e il documento un'altra.
+                  IF OLD.stato IN ('CONFERMATA', 'ANNULLATA') THEN
+
+                      -- ── IL VARCO (G-4 · G-5, Tid 2026-08-29) ───────────
+                      -- Tre assi, e devono valere tutti e tre insieme:
+                      --   1. la transizione: solo CONFERMATA -> ANNULLATA;
+                      --   2. la destinazione: solo RIPORTO — gli altri due
+                      --      lasciano una DISTINTA, e per quella il rimedio
+                      --      e' il ripensamento (pagamenti.fn_ripensa_righe);
+                      --   3. le colonne: solo quelle dell'esito.
+                      -- ⚠️ Il puntatore al fondo DEVE uscire azzerato: la FK
+                      --   fk_sistemazioni_fondo_source e' NO ACTION, quindi
+                      --   finche' l'atto lo punta il fondo non si cancella. E
+                      --   con lui cadono data_esecuzione, che
+                      --   chk_sistemazioni_eseguita vuole NULL fuori da
+                      --   CONFERMATA, e user_esecuzione, che nessun vincolo
+                      --   controlla: la svuota il verbo
+                      --   (pagamenti.fn_annulla_sistemazione), perche' e' un
+                      --   dato COMPOSITO e si sposta intero.
+                      v_varco :=
+                              OLD.stato        =  'CONFERMATA'
+                          AND OLD.destinazione =  'RIPORTO'
+                          AND NEW.stato        =  'ANNULLATA'
+                          AND NEW.fondo_source_id IS NULL
+                          AND (to_jsonb(NEW) - v_ammesse)
+                              IS NOT DISTINCT FROM
+                              (to_jsonb(OLD) - v_ammesse);
+
+                      IF NOT v_varco THEN
+                          -- ⭐ Il gesto «annulla» su un atto che lascia una
+                          --   distinta NON e' semplicemente vietato: ha
+                          --   un'altra strada, e il rifiuto deve nominarla.
+                          --   «Questo atto e' immutabile» e' vero e non aiuta.
+                          IF OLD.stato        =  'CONFERMATA'
+                             AND NEW.stato    =  'ANNULLATA'
+                             AND OLD.destinazione IN ('RIMBORSO', 'COMPENSAZIONE')
+                          THEN
+                              PERFORM script.fn_log_and_raise_error(
+                                  'database',
+                                  'pagamenti.trgfn_sistemazioni_guard_atto_terminale',
+                                  'E_SISTEMAZIONE_ANNULLO_NON_AMMESSO',
+                                  jsonb_build_object(
+                                      'detail', 'un atto che ha prodotto una distinta si corregge sulla distinta',
+                                      'sistemazione_id', OLD.id,
+                                      'destinazione',    OLD.destinazione,
+                                      'stato',           OLD.stato
+                                  ),
+                                  NULL::uuid,
+                                  OLD.id::text, lower(OLD.destinazione::text)
+                              );
+                          END IF;
+
+                          PERFORM script.fn_log_and_raise_error(
+                              'database',
+                              'pagamenti.trgfn_sistemazioni_guard_atto_terminale',
+                              'E_SISTEMAZIONE_IMMUTABILE',
+                              jsonb_build_object(
+                                  'detail', 'atto terminale: nessuna modifica ammessa',
+                                  'sistemazione_id', OLD.id,
+                                  'stato', OLD.stato
+                              ),
+                              NULL::uuid,
+                              OLD.id::text, OLD.stato::text
+                          );
+                      END IF;
+
+                      -- Il varco e' passato: l'atto scende ad ANNULLATA, e la
+                      -- matrice da BOZZA (a10) non ha altro da dire.
+                  END IF;
+
+                  RETURN NEW;
+
+              END
+              $function$;
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione() IS $c$Una distinta contabile nata da una sistemazione non si aggancia a un lotto di fatturazione, E_CONTABILE_SISTEMAZIONE_CON_LOTTO: il lotto raccoglie le fatture prodotte in un giro di emissione, la distinta registra un rimborso o una compensazione decisi su documenti gia' emessi. Il riporto non genera una distinta, quindi non passa di qui. L'atto si cerca fuori dalla row security (script.fn_get_sistemazione_di_contabile, SECURITY DEFINER): il rifiuto non dipende da cio' che chi scrive puo' vedere.$c$;
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati() IS $c$Guard fra stato e dati della riga contabile: uno stato con vendite_contabili_righe_stati.richiede_abbinamento vera pretende fattura_id e billing_account_id, altrimenti E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO col campo che manca. Quali stati lo pretendono lo dice il catalogo. La rata resta facoltativa: la riga del fondo fattura ha la fattura e non la rata. Il percorso fra gli stati lo tiene pagamenti.trgfn_vendite_contabili_righe_guard_transizione.$c$;
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito() IS $c$Porta il fondo fattura (vendite.fatture_fondi_fattura_source) a ESEGUITO quando la riga contabile che ne nasce entra in POSTATA (AFTER INSERT OR UPDATE OF stato_id). E' un trigger e non un passo della registrazione perche' scatta sul fatto, qualunque sia la strada. Un fondo ESEGUITO esce da chi guarda solo ASSEGNATO e DISPONIBILE (vendite.fn_sync_contabili_fondo_fattura, vendite.fn_applica_fondi_fattura, vendite.vw_fondi_fattura_da_decidere): una riga registrata non si riscrive e il suo fondo non si annulla. Tocca solo un fondo ASSEGNATO, quindi ripetere non cambia niente e un fondo ANNULLATO non torna in vita. INVOKER: gira coi diritti di chi scrive la riga, cioe' di un verbo del proprietario, perche' l'applicazione non scrive le righe; la row security del fondo non lo nasconde al proprietario. Il passaggio di stato lo giudica vendite.trgfn_fondi_source_guard_transizione.$c$;
+              COMMENT ON FUNCTION pagamenti.trgfn_sistemazioni_guard_atto_terminale() IS $c$Guard BEFORE UPDATE di pagamenti.sistemazioni, fase a05: un atto terminale (CONFERMATA, ANNULLATA) non si modifica, E_SISTEMAZIONE_IMMUTABILE. Un varco solo, CONFERMATA -> ANNULLATA su un RIPORTO: le altre due destinazioni lasciano una distinta, e un rimborso o una compensazione sbagliati si correggono ripensandone le righe (pagamenti.fn_ripensa_righe), mentre il riporto lascia un fondo in vendite. Il varco guarda tre cose: la transizione, la destinazione e le colonne. Passano solo stato, motivo, data_esecuzione, user_esecuzione, fondo_source_id, meta e le colonne fuori confronto: si elencano le ammesse, cosi' una colonna nuova nasce chiusa. fondo_source_id deve uscire vuoto (fk_sistemazioni_fondo_source e' NO ACTION): lo pretende il varco. Con lui si svuotano data_esecuzione, che vuole vuota chk_sistemazioni_eseguita, e user_esecuzione, che nessun vincolo controlla: la svuota pagamenti.fn_annulla_sistemazione. L'annullo di un RIMBORSO o di una COMPENSAZIONE ha il suo rifiuto, che nomina l'alternativa: E_SISTEMAZIONE_ANNULLO_NON_AMMESSO. Parla prima dei guard del perimetro e della matrice da BOZZA (pagamenti.trgfn_sistemazioni_guard_transizione).$c$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_sistemazione_id pagamenti.sistemazioni.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Impedire di agganciare a un lotto di fatturazione una
+                  --   distinta contabile nata da una SISTEMAZIONE.
+                  --
+                  -- ⭐ Un lotto raccoglie le fatture prodotte in un giro di
+                  --   emissione; una distinta di sistemazione registra un
+                  --   rimborso o una compensazione decisi su documenti gia'
+                  --   emessi. Non appartiene a nessun giro.
+                  --
+                  -- 🔴 La domanda si fa FUORI dalla row security: pagamenti.sistemazioni
+                  --   ha la RLS, e questo guard e' SECURITY INVOKER. La contabile
+                  --   di una compensazione e' una distinta INTERNA, quindi
+                  --   VISIBILE A TUTTI: senza la SECURITY DEFINER, un operatore
+                  --   di un'altra azienda la aggancerebbe al proprio lotto e il
+                  --   guard non vedrebbe l'atto che c'e' dietro.
+                  --
+                  -- Rev 2026-08-22 (lotto 7, D15-e): era
+                  -- trgfn_vendite_contabili_lotti_guard_compensazione e leggeva
+                  -- vendite_contabili.compensazione_id, che non esiste piu'.
+                  -- =========================================================
+
+                  v_sistemazione_id :=
+                      script.fn_get_sistemazione_di_contabile(NEW.contabile_id);
+
+                  IF v_sistemazione_id IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione',
+                          'E_CONTABILE_SISTEMAZIONE_CON_LOTTO',
+                          jsonb_build_object(
+                              'detail', 'distinta nata da una sistemazione: non si collega a un lotto',
+                              'contabile_id', NEW.contabile_id,
+                              'lotto_id', NEW.lotto_id,
+                              'sistemazione_id', v_sistemazione_id
+                          ),
+                          NULL::uuid,
+                          NEW.contabile_id::text
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END
+              $function$;
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_richiede  pagamenti.vendite_contabili_righe_stati.richiede_abbinamento%TYPE;
+                  v_codice    pagamenti.vendite_contabili_righe_stati.codice_interno%TYPE;
+                  v_mancanti  text;
+                  v_campo     text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Una riga contabile in uno stato che PRETENDE l'abbinamento
+                  --   deve dire a quale fattura e a quale cliente appartiene.
+                  --   Sono i due dati da cui nasce il movimento contabile.
+                  --
+                  -- ⭐ Quali stati lo pretendano NON e' scritto qui: e' la
+                  --    bandiera richiede_abbinamento del catalogo (D14-a).
+                  --
+                  -- ⚠️ La RATA resta FACOLTATIVA anche sugli stati abbinati: la
+                  --    riga del fondo fattura ha fattura si' e rata no, perche'
+                  --    e' un saldo per trasferimento. Quando arrivera'
+                  --    scadenza_id (slice 2) questa funzione NON va toccata.
+                  -- =========================================================
+
+                  SELECT s.richiede_abbinamento, s.codice_interno
+                    INTO v_richiede, v_codice
+                    FROM pagamenti.vendite_contabili_righe_stati s
+                   WHERE s.id = NEW.stato_id;
+
+                  -- Stato sconosciuto: non e' compito di questo guard: la FK
+                  -- fk_vendite_contabili_righe_stato lo impedisce gia'.
+                  IF COALESCE(v_richiede, false) IS FALSE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF NEW.fattura_id IS NOT NULL AND NEW.billing_account_id IS NOT NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Che cosa manca, detto all'operatore e non al programma. Il
+                  -- campo da accendere e' UNO: se mancano entrambi si indica il
+                  -- primo del percorso, perche' scegliendo la fattura il cliente
+                  -- viene con lei.
+                  v_mancanti := CASE
+                      WHEN NEW.fattura_id IS NULL AND NEW.billing_account_id IS NULL
+                          THEN 'la fattura e il cliente'
+                      WHEN NEW.fattura_id IS NULL THEN 'la fattura'
+                      ELSE 'il cliente'
+                  END;
+                  v_campo := CASE
+                      WHEN NEW.fattura_id IS NULL THEN 'fattura_id'
+                      ELSE 'billing_account_id'
+                  END;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      'pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati',
+                      'E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO',
+                      jsonb_build_object(
+                          'campo',              v_campo,
+                          'contabile_riga_id',  NEW.id,
+                          'contabile_id',       NEW.contabile_id,
+                          'stato_id',           NEW.stato_id,
+                          'stato',              v_codice,
+                          'fattura_id',         NEW.fattura_id,
+                          'billing_account_id', NEW.billing_account_id
+                      ),
+                      NULL::uuid,
+                      COALESCE(v_codice, 'NULL'),
+                      v_mancanti
+                  );
+
+                  RETURN NEW;
+              END;
+              $function$;
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_codice pagamenti.vendite_contabili_righe_stati.codice_interno%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Quando la riga contabile nata da un fondo fattura entra
+                  --   in uno stato REGISTRATO, l'atto che l'ha generata passa
+                  --   a ESEGUITO.
+                  --
+                  -- ⭐ Perche' qui e non nella madre del posting: la madre non
+                  --    e' l'unica strada per cui una riga finisce registrata
+                  --    (correzione a mano, import da flusso, ri-posting). Un
+                  --    trigger sulla tabella protegge il DATO, una riga dentro
+                  --    una funzione protegge QUELLA funzione.
+                  --
+                  -- ⚠️ Scrive da `pagamenti` verso `vendite`: quella tabella
+                  --    non ha RLS e `stato` non e' fra le colonne bloccate da
+                  --    trgfn_lock_columns. Ma fa scattare il guard delle
+                  --    transizioni del fondo: e' il motivo dell'ordine
+                  --    obbligato -49 -> -50 -> -51.
+                  --
+                  -- Uso: AFTER INSERT OR UPDATE OF stato_id FOR EACH ROW
+                  -- =========================================================
+
+                  -- La riga non viene da un fondo: e' il caso della
+                  -- stragrande maggioranza, e non c'e' niente da marcare.
+                  IF NEW.fondo_source_id IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Una riga disattivata non e' in nessun conto: dire che il
+                  -- denaro si e' mosso sarebbe falso.
+                  IF NEW.attivo IS NOT TRUE THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Nessun movimento di stato: niente da marcare.
+                  IF TG_OP = 'UPDATE' AND NEW.stato_id IS NOT DISTINCT FROM OLD.stato_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT s.codice_interno
+                    INTO v_codice
+                    FROM pagamenti.vendite_contabili_righe_stati s
+                   WHERE s.id = NEW.stato_id;
+
+                  -- ⚠️ Confronto contro codice_interno, la chiave immutabile:
+                  --    `codice` e' l'etichetta e l'utente puo' rinominarla.
+                  IF v_codice IS DISTINCT FROM 'POSTATA' THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- ⭐ Idempotente e non forzante: si tocca solo un atto
+                  --    ancora ASSEGNATO. Un atto gia' ESEGUITO (ri-posting)
+                  --    non cambia; uno ANNULLATO o DISPONIBILE non si
+                  --    resuscita — quella transizione la matrice la
+                  --    rifiuterebbe, e l'errore accuserebbe questo trigger
+                  --    invece di chi ha portato l'atto dov'e'.
+                  UPDATE vendite.fatture_fondi_fattura_source s
+                     SET stato = 'ESEGUITO'
+                   WHERE s.id = NEW.fondo_source_id
+                     AND s.stato = 'ASSEGNATO';
+
+                  RETURN NULL;
+              END;
+              $function$;
+              CREATE OR REPLACE FUNCTION pagamenti.trgfn_sistemazioni_guard_atto_terminale()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  -- ⭐ Le colonne che il varco lascia cambiare. Si elencano le
+                  --   AMMESSE e non le vietate: cosi' una colonna nuova sulla
+                  --   tabella nasce CHIUSA invece di diventare modificabile in
+                  --   silenzio.
+                  v_ammesse   text[] := ARRAY[
+                      'stato', 'motivo', 'data_esecuzione', 'user_esecuzione',
+                      'fondo_source_id', 'meta']::text[]
+                      -- fuori dal confronto: le tecniche (le scrivono i trigger di
+                      -- audit e di tx_id) e le generate, vuote in NEW
+                      || script.fn_colonne_fuori_confronto(TG_RELID);
+                  v_varco     boolean;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un atto terminale (CONFERMATA, ANNULLATA) non si modifica,
+                  --   con UN varco: CONFERMATA -> ANNULLATA sul ramo RIPORTO.
+                  --   Fase a05: e' l'immutabilita' di uno stato (CONFERMATA
+                  --   ammette solo l'annullo), e parla prima della chiave
+                  --   inesistente (a09), dei guard del perimetro e della matrice
+                  --   da BOZZA (a10, pagamenti.trgfn_sistemazioni_guard_transizione).
+                  -- =========================================================
+
+                  -- ── L'ATTO TERMINALE ─────────────────────────────────────
+                  -- ⭐ Su un atto TERMINALE si rifiuta OGNI modifica, non solo
+                  --   quelle che cambiano stato: un atto confermato ha generato
+                  --   un documento, e se il registro potesse cambiare sotto
+                  --   racconterebbe una cosa e il documento un'altra.
+                  IF OLD.stato IN ('CONFERMATA', 'ANNULLATA') THEN
+
+                      -- ── IL VARCO (G-4 · G-5, Tid 2026-08-29) ───────────
+                      -- Tre assi, e devono valere tutti e tre insieme:
+                      --   1. la transizione: solo CONFERMATA -> ANNULLATA;
+                      --   2. la destinazione: solo RIPORTO — gli altri due
+                      --      lasciano una DISTINTA, e per quella il rimedio
+                      --      esiste gia' (correzione guidata, S6);
+                      --   3. le colonne: solo quelle dell'esito.
+                      -- ⚠️ Il puntatore al fondo DEVE uscire azzerato: la FK
+                      --   fk_sistemazioni_fondo_source e' NO ACTION, quindi
+                      --   finche' l'atto lo punta il fondo non si cancella. E
+                      --   con lui cadono data_esecuzione e user_esecuzione,
+                      --   perche' chk_sistemazioni_eseguita li vuole tutti NULL
+                      --   fuori da CONFERMATA: sono un dato COMPOSITO, e si
+                      --   sposta intero o non si sposta.
+                      v_varco :=
+                              OLD.stato        =  'CONFERMATA'
+                          AND OLD.destinazione =  'RIPORTO'
+                          AND NEW.stato        =  'ANNULLATA'
+                          AND NEW.fondo_source_id IS NULL
+                          AND (to_jsonb(NEW) - v_ammesse)
+                              IS NOT DISTINCT FROM
+                              (to_jsonb(OLD) - v_ammesse);
+
+                      IF NOT v_varco THEN
+                          -- ⭐ Il gesto «annulla» su un atto che lascia una
+                          --   distinta NON e' semplicemente vietato: ha
+                          --   un'altra strada, e il rifiuto deve nominarla.
+                          --   «Questo atto e' immutabile» e' vero e non aiuta —
+                          --   e' l'autocritica scritta nel COMMENT di questo
+                          --   stesso guard.
+                          IF OLD.stato        =  'CONFERMATA'
+                             AND NEW.stato    =  'ANNULLATA'
+                             AND OLD.destinazione IN ('RIMBORSO', 'COMPENSAZIONE')
+                          THEN
+                              PERFORM script.fn_log_and_raise_error(
+                                  'database',
+                                  'pagamenti.trgfn_sistemazioni_guard_atto_terminale',
+                                  'E_SISTEMAZIONE_ANNULLO_NON_AMMESSO',
+                                  jsonb_build_object(
+                                      'detail', 'un atto che ha prodotto una distinta si corregge sulla distinta',
+                                      'sistemazione_id', OLD.id,
+                                      'destinazione',    OLD.destinazione,
+                                      'stato',           OLD.stato
+                                  ),
+                                  NULL::uuid,
+                                  OLD.id::text, lower(OLD.destinazione::text)
+                              );
+                          END IF;
+
+                          PERFORM script.fn_log_and_raise_error(
+                              'database',
+                              'pagamenti.trgfn_sistemazioni_guard_atto_terminale',
+                              'E_SISTEMAZIONE_IMMUTABILE',
+                              jsonb_build_object(
+                                  'detail', 'atto terminale: nessuna modifica ammessa',
+                                  'sistemazione_id', OLD.id,
+                                  'stato', OLD.stato
+                              ),
+                              NULL::uuid,
+                              OLD.id::text, OLD.stato::text
+                          );
+                      END IF;
+
+                      -- Il varco e' passato: l'atto scende ad ANNULLATA, e la
+                      -- matrice da BOZZA (a10) non ha altro da dire.
+                  END IF;
+
+                  RETURN NEW;
+
+              END
+              $function$;
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione() IS $c$Una distinta contabile nata da una SISTEMAZIONE non si aggancia a un lotto di fatturazione: il lotto raccoglie le fatture prodotte in un giro di emissione, la distinta registra un rimborso o una compensazione decisi su documenti gia' emessi. ⭐ Sostituisce trgfn_vendite_contabili_lotti_guard_compensazione (2026-08-22, D15-e): il predicato si allarga a tutte e tre le destinazioni — anche una distinta di rimborso non c'entra con un lotto, e la regola vecchia non la copriva solo perche' il rimborso non esisteva ancora come atto. ⭐ E da DUE porte diventa UNA: girato il verso del legame la contabile non sa piu' di essere nata da un atto, quindi il guard gemello su vendite_contabili perde il dato e il momento in cui scattare. Resta quella giusta: il pericolo e' agganciare al lotto, e si presidia dove si aggancia. 🔴 La lettura passa da script.fn_get_sistemazione_di_contabile, SECURITY DEFINER: sistemazioni ha la RLS e la contabile di una compensazione e' una distinta INTERNA, visibile a tutti — da SECURITY INVOKER il guard tacerebbe proprio nel caso che deve coprire.$c$;
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati() IS $c$Guard stato <-> dati della riga contabile: uno stato con richiede_abbinamento pretende fattura_id e billing_account_id. Meta' «bagaglio» di D14-a, di cui pagamenti.trgfn_vendite_contabili_righe_guard_transizione e' la meta' «percorso». ⚠️ La RATA resta facoltativa di proposito (la riga del fondo fattura non ne ha una): quando arrivera' scadenza_id questa funzione NON va toccata. La lista degli stati che pretendono l'abbinamento sta nel CATALOGO, non qui.$c$;
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito() IS $c$Porta l'atto di fondo fattura (vendite.fatture_fondi_fattura_source) a ESEGUITO quando la riga contabile che ne nasce entra in POSTATA. Nasce il 2026-08-21 col lotto 3 del cantiere incassi (S1-16, decisione D11). ⭐ E' un trigger e non una riga dentro la madre del posting perche' scatta sul FATTO: la madre non e' l'unica strada per cui una riga puo' finire registrata (correzione a mano, import da flusso, ri-posting), e un trigger sulla tabella protegge il dato invece di proteggere una funzione. ⭐ Effetto strutturale: i tre lettori dei fondi (fn_sync_contabili_fondo_fattura, fn_applica_fondi_fattura, vw_fondi_fattura_da_decidere) filtrano su ASSEGNATO o DISPONIBILE, quindi un atto che passa a ESEGUITO esce da tutti e tre senza che nessuno di loro cambi: e' cosi' che i difetti C-2 (il sync che riscriveva una riga gia' registrata) e C-3 (il fondo interamente postato che si auto-annullava) smettono di essere raggiungibili. ⚠️ Scrive da pagamenti verso vendite: quella tabella non ha RLS e `stato` non e' fra le colonne bloccate dal lock, ma l'UPDATE fa scattare vendite.trgfn_fondi_source_guard_transizione — da cui l'ordine obbligato CHECK (20260821-49) -> matrice (-50) -> trigger (questo). ⚠️ Idempotente: l'UPDATE filtra stato = ASSEGNATO, quindi un ri-posting non cambia nulla e un atto ANNULLATO non viene resuscitato. ⚠️ «Stato registrato» e' oggi POSTATA e basta, confrontato per codice_interno; se un giorno gli stati registrati diventassero due, la mossa giusta e' una bandiera di catalogo accanto a is_postabile/is_final/richiede_abbinamento.$c$;
+              COMMENT ON FUNCTION pagamenti.trgfn_sistemazioni_guard_atto_terminale() IS $c$Guard BEFORE UPDATE di pagamenti.sistemazioni, fase a05: un atto terminale (CONFERMATA, ANNULLATA) non si modifica -> E_SISTEMAZIONE_IMMUTABILE. Un varco solo, CONFERMATA -> ANNULLATA sul ramo RIPORTO: le altre due destinazioni lasciano dietro una DISTINTA, e per quella il rimedio esiste gia' (la correzione guidata), mentre il RIPORTO lascia un FONDO in vendite. Il varco e' chirurgico su tre assi: la transizione, la destinazione e le COLONNE. Passano solo stato, motivo, data_esecuzione, user_esecuzione, fondo_source_id, meta e le colonne fuori confronto: il confronto elenca le AMMESSE, cosi' una colonna nuova nasce CHIUSA. fondo_source_id deve uscire azzerato (fk_sistemazioni_fondo_source e' NO ACTION), e con lui data_esecuzione e user_esecuzione, che chk_sistemazioni_eseguita vuole NULL fuori da CONFERMATA. L'annullamento di un RIMBORSO o di una COMPENSAZIONE nomina l'alternativa: E_SISTEMAZIONE_ANNULLO_NON_AMMESSO. Parla prima dei guard del perimetro e della matrice da BOZZA (pagamenti.trgfn_sistemazioni_guard_transizione).$c$;

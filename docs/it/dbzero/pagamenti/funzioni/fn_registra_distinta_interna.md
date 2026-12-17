@@ -89,18 +89,16 @@ BEGIN
     -- 2) LOCK DELLA TESTATA, poi delle RIGHE (S-B3)
     --    La testata impedisce due registrazioni in parallelo; le
     --    righe, che una riga cambi fra il conteggio e la scrittura.
-    --    ⚠️ FOR UPDATE OF c: la sola testata, non la lookup degli
-    --    stati nella JOIN. Le righe in ordine di id: lo stesso
-    --    ordine per tutti, niente incroci fra due transazioni.
+    --    Le righe in ordine di id: lo stesso ordine per tutti, niente
+    --    incroci fra due transazioni.
     -- =========================================================
-    SELECT s.codice_interno, s.descrizione, s.is_registrabile, c.codice,
-           c.centro_riscossione_id, c.data_contabile, c.importo_dichiarato
-      INTO v_stato, v_stato_label, v_registrabile, v_codice,
-           v_centro_id, v_data_contabile, v_importo_dichiarato
-      FROM pagamenti.vendite_contabili c
-      JOIN pagamenti.vendite_contabili_stati s ON s.id = c.stato_id
-     WHERE c.id = p_contabile_id
-       FOR UPDATE OF c;
+    -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+    -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+    -- piu' la riga («non esiste» al posto del motivo vero).
+    PERFORM 1
+       FROM pagamenti.vendite_contabili c
+      WHERE c.id = p_contabile_id
+        FOR UPDATE;
 
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -110,6 +108,14 @@ BEGIN
             NULL::uuid,
             p_contabile_id::text);
     END IF;
+
+    SELECT s.codice_interno, s.descrizione, s.is_registrabile, c.codice,
+           c.centro_riscossione_id, c.data_contabile, c.importo_dichiarato
+      INTO v_stato, v_stato_label, v_registrabile, v_codice,
+           v_centro_id, v_data_contabile, v_importo_dichiarato
+      FROM pagamenti.vendite_contabili c
+      JOIN pagamenti.vendite_contabili_stati s ON s.id = c.stato_id
+     WHERE c.id = p_contabile_id;
 
     PERFORM 1
        FROM pagamenti.vendite_contabili_righe cr

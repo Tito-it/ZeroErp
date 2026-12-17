@@ -1,6 +1,6 @@
 # Guida — I lavori automatici: che natura hanno e per conto di chi girano
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > Destinatari: chiunque debba capire, aggiungere o controllare un lavoro che il
 > sistema fa da solo — sviluppatori, analisti, e chi guarda se stanotte è andato
@@ -84,7 +84,7 @@ discende tutto il capitolo 5.
 Un lavoro notturno chiude ciò che è scaduto. La sua natura sembra
 «manutenzione»: gira alle cinque del mattino, non lo chiede nessuno.
 
-Ma le cose che chiude sono **contratti** e **versioni di listino** — cioè
+Ma le cose che chiude sono **contratti** e **preventivi** — cioè
 documenti di un'azienda precisa. Se sbagliasse perimetro, chiuderebbe i
 contratti di qualcun altro.
 

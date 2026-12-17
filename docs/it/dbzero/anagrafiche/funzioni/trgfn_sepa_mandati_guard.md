@@ -24,9 +24,9 @@ BEGIN
     --   2) l'UMR senza spazi, per il confronto e l'unicita';
     --   3) iban_snapshot e' l'IBAN del conto del legame addebitato
     --      (soggetto_ruolo_conto_id): un derivato, scritto qui a
-    --      ogni scrittura. IBAN del conto e conto del legame non
-    --      cambiano (lucchetti), quindi lo snapshot resta quello
-    --      della firma. Un legame che non c'e' lo rifiuta la FK.
+    --      ogni scrittura. Se il mandato passa a un altro legame
+    --      lo snapshot lo segue: non e' l'IBAN della firma. Un
+    --      legame che non c'e' lo rifiuta la FK.
     -- =========================================================
     IF NEW.stato = 'ATTIVO' AND NEW.data_attivazione IS NULL THEN
         PERFORM script.fn_log_and_raise_error(
@@ -56,7 +56,7 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_sepa_mandati_guard()
-IS 'BEFORE INSERT OR UPDATE su pagamenti.sepa_mandati. Un mandato ATTIVO ha la data di attivazione (E_DATA_ERRATA, campo data_attivazione); l''UMR si salva senza spazi; iban_snapshot e'' sempre l''IBAN del conto del legame addebitato (soggetto_ruolo_conto_id), scritto qui a ogni scrittura: un valore mandato da fuori si sovrascrive. IBAN del conto e conto del legame hanno il lucchetto, quindi lo snapshot resta quello con cui il mandato e'' nato. intestatario_snapshot resta il dato scritto da chi crea il mandato.';
+IS 'BEFORE INSERT OR UPDATE su pagamenti.sepa_mandati. Un mandato ATTIVO ha la data di attivazione (E_DATA_ERRATA, campo data_attivazione); l''UMR si salva senza spazi; iban_snapshot e'' l''IBAN del conto addebitato (soggetto_ruolo_conto_id), scritto qui a ogni scrittura: un valore mandato da fuori si sovrascrive. L''IBAN di un conto e il conto di un legame non cambiano, ma il mandato puo'' passare a un altro legame con lo stesso UMR, e lo snapshot lo segue: non e'' l''IBAN della firma. intestatario_snapshot resta il dato scritto da chi crea il mandato.';
 ```
 
 </div>

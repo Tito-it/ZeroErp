@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `pagamenti.vw_rate_fuori_capienza`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -61,9 +61,9 @@ movimento.
 | `MOVIMENTO_CONTRARIO` | il residuo **supera l'importo**: è uscito denaro dove non era entrato; su una nota di credito, è entrato denaro invece di uscire | rata 100, rimborso 30 senza incasso | rata −20, il cliente paga 15 |
 
 Il vocabolario resta a **due** valori: la sfumatura della nota di credito la dice l'etichetta,
-non un terzo codice. E l'etichetta ha il dato per dirla: la riga porta la natura del documento
-(`natura_doc_codice_interno`, `natura_doc_descrizione`), su cui il frontend ramifica. La natura
-è obbligatoria sul documento, quindi unirla non toglie nessuna riga.
+non un terzo codice. E l'etichetta ha il dato per dirla: il segno dell'`importo` della rata, che è
+negativo quando il documento rende denaro. La riga porta anche la natura del documento
+(`natura_doc_codice_interno`, `natura_doc_descrizione`), per nominarlo.
 
 ⭐ Il nome dice entrambi i versi. «Rate sovra-incassate» avrebbe detto meno di ciò che l'elenco
 contiene: fuori capienza si esce in due versi, e il secondo (pagato 110, rimborso 15 invece di
@@ -87,6 +87,9 @@ tacerebbe proprio dove serve.
 `fn_get_saldi_rate` **una** volta sull'insieme dei candidati. Due copie della regola darebbero prima o poi due
 risposte diverse, e la divergenza si vedrebbe come un elenco che segnala ciò che il guard ha
 lasciato passare.
+
+Un rimborso senza rata toglie prima l'eccesso dalle rate pagate oltre il dovuto: una rata pagata due
+volte e rimborsata esce da questo elenco, e la prima rata non ci entra al suo posto.
 
 ---
 
@@ -146,6 +149,8 @@ la RLS su `vendite.fatture` e `vendite.fatture_scadenze` filtra da sé.
   i documenti con movimenti senza rata.
 * 2026-09-18 — la riga porta `numero_documento` e la natura del documento: il giorno prima la
   sfumatura della nota di credito era stata affidata all'etichetta senza darle la natura.
+* 2026-12-15 — revisione pagamenti, giro 4: il nucleo porta un importo contrario senza rata sulla rata in
+  eccesso, e non più sulla prima: l'elenco perde le due righe che un rimborso corretto lasciava.
 
 ---
 

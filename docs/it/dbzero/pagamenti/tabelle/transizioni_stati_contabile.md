@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Matrice delle transizioni ammesse fra stati della DISTINTA contabile (pagamenti.vendite_contabili). Grafo letto da pagamenti.trgfn_vendite_contabili_guard_transizione: nessuna regola e' scritta nel codice. Percorso di D14-a-bis: BOZZA/IMPORTATA -&gt; VALIDATA|ANNULLATA, VALIDATA -&gt; CHIUSA|BOZZA|ANNULLATA, CHIUSA/ANNULLATA terminali. ⚠️ Le uscite da IMPORTATA non sono seminate finche' l'import da flusso non esiste.
+> Matrice delle transizioni fra stati della distinta contabile (pagamenti.vendite_contabili), letta da pagamenti.trgfn_vendite_contabili_guard_transizione: un passaggio che non e' qui, o e' spento, si rifiuta. Percorso: BOZZA -&gt; VALIDATA | ANNULLATA; VALIDATA -&gt; CHIUSA | BOZZA | ANNULLATA; CHIUSA e ANNULLATA terminali. IMPORTATA non ha uscite, perche' nessuna distinta arriva da un file. Le condizioni che dipendono dalla distinta o dalle sue righe stanno in pagamenti.trgfn_vendite_contabili_guard_validazione e pagamenti.trgfn_vendite_contabili_guard_chiusura.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

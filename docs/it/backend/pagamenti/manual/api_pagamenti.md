@@ -67,10 +67,10 @@ Tutte sotto `/api/v1/pagamenti/`. ✅ = `Idempotency-Key` obbligatoria.
 | `GET` | `distinte/{contabile_id}/anteprima-registrazione/` | la fotografia di ciò che succede se si registra adesso | — | area |
 | `POST` | `distinte/{contabile_id}/registra/` | ⭐ **la madre**: registra, una sola `SELECT` | ✅ | `registra_distinta` |
 | `POST` | `distinte/{contabile_id}/ripensa/` | ⭐ **il ripensamento** (giro 2b): righe registrate verso le destinazioni vere, in una distinta nuova già chiusa | ✅ | `registra_distinta` |
-| `POST` | `distinte/{contabile_id}/ripensa/fuori-capienza/` | quali destinazioni di un ripensamento non trovano spazio sulla loro rata: una **lettura** che viaggia in POST | — | `registra_distinta` |
+| `POST` | `distinte/{contabile_id}/ripensa/fuori-capienza/` | quali destinazioni di un ripensamento non trovano spazio sulla loro rata o sul documento: una **lettura** che viaggia in POST | — | `registra_distinta` |
 | `PATCH`/`DELETE` | `righe/{riga_id}/` | i **fatti** della riga (come è arrivato il denaro) · **elimina** la riga (D17, `attivo = false`) | ✅ su DELETE | area |
 | `POST` | `righe/{riga_id}/stato/` | il percorso della riga | ✅ | area |
-| `POST` | `righe/{riga_id}/abbina/` | fattura + cliente + rata, e la **forzatura a due tempi** | ✅ | area |
+| `POST` | `righe/{riga_id}/abbina/` | fattura + rata, e la **forzatura a due tempi** | ✅ | area |
 | `POST` | `righe/{riga_id}/chiudi-scarto/` | la **chiusura di uno scarto** (giro 2b): una `SCARTATA` sotto una distinta registrata, `RESTITUITA` o `SPIEGATA` | ✅ | `registra_distinta` |
 | `POST` | `distinte/{contabile_id}/righe/da-rate/` | ⭐ **N rate scelte → N righe** in un Salva (D19-d), esito **per riga** | ✅ | area |
 | `GET` | `righe/` | la coda del riconciliatore, cross-distinta (`?coda=`) | — | area |
@@ -88,7 +88,7 @@ Tutte sotto `/api/v1/pagamenti/`. ✅ = `Idempotency-Key` obbligatoria.
 | `GET` | `fatture/{fattura_id}/sistemazioni/` | gli atti di un documento (paginata) | — | ⚠️ `skip_area_check` |
 | `GET` | `fatture/{fattura_id}/sistemazioni/export/` | lo stesso elenco come file (`?formato=csv\|xlsx`) | — | ⚠️ `skip_area_check` |
 | `GET`/`POST` | `enti-incasso/` | i canali di incasso · creazione | ✅ su POST | area |
-| `GET`/`PATCH` | `enti-incasso/{ente_incasso_id}/` | il canale, col suo conto in chiaro · i campi compilabili | — | area |
+| `GET`/`PATCH` | `enti-incasso/{ente_incasso_id}/` | il canale, col suo conto in chiaro e ciò che si può ancora fare · la modifica e il ritiro | — | area |
 | `GET` | `conti-incasso/?soggetto_ruolo_id=` | i soli conti con `uso = 'INCASSO'` di un soggetto | — | area + perimetro |
 
 ⚠️ **L'ordine in `urlpatterns` conta**: le azioni (`righe/`, `stato/`,
@@ -132,7 +132,7 @@ quindi `vendite` non può chiedere un saldo a `pagamenti`.
 | `rate/fuori-capienza/` | `data_scadenza` · `motivo` · `residuo` · `importo_rata` · `fattura_numero` · `numero_documento` (dal 17/09: ordina per la coppia `(fattura_numero, serie)`, non per il testo) | `data_scadenza` DESC |
 | `rate/` | `numero_documento` (coppia `(numero, serie)`) · `data` · `ragione_sociale_completa` · `ba_codice` · `numero_rata` · `data_scadenza` · `importo` · `totale_doc` · `stato_descrizione` — ⛔ **non** i tre saldi: non stanno nella vista, arrivano dopo la pagina | `data_scadenza` **ASC** — è una **coda**, la rata più vecchia prima; senza `order_dir` la colonna chiesta va in crescente; il default della lista resta il suo |
 | `incassi-da-risolvere/` | `contabile_codice` · `data_contabile` · `situazione` · `importo` · `riferimento_ente` · `data_pagamento` · `data_valuta` · `data_operazione` — ⛔ **non** `motivo_sospeso` | `data_contabile` DESC (il preset della lista) |
-| `eccedenze/` | `eccedenza_cliente` · `cliente_ragione_sociale` · `eccedenza` · `fattura_data` · `fattura_numero` | `eccedenza_cliente` DESC — ⭐ **per cliente, non per documento**: la decisione si prende guardando il cliente |
+| `eccedenze/` | `eccedenza_cliente` · `cliente_ragione_sociale` · `eccedenza` · `eccedenza_disponibile` · `fattura_data` · `fattura_numero` | `eccedenza_cliente` DESC — ⭐ **per cliente, non per documento**: la decisione si prende guardando il cliente. È una posizione netta col segno: i clienti a debito stanno in fondo |
 | `fatture/{id}/sistemazioni/` | `destinazione` · `importo` · `stato` · `motivo` · `data_esecuzione` | quello del repository (`data_esecuzione` DESC) |
 | `enti-incasso/` | `codice` · `descrizione` · `tipo` · `centro_descrizione` | `codice` ASC |
 
@@ -430,7 +430,7 @@ nasconde** — contate sullo **stesso perimetro** della lista con il BB
 e «tre righe messe via» non si leggano uguali. Acceso, il conteggio è 0 e non
 si paga. L'export (`righe/export/`) legge lo stesso parametro: il file segue la
 videata, interruttore compreso. Lo stato si nomina nel service per
-`codice_interno` (`STATO_RIGA_SCARTATA`), come `STATO_RIGA_ABBINATA`.
+`codice_interno` (`STATO_RIGA_SCARTATA`).
 
 ⚠️ Fino al 18/09 questa riga diceva *«Non paginata: le righe di una distinta
 sono limitate per costruzione»* — una **previsione sui dati**, e le previsioni
@@ -488,38 +488,37 @@ dichiarava).
 
 ```json
 { "importo": "500.00", "riferimento_ente": "TRN …", "data_pagamento": "2026-08-30",
-  "data_valuta": null, "data_operazione": null, "motivo_sospeso": null, "meta": {},
-  "fattura_id": 820, "billing_account_id": 44, "scadenza_id": 1301,
+  "data_valuta": null, "data_operazione": null, "motivo_sospeso": null,
+  "fattura_id": 820, "scadenza_id": 1301,
   "forzata": false, "motivo_forzatura": null }
 ```
 
-Solo `importo` obbligatorio. Risponde `{ "riga": {…} }`.
+Solo `importo` obbligatorio, diverso da zero e con al massimo due decimali: altrimenti
+`400` col campo `importo` (i due `CHECK` della tabella, anche in `PATCH`). Risponde
+`{ "riga": {…} }`.
 
-⭐ **La riga MANUALE nasce con la destinazione (D16, 2026-09-14).** Con
-`fattura_id` nasce **`ABBINATA`** — fattura, cliente, rata e forzatura entrano
-nello **stesso `INSERT`** dei fatti, atomico per costruzione: i guard di riga
-(dati richiesti dallo stato, coerenza rata/fattura, capienza, scope emittente)
-sono `BEFORE INSERT OR UPDATE` e sull'`INSERT` parlano come sull'`UPDATE`.
-Senza `fattura_id` nasce **`DA_ABBINARE`**: sulla manuale è l'**eccezione che
-l'operatore dichiara** («non ho trovato il documento»), non il default — fino
-al 14/09 lo era, e faceva passare chi ha il nome sotto gli occhi per il flusso
-dell'importo arrivato senza nome. Si recupera dalla coda (§4).
+⭐ **La riga MANUALE nasce con la destinazione (D16, 2026-09-14).** La scrive il
+verbo `pagamenti.fn_crea_riga_contabile`: con `fattura_id` nasce **`ABBINATA`**,
+senza nasce **`DA_ABBINARE`**. Sulla manuale questo secondo caso è l'**eccezione
+che l'operatore dichiara** («non ho trovato il documento»), non il default. Si
+recupera dalla coda (§4).
 
-- `billing_account_id` assente ⇒ è quello della **fattura**, letto dal
-  documento (`E_FATTURA_NON_TROVATA` 404 se non c'è o non si vede);
-- `scadenza_id`, `billing_account_id`, `forzata` **senza** `fattura_id` ⇒ 400
-  (`E_PAGAMENTI_VALIDATION`, con `fields`): senza fattura non c'è destinazione;
-- `motivo_forzatura` senza `forzata` ⇒ 400 (la stessa regola di `abbina`, ed è
-  la **stessa lettura**: `_destinazione_da_payload`);
-- il **doppio tempo della capienza** vale anche qui: primo tentativo senza
+- Lo **stato** e il **cliente** non si mandano: li decide il verbo, e il cliente è
+  quello della fattura (`E_FATTURA_NON_TROVATA`, 404, se non c'è o non si vede).
+  `billing_account_id` e `meta` sono chiavi sconosciute: `400`.
+- La rata o la forzatura **senza** fattura, e `motivo_forzatura` senza `forzata`, le
+  rifiuta il verbo con `E_PAGAMENTI_CHIAMATA_NON_VALIDA`, **tecnico (500)**: sono
+  difetti di chi chiama, e una maschera corretta non li produce.
+- Il **doppio tempo della capienza** vale anche qui: primo tentativo senza
   `forzata`, 409 `E_RIGA_CONTABILE_CAPIENZA_SUPERATA` con `ui_action =
   confirm_and_retry` (chiavato sul codice, non sull'endpoint), secondo con
-  `forzata = true` che resta scritto sulla riga.
+  `forzata = true` che resta scritto sulla riga. Arriva anche **senza rata**: lo
+  spazio è allora il residuo del documento.
 
-Su una distinta in stato finale il database rifiuta
-(`E_RIGA_CONTABILE_DISTINTA_FINALE`, 409); su una **manuale validata**
-rifiuta con `E_RIGA_CONTABILE_DISTINTA_VALIDATA` (D18: il contenuto è fermo
-finché non torna in bozza).
+Una riga si aggiunge solo a una distinta compilata a mano
+(`E_RIGA_CONTABILE_DISTINTA_NON_MANUALE`, 409) e in bozza: validata
+`E_RIGA_CONTABILE_DISTINTA_VALIDATA` (D18, il contenuto è fermo finché non torna in
+bozza), in stato finale `E_RIGA_CONTABILE_DISTINTA_FINALE`, tutti 409.
 
 ⚠️ **Un importo è un `Decimal` esatto letto dalla forma testuale** — `NaN` e
 `Infinity` sono rifiutati, e un booleano non è un importo: ogni somma che
@@ -528,31 +527,34 @@ come un campo vuoto.
 
 ### `PATCH /api/v1/pagamenti/righe/{riga_id}/`
 
-I **fatti** della riga — come è arrivato il denaro: `importo`,
-`riferimento_ente`, `data_pagamento`, `data_valuta`, `data_operazione`,
-`motivo_sospeso`, `meta` — e, dal **2026-09-15**, il **secondo tempo**:
-`forzata`, `motivo_forzatura`. ⛔ **Non l'abbinamento**: `fattura_id`,
-`billing_account_id`, `scadenza_id` non sono accettati qui — abbinare è un
-verbo, perché porta con sé la rata, ed è una decisione, non la correzione di
-un dato digitato male (R-6). Risponde `{ "riga": {…} }`.
+I **fatti** della riga, cioè come è arrivato il denaro: `importo`,
+`riferimento_ente`, `data_pagamento`, `data_valuta`, `data_operazione`; e il
+**secondo tempo** della capienza, `forzata` e `motivo_forzatura`. Scrive
+`pagamenti.fn_modifica_riga_contabile`. Risponde `{ "riga": {…} }`.
+
+⛔ **Non l'abbinamento**: `fattura_id` e `scadenza_id` non sono accettati qui.
+Abbinare è un verbo, ed è una decisione, non la correzione di un dato digitato male
+(R-6). ⛔ **Non il motivo**: `motivo_sospeso` si cambia da `stato/`, chiedendo lo
+stato che la riga ha già (R-G3-10).
 
 ⭐ Le righe sono indirizzate **per id proprio**, non sotto la distinta: una
 riga si lavora anche dalla coda del riconciliatore, dove la distinta di
 appartenenza non è il contesto.
 
-⚠️ Sotto una manuale `VALIDATA` i **fatti** non si toccano (D18):
-`E_RIGA_CONTABILE_DISTINTA_VALIDATA` (409). Le decisioni — stato, abbinamento
-— sì.
+⚠️ I fatti si correggono solo su una distinta **compilata a mano e in bozza**.
+Validata risponde `E_RIGA_CONTABILE_DISTINTA_VALIDATA`, arrivata da un file
+`E_RIGA_CONTABILE_DISTINTA_NON_MANUALE` (409). Le decisioni, stato e abbinamento,
+restano possibili in entrambi i casi. Il motivo è già sulla riga,
+`modifica_blocco_reason(_key)`: vedi «Le azioni della riga».
 
 ⭐ **Il doppio tempo della capienza vale anche qui** (decisione di Tid,
-2026-09-15 — brief D16/D17 §10.4 Q-H). Il guard della rata gira sull'`UPDATE`
-di `importo` come sull'`INSERT`: un importo corretto oltre il residuo prende
+2026-09-15 — brief D16/D17 §10.4 Q-H): un importo corretto oltre il residuo prende
 il 409 `E_RIGA_CONTABILE_CAPIENZA_SUPERATA` con `confirm_and_retry`, e il
-secondo tentativo con `forzata = true` (+ `motivo_forzatura`, facoltativo ma
-**solo** con la forzatura — la stessa regola e la stessa funzione della
-nascita e di `abbina`) passa e resta scritto sulla riga. ⚠️ Fino a quel
-giorno il PATCH non accettava `forzata`: il codice prometteva una conferma
-che il verbo non sapeva raccogliere, e il rimedio era eliminare la riga e
+secondo tentativo con `forzata = true` (+ `motivo_forzatura`, facoltativo)
+passa e resta scritto sulla riga. ⚠️ La forzatura vale per **quella** scrittura:
+correggere l'importo di una riga già forzata chiede di nuovo la conferma (R-G3-5).
+⚠️ Fino a quel giorno il PATCH non accettava `forzata`: il codice prometteva una
+conferma che il verbo non sapeva raccogliere, e il rimedio era eliminare la riga e
 ricrearla. ⛔ R-6 resta intero: protegge la **destinazione**, non la
 conferma di una scrittura. Provato per intero contro il guard vero:
 `tests/db/test_riga_elimina_e_transizioni_db.py` (12-13).
@@ -599,18 +601,23 @@ totale dichiarato la lascia senza via d'uscita.
 { "nuovo_stato": "SOSPESA", "motivo_sospeso": "Bonifico senza causale" }
 ```
 
-Chiedibili: `DA_ABBINARE` · `ABBINATA` · `SOSPESA` · `SCARTATA`. `POSTATA` non
-si chiede: la scrive la registrazione. `IMPORTATA` la scrive l'import.
+Chiedibili: `DA_ABBINARE` · `SOSPESA` · `SCARTATA`. ⛔ **`ABBINATA` no**, dal
+2026-12-15 (R-G3-2): ci si arriva scegliendo la fattura, con `abbina/`. Chiesta da
+qui è un `400`, come gli stati che scrivono la registrazione (`POSTATA`,
+`DA_ATTRIBUIRE`) e l'import (`IMPORTATA`). Scrive
+`pagamenti.fn_cambia_stato_riga_contabile`; da dove si può partire lo dice la matrice
+(`E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA`, 409).
 
 ⚠️ **Il motivo viaggia nello stesso giro della sospensione**: sospendere senza
 dire perché lascia la riga in una coda dove il prossimo che la guarda non sa
-che cosa si era già capito. E `ABBINATA` su una riga senza fattura e cliente
-la rifiuta il guard (`E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO`, 400): il
-backend guarda solo il vocabolario.
+che cosa si era già capito. Se manca, resta quello di prima; per correggerlo si
+chiede lo stato che la riga ha già.
 
-⭐ **Il ritorno a `DA_ABBINARE` è l'unico modo di sganciare un abbinamento
-sbagliato**, ed è ammesso dal contratto: generare le transizioni dal catalogo
-invece di scriverle a mano è ciò che lo ha fatto ricomparire nel frontend.
+⭐ **Un abbinamento sbagliato si corregge riabbinando** (`abbina/` su una riga
+`ABBINATA`), oppure **sospendendo** la riga. Da `ABBINATA` non si torna a
+`DA_ABBINARE`: la matrice tiene spento quel passaggio. Cambiando stato la forzatura
+cade e la fattura resta come **proposta**: abbinare la riga a quella stessa fattura è
+un gesto ammesso.
 
 ## 3. La registrazione
 
@@ -721,7 +728,8 @@ col motivo), destinazioni che non tornano con l'importo della riga
 
 ### `POST /api/v1/pagamenti/distinte/{contabile_id}/ripensa/fuori-capienza/`
 
-**Quali destinazioni non trovano spazio** sulla loro rata. Si chiama dopo il 409
+**Quali destinazioni non trovano spazio** sulla loro rata, o sul residuo del documento
+se non la indicano. Si chiama dopo il 409
 confermabile di `ripensa/`, con lo **stesso elenco** e **senza forzature**; non
 scrive niente e non vuole l'`Idempotency-Key`. Stesso cancello,
 `registra_distinta`. La sola chiave ammessa è `ripensamenti`: `motivo` e
@@ -731,13 +739,16 @@ scrive niente e non vuole l'`Idempotency-Key`. Stesso cancello,
 { "data": { "count": 1, "results": [
   { "contabile_riga_id": 93, "posizione": 1, "fattura_id": 820,
     "scadenza_id": 1301, "numero_rata": 1, "data_scadenza": "2026-12-31",
-    "residuo": "150.00", "importo": "200.00" } ] } }
+    "residuo": "150.00", "importo": "200.00", "importo_rata": "300.00" } ] } }
 ```
 
 La destinazione la nominano `contabile_riga_id` e `posizione`, il suo posto
 nell'elenco `destinazioni` di quella riga, **da 1**: due destinazioni possono stare
 sulla stessa rata. `residuo` è lo spazio che trova al suo turno, dopo gli storni e
-dopo le destinazioni che la precedono; può essere zero o di segno opposto.
+dopo le destinazioni che la precedono; può essere zero o di segno opposto. ⚠️ Per una
+destinazione senza rata `scadenza_id`, `numero_rata` e `data_scadenza` sono `null`, e
+`residuo` è quello del documento. `importo_rata` è l'importo della rata, col suo segno:
+dice se un residuo negativo è «di troppo» o «da rimborsare». È `null` senza rata.
 
 ⚠️ `count = 0` vuol dire «nessuna è senza spazio», non «il ripensamento passa»: ciò
 che è sbagliato per un'altra ragione lo rifiuta `ripensa/`. Dopo un 409 vuol dire che
@@ -787,17 +798,26 @@ da attribuire. «Ripensa» è **sempre acceso**: ogni riga dell'elenco si ripens
 (`ripensa/` sulla distinta `contabile_id`), e la lista non porta le colonne del
 ripensamento. ⚠️ La chiave della riga è `contabile_riga_id`, non `id`.
 
-### Le azioni della riga registrata
+### Le azioni della riga
 
 Ogni `RigaContabileRow` (le righe della distinta, la coda `righe/`, la riga singola;
-non `incassi-da-risolvere/`, che porta le sole due della chiusura) ha, dalla superficie
-`pagamenti.vw_vendite_contabili_righe_azioni` (R-G2b-12),
-`ripensamento_blocco_reason(_key)` e `chiusura_scarto_blocco_reason(_key)`: vuote =
-il gesto è ammesso. Il frontend le legge col BB `useAzioneRiga` dal registro
-(`RIPENSA_RIGA_CONTABILE`, `CHIUDI_SCARTO_RIGA_CONTABILE`). Una riga che la vista
-non vede porta il motivo `NON_VISIBILE`. Sotto una distinta registrata ogni altro
-gesto sulla riga (sospendi, scarta, riprendi, abbina) risponde
-`E_RIGA_CONTABILE_DISTINTA_REGISTRATA` (409).
+non `incassi-da-risolvere/`, che porta le sole due della chiusura) ha i motivi per
+cui un gesto è spento, dalla superficie `pagamenti.vw_vendite_contabili_righe_azioni`
+(R-G2b-12, R-G3-3). Vuoto = il gesto è ammesso. Il frontend li legge col BB
+`useAzioneRiga` dal registro `config.azioni_riga`:
+
+| Colonne | Azione nel registro | Il gesto |
+| --- | --- | --- |
+| `lavorazione_blocco_reason(_key)` | `ABBINA_RIGA_CONTABILE`, `CAMBIA_STATO_RIGA_CONTABILE` | abbina, sospendi, scarta, riprendi |
+| `modifica_blocco_reason(_key)` | `MODIFICA_RIGA_CONTABILE` | correggere i fatti |
+| `ripensamento_blocco_reason(_key)` | `RIPENSA_RIGA_CONTABILE` | «Ripensa» |
+| `chiusura_scarto_blocco_reason(_key)` | `CHIUDI_SCARTO_RIGA_CONTABILE` | «Chiudi lo scarto» |
+
+È la stessa check con cui il verbo rifiuta: sotto una registrata abbina e cambia stato
+rispondono `E_RIGA_CONTABILE_DISTINTA_REGISTRATA`, sotto una distinta prodotta dal
+sistema `E_RIGA_CONTABILE_DISTINTA_GENERATA` (409). ⚠️ Se il passaggio di stato è
+ammesso lo dice invece la **matrice**. Una riga che la vista non vede porta il motivo
+`NON_VISIBILE` su tutti i gesti.
 
 ## 4. L'abbinamento, le code, le rate fuori capienza
 
@@ -807,23 +827,23 @@ Il denaro trova il suo posto: la riga passa ad `ABBINATA` **nello stesso
 gesto**.
 
 ```json
-{ "fattura_id": 820, "billing_account_id": 44, "scadenza_id": 1301,
+{ "fattura_id": 820, "scadenza_id": 1301,
   "forzata": false, "motivo_forzatura": null }
 ```
 
-`fattura_id` obbligatorio; `billing_account_id` **facoltativo** dal 2026-09-14:
-se manca è quello della fattura, **letto** dal documento (`E_FATTURA_NON_TROVATA`
-404 se non c'è o non si vede) — la stessa regola, e la stessa lettura
-(`_destinazione_da_payload`), della nascita della riga (§2, `POST …/righe/`). ⚠️ **La rata resta
-facoltativa** anche su una riga abbinata: la riga del fondo fattura ha fattura
-sì e rata no, ed è un caso normale. `motivo_forzatura` senza `forzata = true`
-è un `400`: sarebbe una nota che nessuno leggerà mai. Risponde `{ "riga": {…} }`.
+`fattura_id` obbligatorio. ⛔ Il cliente non si manda (`billing_account_id` è un
+`400`): è quello della fattura, e lo scrive `pagamenti.fn_abbina_riga_contabile`
+(`E_FATTURA_NON_TROVATA`, 404, se non c'è o non si vede). Riabbinare lo **rilegge**:
+è il rimedio di `E_RIGA_CONTABILE_CLIENTE_DIVERSO`, quando la fattura in bozza ha
+cambiato cliente dopo l'abbinamento. ⚠️ **La rata resta facoltativa** anche su una
+riga abbinata: la riga del fondo fattura ha fattura sì e rata no, ed è un caso
+normale. Risponde `{ "riga": {…} }`.
 
 🔴 **La coerenza si rifiuta, la capienza si segnala** (D14-b):
 
 ```text
 «questa rata è di questa fattura?»       → 🔒 E_RIGA_CONTABILE_RATA_INCOERENTE   (400)
-«c'è ancora spazio su questa rata?»      → ⚠️ E_RIGA_CONTABILE_CAPIENZA_SUPERATA (409)
+«c'è ancora spazio sulla rata, o sul documento?» → ⚠️ E_RIGA_CONTABILE_CAPIENZA_SUPERATA (409)
 ```
 
 **Il doppio tempo della capienza**, letto dal guard:
@@ -832,6 +852,9 @@ sì e rata no, ed è un caso normale. `motivo_forzatura` senza `forzata = true`
 1° tentativo, forzata = false → RIFIUTATO, col messaggio che porta già i numeri
 2° tentativo, forzata = true  → ACCETTATO, e resta scritto sulla riga (colonne forzata + motivo_forzatura)
 ```
+
+⚠️ La forzatura vale per **quella** chiamata: riabbinare senza ridichiararla la
+toglie, e la capienza si chiede di nuovo.
 
 ⛔ Nessun permesso, nessun pattern proponi/approva, un tempo solo, e la regola è
 **simmetrica** nei due versi. Il backend **non decide che cosa sia forzabile**:
@@ -867,9 +890,9 @@ deve poterci tornare. ⚠️ Ed è la colonna su cui si ordina (`contabile_codic
 la prima stesura la dichiarava ordinabile e non la proiettava, e ordinare per
 distinta era un **500**.
 
-⭐ **E i fatti della testata** (BE-4): `contabile_righe_lavorabili` e
-`contabile_registrata` (le bandiere `righe_lavorabili` e `is_registrata` del
-catalogo degli stati). La coda seleziona le sole righe lavorabili
+⭐ **E se la distinta è registrata** (BE-4): `contabile_registrata`, la bandiera
+`is_registrata` del catalogo degli stati. Se la riga si lavora lo dice
+`lavorazione_blocco_reason(_key)` («Le azioni della riga», §3). La coda seleziona le sole righe lavorabili
 (`righe_lavorabili IS TRUE`): dal giro 2b la bandiera è falsa anche sulla
 registrata, quindi le righe registrate non ci arrivano — si ripensano dal
 drawer della distinta o, se sono ancora aperte, dall'elenco
@@ -910,15 +933,17 @@ era ambiguo fra fattura e nota di credito) e — dal 18/09 (P-7) —
 proiezione). `righe_forzate` e `motivi_forzatura`
 sono ciò che la forzatura ha lasciato scritto: **è così che resta onesta**.
 
-⭐ **La natura cambia cosa i due motivi SIGNIFICANO**, e il vocabolario resta a
-due codici per decisione del DB: su una nota di credito `SOVRA_INCASSATA` è
-«sovra-rimborsata» (rimborsato più del credito) e `MOVIMENTO_CONTRARIO` è
-«entrato invece di uscire» (il cliente ha pagato una nota a suo favore). La
-frase la sceglie il frontend ramificando su `natura_doc_codice_interno`
-(`useEtichettePagamenti().motivoFuoriCapienza(codice, natura)`), e il residuo
-negativo si dice per natura con la stessa sede di tendina, form e picker
-(`residuoNegativo`): «di troppo» sulla fattura, «da rimborsare» sulla NC. Il
-**filtro** `motivo` resta sui due codici letti come fattura: filtra per codice.
+⭐ **Il verso della rata cambia cosa i due motivi SIGNIFICANO**, e il vocabolario
+resta a due codici per decisione del DB: su una rata a credito del cliente
+`SOVRA_INCASSATA` è «sovra-rimborsata» (rimborsato più del credito) e
+`MOVIMENTO_CONTRARIO` è «entrato invece di uscire». Il verso lo dice il **segno
+dell'importo della rata** (`importo_rata` qui, `importo` in `rate/`), non la
+natura: una nota di credito ha una rata negativa, ma ce l'ha anche una fattura
+col riporto di un credito più grande di lei. La frase la sceglie il frontend
+(`useEtichettePagamenti().motivoFuoriCapienza` e `residuoNegativo`, una sede per
+tendina, form, picker e liste): «di troppo» su una rata da incassare, «da
+rimborsare» su una a credito. La natura resta il ripiego dove l'importo della
+rata non c'è. Il **filtro** `motivo` filtra per codice.
 
 Ordinamento (`order_by`, whitelist `RATE_FUORI_CAPIENZA_SORT_COLUMNS`):
 `data_scadenza` (default, DESC) · `motivo` · `residuo` · `importo_rata` ·
@@ -1025,9 +1050,8 @@ righe/`.
 ```
 
 - i **fatti comuni** (`data_pagamento`, `data_valuta`, `data_operazione`,
-  `riferimento_ente`, `meta`) valgono per tutte; per riga solo `scadenza_id`,
-  `importo`, `forzata`, `motivo_forzatura` (il motivo solo con la forzatura, come
-  ovunque). Tetto **200**; `scadenza_id` **duplicato = 400** con `fields`: da un
+  `riferimento_ente`) valgono per tutte; per riga solo `scadenza_id`,
+  `importo`, `forzata`, `motivo_forzatura`. Tetto **200**; `scadenza_id` **duplicato = 400** con `fields`: da un
   picker è un difetto del client, e deduplicare in silenzio butterebbe via un
   importo;
 - 🔴 **un fatto comune sbagliato è un 400 col campo, prima del giro** (rilettura
@@ -1036,10 +1060,14 @@ righe/`.
   rifiutata dentro il savepoint di **ogni** riga — un 200 `ERRORE` con N fallite
   identiche, la stessa frase su ogni rata dell'area e nessun campo acceso in
   testa;
-- ⛔ **nessuna seconda strada di inserimento**: per ogni rata si risolve la
-  fattura (sotto RLS: assente ⇒ `E_RATA_NON_TROVATA` per **quella** riga) e si
-  chiama `crea_riga` così com'è — BA dalla fattura, stato `ABBINATA`, guard DB di
-  coerenza e capienza sull'`INSERT`;
+- ⛔ **nessuna seconda strada di inserimento**: le fatture delle rate si leggono
+  insieme (sotto RLS: assente ⇒ `E_RATA_NON_TROVATA` per **quella** riga) e per ogni
+  rata si chiama `crea_riga`, cioè lo stesso verbo della riga singola;
+- ⚠️ **i lucchetti si prendono tutti prima della prima riga**:
+  `pagamenti.fn_prenota_fatture_distinta` mette in fila la distinta e le fatture
+  del giro, nella stessa transazione delle righe. Presi riga per riga, due giri
+  (o un giro e un ripensamento) sulle stesse fatture si fermerebbero a vicenda.
+  Le righe si scrivono e tornano nell'ordine della richiesta;
 - `run_fan_out`, un savepoint per riga: le riuscite **entrano**, le rifiutate
   tornano col loro errore **intero**.
 
@@ -1120,9 +1148,9 @@ e, se è già registrata, col suo **movimento** — come nel nucleo
 backend passa e non normalizza a «nessuna esclusione».
 
 ⚠️ Residuo e «in lavorazione» escono da **una** lettura — `fn_get_saldo_fattura`
-sola, che la sorella `_contabili` la chiama al suo interno (fino al 29/08 c'era
-un `CROSS JOIN` fra le due, che faceva girare la seconda due volte): letti
-separati sarebbero due istanti diversi, e un residuo di prima accanto a un «in
+sola. La sorella `_contabili` legge le stesse righe (tutte e due da
+`fn_get_righe_in_lavorazione`) e non si unisce: sarebbe una seconda lettura per
+un dato che nessuno usa. Letti separati sarebbero due istanti diversi, e un residuo di prima accanto a un «in
 lavorazione» di dopo sono due numeri veri che insieme raccontano una cosa
 falsa. `404 E_FATTURA_NON_TROVATA` — lo solleva il database.
 
@@ -1166,8 +1194,8 @@ cambiasse, il rifiuto arriverebbe comunque, solo meno leggibile.
 
 I documenti su cui è entrato più del dovuto, da `vw_eccedenze_da_sistemare`
 (`security_invoker`: **va letta con la connessione dell'utente**). Filtri:
-`chi_e_in_credito` (`CLIENTE` ha pagato più del dovuto · `AZIENDA` un documento
-a credito su cui è entrato denaro), `billing_account_id`. Paginata, **ordinata
+`chi_e_in_credito` (`CLIENTE`: residuo negativo, è entrato più del dovuto ·
+`AZIENDA`: residuo positivo, si è restituito più del dovuto), `billing_account_id`. Paginata, **ordinata
 per cliente** di default.
 
 ⭐ **La vista porta già il raggruppamento per cliente in finestra**
@@ -1175,8 +1203,16 @@ per cliente** di default.
 schermata nemmeno. Colonne: `fattura_id`, `fattura_numero`, `fattura_data`,
 `emittente_soggetto_ruolo_id`, `cliente_soggetto_ruolo_id`,
 `cliente_ragione_sociale`, `billing_account_id`, `totale_a_pagare`, `residuo`,
-`eccedenza`, `chi_e_in_credito`, `eccedenza_cliente`, `documenti_cliente`,
-`sistemazioni_in_bozza`, `sistemazioni_confermate`.
+`eccedenza`, `eccedenza_disponibile`, `chi_e_in_credito`, `eccedenza_cliente`,
+`documenti_cliente`, `sistemazioni_in_bozza`, `sistemazioni_confermate`.
+
+* `eccedenza_cliente` è la **posizione netta** del cliente presso l'azienda, col
+  segno: positiva a suo credito, negativa a suo debito. 50 a credito su una
+  fattura e 30 a debito su una nota di credito fanno 20.
+* `eccedenza_disponibile` è la parte di `eccedenza` che nessuna decisione
+  confermata ha già impegnato. Il drawer la propone come importo della decisione.
+* Entrano anche i documenti a **totale zero** con un residuo, e si sistemano come
+  gli altri.
 
 ⭐ **L'elenco presenta, non sana**: nessuna riga ha un gemello automatico che la
 corregge, perché sanarla vorrebbe dire muovere denaro senza che nessuno l'abbia
@@ -1271,13 +1307,28 @@ dice **quale specie di oggetto** è nata, e la colonna valorizzata fra
 rimborso e della compensazione **va poi registrata** come ogni altra (§3).
 
 Rifiuti dalla madre: `E_SISTEMAZIONE_NON_CONFERMABILE` (409, non è in bozza),
-`E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE` (409, nel frattempo l'eccedenza è
-calata), `E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE` (409),
+`E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE` (409, l'eccedenza **ancora disponibile**
+non basta: è calata, o un'altra decisione l'ha impegnata),
+`E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE` (409),
+`E_SISTEMAZIONE_DESTINAZIONE_CONGELATA` (409, la fattura che dovrebbe ricevere il
+riporto non è più modificabile: si usa una compensazione),
+`E_SISTEMAZIONE_DESTINAZIONE_NON_CAPIENTE` (409, la compensazione supera quanto
+resta da coprire sulla destinazione), `E_SCADENZE_RATE_IMPEGNATE` (409, una rata
+della destinazione ha già un incasso e il piano non si può rifare),
 `E_ENTE_INCASSO_CONTO_NON_DI_INCASSO` (400), `E_CONFIG_MANCANTE` (500: un
 centro interno o un pezzo di configurazione che manca — chi chiama non può
 rimediare). Se la madre non rispondesse nessuna riga il backend solleva
 `500 E_PAGAMENTI_CHIAMATA_NON_VALIDA`: tacere su un atto che ha mosso del
 denaro è la cosa peggiore.
+
+⭐ **Un riporto confermato cambia la fattura di destinazione**: il totale a pagare
+cambia e il piano rate si rifà sul totale nuovo. Il verso è quello dell'eccedenza
+(`chi_e_in_credito`): con `CLIENTE` il totale scende, e se il credito è più grande
+della fattura totale e rata diventano **negativi**; con `AZIENDA` (una nota di
+credito rimborsata due volte) il totale sale. Chi mostra quel documento lo
+rilegge: il drawer emette `TAB_ENTITIES.FATTURA` con l'id della destinazione, e
+l'elenco fatture, il drawer della fattura e il suo saldo ascoltano. L'annullo fa
+lo stesso al contrario.
 
 ### `POST /api/v1/pagamenti/sistemazioni/{sistemazione_id}/annulla/`
 
@@ -1310,6 +1361,10 @@ il fondo con l'atto, e la memoria di quando era stato eseguito resta nel
 [api_fondi_fattura.md](../../vendite/manual/api_fondi_fattura.md) nomina come
 strada per disfare un riporto sbagliato.
 
+⚠️ Annullare un riporto **riallinea la destinazione**: totale e rate tornano
+com'erano. Se una di quelle rate ha già un incasso il piano non si può rifare, e
+l'annullo risponde `E_SCADENZE_RATE_IMPEGNATE` (409).
+
 ⛔ Su `RIMBORSO` e `COMPENSAZIONE` un atto confermato **non** si annulla
 (`E_SISTEMAZIONE_ANNULLO_NON_AMMESSO`, 409), e il rifiuto **nomina
 l'alternativa**: lì l'atto ha lasciato una **distinta**, e per una distinta
@@ -1322,14 +1377,17 @@ anche a loro darebbe due strade per disfare lo stesso fatto.
 ### `GET /api/v1/pagamenti/enti-incasso/`
 
 Elenco paginato. Filtri: `tipo` (`BANCA` · `POSTE` · `PSP` · `ALTRO`, fuori
-vocabolario → 400), `centro_riscossione_id`, `attivo`. Default `codice` ASC.
-Cancello di perimetro emittente (`pagamenti.canali_incasso`,
+vocabolario → 400), `centro_riscossione_id`, `attivo`, `ritirato` (`false` = i soli
+canali in uso, quelli da proporre per una distinta nuova; assente = tutti). Default
+`codice` ASC. Cancello di perimetro emittente (`pagamenti.canali_incasso`,
 `perimetro_emittente = t` a catalogo): vale l'emittente dell'operatore.
 
-Ogni riga porta il **conto in chiaro**, ed è il punto:
+Ogni riga porta l'**azienda** e il **conto in chiaro**:
 
 ```json
-{ "id": 7, "codice": "BNK-01", "codice_interno": "BNK_01", "descrizione": "Conto incassi", "tipo": "BANCA", "attivo": true,
+{ "id": 7, "codice": "BNK-01", "codice_interno": "BNK_01", "descrizione": "Conto incassi", "tipo": "BANCA",
+  "attivo": true, "obsoleto_dal": null, "ritirato": false,
+  "emittente_soggetto_ruolo_id": 32, "emittente_codice": "…", "emittente_ragione_sociale": "…",
   "centro_riscossione_id": 3, "centro_codice": "BNK", "centro_descrizione": "Banca",
   "soggetto_ruolo_id": null, "soggetto_ragione_sociale": null,
   "bank_branch_id": 210, "bank_branch_nome": "…", "bank_branch_bank_code": "…",
@@ -1338,46 +1396,70 @@ Ogni riga porta il **conto in chiaro**, ed è il punto:
   "formato_flusso": null, "regole_match": {}, "meta": {} }
 ```
 
-⭐ Filiale e soggetto PSP **in chiaro**, e non è cosmesi: il drawer li mostra su
-un canale già configurato, e senza il nome resterebbe un campo vuoto accanto a
-un id valorizzato — cioè direbbe «non c'è filiale» di un canale `BANCA`, dove
-la filiale è obbligatoria. `conto_utility_descrizione` `null` si legge
-«nessuna utility», non come un campo vuoto (BE-11).
+* **L'azienda la ricava il database dal conto**, e non si manda. Il `codice` è unico
+  dentro l'azienda: due aziende possono avere lo stesso, quindi chi ne vede più d'una
+  mostra anche `emittente_codice`.
+* **La filiale è quella del conto** (dal 2026-12-16): il canale non ne ha una sua. Si
+  legge, non si scrive.
+* `ritirato` lo dice il database alla data operativa: il client non confronta
+  `obsoleto_dal` con l'oggi.
+* `conto_utility_descrizione` `null` si legge «nessuna utility», non come un campo vuoto
+  (BE-11).
 
 ### `POST /api/v1/pagamenti/enti-incasso/`
 
 ```json
 { "codice": "BNK-01", "descrizione": "Conto incassi", "tipo": "BANCA",
-  "soggetto_ruolo_conto_bancario_id": 55, "bank_branch_id": 210,
-  "centro_riscossione_id": 3, "soggetto_ruolo_id": null,
-  "formato_flusso": null, "regole_match": {}, "meta": {}, "attivo": true }
+  "soggetto_ruolo_conto_bancario_id": 55, "centro_riscossione_id": 3,
+  "soggetto_ruolo_id": null, "formato_flusso": null, "regole_match": {}, "meta": {} }
 ```
 
-Obbligatori: `codice` (max 50), `descrizione`, `tipo`,
-`soggetto_ruolo_conto_bancario_id`. Risponde `{ "ente_incasso": {…} }`.
+Obbligatori: `codice` (il database lo porta in maiuscolo), `descrizione`, `tipo`,
+`soggetto_ruolo_conto_bancario_id`, `centro_riscossione_id`. Risponde
+`{ "ente_incasso": {…} }`, nella forma del dettaglio. Scrive col verbo
+`pagamenti.fn_crea_ente_incasso`; i campi ammessi li dice
+`pagamenti.fn_enti_incasso_colonne_ammesse('crea')`, e una chiave fuori elenco è un 400.
+Il canale nasce acceso: `attivo` e `obsoleto_dal` si mandano solo in modifica.
 
-🔴 **Il conto è obbligatorio su tutti i tipi, non solo su `BANCA`**: un canale
-senza conto produrrebbe una coda di denaro che nessuno vede, e il conto è il
-punto da cui il database ricava **di chi sono i soldi**. Un conto postale ha
-un IBAN; il saldo di un PSP arriva sul conto di accredito dell'emittente.
+🔴 **Il conto è obbligatorio su tutti i tipi, non solo su `BANCA`**: è il punto da cui il
+database ricava **di chi sono i soldi**. Un conto postale ha un IBAN; il saldo di un PSP
+arriva sul conto di accredito dell'emittente. Il conto deve essere di incasso
+(`E_ENTE_INCASSO_CONTO_NON_DI_INCASSO`) e il suo titolare una nostra azienda
+(`E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE`).
 
-⚠️ **La filiale è un fatto diverso dal conto e vale solo per la banca**: su
-`BANCA` `bank_branch_id` è obbligatoria, su `POSTE`/`PSP`/`ALTRO` deve restare
-`null` — ripetuto nel service per farlo arrivare come «campo di troppo» invece
-che come violazione di `CHECK`. Su `PSP` il database pretende il soggetto
-(`E_ENTE_INCASSO_PSP_SOGGETTO_RUOLO_OBBLIGATORIO`, `…_RUOLO_NON_PSP`,
-`…_NON_CENSITO`), e rifiuta un conto che non sia di incasso
-(`E_ENTE_INCASSO_CONTO_NON_DI_INCASSO`, 400). Codice duplicato → 400.
+* **Il centro non può essere interno** (fondo fattura, compensazione):
+  `E_ENTE_INCASSO_CENTRO_INTERNO`. La tendina li esclude con la colonna `interno` del
+  lookup `pagamenti.centri_riscossione`.
+* **Il prestatore (`soggetto_ruolo_id`) va con il tipo `PSP`, e solo con quello**:
+  manca su `PSP` → `E_ENTE_INCASSO_PSP_SOGGETTO_RUOLO_OBBLIGATORIO`; c'è su un altro tipo →
+  `E_ENTE_INCASSO_RUOLO_SOLO_PSP`; non ha il ruolo, o non è censito →
+  `E_ENTE_INCASSO_PSP_RUOLO_NON_PSP`, `…_PSP_NON_CENSITO`.
+* Codice già usato nella stessa azienda → 400 sul campo `codice`.
 
 ### `GET` / `PATCH /api/v1/pagamenti/enti-incasso/{ente_incasso_id}/`
 
-Dettaglio e aggiornamento: entrambi rispondono `{ "ente_incasso": {…} }`
-(il canale nella forma della riga di lista). Campi
-compilabili: `codice`, `descrizione`, `tipo`, `attivo`,
-`centro_riscossione_id`, `soggetto_ruolo_id`, `bank_branch_id`,
-`soggetto_ruolo_conto_bancario_id`, `formato_flusso`, `regole_match`, `meta`.
-⛔ **`codice_interno` non è aggiornabile**: è la chiave stabile con cui il
-resto del sistema nomina il canale. `404 E_ENTE_INCASSO_NON_TROVATO`.
+Entrambi rispondono `{ "ente_incasso": {…} }`: la riga di lista, più ciò che il form deve
+sapere prima del gesto.
+
+| Campo (solo dettaglio) | Che cosa dice |
+| --- | --- |
+| `identita_ferma` | una distinta, in qualunque stato, nomina il canale: conto, centro, tipo e prestatore non si cambiano più |
+| `can_ritira` | se **oggi** il canale si può ritirare, dalla stessa funzione del guard (`script.fn_check_ente_incasso_ritirabile`) |
+| `can_ritira_reason` · `can_ritira_reason_key` · `can_ritira_dettaglio` | il motivo del no, la sua chiave i18n (`pagamenti.canali.ritiro.blocco.*`) e i dati per la frase |
+
+Il `PATCH` è un **delta**: si mandano i soli campi cambiati, e un corpo vuoto è un 400. `null`
+svuota `soggetto_ruolo_id`, `formato_flusso` e `obsoleto_dal`; su `regole_match` e `meta` vale
+`{}`; sugli altri campi è un 400. Compilabili: quelli della creazione, più `attivo` e `obsoleto_dal`. Scrive col verbo
+`pagamenti.fn_modifica_ente_incasso`. ⛔ **`codice_interno` non è aggiornabile**: è la chiave
+stabile con cui il resto del sistema nomina il canale. `404 E_ENTE_INCASSO_NON_TROVATO`.
+
+**Il ritiro** è `obsoleto_dal`, e `null` rimette in uso. Non si programma nel futuro
+(`E_ENTE_INCASSO_RITIRO_DATA_FUTURA`), non può precedere l'ultima distinta del canale
+(`…_RITIRO_PRIMA_DI_UNA_DISTINTA`) e aspetta che le distinte aperte si chiudano
+(`…_RITIRO_CON_DISTINTE_APERTE`). Su un canale ritirato non nascono distinte nuove
+(`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`), salvo quella di un ripensamento. Un canale già usato
+non si spegne con `attivo` (`E_ATTIVO_BLOCK_SI_RITIRA`, sul campo `obsoleto_dal`): si ritira.
+Riaccenderlo o rimetterlo in uso vuole il PSP acceso (`E_ENTE_INCASSO_PSP_SPENTO`).
 
 ### `GET /api/v1/pagamenti/conti-incasso/?soggetto_ruolo_id=`
 
@@ -1432,12 +1514,12 @@ arrivano dai guard e dalle madri, e il backend li fa passare intatti.
 
 | Codice | HTTP | Chi lo solleva | Quando |
 | --- | --- | --- | --- |
-| `E_PAGAMENTI_VALIDATION` | 400 | backend | payload malformato, chiave fuori whitelist, vocabolario, importo non valido, dichiarazione a metà, motivo senza forzatura, rata/cliente/forzatura senza fattura alla nascita della riga, FK violata (tradotta con la frase del campo); su `da-rate/`: elenco vuoto, oltre 200, `scadenza_id` duplicato, **fatto comune** malformato — tutti **prima** del giro; su `distinte/`: `stato`/`origine` fuori vocabolario; su `rate/`: `order_by` fuori whitelist |
-| `E_CONTABILE_NON_TROVATA` · `E_RIGA_CONTABILE_NON_TROVATA` · `E_SISTEMAZIONE_NON_TROVATA` · `E_ENTE_INCASSO_NON_TROVATO` · `E_RATA_NON_TROVATA` · `E_FATTURA_NON_TROVATA` | 404 | backend; il DB per la fattura e per la distinta nei verbi (`fn_modifica_distinta`, `fn_cambia_stato_distinta`, `fn_posta_contabile`, `fn_ripensa_righe`) | l'oggetto non c'è, **o il perimetro non lo lascia vedere**. ⚠️ Su `da-rate/` la rata assente non è un 404 della richiesta: è l'errore di **quella riga** dentro `falliti[]`, con status 200 |
-| `E_CONTABILE_STATO_NON_CONFIGURATO` | 500 | backend | alla nascita di una riga il codice di stato chiesto non risolve a catalogo (l'`INSERT` non torna righe). ⚠️ Il cambio di stato della distinta non lo solleva più: dal giro 2a scrive il verbo, che o scrive o solleva |
-| `E_PAGAMENTI_CHIAMATA_NON_VALIDA` | 500 | backend | la madre della conferma non ha risposto nessuna riga |
+| `E_PAGAMENTI_VALIDATION` | 400 | backend | payload malformato, chiave fuori whitelist, vocabolario, importo non valido, dichiarazione a metà, FK violata (tradotta con la frase del campo); su `da-rate/`: elenco vuoto, oltre 200, `scadenza_id` duplicato, **fatto comune** malformato — tutti **prima** del giro; su `distinte/`: `stato`/`origine` fuori vocabolario; su `rate/`: `order_by` fuori whitelist |
+| `E_CONTABILE_NON_TROVATA` · `E_RIGA_CONTABILE_NON_TROVATA` · `E_SISTEMAZIONE_NON_TROVATA` · `E_ENTE_INCASSO_NON_TROVATO` · `E_RATA_NON_TROVATA` · `E_FATTURA_NON_TROVATA` | 404 | backend; il DB per la fattura, la distinta e la riga nei verbi | l'oggetto non c'è, **o il perimetro non lo lascia vedere**. ⚠️ Su `da-rate/` la rata assente non è un 404 della richiesta: è l'errore di **quella riga** dentro `falliti[]`, con status 200 |
+| `E_CONTABILE_STATO_NON_CONFIGURATO` | 500 | verbi DB | uno stato che il verbo deve scrivere manca a catalogo. Il backend non lo solleva più (giro 3) |
+| `E_PAGAMENTI_CHIAMATA_NON_VALIDA` | 500 | verbi DB; il backend se la madre della conferma non risponde nessuna riga | chi chiama ha sbagliato la forma: rata o forzatura senza fattura, motivo senza forzatura |
 | `E_SCOPE_EMITTENTE` | 403 | repository | `conti-incasso/` su un soggetto fuori perimetro |
-| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409, campo `soggetto_ruolo_conto_bancario_id` | guard DB `anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato` | canale nuovo, o canale spostato, su un legame il cui conto è **ritirato**; il canale che c'era si modifica ancora |
+| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409, campo `soggetto_ruolo_conto_bancario_id` | guard DB `anagrafiche.trgfn_legame_ruolo_conto_guard_non_ritirato` | canale nuovo, o canale spostato, su un legame il cui conto è **ritirato**; il canale che c'era si modifica ancora. Lo stesso codice ferma una distinta nuova su un **canale** ritirato |
 | `E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` | 422 | cancello di perimetro | lista con `lista_codice` chiesta da un multi-emittente senza emittente scelto |
 | `E_CONTABILE_TRANSIZIONE_NON_AMMESSA` · `E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA` · `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` | 409 | matrici DB | il passaggio di stato non è ammesso da dove si è |
 | `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` · `E_CONTABILE_DATI_OBBLIGATORI` · `E_CONTABILE_CENTRO_ENTE_INCOERENTE` | 400 | guard DB | la distinta non quadra, o i suoi dati non stanno insieme |
@@ -1449,13 +1531,22 @@ arrivano dai guard e dalle madri, e il backend li fa passare intatti.
 | `E_CONTABILE_NON_MODIFICABILE` | 409 | `fn_modifica_distinta` (giro 2a) | la testata si modifica solo su una distinta manuale in bozza |
 | `E_RIGA_CONTABILE_RIPENSAMENTO_NON_QUADRA` | 400 | `fn_ripensa_righe` | le destinazioni non tornano con l'importo della riga |
 | `E_CONTABILE_CHIUSURA_SENZA_CONFERMA` · `E_RIGA_CONTABILE_SENZA_MOVIMENTO` · `E_RIGA_CONTABILE_COLONNA_DEL_VERBO` | 500 | guard DB (giro 2b) | tecnici: la chiusura fuori dalla registrazione, uno stato d'arrivo senza movimento, una colonna che scrive solo il verbo |
-| `E_RIGA_CONTABILE_DISTINTA_NON_MANUALE` · `E_RIGA_CONTABILE_DISTINTA_VALIDATA` | 409 | guard DB (`guard_contenuto`, dal 14/09) | non si elimina una riga di una generata/automatica · sotto una manuale validata il contenuto è fermo (righe nuove, fatti, eliminazioni). Sono i motivi 2 e 3 di `fn_check_riga_contabile_eliminabile`, gli stessi che spengono il cestino in lista |
+| `E_RIGA_CONTABILE_DISTINTA_NON_MANUALE` · `E_RIGA_CONTABILE_DISTINTA_VALIDATA` | 409 | guard DB (`guard_contenuto`, dal 14/09) | non si aggiunge, corregge o elimina una riga di una distinta non compilata a mano · sotto una manuale validata il contenuto è fermo (righe nuove, fatti, eliminazioni). Sono i motivi 2 e 3 di `fn_check_riga_contabile_eliminabile`, gli stessi che spengono il cestino in lista |
+| `E_RIGA_CONTABILE_DISTINTA_GENERATA` | 409 | verbi DB (giro 3, Q28) | le righe di una distinta prodotta dal sistema non si lavorano a mano |
+| `E_RIGA_CONTABILE_CLIENTE_DIVERSO` | 409 | guard DB (giro 3) | il cliente della riga non è più quello della sua fattura: si riabbina |
+| `E_RIGA_CONTABILE_NASCITA_NON_AMMESSA` | 500 | guard DB (giro 3) | tecnico: una riga nasce in uno stato da cui non si nasce |
 | `E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO` · `E_RIGA_CONTABILE_RATA_INCOERENTE` | 400 | guard DB | `ABBINATA` senza fattura/cliente · la rata non è di quella fattura |
-| `E_RIGA_CONTABILE_CAPIENZA_SUPERATA` | 409 · `confirm_and_retry` | guard DB | non c'è spazio sulla rata: **confermabile** col secondo tempo |
+| `E_RIGA_CONTABILE_CAPIENZA_SUPERATA` | 409 · `confirm_and_retry` | guard DB | non c'è spazio sulla rata, o sul documento se la rata non è indicata: **confermabile** col secondo tempo |
 | `E_SISTEMAZIONE_NON_CONFERMABILE` · `…_ECCEDENZA_INSUFFICIENTE` · `…_RIPORTO_NON_POSSIBILE` · `…_IMMUTABILE` · `…_ANNULLO_NON_AMMESSO` | 409 | guard e madre DB | l'atto non è nello stato per quel verbo, o il mondo è cambiato sotto. `ANNULLO_NON_AMMESSO` nomina l'alternativa (il ripensamento delle righe della sua distinta) |
-| `E_SISTEMAZIONE_DOCUMENTI_INCOERENTI` · `…_DOCUMENTI_NON_ABBINABILI` · `…_MOTIVO_OBBLIGATORIO` | 400 | guard DB | i due documenti non stanno insieme · manca la ragione |
-| `E_ENTE_INCASSO_CONTO_NON_DI_INCASSO` · `…_SENZA_CENTRO` · `…_PSP_SOGGETTO_RUOLO_OBBLIGATORIO` · `…_PSP_RUOLO_NON_PSP` | 400 | guard DB | il canale è configurato male |
-| `E_ENTE_INCASSO_PSP_NON_CENSITO` | 409 | guard DB | il PSP indicato non è censito |
+| `E_SISTEMAZIONE_DESTINAZIONE_CONGELATA` · `…_DESTINAZIONE_NON_CAPIENTE` | 409 | madre DB (giro 4b) | la fattura di destinazione non si modifica più, e il riporto non ci arriva · la compensazione supera quanto resta da coprire |
+| `E_SCADENZE_RATE_IMPEGNATE` | 409 | verbi DB (giro 4b) | il piano rate della destinazione non si rifà: una rata ha già un incasso |
+| `E_SISTEMAZIONE_DOCUMENTI_INCOERENTI` · `…_DOCUMENTI_NON_ABBINABILI` · `…_VALUTE_DIVERSE` · `…_MOTIVO_OBBLIGATORIO` | 400 | guard DB | i due documenti non stanno insieme · sono in valute diverse · manca la ragione |
+| `E_ENTE_INCASSO_CONTO_NON_DI_INCASSO` · `…_CONTO_NON_DI_EMITTENTE` · `…_CENTRO_INTERNO` · `…_RUOLO_SOLO_PSP` · `…_PSP_SOGGETTO_RUOLO_OBBLIGATORIO` · `…_PSP_RUOLO_NON_PSP` | 400 | guard DB | il canale è configurato male |
+| `E_ENTE_INCASSO_IDENTITA_IMMUTABILE` | 409 | guard DB | una distinta nomina il canale: conto, centro, tipo e prestatore sono fermi |
+| `E_ENTE_INCASSO_RITIRO_DATA_FUTURA` · `…_RITIRO_PRIMA_DI_UNA_DISTINTA` | 400 | guard DB | la data di ritiro non va bene |
+| `E_ENTE_INCASSO_RITIRO_CON_DISTINTE_APERTE` | 409 | guard DB | il canale ha distinte ancora da chiudere |
+| `E_ENTE_INCASSO_PSP_NON_CENSITO` · `…_PSP_SPENTO` | 409 | guard DB | il PSP indicato non è censito · è spento, e il canale è in uso |
+| `E_ATTIVO_BLOCK_SI_RITIRA` | 409, campo `obsoleto_dal` | guard DB | si spegne un canale che ha delle distinte: si ritira |
 | `E_CONFIG_MANCANTE` | 500 | madre DB | alla conferma manca un pezzo di configurazione (un centro interno): chi chiama non può rimediare |
 
 ⚠️ **Ogni codice vivo ha il suo ripiego senza segnaposto** in
@@ -1471,9 +1562,11 @@ li solleva più nessuno.
 | `pagamenti.fn_apri_distinta` · `fn_modifica_distinta` · `fn_cambia_stato_distinta` | i verbi della testata (giro 2a): apertura *get or create*, modifica dei campi compilabili, cambio di stato |
 | `pagamenti.fn_get_emittente_distinta` · `trgfn_vendite_contabili_emittente` · `trgfn_vendite_contabili_gen_codice` | la sede unica dei quattro livelli di risoluzione dell'emittente, il trigger che la applica a ogni scrittura e il numeratore sul registro `DISTINTA` (dal 2026-09-17) |
 | `pagamenti.fn_posta_contabile(p_contabile_id, p_righe_abbinate, p_totale_abbinate, p_righe_sospese, p_totale_sospese)` | ⭐ **la madre della registrazione**: atomica, non solleva su `NULLA_DA_POSTARE`, chiude **sempre** |
+| `pagamenti.fn_crea_riga_contabile` · `fn_modifica_riga_contabile` · `fn_abbina_riga_contabile` · `fn_cambia_stato_riga_contabile` · `fn_elimina_riga_contabile` | i verbi delle righe (giro 3): rendono l'id, e la riga per la risposta si rilegge. L'app sulle righe ha la sola lettura |
+| `pagamenti.fn_prenota_fatture_distinta(p_contabile_id, p_fattura_ids)` | la fila di `righe/da-rate/`: i lucchetti della distinta e di tutte le fatture del giro, prima della prima riga |
 | `pagamenti.fn_ripensa_righe(p_contabile_id, p_ripensamenti, p_motivo, p_data_contabile)` · `fn_chiudi_scartata(p_contabile_riga_id, p_esito, p_nota)` | il ripensamento e la chiusura dello scarto (giro 2b) |
 | `pagamenti.fn_get_ripensamento_fuori_capienza(p_contabile_id, p_ripensamenti)` | la lettura di `ripensa/fuori-capienza/`: lo stesso elenco del verbo, letto dallo stesso lettore, e le destinazioni senza spazio. Non scrive |
-| `pagamenti.vw_vendite_contabili_righe_azioni` | i motivi per cui «ripensa» e «chiudi lo scarto» sono spenti, per riga |
+| `pagamenti.vw_vendite_contabili_righe_azioni` | i motivi per cui i gesti su una riga sono spenti |
 | `pagamenti.vw_incassi_da_risolvere` | la sorgente di `incassi-da-risolvere/` (lista 127): il denaro rimasto aperto dopo la registrazione — `security_invoker` |
 | `pagamenti.fn_get_saldo_rata(p_scadenza_id, p_escludi_contabile_riga_id)` · `fn_get_saldo_fattura(p_fattura_id, p_escludi_contabile_riga_id)` · `fn_get_saldo_fattura_contabili(idem)` | i tre numeri, letti **solo** da `saldi_service`. Il secondo parametro sul documento dal 18/09 (P-6, `20260918-01/-02`) |
 | `pagamenti.fn_get_saldi_rate(p_scadenza_ids bigint[], p_escludi)` | ⭐ **il nucleo** dei saldi di rata (dal 17/09, P-3): la «porta 3» del backend — una chiamata con l'**array della pagina** (`get_saldi_rate`), mai `LATERAL` per riga e mai `NULL` per «tutte» (per quello c'è `vw_saldi_rate`). Una rata fuori perimetro è **zero righe**, non un errore |
@@ -1483,6 +1576,8 @@ li solleva più nessuno.
 | `pagamenti.vw_rate_fuori_capienza` · `vw_eccedenze_da_sistemare` | le due liste che «rendono onesta» la forzatura e presentano il denaro di troppo — `security_invoker` |
 | `pagamenti.vendite_contabili_stati` · `vendite_contabili_righe_stati` | i due cataloghi di stato coi flag `is_final`, `is_postabile`, `richiede_abbinamento` |
 | `script.fn_check_azione_processo('registra_distinta')` | il cancello dei due gesti irreversibili |
+| `pagamenti.fn_crea_ente_incasso(p_dati)` · `fn_modifica_ente_incasso(p_id, p_dati)` · `fn_enti_incasso_colonne_ammesse(p_gesto)` | i verbi del canale e i campi che ammettono (giro 5). L'app sui canali ha la sola lettura |
+| `script.fn_check_ente_incasso_ritirabile(p_id, p_data)` | se il canale si può ritirare, e perché no: la legge il dettaglio, la applica il guard |
 | `anagrafiche.vw_conti_bancari_per_ruolo` (fonte `RUOLO`, `uso = 'INCASSO'`) · `anagrafiche.soggetti_ruoli_conti_bancari` | i conti agganciabili a un canale: la vista dice quali legami sono candidati, la tabella porta i campi — **senza RLS**, perimetro nel repository |
 
 Firme lette dalla doc auto-generata in

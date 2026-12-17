@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.transizioni_stati_listino_versioni`
 
+> **Ultimo aggiornamento**: 16 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 > [config.stati_doc_listino_versioni](/dbzero/config/tabelle/stati_doc_listino_versioni) ·
@@ -16,13 +18,13 @@ La giudica il guard di transizione a ogni cambio di stato; la legge il verbo com
 | Da | A | Manuale | Azione | Chi lo scrive |
 | --- | --- | --- | --- | --- |
 | BOZZA | ATTIVA | sì | `attiva_listino` | [vendite.fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino) |
-| ATTIVA | CHIUSA | no (di processo: la causa è la data) | — | [vendite.fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute), dal job |
 
 ### Regole
 
 * `meta.manuale` è dichiarato su ogni riga (CHECK); `azione_processo_codename` è l'azione che
   il passaggio chiede, FK al catalogo `config.azioni_processo`.
-* Una bozza non si chiude: si elimina. Una versione attiva non torna in bozza.
+* Una bozza non si chiude: si elimina. Una versione attivata non torna in bozza.
+* Che una versione sia finita non è un passaggio: lo dice la sua fine validità.
 * Seed dal CSV `80_data/sql/config/transizioni_stati_listino_versioni.csv`.
 
 ---

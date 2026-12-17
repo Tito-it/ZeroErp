@@ -22,21 +22,6 @@ BEGIN
   -- =========================================================
   -- Scopo:
   --   Coerenza fra il CANALE e il CENTRO della testata contabile.
-  --
-  -- Rev 2026-08-22 (lotto 7, D15-e): il ramo 2 — «regole
-  --   specifiche compensazione» — e' stato tolto. Si apriva su
-  --   NEW.compensazione_id, e quella colonna non esiste piu':
-  --   girato il verso del legame, la contabile non sa piu' di
-  --   essere nata da un atto, lo sa l'atto. Le due regole non
-  --   sono sparite, hanno cambiato casa:
-  --     * il centro dedicato -> pagamenti.trgfn_sistemazioni_guard_dati
-  --     * il divieto di lotto -> pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione
-  --   ⭐ Vanno dove il dato che le rende decidibili esiste
-  --   davvero: un controllo che scatta quando l'informazione non
-  --   c'e' ancora non e' un presidio, e' una decorazione.
-  --
-  -- Rev 2026-08-21 (passo P-7): i quattro E_GENERICO passano ai
-  -- codici registrati. Nessun predicato e' cambiato.
   -- =========================================================
 
   -- 1) Coerenza ente_incasso -> centro_riscossione.
@@ -45,22 +30,6 @@ BEGIN
       INTO v_centro_ente
       FROM pagamenti.enti_incasso ei
      WHERE ei.id = NEW.ente_incasso_id;
-
-    -- ⚠️ Due cause, un codice: l'ente non esiste, oppure esiste e
-    --    non ha centro (la colonna e' nullable). Stesso rimedio:
-    --    si va a guardare l'ente.
-    IF v_centro_ente IS NULL THEN
-      PERFORM script.fn_log_and_raise_error(
-        'database', 'pagamenti.trgfn_vendite_contabili_guard_ente_centro', 'E_ENTE_INCASSO_SENZA_CENTRO',
-        jsonb_build_object(
-          'detail', 'ente_incasso senza centro_riscossione valido',
-          'campo', 'ente_incasso_id',
-          'ente_incasso_id', NEW.ente_incasso_id
-        ),
-        NULL::uuid,
-        NEW.ente_incasso_id::text
-      );
-    END IF;
 
     IF NEW.centro_riscossione_id IS DISTINCT FROM v_centro_ente THEN
       PERFORM script.fn_log_and_raise_error(
@@ -86,7 +55,7 @@ END
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_guard_ente_centro()
-IS 'Coerenza fra il CANALE e il CENTRO della testata contabile: un ente di incasso deve avere un centro, e dev''essere quello della distinta. ⭐ Dal lotto 6 il canale porta anche il CONTO su cui atterra il denaro, ed e'' il perimetro: questo guard e'' cio'' che tiene insieme le due cose. ⚠️ Rev 2026-08-22 (lotto 7, D15-e): tolto il ramo «regole specifiche compensazione», che si apriva su NEW.compensazione_id — colonna sparita girando il verso del legame. Le due regole hanno cambiato casa e non sono state perse: il centro dedicato vive su trgfn_sistemazioni_guard_dati, il divieto di aggancio al lotto su trgfn_vendite_contabili_lotti_guard_sistemazione. Un controllo che scatta quando l''informazione non c''e'' ancora non e'' un presidio: alla nascita della distinta nessun atto la cita.';
+IS 'Guard della testata contabile: il centro di riscossione della distinta e'' quello del suo canale, altrimenti E_CONTABILE_CENTRO_ENTE_INCOERENTE. Una distinta senza canale passa.';
 ```
 
 </div>

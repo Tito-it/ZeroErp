@@ -357,13 +357,11 @@ class ApiDistintaRighe(DomainAPIView):
                 "data_valuta": serializers.DateField(required=False),
                 "data_operazione": serializers.DateField(required=False),
                 "motivo_sospeso": serializers.CharField(required=False),
-                "meta": serializers.DictField(required=False),
                 # ⭐ D16: la destinazione viaggia coi fatti. Con `fattura_id` la
                 #    riga nasce ABBINATA; senza, DA_ABBINARE (l'eccezione
-                #    dichiarata). `billing_account_id` assente = quello della
+                #    dichiarata). Il cliente non si manda: e' quello della
                 #    fattura. La forzatura e' il SECONDO tempo della capienza.
                 "fattura_id": serializers.IntegerField(required=False),
-                "billing_account_id": serializers.IntegerField(required=False),
                 "scadenza_id": serializers.IntegerField(required=False),
                 "forzata": serializers.BooleanField(required=False),
                 "motivo_forzatura": serializers.CharField(required=False),
@@ -372,9 +370,9 @@ class ApiDistintaRighe(DomainAPIView):
         responses={200: _RISPOSTA_GENERICA},
     )
     # Scopo: Aggiunge via POST una riga — un importo arrivato, e di chi e'.
-    # ⭐ Con la fattura nasce `ABBINATA` in un INSERT solo (D16); senza nasce
-    #    `DA_ABBINARE`, che sulla manuale e' l'eccezione che l'operatore
-    #    dichiara, non il default.
+    # ⭐ Con la fattura nasce `ABBINATA` (D16); senza nasce `DA_ABBINARE`, che
+    #    sulla manuale e' l'eccezione che l'operatore dichiara, non il default.
+    #    Lo decide il verbo del database.
     def post(self, request: Request, contabile_id: int) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             return pagamenti_service.crea_riga(contabile_id, dict(payload))
@@ -461,7 +459,6 @@ class ApiDistintaRigheDaRate(DomainAPIView):
                 "data_pagamento": serializers.DateField(required=False),
                 "data_valuta": serializers.DateField(required=False),
                 "data_operazione": serializers.DateField(required=False),
-                "meta": serializers.DictField(required=False),
                 # Per riga: la rata, il suo importo e il secondo tempo.
                 "righe": serializers.ListField(
                     child=inline_serializer(
@@ -507,11 +504,10 @@ class ApiRigaDetail(DomainAPIView):
                 "data_pagamento": serializers.DateField(required=False),
                 "data_valuta": serializers.DateField(required=False),
                 "data_operazione": serializers.DateField(required=False),
-                "motivo_sospeso": serializers.CharField(required=False),
-                "meta": serializers.DictField(required=False),
                 # ⭐ Il SECONDO TEMPO della capienza, anche in modifica (Tid,
                 #    2026-09-15): un importo corretto oltre il residuo della
-                #    rata prende il 409 confermabile, e qui si conferma.
+                #    rata, o del documento, prende il 409 confermabile, e qui
+                #    si conferma. Vale per la sola scrittura che la porta.
                 "forzata": serializers.BooleanField(required=False),
                 "motivo_forzatura": serializers.CharField(required=False),
             },
@@ -522,7 +518,7 @@ class ApiRigaDetail(DomainAPIView):
     #        e, se il guard della rata ha chiesto conferma, la forzatura.
     # ⛔ Non l'abbinamento: quello e' un verbo, perche' porta con se' la rata,
     #    e perche' e' una decisione — non la correzione di un dato digitato
-    #    male.
+    #    male. ⛔ Nemmeno il motivo di una sospesa o scartata: e' di `stato/`.
     def patch(self, request: Request, riga_id: int) -> JsonResponse:
         return success_response(
             pagamenti_service.aggiorna_riga(riga_id, corpo_oggetto(request))
@@ -569,7 +565,9 @@ class ApiRigaStato(DomainAPIView):
         ),
         responses={200: _RISPOSTA_GENERICA},
     )
-    # Scopo: Chiede via POST un cambio di stato sulla riga.
+    # Scopo: Chiede via POST un cambio di stato sulla riga: `DA_ABBINARE`,
+    #        `SOSPESA`, `SCARTATA`. ⛔ Non `ABBINATA`: ci si arriva da `abbina/`.
+    # ⭐ Chiedere lo stato che la riga ha gia' ne cambia il solo motivo.
     # ⚠️ Il motivo viaggia nello stesso giro della sospensione: sospendere
     #    senza dire perche' lascia la riga in una coda dove il prossimo che la
     #    guarda non sa che cosa si era gia' capito.
@@ -745,7 +743,6 @@ class ApiRigaAbbina(DomainAPIView):
             name="PagamentiRigaAbbina",
             fields={
                 "fattura_id": serializers.IntegerField(),
-                "billing_account_id": serializers.IntegerField(),
                 "scadenza_id": serializers.IntegerField(required=False),
                 "forzata": serializers.BooleanField(required=False),
                 "motivo_forzatura": serializers.CharField(required=False),
@@ -1167,9 +1164,9 @@ class ApiEccedenze(DomainAPIView):
                 name="chi_e_in_credito", type=str, location=OpenApiParameter.QUERY,
                 required=False,
                 description=(
-                    "CLIENTE (ha pagato più del dovuto) | AZIENDA (un documento "
-                    "a credito su cui è entrato denaro). Valore fuori "
-                    "vocabolario -> 400."
+                    "CLIENTE (residuo negativo: è entrato più del dovuto) | "
+                    "AZIENDA (residuo positivo: si è restituito più del "
+                    "dovuto). Valore fuori vocabolario -> 400."
                 ),
             ),
             OpenApiParameter(
@@ -1177,7 +1174,7 @@ class ApiEccedenze(DomainAPIView):
                 location=OpenApiParameter.QUERY, required=False,
                 description="Filtro cliente.",
             ),
-            *parametri_ordinamento(ECCEDENZE_SORT_COLUMNS, senza="eccedenza_cliente", verso="desc", nota="⭐ Il ripiego e' per CLIENTE, non per documento: la decisione si prende guardando il cliente."),
+            *parametri_ordinamento(ECCEDENZE_SORT_COLUMNS, senza="eccedenza_cliente", verso="desc", nota="⭐ Il ripiego e' per CLIENTE, non per documento: la decisione si prende guardando il cliente. `eccedenza_cliente` e' la sua posizione netta, col segno: i clienti a debito stanno in fondo."),
             *parametri_finestra(),
         ],
         responses={200: _RISPOSTA_GENERICA},
@@ -1427,6 +1424,15 @@ class ApiEntiIncasso(DomainAPIView):
                 name="attivo", type=bool, location=OpenApiParameter.QUERY,
                 required=False, description="Filtro attivo/disattivo.",
             ),
+            OpenApiParameter(
+                name="ritirato", type=bool, location=OpenApiParameter.QUERY,
+                required=False,
+                description=(
+                    "true = ritirato alla data operativa, false = non ritirato. "
+                    "Lo decide il DB (script.fn_e_obsoleto). I canali su cui si "
+                    "apre una distinta nuova sono attivo=true E ritirato=false."
+                ),
+            ),
             *parametri_ordinamento(ENTI_INCASSO_SORT_COLUMNS, senza="codice", verso="asc"),
             *parametri_finestra(),
         ],
@@ -1442,6 +1448,7 @@ class ApiEntiIncasso(DomainAPIView):
                 qp.get("centro_riscossione_id"), "centro_riscossione_id"
             ),
             attivo=qp_bool_optional(qp.get("attivo"), "attivo"),
+            ritirato=qp_bool_optional(qp.get("ritirato"), "ritirato"),
             order_by=qp_str(qp.get("order_by")),
             order_dir=qp_str(qp.get("order_dir")),
             limit=limit,
@@ -1458,21 +1465,21 @@ class ApiEntiIncasso(DomainAPIView):
                 "descrizione": serializers.CharField(),
                 "tipo": serializers.CharField(),
                 "soggetto_ruolo_conto_bancario_id": serializers.IntegerField(),
-                "centro_riscossione_id": serializers.IntegerField(required=False),
-                "soggetto_ruolo_id": serializers.IntegerField(required=False),
-                "bank_branch_id": serializers.IntegerField(required=False),
-                "formato_flusso": serializers.CharField(required=False),
+                "centro_riscossione_id": serializers.IntegerField(),
+                "soggetto_ruolo_id": serializers.IntegerField(
+                    required=False, allow_null=True
+                ),
+                "formato_flusso": serializers.CharField(required=False, allow_null=True),
                 "regole_match": serializers.DictField(required=False),
                 "meta": serializers.DictField(required=False),
-                "attivo": serializers.BooleanField(required=False),
             },
         ),
         responses={200: _RISPOSTA_GENERICA},
     )
     # Scopo: Crea via POST un canale di incasso.
-    # 🔴 Il **conto** è obbligatorio su TUTTI i tipi, non solo su BANCA: un
-    #    canale senza conto produrrebbe una coda di denaro che nessuno vede — e
-    #    il conto è il punto da cui il database ricava di chi sono i soldi.
+    # 🔴 Il **conto** e il **centro** sono obbligatori su TUTTI i tipi: un canale
+    #    senza conto produrrebbe una coda di denaro che nessuno vede — e il conto
+    #    è il punto da cui il database ricava di chi sono i soldi.
     def post(self, request: Request) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             return enti_incasso_service.crea_ente_incasso(dict(payload))
@@ -1504,13 +1511,15 @@ class ApiEnteIncassoDetail(DomainAPIView):
                 "descrizione": serializers.CharField(required=False),
                 "tipo": serializers.CharField(required=False),
                 "attivo": serializers.BooleanField(required=False),
+                "obsoleto_dal": serializers.DateField(required=False, allow_null=True),
                 "centro_riscossione_id": serializers.IntegerField(required=False),
-                "soggetto_ruolo_id": serializers.IntegerField(required=False),
-                "bank_branch_id": serializers.IntegerField(required=False),
+                "soggetto_ruolo_id": serializers.IntegerField(
+                    required=False, allow_null=True
+                ),
                 "soggetto_ruolo_conto_bancario_id": serializers.IntegerField(
                     required=False
                 ),
-                "formato_flusso": serializers.CharField(required=False),
+                "formato_flusso": serializers.CharField(required=False, allow_null=True),
                 "regole_match": serializers.DictField(required=False),
                 "meta": serializers.DictField(required=False),
             },
@@ -1519,7 +1528,9 @@ class ApiEnteIncassoDetail(DomainAPIView):
     )
     # Scopo: Aggiorna via PATCH i campi del canale.
     # ⛔ `codice_interno` non è aggiornabile: è la chiave stabile con cui il
-    #    resto del sistema lo nomina.
+    #    resto del sistema lo nomina. Conto, centro, tipo e prestatore sono fermi
+    #    dalla prima distinta (409 `E_ENTE_INCASSO_IDENTITA_IMMUTABILE`); il
+    #    canale usato si ritira con `obsoleto_dal`, non si spegne.
     def patch(self, request: Request, ente_incasso_id: int) -> JsonResponse:
         return success_response(
             enti_incasso_service.aggiorna_ente_incasso(

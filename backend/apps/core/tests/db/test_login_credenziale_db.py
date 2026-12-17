@@ -101,7 +101,12 @@ from apps.core.api.throttling import ConfermaTokenRateThrottle, LoginRateThrottl
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.services.db_error_fields import structured_db_error_code
 from apps.core.services.nome_tentato import digest_nome_tentato
-from apps.core.tests.db_e2e import apri_super_admin_costruito, apri_transazione_annullata, richiedi_db_provvisto
+from apps.core.tests.db_e2e import (
+    apri_super_admin_costruito,
+    apri_transazione_annullata,
+    crea_cliente_privato,
+    richiedi_db_provvisto,
+)
 from apps.core.services.auth_constants import PORTA_LOGIN_ADMIN
 
 _PASSWORD = "Giusta-Per-Il-Test-2026!"
@@ -518,12 +523,15 @@ class CicloOperatoreDbTests(_ViewVere):
                 )
                 self.azienda, self.ruolo_cliente = cur.fetchone()
                 if self._testMethodName in self._CON_SECONDO_CLIENTE:
-                    cur.execute(
-                        "SELECT soggetto_ruolo_id FROM dbops.fn_pgtap_crea_cliente_ba("
-                        "'Secondo cliente del referente', NULL, %s)",
-                        [self.azienda],
+                    # ⚠️ Due PRIVATI: chi entra per una societa' ha l'obbligo
+                    #    del secondo fattore, e il cancello fermerebbe le
+                    #    rotte di sessione che questo test prova.
+                    self.ruolo_cliente = crea_cliente_privato(
+                        cur, etichetta="Primo cliente del referente", azienda=self.azienda,
                     )
-                    self.ruolo_secondo_cliente = cur.fetchone()[0]
+                    self.ruolo_secondo_cliente = crea_cliente_privato(
+                        cur, etichetta="Secondo cliente del referente", azienda=self.azienda,
+                    )
                 if self._testMethodName in self._CON_SECONDA_AZIENDA:
                     cur.execute("SELECT soggetto_ruolo_id FROM dbops.fn_pgtap_crea_emittente()")
                     self.seconda_azienda = cur.fetchone()[0]

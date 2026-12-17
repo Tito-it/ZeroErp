@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_resolve_prezzo_listino_v2`
 
 ```sql
-CREATE FUNCTION fn_resolve_prezzo_listino_v2(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer, p_articolo_padre_contesto uuid, p_listino_versione_id_preferito bigint)
+CREATE FUNCTION fn_resolve_prezzo_listino_v2(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer, p_articolo_padre_contesto uuid, p_listino_versione_id_preferito bigint, p_contratto_id bigint)
 ```
 
 > 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
@@ -12,7 +12,7 @@ CREATE FUNCTION fn_resolve_prezzo_listino_v2(p_articolo_id uuid, p_uom_id bigint
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION vendite.fn_resolve_prezzo_listino_v2(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer DEFAULT NULL::integer, p_articolo_padre_contesto uuid DEFAULT NULL::uuid, p_listino_versione_id_preferito bigint DEFAULT NULL::bigint)
+CREATE OR REPLACE FUNCTION vendite.fn_resolve_prezzo_listino_v2(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer DEFAULT NULL::integer, p_articolo_padre_contesto uuid DEFAULT NULL::uuid, p_listino_versione_id_preferito bigint DEFAULT NULL::bigint, p_contratto_id bigint DEFAULT NULL::bigint)
  RETURNS TABLE(prezzo_finale numeric, prezzo_base_snapshot numeric, tipo_variazione_applicata character varying, valore_variazione_applicata numeric, origine character varying, listino_id bigint, listino_versione_id bigint, listino_riga_id bigint, contratto_id bigint, promo_id bigint, categoria_cliente_listino_id bigint, categoria_cliente_id_snapshot smallint, classe_utenza_id_snapshot integer, tipo_eccezione vendite.tipo_eccezione_contratto)
  LANGUAGE plpgsql
  STABLE
@@ -24,7 +24,7 @@ AS $function$
 --   La logica di risoluzione NON sta piu' qui: sta nel nucleo, in
 --   un posto solo. Chi vuole modificarla va li'.
 DECLARE
-    v_esito record;
+    v_esito record;  -- nudo: la riga intera del nucleo
 BEGIN
     SELECT * INTO v_esito
       FROM vendite.fn_resolve_prezzo_listino_v2_esito(
@@ -36,7 +36,8 @@ BEGIN
                p_emittente_soggetto_ruolo_id,
                p_classe_utenza_id,
                p_articolo_padre_contesto,
-               p_listino_versione_id_preferito
+               p_listino_versione_id_preferito,
+               p_contratto_id
            );
 
     -- Il nucleo ritorna SEMPRE una riga: se INTO non trova nulla
@@ -108,8 +109,8 @@ BEGIN
 END
 $function$
 
-COMMENT ON FUNCTION vendite.fn_resolve_prezzo_listino_v2(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer, p_articolo_padre_contesto uuid, p_listino_versione_id_preferito bigint)
-IS 'GUSCIO del resolver prezzi v5 — 9 param, firma e RETURNS invariati dal 20260520-01. Dal 20260819-08 non contiene piu'' la logica di risoluzione: delega a vendite.fn_resolve_prezzo_listino_v2_esito (il NUCLEO) e converte l''esito in eccezione via script.fn_log_and_raise_error. Per i chiamanti non cambia nulla — stesso prezzo, stesso codice, stessa riga di log — ed e'' voluto: ordini, preventivi, contratti e offerte DEVONO continuare a rifiutare il prezzo non risolvibile. Chi ha bisogno della risoluzione NON obbligatoria (il DDT) chiama il nucleo. ⚠️ Modifiche alla risoluzione vanno fatte nel NUCLEO, non qui: qui si romperebbe l''unicita'' del corpo, che e'' la ragione per cui le due funzioni esistono. Brief: brief-ddt-righe-senza-prezzo §9 slice A.';
+COMMENT ON FUNCTION vendite.fn_resolve_prezzo_listino_v2(p_articolo_id uuid, p_uom_id bigint, p_data_riferimento date, p_ba_id bigint, p_utility_id integer, p_emittente_soggetto_ruolo_id bigint, p_classe_utenza_id integer, p_articolo_padre_contesto uuid, p_listino_versione_id_preferito bigint, p_contratto_id bigint)
+IS 'Guscio del resolver prezzi: delega a vendite.fn_resolve_prezzo_listino_v2_esito (il nucleo, stessi parametri) e converte l''esito in eccezione con script.fn_log_and_raise_error. Lo chiama chi deve rifiutare un prezzo che non si risolve (ordini, preventivi, contratti, offerte); chi lo ammette (il DDT) chiama il nucleo. La regola di risoluzione sta solo nel nucleo. p_contratto_id, in coda, e'' il contratto esplicito: per il prezzo di cio'' che un contratto addebita.';
 ```
 
 </div>

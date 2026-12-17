@@ -17,8 +17,10 @@
 //    una comodita': il denaro non esce, quindi non c'e' nessun conto da cui
 //    farlo uscire — offrire il campo suggerirebbe una scelta inesistente.
 //
-// ⛔ Da CONFERMATA non si torna: il denaro si e' gia' mosso, e la correzione e'
-//    una sistemazione NUOVA. Lo si dice PRIMA.
+// ⛔ CHE COSA SUCCEDE SI DICE PRIMA, e non e' la stessa cosa per tutte: da un
+//    rimborso o una compensazione confermati non si torna (si ripensano le righe
+//    della loro distinta); un RIPORTO cambia totale e rate della fattura di
+//    destinazione, e si annulla finche' quella e' modificabile.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Message from 'primevue/message'
@@ -30,7 +32,7 @@ import { confermaSistemazione } from '../api/pagamenti'
 import { useCanaliIncasso } from '../composables/useCanaliIncasso'
 import { useEtichettePagamenti } from '../etichette'
 import { formatCurrency } from '../../core/utils/format'
-import { DESTINAZIONE_CON_CANALE } from '../vocabolari'
+import { DESTINAZIONE_CON_CANALE, DESTINAZIONE_CON_FONDO } from '../vocabolari'
 import { useFotografiaDialog } from '../../core/composables/useFotografiaDialog'
 
 const props = defineProps({
@@ -51,6 +53,7 @@ const { destinazione: etichettaDestinazione } = useEtichettePagamenti()
 const {
   canali,
   caricati: canaliCaricati,
+  etichettaCanale,
   errore: erroreCanali,
   carica: caricaCanali,
   azzera: azzeraCanali,
@@ -61,6 +64,12 @@ const enteIncassoId = ref(null)
 const serveCanale = computed(
   () => props.sistemazione?.destinazione === DESTINAZIONE_CON_CANALE,
 )
+
+const avvertenza = computed(() => (
+  props.sistemazione?.destinazione === DESTINAZIONE_CON_FONDO
+    ? t('pagamenti.sistemazioni.conferma_riporto')
+    : t('pagamenti.sistemazioni.conferma_irreversibile')
+))
 
 // ⚠️ Il canale e' OBBLIGATORIO solo dove serve. Su rimborso lo pretende la
 //    funzione madre; altrove chiederlo sarebbe un ostacolo inventato.
@@ -108,9 +117,8 @@ const fotografia = useFotografiaDialog(() => ({ enteIncassoId: enteIncassoId.val
     @cancel="emit('update:visible', false)"
   >
     <div v-if="sistemazione" class="form-grid">
-      <!-- ⛔ Si dice che non si torna indietro, e si dice PRIMA. -->
       <Message severity="warn" :closable="false">
-        {{ t('pagamenti.sistemazioni.conferma_irreversibile') }}
+        {{ avvertenza }}
       </Message>
 
       <div class="form-grid-2col">
@@ -130,7 +138,7 @@ const fotografia = useFotografiaDialog(() => ({ enteIncassoId: enteIncassoId.val
         <Select
           v-model="enteIncassoId"
           :options="canali"
-          option-label="descrizione"
+          :option-label="etichettaCanale"
           option-value="id"
           :placeholder="t('pagamenti.sistemazioni.campo_canale_placeholder')"
           :disabled="!canali.length"

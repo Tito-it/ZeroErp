@@ -1,0 +1,101 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PREZZO DI UNA VOCE DI LISTINO, ALLA PERIODICITA' DELLA RIGA CHE LA PRENDE
+#   Brief: brief-db-listino-versione-chiusa-dalle-date §11.9 e §12.4, giro 0.
+#
+# Il prezzo di una voce a canone vale per il periodo scritto sul listino; la riga
+# del contratto o dell'offerta (ADESIONE) puo' dirne un altro, e vince (P-1 di Tid,
+# 2026-12-16). Senza conversione una voce a 10 al mese su una riga trimestrale si
+# addebitava 10 a trimestre.
+#
+# prezzo x mesi della riga / mesi del listino. Non si converte:
+#   - se il listino o la riga non dicono la periodicita';
+#   - una riga che non e' a canone;
+#   - la quantita' a DURATA: il lister conta gia' i mesi o i giorni del periodo;
+#   - un'unita' di TEMPO che non si conta dal calendario (le ore): il prezzo e'
+#     per ora, e la quantita' della riga dice quante ore ci sono nel suo periodo.
+#
+# Arrotonda a 10 decimali, la scala dei prezzi (numeric(22,10)): 1200 all'anno
+# fanno 100 al mese, non 99,9999. LANGUAGE sql BEGIN ATOMIC, da solo nel suo sql:.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261216-01-create-fn-prezzo-listino-a-periodicita-mctit.yaml
+
+  - changeSet:
+      id: 20261216-01-create-fn-prezzo-listino-a-periodicita
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_prezzo_listino_a_periodicita(prezzo, versione, articolo,
+        periodicita della riga, erogazione, fonte): il prezzo del listino portato al periodo della riga.
+        Brief: brief-db-listino-versione-chiusa-dalle-date §11.9 e §12.4, giro 0.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION vendite.fn_prezzo_listino_a_periodicita(
+                  p_prezzo                vendite.listini_righe.prezzo%TYPE,
+                  p_listino_versione_id   vendite.listini_versioni.id%TYPE,
+                  p_articolo_id           catalogo.articoli.id%TYPE,
+                  p_periodicita_riga      config.periodicita.codice%TYPE,
+                  p_tipo_erogazione       vendite.contratti_righe.tipo_erogazione%TYPE,
+                  p_fonte_quantita_attesa vendite.contratti_righe.fonte_quantita_attesa%TYPE)
+               RETURNS vendite.listini_righe.prezzo%TYPE
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT COALESCE(
+                      (SELECT round(p_prezzo * riga.mesi / voce.mesi, 10)
+                         FROM config.periodicita riga
+                         JOIN config.periodicita voce
+                           ON voce.codice = vendite.fn_listino_periodicita_articolo(
+                                                p_listino_versione_id, p_articolo_id)
+                         JOIN catalogo.articoli a ON a.id = p_articolo_id
+                         LEFT JOIN catalogo.unita_misura um ON um.id = a.uom_id
+                         LEFT JOIN catalogo.uom_tipi ut ON ut.id = um.tipo_uom_id
+                        WHERE riga.codice = p_periodicita_riga
+                          AND riga.codice <> voce.codice
+                          AND p_tipo_erogazione = 'CANONE'
+                          AND p_fonte_quantita_attesa IS DISTINCT FROM 'DURATA'
+                          AND (ut.codice IS DISTINCT FROM 'TEMPO' OR um.conta_dal_calendario IS NOT NULL)),
+                      p_prezzo);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_prezzo_listino_a_periodicita(
+                  vendite.listini_righe.prezzo%TYPE, vendite.listini_versioni.id%TYPE, catalogo.articoli.id%TYPE,
+                  config.periodicita.codice%TYPE, vendite.contratti_righe.tipo_erogazione%TYPE,
+                  vendite.contratti_righe.fonte_quantita_attesa%TYPE) IS
+                'Il prezzo di una voce di listino portato alla periodicita'' della riga di contratto o di offerta che la prende (ADESIONE): prezzo x mesi della riga / mesi del listino (config.periodicita.mesi), a 10 decimali. La periodicita'' del listino la dice vendite.fn_listino_periodicita_articolo, il kit compreso. Rende il prezzo com''e'' se le due periodicita'' coincidono o una manca, se la riga non e'' a canone, se la quantita'' e'' a DURATA (il lister conta gia'' i mesi o i giorni) e se l''unita'' dell''articolo e'' di tempo ma non si conta dal calendario (le ore: la quantita'' della riga dice gia'' quante nel suo periodo). Sede unica: la leggono il resolver col contratto esplicito (vendite.fn_resolve_prezzo_listino_v2_esito), i componenti del kit (vendite.fn_contratto_kit_componenti) e l''anteprima delle righe (vendite.fn_documento_righe_preview). SECURITY INVOKER.';
+              REVOKE ALL ON FUNCTION vendite.fn_prezzo_listino_a_periodicita(
+                  vendite.listini_righe.prezzo%TYPE, vendite.listini_versioni.id%TYPE, catalogo.articoli.id%TYPE,
+                  config.periodicita.codice%TYPE, vendite.contratti_righe.tipo_erogazione%TYPE,
+                  vendite.contratti_righe.fonte_quantita_attesa%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION vendite.fn_prezzo_listino_a_periodicita(
+                  vendite.listini_righe.prezzo%TYPE, vendite.listini_versioni.id%TYPE, catalogo.articoli.id%TYPE,
+                  config.periodicita.codice%TYPE, vendite.contratti_righe.tipo_erogazione%TYPE,
+                  vendite.contratti_righe.fonte_quantita_attesa%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_prezzo_listino_a_periodicita(
+                  vendite.listini_righe.prezzo%TYPE, vendite.listini_versioni.id%TYPE, catalogo.articoli.id%TYPE,
+                  config.periodicita.codice%TYPE, vendite.contratti_righe.tipo_erogazione%TYPE,
+                  vendite.contratti_righe.fonte_quantita_attesa%TYPE);

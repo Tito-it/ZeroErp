@@ -55,20 +55,31 @@ export function useEtichettePagamenti() {
   const destinazione = (v) => etichetta('pagamenti.sistemazioni.destinazione', v)
   const statoSistemazione = (v) => etichetta('pagamenti.sistemazioni.stato', v)
   const origineDistinta = (v) => etichetta('pagamenti.distinte.origine', v)
-  // Scopo: IL MOTIVO di una rata fuori capienza, letto per NATURA del documento
-  //        (P-7, 2026-09-18): il vocabolario resta a DUE codici — cosi' ha
-  //        deciso il DB — e la sfumatura della nota di credito la dice
-  //        l'etichetta: `SOVRA_INCASSATA` su una NC e' «sovra-rimborsata»
-  //        (rimborsato piu' del credito), `MOVIMENTO_CONTRARIO` e' «entrato
-  //        invece di uscire» (il cliente ha pagato una nota a suo favore).
-  // ⚠️ Senza natura si legge come fattura: e' il default della colonna a DB,
-  //    non un dato mancante — la stessa regola di `residuoNegativo`.
-  // ⛔ Non un `if` sul segno del residuo: il codice e' lo stesso, cambia cosa
-  //    SIGNIFICA, e a dirlo e' la natura. Fail-visible come tutte: una chiave
-  //    mancante mostra il CODICE.
-  const motivoFuoriCapienza = (v, naturaCodice = null) =>
+  // Scopo: DA CHE PARTE STA LA RATA — `true` se e' un credito del cliente, cioe'
+  //        denaro che deve uscire. Lo dice il SEGNO DELL'IMPORTO DELLA RATA
+  //        (R-G4b-3, 2026-12-16), non la natura del documento: una fattura col
+  //        riporto di un credito piu' grande di lei ha una rata negativa come
+  //        una nota di credito.
+  // ⛔ L'importo, non il residuo: il residuo negativo c'e' in entrambi i casi,
+  //    ed e' proprio lui che va spiegato.
+  // ⚠️ La natura resta il ripiego di chi l'importo della rata non ce l'ha (una
+  //    voce che e' il DOCUMENTO intero); assente vale «fattura», il default
+  //    della colonna a DB.
+  const rataACreditoDelCliente = (importoRata, naturaCodice) => {
+    const importo = Number(importoRata ?? 0)
+    return importo !== 0 ? importo < 0 : naturaCodice === NATURA_DOC.NOTA_CREDITO
+  }
+
+  // Scopo: IL MOTIVO di una rata fuori capienza. Il vocabolario resta a DUE
+  //        codici — cosi' ha deciso il DB — e la sfumatura la dice l'etichetta:
+  //        su una rata a credito del cliente `SOVRA_INCASSATA` e'
+  //        «sovra-rimborsata» (rimborsato piu' del credito) e
+  //        `MOVIMENTO_CONTRARIO` e' «entrato invece di uscire».
+  // ⭐ Il verso lo dice `rataACreditoDelCliente`, come per `residuoNegativo`.
+  //    Fail-visible come tutte: una chiave mancante mostra il CODICE.
+  const motivoFuoriCapienza = (v, naturaCodice = null, importoRata = null) =>
     etichetta(
-      naturaCodice === NATURA_DOC.NOTA_CREDITO
+      rataACreditoDelCliente(importoRata, naturaCodice)
         ? 'pagamenti.rate_fuori_capienza.motivo_nota_credito'
         : 'pagamenti.rate_fuori_capienza.motivo',
       v,
@@ -83,39 +94,41 @@ export function useEtichettePagamenti() {
   //    del form e nella colonna «Rata» del drawer — tre forme della stessa
   //    riga, che a video devono leggersi uguali.
   // ⚠️ Il residuo NEGATIVO si dice a parole, mai «-120,00», che si legge come
-  //    un guasto. ⭐ E dal 2026-09-17 (P-5 consegnata: la nota di credito HA
-  //    una rata, negativa) la frase segue la NATURA del documento, non il
-  //    segno: su una fattura «120,00 di troppo» (e' entrato piu' del dovuto),
-  //    su una nota di credito «20,00 da rimborsare» (e' il nostro debito, il
-  //    segno e' quello giusto). ⛔ Non un `if` sul segno: il segno e' lo stesso,
-  //    cambia cosa SIGNIFICA — e' `residuoNegativo`, una sede per tutti.
+  //    un guasto: «120,00 di troppo» su una rata da incassare, «20,00 da
+  //    rimborsare» su una rata a credito del cliente. La frase e' di
+  //    `residuoNegativo`, una sede per tutti.
   const rata = ({
     numero_rata, data_scadenza, importo = null, residuo = null, natura_doc_codice_interno = null,
   } = {}) => {
-    const parti = [t('pagamenti.rata.n', { n: numero_rata })]
+    // ⚠️ Senza numero non c'e' una rata: la voce e' il DOCUMENTO intero (la
+    //    capienza del ripensamento si misura anche li', giro 3).
+    const parti = [
+      numero_rata != null
+        ? t('pagamenti.rata.n', { n: numero_rata })
+        : t('pagamenti.rata.sul_documento'),
+    ]
     if (data_scadenza) parti.push(displayDate(data_scadenza))
     if (importo != null) parti.push(formatCurrency(importo))
     if (residuo != null) {
       const r = Number(residuo)
       parti.push(
         r < 0
-          ? residuoNegativo(r, natura_doc_codice_interno)
+          ? residuoNegativo(r, natura_doc_codice_interno, importo)
           : t('pagamenti.rata.residuo', { importo: formatCurrency(r) }),
       )
     }
     return parti.join(' · ')
   }
 
-  // Scopo: LA FRASE DI UN RESIDUO NEGATIVO, per natura: «da rimborsare» sulla
-  //        nota di credito (il segno e' il verso del documento), «di troppo» su
-  //        tutto il resto (e' entrato piu' del dovuto). Una sede per la
-  //        tendina delle rate, il blocco «Destinazione», la colonna della
-  //        distinta e il picker.
-  // ⚠️ La natura assente vale «fattura»: e' il default della colonna a DB
-  //    (`NATURA_DOC`), non un dato mancante.
-  const residuoNegativo = (residuo, naturaCodice = null) => {
+  // Scopo: LA FRASE DI UN RESIDUO NEGATIVO: «da rimborsare» su una rata a
+  //        credito del cliente (il segno e' il suo verso), «di troppo» sulle
+  //        altre (e' entrato piu' del dovuto). Una sede per la tendina delle
+  //        rate, il blocco «Destinazione», la colonna della distinta e il
+  //        picker. ⭐ Il verso lo dice `rataACreditoDelCliente`: chi ha
+  //        l'importo della rata lo passa.
+  const residuoNegativo = (residuo, naturaCodice = null, importoRata = null) => {
     const importo = formatCurrency(Math.abs(Number(residuo)))
-    return naturaCodice === NATURA_DOC.NOTA_CREDITO
+    return rataACreditoDelCliente(importoRata, naturaCodice)
       ? t('pagamenti.rata.da_rimborsare', { importo })
       : t('pagamenti.rata.di_troppo', { importo })
   }
@@ -139,8 +152,8 @@ export function useEtichettePagamenti() {
     opzioniStatoSistemazione: () => opzioni(STATI_SISTEMAZIONE, statoSistemazione),
     opzioniOrigineDistinta: () => opzioni(ORIGINI_DISTINTA, origineDistinta),
     // ⚠️ Il FILTRO resta sui due codici letti come fattura (`opzioni` passa il
-    //    solo valore, la natura resta al default): filtra per codice, e la
-    //    frase per natura vive nella cella, dove la riga la natura la ha.
+    //    solo valore): filtra per codice, e la frase per verso della rata vive
+    //    nella cella, dove la riga l'importo lo ha.
     opzioniMotivoFuoriCapienza: () =>
       opzioni(MOTIVI_FUORI_CAPIENZA, motivoFuoriCapienza),
     // ⭐ Le code si derivano dalle ROTTE, non da un elenco scritto a mano: cosi'

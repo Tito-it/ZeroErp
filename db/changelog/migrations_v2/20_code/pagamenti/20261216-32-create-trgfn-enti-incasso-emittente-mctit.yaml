@@ -1,0 +1,88 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AZIENDA DEL CANALE VIENE DAL SUO CONTO
+#   Brief: brief-db-revisione-pagamenti §20 (giro 5).
+#
+#   Un conto d'incasso di chi non e' una nostra azienda passava, e ogni distinta del canale falliva
+#   dopo con un errore di configurazione. Ora si ferma il canale.
+#   Il trigger ordina prima di a10_guard_emittente_scope, che giudica la colonna scritta qui.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261216-32-create-trgfn-enti-incasso-emittente-mctit.yaml
+
+  - changeSet:
+      id: 20261216-32-create-trgfn-enti-incasso-emittente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pagamenti.enti_incasso: l'azienda la scrive un trigger dal conto, e il guard di scope la giudica.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pagamenti.trgfn_enti_incasso_emittente()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Scopo: l'azienda del canale e' il titolare del suo conto. Si riscrive
+                  --   sempre, anche se chi scrive ne ha indicata una.
+                  -- Uso: BEFORE INSERT OR UPDATE OF conto, azienda. Il nome del trigger viene
+                  --   prima di a10_guard_emittente_scope, che giudica questa colonna.
+                  -- Un conto mancante lo rifiuta il NOT NULL, uno inesistente il trigger dei padri (a09).
+                  IF num_nulls(NEW.soggetto_ruolo_conto_bancario_id) = 1 THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT ef.soggetto_ruolo_id
+                    INTO NEW.emittente_soggetto_ruolo_id
+                    FROM anagrafiche.soggetti_ruoli_conti_bancari src
+                    JOIN anagrafiche.emittenti_fiscali ef ON ef.soggetto_ruolo_id = src.soggetto_ruolo_id
+                   WHERE src.id = NEW.soggetto_ruolo_conto_bancario_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.trgfn_enti_incasso_emittente',
+                          'E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE',
+                          jsonb_build_object(
+                              'campo', 'soggetto_ruolo_conto_bancario_id',
+                              'soggetto_ruolo_conto_bancario_id', NEW.soggetto_ruolo_conto_bancario_id,
+                              'codice', NEW.codice),
+                          NULL::uuid,
+                          NEW.codice);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_enti_incasso_emittente() IS
+                  'Scrive l''azienda di un canale d''incasso (emittente_soggetto_ruolo_id): il titolare del suo conto. Un conto che non e'' di una nostra azienda e'' E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE. Un conto mancante lo rifiuta il NOT NULL della colonna.';
+
+              CREATE TRIGGER trg_enti_incasso_a10_emittente_ins_upd
+                  BEFORE INSERT OR UPDATE OF soggetto_ruolo_conto_bancario_id, emittente_soggetto_ruolo_id
+                  ON pagamenti.enti_incasso
+                  FOR EACH ROW EXECUTE FUNCTION pagamenti.trgfn_enti_incasso_emittente();
+
+              CREATE TRIGGER trg_enti_incasso_a10_guard_emittente_scope_ins_upd
+                  BEFORE INSERT OR UPDATE ON pagamenti.enti_incasso
+                  FOR EACH ROW EXECUTE FUNCTION script.trgfn_guard_emittente_scope('soggetto_ruolo', 'emittente_soggetto_ruolo_id');
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_enti_incasso_a10_guard_emittente_scope_ins_upd ON pagamenti.enti_incasso;
+              DROP TRIGGER IF EXISTS trg_enti_incasso_a10_emittente_ins_upd ON pagamenti.enti_incasso;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_enti_incasso_emittente();

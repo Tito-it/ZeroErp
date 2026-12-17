@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.stati_doc_listino_versioni`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,8 +24,7 @@
 ### 🎯 Scopo Principale
 
 `config.stati_doc_listino_versioni` è il **vocabolario degli stati di una versione di listino**:
-in preparazione, in uso, chiusa. Dice in quale stato una versione nasce e da quale non esce più; i
-passaggi stanno nella matrice
+in preparazione o attivata. Dice in quale stato una versione nasce; il passaggio sta nella matrice
 [`config.transizioni_stati_listino_versioni`](/dbzero/config/tabelle/transizioni_stati_listino_versioni).
 
 ---
@@ -35,8 +34,7 @@ passaggi stanno nella matrice
 | `codice_interno` | Che cosa vuol dire | Marcato da |
 | --- | --- | --- |
 | `BOZZA` | in preparazione: righe e date si cambiano, la versione si elimina | `iniziale` |
-| `ATTIVA` | i prezzi sono in uso; si cambia solo la fine della validità | — |
-| `CHIUSA` | la finestra di validità è passata: è la storia dei prezzi di un periodo | `terminale` |
+| `ATTIVA` | non è più una bozza: in vigore, futura o finita lo dicono le date; si cambia solo la fine della validità | — |
 
 `codice_interno` è la chiave stabile: non si modifica (`E_CODICE_NON_MODIFICABILE`), e lo leggono
 [`script.fn_doc_stato_id`](/dbzero/script/funzioni/fn_doc_stato_id) e i lettori che confrontano un
@@ -72,12 +70,11 @@ codice. Uno stato già usato da una versione o dalla matrice non si disattiva.
   Lo presidia `vendite/test-listino-stati-dal-vocabolario-v1`, con la marca spostata su ATTIVA.
 * **`terminale`** — nessun passaggio **a mano** esce da questo stato (lo fa rispettare
   [`script.trgfn_doc_terminale_senza_uscita_manuale`](/dbzero/script/manual/fn_doc_terminali_con_uscita_manuale)).
-  Non vale il contrario: `ATTIVA` non ha uscite a mano, la chiude il processo, e non è terminale.
+  Qui nessuno stato lo è: una versione attivata e finita si può ancora riaprire, spostando la fine.
 
-`ATTIVA` e `CHIUSA` non hanno una colonna, e i lettori li nominano col codice: sono le
-**destinazioni** dei due processi della versione, l'attivazione
-(`vendite.fn_attiva_versione_listino`) e la chiusura (`vendite.fn_chiudi_versioni_listino_scadute`),
-e chi li confronta vuole proprio quello stato, come la riga della matrice lo nomina.
+`ATTIVA` non ha una colonna. La nomina col codice solo il processo che la scrive, l'attivazione
+(`vendite.fn_attiva_versione_listino`). Chi chiede se una versione è in vigore, futura o finita legge
+lo stato visibile ([`vendite.fn_listino_versione_stato_visibile`](/dbzero/vendite/funzioni/fn_listino_versione_stato_visibile)), mai il codice.
 
 Rispetto ai vocabolari dei documenti di vendita, questo è ridotto: non ha `emissione` (una versione
 si **attiva**, col suo passaggio `BOZZA → ATTIVA`), non ha un annullo (`is_abortito`) e non ha la
@@ -85,13 +82,12 @@ proiezione per il motore pratiche (`fase`, `esito`). Nemmeno `codice`: basta `co
 
 ---
 
-### ⚠️ Gli id del seed stanno anche in due vincoli
+### ⚠️ Gli id del seed stanno anche in un vincolo
 
-Gli id 1 (`BOZZA`), 2 (`ATTIVA`) e 3 (`CHIUSA`) sono scritti anche nel predicato di
-`ex_listini_versioni_no_overlap` e in `chk_listini_versioni_chiusa_con_fine`, su
-`vendite.listini_versioni`, perché un vincolo non legge un'altra tabella. Non si rinumerano; se si
-cambiano, si cambiano insieme ai vincoli. Il pgTAP
-`vendite/test-listino-versione-al-modello-v1` li confronta coi codici.
+L'id 2 (`ATTIVA`) è scritto anche nel predicato di `ex_listini_versioni_no_overlap`, su
+`vendite.listini_versioni`, perché un vincolo non legge un'altra tabella. Non si rinumera; se si
+cambia, si cambia insieme al vincolo. Il pgTAP
+`vendite/test-listino-versione-al-modello-v1` lo confronta col codice.
 
 Il contenuto della tabella sta nel CSV `80_data/sql/config/stati_doc_listino_versioni.csv`.
 
@@ -106,7 +102,7 @@ Il contenuto della tabella sta nel CSV `80_data/sql/config/stati_doc_listino_ver
 
 ### Test
 
-* `db/pgtap/vendite/test-listino-versione-al-modello-v1.sql` — la versione di listino sul modello del documento, e gli id dei vincoli confrontati coi codici.
+* `db/pgtap/vendite/test-listino-versione-al-modello-v1.sql` — la versione di listino sul modello del documento, e l'id del vincolo confrontato col codice.
 * `db/pgtap/vendite/test-listino-stati-dal-vocabolario-v1.sql` — la bozza dalla colonna `iniziale`, nei lettori di significato, con la marca spostata.
 * `db/pgtap/script/test-trgfn-doc-stato-iniziale-v1.sql` — uno stato iniziale per vocabolario, attivo, e la nascita della versione.
 
@@ -116,6 +112,8 @@ Il contenuto della tabella sta nel CSV `80_data/sql/config/stati_doc_listino_ver
 
 * 2026-10-28 — nasce il vocabolario (brief `brief-modello-documento-vendita` §16, L-1): prima lo
   stato della versione di listino non aveva una tabella sua.
+* 2026-12-16 — esce lo stato `CHIUSA`: le versioni che lo portavano tornano `ATTIVA`, e che siano finite
+  lo dice la data (`brief-db-listino-versione-chiusa-dalle-date`).
 
 ---
 

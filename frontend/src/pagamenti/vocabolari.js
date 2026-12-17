@@ -76,13 +76,6 @@ export const SEVERITY_SITUAZIONE_INCASSO = Object.freeze({
 // I quattro tipi di canale di incasso — `CHECK chk_enti_incasso_tipo`.
 export const TIPI_CANALE = Object.freeze(['BANCA', 'POSTE', 'PSP', 'ALTRO'])
 
-// ⛔ Il tipo che pretende la FILIALE, e la pretende in ESCLUSIVA: il
-//    `CHECK chk_enti_incasso_bank_branch_tipo` vuole `bank_branch_id` NOT NULL
-//    su BANCA e NULL su tutti gli altri. Non e' «facoltativo altrove»: e'
-//    vietato — un valore rimasto in memoria dopo un cambio di tipo e' un
-//    rifiuto del database, non un campo di troppo.
-export const TIPO_CANALE_CON_FILIALE = 'BANCA'
-
 // ⛔ Il tipo che pretende il SOGGETTO PSP (`trgfn_enti_incasso_guard_psp`): il
 //    soggetto_ruolo dev'esserci ed essere di ruolo PSP; un canale ACCESO vuole
 //    anche il PSP acceso in `anagrafiche.psp` (dal giro T8c, D-T8c-12: un
@@ -157,6 +150,15 @@ export const AZIONE_REGISTRA_DISTINTA = 'registra_distinta'
 //    permessi: il permesso e' `AZIONE_REGISTRA_DISTINTA`.
 export const AZIONE_RIGA_RIPENSA = 'RIPENSA_RIGA_CONTABILE'
 export const AZIONE_RIGA_CHIUDI_SCARTO = 'CHIUDI_SCARTO_RIGA_CONTABILE'
+
+// ⭐ E le tre azioni sulla riga NON ancora registrata (giro 3), dallo stesso
+//    registro e dalla stessa superficie. Abbinare e cambiare stato hanno lo
+//    stesso motivo (`lavorazione_blocco_*`); correggere i fatti ne ha uno suo
+//    (`modifica_blocco_*`), piu' stretto: sotto una distinta validata si
+//    abbina ancora e non si corregge piu'.
+export const AZIONE_RIGA_ABBINA = 'ABBINA_RIGA_CONTABILE'
+export const AZIONE_RIGA_CAMBIA_STATO = 'CAMBIA_STATO_RIGA_CONTABILE'
+export const AZIONE_RIGA_MODIFICA = 'MODIFICA_RIGA_CONTABILE'
 
 // ⭐ Le destinazioni di un RIPENSAMENTO — vocabolario chiuso del verbo
 //    (`pagamenti.fn_ripensa_righe`), senza tabella di catalogo: la fattura

@@ -1,0 +1,85 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CANCELLATO IL FONDO, LA FATTURA SI RICALCOLA
+#   vendite.fn_cancella_fondo_fattura
+#   Brief: brief-db-revisione-pagamenti §19 (giro 4b).
+#
+#   Il fondo spariva e il totale della fattura che lo aveva ricevuto restava quello di prima, e
+#   cosi' le rate. Ora il verbo la riallinea. Nuovo rifiuto possibile: E_SCADENZE_RATE_IMPEGNATE.
+#   Firma invariata.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261215-07-update-fn-cancella-fondo-fattura-riallinea-mctit.yaml
+
+  - changeSet:
+      id: 20261215-07-update-fn-cancella-fondo-fattura-riallinea
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il verbo che cancella un fondo ricalcola totali e rate della fattura che lo aveva ricevuto.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_cancella_fondo_fattura(p_source_id vendite.fatture_fondi_fattura_source.id%TYPE)
+               RETURNS TABLE(deleted_righe integer, deleted_fondi integer, deleted_source integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente    config.user_override_azioni.auth_user_id%TYPE;
+                  v_figlia_id vendite.fatture_fondi_fattura_source.fattura_figlia_id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: il gesto «cancella il fondo» dell'endpoint DELETE
+                  --   /api/v1/vendite/fondi-fattura/{id}/. Il permesso in prima
+                  --   riga, poi la primitiva, che fa tutto il resto (perimetro
+                  --   sull'atto, criterio, tre DELETE).
+                  -- ⭐ L'azione e' quella che l'endpoint controlla gia'
+                  --   (governa_fondo_fattura, risposta 3d §4.5): chi arriva dal
+                  --   backend non riceve un rifiuto nuovo.
+                  -- ⚠️ Le due GUC che dentro un verbo DEFINER aprirebbero una porta
+                  --   si spengono all'ingresso: quella delle righe contabili, e
+                  --   quella del reset del lotto, che col proprietario aprirebbe le
+                  --   porte dei guard della fattura.
+                  -- =========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cancella_fondo_fattura');
+                  PERFORM script.fn_guard_azione(v_utente, 'governa_fondo_fattura');
+
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+
+                  -- La figlia si legge prima che l'atto sparisca, e si blocca prima di
+                  -- lui: e' l'ordine del ricalcolo (la fattura, poi i suoi fondi). Se
+                  -- l'atto non c'e' o non e' di chi chiede lo dice la primitiva.
+                  SELECT s.fattura_figlia_id INTO v_figlia_id
+                    FROM vendite.fatture_fondi_fattura_source s
+                   WHERE s.id = p_source_id;
+
+                  PERFORM 1 FROM vendite.fatture f WHERE f.id = v_figlia_id FOR NO KEY UPDATE;
+
+                  RETURN QUERY
+                  SELECT p.deleted_righe, p.deleted_fondi, p.deleted_source
+                    FROM vendite.fn_applica_cancellazione_fondo_fattura(p_source_id) AS p;
+
+                  -- La fattura che lo aveva ricevuto: totali e rate senza quel fondo.
+                  IF v_figlia_id IS NOT NULL THEN
+                      PERFORM vendite.fn_riallinea_figlia_fondo(v_figlia_id);
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_cancella_fondo_fattura(vendite.fatture_fondi_fattura_source.id%TYPE) IS
+                  'Il verbo del gesto «cancella il fondo» (endpoint DELETE /api/v1/vendite/fondi-fattura/{id}/): SECURITY DEFINER, in prima riga script.fn_guard_azione con governa_fondo_fattura, la stessa azione dell''endpoint. Spegne all''ingresso la GUC delle righe contabili e quella del reset del lotto, poi chiama la primitiva vendite.fn_applica_cancellazione_fondo_fattura, che rimette il perimetro sull''atto (fuori: E_FONDO_NON_TROVATO), legge il criterio e fa i tre DELETE, oppure rifiuta dicendo perche''. Alla fine riallinea la fattura che aveva ricevuto il fondo, totali e piano rate (vendite.fn_riallinea_figlia_fondo): se una sua rata ha gia'' un incasso rifiuta con E_SCADENZE_RATE_IMPEGNATE, e il fondo resta. Ritorna quante righe contabili, righe applicate e atti ha tolto.';

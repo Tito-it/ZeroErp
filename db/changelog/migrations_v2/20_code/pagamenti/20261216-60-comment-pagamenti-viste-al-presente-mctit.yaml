@@ -1,0 +1,49 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT DI vw_rate_fuori_capienza E vw_saldi_rate, AL PRESENTE
+#   Via la cronaca dei giri che le hanno cambiate; il verso lo dice il segno di importo_rata e
+#   non la natura del documento. Solo COMMENT ON: niente cambia.
+#   Brief: brief-db-revisione-pagamenti (§21, il giro dei metadati).
+#   Rollback: i testi di prima, letti dal catalogo dello scratch il 2026-12-17 (NULL dove
+#   il COMMENT non c'era).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261216-60-comment-pagamenti-viste-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261216-60-comment-pagamenti-viste-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I COMMENT delle due viste dei saldi di rata al presente; nessun comportamento cambia.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 2
+            sql: |
+              SELECT (SELECT count(*) FROM pg_catalog.pg_class WHERE oid = to_regclass('pagamenti.vw_rate_fuori_capienza'))
+                   + (SELECT count(*) FROM pg_catalog.pg_class WHERE oid = to_regclass('pagamenti.vw_saldi_rate'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON VIEW pagamenti.vw_rate_fuori_capienza IS $c$Le rate il cui residuo e' uscito dalla banda: i pagamenti in piu', o nel verso sbagliato, che altrimenti non si ritroverebbero. motivo dice quale dei due casi: SOVRA_INCASSATA, il residuo ha cambiato segno rispetto all'importo della rata (e' entrato piu' del dovuto, o si e' rimborsato piu' del credito); MOVIMENTO_CONTRARIO, il residuo supera l'importo della rata in valore assoluto (il denaro e' andato nel verso opposto). La banda si misura su segno e valore assoluto, quindi vale anche per una rata negativa; il verso lo dice il segno di importo_rata, non la natura del documento. Si guardano le rate con un movimento, quelle dei documenti con un movimento senza rata, e quelle con una riga forzata. Contano i movimenti registrati: in_lavorazione e' una colonna da leggere, non un criterio, e lo stesso righe_forzate e motivi_forzatura, che dicono chi l'aveva gia' accettato. Il saldo arriva da pagamenti.fn_get_saldi_rate, chiesto una volta sull'insieme delle rate. security_invoker: ognuno vede le rate del suo perimetro; l'opzione va ripetuta a ogni CREATE OR REPLACE VIEW, che altrimenti la toglie.$c$;
+              COMMENT ON VIEW pagamenti.vw_saldi_rate IS $c$Il saldo di tutte le rate visibili a chi legge: saldo, in_lavorazione, incassato e has_movimenti per scadenza_id. E' pagamenti.fn_get_saldi_rate chiamata su tutte le rate, non una seconda formula. Serve a uno scadenzario, e aggrega tutto: per le rate di una pagina si chiama la funzione coi loro id. security_invoker: ognuno vede le rate del suo perimetro; l'opzione va ripetuta a ogni CREATE OR REPLACE VIEW, che altrimenti la toglie.$c$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON VIEW pagamenti.vw_rate_fuori_capienza IS $c$Le rate il cui residuo e' uscito dalla banda: l'elenco senza il quale la forzatura sarebbe un modo di NASCONDERE denaro invece di registrarlo (brief madre §5). ⭐ DUE motivi e non uno: SOVRA_INCASSATA (il residuo ha ATTRAVERSATO lo zero — e' entrato piu' del dovuto; su una nota di credito: rimborsato piu' del credito) e MOVIMENTO_CONTRARIO (il residuo SUPERA l'importo della rata in valore assoluto — e' uscito denaro dove non era entrato; su una nota di credito: e' entrato denaro invece di uscire). Il secondo e' il caso che ha fatto cadere l'asimmetria di D1-bis, ed e' il motivo per cui la vista NON si chiama «sovra incassate». ⭐ rev 2026-09-18 (P-7, brief-db-distinta-ricerca-rate §4-bis.9): + natura_doc_codice_interno e natura_doc_descrizione in coda, JOIN interno su config.nature_doc_fiscale (NOT NULL + FK: nessuna riga in meno) — la sfumatura dei due motivi sulla nota di credito e' affidata all'etichetta del frontend, che senza la natura del documento non poteva dirla. ⭐ rev 2026-09-17 (brief-db-distinta-ricerca-rate §4-bis.6, P-5): la banda NON e' piu' [0, importo] — era la trappola del §5 del brief madre, sciolta sul guard da D14-c e non qui — ma la forma di D14-c: segno e valore assoluto, senza estremi da invertire, giusta anche sulla rata NEGATIVA della nota di credito. Sulle rate positive e' identica a prima. Il vocabolario resta a due valori: la sfumatura la dice l'etichetta. ⭐ Stessa rev: i CANDIDATI includono le rate di un documento con movimenti SENZA rata (dal 20260917-10 il nucleo dei saldi li imputa alle rate, e una rata puo' uscire dalla banda senza che nessun movimento la nomini); il saldo arriva dal nucleo pagamenti.fn_get_saldi_rate in UNA chiamata sull'insieme dei candidati e non piu' in LATERAL per rata; + numero_documento in coda dalla sede unica vendite.fn_numero_documento_fattura (la lista ui 52 mostrava il contatore nudo, ambiguo fra fattura e nota di credito). ⚠️ Il criterio guarda i FATTI: contano i movimenti registrati, non le righe ancora in lavorazione — `in_lavorazione` resta come colonna, per chi legge la riga e se lo chiede. ⚠️ Le righe forzate sono la TRACCIA della decisione, non il criterio. ⚠️ La formula del saldo NON e' ricopiata: e' il nucleo, una sede sola. ⚠️ security_invoker=on: va RI-SPECIFICATA a ogni CREATE OR REPLACE o PostgreSQL la azzera. S2-7 del cantiere incassi.$c$;
+              COMMENT ON VIEW pagamenti.vw_saldi_rate IS $c$La PORTA 2 del nucleo pagamenti.fn_get_saldi_rate: il saldo di TUTTE le rate visibili in un passaggio (saldo · in_lavorazione · incassato · has_movimenti per scadenza_id) — il nucleo chiamato con ARRAY(SELECT id FROM vendite.fatture_scadenze), sotto RLS, perche' nel nucleo l'array e' obbligatorio (niente «NULL = tutte»: la ragione sta nel COMMENT del nucleo). E' la forma dello scadenzario — «solo aperte» e' `WHERE saldo <> 0` su un JOIN a vendite.vw_fatture_scadenze_lista — e non e' una seconda formula: e' il nucleo su tutte le rate. ⛔ Non e' la porta del picker sulla pagina: la' si chiama il nucleo con l'array degli id della pagina, che scende negli indici; questa aggrega tutto, ed e' il costo onesto dello scadenzario. ⚠️ security_invoker=on, da RI-SPECIFICARE a ogni CREATE OR REPLACE: il nucleo legge tre tabelle con policy. Nasce il 2026-09-17 (brief-db-distinta-ricerca-rate §4-bis.4, P-3).$c$;

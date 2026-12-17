@@ -83,11 +83,11 @@ export function exportRigheDistinta(contabileId, params = {}) {
 
 // ⭐ La riga nasce CON LA DESTINAZIONE (D16, 14/09): coi fatti — `importo`
 // (obbligatorio), `riferimento_ente`, `data_pagamento`, `data_valuta`,
-// `data_operazione`, `motivo_sospeso`, `meta` — viaggiano `fattura_id`,
-// `billing_account_id` (facoltativo: il backend lo legge dalla fattura),
-// `scadenza_id` (facoltativa) e la forzatura a due tempi (`forzata`,
-// `motivo_forzatura`), come in `abbinaRiga`. Con la fattura nasce ABBINATA in
-// un INSERT solo; senza nasce DA_ABBINARE — l'eccezione che si dichiara.
+// `data_operazione`, `motivo_sospeso` — viaggiano `fattura_id`, `scadenza_id`
+// (facoltativa) e la forzatura a due tempi (`forzata`, `motivo_forzatura`),
+// come in `abbinaRiga`. Con la fattura nasce ABBINATA; senza nasce DA_ABBINARE
+// — l'eccezione che si dichiara. ⛔ Il cliente non si manda: lo scrive il
+// database dalla fattura, e un `billing_account_id` qui e' un 400 (giro 3).
 export function creaRiga(contabileId, payload) {
   return api.post(`${BASE}/distinte/${contabileId}/righe/`, payload)
 }
@@ -95,7 +95,7 @@ export function creaRiga(contabileId, payload) {
 // ⭐ N RATE → N RIGHE in un Salva (D19-d): le rate scelte nel picker diventano
 // righe della distinta, ognuna con la propria destinazione. Payload: i FATTI
 // COMUNI (`data_pagamento`, `data_valuta`, `data_operazione`,
-// `riferimento_ente`, `meta`) + `righe: [{scadenza_id, importo, forzata?,
+// `riferimento_ente`) + `righe: [{scadenza_id, importo, forzata?,
 // motivo_forzatura?}]` (tetto 200, `scadenza_id` duplicato = 400).
 // ⚠️ La risposta è un ESITO A TRE STATI, e lo status è 200 anche su
 // `PARZIALE`/`ERRORE`: chi legge guarda `esito`, `creati[]` e `falliti[]` — ogni
@@ -123,7 +123,8 @@ export function eliminaRiga(rigaId) {
   return api.delete(`${BASE}/righe/${rigaId}/`)
 }
 
-// Il PERCORSO della riga. ⚠️ `motivo_sospeso` è ammesso qui perché sospendere
+// Il PERCORSO della riga: DA_ABBINARE, SOSPESA o SCARTATA. ⛔ ABBINATA non si
+// chiede da qui: ci si arriva scegliendo la fattura (`abbinaRiga`). ⚠️ `motivo_sospeso` è ammesso qui perché sospendere
 // senza dire perché produce una coda che nessuno sa lavorare.
 export function cambiaStatoRiga(rigaId, nuovoStato, motivoSospeso = null) {
   const payload = { nuovo_stato: nuovoStato }

@@ -745,7 +745,7 @@ nell'header del drawer righe.
 
 Campi di drift (sempre presenti):
 `listino_versione_corrente_id` / `listino_versione_corrente_codice` — la
-versione `ATTIVA` del listino in vigore oggi (`null` se non ce n'è);
+versione del listino in vigore oggi (`null` se non ce n'è);
 `drift_versione_listino` — `true` quando il contratto ha una versione fissata
 e quella in vigore oggi è un'altra (in DRAFT mai).
 

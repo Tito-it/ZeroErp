@@ -175,7 +175,7 @@ class SecondoFattoreService:
         return self._repo.get_device(auth_user_id)
 
     # Scopo: Lo stato da mostrare: il device, l'obbligo e il suo motivo
-    #        (CREDENZIALE / PROFILO / None), quanti codici di recupero restano.
+    #        (CREDENZIALE / PROFILO / SOGGETTO / None), quanti codici di recupero restano.
     def stato(self, auth_user_id: int) -> dict[str, Any]:
         device = self._repo.get_device(auth_user_id)
         obbligo = self._repo.get_obbligo(auth_user_id)
@@ -288,7 +288,7 @@ class SecondoFattoreService:
     # =================================================================
 
     # Scopo: Accende o spegne l'obbligo sulla CREDENZIALE. Non tocca quello
-    #        che viene da un profilo, ne' il device.
+    #        che viene da un profilo o dal soggetto, ne' il device.
     def imposta_obbligo(self, auth_user_id: int, valore: bool) -> dict[str, Any]:
         self._repo.imposta_obbligo(auth_user_id, valore=valore)
         logger.info("security.obbligo_secondo_fattore user_id=%s valore=%s", auth_user_id, valore)
@@ -296,7 +296,9 @@ class SecondoFattoreService:
 
     # Scopo: Lo stato per il drawer dell'operatore: oltre allo stato, se
     #        l'obbligo viene dalla credenziale (l'interruttore che
-    #        l'amministratore accende) o da un profilo (che si cambia altrove).
+    #        l'amministratore accende) o da altro: un profilo, o il soggetto
+    #        per cui la persona entra. Vale perche' il DB da' a CREDENZIALE la
+    #        precedenza sugli altri motivi.
     def stato_per_admin(self, auth_user_id: int) -> dict[str, Any]:
         stato = self.stato(auth_user_id)
         stato["obbligo_sulla_credenziale"] = stato["motivo"] == "CREDENZIALE"

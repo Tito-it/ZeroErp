@@ -1,0 +1,97 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL FONDO APPLICATO SA DA QUALE ATTO NASCE
+#   vendite.fatture_fondi_fattura.fondo_source_id
+#   Brief: brief-db-revisione-pagamenti §19 (giro 4b).
+#
+#   La riga applicata alla figlia si riconosceva dalla coppia (figlia, sorgente) piu' il tipo: due
+#   atti fra gli stessi due documenti erano indistinguibili, e cancellarne uno li toglieva tutti e due.
+#   Ora porta l'id dell'atto, come gia' fa la riga contabile.
+#   Nullable: la tabella ammette un fondo senza provenienza (riferimento_fattura_id lo e' gia').
+#   Le righe esistenti si agganciano solo dove la corrispondenza e' una a una; delle altre lo si dice.
+#   L'UNIQUE regge anche la FK: un atto si applica una volta sola.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261214-98-alter-fatture-fondi-fattura-add-fondo-source-id-mctit.yaml
+
+  - changeSet:
+      id: 20261214-98-alter-fatture-fondi-fattura-add-fondo-source-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il fondo applicato alla fattura figlia porta l'atto da cui nasce: colonna, aggancio delle righe
+        esistenti, FK e UNIQUE.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Liquibase gira coi vincoli differiti: un UPDATE che accoda trigger prima
+              -- di un ALTER TABLE lo farebbe rifiutare.
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              ALTER TABLE vendite.fatture_fondi_fattura
+                  ADD COLUMN fondo_source_id bigint;
+
+              DO $aggancio$
+              DECLARE
+                  v_orfane integer;  -- un conteggio: nessuna colonna
+              BEGIN
+                  WITH coppie AS (
+                      SELECT ff.id AS fondo_id, s.id AS source_id,
+                             count(*) OVER (PARTITION BY ff.id) AS atti_per_riga,
+                             count(*) OVER (PARTITION BY s.id)  AS righe_per_atto
+                        FROM vendite.fatture_fondi_fattura ff
+                        JOIN vendite.fatture_fondi_fattura_source s
+                          ON s.fattura_figlia_id     = ff.fattura_id
+                         AND s.fattura_sorgente_id   = ff.riferimento_fattura_id
+                         AND s.tipo_fondo_fattura_id = ff.tipo_fondo_fattura_id
+                  )
+                  UPDATE vendite.fatture_fondi_fattura ff
+                     SET fondo_source_id = c.source_id
+                    FROM coppie c
+                   WHERE c.fondo_id = ff.id
+                     AND c.atti_per_riga = 1
+                     AND c.righe_per_atto = 1;
+
+                  SELECT count(*) INTO v_orfane
+                    FROM vendite.fatture_fondi_fattura
+                   WHERE fondo_source_id IS NULL;
+
+                  IF v_orfane > 0 THEN
+                      RAISE WARNING 'Fondi applicati senza un atto riconoscibile: %. Restano senza fondo_source_id.', v_orfane;
+                  END IF;
+              END
+              $aggancio$;
+
+              ALTER TABLE vendite.fatture_fondi_fattura
+                  ADD CONSTRAINT uq_fatture_fondi_fattura_fondo_source UNIQUE (fondo_source_id),
+                  ADD CONSTRAINT fk_fatture_fondi_fattura_fondo_source
+                      FOREIGN KEY (fondo_source_id) REFERENCES vendite.fatture_fondi_fattura_source (id);
+
+              COMMENT ON COLUMN vendite.fatture_fondi_fattura.fondo_source_id IS
+                  'L''atto di fondo da cui nasce la riga (vendite.fatture_fondi_fattura_source). Unico: un atto si applica una volta sola. NULL per un fondo inserito senza un atto. Chi cancella l''atto toglie prima la riga: la FK lo trattiene.';
+
+              COMMENT ON TABLE vendite.fatture_fondi_fattura IS
+                  'I fondi applicati a una fattura: gli importi, col loro segno, che entrano nel suo totale a pagare accanto al totale del documento. Positivo, un addebito portato da un''altra fattura; negativo, un credito del cliente riportato qui. Ogni riga nata da un atto lo nomina in fondo_source_id: la scrivono il giro di fatturazione (vendite.fn_applica_fondi_fattura) e la conferma di un riporto (pagamenti.fn_conferma_sistemazione), la toglie chi cancella o fa cadere l''atto.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.fatture_fondi_fattura
+                  DROP CONSTRAINT IF EXISTS fk_fatture_fondi_fattura_fondo_source,
+                  DROP CONSTRAINT IF EXISTS uq_fatture_fondi_fattura_fondo_source,
+                  DROP COLUMN IF EXISTS fondo_source_id;
+              COMMENT ON TABLE vendite.fatture_fondi_fattura IS
+                  'Fondi fattura collegati alla testata (es. addebiti/accrediti, canone RAI).';

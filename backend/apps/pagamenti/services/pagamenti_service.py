@@ -21,7 +21,6 @@
 #       devono esistere.
 # ------------------------------------------------------------
 
-import json
 import logging
 from datetime import date
 from decimal import Decimal
@@ -45,7 +44,6 @@ from apps.core.services.payload_helpers import (
     make_db_errors_translator,
 )
 from apps.pagamenti.services._helpers import (
-    E_FATTURA_NON_TROVATA,
     E_RATA_NON_TROVATA,
     E_VALIDAZIONE,
 )
@@ -75,13 +73,6 @@ _FN = "pagamenti.pagamenti_service"
 # restano volutamente indistinguibili).
 E_DISTINTA_NON_TROVATA = "E_CONTABILE_NON_TROVATA"
 E_RIGA_NON_TROVATA = "E_RIGA_CONTABILE_NON_TROVATA"
-# La fattura di destinazione che non c'e' (`E_FATTURA_NON_TROVATA`) e' lo
-# stesso codice di `saldi_service` e `sistemazioni_service`: importato da
-# `_helpers`, non riscritto.
-# Lo stato chiesto non risolve a catalogo (assente o non attivo). ⭐ TECNICO e
-# non «dato sbagliato»: chi ha fatto la richiesta non puo' rimediare — manca
-# una riga di configurazione, e la mette chi amministra il database.
-E_STATO_NON_CONFIGURATO = "E_CONTABILE_STATO_NON_CONFIGURATO"
 
 _PAYLOAD = PayloadValidator(validation_code=E_VALIDAZIONE, function_name=_FN)
 
@@ -90,11 +81,24 @@ _PAYLOAD = PayloadValidator(validation_code=E_VALIDAZIONE, function_name=_FN)
 # li fa passare INTATTI, e cosi' la chiave che il padre non ha
 # (`E_PADRE_INESISTENTE` col campo, detta dal DB prima della FK, dal
 # 2026-12-03). Resta il ripiego per un vincolo senza codice.
+# ⚠️ I due CHECK sull'importo della riga non hanno un guard che li preceda: qui
+#    prendono la frase e il campo, o l'operatore leggerebbe «violazione di
+#    vincolo» senza sapere che cosa correggere. ⛔ La regola resta del database.
+_CHECK_CONSTRAINTS: dict[str, tuple] = {
+    "chk_vendite_contabili_righe_importo_non_zero": (
+        E_VALIDAZIONE, "L'importo della riga non puo' essere zero.", "importo",
+    ),
+    "chk_vendite_contabili_righe_importo_centesimi": (
+        E_VALIDAZIONE, "L'importo della riga va in centesimi: al massimo due decimali.",
+        "importo",
+    ),
+}
 
 _db_errors = make_db_errors_translator(
     fn_prefix=_FN,
     fallback_code=E_VALIDAZIONE,
     fallback_message="Violazione di vincolo sulla distinta contabile.",
+    check_constraints=_CHECK_CONSTRAINTS,
 )
 
 # ⭐ Vocabolario chiuso: gli stati che una PERSONA puo' chiedere sulla testata.
@@ -105,14 +109,17 @@ _db_errors = make_db_errors_translator(
 # ⛔ `IMPORTATA` nemmeno: la scrive l'import, che non esiste ancora.
 STATI_DISTINTA_RICHIEDIBILI: tuple[str, ...] = ("VALIDATA", "BOZZA", "ANNULLATA")
 
-# Gli stati che una persona puo' chiedere su una riga. `POSTATA` non c'e': la
-# scrive il posting. `IMPORTATA` la scrive l'import.
-STATI_RIGA_RICHIEDIBILI: tuple[str, ...] = (
-    "DA_ABBINARE",
-    "ABBINATA",
-    "SOSPESA",
-    "SCARTATA",
-)
+# Gli stati che una persona puo' chiedere a `righe/{id}/stato/`.
+# ⛔ `ABBINATA` non c'e' (R-G3-2): ci si arriva da `abbina/`, che porta la
+#    fattura — il verbo `fn_cambia_stato_riga_contabile` la rifiuta. `POSTATA` e
+#    `DA_ATTRIBUIRE` le scrive la registrazione, `IMPORTATA` l'import.
+STATI_RIGA_RICHIEDIBILI: tuple[str, ...] = ("DA_ABBINARE", "SOSPESA", "SCARTATA")
+
+# ⭐ Le USCITE che la matrice mostra a chi lavora una riga: gli stati che si
+#    chiedono a `stato/` PIU' quello in cui porta `abbina/`. Sono due domande, e
+#    quindi due elenchi: il frontend accende «Abbina» dove l'uscita `ABBINATA`
+#    c'e', e togliendola da qui il pulsante sparirebbe senza un errore.
+USCITE_RIGA: tuple[str, ...] = ("DA_ABBINARE", "ABBINATA", "SOSPESA", "SCARTATA")
 
 # Le origini che il backend puo' creare. ⭐ Solo `MANUALE`: `GENERATA` la scrive
 # il giro dei fondi fattura, `AUTOMATICA` l'import.
@@ -122,26 +129,15 @@ ORIGINE_MANUALE = "MANUALE"
 # `test_specchi_dei_check_db` confronta col database.
 ORIGINI_VENDITA_CONTABILE: tuple[str, ...] = (ORIGINE_MANUALE, "AUTOMATICA", "GENERATA")
 
-# Gli stati in cui i due oggetti NASCONO. Sono codici di catalogo, non id: gli
-# id sono seminati e non si scrivono a mano da nessuna parte.
+# Lo stato in cui la distinta NASCE: un codice di catalogo, non un id. ⛔ Quello
+# della riga non e' qui: lo decide il verbo `fn_crea_riga_contabile`, dalla
+# presenza della fattura.
 STATO_DISTINTA_INIZIALE = "BOZZA"
-# ⭐ La riga MANUALE nasce con la destinazione (D16, 2026-09-14): chi digita un
-#    incasso da una contabile sa chi ha pagato, quindi la riga nasce gia'
-#    `ABBINATA` — fattura, cliente e (facoltativa) rata nello stesso INSERT.
-# ⚠️ `DA_ABBINARE` e' lo stato di un importo arrivato SENZA NOME: sulla manuale
-#    e' l'ECCEZIONE che l'operatore dichiara («non ho trovato il documento»),
-#    non il default di un form. Fino al 14/09 era il default, col commento
-#    «quando il denaro arriva non si sa ancora di chi sia» — vero per l'import,
-#    falso per chi digita: il default aveva scelto il flusso sbagliato.
-STATO_RIGA_SENZA_DESTINAZIONE = "DA_ABBINARE"
-# Lo stato in cui l'abbinamento porta la riga — alla nascita come dopo: e' lo
-# stesso gesto, non due.
-STATO_RIGA_ABBINATA = "ABBINATA"
 # ⭐ «Non e' nostra» (D20-c, 2026-09-18): la riga SCARTATA resta nella distinta
 #    — e' lei la traccia, e conta nella quadratura («quel denaro e' arrivato»)
 #    — ma ESCE DAL LAVORO: nascosta di default fra le righe del drawer, mai in
-#    nessuna coda. Si nomina qui, per codice, come gli altri due: la lista la
-#    filtra e la quadratura la conta «di cui non nostre».
+#    nessuna coda. Si nomina qui, per codice: la lista la filtra e la
+#    quadratura la conta «di cui non nostre».
 STATO_RIGA_SCARTATA = "SCARTATA"
 # ⭐ Lo stato in cui si ENTRA validando (D20-a/D20-d): e' quello che il catalogo
 #    marca `is_registrabile`. Si nomina per il solo cancello della terna del
@@ -153,7 +149,7 @@ STATO_DISTINTA_VALIDATA = "VALIDATA"
 #    e della porta 2 di `trgfn_vendite_contabili_righe_guard_contenuto` — il
 #    database stesso lo scrive due volte (brief §4 P-5) perche' sull'INSERT non
 #    c'e' una riga da passare alla check. Il presidio e' il pgTAP del guard piu'
-#    `test_gli_stati_iniziali_esistono_a_catalogo`: il rifiuto vero arriva
+#    `test_lo_stato_iniziale_esiste_a_catalogo`: il rifiuto vero arriva
 #    comunque dal DB (409), questo flag serve solo a NON PROPORRE.
 
 # ⭐ Le due code del riconciliatore, e sono DUE MESTIERI (D12-f): `DA_ABBINARE`
@@ -185,19 +181,16 @@ _CAMPI_DISTINTA_PATCH: tuple[str, ...] = (
     "importo_dichiarato",
 )
 
-# I FATTI di una riga (come sono arrivati i soldi) e le decisioni che non sono
-# un'azione di dominio. ⛔ `fattura_id`, `billing_account_id` e `scadenza_id`
-# NON sono qui: abbinare e' un verbo, e porta con se' la destinazione. ⭐ Alla
-# NASCITA invece la destinazione viaggia coi fatti (D16): una riga che nasce
-# non ha uno stato da proteggere — R-6 vale per la modifica.
-_CAMPI_RIGA_PATCH: tuple[str, ...] = (
+# I FATTI di una riga: come sono arrivati i soldi. ⛔ La destinazione NON e' qui:
+# abbinare e' un verbo. ⛔ Nemmeno `motivo_sospeso` (R-G3-10): il motivo di una
+# sospesa o di una scartata si cambia da `stato/`, chiedendo lo stato che la
+# riga ha gia' — e' l'unica porta che vale anche sotto una validata.
+_CAMPI_RIGA_FATTI: tuple[str, ...] = (
     "importo",
     "riferimento_ente",
     "data_pagamento",
     "data_valuta",
     "data_operazione",
-    "motivo_sospeso",
-    "meta",
 )
 
 # ⭐ IL SECONDO TEMPO: la conferma di una scrittura che il guard della rata
@@ -206,15 +199,14 @@ _CAMPI_RIGA_PATCH: tuple[str, ...] = (
 #    anche la MODIFICA dell'importo: il guard gira sull'`UPDATE` come
 #    sull'`INSERT`, e un 409 «confermabile» su un verbo che non sa raccogliere
 #    la conferma e' una domanda a cui nessuno puo' rispondere. ⛔ Non e' la
-#    destinazione: R-6 protegge `fattura_id`/`billing_account_id`/`scadenza_id`
-#    e resta intero.
+#    destinazione: R-6 protegge `fattura_id`/`scadenza_id` e resta intero.
 _CAMPI_FORZATURA: tuple[str, ...] = ("forzata", "motivo_forzatura")
 
 # La DESTINAZIONE di una riga: le chiavi che `abbina` e `crea` leggono allo
-# stesso modo (una lettura sola, `_destinazione_da_payload`).
+# stesso modo (una lettura sola, `_destinazione_da_payload`). ⛔ Il cliente non
+# si manda: e' quello della fattura, e lo legge il verbo (R-G3-1).
 _CAMPI_DESTINAZIONE: tuple[str, ...] = (
     "fattura_id",
-    "billing_account_id",
     "scadenza_id",
     *_CAMPI_FORZATURA,
 )
@@ -223,12 +215,6 @@ _CAMPI_DESTINAZIONE: tuple[str, ...] = (
 # ══════════════════════════════════════════════════════════════════
 #  Helper locali
 # ══════════════════════════════════════════════════════════════════
-
-# Scopo: Serializza `meta` per il passaggio a una colonna jsonb.
-def _meta_json(payload: dict[str, Any]) -> str:
-    meta = _PAYLOAD.optional_meta(payload, "meta")
-    return json.dumps(meta or {})
-
 
 # Scopo: Legge la distinta o solleva il 404 di dominio.
 # ⚠️ «Non esiste» e «non la vedi» danno la stessa risposta, ed e' voluto: dire
@@ -261,39 +247,16 @@ def _riga_o_404(repository: PagamentiRepository, riga_id: int) -> RigaContabileR
     return riga
 
 
-# Scopo: «Il motivo si scrive solo insieme alla forzatura» — la regola vale
-#        identica ovunque la forzatura entri: nascita, abbinamento, modifica.
-# ⚠️ Un motivo senza forzatura e' una nota che nessuno leggera' mai: la
-#    colonna esiste per spiegare una forzatura, e scriverla su una riga non
-#    forzata lascerebbe a registro una spiegazione di un gesto mai fatto.
-def _guard_motivo_con_forzatura(
-    forzata: bool, motivo_forzatura: str | None, *, function_name: str
-) -> None:
-    ErrorManager.require(
-        forzata or motivo_forzatura is None,
-        code=E_VALIDAZIONE,
-        message="Il motivo si scrive solo insieme alla forzatura.",
-        detail="motivo_forzatura richiede forzata = true.",
-        context={"field": "motivo_forzatura"},
-        function_name=function_name,
-    )
-
-
-# Scopo: Legge la DESTINAZIONE di una riga dal payload — fattura, cliente,
-#        rata facoltativa e la forzatura col suo motivo — con le regole che
-#        valgono sia per `abbina` sia per la nascita della riga (D16).
-# Note: ⭐ Una lettura sola per i due verbi: la regola «il motivo si scrive solo
-#       insieme alla forzatura» e quella «rata e forzatura pretendono una
-#       fattura» stavano per nascere due volte, e due copie divergono alla
-#       prima correzione.
-#       ⚠️ `obbligatoria=False` e' la nascita: senza `fattura_id` la riga nasce
-#       senza destinazione (l'eccezione dichiarata), e allora rata, cliente e
-#       forzatura non hanno niente a cui riferirsi — un valore li' e' un
-#       errore del chiamante, non un dato da ignorare in silenzio.
-#       ⚠️ `billing_account_id` puo' mancare: lo deriva chi chiama, dalla
-#       fattura (`get_riferimenti_fattura`). Qui si legge, non si risolve.
+# Scopo: Legge la DESTINAZIONE di una riga dal payload — fattura, rata
+#        facoltativa e la forzatura col suo motivo — per `abbina`, per la
+#        nascita della riga (D16) e per una destinazione del ripensamento.
+# ⚠️ Solo la FORMA dei valori. ⛔ Le coerenze fra i campi («la rata e la
+#    forzatura vogliono la fattura», «il motivo vuole la forzatura») le
+#    giudicano i verbi, e qui non si ripetono (R-G3-1).
+# ⚠️ `obbligatoria=False` e' la nascita: senza `fattura_id` la riga nasce senza
+#    destinazione, l'eccezione che l'operatore dichiara.
 def _destinazione_da_payload(
-    payload: dict[str, Any], *, obbligatoria: bool, function_name: str
+    payload: dict[str, Any], *, obbligatoria: bool
 ) -> dict[str, Any]:
     if obbligatoria:
         fattura_id: int | None = _PAYLOAD.require_positive_int(
@@ -301,55 +264,12 @@ def _destinazione_da_payload(
         )
     else:
         fattura_id = _PAYLOAD.optional_positive_int(payload, "fattura_id")
-    billing_account_id = _PAYLOAD.optional_positive_int(payload, "billing_account_id")
-    scadenza_id = _PAYLOAD.optional_positive_int(payload, "scadenza_id")
-    forzata = _PAYLOAD.optional_bool(payload, "forzata") or False
-    motivo_forzatura = _PAYLOAD.optional_string(payload, "motivo_forzatura")
-    _guard_motivo_con_forzatura(forzata, motivo_forzatura, function_name=function_name)
-    # ⚠️ Senza fattura non c'e' destinazione: una rata, un cliente o una
-    #    forzatura «orfani» non sono un'eccezione dichiarata — sono un payload
-    #    rotto, e si dice quale campo.
-    if fattura_id is None:
-        for campo, valore in (
-            ("scadenza_id", scadenza_id),
-            ("billing_account_id", billing_account_id),
-            ("forzata", forzata or None),
-        ):
-            ErrorManager.require(
-                valore is None,
-                code=E_VALIDAZIONE,
-                message="Senza fattura la riga non ha una destinazione.",
-                detail=f"{campo} richiede fattura_id.",
-                context={"field": campo},
-                function_name=function_name,
-            )
     return {
         "fattura_id": fattura_id,
-        "billing_account_id": billing_account_id,
-        "scadenza_id": scadenza_id,
-        "forzata": forzata,
-        "motivo_forzatura": motivo_forzatura,
+        "scadenza_id": _PAYLOAD.optional_positive_int(payload, "scadenza_id"),
+        "forzata": _PAYLOAD.optional_bool(payload, "forzata") or False,
+        "motivo_forzatura": _PAYLOAD.optional_string(payload, "motivo_forzatura"),
     }
-
-
-# Scopo: Risolve il cliente della riga quando il chiamante non lo passa: e' il
-#        billing account della fattura scelta, letto dal documento.
-# ⚠️ Il 404 di una fattura inesistente (o fuori perimetro) esce di qui col
-#    codice di dominio, prima dell'INSERT — e nomina il campo.
-def _billing_account_della_fattura(
-    repository: PagamentiRepository, fattura_id: int, *, function_name: str
-) -> int:
-    riferimenti = repository.get_riferimenti_fattura(fattura_id)
-    ErrorManager.require(
-        riferimenti is not None,
-        code=E_FATTURA_NON_TROVATA,
-        message="Fattura non trovata.",
-        detail=f"fattura_id={fattura_id}",
-        context={"field": "fattura_id"},
-        function_name=function_name,
-    )
-    assert riferimenti is not None
-    return int(riferimenti["billing_account_id"])
 
 
 # Scopo: Compone i campi da aggiornare leggendo SOLO le chiavi presenti nel
@@ -506,7 +426,7 @@ def get_distinta(contabile_id: int) -> dict[str, Any]:
             # ⭐ D17/D18: il CONTENUTO (righe nuove, fatti, eliminazioni) si
             #    lavora solo su una manuale in bozza. Il flag viaggia perche'
             #    il frontend non ricalcoli la regola: e' una copia dichiarata
-            #    (vedi `STATO_RIGA_SENZA_DESTINAZIONE`), e il rifiuto vero
+            #    (vedi `STATO_DISTINTA_VALIDATA`), e il rifiuto vero
             #    resta quello del database. ⚠️ Le DECISIONI (abbinare,
             #    sospendere, cambiare stato) non passano di qui: sotto una
             #    validata si abbina, non si digita.
@@ -525,7 +445,7 @@ def get_distinta(contabile_id: int) -> dict[str, Any]:
         # non coincideva sulla riga. Adesso non puo' divergere: si legge.
         "transizioni": {
             "distinta": transizioni_distinta,
-            "riga": _transizioni_richiedibili(grafo_riga, STATI_RIGA_RICHIEDIBILI),
+            "riga": _transizioni_richiedibili(grafo_riga, USCITE_RIGA),
         },
     }
 
@@ -710,57 +630,31 @@ def list_righe(
     return {**pagina_con_totale(results, total), "scartate_count": scartate_count}
 
 
-# Scopo: Aggiunge una riga alla distinta — un importo arrivato, e di chi e'.
-# ⭐ D16 (2026-09-14): la riga MANUALE nasce con la destinazione. Con
-#    `fattura_id` nasce `ABBINATA` — fattura, cliente, rata facoltativa e la
-#    forzatura viaggiano nello STESSO `INSERT` dei fatti, atomico per
-#    costruzione. Senza, nasce `DA_ABBINARE`: e' l'eccezione che l'operatore
-#    dichiara («non ho trovato il documento»), e si recupera dalla coda.
-# ⛔ Non due scritture (`create` + `abbina`): i guard di riga — dati richiesti
-#    dallo stato, coerenza rata/fattura, capienza, perimetro emittente — sono
-#    `BEFORE INSERT OR UPDATE`, e sull'INSERT fanno esattamente cio' che fanno
-#    sull'UPDATE. Il doppio tempo della capienza (D14-d) vale anche qui, e il
-#    backend NON lo interpreta: primo tentativo senza `forzata`, 409
-#    confermabile, secondo con `forzata = true` che resta scritto sulla riga.
-# ⚠️ `billing_account_id` assente ⇒ e' quello della fattura (letto, non
-#    dedotto): il guard lo pretende comunque su `ABBINATA`.
+# Scopo: Aggiunge una riga alla distinta — un importo arrivato, e di chi e' — dal
+#        verbo `pagamenti.fn_crea_riga_contabile` (R-G3-1).
+# ⭐ D16: con `fattura_id` la riga nasce abbinata, senza nasce da abbinare (chi
+#    digita dichiara «non ho trovato il documento»). ⛔ Lo stato e il cliente li
+#    decide il verbo: qui si legge il payload e si trasporta.
+# ⚠️ Il doppio tempo della capienza (D14-d) vale anche qui, e il backend NON lo
+#    interpreta: primo tentativo senza `forzata`, 409 confermabile, secondo con
+#    `forzata = true` che resta scritto sulla riga.
 def crea_riga(contabile_id: int, payload: dict[str, Any]) -> dict[str, Any]:
-    # I FATTI sono gli stessi del PATCH (una lista sola, non una ricopiata),
-    # piu' la destinazione che alla nascita viaggia con loro.
     _PAYLOAD.validate_allowed_keys(
-        payload, allowed=frozenset({*_CAMPI_RIGA_PATCH, *_CAMPI_DESTINAZIONE})
+        payload,
+        allowed=frozenset({*_CAMPI_RIGA_FATTI, "motivo_sospeso", *_CAMPI_DESTINAZIONE}),
     )
-    importo = _PAYLOAD.require_decimal(payload, "importo")
-    destinazione = _destinazione_da_payload(
-        payload, obbligatoria=False, function_name=f"{_FN}.crea_riga"
-    )
-
+    campi = {
+        "importo": _PAYLOAD.require_decimal(payload, "importo"),
+        "riferimento_ente": _PAYLOAD.optional_string(payload, "riferimento_ente"),
+        "data_pagamento": _PAYLOAD.optional_date(payload, "data_pagamento"),
+        "data_valuta": _PAYLOAD.optional_date(payload, "data_valuta"),
+        "data_operazione": _PAYLOAD.optional_date(payload, "data_operazione"),
+        "motivo_sospeso": _PAYLOAD.optional_string(payload, "motivo_sospeso"),
+        **_destinazione_da_payload(payload, obbligatoria=False),
+    }
     repository = PagamentiRepository()
-    _distinta_o_404(repository, contabile_id)
-    fattura_id = destinazione["fattura_id"]
-    if fattura_id is not None and destinazione["billing_account_id"] is None:
-        destinazione["billing_account_id"] = _billing_account_della_fattura(
-            repository, fattura_id, function_name=f"{_FN}.crea_riga"
-        )
-    # Lo stato lo decide la presenza della destinazione, non un parametro: una
-    # riga che sa a chi appartiene nasce abbinata, una che non lo sa nasce da
-    # abbinare. Non c'e' un terzo caso da chiedere all'operatore.
-    stato_iniziale = (
-        STATO_RIGA_ABBINATA if fattura_id is not None else STATO_RIGA_SENZA_DESTINAZIONE
-    )
     with _db_errors("crea_riga"):
-        riga_id = repository.create_riga(
-            contabile_id=contabile_id,
-            importo=importo,
-            codice_stato_interno=stato_iniziale,
-            riferimento_ente=_PAYLOAD.optional_string(payload, "riferimento_ente"),
-            data_pagamento=_PAYLOAD.optional_date(payload, "data_pagamento"),
-            data_valuta=_PAYLOAD.optional_date(payload, "data_valuta"),
-            data_operazione=_PAYLOAD.optional_date(payload, "data_operazione"),
-            motivo_sospeso=_PAYLOAD.optional_string(payload, "motivo_sospeso"),
-            meta=_meta_json(payload),
-            **destinazione,
-        )
+        riga_id = repository.crea_riga(contabile_id, campi)
     return {"riga": _riga_o_404(repository, riga_id)}
 
 
@@ -772,7 +666,6 @@ _CAMPI_DA_RATE_COMUNI: tuple[str, ...] = (
     "data_pagamento",
     "data_valuta",
     "data_operazione",
-    "meta",
 )
 
 
@@ -787,19 +680,19 @@ _CAMPI_DA_RATE_COMUNI: tuple[str, ...] = (
 #    campo, come su `POST righe/`.
 # ⚠️ Non e' una seconda regola: i lettori sono quelli di `_PAYLOAD`, e
 #    `crea_riga` li riapplica a valori gia' letti (una `date` resta una
-#    `date`, un `dict` resta un `dict`) — stesso esito, nessun secondo parere.
+#    `date`) — stesso esito, nessun secondo parere.
 def _fatti_comuni_da_rate(payload: dict[str, Any], *, function_name: str) -> dict[str, Any]:
     comuni: dict[str, Any] = {}
     for chiave in _CAMPI_DA_RATE_COMUNI:
         if chiave not in payload:
             continue
-        if chiave == "meta":
-            comuni[chiave] = _PAYLOAD.optional_meta(payload, chiave, function_name=function_name)
-        elif chiave.startswith("data_"):
+        if chiave.startswith("data_"):
             comuni[chiave] = _PAYLOAD.optional_date(payload, chiave, function_name=function_name)
         else:
             comuni[chiave] = _PAYLOAD.optional_string(payload, chiave, function_name=function_name)
     return comuni
+
+
 # Per riga: la rata, il suo importo e il secondo tempo.
 _CAMPI_DA_RATE_RIGA: tuple[str, ...] = ("scadenza_id", "importo", *_CAMPI_FORZATURA)
 # Il tetto delle rate in un giro. ⭐ Lo stesso 200 dei verbi di massa delle code
@@ -861,7 +754,6 @@ def _righe_da_rate_da_payload(payload: dict[str, Any], *, function_name: str) ->
         importo = _PAYLOAD.require_decimal(riga, "importo")
         forzata = _PAYLOAD.optional_bool(riga, "forzata") or False
         motivo_forzatura = _PAYLOAD.optional_string(riga, "motivo_forzatura")
-        _guard_motivo_con_forzatura(forzata, motivo_forzatura, function_name=function_name)
         letti.append({
             "scadenza_id": scadenza_id,
             "importo": importo,
@@ -875,11 +767,19 @@ def _righe_da_rate_da_payload(payload: dict[str, Any], *, function_name: str) ->
 #        picker diventano righe della distinta, ognuna con la propria
 #        destinazione — e' D1 reso a video (*«un incasso che copre tre rate
 #        resta tre righe»*).
-# ⭐ NESSUNA SECONDA STRADA DI INSERIMENTO: per ogni rata si risolve la
-#    fattura (sotto RLS) e si chiama `crea_riga` cosi' com'e' — BA dalla
-#    fattura, stato `ABBINATA`, i guard del database di coerenza rata/fattura e
-#    di capienza sull'`INSERT`. Il backend non decide niente in piu' di quello
-#    che decide per una riga sola.
+# ⭐ NESSUNA SECONDA STRADA DI INSERIMENTO: per ogni rata si chiama `crea_riga`
+#    cosi' com'e', cioe' lo stesso verbo della riga sola, una volta per riga. Il
+#    backend non decide niente in piu' di quello che decide per una riga sola.
+# 🔴 I LUCCHETTI SI PRENDONO TUTTI PRIMA DELLA PRIMA RIGA (R-G4b-2):
+#    `prenota_fatture_distinta` mette in fila la distinta e le fatture del giro.
+#    Ogni verbo tiene il lucchetto della sua fattura fino alla fine della
+#    transazione, e due giri che li prendessero riga per riga si fermerebbero a
+#    vicenda. ⛔ L'ordine lo sa il database: ordinare il giro qui non protegge
+#    (prima del giro 4b si ordinava per id, e il ripensamento usa un altro
+#    ordine). ⚠️ Prenotazione e giro stanno nella STESSA transazione, aperta
+#    qui: senza, la prenotazione cadrebbe prima di servire.
+# ⭐ Il giro va in ordine di richiesta: `indice` e' la posizione nell'elenco
+#    ricevuto, ed e' da li' che il frontend riconosce la rata rifiutata.
 # ⭐ ESITO PARZIALE PER RIGA (`run_fan_out`, un savepoint per riga): le riuscite
 #    ENTRANO, le rifiutate tornano al chiamante col loro errore INTERO —
 #    `ErrorTranslator.to_api_error`, la sede unica delle politiche
@@ -902,14 +802,17 @@ def crea_righe_da_rate(contabile_id: int, payload: dict[str, Any]) -> dict[str, 
     comuni = _fatti_comuni_da_rate(payload, function_name=fn)
 
     repository = PagamentiRepository()
+    # La distinta e' un fatto della RICHIESTA: si chiede una volta, prima del
+    # giro, o un id sbagliato tornerebbe come N righe fallite su un 200.
     _distinta_o_404(repository, contabile_id)
+    fatture = repository.get_fatture_di_rate([r["scadenza_id"] for r in righe])
 
-    # Scopo: UNA riga: risolve la fattura dalla rata e chiama la nascita. Solleva
-    #        su rifiuto — e' cosi' che il fan-out distingue riuscite e fallite,
-    #        e l'eccezione la tiene il BB (`FanOutItemErrore.eccezione`).
+    # Scopo: UNA riga, dal verbo della nascita. Solleva su rifiuto — e' cosi'
+    #        che il fan-out distingue riuscite e fallite, e l'eccezione la tiene
+    #        il BB (`FanOutItemErrore.eccezione`).
     def _process(voce: tuple[int, dict[str, Any]]) -> dict[str, Any]:
         indice, riga = voce
-        fattura_id = repository.get_fattura_id_di_rata(riga["scadenza_id"])
+        fattura_id = fatture.get(riga["scadenza_id"])
         ErrorManager.require(
             fattura_id is not None,
             code=E_RATA_NON_TROVATA,
@@ -918,43 +821,34 @@ def crea_righe_da_rate(contabile_id: int, payload: dict[str, Any]) -> dict[str, 
             context={"field": "scadenza_id"},
             function_name=fn,
         )
-        esito_riga = crea_riga(
-            contabile_id,
-            {
-                **comuni,
-                "importo": str(riga["importo"]),
-                "fattura_id": fattura_id,
-                "scadenza_id": riga["scadenza_id"],
-                "forzata": riga["forzata"],
-                **(
-                    {"motivo_forzatura": riga["motivo_forzatura"]}
-                    if riga["motivo_forzatura"] is not None else {}
-                ),
-            },
-        )
+        esito_riga = crea_riga(contabile_id, {**comuni, **riga, "fattura_id": fattura_id})
         return {"indice": indice, "scadenza_id": riga["scadenza_id"], "riga": esito_riga["riga"]}
 
-    esito = run_fan_out(list(enumerate(righe)), _process)
+    with transaction.atomic():
+        with _db_errors("crea_righe_da_rate"):
+            repository.prenota_fatture_distinta(contabile_id, sorted(set(fatture.values())))
+        esito = run_fan_out(enumerate(righe), _process)
+    falliti = [
+        {
+            "indice": e.item[0],
+            "scadenza_id": e.item[1]["scadenza_id"],
+            # ⭐ L'errore INTERO, nella forma dell'envelope e con le sue
+            #    politiche — non un `code` + `message` a mano: il frontend
+            #    ramifica su `ui_action` e mostra `hint`, come su un rifiuto
+            #    arrivato da solo. L'eccezione la porta il BB, anche quando
+            #    nasce FUORI da `_process` (il savepoint stesso): li' e' un
+            #    GUASTO e `to_api_error` lo rende come errore tecnico
+            #    (messaggio della policy, niente `hint` grezzo).
+            "errore": ErrorTranslator.to_api_error(e.eccezione).to_dict(),
+        }
+        for e in esito.errori
+    ]
     return {
         "esito": esito.esito,
         "richieste": esito.totale,
         "riuscite": esito.ok,
         "creati": esito.risultati,
-        "falliti": [
-            {
-                "indice": e.indice,
-                "scadenza_id": righe[e.indice]["scadenza_id"],
-                # ⭐ L'errore INTERO, nella forma dell'envelope e con le sue
-                #    politiche — non un `code` + `message` a mano: il frontend
-                #    ramifica su `ui_action` e mostra `hint`, come su un rifiuto
-                #    arrivato da solo. L'eccezione la porta il BB, anche quando
-                #    nasce FUORI da `_process` (il savepoint stesso): li' e' un
-                #    GUASTO e `to_api_error` lo rende come errore tecnico
-                #    (messaggio della policy, niente `hint` grezzo).
-                "errore": ErrorTranslator.to_api_error(e.eccezione).to_dict(),
-            }
-            for e in esito.errori
-        ],
+        "falliti": falliti,
     }
 
 
@@ -967,45 +861,31 @@ def crea_righe_da_rate(contabile_id: int, payload: dict[str, Any]) -> dict[str, 
 #    (`script.fn_check_riga_contabile_eliminabile`, i cui motivi sono quelli
 #    di `_su_distinta` che alimenta il cestino spento in lista) e il guard
 #    rifiuta con `E_RIGA_CONTABILE_DISTINTA_*` (409), tradotto come ogni altro.
-# ⚠️ Una riga eliminata non e' piu' raggiungibile da nessun verbo: `get_riga`
-#    filtra `attivo`, quindi un secondo DELETE — come un PATCH o un abbina —
-#    risponde «non trovata», che e' la stessa risposta di «non la vedi». Il
-#    doppio invio lo copre l'`Idempotency-Key`, non un ramo «gia' eliminata».
+# ⚠️ Una riga eliminata non e' piu' raggiungibile da nessun verbo: un secondo
+#    DELETE — come un PATCH o un abbina — risponde «non trovata», la stessa
+#    risposta di «non la vedi», e la da' il verbo. Il doppio invio lo copre
+#    l'`Idempotency-Key`, non un ramo «gia' eliminata».
 def elimina_riga(riga_id: int) -> dict[str, Any]:
-    repository = PagamentiRepository()
-    _riga_o_404(repository, riga_id)
     with _db_errors("elimina_riga"):
-        toccate = repository.disattiva_riga(riga_id)
-    # La riga c'era un istante fa (l'abbiamo letta ATTIVA): zero righe toccate
-    # vuol dire che qualcun altro l'ha eliminata nel frattempo. Per chi chiede
-    # e' la stessa cosa di «non c'e'», ed e' quello che si risponde.
-    ErrorManager.require(
-        toccate > 0,
-        code=E_RIGA_NON_TROVATA,
-        message="Riga contabile non trovata.",
-        detail=f"riga_id={riga_id}",
-        function_name=f"{_FN}.elimina_riga",
-    )
+        PagamentiRepository().elimina_riga(riga_id)
     return {"riga_id": int(riga_id), "eliminata": True}
 
 
-# Scopo: Aggiorna i FATTI di una riga — e, se serve, il SECONDO TEMPO.
+# Scopo: Corregge i FATTI di una riga — e, se serve, il SECONDO TEMPO — dal
+#        verbo `pagamenti.fn_modifica_riga_contabile`.
 # ⛔ Non l'abbinamento: quello e' un verbo, perche' porta con se' la rata, e
 #    perche' un abbinamento e' una decisione — non la correzione di un dato che
 #    era stato digitato male (R-6).
 # ⭐ `forzata` + `motivo_forzatura` SI' (decisione di Tid, 2026-09-15 — Q-H):
-#    correggere un importo puo' incontrare il guard della rata esattamente
-#    come inserirlo, e il rifiuto arriva «confermabile». Senza questa porta il
-#    verbo riceveva una domanda a cui non sapeva rispondere, e il rimedio era
-#    eliminare la riga e ricrearla. Stessa regola della nascita: il motivo solo
-#    con la forzatura, e il backend NON decide che cosa sia forzabile.
+#    correggere un importo puo' incontrare il guard della capienza esattamente
+#    come inserirlo, e il rifiuto arriva «confermabile».
+# ⚠️ La forzatura vale per QUESTA scrittura: se l'importo di una riga gia'
+#    forzata cambia e la conferma non si rimanda, il verbo la toglie e la
+#    capienza si chiede di nuovo (R-G3-5).
 def aggiorna_riga(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
-    repository = PagamentiRepository()
-    _riga_o_404(repository, riga_id)
-
     campi = _campi_presenti(
         payload,
-        (*_CAMPI_RIGA_PATCH, *_CAMPI_FORZATURA),
+        (*_CAMPI_RIGA_FATTI, *_CAMPI_FORZATURA),
         lettori={
             "importo": lambda p: _PAYLOAD.require_decimal(p, "importo"),
             "riferimento_ente": lambda p: _PAYLOAD.optional_string(
@@ -1014,9 +894,6 @@ def aggiorna_riga(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
             "data_pagamento": lambda p: _PAYLOAD.optional_date(p, "data_pagamento"),
             "data_valuta": lambda p: _PAYLOAD.optional_date(p, "data_valuta"),
             "data_operazione": lambda p: _PAYLOAD.optional_date(p, "data_operazione"),
-            "motivo_sospeso": lambda p: _PAYLOAD.optional_string(p, "motivo_sospeso"),
-            "meta": lambda p: _meta_json(p),
-            # `null` su una colonna NOT NULL vale «torna al default»: falso.
             "forzata": lambda p: _PAYLOAD.optional_bool(p, "forzata") or False,
             "motivo_forzatura": lambda p: _PAYLOAD.optional_string(
                 p, "motivo_forzatura"
@@ -1026,20 +903,18 @@ def aggiorna_riga(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     # ⛔ Un PATCH senza campi e' un 400, non un 200 che non scrive (Tid,
     #    2026-10-20, brief-be-verifica-documentazione-api §A2).
     _PAYLOAD.require_campi_da_aggiornare(campi)
-    _guard_motivo_con_forzatura(
-        campi.get("forzata", False),
-        campi.get("motivo_forzatura"),
-        function_name=f"{_FN}.aggiorna_riga",
-    )
+    repository = PagamentiRepository()
     with _db_errors("aggiorna_riga"):
-        repository.update_riga(riga_id, campi)
+        repository.modifica_riga(riga_id, campi)
     return {"riga": _riga_o_404(repository, riga_id)}
 
 
-# Scopo: Chiede un cambio di stato su una riga.
-# ⚠️ Come sulla testata: il backend guarda solo il vocabolario, i guard fanno
-#    il resto — compreso rifiutare `ABBINATA` su una riga che non dice a quale
-#    fattura e a quale cliente appartiene.
+# Scopo: Chiede un cambio di stato su una riga, dal verbo
+#        `pagamenti.fn_cambia_stato_riga_contabile`: stato e motivo in UNA
+#        scrittura, quindi un rifiuto si porta via anche il motivo.
+# ⚠️ Come sulla testata: il backend guarda solo il vocabolario, il verbo e i
+#    guard fanno il resto.
+# ⭐ Chiedere lo stato che la riga ha gia' cambia il solo motivo (R-G3-10).
 def cambia_stato_riga(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     _PAYLOAD.validate_allowed_keys(
         payload, allowed=frozenset({"nuovo_stato", "motivo_sospeso"})
@@ -1051,7 +926,7 @@ def cambia_stato_riga(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         message="Stato non richiedibile su una riga contabile.",
         detail=(
             f"Ammessi: {', '.join(STATI_RIGA_RICHIEDIBILI)}. "
-            "POSTATA non si chiede: la scrive la registrazione."
+            "ABBINATA si raggiunge da `abbina/`, POSTATA la scrive la registrazione."
         ),
         context={"field": "nuovo_stato", "nuovo_stato": nuovo_stato},
         function_name=f"{_FN}.cambia_stato_riga",
@@ -1059,29 +934,8 @@ def cambia_stato_riga(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     motivo_sospeso = _PAYLOAD.optional_string(payload, "motivo_sospeso")
 
     repository = PagamentiRepository()
-    _riga_o_404(repository, riga_id)
-    # ⛔ Un `atomic` suo (2026-10-24): motivo e stato sono due UPDATE, e senza
-    #    il motivo restava scritto anche quando lo stato veniva rifiutato. Il
-    #    brief-be-verifica-documentazione-api §I.7.2 contava sull'`atomic`
-    #    esterno di `handle_post_json`, che pero' c'e' solo in modalita' forte.
-    with transaction.atomic():
-        with _db_errors("cambia_stato_riga"):
-            # Il motivo accompagna la sospensione nello stesso giro: sospendere
-            # senza dire perche' lascia la riga in una coda dove il prossimo che
-            # la guarda non sa che cosa si era gia' capito.
-            if motivo_sospeso is not None:
-                repository.update_riga(riga_id, {"motivo_sospeso": motivo_sospeso})
-            toccate = repository.set_stato_riga(riga_id, nuovo_stato)
-        # Stessa ragione della testata: la riga esiste, quindi a non risolvere e'
-        # il codice di stato — e un 200 sopra un gesto non avvenuto e' peggio di
-        # un errore. Dentro l'`atomic`: il rifiuto si porta via anche il motivo.
-        ErrorManager.require(
-            toccate > 0,
-            code=E_STATO_NON_CONFIGURATO,
-            message="Stato riga contabile non configurato.",
-            detail=f"codice_interno={nuovo_stato} assente o non attivo a catalogo.",
-            function_name=f"{_FN}.cambia_stato_riga",
-        )
+    with _db_errors("cambia_stato_riga"):
+        repository.cambia_stato_riga(riga_id, nuovo_stato, motivo_sospeso)
     return {"riga": _riga_o_404(repository, riga_id)}
 
 
@@ -1102,33 +956,10 @@ def cambia_stato_riga(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
 #    forzabile — se lo facesse, sarebbe una seconda sede della regola.
 def abbina_riga(riga_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     _PAYLOAD.validate_allowed_keys(payload, allowed=frozenset(_CAMPI_DESTINAZIONE))
-    destinazione = _destinazione_da_payload(
-        payload, obbligatoria=True, function_name=f"{_FN}.abbina_riga"
-    )
-    fattura_id = destinazione["fattura_id"]
-    assert fattura_id is not None
-
+    destinazione = _destinazione_da_payload(payload, obbligatoria=True)
     repository = PagamentiRepository()
-    _riga_o_404(repository, riga_id)
-    # Il cliente, se non lo dice chi chiama, e' quello della fattura — come
-    # alla nascita della riga: stessa regola, stessa lettura.
-    if destinazione["billing_account_id"] is None:
-        destinazione["billing_account_id"] = _billing_account_della_fattura(
-            repository, fattura_id, function_name=f"{_FN}.abbina_riga"
-        )
     with _db_errors("abbina_riga"):
-        toccate = repository.abbina_riga(
-            riga_id=riga_id,
-            codice_stato_interno=STATO_RIGA_ABBINATA,
-            **destinazione,
-        )
-    ErrorManager.require(
-        toccate > 0,
-        code=E_STATO_NON_CONFIGURATO,
-        message="Stato riga contabile non configurato.",
-        detail=f"codice_interno={STATO_RIGA_ABBINATA} assente o non attivo.",
-        function_name=f"{_FN}.abbina_riga",
-    )
+        repository.abbina_riga(riga_id=riga_id, **destinazione)
     return {"riga": _riga_o_404(repository, riga_id)}
 
 
@@ -1193,7 +1024,7 @@ def list_coda_righe(
     return {
         **pagina_con_totale(results, total),
         "stati_riga": repository.list_stati_riga(),
-        "transizioni_riga": _transizioni_richiedibili(grafo_riga, STATI_RIGA_RICHIEDIBILI),
+        "transizioni_riga": _transizioni_richiedibili(grafo_riga, USCITE_RIGA),
     }
 
 
@@ -1412,13 +1243,7 @@ def _destinazione_ripensamento(voce: dict[str, Any], *, fn: str) -> dict[str, An
         "importo": _PAYLOAD.require_decimal(voce, "importo", function_name=fn),
     }
     if tipo == "FATTURA":
-        destinazione = _destinazione_da_payload(voce, obbligatoria=True, function_name=fn)
-        letta.update(
-            fattura_id=destinazione["fattura_id"],
-            scadenza_id=destinazione["scadenza_id"],
-            forzata=destinazione["forzata"],
-            motivo_forzatura=destinazione["motivo_forzatura"],
-        )
+        letta.update(_destinazione_da_payload(voce, obbligatoria=True))
     elif tipo == "DA_ATTRIBUIRE":
         letta["motivo"] = _PAYLOAD.optional_string(voce, "motivo")
     return letta

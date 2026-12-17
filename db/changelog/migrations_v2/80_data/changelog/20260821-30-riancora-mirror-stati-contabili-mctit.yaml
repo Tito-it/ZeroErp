@@ -111,6 +111,13 @@
 #                                   cella vuota di una STRING e' ''.
 #     · righe:   lo stato nuovo `DA_ATTRIBUIRE` (Q23 (a)): finale, lavorato, non
 #                postabile, senza abbinamento, con movimento.
+#
+# ── ⭐ REV 2026-12-15 — `nascita_ammessa` sulla riga (Q6 (a)) ─────────────
+#   brief-db-revisione-pagamenti §15.3 (giro 3). Stessa via: colonna in coda al
+#   CSV principale e qui come `- column:`. Nasce in 00_schema (20261214-70), e la
+#   preCondition qui sotto la pretende.
+#     · righe: `nascita_ammessa` — true SOLO su DA_ABBINARE e ABBINATA: «una riga
+#                                   puo' nascere in questo stato?»
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -180,6 +187,10 @@ databaseChangeLog:
                 schemaName: pagamenti
                 tableName: vendite_contabili_righe_stati
                 columnName: codice_interno_alla_registrazione
+            - columnExists:
+                schemaName: pagamenti
+                tableName: vendite_contabili_righe_stati
+                columnName: nascita_ammessa
       changes:
         # ── 1) Il catalogo della DISTINTA ────────────────────────────────
         #   Nessuno stato ritirato: obsoleto_dal e' vuota su tutte e cinque le
@@ -219,9 +230,10 @@ databaseChangeLog:
               - column: { name: user_update,    type: STRING }
 
         # ── 2) Il catalogo della RIGA ────────────────────────────────────
-        #   ⚠️ primaryKey "codice" e non "id": questo CSV non porta la colonna
+        #   ⚠️ primaryKey "codice_interno" e non "id": questo CSV non porta la colonna
         #   id, e li' gli id NON sono un contratto — chi scrive una funzione
-        #   risolve sempre per codice_interno.
+        #   risolve sempre per codice_interno. ⛔ E non "codice": e' l'etichetta, e su
+        #   una riga rinominata il ricaricamento urterebbe l'unicita' di codice_interno.
         - loadUpdateData:
             relativeToChangelogFile: true
             file: ../sql/pagamenti/vendite_contabili_righe_stati.csv
@@ -229,7 +241,7 @@ databaseChangeLog:
             schemaName: pagamenti
             separator: ","
             encoding: UTF-8
-            primaryKey: "codice"
+            primaryKey: "codice_interno"
             columns:
               - column: { name: codice,               type: STRING }
               - column: { name: codice_interno,       type: STRING }
@@ -250,6 +262,8 @@ databaseChangeLog:
               # ⭐ 2026-12-14 (giro 2b): lo stato in cui la riga va alla
               #   registrazione. ⚠️ Cella `NULL` per il NULL (STRING vuota = '').
               - column: { name: codice_interno_alla_registrazione, type: STRING }
+              # ⭐ 2026-12-15 (giro 3): true solo su DA_ABBINARE e ABBINATA.
+              - column: { name: nascita_ammessa,      type: BOOLEAN }
               - column: { name: data_insert,          type: STRING }
               - column: { name: user_insert,          type: STRING }
               - column: { name: data_update,          type: STRING }

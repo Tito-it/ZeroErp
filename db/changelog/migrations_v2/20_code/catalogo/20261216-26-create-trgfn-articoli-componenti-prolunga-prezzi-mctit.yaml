@@ -1,0 +1,90 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Un legame di distinta che si allunga porta con se' i suoi prezzi
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, D-8 nella forma del §11.2.
+#
+#   Il prezzo di un componente porta il periodo del legame. Se il legame si allunga (la fine
+#   si sposta avanti o si toglie) e il prezzo no, nella parte nuova il kit non avrebbe prezzo.
+#   E' un effetto del cambio del legame, da qualunque strada arrivi: un trigger, non il verbo.
+#   AFTER: i guard del legame hanno gia' parlato, e la FK temporale vede la fine nuova. Fase z10,
+#   scrive su un'altra tabella.
+#   SECURITY DEFINER: la distinta e' comune a tutte le aziende, i listini no. Un prezzo che
+#   restasse corto in un'azienda che l'operatore non vede sarebbe un buco. Non mostra niente.
+#   Per ogni versione si allunga l'ultimo periodo del legame: i precedenti li ha chiusi un prezzo
+#   nuovo. Le righe spente non si toccano.
+#   Accorciare resta al verbo catalogo.fn_chiudi_legame_distinta, con la conferma.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261216-26-create-trgfn-articoli-componenti-prolunga-prezzi-mctit.yaml
+
+  - changeSet:
+      id: 20261216-26-create-trgfn-articoli-componenti-prolunga-prezzi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        catalogo.articoli_componenti: quando la fine di un legame si allunga, i prezzi dei componenti la seguono.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION catalogo.trgfn_articoli_componenti_prolunga_prezzi()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              -- Scopo: la fine di un legame di distinta si allunga, e i suoi prezzi nei
+              --   listini la seguono: per ogni versione l'ultimo periodo attivo del
+              --   legame prende la fine del legame. La porta e' quella del legame
+              --   (zeroerp.legame_distinta_chiudi), che il guard dei prezzi onora solo
+              --   per la fine uguale a quella del legame, o piu' corta.
+              BEGIN
+                  PERFORM set_config('zeroerp.legame_distinta_chiudi', NEW.id::text, true);
+
+                  UPDATE vendite.listini_righe_componenti lrc
+                     SET valido_al = NEW.valido_al
+                   WHERE lrc.articolo_componente_id = NEW.id
+                     AND lrc.attivo IS TRUE
+                     AND lrc.valido_al IS DISTINCT FROM NEW.valido_al
+                     AND NOT EXISTS (
+                             SELECT 1
+                               FROM vendite.listini_righe_componenti dopo
+                              WHERE dopo.listino_versione_id = lrc.listino_versione_id
+                                AND dopo.articolo_componente_id = lrc.articolo_componente_id
+                                AND dopo.attivo IS TRUE
+                                AND dopo.valido_dal > lrc.valido_dal);
+
+                  PERFORM set_config('zeroerp.legame_distinta_chiudi', '', true);
+
+                  RETURN NULL;
+              END;
+              $function$;
+
+              CREATE TRIGGER trg_articoli_componenti_z10_prolunga_prezzi_upd
+                  AFTER UPDATE OF valido_al ON catalogo.articoli_componenti
+                  FOR EACH ROW
+                  WHEN (COALESCE(NEW.valido_al, 'infinity'::date) > COALESCE(OLD.valido_al, 'infinity'::date))
+                  EXECUTE FUNCTION catalogo.trgfn_articoli_componenti_prolunga_prezzi();
+
+              COMMENT ON FUNCTION catalogo.trgfn_articoli_componenti_prolunga_prezzi() IS
+                  'Trigger AFTER UPDATE su catalogo.articoli_componenti (trg_articoli_componenti_z10_prolunga_prezzi_upd, quando la fine si sposta avanti o si toglie): i prezzi bundle del legame (vendite.listini_righe_componenti) lo seguono. Per ogni versione di listino, di ogni azienda e in ogni stato, l''ultimo periodo attivo del legame prende la fine del legame; i periodi precedenti e le righe spente non si toccano. Il prezzo di un componente porta il periodo del legame, non quello della versione. Fuori dalla bozza passa dalla porta del legame (GUC transazionale zeroerp.legame_distinta_chiudi = id del legame, col proprietario della tabella: la onora vendite.trgfn_listini_righe_comp_guard_immutabilita_v5), che poi richiude. Accorciare i prezzi e'' del verbo catalogo.fn_chiudi_legame_distinta, con la conferma. SECURITY DEFINER con search_path bloccato: la distinta e'' comune a tutte le aziende, i listini no; non restituisce righe. EXECUTE a nessun altro: lo chiama solo il trigger.';
+
+              REVOKE ALL ON FUNCTION catalogo.trgfn_articoli_componenti_prolunga_prezzi() FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_articoli_componenti_z10_prolunga_prezzi_upd ON catalogo.articoli_componenti;
+              DROP FUNCTION catalogo.trgfn_articoli_componenti_prolunga_prezzi();

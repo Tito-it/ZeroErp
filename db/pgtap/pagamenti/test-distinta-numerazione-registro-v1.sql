@@ -134,36 +134,33 @@ SELECT (SELECT l.id FROM legami l JOIN conti c ON c.id = l.conto_bancario_id
        (SELECT l.id FROM legami l JOIN conti c ON c.id = l.conto_bancario_id
          WHERE c.iban LIKE '%LATOB%') AS legame_b;
 
--- ⭐ Ogni canale si crea NEL CONTESTO DEL SUO PADRONE: enti_incasso ha la RLS.
+-- ⭐ Ogni canale si crea NEL CONTESTO DEL SUO PADRONE (il guard di scope giudica chi
+--   agisce), e lo scrive la fixture: l'app legge soltanto enti_incasso.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT a_user FROM tmp_ab)); END $ctx$;
 
 CREATE TEMP TABLE tmp_ente_a AS
-WITH ins AS (
-  INSERT INTO pagamenti.enti_incasso
-      (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id,
-       centro_riscossione_id, meta)
-  SELECT 'PGTAP_DISNUM_A', 'canale pgtap distinta numerazione A', 'ALTRO', true,
-         (SELECT legame_a FROM tmp_legami), ab.centro_banca,
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ab ab
-  RETURNING id
-) SELECT id AS ente_a FROM ins;
+SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+            jsonb_build_object('codice', 'PGTAP_DISNUM_A', 'descrizione', 'canale pgtap distinta numerazione A',
+                               'tipo', 'ALTRO', 'attivo', true,
+                               'soggetto_ruolo_conto_bancario_id', (SELECT legame_a FROM tmp_legami),
+                               'centro_riscossione_id', ab.centro_banca,
+                               'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+        ->> 'id')::bigint AS ente_a
+  FROM tmp_ab ab;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT b_user FROM tmp_ab)); END $ctx$;
 
 CREATE TEMP TABLE tmp_ente_b AS
-WITH ins AS (
-  INSERT INTO pagamenti.enti_incasso
-      (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id,
-       centro_riscossione_id, meta)
-  SELECT 'PGTAP_DISNUM_B', 'canale pgtap distinta numerazione B', 'ALTRO', true,
-         (SELECT legame_b FROM tmp_legami), ab.centro_banca,
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ab ab
-  RETURNING id
-) SELECT id AS ente_b FROM ins;
+SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+            jsonb_build_object('codice', 'PGTAP_DISNUM_B', 'descrizione', 'canale pgtap distinta numerazione B',
+                               'tipo', 'ALTRO', 'attivo', true,
+                               'soggetto_ruolo_conto_bancario_id', (SELECT legame_b FROM tmp_legami),
+                               'centro_riscossione_id', ab.centro_banca,
+                               'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+        ->> 'id')::bigint AS ente_b
+  FROM tmp_ab ab;
 
 CREATE TEMP TABLE tmp_enti AS
 SELECT (SELECT ente_a FROM tmp_ente_a) AS ente_a,
@@ -516,11 +513,12 @@ SELECT is(
 -- ============================================================
 -- La riga, scritta da B: nessuna fattura, nessun canale — il caso che prima
 -- cadeva nel ramo «di tutti».
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, importo, stato_id, meta)
-SELECT (SELECT id FROM tmp_dist_b_cassa), 'PGTAP_DISNUM_RIGA_B', 12.00,
-       (SELECT stato_da_abbinare FROM tmp_ab),
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti));
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT id FROM tmp_dist_b_cassa),
+    'riferimento_ente', 'PGTAP_DISNUM_RIGA_B',
+    'importo', 12.00,
+    'stato_id', (SELECT stato_da_abbinare FROM tmp_ab),
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))); END $fx$;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT a_user FROM tmp_ab)); END $ctx$;

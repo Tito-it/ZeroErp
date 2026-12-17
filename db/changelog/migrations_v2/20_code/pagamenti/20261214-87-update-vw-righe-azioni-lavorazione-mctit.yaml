@@ -1,0 +1,75 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE DECISIONI SULLA RIGA SPENTE COL MOTIVO: pagamenti.vw_vendite_contabili_righe_azioni
+#   Brief: brief-db-revisione-pagamenti §15.2 (giro 3), Q28 (a); linee-guida-sql §12.5.
+#
+#   Due coppie di colonne in coda, dalle check di 20261214-80. lavorazione_* la
+#   leggono abbina e cambia stato, che chiedono la stessa cosa: se la riga si lavora.
+#   modifica_* e' di correggi (D-G3-1 (a)): sotto una validata si abbina, ma i fatti
+#   sono fermi. Le altre colonne sono quelle di 20261214-26.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-87-update-vw-righe-azioni-lavorazione-mctit.yaml
+
+  - changeSet:
+      id: 20261214-87-update-vw-righe-azioni-lavorazione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La superficie delle azioni di riga dice anche se la riga contabile si lavora: abbinare, cambiare
+        stato, correggere.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW pagamenti.vw_vendite_contabili_righe_azioni
+              WITH (security_invoker = true) AS
+              SELECT cr.id           AS contabile_riga_id,
+                     c.id           AS contabile_id,
+                     -- Il PRIMO motivo: i verbi sollevano quello.
+                     rip.motivi -> 0 ->> 'reason'     AS ripensamento_blocco_reason,
+                     rip.motivi -> 0 ->> 'reason_key' AS ripensamento_blocco_reason_key,
+                     chi.motivi -> 0 ->> 'reason'     AS chiusura_scarto_blocco_reason,
+                     chi.motivi -> 0 ->> 'reason_key' AS chiusura_scarto_blocco_reason_key,
+                     lav.motivi -> 0 ->> 'reason'     AS lavorazione_blocco_reason,
+                     lav.motivi -> 0 ->> 'reason_key' AS lavorazione_blocco_reason_key,
+                     mdf.motivi -> 0 ->> 'reason'     AS modifica_blocco_reason,
+                     mdf.motivi -> 0 ->> 'reason_key' AS modifica_blocco_reason_key
+                FROM pagamenti.vendite_contabili_righe cr
+                -- ⚠️ La distinta si vede: la policy della riga la apre anche
+                -- dall'emittente della fattura, quella della distinta no. Chi vede
+                -- la riga solo dalla fattura non ha riga qui: la check gli
+                -- risponderebbe vuoto (azioni accese), e il verbo «distinta non
+                -- trovata».
+                JOIN pagamenti.vendite_contabili c ON c.id = cr.contabile_id
+                CROSS JOIN LATERAL (SELECT script.fn_check_riga_ripensabile(cr.id) AS motivi) rip
+                CROSS JOIN LATERAL (SELECT script.fn_check_scarto_chiudibile(cr.id) AS motivi) chi
+                CROSS JOIN LATERAL (SELECT script.fn_check_riga_contabile_lavorabile(cr.id) AS motivi) lav
+                CROSS JOIN LATERAL (SELECT script.fn_check_riga_contabile_modificabile(cr.id) AS motivi) mdf;
+
+              COMMENT ON VIEW pagamenti.vw_vendite_contabili_righe_azioni IS
+                  'Le azioni di riga sulle righe contabili: una riga per riga contabile (contabile_riga_id, con la sua contabile_id). ripensamento_blocco_reason / ripensamento_blocco_reason_key: il primo motivo di script.fn_check_riga_ripensabile, la check che pagamenti.fn_ripensa_righe solleva (DISTINTA_NON_REGISTRATA, NON_ATTIVA, STORNO, GIA_RIPENSATA, SCARTO_CHIUSO, STATO). chiusura_scarto_blocco_reason / chiusura_scarto_blocco_reason_key: il primo motivo di script.fn_check_scarto_chiudibile, la check che pagamenti.fn_chiudi_scartata solleva (DISTINTA_NON_REGISTRATA, NON_ATTIVA, NON_SCARTATA, GIA_CHIUSA, RIPENSATA). lavorazione_blocco_reason / lavorazione_blocco_reason_key: il primo motivo di script.fn_check_riga_contabile_lavorabile, la check che pagamenti.fn_abbina_riga_contabile e pagamenti.fn_cambia_stato_riga_contabile sollevano (DISTINTA_REGISTRATA, DISTINTA_ANNULLATA, NON_ATTIVA, DISTINTA_GENERATA); quali passaggi siano ammessi lo dice la matrice delle transizioni. modifica_blocco_reason / modifica_blocco_reason_key: il primo motivo di script.fn_check_riga_contabile_modificabile, la check che pagamenti.fn_modifica_riga_contabile solleva (i quattro della lavorazione, DISTINTA_NON_MANUALE, DISTINTA_VALIDATA). NULL = il gesto si puo'' proporre. Una riga c''e'' se chi legge vede la riga e la sua distinta: chi vede la riga solo dall''emittente della fattura non la trova, e non ha azioni da proporre. E'' la superficie delle azioni RIPENSA_RIGA_CONTABILE, CHIUDI_SCARTO_RIGA_CONTABILE, ABBINA_RIGA_CONTABILE, CAMBIA_STATO_RIGA_CONTABILE e MODIFICA_RIGA_CONTABILE nel registro config.azioni_riga. security_invoker: l''operatore vede le righe del suo perimetro. Si filtra per contabile_riga_id o contabile_id; le colonne della riga stanno nelle viste di dettaglio della distinta e in pagamenti.vw_incassi_da_risolvere.';
+
+              REVOKE ALL ON TABLE pagamenti.vw_vendite_contabili_righe_azioni FROM PUBLIC;
+
+              DO $porta$
+              BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      -- I default privileges danno all'app anche la scrittura: la
+                      -- vista si legge soltanto.
+                      REVOKE ALL ON TABLE pagamenti.vw_vendite_contabili_righe_azioni FROM zeroerp_app;
+                      GRANT SELECT ON TABLE pagamenti.vw_vendite_contabili_righe_azioni TO zeroerp_app;
+                  END IF;
+              END
+              $porta$;

@@ -1,0 +1,85 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT che nominavano CHIUSA o il suo verbo, al presente
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, §11.3 (giro 1b).
+#
+#   Solo COMMENT: lo stato della versione, il vocabolario, la matrice, la porta, e il verbo dei
+#   preventivi scaduti che si diceva gemello di quello del listino. In piu' la policy dei listini,
+#   che si diceva prerequisito della chiusura delle versioni, e gli esempi del registro delle
+#   chiusure. Il COMMENT dell'esclusione cambia col vincolo (90_end, 20261216-56).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261216-51-comment-listino-versione-due-stati-mctit.yaml
+
+  - changeSet:
+      id: 20261216-51-comment-listino-versione-due-stati
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT al presente: la versione di listino ha due stati, bozza e attivata.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN vendite.listini_versioni.stato_doc_listino_versione_id IS
+                  'Lo stato della versione: id di config.stati_doc_listino_versioni (FK). Dice se la versione e'' in bozza o attivata; se e'' futura, in vigore o finita lo dicono valido_dal e valido_al (vendite.fn_listino_versione_stato_visibile). Nasce nello stato iniziale (trigger della nascita); si cambia solo dal verbo vendite.fn_attiva_versione_listino (BOZZA -> ATTIVA), dietro la porta. L''id 2 (ATTIVA) e'' scritto in ex_listini_versioni_no_overlap.';
+
+              COMMENT ON TABLE config.stati_doc_listino_versioni IS
+                  'Vocabolario degli stati di una versione di listino (vendite.listini_versioni.stato_doc_listino_versione_id): BOZZA (in preparazione: righe e date si cambiano) e ATTIVA (attivata: i prezzi sono in uso nel periodo della versione). Che una versione sia futura, in vigore o finita non e'' uno stato: lo dicono le sue date (vendite.fn_listino_versione_stato_visibile). I passaggi in config.transizioni_stati_listino_versioni. L''id di ATTIVA e'' scritto anche nel predicato di ex_listini_versioni_no_overlap, perche'' un vincolo non legge un''altra tabella: si cambiano insieme, li confronta il pgTAP vendite/test-listino-versione-al-modello-v1. Seed dal CSV 80_data/sql/config/stati_doc_listino_versioni.csv.';
+
+              COMMENT ON TABLE config.transizioni_stati_listino_versioni IS
+                  'Matrice dei passaggi di stato di una versione di listino: una riga attiva = un passaggio ammesso. La giudica il guard vendite.trgfn_listini_versioni_guard_transizione_stato a ogni UPDATE che cambia lo stato; la legge il verbo comune (script.fn_doc_passaggio). Il passaggio e'' uno, BOZZA -> ATTIVA, manuale, con l''azione attiva_listino: lo scrive vendite.fn_attiva_versione_listino. Seed dal CSV 80_data/sql/config/transizioni_stati_listino_versioni.csv.';
+
+              COMMENT ON TRIGGER trg_listini_versioni_a05_stato_solo_dal_verbo_upd ON vendite.listini_versioni IS
+                  'La porta (script.trgfn_doc_stato_solo_dal_verbo): lo stato della versione di listino si cambia solo dal suo verbo, vendite.fn_attiva_versione_listino, che scrive con script.fn_doc_scrivi_stato. Un UPDATE diretto: E_DOC_STATO_SOLO_DAL_VERBO. Fascia _a05_.';
+
+              COMMENT ON FUNCTION vendite.fn_chiudi_preventivi_scaduti() IS
+                  'VERBO della scadenza dei preventivi: i preventivi nello stato di emissione (EMESSO, script.fn_stato_emissione_id) con validita_al passata (< script.fn_data_operativa(): validita_al e'' l''ultimo giorno valido; NULL non scade), nel perimetro dell''utente della sessione (script.fn_scope_ef_whitelist_via_preventivo: DEFINER, la RLS non c''e''), presi FOR UPDATE, passano allo stato di scadenza (script.fn_stato_scadenza_id, oggi SCADUTO) dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta; il guard di transizione giudica la matrice, dove EMESSO -> SCADUTO e'' di processo). Passaggio di processo per causa (la data): niente prima riga, nessuna azione. Nessun parametro: chiude solo cio'' che la chiusura per scadenza chiuderebbe. Dichiarato in dbops.automazione_chiusura_scadenze.verbo_chiusura: lo chiama dbops.fn_apply_chiusura_scadenze. Gemello di vendite.fn_cessa_contratti_scaduti. Ritorna quanti preventivi ha portato allo stato di scadenza. EXECUTE solo all''applicazione.';
+
+              COMMENT ON POLICY rls_listini_ef_whitelist ON vendite.listini IS
+                  'RLS: l''operatore vede e scrive solo i listini il cui emittente (emittente_soggetto_ruolo_id, risolto da script.fn_resolve_emittente_fiscale_id) e'' nel suo perimetro (script.fn_scope_ef_perimetro), gate OPERATORE fail-closed.';
+
+              COMMENT ON COLUMN dbops.automazione_chiusura_scadenze.nome_tabella IS
+                  'Nome tabella target (es. ''contratti'', ''preventivi'')';
+
+              COMMENT ON COLUMN dbops.automazione_chiusura_scadenze.stato_attivo_codice IS
+                  'Valore stato pre-chiusura. Per VARCHAR e'' il valore stesso (es. ''ATTIVO''); per FK e'' il codice_interno della riga lookup.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN vendite.listini_versioni.stato_doc_listino_versione_id IS
+                  'Lo stato della versione: id di config.stati_doc_listino_versioni (FK). Dice se la versione e'' in bozza o attivata; se e'' futura, in vigore o finita lo dicono valido_dal e valido_al (vendite.fn_listino_versione_stato_visibile). Nasce nello stato iniziale (trigger della nascita); si cambia solo dai verbi (porta): vendite.fn_attiva_versione_listino (BOZZA -> ATTIVA) e vendite.fn_chiudi_versioni_listino_scadute (ATTIVA -> CHIUSA, dal job): nessuna regola legge CHIUSA. L''id 2 (ATTIVA) e l''id 3 (CHIUSA) sono scritti in ex_listini_versioni_no_overlap.';
+
+              COMMENT ON TABLE config.stati_doc_listino_versioni IS
+                  'Vocabolario degli stati di una versione di listino (vendite.listini_versioni.stato_doc_listino_versione_id): BOZZA (in preparazione: righe e date si cambiano), ATTIVA (i prezzi sono in uso), CHIUSA (la finestra di validita'' e'' passata: storia dei prezzi). I passaggi in config.transizioni_stati_listino_versioni. ⚠️ Gli id del seed sono scritti anche nel predicato di ex_listini_versioni_no_overlap e in chk_listini_versioni_chiusa_con_fine (un vincolo non legge un''altra tabella): si cambiano insieme, li confronta il pgTAP vendite/test-listino-versione-al-modello-v1. Seed dal CSV 80_data/sql/config/stati_doc_listino_versioni.csv. Brief: brief-modello-documento-vendita §16 (L-1, Tid 2026-10-28).';
+
+              COMMENT ON TABLE config.transizioni_stati_listino_versioni IS
+                  'Matrice dei passaggi di stato di una versione di listino: una riga attiva = un passaggio ammesso. La giudica il guard vendite.trgfn_listini_versioni_guard_transizione_stato a ogni UPDATE che cambia lo stato; la legge il verbo comune (script.fn_doc_passaggio). BOZZA -> ATTIVA e'' manuale, con l''azione attiva_listino (L-3), e lo scrive vendite.fn_attiva_versione_listino; ATTIVA -> CHIUSA e'' di processo (meta.manuale = false): lo scrive solo vendite.fn_chiudi_versioni_listino_scadute, a finestra scaduta (L-2). Seed dal CSV 80_data/sql/config/transizioni_stati_listino_versioni.csv. Brief: brief-modello-documento-vendita §16 (L-2, L-3, Tid 2026-10-28).';
+
+              COMMENT ON TRIGGER trg_listini_versioni_a05_stato_solo_dal_verbo_upd ON vendite.listini_versioni IS
+                  'La porta (BB script.trgfn_doc_stato_solo_dal_verbo): lo stato della versione di listino si cambia solo dai suoi verbi (vendite.fn_attiva_versione_listino; la chiusura a scadenza da vendite.fn_chiudi_versioni_listino_scadute), che scrivono con script.fn_doc_scrivi_stato. Un UPDATE diretto: E_DOC_STATO_SOLO_DAL_VERBO. Fascia _a05_. Brief: brief-modello-documento-vendita §16 (S-1 b, Tid 2026-10-25/28).';
+
+              COMMENT ON FUNCTION vendite.fn_chiudi_preventivi_scaduti() IS
+                  'VERBO della scadenza dei preventivi (brief-db-scadenza-preventivi §8.1, E-1 (a) di Tid 2026-10-31): i preventivi nello stato di emissione (EMESSO, script.fn_stato_emissione_id) con validita_al passata (< script.fn_data_operativa(): validita_al e'' l''ultimo giorno valido; NULL non scade), nel perimetro dell''utente della sessione (script.fn_scope_ef_whitelist_via_preventivo: DEFINER, la RLS non c''e''), presi FOR UPDATE, passano allo stato di scadenza (script.fn_stato_scadenza_id, oggi SCADUTO) dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta; il guard di transizione giudica la matrice, dove EMESSO -> SCADUTO e'' di processo). Passaggio di processo per causa (la data): niente prima riga, nessuna azione. Nessun parametro: chiude solo cio'' che la chiusura per scadenza chiuderebbe. Dichiarato in dbops.automazione_chiusura_scadenze.verbo_chiusura: lo chiama dbops.fn_apply_chiusura_scadenze. Gemello di vendite.fn_cessa_contratti_scaduti e vendite.fn_chiudi_versioni_listino_scadute. Ritorna quanti preventivi ha portato allo stato di scadenza. EXECUTE solo all''applicazione.';
+
+              COMMENT ON POLICY rls_listini_ef_whitelist ON vendite.listini IS
+                  'RLS: l''operatore vede e scrive solo i listini il cui emittente e'' nella sua whitelist (adapter SR fn_scope_ef_whitelist_via_sr), gate OPERATORE fail-closed. Mirror di rls_commesse_ef_whitelist. ⛔ Chiude R-8: la colonna emittente c''era dal principio e non la usava nessuno, quindi i PREZZI di ogni azienda erano leggibili e scrivibili da tutte. ⭐ Ed e'' il prerequisito della chiusura scadenze per emittente: senza, quel lavoro filtrerebbe i contratti e non le versioni di listino, dicendo un''azienda e toccandole tutte. rev 2026-09-05.';
+
+              COMMENT ON COLUMN dbops.automazione_chiusura_scadenze.nome_tabella IS
+                  'Nome tabella target (es. ''listini_versioni'', ''contratti'')';
+
+              COMMENT ON COLUMN dbops.automazione_chiusura_scadenze.stato_attivo_codice IS
+                  'Valore stato pre-chiusura. Per VARCHAR e'' il valore stesso (es. ''ATTIVA''); per FK e'' il codice_interno della riga lookup.';

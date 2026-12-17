@@ -24,23 +24,26 @@
 //
 // ⭐ SOTTO UNA DISTINTA REGISTRATA LE RIGHE NON SI MODIFICANO, SI RIPENSANO
 //    (giro 2b della revisione pagamenti): abbina, sospendi, scarta e riprendi
-//    restano a video SPENTI col motivo (il database li rifiuta con
-//    `E_RIGA_CONTABILE_DISTINTA_REGISTRATA`), e compaiono «Ripensa» e «Chiudi
-//    lo scarto». ⛔ La tardiva («Abbina e registra») e' uscita: la sospesa,
+//    restano a video SPENTI col motivo del registro, e compaiono «Ripensa» e
+//    «Chiudi lo scarto». ⛔ La tardiva («Abbina e registra») e' uscita: la sospesa,
 //    registrando, e' gia' incasso da attribuire. Il fatto «registrata» lo
 //    dice chi chiama (`testataDi(riga)` → `registrata`), letto dal backend
 //    (`stato_is_registrata` sul dettaglio, `contabile_registrata` sulla coda).
 //
-// ⭐ «Ripensa» e «Chiudi lo scarto» si accendono e si spengono dal REGISTRO
-//    delle azioni di riga (`useAzioneRiga`, `config.azioni_riga` →
+// ⭐ OGNI gesto si accende e si spegne dal REGISTRO delle azioni di riga
+//    (`useAzioneRiga`, `config.azioni_riga` →
 //    `pagamenti.vw_vendite_contabili_righe_azioni`): la stessa check con cui
-//    il verbo rifiuta. ⛔ Nessuna regola ricopiata qui.
+//    il verbo rifiuta. Dal giro 3 vale anche per «Modifica», «Abbina» e le
+//    transizioni. ⛔ Nessuna regola ricopiata qui: riga registrata, distinta
+//    registrata, annullata o validata le distingue il database, e il motivo
+//    arriva con la sua frase. Finche' il registro non e' letto la voce resta
+//    spenta (fail-closed).
 //
 // ⭐ «Permesso ⇒ nascondi, stato ⇒ disabilita col motivo»: in sola lettura
 //    NIENTE (e' un permesso); «Ripensa» e «Chiudi lo scarto» chiedono
-//    l'azione `registra_distinta`, e senza non si propongono. Una riga gia'
-//    registrata, un foglio le cui righe non si lavorano piu', uno stato da cui
-//    non si abbina spengono la voce e DICONO perche'. Il cestino lo spegne il
+//    l'azione `registra_distinta`, e senza non si propongono. Il resto spegne
+//    la voce e DICE perche': l'unico motivo composto qui e' quello della
+//    MATRICE («da questo stato non si abbina»). Il cestino lo spegne il
 //    DATABASE (`elimina_blocco_*`, la stessa check che il guard chiama per
 //    rifiutare) — qui si legge, con `bloccoMotivo`.
 //
@@ -57,7 +60,10 @@ import { formatCurrency } from '../../core/utils/format'
 import { cambiaStatoRiga, eliminaRiga } from '../api/pagamenti'
 import {
   AZIONE_REGISTRA_DISTINTA,
+  AZIONE_RIGA_ABBINA,
+  AZIONE_RIGA_CAMBIA_STATO,
   AZIONE_RIGA_CHIUDI_SCARTO,
+  AZIONE_RIGA_MODIFICA,
   AZIONE_RIGA_RIPENSA,
 } from '../vocabolari'
 
@@ -146,10 +152,14 @@ export function useAzioniRigaRegistrata({ onRipensa = null, onChiudiScarto = nul
 // @param {object} deps
 //   - statiRiga:        () => catalogo degli stati di riga (con `is_final`)
 //   - transizioniRiga:  () => `{ stato_da: [stato_a…] }` dalla matrice
-//   - testataDi:        (riga) => `{ righeLavorabili, registrata }` — i
-//                       fatti della distinta della riga, letti dal backend
+//   - testataDi:        (riga) => `{ registrata }` — se la distinta della
+//                       riga e' registrata, letto dal backend: decide se
+//                       «Ripensa» e «Chiudi lo scarto» ci sono, non se si
+//                       accendono
 //   - readonly:         () => bool — il readonly da PERMESSI
 //   - onAbbina:         (riga) => apre il dialogo di abbinamento
+//   - onModifica:       (riga) => apre il form dei fatti; senza, la voce non
+//                       c'e' (dalla coda la riga si lavora, non si corregge)
 //   - onRipensa:        (riga) => apre il dialogo del ripensamento; senza, la
 //                       voce non c'e' (la coda non mostra righe registrate)
 //   - onChiudiScarto:   (riga) => apre il dialogo della chiusura dello
@@ -164,6 +174,7 @@ export function useAzioniRigaContabile({
   testataDi,
   readonly,
   onAbbina,
+  onModifica = null,
   onRipensa = null,
   onChiudiScarto = null,
   ricarica,
@@ -173,6 +184,9 @@ export function useAzioniRigaContabile({
   const { execute } = useApiHandler()
   const { confirmAction } = useConfirmAction()
   const { azioniRigaRegistrata } = useAzioniRigaRegistrata({ onRipensa, onChiudiScarto })
+  const abbinaRegistro = useAzioneRiga(AZIONE_RIGA_ABBINA)
+  const cambiaStatoRegistro = useAzioneRiga(AZIONE_RIGA_CAMBIA_STATO)
+  const modificaRegistro = useAzioneRiga(AZIONE_RIGA_MODIFICA)
 
   // Scopo: la riga di catalogo di uno stato. ⚠️ `is_final` viene da li' e NON
   //        si deduce dal nome: `POSTATA` non e' l'unico stato terminale
@@ -239,31 +253,6 @@ export function useAzioniRigaContabile({
     //    `DrawerActionsBar`, non lui): il filtro va fatto qui.
     if (readonly()) return []
 
-    const testata = testataDi(riga) || {}
-    const rigaFinale = catalogoRiga(riga.stato_codice)?.is_final === true
-    // ⭐ «Le righe di questo foglio si lavorano ancora?» lo dice il CATALOGO
-    //    degli stati della distinta (`righe_lavorabili`): false sull'annullata,
-    //    che «non e' mai successa», e — dal giro 2b — anche sulla registrata,
-    //    dove ogni riga ha il suo esito. Le due si separano con `registrata`
-    //    (`is_registrata` del catalogo): sotto la registrata le righe si
-    //    RIPENSANO, sotto l'annullata non c'e' niente da fare (R-G2b-11).
-    //    ⚠️ `=== false`/`=== true`: una testata che non porta la bandiera non
-    //    spegne niente — il rifiuto vero resta quello del database.
-    const registrata = testata.registrata === true
-    const foglioSpento = testata.righeLavorabili === false
-    // ⭐ Il motivo dice QUALE blocco e' scattato: «la riga e' gia' registrata»,
-    //    «la distinta e' registrata: si ripensa» e «il foglio e' annullato» si
-    //    rimediano in tre modi diversi, e una voce grigia senza spiegazione non
-    //    si rimedia affatto.
-    const motivoBlocco = rigaFinale
-      ? t('pagamenti.righe.gia_registrata')
-      : registrata
-        ? t('pagamenti.righe.distinta_registrata')
-        : foglioSpento
-          ? t('pagamenti.distinte.foglio_annullato')
-          : undefined
-    const bloccata = motivoBlocco !== undefined
-
     const uscite = transizioniRiga()[riga.stato_codice] || []
 
     // ── Abbina ──────────────────────────────────────────────────────
@@ -271,17 +260,21 @@ export function useAzioniRigaContabile({
     // ABBINATA. Da SCARTATA no: prima «Riprendi» (→ SOSPESA), e la voce lo dice.
     const abbinabile = riga.stato_codice === STATO_RIGA_CON_VERBO_PROPRIO
       || uscite.includes(STATO_RIGA_CON_VERBO_PROPRIO)
+    // ⭐ Prima il motivo del registro: sotto una distinta chiusa «Riprendi»
+    //    non e' un rimedio, e la matrice lo consiglierebbe.
+    const motivoAbbina = abbinaRegistro.motivo(riga)
+      ?? (!abbinabile ? t('pagamenti.abbina.non_da_questo_stato') : undefined)
     const abbina = {
       key: 'abbina',
       label: t('pagamenti.abbina.azione'),
       icon: MANAGE_ICONS.BILLING_ACCOUNT,
-      disabled: bloccata || !abbinabile,
-      tooltip: motivoBlocco
-        || (!abbinabile ? t('pagamenti.abbina.non_da_questo_stato') : undefined),
+      disabled: motivoAbbina !== undefined,
+      tooltip: motivoAbbina,
       command: () => onAbbina(riga),
     }
 
     // ── Le transizioni, dalla matrice ───────────────────────────────
+    const motivoStato = cambiaStatoRegistro.motivo(riga)
     const transizioni = uscite
       .filter((codice) => codice !== STATO_RIGA_CON_VERBO_PROPRIO)
       .map((codice) => {
@@ -292,16 +285,31 @@ export function useAzioniRigaContabile({
           label: etichettaTransizione(riga.stato_codice, codice, descrizione),
           icon: ICONA_TRANSIZIONE_RIGA[codice] || MANAGE_ICONS.CONFIRM,
           severity: stato?.is_final ? 'danger' : undefined,
-          disabled: bloccata,
-          tooltip: motivoBlocco,
+          disabled: motivoStato !== undefined,
+          tooltip: motivoStato,
           command: () => onCambiaStato(riga, codice, descrizione, stato?.is_final),
         }
       })
 
     const azioni = [abbina, ...transizioni]
 
+    // ── Modifica (giro 3), solo dove il contenuto si lavora ─────────
+    // Prima voce: e' lo stesso gesto del click sulla riga, e sotto una
+    // distinta validata e' l'unico posto che dice perche' il click non apre.
+    if (onModifica) {
+      const motivoModifica = modificaRegistro.motivo(riga)
+      azioni.unshift({
+        key: 'modifica',
+        label: t('common.edit'),
+        icon: MANAGE_ICONS.EDIT,
+        disabled: motivoModifica !== undefined,
+        tooltip: motivoModifica,
+        command: () => onModifica(riga),
+      })
+    }
+
     // ── Ripensa e Chiudi lo scarto (giro 2b), sotto una registrata ──
-    if (registrata) azioni.push(...azioniRigaRegistrata(riga))
+    if (testataDi(riga)?.registrata === true) azioni.push(...azioniRigaRegistrata(riga))
 
     // ── Elimina (D17), solo dove il contenuto si lavora ─────────────
     // Il cestino, spento COL MOTIVO che manda il database: la stessa check

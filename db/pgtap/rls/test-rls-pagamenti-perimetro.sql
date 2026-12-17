@@ -199,31 +199,27 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT a_user FROM tmp_ab)); END $ctx$;
 
 CREATE TEMP TABLE tmp_ente_a AS
-WITH ins AS (
-  INSERT INTO pagamenti.enti_incasso
-      (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id,
-       centro_riscossione_id, meta)
-  SELECT 'PGTAP_PERIM_A', 'canale pgtap perimetro', 'ALTRO', true,
-         (SELECT legame_a FROM tmp_legami), ab.centro_banca,
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ab ab
-  RETURNING id
-) SELECT id AS ente_a FROM ins;
+SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+            jsonb_build_object('codice', 'PGTAP_PERIM_A', 'descrizione', 'canale pgtap perimetro',
+                               'tipo', 'ALTRO', 'attivo', true,
+                               'soggetto_ruolo_conto_bancario_id', (SELECT legame_a FROM tmp_legami),
+                               'centro_riscossione_id', ab.centro_banca,
+                               'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+        ->> 'id')::bigint AS ente_a
+  FROM tmp_ab ab;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT b_user FROM tmp_ab)); END $ctx$;
 
 CREATE TEMP TABLE tmp_ente_b AS
-WITH ins AS (
-  INSERT INTO pagamenti.enti_incasso
-      (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id,
-       centro_riscossione_id, meta)
-  SELECT 'PGTAP_PERIM_B', 'canale pgtap perimetro', 'ALTRO', true,
-         (SELECT legame_b FROM tmp_legami), ab.centro_banca,
-         jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-    FROM tmp_ab ab
-  RETURNING id
-) SELECT id AS ente_b FROM ins;
+SELECT (dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+            jsonb_build_object('codice', 'PGTAP_PERIM_B', 'descrizione', 'canale pgtap perimetro',
+                               'tipo', 'ALTRO', 'attivo', true,
+                               'soggetto_ruolo_conto_bancario_id', (SELECT legame_b FROM tmp_legami),
+                               'centro_riscossione_id', ab.centro_banca,
+                               'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+        ->> 'id')::bigint AS ente_b
+  FROM tmp_ab ab;
 
 CREATE TEMP TABLE tmp_enti AS
 SELECT (SELECT ente_a FROM tmp_ente_a) AS ente_a,
@@ -262,21 +258,25 @@ SELECT dbops.fn_pgtap_apri_distinta(
 
 -- Riga «da abbinare» sulla distinta di A: nessuna fattura, ed e' il caso per
 -- cui il perimetro dal conto esiste.
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, importo, stato_id, meta)
-SELECT (SELECT dist_a FROM tmp_dist), 'PGTAP_PERIM_DA_ABBINARE', 25.00,
-       (SELECT stato_da_abbinare FROM tmp_ab),
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti));
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT dist_a FROM tmp_dist),
+    'riferimento_ente', 'PGTAP_PERIM_DA_ABBINARE',
+    'importo', 25.00,
+    'stato_id', (SELECT stato_da_abbinare FROM tmp_ab),
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)))); END $fx$;
 
 -- Riga sulla distinta INTERNA, con la fattura di A. ⭐ Rev 2026-09-15: la
 -- distinta interna non e' piu' «di nessuno» — e' nata nei panni di A ed e' di
 -- A (livello 3 della sede unica); la fattura e' la seconda strada, non l'unica.
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, importo, stato_id, fattura_id, billing_account_id, meta)
-SELECT (SELECT dist_interna FROM tmp_dist), 'PGTAP_PERIM_INTERNA', 15.00,
-       (SELECT stato_da_abbinare FROM tmp_ab), f.id, f.billing_account_id,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
-  FROM tmp_fattura f;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT dist_interna FROM tmp_dist),
+    'riferimento_ente', 'PGTAP_PERIM_INTERNA',
+    'importo', 15.00,
+    'stato_id', (SELECT stato_da_abbinare FROM tmp_ab),
+    'fattura_id', f.id,
+    'billing_account_id', f.billing_account_id,
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))))
+  FROM tmp_fattura f; END $fx$;
 
 -- ⭐ Il lotto di lavoro di un operatore: distinta MANUALE, nessun canale.
 --   E' D12-a, applicata nel lotto 2 — e il caso che il perimetro del lotto 6
@@ -399,9 +399,11 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 
 SELECT lives_ok(
   format(
-    $sql$INSERT INTO pagamenti.vendite_contabili_righe
-            (contabile_id, riferimento_ente, importo, stato_id)
-         VALUES (%s, 'PGTAP_PERIM_MANUALE', 40.00, %s)$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+        'contabile_id', %s,
+        'riferimento_ente', 'PGTAP_PERIM_MANUALE',
+        'importo', 40.00,
+        'stato_id', %s))$sql$,
     (SELECT dist_man FROM tmp_dist_manuale), (SELECT stato_da_abbinare FROM tmp_ab)
   ),
   '9) La riga DA_ABBINARE su una distinta MANUALE senza canale si SCRIVE'
@@ -439,8 +441,10 @@ SELECT is(
 -- ⚠️ SQLSTATE esplicito: senza, il test accetterebbe anche il crash del guard.
 SELECT throws_ok(
   format(
-    $sql$INSERT INTO pagamenti.vendite_contabili_righe (contabile_id, importo, stato_id)
-         VALUES (%s, 10.00, %s)$sql$,
+    $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+        'contabile_id', %s,
+        'importo', 10.00,
+        'stato_id', %s))$sql$,
     (SELECT dist_a FROM tmp_dist), (SELECT stato_da_abbinare FROM tmp_ab)
   ),
   'P0001',
@@ -506,17 +510,20 @@ SELECT (SELECT min(src.id) FROM anagrafiche.soggetti_ruoli_conti_bancari src
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT a_user FROM tmp_ab)); END $ctx$;
 
+-- Il canale lo crea il verbo, che chiede il livello TUTTO sull'area pagamenti.
+DO $perm$ BEGIN PERFORM dbops.fn_pgtap_concedi_livello_area(
+    (SELECT a_user FROM tmp_ab), 'pagamenti', 'TUTTO'); END $perm$;
+
 -- ⭐ 16) LA PROVA CHE CONTA: la policy non deve chiudere la scrittura.
 SELECT CASE WHEN (SELECT conto_a FROM tmp_conti) IS NULL
        THEN skip('16) nessun conto di INCASSO sull''emittente A: caso non misurabile', 1)
        ELSE lives_ok(
          format(
-           $sql$INSERT INTO pagamenti.enti_incasso
-                   (codice, descrizione, tipo, attivo, centro_riscossione_id,
-                    soggetto_ruolo_id, soggetto_ruolo_conto_bancario_id)
-                VALUES ('PGTAP_CANALE_A', 'Canale di prova A', 'ALTRO', true, %s, %s, %s)$sql$,
-           (SELECT centro_banca FROM tmp_ab), (SELECT a_sr FROM tmp_ab),
-           (SELECT conto_a FROM tmp_conti)),
+           $sql$SELECT pagamenti.fn_crea_ente_incasso(
+                    jsonb_build_object('codice', 'PGTAP_CANALE_A', 'descrizione', 'Canale di prova A',
+                                       'tipo', 'ALTRO', 'centro_riscossione_id', %s,
+                                       'soggetto_ruolo_conto_bancario_id', %s))$sql$,
+           (SELECT centro_banca FROM tmp_ab), (SELECT conto_a FROM tmp_conti)),
          '16) Creare un canale sul PROPRIO conto PASSA: la policy protegge senza impedire di lavorare')
        END;
 
@@ -525,16 +532,14 @@ SELECT CASE WHEN (SELECT conto_a FROM tmp_conti) IS NULL
 --    scrittura, e dichiararlo distingue il rifiuto dal crash di un guard.
 SELECT CASE WHEN (SELECT conto_b FROM tmp_conti) IS NULL
        THEN skip('17) nessun conto di INCASSO sull''emittente B: caso non misurabile', 1)
-       ELSE throws_ok(
-         format(
-           $sql$INSERT INTO pagamenti.enti_incasso
-                   (codice, descrizione, tipo, attivo, centro_riscossione_id,
-                    soggetto_ruolo_id, soggetto_ruolo_conto_bancario_id)
-                VALUES ('PGTAP_CANALE_B', 'Canale di prova B', 'ALTRO', true, %s, %s, %s)$sql$,
-           (SELECT centro_banca FROM tmp_ab), (SELECT a_sr FROM tmp_ab),
-           (SELECT conto_b FROM tmp_conti)),
-         '42501',
-         NULL,
+       ELSE is(
+         dbops.fn_pgtap_codice_errore(format(
+           $sql$SELECT pagamenti.fn_crea_ente_incasso(
+                    jsonb_build_object('codice', 'PGTAP_CANALE_B', 'descrizione', 'Canale di prova B',
+                                       'tipo', 'ALTRO', 'centro_riscossione_id', %s,
+                                       'soggetto_ruolo_conto_bancario_id', %s))$sql$,
+           (SELECT centro_banca FROM tmp_ab), (SELECT conto_b FROM tmp_conti))),
+         'E_SCOPE_EMITTENTE',
          '17) Un canale sul conto di un ALTRO emittente e'' rifiutato: il perimetro morde in scrittura')
        END;
 

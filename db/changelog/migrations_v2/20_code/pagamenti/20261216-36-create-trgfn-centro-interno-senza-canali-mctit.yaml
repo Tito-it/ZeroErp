@@ -1,0 +1,119 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN CENTRO INTERNO NON HA CANALI
+#   Brief: brief-db-revisione-pagamenti §20 (giro 5).
+#
+#   I centri dei fondi fattura e delle compensazioni raccolgono distinte del sistema, senza denaro in
+#   arrivo. Il divieto vale nei due versi: un canale non sceglie un centro interno, e un centro che ha
+#   canali non lo diventa.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261216-36-create-trgfn-centro-interno-senza-canali-mctit.yaml
+
+  - changeSet:
+      id: 20261216-36-create-trgfn-centro-interno-senza-canali
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Canali d'incasso e centri interni si escludono, dai due lati.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pagamenti.trgfn_enti_incasso_guard_centro_interno()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_centro pagamenti.centri_riscossione.codice%TYPE;
+              BEGIN
+                  -- Scopo: il centro di un canale non e' un centro interno. Un centro
+                  --   mancante lo rifiuta il NOT NULL, uno inesistente il trigger dei padri.
+                  SELECT cr.codice
+                    INTO v_centro
+                    FROM pagamenti.centri_riscossione cr
+                   WHERE cr.id = NEW.centro_riscossione_id
+                     AND (cr.is_fondo_fattura OR cr.is_compensazione);
+
+                  IF FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.trgfn_enti_incasso_guard_centro_interno',
+                          'E_ENTE_INCASSO_CENTRO_INTERNO',
+                          jsonb_build_object('campo', 'centro_riscossione_id',
+                                             'centro_riscossione_id', NEW.centro_riscossione_id,
+                                             'codice', NEW.codice),
+                          NULL::uuid,
+                          v_centro::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_enti_incasso_guard_centro_interno() IS
+                  'Guard del centro di un canale d''incasso: un centro interno (fondi fattura, compensazioni) non ha canali, E_ENTE_INCASSO_CENTRO_INTERNO. Il verso opposto, il centro che diventa interno quando ha gia'' canali, lo tiene pagamenti.trgfn_centri_riscossione_guard_interno.';
+
+              CREATE TRIGGER trg_enti_incasso_a10_guard_centro_interno_ins_upd
+                  BEFORE INSERT OR UPDATE OF centro_riscossione_id ON pagamenti.enti_incasso
+                  FOR EACH ROW EXECUTE FUNCTION pagamenti.trgfn_enti_incasso_guard_centro_interno();
+
+              CREATE FUNCTION pagamenti.trgfn_centri_riscossione_guard_interno()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_n bigint;  -- un conteggio
+              BEGIN
+                  -- Scopo: un centro con canali d'incasso, anche ritirati, non diventa interno.
+                  -- DEFINER: i canali hanno la row security, e contano quelli di ogni azienda.
+                  SELECT count(*) INTO v_n
+                    FROM pagamenti.enti_incasso e
+                   WHERE e.centro_riscossione_id = NEW.id;
+
+                  IF v_n > 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.trgfn_centri_riscossione_guard_interno',
+                          'E_CENTRO_RISCOSSIONE_CON_CANALI',
+                          jsonb_build_object(
+                              'campo', CASE WHEN NEW.is_fondo_fattura THEN 'is_fondo_fattura' ELSE 'is_compensazione' END,
+                              'centro_riscossione_id', NEW.id,
+                              'canali', v_n),
+                          NULL::uuid,
+                          NEW.codice::text, v_n::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_centri_riscossione_guard_interno() IS
+                  'Guard di un centro di riscossione che diventa interno (is_fondo_fattura, is_compensazione): se ha canali d''incasso, anche ritirati, E_CENTRO_RISCOSSIONE_CON_CANALI. SECURITY DEFINER: conta i canali di ogni azienda. Il verso opposto lo tiene pagamenti.trgfn_enti_incasso_guard_centro_interno.';
+
+              CREATE TRIGGER trg_centri_riscossione_a10_guard_interno_upd
+                  BEFORE UPDATE OF is_fondo_fattura, is_compensazione ON pagamenti.centri_riscossione
+                  FOR EACH ROW
+                  WHEN ((NEW.is_fondo_fattura OR NEW.is_compensazione)
+                        AND NOT (OLD.is_fondo_fattura OR OLD.is_compensazione))
+                  EXECUTE FUNCTION pagamenti.trgfn_centri_riscossione_guard_interno();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_centri_riscossione_a10_guard_interno_upd ON pagamenti.centri_riscossione;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_centri_riscossione_guard_interno();
+              DROP TRIGGER IF EXISTS trg_enti_incasso_a10_guard_centro_interno_ins_upd ON pagamenti.enti_incasso;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_enti_incasso_guard_centro_interno();

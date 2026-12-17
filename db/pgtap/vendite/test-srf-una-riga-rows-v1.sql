@@ -19,13 +19,16 @@
 --   vista paga ~1 s di compilazione JIT per 20 ms di lavoro (misura dbdev
 --   2026-10-08).
 --
--- Elenco test (plan 4):
+-- Elenco test (plan 5):
 --  1) fn_resolve_registro_documento dichiara ROWS 1
 --  2) fn_get_sorgente_documento_ref dichiara ROWS 1
 --  3) ... e fn_resolve_registro_documento restituisce davvero UNA riga, anche
 --     su un billing account che non esiste (il ramo «tutto NULL»)
 --  4) ... e fn_get_sorgente_documento_ref restituisce davvero UNA riga, anche
 --     su una sorgente che non esiste
+--  5) fn_listino_versione_stato_visibile dichiara ROWS 1, e restituisce una riga
+--     anche su uno stato che non esiste: la lista la chiama in LATERAL su ogni
+--     versione, e una riga in meno toglierebbe la versione dalla lista
 --  ⚠️ 3 e 4 sono la controprova: ROWS 1 su una funzione che restituisse piu'
 --     righe sarebbe una stima falsa nell'altro verso.
 -- ------------------------------------------------------------
@@ -38,7 +41,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Contesto applicativo: il test gira come gira l'applicazione (OPERATORE + RLS).
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(4);
+SELECT plan(5);
 
 SELECT is(
   (SELECT p.prorows::int FROM pg_proc p
@@ -63,6 +66,13 @@ SELECT is(
   (SELECT count(*)::int FROM vendite.fn_get_sorgente_documento_ref(999999999::bigint, 'pgtap-inesistente')),
   1,
   '4) fn_get_sorgente_documento_ref restituisce una riga anche su una sorgente inesistente');
+
+SELECT is(
+  (SELECT p.prorows::int || ':' || (SELECT count(*) FROM vendite.fn_listino_versione_stato_visibile(NULL, NULL, NULL))
+     FROM pg_proc p
+    WHERE p.oid = 'vendite.fn_listino_versione_stato_visibile(bigint,date,date)'::regprocedure),
+  '1:1',
+  '5) fn_listino_versione_stato_visibile dichiara ROWS 1, e una riga la restituisce sempre');
 
 SELECT finish();
 

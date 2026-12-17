@@ -125,7 +125,7 @@ describe('useEtichettePagamenti — ogni vocabolario ha la sua etichetta in it e
   })
 })
 
-describe('useEtichettePagamenti — la natura cambia la frase, non il codice', () => {
+describe('useEtichettePagamenti — il verso della rata cambia la frase, non il codice', () => {
   // ⛔ Se le due chiavi puntassero allo stesso testo, «per natura» sarebbe
   //    una promessa vuota: la sfumatura della nota di credito la dice SOLO
   //    l'etichetta (decisione del DB: il vocabolario resta a due codici).
@@ -139,11 +139,43 @@ describe('useEtichettePagamenti — la natura cambia la frase, non il codice', (
     }
   })
 
+  // 🔴 R-G4b-3: una fattura col riporto di un credito piu' grande di lei ha una
+  //    rata NEGATIVA. Deciso dalla natura, il suo residuo sarebbe «di troppo».
+  it('il segno della rata vince sulla natura, e senza importo decide la natura', () => {
+    for (const l of Object.keys(LOCALES)) {
+      lingua = l
+      const e = useEtichettePagamenti()
+      const daRimborsare = e.residuoNegativo(-20, NATURA_DOC.NOTA_CREDITO)
+      const diTroppo = e.residuoNegativo(-20, NATURA_DOC.FATTURA)
+      expect(e.residuoNegativo('-20.00', NATURA_DOC.FATTURA, '-50.00')).toBe(daRimborsare)
+      expect(e.residuoNegativo('-20.00', NATURA_DOC.NOTA_CREDITO, '50.00')).toBe(diTroppo)
+      expect(e.residuoNegativo(-20, NATURA_DOC.NOTA_CREDITO, '0.00')).toBe(daRimborsare)
+      for (const v of MOTIVI_FUORI_CAPIENZA) {
+        expect(e.motivoFuoriCapienza(v, NATURA_DOC.FATTURA, '-50.00'))
+          .toBe(e.motivoFuoriCapienza(v, NATURA_DOC.NOTA_CREDITO))
+      }
+      // E la voce composta la porta con se': l'importo della rata lo ha gia'.
+      expect(e.rata({ numero_rata: 1, importo: -50, residuo: -20 })).toContain(daRimborsare)
+    }
+  })
+
   it('la nota di debito si legge come la fattura: non ha una frase sua', () => {
     lingua = 'it'
     const e = useEtichettePagamenti()
     for (const v of MOTIVI_FUORI_CAPIENZA) {
       expect(e.motivoFuoriCapienza(v, NATURA_DOC.NOTA_DEBITO)).toBe(e.motivoFuoriCapienza(v))
+    }
+  })
+
+  // ⭐ Giro 3: la capienza si misura anche sul documento, senza rata.
+  it('senza rata la voce e\' il documento, col suo residuo', () => {
+    for (const l of Object.keys(LOCALES)) {
+      lingua = l
+      const e = useEtichettePagamenti()
+      const voce = e.rata({ numero_rata: null, data_scadenza: null, residuo: 30 })
+      expect(voce).toContain(risolvi('pagamenti.rata.sul_documento'))
+      expect(voce).toMatch(/30/)
+      expect(voce).not.toMatch(/null|undefined/)
     }
   })
 

@@ -1,6 +1,10 @@
 {% include-markdown "it/dbzero/magazzino/manual/note.md" %}
 # 📚 Tabella `note`
 
+> 📝 **Descrizione**
+>
+> Note testuali di magazzino, ancorate a un documento interno, a una sua riga, a un movimento, a un seriale o a un suo evento. Tabella padre partizionata per target_tipo, col codice di config.tipi_entita: una partizione per tipo, ognuna con la FK verso la sua tabella. Ha la forma delle note di vendite, acquisti e catalogo: stile e lingua sono riferimenti ai vocabolari (id_stile, id_lingua). Si legge da magazzino.vw_note. Perimetro: l'emittente della cosa annotata (script.fn_scope_note_magazzino_ef_perimetro).
+
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
 |---------|------|----------|---------|

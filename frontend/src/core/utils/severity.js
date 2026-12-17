@@ -198,12 +198,15 @@ export function azioneGiornaleStyle(azione) {
   return AZIONE_GIORNALE_MAP[(azione || '').trim()] || _AZIONE_DEFAULT
 }
 
-// --- Mappa stati versione listino ---
-// BOZZA=grigio, ATTIVA=verde, CHIUSA=arancio
+// --- Mappa stato visibile della versione listino ---
+// IN_BOZZA=grigio, FUTURA=azzurro, IN_VIGORE=verde, FINITA=arancio.
+// Il codice e' `stato_visibile`, calcolato dal DB dalle date: non `stato`, che
+// distingue solo la bozza dall'attivata. L'etichetta: `etichettaStatoVersioneListino`.
 export const STATO_VERSIONE_LISTINO_MAP = {
-  BOZZA: 'secondary',
-  ATTIVA: 'success',
-  CHIUSA: 'warn',
+  IN_BOZZA: 'secondary',
+  FUTURA: 'info',
+  IN_VIGORE: 'success',
+  FINITA: 'warn',
 }
 export function statoVersioneListinoSeverity(codice) {
   return resolveSeverity(STATO_VERSIONE_LISTINO_MAP, codice)

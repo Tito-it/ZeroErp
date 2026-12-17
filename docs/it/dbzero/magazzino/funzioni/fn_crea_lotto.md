@@ -45,7 +45,7 @@ BEGIN
 
     RETURN (script.fn_scrivi_riga_da_jsonb(
                 'magazzino.lotti'::regclass,
-                jsonb_strip_nulls(
+                script.fn_togli_chiavi_null(
                     v_campi
                     || jsonb_build_object('articolo_id', p_articolo_id,
                                           'codice',      p_codice,

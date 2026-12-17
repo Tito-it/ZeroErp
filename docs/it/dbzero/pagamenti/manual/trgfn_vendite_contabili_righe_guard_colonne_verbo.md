@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_righe_guard_colonne_verbo`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 15 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,7 +26,7 @@
 ### 🎯 Scopo Principale
 
 Le colonne della riga contabile che dicono un fatto stabilito da un verbo le scrive solo quel
-verbo: le colonne del ripensamento (`ripensa_riga_id`, `ruolo_ripensamento`) e quelle dell'esito
+verbo: il fondo da cui la riga nasce (`fondo_source_id`), le colonne del ripensamento (`ripensa_riga_id`, `ruolo_ripensamento`) e quelle dell'esito
 dello scarto (`esito_scarto`, `nota_esito_scarto`, `data_esito_scarto`, `user_esito_scarto`).
 Chi scrive la tabella senza il verbo (l'applicazione, un import) ne resta fuori.
 
@@ -37,6 +37,15 @@ Chi scrive la tabella senza il verbo (l'applicazione, un import) ne resta fuori.
 Il guard riconosce il verbo dal ruolo che scrive: il proprietario della tabella
 ([script.fn_is_proprietario_tabella](/dbzero/script/funzioni/fn_is_proprietario_tabella)), cioè
 una funzione `SECURITY DEFINER`.
+
+---
+
+### Il fondo: alla nascita, e poi mai più
+
+`fondo_source_id` dice quale atto di fondo fattura la riga salda: da lei dipendono lo stato
+`ESEGUITO` dell'atto e la cancellazione delle sue righe. La scrive solo il proprietario, alla nascita
+([vendite.fn_sync_contabili_fondo_fattura](/dbzero/vendite/funzioni/fn_sync_contabili_fondo_fattura)),
+e poi non cambia per nessuno.
 
 ---
 
@@ -67,7 +76,8 @@ tabella.
 ### Codici errore
 
 * `E_RIGA_CONTABILE_COLONNA_DEL_VERBO` — si scrive una di queste colonne fuori dalla sua regola.
-  Tecnico: l'applicazione non le scrive. Il motivo è nel dettaglio: `RIPENSAMENTO_SOLO_DAL_VERBO`,
+  Tecnico: l'applicazione non le scrive. Il motivo è nel dettaglio: `FONDO_SOLO_DAL_VERBO`,
+  `FONDO_IMMUTABILE`, `RIPENSAMENTO_SOLO_DAL_VERBO`,
   `RIPENSAMENTO_IMMUTABILE`, `ESITO_ALLA_NASCITA`, `ESITO_SOLO_DAL_VERBO`, `ESITO_ASSENTE`,
   `STATO_CAMBIATO`, o il primo motivo della check (`DISTINTA_NON_REGISTRATA`, `NON_ATTIVA`,
   `NON_SCARTATA`, `GIA_CHIUSA`, `RIPENSATA`).
@@ -79,6 +89,8 @@ tabella.
 * `db/pgtap/pagamenti/test-registrazione-presidi-v1.sql` — la colonna del ripensamento su una
   riga che c'è, l'esito scritto alla nascita, l'esito su una riga che non è scartata: tutti
   rifiutati, anche al proprietario.
+* `db/pgtap/vendite/test-fondo-fattura-eseguito.sql` — il fondo di una riga non si cambia, nemmeno dal
+  proprietario.
 * `db/pgtap/pagamenti/test-ripensamento-righe-v1.sql` — i due verbi scrivono le loro colonne, e
   l'esito non si riscrive.
 
@@ -91,6 +103,7 @@ tabella.
 * 2026-12-14 — D-G2b-1 (a): dove l'esito si scrive lo dice `script.fn_check_scarto_chiudibile`.
   `ESITO_GIA_SCRITTO` e `RIGA_NON_SCARTATA` lasciano il posto ai motivi della check, e il cambio
   di stato insieme all'esito ha il suo, `STATO_CAMBIATO`.
+* 2026-12-15 — revisione pagamenti, giro 3: entra `fondo_source_id`.
 
 ---
 

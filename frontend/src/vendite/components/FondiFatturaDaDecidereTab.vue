@@ -46,8 +46,9 @@ import { useChiaveGesto } from '../../core/composables/useChiaveGesto'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { useNotify } from '../../core/composables/useNotify'
+import { useTabEvents } from '../../core/composables/useTabEvents'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
-import { MANAGE_ICONS, STATUS_ICONS } from '../../core/constants'
+import { MANAGE_ICONS, STATUS_ICONS, TAB_ENTITIES } from '../../core/constants'
 import { extractApiError } from '../../core/utils/apiError'
 import { formatCurrency } from '../../core/utils/format'
 import { labelOrCode } from '../../core/utils/i18nLabel'
@@ -73,6 +74,7 @@ const MOTIVI = [
 const { t, te } = useI18n()
 const notify = useNotify()
 const { execute } = useApiHandler()
+const { emitDataChanged } = useTabEvents()
 // ⭐ La key del GESTO (`useChiaveGesto`): la conferma si chiude al clic, quindi
 //    un «Cancella» ripremuto dopo un timeout passa da una conferma nuova — e
 //    deve rimandare la stessa key, o una cancellazione riuscita lato server
@@ -233,7 +235,12 @@ async function eseguiCancellazione(data) {
       ),
       { successMessage: t('vendite.fondi_fattura_da_decidere.cancellato') },
     )
-    if (esito !== null) await load()
+    if (esito !== null) {
+      // Togliere l'atto riallinea totale e rate della fattura che lo portava
+      // (giro 4b). ⚠️ Senza id: la riga nomina la fattura SORGENTE, non quella.
+      emitDataChanged(TAB_ENTITIES.FATTURA, null)
+      await load()
+    }
   } finally {
     cancellazioneInCorso.value = null
   }

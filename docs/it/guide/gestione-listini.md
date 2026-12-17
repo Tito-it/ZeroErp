@@ -1,6 +1,6 @@
 # Guida — Gestione Listini e Pricing
 
-> **Ultimo aggiornamento**: 13 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA
 >
@@ -64,13 +64,14 @@ Non ci sono tie-break: la struttura dati **garantisce** che ogni stadio produca 
 
 Un listino contiene:
 
-* **Versioni** (`listini_versioni`) — finestre temporali con stato BOZZA → ATTIVA → CHIUSA. Per ogni data al più una versione in vigore (ATTIVA o CHIUSA) per listino (vincolo `EXCLUDE`).
+* **Versioni** (`listini_versioni`) — periodi di prezzi. Una versione nasce in bozza e si attiva; da lì in avanti le sue date dicono se è futura, in vigore o finita. Per ogni data al più una versione attivata per listino (vincolo `EXCLUDE`).
 * **Righe** (`listini_righe`) — per ogni versione: (articolo, uom) → prezzo. Forma pura, senza dimensioni di scope.
   Una voce a canone porta anche la **periodicità** (mensile … annuale):
   * su una voce di tipologia **quota fissa** è il ritmo con cui **ogni contratto** del listino la
     paga, da sé, senza bisogno di una riga (salvo un'eccezione che la cambia o la toglie);
   * sulle altre voci è la periodicità che il contratto (o l'offerta) **propone** quando il cliente
-    la prende con un'adesione.
+    la prende con un'adesione. Può sceglierne un'altra: il prezzo della voce si converte al periodo
+    della riga ([Gestione contratti §4-bis.3](/guide/gestione-contratti#4-bis3-il-canone)).
 
   Una **quota fissa a canone** (tipologia di quota fissa, che si eroga a canone) deve avere la
   periodicità: senza, la versione non si attiva (sotto), e dopo l'attivazione la riga non si tocca
@@ -91,49 +92,76 @@ Un listino contiene:
   la leggono l'addebito dei contratti, il default della riga a canone e l'anteprima delle righe.
 
 ⭐ **Come finisce un listino.** Dipende dalla sua **storia**: un listino ha storia se ha
-almeno una versione che è stata attivata (oggi ATTIVA o CHIUSA, anche spenta); una bozza
+almeno una versione che è stata attivata (in vigore, futura o finita); una bozza
 non conta ([vendite.fn_listino_ha_storia](/dbzero/vendite/funzioni/fn_listino_ha_storia)).
 
 * **Senza storia** (nessuna versione, o solo bozze) si spegne con l'interruttore «Attivo».
 * **Con storia** non si spegne: ha dato prezzi ai documenti, e quei prezzi devono restare
-  riproducibili. Si chiude mettendo la **fine validità** alla versione in vigore: alla
-  scadenza la versione passa CHIUSA. Chi prova a spegnerlo riceve
+  riproducibili. Si chiude mettendo la **fine validità** alla versione in vigore: dal
+  giorno dopo la versione è finita. Chi prova a spegnerlo riceve
   `E_LISTINO_CON_STORIA_NON_SPEGNIBILE`, con questo rimedio.
-* Una versione CHIUSA ha **sempre** la fine validità: è un periodo di prezzi finito.
 
-⭐ **Lo stato di una versione** segue il [modello del documento di vendita](/guide/modello-documento-di-vendita):
+⭐ **In che stato è una versione.** Lo dicono la bozza e le date, e l'operatore vede uno di quattro stati
+([vendite.fn_listino_versione_stato_visibile](/dbzero/vendite/funzioni/fn_listino_versione_stato_visibile)):
+
+| Stato | Quando |
+| --- | --- |
+| in bozza | si prepara: i suoi prezzi non sono in uso, qualunque siano le sue date |
+| futura | attivata, comincia dopo oggi |
+| in vigore | attivata, e oggi è dentro il suo periodo |
+| finita | attivata, e la sua fine è prima di oggi |
+
+Una versione è finita dal giorno dopo la sua fine, secondo il giorno dell'azienda, senza aspettare nessun
+processo.
+
+⭐ **Riaprire una versione finita.** Si può solo con l'**ultima** del listino: con «Prolunga» si sposta la fine da
+oggi in avanti, o la si toglie. La versione torna in vigore, e i suoi prezzi valgono anche per i giorni fra la
+vecchia fine e oggi. Per esempio, una versione finita il 15 dicembre si può prolungare finché nessun'altra versione
+attivata comincia dopo. Una bozza già preparata non conta come successiva, una versione futura sì.
+
+* Con una versione successiva, quella finita è **ferma**: non cambia più niente, nemmeno la fine
+  (`E_LISTINO_VERSIONE_NON_CHIUDIBILE`). Per prezzi diversi si fa una versione nuova.
+* Prima di riaprire si ricontrollano le righe. Mentre la versione era finita un suo articolo può essere cambiato, per
+  esempio nella tipologia, e non poter più stare nel listino: la riapertura si ferma
+  (`E_LISTINO_VERSIONE_RIAPERTURA_RIGA_NON_AMMESSA`), e il rimedio è una versione nuova senza quell'articolo. Un
+  articolo ritirato non la ferma. Si ricontrollano anche le [unità di misura](/guide/unita-di-misura) dei prezzi.
+
+⭐ **Il documento dietro lo stato** segue il [modello del documento di vendita](/guide/modello-documento-di-vendita):
 gli stati sono un vocabolario ([config.stati_doc_listino_versioni](/dbzero/config/tabelle/stati_doc_listino_versioni)),
 i passaggi una matrice ([config.transizioni_stati_listino_versioni](/dbzero/config/tabelle/transizioni_stati_listino_versioni)),
-e lo stato lo cambiano solo due operazioni del database.
+e lo stato del documento lo cambiano solo operazioni del database.
 
 * **Attiva** ([vendite.fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino)), con
   l'azione `attiva_listino`: la versione deve essere accesa, avere almeno un prezzo (una riga, o un
-  composito col prezzo bundle) e dare la periodicità a ogni quota fissa a canone, riga o kit
+  composito con un prezzo bundle che valga in un giorno della versione) e dare la periodicità a ogni quota fissa a canone, riga o kit
   (`E_LISTINO_VERSIONE_QUOTA_FISSA_SENZA_PERIODICITA`, sul campo; i motivi li dice
   [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile)).
-  La bozza resta libera di essere incompleta. Le versioni attive precedenti che si sovrappongono si chiudono il giorno
-  prima della decorrenza nuova, nella stessa operazione. Il dialogo di conferma mostra quali, dallo stesso
+  La bozza resta libera di essere incompleta. Le versioni precedenti non ancora finite che si sovrappongono si chiudono il giorno
+  prima della decorrenza nuova, nella stessa operazione. Una già finita non si accorcia: se tocca la decorrenza
+  nuova, l'attivazione si ferma (`E_VENDITE_LISTINO_VERSIONE_OVERLAP`). Una bozza la cui fine è già passata si può attivare, ma nasce finita: il
+  dialogo lo avverte e chiede una conferma in più. Il dialogo mostra anche le versioni che si chiudono, dallo stesso
   lettore ([vendite.fn_versioni_listino_da_chiudere](/dbzero/vendite/funzioni/fn_versioni_listino_da_chiudere)).
-* **La chiusura a scadenza**: una versione ATTIVA con la fine validità passata diventa CHIUSA col job
-  della chiusura per scadenza ([vendite.fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute)).
-  Fra la scadenza e il passaggio del job la versione è ATTIVA con la chiusura programmata.
+* **La scadenza**: quando la fine validità passa, la versione è finita da sola, dal giorno dopo. Non c'è un
+  passaggio di stato né un lavoro automatico che la chiude.
 
 Che cosa si cambia in ogni stato: in **bozza** tutto (righe, prezzi dei componenti, periodicità dei
-kit, variazione percentuale), e la versione si può eliminare; di una versione **attiva** solo la fine
-validità, e nessuna riga (`E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`); di una **chiusa** niente. Fuori dalla
+kit, variazione percentuale), e la versione si può eliminare; di una versione **in vigore o futura** solo la
+fine validità, e nessuna riga (`E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`); di una **finita** nessuna riga
+(`E_RIGA_LISTINO_VERSIONE_CHIUSA`), e la fine solo se è l'ultima del listino. Fuori dalla
 bozza i prezzi dei componenti di un kit si consultano: si aprono in sola lettura, col motivo. Una
 versione nasce sempre in bozza.
 
 I prezzi dei componenti di un kit sono quelli **del periodo della versione**, non di un giorno: se nel
 periodo un legame della distinta si chiude e ne comincia un altro, il componente compare due volte, ognuna
-col periodo del suo legame e il suo prezzo. Per cambiare i prezzi di una versione in uso si crea una versione nuova
+col periodo del suo legame e il suo prezzo. Il prezzo di un componente porta il periodo del **legame**, non quello
+della versione: quando la versione finisce, si accorcia o si prolunga, il kit la segue come un articolo semplice. Per cambiare i prezzi di una versione in uso si crea una versione nuova
 (anche clonandola) e la si attiva.
 
 **L'eccezione: la rettifica.** Un prezzo sbagliato di una riga del listino **in vigore oggi**, che
 nessun documento ha ancora usato, si corregge senza fare una versione nuova: col verbo
 [vendite.fn_rettifica_riga_listino](/dbzero/vendite/manual/fn_rettifica_riga_listino), che cambia il
 solo prezzo, chiede il motivo e ne lascia la traccia nella riga. È l'unica scrittura di una riga fuori
-dalla bozza; quando non si può (in bozza, versione chiusa o non in vigore, riga già usata) lo dice il
+dalla bozza; quando non si può (in bozza, versione finita o futura, riga già usata) lo dice il
 motivo del pulsante. Ogni pulsante della versione e delle righe si accende dal motivo che il database
 mette nelle due superfici delle azioni
 ([versione](/dbzero/vendite/manual/vw_listini_versioni_azioni),
@@ -401,9 +429,9 @@ campi fermi, le regole della data di chiusura e il form stanno nella guida
 struttura del momento, e lo snapshot `prezzo_bloccato` sulle righe commessa preserva il calcolo fatto all'epoca.
 
 **I prezzi bundle seguono il legame.** Un prezzo di un componente nel contesto del kit
-(`vendite.listini_righe_componenti`) sta dentro il periodo del suo legame. Chiudere il legame chiude i prezzi delle
-versioni attive che vanno oltre la fine, e toglie quelli delle bozze che cominciano dopo: la chiusura si conferma,
-e servono i permessi sul catalogo e sui listini
+(`vendite.listini_righe_componenti`) sta dentro il periodo del suo legame. Chiudere il legame chiude i prezzi che
+vanno oltre la fine, anche nelle versioni già finite, e toglie quelli delle bozze che cominciano dopo: la chiusura si
+conferma, e servono i permessi sul catalogo e sui listini. Allungare il legame allunga i suoi prezzi, da sé
 ([La distinta dei kit §4.3](/guide/distinta-dei-kit#43-un-legame-coi-suoi-prezzi)).
 
 ---
@@ -621,7 +649,7 @@ Il database rafforza la determinismo con vincoli espliciti (non è "responsabili
 | `ex_contratti_no_overlap`                     | `contratti`                 | Un solo contratto attivo per (BA, istanza, utility, ambito) nel periodo       |
 | `ex_categ_cli_listini_no_overlap`             | `categorie_clienti_listini` | Una sola riga matrice per (categoria, utility, emittente, classe) nel periodo |
 | `ex_promo_articoli_no_overlap`                | `promo_articoli`            | Una sola promo attiva per (articolo, uom) nel periodo                         |
-| `ex_listini_versioni_no_overlap`              | `listini_versioni`          | Una sola versione in vigore (ATTIVA o CHIUSA) per listino nel periodo         |
+| `ex_listini_versioni_no_overlap`              | `listini_versioni`          | Una sola versione attivata per listino nel periodo |
 | `uq_listini_righe_key_attiva`                 | `listini_righe`             | Una sola riga attiva per (versione, articolo, uom)                            |
 | `uq_listini_kit_versione_articolo`            | `listini_kit`               | Un kit compare una volta per versione                                         |
 | `vendite.trgfn_listini_kit_guard`             | trigger                     | Il kit sul listino si scrive solo in bozza, e solo per un composito           |
@@ -649,8 +677,11 @@ Nessun fallback silenzioso. Ogni scenario non risolvibile produce un errore stru
 | `E_ARTICOLO_TIPOLOGIA_INCOMPATIBILE`      | Articolo in listino di tipologia diversa                                                                                                   |
 | `E_LISTINO_KIT_NON_COMPOSITO`             | Periodicità di kit su un articolo che non è composito: la sua periodicità sta sulla riga di listino                                        |
 | `E_LISTINO_VERSIONE_QUOTA_FISSA_SENZA_PERIODICITA` | Attivazione di una versione con una quota fissa a canone (riga o kit) senza periodicità                                           |
-| `E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`    | Righe, componenti o kit scritti su una versione attiva                                                                                     |
-| `E_RIGA_LISTINO_VERSIONE_CHIUSA`          | Righe, componenti o kit scritti su una versione chiusa                                                                                     |
+| `E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA`    | Righe, componenti o kit scritti su una versione in vigore o futura                                                                                     |
+| `E_RIGA_LISTINO_VERSIONE_CHIUSA`          | Righe, componenti o kit scritti su una versione finita                                                                                     |
+| `E_LISTINO_VERSIONE_NON_CHIUDIBILE`       | Fine cambiata su una versione in bozza (si modifica con le altre date), o su una finita che ha una successiva |
+| `E_LISTINO_VERSIONE_RIAPERTURA_RIGA_NON_AMMESSA` | Riapertura di una versione finita con un articolo che oggi non potrebbe starci (vedi §2.1) |
+| `E_VENDITE_LISTINO_VERSIONE_OVERLAP`      | Due versioni attivate dello stesso listino nello stesso periodo |
 | `E_RIGA_LISTINO_RETTIFICA_*`, `E_RIGA_LISTINO_PROPAGATA` | La rettifica non si fa: in bozza, versione non in vigore, motivo mancante, riga già usata da un documento                  |
 | `E_PREZZO_OVERRIDE_NON_AUTORIZZATO`       | L1: override prezzo non autorizzato                                                                                                        |
 | `E_VENDITE_PRICING_FAILED`                | Errore generico pricing (envelope, dettaglio in `detail`)                                                                                  |

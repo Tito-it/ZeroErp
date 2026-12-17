@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili_righe_stati`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,7 @@
 > Approfondimento funzioni:
 >
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_stato_dati](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_stato_dati) — legge `richiede_abbinamento`
+> * [pagamenti.trgfn_vendite_contabili_righe_guard_nascita](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_nascita) — legge `nascita_ammessa`
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_rata](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_rata) — legge `is_postabile` per la capienza
 > * [pagamenti.fn_registra_distinta_interna](/dbzero/pagamenti/funzioni/fn_registra_distinta_interna) — porta ogni riga nel suo stato alla registrazione
 > * [pagamenti.trgfn_vendite_contabili_righe_guard_movimento](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_righe_guard_movimento) — legge `ha_movimento`
@@ -24,6 +25,7 @@
 > * [pagamenti.fn_get_saldo_fattura_contabili](/dbzero/pagamenti/funzioni/fn_get_saldo_fattura_contabili) — la stessa somma, per fattura
 > * [vendite.fn_saldo_sorgente_fondo](/dbzero/vendite/funzioni/fn_saldo_sorgente_fondo) — la stessa somma, per la fattura sorgente di un fondo
 > * [script.fn_check_contabile_validabile](/dbzero/script/funzioni/fn_check_contabile_validabile) — legge `lavorata` alla validazione
+> * [script.fn_check_riga_ripensabile](/dbzero/script/funzioni/fn_check_riga_ripensabile) e [script.fn_check_scarto_chiudibile](/dbzero/script/funzioni/fn_check_scarto_chiudibile) — con `lavorata` e `ha_movimento` riconoscono una riga scartata
 > * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — chiama la check di validazione entrando in `VALIDATA`
 > * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) — il verbo del pannello, che scrive anche questo catalogo
 >
@@ -53,6 +55,7 @@ Gli stati a catalogo sono `IMPORTATA`, `DA_ABBINARE`, `ABBINATA`, `SOSPESA`, `SC
 | `richiede_abbinamento` | «questo stato pretende di sapere **a chi** appartiene la riga?» (vera su `ABBINATA` e `POSTATA`) |
 | `lavorata` | «qualcuno ha **guardato** questa riga?» (falsa su `IMPORTATA` e `DA_ABBINARE`, vera sugli altri) |
 | `ha_movimento` | «una riga in questo stato ha il suo **movimento**?» (vera su `POSTATA` e `DA_ATTRIBUIRE`) |
+| `nascita_ammessa` | «una riga può **nascere** qui?» (vera su `DA_ABBINARE` e `ABBINATA`; il default è falso) |
 | `codice_interno_alla_registrazione` | «in quale stato la **registrazione** porta una riga che sta qui?» (`ABBINATA` → `POSTATA`, `SOSPESA` → `DA_ATTRIBUIRE`; vuoto vuol dire che la registrazione la lascia com'è, come la `SCARTATA`) |
 
 ⭐ Le regole stanno nel catalogo e non dentro i guard che le applicano per la stessa ragione per
@@ -136,9 +139,10 @@ dopo la creazione. Il codice si scrive in maiuscolo.
 ### Chi scrive il catalogo
 
 Oltre al seme, il catalogo è nel **pannello di configurazione**, con la nascita di righe nuove
-ammessa: il verbo del pannello crea stati e ne modifica codice, descrizione, bandiere, ordine,
+ammessa e **solo per un SUPER_ADMIN**, perché è di tutte le aziende: il verbo del pannello crea stati e ne modifica codice, descrizione, bandiere, ordine,
 `attivo`, `meta` e `obsoleto_dal`. Fuori dal pannello l'applicazione la **legge soltanto**.
-Una modifica sulle colonne del CSV dura fino al prossimo caricamento del seme.
+Una modifica sulle colonne del CSV dura fino al prossimo caricamento del seme, che riconosce le
+righe dal codice interno: un `codice` cambiato torna quello del seme.
 
 Uno stato non si spegne finché lo nomina una riga o una transizione accesa della matrice: il
 rifiuto chiede di ritirarlo con `obsoleto_dal`.
@@ -147,16 +151,12 @@ rifiuto chiede di ritirarlo con `obsoleto_dal`.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Le bandiere si cambiano dal pannello.** Nessuna colonna è riservata al
+* **Un SUPER_ADMIN cambia le bandiere dal pannello.** Nessuna colonna è riservata al
   seme, e ogni bandiera la legge il codice: `lavorata` accesa su `DA_ABBINARE` lascia validare una
   distinta con righe che nessuno ha guardato; `is_postabile` o `richiede_abbinamento` spostati
   cambiano che cosa si registra e che cosa si pretende da una riga; così `ha_movimento` e
-  `codice_interno_alla_registrazione`, che decidono dove la registrazione porta il denaro.
-* **Un `codice` cambiato dal pannello si scontra col seme.** Al caricamento successivo del CSV
-  il seme proverebbe a far nascere una seconda riga col codice del seme e lo stesso codice
-  interno, che l'unicità di `codice_interno` rifiuta.
-* **Lo stato ritirato si usa ancora per una riga nuova.** Nessun controllo impedisce di far
-  nascere una riga in `STORNATA`.
+  `codice_interno_alla_registrazione`, che decidono dove la registrazione porta il denaro, e
+  `nascita_ammessa`, che apre le nascite in uno stato.
 
 ---
 
@@ -196,6 +196,8 @@ rifiuto chiede di ritirarlo con `obsoleto_dal`.
 * 2026-12-14 — revisione pagamenti, giro 2b: nasce lo stato `DA_ATTRIBUIRE`, con la transizione
   `SOSPESA → DA_ATTRIBUIRE`; arrivano `ha_movimento` e `codice_interno_alla_registrazione`, e
   `codice_interno` diventa unico (lo pretende il riferimento della nuova colonna).
+* 2026-12-15 — revisione pagamenti, giro 3: arriva `nascita_ammessa`. Fino ad allora una riga
+  nasceva in qualunque stato senza movimento, anche in quello ritirato.
 
 ---
 

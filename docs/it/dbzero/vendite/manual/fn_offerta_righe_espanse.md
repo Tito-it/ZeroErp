@@ -1,6 +1,6 @@
 # fn_offerta_righe_espanse
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 ### Scopo
 
@@ -48,7 +48,7 @@ LANGUAGE plpgsql STABLE
 
 ## Logica
 
-1. Legge dalla testata offerta: `listino_id` (NOT NULL), `listino_versione_id`, variazione globale. Se lo snapshot versione è NULL (offerta BOZZA), risolve la versione operativa (`stato IN ('ATTIVA','CHIUSA') AND validita @> CURRENT_DATE`). **Nessun ramo "senza listino"**: le offerte hanno sempre il listino.
+1. Legge dalla testata offerta: `listino_id` (NOT NULL), `listino_versione_id`, variazione globale. Se lo snapshot versione è NULL (offerta BOZZA), risolve la versione in vigore oggi ([vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore)). **Nessun ramo "senza listino"**: le offerte hanno sempre il listino.
 2. **Parte 1**: righe dal core `fn_espandi_listino_versione` + LEFT JOIN `offerte_commerciali_eccezioni` (OVERRIDE/ESCLUSIONE). OVERRIDE → `prezzo_unitario = ecc.prezzo_unitario`; **ESCLUSIONE → riga rimossa** (non copiabile in ordine); DA_LISTINO → `prezzo_da_listino`.
 3. **Parte 2a/2b**: AGGIUNTA standalone e bundle da `offerte_commerciali_eccezioni` (+ `_componenti` per i bundle).
 

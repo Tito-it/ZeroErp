@@ -1,6 +1,6 @@
 # Guida — Termini di pagamento (quando, e in quante volte, si paga)
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: operatori amministrazione e vendite, analisti funzionali.
 >
@@ -141,8 +141,19 @@ totali, mai prima.
 | Situazione | Cosa succede |
 | --- | --- |
 | Il documento è **interamente coperto** da acconti (totale da pagare a zero) | Nessuna rata. È un documento normale: non c'è niente da incassare |
-| Il totale è **negativo** (saldo a favore del cliente, note di credito) | Nasce **una rata sola, di credito**, per l'intero importo e alla data della prima scadenza del termine, e la fattura riceve un **avviso** nel suo registro. Per una nota di credito è il caso normale; su una fattura può essere un acconto configurato male: va guardato, non ignorato |
+| Il totale è **negativo** (saldo a favore del cliente, note di credito) | Nasce **una rata sola, di credito**, per l'intero importo e alla data della prima scadenza del termine, e la fattura riceve un **avviso** nel suo registro. Per una nota di credito è il caso normale; su una fattura può essere un credito riportato più grande del suo importo, oppure un acconto configurato male: va guardato, non ignorato |
 | I totali non sono ancora stati calcolati | Errore, e la lavorazione si ferma: è un passo eseguito fuori ordine, non un dato sbagliato |
+
+### Quando il piano si rifà
+
+Finché la fattura è modificabile il piano si può rifare da capo: lo fa la lavorazione del lotto, e
+lo fa un credito che arriva o che va via, cioè la conferma o l'annullo di un
+[riporto](/guide/gestione-dei-pagamenti) e la cancellazione di un fondo.
+
+Se una rata è già citata da un incasso, o da una riga di distinta anche scartata, il piano **non** si
+rifà e l'operazione si ferma: cancellare la rata toglierebbe il riferimento a quel denaro. Se la
+distinta è ancora in lavorazione, si toglie prima l'abbinamento alla rata
+(`E_SCADENZE_RATE_IMPEGNATE`).
 
 ---
 
@@ -167,8 +178,8 @@ termine dedicato a catalogo**.
 
 Tre regole, in ordine di importanza:
 
-1. **Un termine nuovo si aggiunge dal pannello di configurazione**, da chi ha il
-   livello completo sulla configurazione. Il codice interno di un termine, una
+1. **Un termine nuovo si aggiunge dal pannello di configurazione**, da un
+   SUPER_ADMIN: il catalogo è di tutte le aziende. Il codice interno di un termine, una
    volta scritto, non si cambia più.
 2. **Un termine già in uso non si modifica.** Cambiarlo cambierebbe il
    significato di ciò che è già stato concordato su clienti, preventivi e ordini:
@@ -181,8 +192,8 @@ Tre regole, in ordine di importanza:
 
 ### ⚠️ Che cosa oggi non copre
 
-* **La seconda regola la tiene chi lavora, non il sistema.** Il pannello lascia
-  modificare rate, giorni, intervallo e fine mese anche di un termine già usato
+* **La seconda regola la tiene chi lavora, non il sistema.** Il pannello lascia a un
+  SUPER_ADMIN modificare rate, giorni, intervallo e fine mese anche di un termine già usato
   da clienti, preventivi e ordini.
 
 ---

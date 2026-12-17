@@ -3,25 +3,24 @@
 -- pgTAP test per Zero ERP
 -- rev 2026-10-28 (brief-modello-documento-vendita §16, giro 12): la BOZZA nasce senza stato (trigger
 --   della nascita); lo stato si legge dal vocabolario config.stati_doc_listino_versioni.
--- ⚠️ Attesa cambiata: test 6 (una versione non nasce CHIUSA: la nascita in uno stato diverso dallo
---   stato iniziale e' rifiutata prima del CHECK, E_DOC_STATO_INIZIALE_NON_VALIDO).
+-- ⚠️ Attesa cambiata: test 6 (una versione non nasce ATTIVA: la nascita in uno stato diverso dallo
+--   stato iniziale e' rifiutata, E_DOC_STATO_INIZIALE_NON_VALIDO).
 --
 -- Test: un listino con storia non si spegne con l'interruttore; una versione
---   CHIUSA ha sempre la fine validita'.
---   vendite.fn_listino_ha_storia, vendite.trgfn_listini_guard_spegnimento_storia,
---   CHECK chk_listini_versioni_chiusa_con_fine.
+--   non nasce attivata.
+--   vendite.fn_listino_ha_storia, vendite.trgfn_listini_guard_spegnimento_storia.
 -- Riferimento: decisione di Tid del 2026-10-21 («un listino con storia si
 --   spegne solo con la fine validita'»), D-1 del 2026-10-22 (che cosa e' la
 --   storia); richiesta BE §9.8 di brief-be-utenti-di-sviluppo. changeSet
 --   20261022-02 … -05; codice E_LISTINO_CON_STORIA_NON_SPEGNIBILE.
 --
 -- Semantica attesa (il contratto, non l'implementazione):
---   - un listino HA STORIA se ha almeno una versione ATTIVA o CHIUSA; una
+--   - un listino HA STORIA se ha almeno una versione fuori dalla bozza; una
 --     BOZZA non conta, e nemmeno l'assenza di versioni;
 --   - spegnere un listino con storia e' rifiutato col codice suo (il rimedio:
 --     la fine validita' alla versione), non con quello generico «figli prima»;
 --   - un listino senza storia si spegne;
---   - una versione inserita gia' CHIUSA senza fine validita' e' rifiutata.
+--   - una versione inserita gia' ATTIVA e' rifiutata dalla nascita.
 --
 -- Elenco test (plan 7):
 --   1) listino con una versione ATTIVA: ha storia
@@ -29,7 +28,7 @@
 --   3) listino senza versioni: non ha storia
 --   4) spegnere il listino con storia -> E_LISTINO_CON_STORIA_NON_SPEGNIBILE
 --   5) spegnere il listino senza versioni: passa
---   6) versione inserita CHIUSA senza valido_al -> E_DOC_STATO_INIZIALE_NON_VALIDO
+--   6) versione inserita gia' ATTIVA -> E_DOC_STATO_INIZIALE_NON_VALIDO
 --   7) il codice e' registrato, classe CONFLITTO_STATO
 --
 -- ⚠️ I rifiuti si asseriscono sul CODICE (CONSTRAINT_NAME dell'eccezione, o il
@@ -122,17 +121,17 @@ SELECT is(
 );
 
 -- ============================================================
--- 6) Una versione CHIUSA ha sempre la fine validita'
+-- 6) Una versione non nasce ATTIVA
 -- ============================================================
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(
         $$INSERT INTO vendite.listini_versioni (listino_id, codice_versione, valido_dal,
                                                 stato_doc_listino_versione_id)
-          VALUES (%s, 'PGTAP_CHIUSA', DATE '2020-01-01', %s)$$,
+          VALUES (%s, 'PGTAP_NATA_ATTIVA', DATE '2020-01-01', %s)$$,
         (SELECT con_bozza FROM t_senza),
-        script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'CHIUSA'))),
+        script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'ATTIVA'))),
     'E_DOC_STATO_INIZIALE_NON_VALIDO',
-    '6) una versione inserita gia'' CHIUSA senza fine validita'' -> E_DOC_STATO_INIZIALE_NON_VALIDO (non nasce CHIUSA)'
+    '6) una versione inserita gia'' ATTIVA -> E_DOC_STATO_INIZIALE_NON_VALIDO'
 );
 
 -- ============================================================

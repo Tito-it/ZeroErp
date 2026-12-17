@@ -265,9 +265,15 @@ SELECT dbops.fn_pgtap_apri_distinta(
 
 -- 8) Un rimborso PARZIALE: verso giusto, non supera → entra senza dire niente.
 SELECT lives_ok(
-  format($q$INSERT INTO pagamenti.vendite_contabili_righe
-             (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id, billing_account_id, scadenza_id, stato_id)
-           VALUES (%s, 'PGTAP_NC_RIMBORSO', script.fn_data_operativa(), -10.00, %s, %s, %s, %s)$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', %s,
+      'riferimento_ente', 'PGTAP_NC_RIMBORSO',
+      'data_pagamento', script.fn_data_operativa(),
+      'importo', -10.00,
+      'fattura_id', %s,
+      'billing_account_id', %s,
+      'scadenza_id', %s,
+      'stato_id', %s))$q$,
          (SELECT contabile_id FROM tmp_contabile),
          (SELECT fattura_id FROM tmp_rata_nc),
          (SELECT billing_account_id FROM tmp_rata_nc),
@@ -279,9 +285,13 @@ SELECT lives_ok(
 -- 9) ⭐ «Il cliente paga la nota di credito»: verso SBAGLIATO → il guard segnala.
 --    Prima di P-5 questa riga entrava senza rata, e nessuna capienza la vedeva.
 SELECT throws_like(
-  format($q$INSERT INTO pagamenti.vendite_contabili_righe
-             (contabile_id, importo, fattura_id, billing_account_id, scadenza_id, stato_id)
-           VALUES (%s, 15.00, %s, %s, %s, %s)$q$,
+  format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+      'contabile_id', %s,
+      'importo', 15.00,
+      'fattura_id', %s,
+      'billing_account_id', %s,
+      'scadenza_id', %s,
+      'stato_id', %s))$q$,
          (SELECT contabile_id FROM tmp_contabile),
          (SELECT fattura_id FROM tmp_rata_nc),
          (SELECT billing_account_id FROM tmp_rata_nc),
@@ -295,14 +305,18 @@ SELECT throws_like(
 );
 
 -- 10) ...e con la forzatura entra; registrato, l'elenco lo chiama col nome giusto.
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id, billing_account_id,
-     scadenza_id, stato_id, forzata, motivo_forzatura)
-SELECT (SELECT contabile_id FROM tmp_contabile), 'PGTAP_NC_PAGATA', script.fn_data_operativa(), 15.00,
-       r.fattura_id, r.billing_account_id, r.scadenza_id,
-       (SELECT stato_abbinata_id FROM tmp_refs_nc),
-       true, 'Il cliente ha pagato la nota di credito'
-  FROM tmp_rata_nc r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile),
+    'riferimento_ente', 'PGTAP_NC_PAGATA',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', 15.00,
+    'fattura_id', r.fattura_id,
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', r.scadenza_id,
+    'stato_id', (SELECT stato_abbinata_id FROM tmp_refs_nc),
+    'forzata', true,
+    'motivo_forzatura', 'Il cliente ha pagato la nota di credito'))
+  FROM tmp_rata_nc r; END $fx$;
 
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
     jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs_nc)),
@@ -339,15 +353,18 @@ SELECT dbops.fn_pgtap_apri_distinta(
     p_origine               => 'MANUALE'
   ) AS contabile_id;
 
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo, fattura_id, billing_account_id,
-     scadenza_id, stato_id, forzata, motivo_forzatura)
-SELECT (SELECT contabile_id FROM tmp_contabile_c), 'PGTAP_NC_SOVRA', script.fn_data_operativa(),
-       r.importo - 20.00,                           -- oltre il credito, nel verso giusto
-       r.fattura_id, r.billing_account_id, r.scadenza_id,
-       (SELECT stato_abbinata_id FROM tmp_refs_nc),
-       true, 'Rimborso calcolato su un dato vecchio'
-  FROM tmp_rata_nc_c r;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', (SELECT contabile_id FROM tmp_contabile_c),
+    'riferimento_ente', 'PGTAP_NC_SOVRA',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', r.importo - 20.00,
+    'fattura_id', r.fattura_id,
+    'billing_account_id', r.billing_account_id,
+    'scadenza_id', r.scadenza_id,
+    'stato_id', (SELECT stato_abbinata_id FROM tmp_refs_nc),
+    'forzata', true,
+    'motivo_forzatura', 'Rimborso calcolato su un dato vecchio'))
+  FROM tmp_rata_nc_c r; END $fx$;
 
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
     jsonb_build_object('stato_id', (SELECT stato_validata_id FROM tmp_refs_nc)),

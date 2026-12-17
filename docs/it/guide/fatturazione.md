@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -559,6 +559,11 @@ una riga di configurazione girata. L'ordine è sorvegliato due volte: da
 `_TASK_ORDER_DEPENDENCIES` in `pipeline_step_executor.py` (che rifiuta la sequenza invertita
 prima che il primo task scriva) e dal pgTAP sull'invariante (che impedisce al seed sbagliato di
 nascere).
+
+Il passo 4 rifà il piano da capo. Se una rata è già citata da un incasso, registrato o ancora in una
+distinta, il piano di quella fattura non si può rifare (`E_SCADENZE_RATE_IMPEGNATE`): l'errore resta nel
+suo registro, e il giro prosegue con le altre. Che cosa fare è in
+[Termini di pagamento](/guide/termini-di-pagamento).
 
 > Rollback: ammesso solo da stati **pre-fiscali** (DRAFT/EMESSA). `fn_annulla_lotto_da_draft`
 > **cancella** le fatture pre-fiscali del lotto (non numerate); le fiscali (DEFINITIVA in poi)
@@ -1142,8 +1147,8 @@ scoperti, fra ciò che il documento dichiara e ciò che lo compone.
 
 ```text
 riepiloghi IVA ──(5)──► totale_doc ──(6)──► totale_a_pagare ──(3/4)──► rate
-                                                   │
-                                                  (7)──► natura del documento
+                            │
+                           (7)──► natura del documento
 ```
 
 1. `totale_a_pagare` è `NULL` — i totali non sono mai stati calcolati;
@@ -1156,9 +1161,12 @@ riepiloghi IVA ──(5)──► totale_doc ──(6)──► totale_a_pagare 
 5. i riepiloghi IVA **non quadrano** con i totali di testata;
 6. `totale_a_pagare` **non è la somma dei suoi addendi**
    (`totale_doc` + fondi + arrotondamenti);
-7. **il segno contraddice la natura**: una nota di credito con totale a pagare
-   positivo, oppure un altro documento con totale negativo. Lo zero è ammesso da
-   entrambe le parti.
+7. **il segno contraddice la natura**: una nota di credito con `totale_doc`
+   positivo, oppure un altro documento con `totale_doc` negativo. Lo zero è
+   ammesso da entrambe le parti. Si guarda il totale del **documento** e non il
+   totale a pagare: un credito riportato più grande della fattura porta sotto zero
+   ciò che il cliente deve, e il documento resta una fattura
+   ([Le eccedenze](/guide/gestione-dei-pagamenti)).
 
 L'errore arriva con **tutti** i motivi insieme, non uno per volta: un solo
 rilancio dice all'operatore tutto ciò che manca al documento.

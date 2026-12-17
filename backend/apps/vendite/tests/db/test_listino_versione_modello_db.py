@@ -31,6 +31,9 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 9) VersioneListinoModelloDbTests.test_chiudi_dal_verbo
 10) VersioneListinoModelloDbTests.test_clona_dal_verbo
 10bis) VersioneListinoModelloDbTests.test_clona_salta_l_articolo_ritirato
+11) VersioneListinoModelloDbTests.test_lo_stato_visibile_dalle_date
+12) VersioneListinoModelloDbTests.test_l_ultima_finita_si_prolunga
+13) VersioneListinoModelloDbTests.test_i_prezzi_del_kit_portano_il_periodo_del_legame
 """
 from __future__ import annotations
 
@@ -52,7 +55,9 @@ from apps.vendite.services.listini_service import (
     fn_clone_versione,
     fn_delete_versione,
     fn_list_versioni,
+    fn_preview_bundle,
     fn_programma_chiusura_versione,
+    fn_save_bundle,
     fn_update_versione,
 )
 
@@ -126,7 +131,7 @@ class VersioneListinoModelloDbTests(unittest.TestCase):
     def test_la_riga_porta_stato_passaggi_e_motivo(self) -> None:
         v1, v2 = self._riga(self.v1), self._riga(self.v2)
         self.assertEqual(v1["stato"], "ATTIVA")
-        self.assertEqual(v1["azioni_permesse"], [])  # ATTIVA -> CHIUSA e' di processo
+        self.assertEqual(v1["azioni_permesse"], [])  # finisce con la sua data
         self.assertIs(v1["chiusura_programmata"], False)  # aperta
         self.assertEqual(v2["stato"], "BOZZA")
         self.assertEqual(v2["azioni_permesse"], ["attiva"])
@@ -315,3 +320,118 @@ class VersioneListinoModelloDbTests(unittest.TestCase):
         dal = self.v2_dal + timedelta(days=5)
         out = fn_clone_versione(self.listino_id, self.v2, {"codice_versione": "COPIA-R", "valido_dal": dal.isoformat()})
         self.assertEqual((out["righe_copiate"], out["righe_saltate"], out["righe_count"]), (1, 1, 1))
+
+    # Scopo: una BOZZA che e' gia' finita (dal mese scorso a ieri), con un prezzo.
+    def _bozza_gia_finita(self) -> int:
+        versione_id = self.repo.create_versione(self.listino_id, {
+            "codice_versione": f"V0-{uuid4().hex[:8].upper()}",
+            "valido_dal": self.oggi - timedelta(days=30),
+            "valido_al": self.oggi - timedelta(days=1),
+        })
+        self._con_un_prezzo(versione_id)
+        return versione_id
+
+    # 11. Lo stato visibile dei quattro casi (D-4 di brief-db-listino-versione-
+    #     chiusa-dalle-date), l'ordinamento che lo segue, e l'anteprima che
+    #     dice lo stato d'arrivo di una bozza gia' finita (D-6) senza scrivere.
+    #     Attivata, quella versione e' finita CON una successiva (V1): ferma.
+    def test_lo_stato_visibile_dalle_date(self) -> None:
+        v0 = self._bozza_gia_finita()
+        self._con_un_prezzo(self.v2)
+        attiva = {"stato": "ATTIVA"}
+        self.assertEqual(self._riga(v0)["stato_visibile"], "IN_BOZZA")  # qualunque siano le date
+
+        anteprima = fn_change_versione_state(self.listino_id, v0, {**attiva, "dry_run": True})
+        self.assertEqual((anteprima["stato_visibile"], anteprima["auto_close"]), ("FINITA", []))
+        self.assertEqual(self._riga(v0)["stato_visibile"], "IN_BOZZA")
+        anteprima = fn_change_versione_state(self.listino_id, self.v2, {**attiva, "dry_run": True})
+        self.assertEqual(anteprima["stato_visibile"], "FUTURA")
+
+        fn_change_versione_state(self.listino_id, v0, attiva)
+        fn_change_versione_state(self.listino_id, self.v2, attiva)
+        bozza = self.repo.create_versione(self.listino_id, {
+            "codice_versione": "V3", "valido_dal": self.v2_dal + timedelta(days=30),
+        })
+        righe, _ = fn_list_versioni(self.listino_id, order_by="stato_visibile", order_dir="asc")
+        self.assertEqual(
+            [(r["id"], r["stato_visibile"]) for r in righe],
+            [(bozza, "IN_BOZZA"), (self.v2, "FUTURA"), (self.v1, "IN_VIGORE"), (v0, "FINITA")],
+        )
+        # La fine scritta e' «programmata» solo finche' non e' passata.
+        self.assertIs(self._riga(self.v1)["chiusura_programmata"], True)
+        ferma = self._riga(v0)
+        self.assertIs(ferma["chiusura_programmata"], False)
+        self.assertEqual(
+            (ferma["chiusura_blocco_reason"], ferma["chiusura_blocco_reason_key"]),
+            ("VERSIONE_CHIUSA", "vendite.listini.azione_reason.versione_chiusa_con_successiva"),
+        )
+        errore = self._rifiuto(
+            lambda: fn_programma_chiusura_versione(self.listino_id, v0, {"valido_al": self.oggi.isoformat()}),
+        )
+        self.assertEqual(errore.code, "E_LISTINO_VERSIONE_NON_CHIUDIBILE")
+
+    # 12. L'ultima versione finita si riapre da «Chiudi» (D-2): con una fine
+    #     nuova o senza. Il caso si costruisce: un listino a parte, con la sola
+    #     versione finita ieri.
+    def test_l_ultima_finita_si_prolunga(self) -> None:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT listino_id, listino_versione_id FROM dbops.fn_pgtap_crea_listino("
+                " (SELECT utility_id FROM _mondo), 'ultima finita', %s, %s)",
+                [self.oggi - timedelta(days=30), self.oggi - timedelta(days=1)],
+            )
+            listino_id, versione_id = cur.fetchone()
+        finita = fn_list_versioni(listino_id)[0][0]
+        self.assertEqual((finita["id"], finita["stato_visibile"]), (versione_id, "FINITA"))
+        self.assertIsNone(finita["chiusura_blocco_reason"])
+
+        fine = self.oggi + timedelta(days=20)
+        out = fn_programma_chiusura_versione(listino_id, versione_id, {"valido_al": fine.isoformat()})
+        self.assertEqual(
+            (out["stato_visibile"], out["valido_al"], out["chiusura_programmata"]), ("IN_VIGORE", fine, True),
+        )
+        out = fn_programma_chiusura_versione(listino_id, versione_id, {"valido_al": None})
+        self.assertEqual((out["stato_visibile"], out["valido_al"]), ("IN_VIGORE", None))
+
+    # 13. Il prezzo di un componente porta il periodo del LEGAME, non quello
+    #     della versione (D-8): un legame che comincia prima e finisce dopo la
+    #     versione resta intero, quindi prolungata la versione il prezzo c'e'.
+    #     Un legame che non tocca il periodo della versione si salta.
+    def test_i_prezzi_del_kit_portano_il_periodo_del_legame(self) -> None:
+        versione_id = self.repo.create_versione(self.listino_id, {
+            "codice_versione": "VK", "valido_dal": self.v2_dal, "valido_al": self.v2_dal + timedelta(days=10),
+        })
+        legame_dal, legame_al = self.oggi - timedelta(days=5), self.v2_dal + timedelta(days=90)
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dbops.fn_pgtap_crea_articolo(%s, false, p_listino_tipologia_id =>"
+                " (SELECT listino_tipologia_id FROM catalogo.articoli WHERE id = %s), p_is_composito => TRUE)",
+                [f"LSMOD-KIT-{uuid4().hex[:8].upper()}", self.articolo_id],
+            )
+            kit = str(cur.fetchone()[0])
+            legami = []
+            for dal, al in ((legame_dal, legame_al), (legame_al + timedelta(days=1), None)):
+                cur.execute(
+                    "INSERT INTO catalogo.articoli_componenti"
+                    " (prodotto_id, componente_id, coeff_qta, valido_dal, valido_al)"
+                    " VALUES (%s, %s, 1, %s, %s) RETURNING id::text",
+                    [kit, self.articolo_id, dal, al],
+                )
+                legami.append(cur.fetchone()[0])
+        esito = fn_save_bundle(self.listino_id, versione_id, kit, [
+            {"articolo_componente_id": legame, "articolo_figlio_id": self.articolo_id, "prezzo": "12"}
+            for legame in legami
+        ])
+        self.assertEqual((esito["inseriti"], esito["skipped_no_overlap"]), (1, 1))
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT articolo_componente_id::text, valido_dal, valido_al, prezzo"
+                "  FROM vendite.listini_righe_componenti WHERE listino_versione_id = %s AND attivo",
+                [versione_id],
+            )
+            self.assertEqual(cur.fetchall(), [(legami[0], legame_dal, legame_al, Decimal("12"))])
+        anteprima = fn_preview_bundle(self.listino_id, versione_id, kit)
+        self.assertEqual(
+            [(str(r["articolo_componente_id"]), r["prezzo_suggerito"]) for r in anteprima],
+            [(legami[0], Decimal("12"))],
+        )

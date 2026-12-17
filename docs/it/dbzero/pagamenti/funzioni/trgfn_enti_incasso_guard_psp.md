@@ -30,8 +30,10 @@ BEGIN
   --   - soggetto_ruolo_id e' obbligatorio;
   --   - il ruolo e' un ruolo PSP;
   --   - il PSP e' censito in anagrafiche.psp (acceso o spento);
-  --   - solo per un canale ACCESO: il PSP e' acceso. Un canale
-  --     spento si modifica anche col PSP spento.
+  --   - solo per un canale IN USO (acceso e non ritirato): il PSP
+  --     e' acceso. Un canale spento o ritirato si modifica anche
+  --     col PSP spento.
+  -- Sugli altri tipi il prestatore non c'e'.
   --   Il verso opposto (un PSP con canali accesi non si spegne)
   --   lo tiene anagrafiche.trgfn_psp_guard_enti_incasso_attivi.
   -- =========================================================
@@ -97,7 +99,8 @@ BEGIN
     END IF;
 
     -- L'acceso del PSP conta solo per un canale che lavora.
-    IF NEW.attivo IS TRUE AND v_psp_attivo IS NOT TRUE THEN
+    IF NEW.attivo IS TRUE AND NOT script.fn_e_obsoleto(NEW.obsoleto_dal)
+       AND v_psp_attivo IS NOT TRUE THEN
       PERFORM script.fn_log_and_raise_error(
         'database', 'pagamenti.trgfn_enti_incasso_guard_psp', 'E_ENTE_INCASSO_PSP_SPENTO',
         jsonb_build_object(
@@ -111,6 +114,17 @@ BEGIN
         NEW.codice
       );
     END IF;
+  ELSIF NEW.soggetto_ruolo_id IS NOT NULL THEN
+    PERFORM script.fn_log_and_raise_error(
+      'database', 'pagamenti.trgfn_enti_incasso_guard_psp', 'E_ENTE_INCASSO_RUOLO_SOLO_PSP',
+      jsonb_build_object(
+        'campo', 'soggetto_ruolo_id',
+        'soggetto_ruolo_id', NEW.soggetto_ruolo_id,
+        'tipo', NEW.tipo
+      ),
+      NULL::uuid,
+      NEW.codice, NEW.tipo
+    );
   END IF;
 
   RETURN NEW;
@@ -118,7 +132,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_enti_incasso_guard_psp()
-IS 'Guard BEFORE INSERT OR UPDATE di pagamenti.enti_incasso per i canali di tipo PSP. Su ogni scrittura il ruolo c''e'' (E_ENTE_INCASSO_PSP_SOGGETTO_RUOLO_OBBLIGATORIO), e'' un ruolo PSP (E_ENTE_INCASSO_PSP_RUOLO_NON_PSP) e il PSP e'' censito in anagrafiche.psp (E_ENTE_INCASSO_PSP_NON_CENSITO). Un canale acceso vuole il PSP acceso (E_ENTE_INCASSO_PSP_SPENTO); uno spento si modifica anche col PSP spento. Il verso opposto lo tiene anagrafiche.trgfn_psp_guard_enti_incasso_attivi.';
+IS 'Guard BEFORE INSERT OR UPDATE di pagamenti.enti_incasso sul prestatore. Su un canale PSP il ruolo c''e'' (E_ENTE_INCASSO_PSP_SOGGETTO_RUOLO_OBBLIGATORIO), e'' un ruolo PSP (E_ENTE_INCASSO_PSP_RUOLO_NON_PSP) e il PSP e'' censito in anagrafiche.psp (E_ENTE_INCASSO_PSP_NON_CENSITO). Un canale in uso, acceso e non ritirato, vuole il PSP acceso (E_ENTE_INCASSO_PSP_SPENTO); uno spento o ritirato si modifica anche col PSP spento. Su un altro tipo il ruolo e'' vuoto (E_ENTE_INCASSO_RUOLO_SOLO_PSP). Il verso opposto lo tiene anagrafiche.trgfn_psp_guard_enti_incasso_attivi.';
 ```
 
 </div>

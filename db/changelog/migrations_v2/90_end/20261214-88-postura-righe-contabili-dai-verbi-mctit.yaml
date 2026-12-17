@@ -1,0 +1,103 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE RIGHE CONTABILI DAI VERBI: la postura su dev (forward)
+#   Brief: brief-db-revisione-pagamenti §15.2 (giro 3), Q1 (a).
+#
+#   - pagamenti.vendite_contabili_righe in sola lettura per l'app: le righe le
+#     scrivono i cinque verbi, il ripensamento, la chiusura dello scarto, la
+#     registrazione, il sync dei fondi e la conferma delle sistemazioni, tutti del
+#     proprietario;
+#   - i tre building block (riga bloccata, cliente della fattura, lucchetti)
+#     senza EXECUTE per l'app;
+#   - i cinque verbi: niente PUBLIC, EXECUTE all'app.
+#
+#   Il loop ci_apply 20260205-41 ripete la postura a ogni passata
+#   (v_tabelle_sola_lettura_app, v_fn_riservate) e il provisioning la scrive alla
+#   nascita del database: questo changeSet la porta su dev subito.
+#   Presidio: db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261214-88-postura-righe-contabili-dai-verbi-mctit.yaml
+
+  - changeSet:
+      id: 20261214-88-postura-righe-contabili-dai-verbi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Pagamenti: le righe contabili in sola lettura per l'app; i building block dei verbi riservati; i
+        cinque verbi delle righe senza PUBLIC ed eseguibili dall'app.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            # I cinque verbi devono essere del proprietario: senza, chiudere la
+            # tabella fermerebbe l'app.
+            expectedResult: "5"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'pagamenti'
+                 AND p.prosecdef
+                 AND p.proname IN ('fn_crea_riga_contabile', 'fn_modifica_riga_contabile',
+                                   'fn_abbina_riga_contabile', 'fn_cambia_stato_riga_contabile',
+                                   'fn_elimina_riga_contabile');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_crea_riga_contabile(pagamenti.vendite_contabili.id%TYPE, jsonb) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_modifica_riga_contabile(pagamenti.vendite_contabili_righe.id%TYPE, jsonb) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_abbina_riga_contabile(pagamenti.vendite_contabili_righe.id%TYPE, pagamenti.vendite_contabili_righe.fattura_id%TYPE, pagamenti.vendite_contabili_righe.scadenza_id%TYPE, pagamenti.vendite_contabili_righe.forzata%TYPE, pagamenti.vendite_contabili_righe.motivo_forzatura%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_cambia_stato_riga_contabile(pagamenti.vendite_contabili_righe.id%TYPE, pagamenti.vendite_contabili_righe_stati.codice_interno%TYPE, pagamenti.vendite_contabili_righe.motivo_sospeso%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_elimina_riga_contabile(pagamenti.vendite_contabili_righe.id%TYPE) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_prendi_riga_contabile(config.user_emittenti_fiscali.auth_user_id%TYPE, pagamenti.vendite_contabili_righe.id%TYPE, text) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_get_cliente_fattura_da_abbinare(config.user_emittenti_fiscali.auth_user_id%TYPE, vendite.fatture.id%TYPE, text) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_prendi_lucchetti_fatture(bigint[]) FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip della postura delle righe contabili.';
+                      RETURN;
+                  END IF;
+
+                  GRANT  SELECT                 ON TABLE pagamenti.vendite_contabili_righe TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE pagamenti.vendite_contabili_righe FROM zeroerp_app;
+
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_prendi_riga_contabile(config.user_emittenti_fiscali.auth_user_id%TYPE, pagamenti.vendite_contabili_righe.id%TYPE, text) FROM zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_get_cliente_fattura_da_abbinare(config.user_emittenti_fiscali.auth_user_id%TYPE, vendite.fatture.id%TYPE, text) FROM zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_prendi_lucchetti_fatture(bigint[]) FROM zeroerp_app;
+
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_crea_riga_contabile(pagamenti.vendite_contabili.id%TYPE, jsonb) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_modifica_riga_contabile(pagamenti.vendite_contabili_righe.id%TYPE, jsonb) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_abbina_riga_contabile(pagamenti.vendite_contabili_righe.id%TYPE, pagamenti.vendite_contabili_righe.fattura_id%TYPE, pagamenti.vendite_contabili_righe.scadenza_id%TYPE, pagamenti.vendite_contabili_righe.forzata%TYPE, pagamenti.vendite_contabili_righe.motivo_forzatura%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_cambia_stato_riga_contabile(pagamenti.vendite_contabili_righe.id%TYPE, pagamenti.vendite_contabili_righe_stati.codice_interno%TYPE, pagamenti.vendite_contabili_righe.motivo_sospeso%TYPE) TO zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION pagamenti.fn_elimina_riga_contabile(pagamenti.vendite_contabili_righe.id%TYPE) TO zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Riapre la tabella all'app. Senza togliere le voci dal loop 20260205-41 e dal
+              -- provisioning, la passata ci_apply successiva richiude.
+              DO $riapri$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  GRANT INSERT, UPDATE, DELETE ON TABLE pagamenti.vendite_contabili_righe TO zeroerp_app;
+              END
+              $riapri$;

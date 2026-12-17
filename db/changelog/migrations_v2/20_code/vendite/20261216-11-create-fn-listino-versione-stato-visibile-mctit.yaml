@@ -1,0 +1,80 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_listino_versione_stato_visibile: lo stato che l'operatore vede
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, D-4 e R-DB-1.
+#
+#   Lo stato del documento dice solo «bozza» o «attivata». Se la versione e' futura,
+#   in vigore o finita lo dicono le sue date, e si calcola in un posto solo.
+#   Prende i valori e non l'id: la lista la chiama in CROSS JOIN LATERAL su ogni riga,
+#   senza rileggere la tabella. Sempre una riga (ROWS 1).
+#   Una versione spenta (attivo = false) e' sempre una bozza: fuori dalla bozza attivo non
+#   si cambia, e una bozza spenta non si attiva. Non serve un quinto valore.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261216-11-create-fn-listino-versione-stato-visibile-mctit.yaml
+
+  - changeSet:
+      id: 20261216-11-create-fn-listino-versione-stato-visibile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Lo stato visibile di una versione di listino (in bozza, futura, in vigore, finita), con codice, descrizione e ordine.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION vendite.fn_listino_versione_stato_visibile(
+                  p_stato_id   vendite.listini_versioni.stato_doc_listino_versione_id%TYPE,
+                  p_valido_dal vendite.listini_versioni.valido_dal%TYPE,
+                  p_valido_al  vendite.listini_versioni.valido_al%TYPE)
+              RETURNS TABLE(
+                  -- Nudi dichiarati: valori calcolati, nessuna colonna dietro.
+                  codice      text,
+                  descrizione text,
+                  ordine      integer)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              BEGIN ATOMIC
+                SELECT v.codice, v.descrizione, v.ordine
+                  FROM (SELECT CASE
+                                 WHEN (SELECT s.iniziale
+                                         FROM config.stati_doc_listino_versioni s
+                                        WHERE s.id = p_stato_id)           THEN 1
+                                 WHEN script.fn_validita_finita(p_valido_al) THEN 4
+                                 WHEN p_valido_dal > script.fn_data_operativa() THEN 2
+                                 ELSE 3
+                               END AS ordine) q
+                  JOIN (VALUES ('IN_BOZZA'::text, 'in bozza'::text,  1),
+                               ('FUTURA',         'futura',          2),
+                               ('IN_VIGORE',      'in vigore',       3),
+                               ('FINITA',         'finita',          4)) v(codice, descrizione, ordine)
+                    ON v.ordine = q.ordine;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_listino_versione_stato_visibile(vendite.listini_versioni.stato_doc_listino_versione_id%TYPE, vendite.listini_versioni.valido_dal%TYPE, vendite.listini_versioni.valido_al%TYPE) IS
+                  'Lo stato di una versione di listino come lo vede l''operatore, dai valori della riga (stato, inizio, fine). Una riga sempre: codice, descrizione e ordine. IN_BOZZA (1): lo stato iniziale del vocabolario config.stati_doc_listino_versioni, qualunque siano le date; fuori dalla bozza decidono le date, alla data operativa: FINITA (4, script.fn_validita_finita della fine), FUTURA (2, comincia dopo oggi), IN_VIGORE (3, il resto). ordine serve a ordinare una lista, descrizione a comporre un messaggio; la traduzione a video parte dal codice. Non legge attivo: fuori dalla bozza attivo non si cambia e una bozza spenta non si attiva, quindi una versione spenta e'' in bozza. Si chiama in CROSS JOIN LATERAL sulle righe di vendite.listini_versioni. SECURITY INVOKER, STABLE, ROWS 1, BEGIN ATOMIC.';
+
+              GRANT EXECUTE ON FUNCTION vendite.fn_listino_versione_stato_visibile(vendite.listini_versioni.stato_doc_listino_versione_id%TYPE, vendite.listini_versioni.valido_dal%TYPE, vendite.listini_versioni.valido_al%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION vendite.fn_listino_versione_stato_visibile(vendite.listini_versioni.stato_doc_listino_versione_id%TYPE, vendite.listini_versioni.valido_dal%TYPE, vendite.listini_versioni.valido_al%TYPE);

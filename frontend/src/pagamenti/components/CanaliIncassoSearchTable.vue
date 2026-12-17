@@ -176,6 +176,9 @@ onMounted(() => store.fetchList())
             :value="t(data.attivo ? 'common.yes' : 'common.no')"
             :severity="data.attivo ? 'success' : 'secondary'"
           />
+          <!-- Un canale ritirato resta acceso: senza questo segno la riga
+               direbbe «in uso» di un canale che non si usa piu'. -->
+          <Tag v-if="data.ritirato" class="ml-05" :value="t('pagamenti.canali.ritiro.ritirato')" severity="warn" />
         </template>
         <template #actions="{ data }">
           <RowActionsMenu :row="data" :actions="buildRowActions(data)" />

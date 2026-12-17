@@ -75,16 +75,17 @@
 | trg_emittenti_fiscali_a10_emittenti_fiscali_billing_acco_b98811 | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('anagrafiche', 'emittenti_fiscali_billing_account', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
 | trg_emittenti_fiscali_a10_emittenti_fiscali_porte_block_5a3683 | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('anagrafiche', 'emittenti_fiscali_porte', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
 | trg_emittenti_fiscali_a10_emittenti_fiscali_utilities_bl_fafe8a | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('anagrafiche', 'emittenti_fiscali_utilities', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
+| trg_emittenti_fiscali_a10_enti_incasso_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('pagamenti', 'enti_incasso', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
 | trg_emittenti_fiscali_a10_fatturazione_lotti_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'fatturazione_lotti', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
 | trg_emittenti_fiscali_a10_fatture_arrotondamenti_scope_b_ba9afa | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'fatture_arrotondamenti_scope', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
 | trg_emittenti_fiscali_a10_fatture_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'fatture', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
 | trg_emittenti_fiscali_a10_fatture_fondi_fattura_source_b_e76406 | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'fatture_fondi_fattura_source', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
-| trg_emittenti_fiscali_a10_guard_codice_forma_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma()` |
 | trg_emittenti_fiscali_a10_guard_codice_forma_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma()` |
+| trg_emittenti_fiscali_a10_guard_codice_forma_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_codice_forma()` |
 | trg_emittenti_fiscali_a10_guard_regime_conferma_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_regime_conferma()` |
 | trg_emittenti_fiscali_a10_guard_regime_conferma_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_regime_conferma()` |
-| trg_emittenti_fiscali_a10_guard_ritiro_gestore_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()` |
 | trg_emittenti_fiscali_a10_guard_ritiro_gestore_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()` |
+| trg_emittenti_fiscali_a10_guard_ritiro_gestore_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_guard_ritiro_gestore()` |
 | trg_emittenti_fiscali_a10_identita_digitali_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('anagrafiche', 'identita_digitali', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
 | trg_emittenti_fiscali_a10_listini_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'listini', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
 | trg_emittenti_fiscali_a10_lotti_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('magazzino', 'lotti', 'emittente_fiscale_id', 'id', 'attivo')` |
@@ -94,8 +95,8 @@
 | trg_emittenti_fiscali_a10_parameter_overrides_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('config', 'parameter_overrides', 'emittente_fiscale_id', 'id', 'attivo')` |
 | trg_emittenti_fiscali_a10_pratiche_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('pratiche', 'pratiche', 'emittente_fiscale_id', 'id', 'attivo')` |
 | trg_emittenti_fiscali_a10_preventivi_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'preventivi', 'emittente_fiscale_id', 'id', 'attivo')` |
-| trg_emittenti_fiscali_a10_regimi_fiscali_require_attivo_a46c76 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'regimi_fiscali', 'attivo', 'regime_fiscale_rf', 'codice_interno')` |
 | trg_emittenti_fiscali_a10_regimi_fiscali_require_attivo_a46c76 | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'regimi_fiscali', 'attivo', 'regime_fiscale_rf', 'codice_interno')` |
+| trg_emittenti_fiscali_a10_regimi_fiscali_require_attivo_a46c76 | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'regimi_fiscali', 'attivo', 'regime_fiscale_rf', 'codice_interno')` |
 | trg_emittenti_fiscali_a10_registri_fatturazione_block_de_9c00ca | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'registri_fatturazione', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
 | trg_emittenti_fiscali_a10_resi_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'resi', 'emittente_fiscale_id', 'id', 'attivo')` |
 | trg_emittenti_fiscali_a10_sistemazioni_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('pagamenti', 'sistemazioni', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
@@ -106,8 +107,8 @@
 | trg_emittenti_fiscali_a10_user_emittenti_fiscali_block_d_f876e4 | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('config', 'user_emittenti_fiscali', 'emittente_fiscale_id', 'id', 'attivo')` |
 | trg_emittenti_fiscali_a10_vendite_contabili_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('pagamenti', 'vendite_contabili', 'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id', 'attivo')` |
 | trg_emittenti_fiscali_a10_workflow_definizioni_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('pratiche', 'workflow_definizioni', 'emittente_fiscale_id', 'id', 'attivo')` |
-| trg_emittenti_fiscali_a15_codice_maiuscolo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
 | trg_emittenti_fiscali_a15_codice_maiuscolo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
+| trg_emittenti_fiscali_a15_codice_maiuscolo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
 | trg_emittenti_fiscali_a20_regime_conferma_upd | BEFORE | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_regime_conferma()` |
 | trg_emittenti_fiscali_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_emittenti_fiscali_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.psp`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -64,9 +64,10 @@ tabella è nel registro `config.storico_set_storicizza`, classe `C`.
 
 Un canale d'incasso di tipo PSP, in `pagamenti.enti_incasso`, nomina un ruolo `PSP`. I due versi:
 
-* **il canale acceso vuole il PSP acceso**: un canale nasce, si riaccende o cambia ruolo solo su un PSP censito e
-  acceso (`pagamenti.trgfn_enti_incasso_guard_psp`). Un canale spento si modifica anche col PSP spento;
-* **il PSP con canali accesi non si spegne** (`E_PSP_ENTI_INCASSO_ATTIVI`): prima si spengono i canali, poi il PSP.
+* **il canale in uso vuole il PSP acceso**: un canale nasce, si riaccende o torna dal ritiro solo su un PSP censito e
+  acceso (`pagamenti.trgfn_enti_incasso_guard_psp`). Un canale spento o ritirato si modifica anche col PSP spento;
+* **il PSP con canali in uso non si spegne** (`E_PSP_ENTI_INCASSO_ATTIVI`): prima si ritirano i canali, o si spengono
+  quelli senza distinte, poi il PSP.
   Il controllo conta i canali di ogni azienda, anche quelli che chi agisce non vede.
 
 Il canale nomina il ruolo, non la riga dei PSP: nessuna chiave esterna punta alla tabella, perché il ruolo del

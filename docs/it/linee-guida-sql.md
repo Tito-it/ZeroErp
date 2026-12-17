@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -428,8 +428,9 @@ serve scrivere `BEGIN/EXCEPTION` per l'all-or-nothing (i blocchi `EXCEPTION` ser
 
 * **`SECURITY INVOKER`** (esplicito): gira come il ruolo chiamante → RLS e scope emittente restano
   applicati identici. Mai `SECURITY DEFINER` senza motivazione documentata.
-* **Tipi ancorati con `%TYPE`** (parametri, DECLARE, RETURNS / RETURNS TABLE, COMMENT); array
-  `bigint[]` espliciti (`colonna%TYPE[]` non esiste in PostgreSQL).
+* **Tipi ancorati con `%TYPE`** (parametri, DECLARE, RETURNS / RETURNS TABLE, COMMENT); gli
+  array si ancorano solo nel `DECLARE` (`colonna%TYPE[]`): in una firma o in un `RETURNS` la
+  stessa forma è un errore di sintassi, e lì il tipo resta `bigint[]`, col perché accanto.
 * **Delega ai trigger** esistenti audit (`data_update`/`user_update`), `tx_id`, storico,
   `gen_codice`: la madre fa solo le scritture di dominio.
 * **Riusa le figlie** invece di duplicare: una fn condivisa (es. `pratiche.fn_crea_pratica`) usata
@@ -492,6 +493,12 @@ valore (un progressivo, un «trova o crea»), la madre prende un lock di transaz
   riga (`40P01`). ⚠️ Un lucchetto di riga chiede il privilegio di `UPDATE` e passa dalle policy di
   modifica: su una tabella in RLS, dentro una funzione `INVOKER`, la riga che chi scrive non può
   modificare non si trova.
+* ⛔ **Il blocco di una riga e la lettura del suo stato sono due istruzioni.** Prima `PERFORM 1 FROM <tabella> WHERE id = … FOR UPDATE`,
+  col perimetro nel `WHERE`, e il controllo su `FOUND`; poi la `SELECT` con il join sulla tabella degli stati. In una frase sola
+  (`… JOIN stati s ON s.id = d.stato_id … FOR UPDATE OF d`), se un'altra sessione cambia lo stato durante l'attesa, PostgreSQL
+  rilegge la riga bloccata ma non quella in join: il join non la trova più e la funzione risponde «non esiste». Con un
+  `LEFT JOIN` la colonna diventa `NULL`, e un `COALESCE(…, false)` apre il controllo. Un pgTAP non lo vede, perché gira in una
+  sessione sola: lo presidia `dbops/test-presidio-blocco-e-stato-in-join-v1`, che legge i corpi.
 * **Più lucchetti in un'istruzione si prendono tutti nello stesso ordine**, calcolato dalla chiave e non
   dall'id di chi li chiede.
 * ⛔ **Ciò che il controllo legge sta tutto dentro la chiave del lock.** Un lock più stretto della
@@ -640,7 +647,7 @@ un marcatore di revisione (`rev`), l'id di un changeSet, l'hash di un commit.
   (dal `20261111-18`) non le porta, in nessuno schema. Ferma il debito **nuovo**; il pregresso non
   blocca. Un'eccezione vera si dichiara in testa al file: `# comment-al-presente: ammesso — <perché>`.
 * `db/pgtap/dbops/test-comment-al-presente-v1.sql`, sul database vivo: nessun COMMENT degli schemi
-  la cui famiglia è riscritta (`dbops`, `maintenance`, `catalogo`, `documenti`, `ui`), degli oggetti fuori
+  la cui famiglia è riscritta (l'elenco sta nel file: da `dbops` e `catalogo` fino a `magazzino` e `pagamenti`), degli oggetti fuori
   schema riscritti con loro, né di quelli che `dbops.fn_storico_arma_scope` scrive sulle shadow di
   `storico`, le porta. Uno schema entra nella lista del file quando la sua famiglia è riscritta: il
   presidio è uno, col perimetro in elenco, non un file per schema. ⚠️ Lo schema di un trigger e di una
@@ -736,7 +743,9 @@ parametri, `RETURNS` / `RETURNS TABLE`, `DECLARE` (anche nei blocchi `DO`) e le 
 il valore è il riflesso, e nasce col tipo che la colonna ha in quel momento.
 
 * **Dove non c'è una colonna di cui il valore sia il riflesso** (un conteggio, un interruttore del
-  chiamante, una chiave polimorfa, un array) si scrive il tipo esplicito, con la ragione accanto.
+  chiamante, una chiave polimorfa) si scrive il tipo esplicito, con la ragione accanto.
+* **Un array si ancora nel `DECLARE`** (`colonna%TYPE[]`); in una firma la stessa forma è un errore
+  di sintassi, e lì resta `bigint[]` con la ragione.
 * **Il confine è «le funzioni sì, le tabelle no».** PostgreSQL accetta `%TYPE` ovunque si nomini
   la firma di una funzione (in `COMMENT ON FUNCTION` e `DROP FUNCTION` lo converte con un
   `NOTICE`) e lo rifiuta con un errore di sintassi nel DDL di tabella (`CREATE TABLE`,
@@ -1160,20 +1169,25 @@ Per la gestione automatizzata degli EXCLUDE con WHERE: `dbops.automazione_overla
 
 ### 7c. Ciclo stato + finestra di validita`
 
-Quando una tabella ha **sia** una colonna `stato` (ciclo vita gestionale: es. `BOZZA` / `ATTIVA` / `CHIUSA`) **sia** un intervallo `valido_dal`/`valido_al` (o `validita` daterange), valgono queste regole.
+Quando una tabella ha **sia** una colonna `stato` (ciclo vita gestionale: es. `DRAFT` / `ATTIVO` / `CESSATO`) **sia** un intervallo `valido_dal`/`valido_al` (o `validita` daterange), valgono queste regole.
 
 **Principio fail-safe: le date comandano, lo stato discrimina operativo da preparazione.**
 
 1. **Applicabilita' operativa = date + whitelist stati operativi**. I lookup di business e i filtri di efficacia usano `attivo = TRUE AND stato IN (<lista_operativi>) AND validita @> data_riferimento`. La lista degli stati operativi e' dichiarata nella doc manuale della tabella. Questa regola vale per le tabelle che hanno stati di **preparazione** (es. `BOZZA`) che condividono volutamente date sovrapposte con stati operativi (es. workflow clone+publish per `listini_versioni`). Per tabelle senza stati di preparazione, lo stato e' solo gestionale e il filtro `stato` puo' essere omesso dai lookup operativi.
 
-   **Whitelist vs blacklist**: preferire `stato IN ('ATTIVA','CHIUSA')` a `stato != 'BOZZA'`; la whitelist esplicita non include automaticamente futuri stati intermedi.
+   **Whitelist vs blacklist**: preferire l'elenco degli stati operativi (`stato IN ('ATTIVO','CESSATO')`) a `stato != 'DRAFT'`; la whitelist esplicita non include automaticamente futuri stati intermedi.
 
 2. **`stato` = workflow gestionale**. Transizioni governate dall'utente e vincolate da un guard trigger (`trgfn_<tabella>_guard_transizione_stato`, fase `_a10_`, `BEFORE UPDATE OF <col_stato>`). Lo stato serve a UI, audit, reportistica, dashboard — e per distinguere stati di preparazione da stati operativi (punto 1).
 3. **Transizione verso lo stato terminale**: la regola del guard puo' includere una **precondizione temporale** (`valido_al IS NOT NULL AND valido_al < CURRENT_DATE`) per evitare incoerenze strutturali (stato "chiuso" con finestra ancora aperta). Stessa regola vale per l'utente (via API/service) e per il job di sync.
 4. **Sync stato -> data**: il framework parametrico **`dbops.fn_apply_chiusura_scadenze()`** + job pgAgent unico **`chiusura_scadenze_daily`** (00:05) esegue l'UPDATE massivo `stato = terminale` per le righe scadute (`valido_al < CURRENT_DATE`) su tutte le tabelle configurate. L'UPDATE attraversa il guard trigger e lo soddisfa per costruzione. Vedi sotto "Framework dbops.automazione_chiusura_scadenze".
-5. **Niente trigger di sync `valido_al` -> `stato`** e nessuna colonna generata: lo stato **non e'** derivato in tempo reale dalla data (es. l'utente puo' programmare `valido_al` futuro e lo stato resta ATTIVA finche' il job non scatta). La sincronizzazione e' asincrona e "cosmetica".
+5. **Niente trigger di sync `valido_al` -> `stato`** e nessuna colonna generata: lo stato **non e'** derivato in tempo reale dalla data (es. l'utente puo' programmare `valido_al` futuro e lo stato resta ATTIVO finche' il job non scatta). La sincronizzazione e' asincrona e "cosmetica".
 6. **INSERT**: non vincolare l'INSERT con la matrice transizioni (per permettere seed/import con stati diretti). Il guard scatta solo su UPDATE OF stato.
 7. **Semantica `valido_al`**: ultimo giorno **incluso** (convenzione della colonna generata `validita`, §7b: bounds <code>[]</code> canonicalizzati a <code>[)</code>). Esempio: `valido_al = 2026-04-26` → la riga e' operativamente valida fino al 2026-04-26 23:59:59, scade dal 2026-04-27. Conseguenza: la query `valido_al < CURRENT_DATE` chiude **dal giorno successivo** a `valido_al` — schedule 00:05 cattura al primo momento utile dopo il cambio data.
+
+⭐ **Uno stato terminale serve solo se dice qualcosa che la data non dice.** La versione di listino non ne
+ha: gli stati sono due, bozza e attivata, e che sia futura, in vigore o finita si legge dalle date
+(`vendite.fn_listino_versione_stato_visibile`). Non ha quindi niente da sincronizzare, e non entra nel
+framework qui sotto.
 
 ⚠️ **`ordine` su un vocabolario di stati ordina la presentazione, non il ciclo di vita.** Non è
 garantito monotono né valorizzato, e gli stati di annullo stanno spesso in alto. Uno stato «con un
@@ -1194,13 +1208,12 @@ La logica di chiusura per scadenza e' centralizzata in un framework parametrico.
 **Tipologie supportate** (colonna `tipo_stato`):
 
 * **VARCHAR**: `stato` e' colonna varchar diretta + CHECK constraint. Oggi nessuna testata configurata la usa.
-* **FK**: `stato` e' FK a tabella catalogo, codici espressi come `codice_interno` (immutabile per `lock_columns`). Esempi `vendite.contratti.stato_doc_contratto_id` -> `config.stati_doc_contratti` e `vendite.listini_versioni.stato_doc_listino_versione_id` -> `config.stati_doc_listino_versioni`.
+* **FK**: `stato` e' FK a tabella catalogo, codici espressi come `codice_interno` (immutabile per `lock_columns`). Esempi `vendite.contratti.stato_doc_contratto_id` -> `config.stati_doc_contratti` e `vendite.preventivi.stato_doc_preventivo_id` -> `config.stati_doc_preventivi`.
 
 **Esempio righe seed** (`80_data/sql/dbops/automazione_chiusura_scadenze.csv`):
 
 ```csv
 schema_tabella,nome_tabella,col_stato,tipo_stato,stato_attivo_codice,stato_chiuso_codice,fk_lookup_schema,fk_lookup_table,verbo_chiusura
-vendite,listini_versioni,stato_doc_listino_versione_id,FK,ATTIVA,CHIUSA,config,stati_doc_listino_versioni,vendite.fn_chiudi_versioni_listino_scadute
 vendite,contratti,stato_doc_contratto_id,FK,ATTIVO,CESSATO,config,stati_doc_contratti,vendite.fn_cessa_contratti_scaduti
 vendite,preventivi,stato_doc_preventivo_id,FK,EMESSO,SCADUTO,config,stati_doc_preventivi,vendite.fn_chiudi_preventivi_scaduti
 ```
@@ -1217,7 +1230,6 @@ La generalizzazione del guard transizione e' rinviata: serviranno almeno tre cas
 
 **Casi gia' applicati**:
 
-* `vendite.listini_versioni` (FK, ciclo `BOZZA -> ATTIVA -> CHIUSA`)
 * `vendite.contratti` (FK, ciclo `DRAFT -> ATTIVO -> CESSATO`)
 * `vendite.preventivi` (FK, `EMESSO -> SCADUTO` con `col_valido_al = validita_al`, dal 2026-10-31,
   brief-db-scadenza-preventivi): la colonna della data si chiama come la testata la chiama
@@ -2168,8 +2180,7 @@ WITH CHECK (
 Non è un buco: con la colonna `NOT NULL` una riga col valore nullo non può esistere, quindi in
 lettura il ramo non seleziona niente, e in scrittura lascia parlare il vincolo. Il caso **«senza
 valore»** si prova in un pgTAP, che si aspetta `23502` con la RLS attiva: è lui il presidio, se
-una versione futura riducesse anche `num_nulls`. Esempio: `rls_enti_incasso_perimetro_incasso` e
-`db/pgtap/pagamenti/test-enti-incasso-conto-incasso.sql`.
+una versione futura riducesse anche `num_nulls`. Esempio: `rls_identita_scope_bindings_via_veste`.
 
 ### 10.7 Defense-in-depth, non sostituzione
 

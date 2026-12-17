@@ -42,7 +42,8 @@ import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerTabLista } from '../../core/composables/useDrawerTabLista'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
-import { DRAWER_WIDTH, MANAGE_ICONS } from '../../core/constants'
+import { useTabEvents } from '../../core/composables/useTabEvents'
+import { DRAWER_WIDTH, MANAGE_ICONS, TAB_ENTITIES } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { displayDate, displayTimestamp } from '../../core/utils/date'
 import { statoSistemazioneSeverity } from '../../core/utils/severity'
@@ -73,6 +74,7 @@ const emit = defineEmits(['update:visible', 'cambiata'])
 
 const { t } = useI18n()
 const { execute, loading, campiErrati } = useApiHandler()
+const { emitDataChanged } = useTabEvents()
 const isReadonly = useInjectReadonly()
 
 // ⭐ La lista degli atti vive in uno STORE dal 2026-09-02 (decisione di Tid):
@@ -170,12 +172,13 @@ const {
 watch(() => [props.visible, fatturaId.value], ([vis]) => {
   if (!vis) return
   form.value = defaultForm()
-  // ⭐ L'importo nasce sull'INTERA eccedenza: e' il caso normale — si sistema
-  //    tutto quello che e' di troppo — e resta modificabile, perche' si puo'
-  //    rimborsare una parte e riportare il resto.
-  form.value.importo = props.eccedenza?.eccedenza != null
-    ? Number(props.eccedenza.eccedenza)
-    : null
+  // ⭐ L'importo nasce sulla parte DISPONIBILE dell'eccedenza, quella che
+  //    nessuna decisione confermata ha gia' impegnato (2026-12-16, R-G4a-3):
+  //    proporre l'intera farebbe decidere due volte sullo stesso denaro. Resta
+  //    modificabile, perche' si puo' rimborsare una parte e riportare il resto.
+  // ⚠️ Disponibile a zero = niente da proporre: il campo nasce vuoto (lo zero
+  //    il database lo rifiuta), e il numero in testata dice perche'.
+  form.value.importo = Number(props.eccedenza?.eccedenza_disponibile) || null
   fatturaDestinazione.value = null
   fissa()
 }, { immediate: true })
@@ -202,6 +205,17 @@ async function onRegistra() {
   // ⚠️ Si avvisa la lista anche se la riga NON sparira': i contatori delle
   //    bozze cambiano, e un elenco fermo direbbe «nessuno ci sta lavorando».
   emit('cambiata')
+}
+
+// Scopo: avvisa le altre schede che la fattura di DESTINAZIONE e' cambiata.
+// ⭐ Un riporto confermato, o annullato da confermato, riscrive totale e piano
+//    rate di chi lo riceve (R-G4b-4): elenco fatture e drawer aperti su quel
+//    documento mostrerebbero i numeri di prima.
+// ⚠️ Solo il RIPORTO: compensazione e rimborso passano da una distinta e non
+//    toccano la testata di nessuna fattura.
+function avvisaDestinazione(atto) {
+  if (atto?.destinazione !== DESTINAZIONE_CON_FONDO) return
+  emitDataChanged(TAB_ENTITIES.FATTURA, atto.fattura_destinazione_id)
 }
 
 function apriConferma(atto) {
@@ -236,6 +250,7 @@ async function onAnnulla(motivo) {
   annullaVisible.value = false
   emit('cambiata')
   if (eraConfermata) {
+    avvisaDestinazione(attoDaAnnullare.value)
     emit('update:visible', false)
     return
   }
@@ -250,7 +265,8 @@ async function onAnnulla(motivo) {
 //    e vede il residuo vero.
 // ⚠️ Registrare e scartare NON chiudono: li' il denaro non si e' mosso, quindi
 //    i numeri in testata sono ancora quelli.
-async function dopoConferma() {
+function dopoConferma() {
+  avvisaDestinazione(attoDaConfermare.value)
   emit('cambiata')
   emit('update:visible', false)
 }
@@ -353,15 +369,23 @@ function buildRowActions(atto) {
           <span>{{ formatCurrency(eccedenza.eccedenza) }}</span>
         </div>
         <div class="form-field">
+          <label>{{ t('pagamenti.eccedenze.col_eccedenza_disponibile') }}</label>
+          <span>{{ formatCurrency(eccedenza.eccedenza_disponibile) }}</span>
+        </div>
+        <div class="form-field">
           <label>{{ t('pagamenti.eccedenze.col_totale_a_pagare') }}</label>
           <span>{{ formatCurrency(eccedenza.totale_a_pagare) }}</span>
         </div>
-        <!-- ⭐ Il totale del CLIENTE accanto a quello del documento: e' il
-             numero su cui la compensazione ha senso, e senza non si vede che
-             lo stesso cliente ha altri documenti scoperti. -->
+        <!-- ⭐ La posizione NETTA del cliente accanto al documento: e' il
+             numero su cui la compensazione ha senso. ⚠️ Porta il segno
+             (negativa = a suo debito), e la frase sotto lo dice: il verso qui
+             non si lascia indovinare. -->
         <div class="form-field">
           <label>{{ t('pagamenti.eccedenze.col_eccedenza_cliente') }}</label>
           <span>{{ formatCurrency(eccedenza.eccedenza_cliente) }}</span>
+          <small class="app-text-muted">
+            {{ t('pagamenti.eccedenze.posizione_netta_aiuto') }}
+          </small>
         </div>
         <div class="form-field">
           <label>{{ t('pagamenti.eccedenze.col_documenti_cliente') }}</label>
@@ -543,7 +567,7 @@ function buildRowActions(atto) {
     <ExportDialog
       v-model:visible="exportDialogVisible"
       :loading="exportLoading"
-      @confirm="onExportConfirm" />
+      @export="onExportConfirm" />
   </AppDrawer>
 
   <ConfermaSistemazioneDialog

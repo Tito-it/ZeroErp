@@ -120,10 +120,17 @@ SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.sepa_mandati',
                               'umr', 'PGTAP-RITIRO-UMR-1', 'schema', 'CORE', 'stato', 'IN_VALIDAZIONE'))
   FROM _l l, _r r;
 
-INSERT INTO pagamenti.enti_incasso (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id)
-SELECT 'PGTAP_RITIRO_CANALE_1', 'Canale sul conto che si ritira', 'ALTRO', true, l.inc FROM _l l;
-INSERT INTO pagamenti.enti_incasso (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id)
-SELECT 'PGTAP_RITIRO_CANALE_2', 'Canale sul conto che resta', 'ALTRO', true, l.inc_ok FROM _l l;
+-- Anche i canali li scrive la fixture: l'app legge soltanto enti_incasso.
+CREATE FUNCTION pg_temp.canale(p_codice text, p_legame bigint) RETURNS jsonb LANGUAGE sql AS $fx$
+    SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+               jsonb_build_object('codice', p_codice, 'descrizione', 'canale pgTAP del conto ritirato',
+                                  'tipo', 'ALTRO', 'attivo', true,
+                                  'centro_riscossione_id', (SELECT c.id FROM pagamenti.centri_riscossione c
+                                                             WHERE c.codice_interno = 'BANCA'),
+                                  'soggetto_ruolo_conto_bancario_id', p_legame))
+$fx$;
+SELECT pg_temp.canale('PGTAP_RITIRO_CANALE_1', l.inc) FROM _l l;
+SELECT pg_temp.canale('PGTAP_RITIRO_CANALE_2', l.inc_ok) FROM _l l;
 
 -- ============================================================
 -- 1-3. La struttura
@@ -238,22 +245,21 @@ SELECT lives_ok(
     '10) il mandato che esiste avanza anche dopo il ritiro');
 
 SELECT throws_like(
-    $$INSERT INTO pagamenti.enti_incasso (codice, descrizione, tipo, attivo, soggetto_ruolo_conto_bancario_id)
-      SELECT 'PGTAP_RITIRO_CANALE_3', 'Canale nuovo sul conto ritirato', 'ALTRO', true, l.inc FROM _l l$$,
+    $$SELECT pg_temp.canale('PGTAP_RITIRO_CANALE_3', l.inc) FROM _l l$$,
     '%ritirata%',
     '11) un canale d''incasso nuovo su un legame esistente del conto ritirato -> E_CATALOGO_OBSOLETO_NUOVA_ISTANZA');
 
 SELECT lives_ok(
-    $$UPDATE pagamenti.enti_incasso
-         SET descrizione = 'Canale sul conto ritirato, ancora in uso'
-       WHERE codice = 'PGTAP_RITIRO_CANALE_1'$$,
+    $$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+                 '{"descrizione": "Canale sul conto ritirato, ancora in uso"}'::jsonb,
+                 '{"codice": "PGTAP_RITIRO_CANALE_1"}'::jsonb)$$,
     '12) il canale che esiste si modifica anche dopo il ritiro');
 
 SELECT throws_like(
-    $$UPDATE pagamenti.enti_incasso e
-         SET soggetto_ruolo_conto_bancario_id = l.inc
-        FROM _l l
-       WHERE e.codice = 'PGTAP_RITIRO_CANALE_2'$$,
+    $$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.enti_incasso',
+                 jsonb_build_object('soggetto_ruolo_conto_bancario_id', l.inc),
+                 '{"codice": "PGTAP_RITIRO_CANALE_2"}'::jsonb)
+        FROM _l l$$,
     '%ritirata%',
     '13) un canale che esiste non si sposta su un legame del conto ritirato');
 

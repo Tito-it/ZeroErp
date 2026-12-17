@@ -21,11 +21,12 @@
 --   scrive il builder alla nascita; la sorgente non si ferma piu' in EMESSA
 --   per un UPDATE, nasce e arriva in DEFINITIVA in una chiamata.
 --
--- Elenco test (plan 13):
+-- Elenco test (plan 14):
 --  1) Riferimenti minimi presenti
 --  2) Il sync crea la riga contabile del fondo
 --  3) Il legame riga -> atto sta nella COLONNA fondo_source_id (S1-14)
 --  4) ...e non piu' nel meta: due sorgenti di verita' sono il difetto
+-- 4b) ⭐ ...e non cambia dopo la nascita, per nessuno
 --  5) REGISTRAZIONE: la riga passa a POSTATA e l'atto diventa ESEGUITO (S1-16)
 --  6) ESEGUITO e' TERMINALE: uscirne e' rifiutato (P0001)
 --  7) Invariante S1-9: nessun fondo ASSEGNATO ha una riga registrata
@@ -69,7 +70,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_
 --   ROLLBACK) e il file sarebbe verde per sottrazione.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(13);
+SELECT plan(14);
 
 -- ============================================================
 -- Fixture
@@ -191,6 +192,14 @@ SELECT ok(
      FROM pagamenti.vendite_contabili_righe cr
     WHERE cr.id = (SELECT riga_id FROM tmp_riga)),
   '4) La chiave fondo_source_id non e'' piu'' nel meta'
+);
+
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    $q$UPDATE pagamenti.vendite_contabili_righe SET fondo_source_id = NULL WHERE id = %s$q$,
+    (SELECT riga_id FROM tmp_riga))),
+  'E_RIGA_CONTABILE_COLONNA_DEL_VERBO',
+  '4b) L''atto da cui una riga nasce non cambia: nemmeno il proprietario lo stacca'
 );
 
 -- ============================================================

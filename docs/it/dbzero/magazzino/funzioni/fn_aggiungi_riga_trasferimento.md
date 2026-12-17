@@ -40,7 +40,7 @@ BEGIN
 
     RETURN (script.fn_scrivi_riga_da_jsonb(
                 'magazzino.trasferimenti_righe'::regclass,
-                jsonb_strip_nulls(v_campi || jsonb_build_object(
+                script.fn_togli_chiavi_null(v_campi || jsonb_build_object(
                                      'trasferimento_id', p_trasferimento_id,
                                      'articolo_id',      p_articolo_id,
                                      'qta',              p_qta)))

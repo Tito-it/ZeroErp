@@ -63,6 +63,7 @@ search:
 - [fn_check_documento_escludibile_da_giro](funzioni/fn_check_documento_escludibile_da_giro.md) — (latest review 2026-09-08)
 - [fn_check_documento_interno_registrabile](funzioni/fn_check_documento_interno_registrabile.md) — Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
 - [fn_check_documento_riga_scambiabile](funzioni/fn_check_documento_riga_scambiabile.md)
+- [fn_check_ente_incasso_ritirabile](funzioni/fn_check_ente_incasso_ritirabile.md) — **Dice se un canale d'incasso si può ritirare da una certa data.** Risponde `[]` se sì, altrimenti **tutti** i motivi per cui no. Non scrive e non solleva.
 - [fn_check_esclusione_articolo_documento](funzioni/fn_check_esclusione_articolo_documento.md) — (funzione nata il 2026-10-04, `20261004-43`)
 - [fn_check_famiglia_documento_disattivabile](funzioni/fn_check_famiglia_documento_disattivabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_check_famiglia_documento_struttura_modificabile](funzioni/fn_check_famiglia_documento_struttura_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
@@ -106,6 +107,8 @@ search:
 - [fn_check_reso_merce](funzioni/fn_check_reso_merce.md)
 - [fn_check_riga_contabile_eliminabile](funzioni/fn_check_riga_contabile_eliminabile.md) — Elenca, in ordine, i motivi che impediscono di **eliminare** una riga contabile, cioè portarla ad `attivo = false` oppure cancellarla. Risponde `[]` quando si può: la riga sta in una distinta **`MANUALE` in `BOZZA`**.
 - [fn_check_riga_contabile_eliminabile_su_distinta](funzioni/fn_check_riga_contabile_eliminabile_su_distinta.md) — Dice se una riga contabile si può **eliminare**, guardando la sua **distinta**. Risponde `[]` quando si può (distinta `MANUALE` in `BOZZA`), altrimenti l'elenco ordinato dei motivi.
+- [fn_check_riga_contabile_lavorabile](funzioni/fn_check_riga_contabile_lavorabile.md) — Dice se un operatore può **lavorare** una riga contabile, cioè abbinarla, sospenderla, scartarla o riprenderla: `[]` se sì, altrimenti il motivo. La chiamano i due verbi delle decisioni, che ne sollevano il primo motivo, e la superficie [vw_vendite_contabili_righe_azioni](/dbzero/pagamenti/views/vw_vendite_contabili_righe_azioni), che spegne i pulsanti con la stessa frase.
+- [fn_check_riga_contabile_modificabile](funzioni/fn_check_riga_contabile_modificabile.md) — Dice se un operatore può **correggere i fatti** di una riga contabile (importo, date, riferimento): `[]` se sì, altrimenti l'elenco ordinato dei motivi. La chiamano il verbo, che ne solleva il primo, e la superficie, che spegne «Correggi» con la stessa frase.
 - [fn_check_riga_documento_su_contesto](funzioni/fn_check_riga_documento_su_contesto.md)
 - [fn_check_riga_erogazione](funzioni/fn_check_riga_erogazione.md)
 - [fn_check_riga_magazzino](funzioni/fn_check_riga_magazzino.md) — (rev 2026-11-22 — il lotto dell'azienda; nasce il 2026-09-18 col Lotto 2 del magazzino)
@@ -187,7 +190,7 @@ search:
 - [fn_get_ba_nuovo_emittente_sr_id](funzioni/fn_get_ba_nuovo_emittente_sr_id.md) — Risponde a una domanda:
 - [fn_get_catasto_source_by_istanza](funzioni/fn_get_catasto_source_by_istanza.md) — La funzione **`script.fn_get_catasto_source_by_istanza(p_istanza_utilities_id)`** recupera il record catastale **"sorgente"** da utilizzare come base per una **clonazione** in caso di **subentro**.
 - [fn_get_cliente_testata_documento](funzioni/fn_get_cliente_testata_documento.md)
-- [fn_get_contabile_stato_origine](funzioni/fn_get_contabile_stato_origine.md) — Risponde lo **stato** e l'**origine** di una distinta contabile, letti fuori dalla row security. È il building block dei guard delle righe contabili, che devono giudicare la distinta anche quando chi scrive la riga non la vede.
+- [fn_get_contabile_stato_origine](funzioni/fn_get_contabile_stato_origine.md) — Risponde lo **stato** e l'**origine** di una distinta contabile, letti fuori dalla row security. È il building block dei guard delle righe contabili, che devono giudicare la distinta anche quando chi scrive la riga non la vede, e della sede unica del **dichiarato**, che deve contare la riga anche quando chi legge non vede la distinta.
 - [fn_get_contatti](funzioni/fn_get_contatti.md) — (latest review 25-03-26) * **Selezione univoca per tipo**   Per ogni `tipo_contatto_id` vengono restituiti **al più** un record, che rappresenta il contatto “migliore” in base al contesto richiesto.
 - [fn_get_contatto_default](funzioni/fn_get_contatto_default.md) — (latest review 25-03-26) La funzione **`script.fn_get_contatto_default`** restituisce **il contatto “di default”** per un determinato **soggetto** e, opzionalmente, per un determinato:
 - [fn_get_conto_bancario_predefinito](funzioni/fn_get_conto_bancario_predefinito.md) — (latest review 25-03-26)
@@ -396,6 +399,7 @@ search:
 - [fn_subentro_cliente](funzioni/fn_subentro_cliente.md) — (latest review 01-03-26)
 - [fn_tabelle_che_trattengono](funzioni/fn_tabelle_che_trattengono.md)
 - [fn_tipo_contatto_proposto_id](funzioni/fn_tipo_contatto_proposto_id.md) — **Il tipo di contatto che si propone quando chi crea un soggetto non lo dice.** Ritorna l'id di `config.tipi_contatti` indicato dal parametro `TIPO_CONTATTO_PROPOSTO`, che contiene il **codice interno** del tipo (in dotazione `PRINCIPALE`).
+- [fn_togli_chiavi_null](funzioni/fn_togli_chiavi_null.md) — **Alla nascita, un campo mandato a `null` vale come un campo non mandato**: la colonna prende il suo valore predefinito. La funzione riceve i campi e restituisce gli stessi campi, senza quelli a `null`.
 - [fn_totp_conferma_device](funzioni/fn_totp_conferma_device.md) — (scritta il 29-09-2026)
 - [fn_totp_consuma_recovery](funzioni/fn_totp_consuma_recovery.md) — (scritta il 29-09-2026)
 - [fn_totp_disabilita_device](funzioni/fn_totp_disabilita_device.md) — (scritta il 29-09-2026)
@@ -410,6 +414,7 @@ search:
 - [fn_valida_codice_fiscale](funzioni/fn_valida_codice_fiscale.md) — Risponde a una domanda: **il codice fiscale italiano è formalmente valido?** Rende `true` o `false`, mai un errore.
 - [fn_valida_partita_iva](funzioni/fn_valida_partita_iva.md) — Verificare **formalmente** la correttezza di una Partita IVA italiana (11 cifre) calcolando il **check digit** con l’algoritmo di Luhn modificato, restituendo:
 - [fn_validate_cf_piva_it](funzioni/fn_validate_cf_piva_it.md) — * **Centralizzazione Validazioni**: Unico punto per verificare CF e P.IVA in accordo ai formati configurati. * **Dinamicità**: I formati (alfanumerico, numerico, lunghezza) sono letti da `config.tipi_soggetto_dettaglio` e possono variare per Stato. * **Estendibilità**: Aggiunta futura di funzioni con suffissi di Stato, es. `_FR`, `_DE`, `_UK`.
+- [fn_validita_finita](funzioni/fn_validita_finita.md)
 - [fn_valore_parametro_non_conforme](funzioni/fn_valore_parametro_non_conforme.md)
 - [fn_veste_della_sessione](funzioni/fn_veste_della_sessione.md)
 - [fn_veste_di_riferimento](funzioni/fn_veste_di_riferimento.md)

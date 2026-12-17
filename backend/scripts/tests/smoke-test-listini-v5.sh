@@ -47,7 +47,7 @@
 # 28d) Versione: clona la ATTIVA in una BOZZA (righe_copiate=1)
 # 28e) Versione: chiudi una BOZZA (409 E_LISTINO_VERSIONE_NON_CHIUDIBILE)
 # 28f) Versione: chiudi la ATTIVA nel passato (400 E_LISTINO_VERSIONE_FINE_NEL_PASSATO)
-# 28g) Versione: chiudi la ATTIVA a una data futura, poi togli la chiusura
+# 28g) Versione: chiudi la ATTIVA a una data futura (resta IN_VIGORE), poi togli la fine
 # 28h) Versione: elimina la ATTIVA (409 E_LISTINO_VERSIONE_NON_ELIMINABILE), poi la BOZZA
 # 29) Cleanup: disattiva contratti, promo, matrice, listino, categoria
 # ------------------------------------------------------------
@@ -777,19 +777,20 @@ do_curl POST "${VER_URL}/${VERSIONE_ID}/chiusura/" "{\"valido_al\":\"${IERI}\"}"
 smoke_check_codice "Chiudi con la fine nel passato" 400 E_LISTINO_VERSIONE_FINE_NEL_PASSATO
 
 echo ""
-echo "-- 28g. Chiudi la ATTIVA a una data futura, poi togli la chiusura --"
+echo "-- 28g. Chiudi la ATTIVA a una data futura, poi togli la fine --"
 do_curl POST "${VER_URL}/${VERSIONE_ID}/chiusura/" "{\"valido_al\":\"${FRA_30}\"}"
 check "Chiusura programmata" "200" ".data.chiusura_programmata"
-CHIUSA_STATO=$(json_get "$LAST_BODY" ".data.stato")
-if [[ "$EXTRACTED" == "True" && "$CHIUSA_STATO" == "ATTIVA" ]]; then
-    log_ok "Resta ATTIVA con la fine al ${FRA_30}: la chiude il job"
+# Finita la dicono le date: oggi la versione e' ancora dentro il suo periodo.
+STATO_VISIBILE=$(json_get "$LAST_BODY" ".data.stato_visibile")
+if [[ "$EXTRACTED" == "True" && "$STATO_VISIBILE" == "IN_VIGORE" ]]; then
+    log_ok "Resta IN_VIGORE con la fine al ${FRA_30}"
 else
-    log_fail "Chiusura inattesa: programmata='${EXTRACTED}' stato='${CHIUSA_STATO}'"
+    log_fail "Chiusura inattesa: programmata='${EXTRACTED}' stato_visibile='${STATO_VISIBILE}'"
 fi
 do_curl POST "${VER_URL}/${VERSIONE_ID}/chiusura/" "{\"valido_al\":null}"
-check "Rimuovi chiusura" "200" ".data.valido_al"
+check "Togli la fine" "200" ".data.valido_al"
 if [[ "$EXTRACTED" == "None" ]]; then
-    log_ok "Chiusura tolta (valido_al null)"
+    log_ok "Fine tolta (valido_al null)"
 else
     log_fail "Fine ancora scritta: '${EXTRACTED}'"
 fi

@@ -13,6 +13,7 @@
 > Approfondimento funzioni:
 >
 > * [pagamenti.fn_get_saldi_rate](/dbzero/pagamenti/funzioni/fn_get_saldi_rate) — la porta senza ipotesi, e la spiegazione della formula
+> * [pagamenti.fn_get_importi_fatture](/dbzero/pagamenti/funzioni/fn_get_importi_fatture) — gli importi registrati e dichiarati, la base comune col saldo del documento
 > * [pagamenti.fn_get_ripensamento_fuori_capienza](/dbzero/pagamenti/funzioni/fn_get_ripensamento_fuori_capienza) — chi la chiama con le ipotesi
 >
 > Guide:
@@ -60,11 +61,23 @@ che non li riguarda.
 È `STABLE` e `LANGUAGE sql`, non solleva errori e gira con i privilegi di chi la chiama: somma ciò
 che chi legge vede.
 
+Gli importi li riceve da [fn_get_importi_fatture](/dbzero/pagamenti/funzioni/fn_get_importi_fatture),
+con una chiamata sola su tutti i documenti delle rate chieste: qui resta l'imputazione.
+
+⭐ Lo stato della distinta di ogni riga viene, attraverso quella funzione, da
+[script.fn_get_contabile_stato_origine](/dbzero/script/funzioni/fn_get_contabile_stato_origine), fuori
+dalla row security. Una riga si vede anche dall'azienda della sua fattura, la distinta no: letta sotto
+la row security, quella riga sparirebbe dal dichiarato e la rata sembrerebbe libera.
+
 ---
 
 ### Test
 
 * `db/pgtap/pagamenti/test-fn-get-saldi-rate-v1.sql` — la formula, attraverso le sue porte.
+* `db/pgtap/pagamenti/test-saldi-nucleo-unico-v1.sql` — il verso contrario nei due stadi, e la somma
+  delle rate uguale al documento su tutte le colonne.
+* `db/pgtap/pagamenti/test-righe-guard-distinta-vista-dalla-fattura-v1.sql` — la riga vista dalla
+  sola fattura conta nel dichiarato.
 * `db/pgtap/pagamenti/test-ripensamento-capienza-v1.sql` — le ipotesi: gli storni che liberano, le
   destinazioni che occupano, la riga senza rata che si imputa.
 
@@ -73,6 +86,9 @@ che chi legge vede.
 ### Note di migrazione
 
 * 2026-12-15 — nasce dalla formula di `fn_get_saldi_rate`, con le righe ipotetiche in più.
+* 2026-12-15 — revisione pagamenti, giro 3: lo stato della distinta si legge fuori dalla row security.
+* 2026-12-15 — revisione pagamenti, giro 4: gli importi vengono da `fn_get_importi_fatture`; un importo senza
+  rata di verso contrario toglie prima l'eccesso dalle rate oltre il dovuto.
 
 ---
 

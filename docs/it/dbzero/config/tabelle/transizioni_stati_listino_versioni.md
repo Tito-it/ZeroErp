@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Matrice dei passaggi di stato di una versione di listino: una riga attiva = un passaggio ammesso. La giudica il guard vendite.trgfn_listini_versioni_guard_transizione_stato a ogni UPDATE che cambia lo stato; la legge il verbo comune (script.fn_doc_passaggio). BOZZA -&gt; ATTIVA e' manuale, con l'azione attiva_listino (L-3), e lo scrive vendite.fn_attiva_versione_listino; ATTIVA -&gt; CHIUSA e' di processo (meta.manuale = false): lo scrive solo vendite.fn_chiudi_versioni_listino_scadute, a finestra scaduta (L-2). Seed dal CSV 80_data/sql/config/transizioni_stati_listino_versioni.csv. Brief: brief-modello-documento-vendita §16 (L-2, L-3, Tid 2026-10-28).
+> Matrice dei passaggi di stato di una versione di listino: una riga attiva = un passaggio ammesso. La giudica il guard vendite.trgfn_listini_versioni_guard_transizione_stato a ogni UPDATE che cambia lo stato; la legge il verbo comune (script.fn_doc_passaggio). Il passaggio e' uno, BOZZA -&gt; ATTIVA, manuale, con l'azione attiva_listino: lo scrive vendite.fn_attiva_versione_listino. Seed dal CSV 80_data/sql/config/transizioni_stati_listino_versioni.csv.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

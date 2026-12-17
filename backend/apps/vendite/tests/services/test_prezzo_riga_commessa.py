@@ -11,6 +11,7 @@ Indice test eseguiti:
 1) ArgomentiResolverTests.test_riga_completa
 2) ArgomentiResolverTests.test_senza_data_attivita_ripiega_sulla_competenza
 3) ArgomentiResolverTests.test_un_dato_mancante_da_none
+3bis) ArgomentiResolverTests.test_la_riga_di_un_contratto_si_prezza_su_quel_contratto
 4) ProvenienzaTests.test_da_resolver_ha_le_colonne_del_repository
 5) ProvenienzaTests.test_l_origine_passa_com_e
 6) ProvenienzaTests.test_manuale
@@ -37,6 +38,8 @@ _RIGA: dict[str, Any] = {
     "utility_id": 3,
     "emittente_soggetto_ruolo_id": 11,
     "meta": {"componente_di": "019bbee2-0000-7000-8000-00000000aaaa"},
+    "sorgente_codice_interno": "ORDINE_VENDITA",
+    "sorgente_id": 501,
 }
 
 
@@ -53,6 +56,8 @@ class ArgomentiResolverTests(TestCase):
                 "utility_id": 3,
                 "emittente_soggetto_ruolo_id": 11,
                 "articolo_padre_contesto": "019bbee2-0000-7000-8000-00000000aaaa",
+                # Un ordine non e' un contratto: la sua chiave non ci va.
+                "contratto_id": None,
             },
         )
 
@@ -74,6 +79,18 @@ class ArgomentiResolverTests(TestCase):
         self.assertIsNone(
             argomenti_resolver(**{**_RIGA, "data_attivita": None, "competenza_mese": None})
         )
+
+    # 3-bis. R-3 di brief-db-listino-versione-chiusa-dalle-date: la riga nata da
+    #    un contratto porta il SUO contratto, componente di un kit compreso; una
+    #    riga a mano (senza sorgente) nessuno.
+    def test_la_riga_di_un_contratto_si_prezza_su_quel_contratto(self):
+        argomenti = argomenti_resolver(**{**_RIGA, "sorgente_codice_interno": "CONTRATTO", "sorgente_id": 88})
+        assert argomenti is not None
+        self.assertEqual(argomenti["contratto_id"], 88)
+        self.assertEqual(argomenti["articolo_padre_contesto"], "019bbee2-0000-7000-8000-00000000aaaa")
+        a_mano = argomenti_resolver(**{**_RIGA, "sorgente_codice_interno": None, "sorgente_id": None})
+        assert a_mano is not None
+        self.assertIsNone(a_mano["contratto_id"])
 
 
 class ProvenienzaTests(TestCase):

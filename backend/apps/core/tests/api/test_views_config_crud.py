@@ -45,7 +45,7 @@ def _voce(rel: str, app_label: str, model_name: str, *, pannello: bool = True) -
     schema, table = rel.split(".", 1)
     return {"rel": rel, "schema": schema, "table": table, "app_label": app_label,
             "model_name": model_name, "lookup": True, "pannello": pannello,
-            "ammette_righe_nuove": True}
+            "ammette_righe_nuove": True, "solo_super_admin": False}
 
 
 # Scopo: il resolver come lo vede la catena: operatore, non super admin,

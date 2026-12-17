@@ -132,9 +132,10 @@ SELECT (SELECT c.id FROM pagamenti.centri_riscossione c
 CREATE TEMP TABLE tmp_fattura AS
 WITH f AS (
     INSERT INTO vendite.fatture
-        (registro_id, emittente_soggetto_ruolo_id, billing_account_id, meta)
+        (registro_id, emittente_soggetto_ruolo_id, billing_account_id, totale_a_pagare, meta)
     SELECT script.fn_pgtap_registro_fattura(r.emittente_sr_id), r.emittente_sr_id,
            r.billing_account_id,
+           1000.00,  -- la capienza del documento vale anche per le righe senza rata
            jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
       FROM tmp_refs r
     RETURNING id
@@ -167,18 +168,23 @@ SELECT * FROM ins;
 -- (senza rata: e' facoltativa, e la capienza non entra in gioco).
 CREATE TEMP TABLE tmp_righe AS
 WITH ins AS (
-    INSERT INTO pagamenti.vendite_contabili_righe
-        (contabile_id, riferimento_ente, data_pagamento, importo,
-         fattura_id, billing_account_id, stato_id, meta)
-    SELECT d.id, 'PGTAP_ELIM_' || v.et, script.fn_data_operativa(), v.importo,
-           (SELECT fattura_id FROM tmp_fattura), r.billing_account_id, r.st_abbinata,
-           jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)
+    SELECT nata.id, nata.meta ->> 'et' AS et
       FROM tmp_refs r
       CROSS JOIN (VALUES ('A', 'D1', 400.00::numeric),
                          ('C', 'D2',  10.00::numeric),
                          ('E', 'D3',  50.00::numeric)) AS v(et, dist, importo)
       JOIN tmp_distinte d ON d.et = v.dist
-    RETURNING id, meta ->> 'et' AS et
+     CROSS JOIN LATERAL jsonb_populate_record(
+            NULL::pagamenti.vendite_contabili_righe,
+            dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+        'contabile_id', d.id,
+        'riferimento_ente', 'PGTAP_ELIM_' || v.et,
+        'data_pagamento', script.fn_data_operativa(),
+        'importo', v.importo,
+        'fattura_id', (SELECT fattura_id FROM tmp_fattura),
+        'billing_account_id', r.billing_account_id,
+        'stato_id', r.st_abbinata,
+        'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', v.et)))) nata
 )
 SELECT * FROM ins;
 
@@ -233,7 +239,7 @@ SELECT ok(
 
 -- ⚠️ throws_like e non throws_ok: qui la posta e' PROPRIO quale frase esce.
 SELECT throws_like(
-    format($q$UPDATE pagamenti.vendite_contabili_righe SET attivo = false WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('attivo', false), jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'C')),
     '%non e'' compilata a mano%',
     '5) disattivare una riga di una GENERATA e'' rifiutato con il messaggio del motivo 2');
@@ -255,7 +261,7 @@ SELECT ok(
     '7) sotto la VALIDATA: DISTINTA_VALIDATA, codice E_RIGA_CONTABILE_DISTINTA_VALIDATA');
 
 SELECT throws_like(
-    format($q$UPDATE pagamenti.vendite_contabili_righe SET attivo = false WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('attivo', false), jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'A')),
     '%non si eliminano finche%',
     '8) disattivare sotto la validata e'' rifiutato (porta 1, dal motivo 3 della check)');
@@ -265,10 +271,14 @@ SELECT throws_like(
 -- ============================================================
 -- ⭐ Stesso codice, stessa frase della porta 1: e' cio' che LEGA le due porte.
 SELECT throws_like(
-    format($q$INSERT INTO pagamenti.vendite_contabili_righe
-                 (contabile_id, riferimento_ente, data_pagamento, importo,
-                  fattura_id, billing_account_id, stato_id)
-              VALUES (%s, 'PGTAP_ELIM_NUOVA', script.fn_data_operativa(), 1.00, %s, %s, %s)$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+        'contabile_id', %s,
+        'riferimento_ente', 'PGTAP_ELIM_NUOVA',
+        'data_pagamento', script.fn_data_operativa(),
+        'importo', 1.00,
+        'fattura_id', %s,
+        'billing_account_id', %s,
+        'stato_id', %s))$q$,
            (SELECT id FROM tmp_distinte WHERE et = 'D1'),
            (SELECT fattura_id FROM tmp_fattura),
            (SELECT billing_account_id FROM tmp_refs),
@@ -277,14 +287,14 @@ SELECT throws_like(
     '9) D18: una riga nuova sotto la validata e'' rifiutata (porta 2, stesso codice)');
 
 SELECT throws_like(
-    format($q$UPDATE pagamenti.vendite_contabili_righe SET importo = 401.00 WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('importo', 401.00), jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'A')),
     '%non si modificano%',
     '10) D18: cambiare l''importo sotto la validata e'' rifiutato');
 
 -- Spostare una riga DENTRO la validata: la testata di ARRIVO e' quella che decide.
 SELECT throws_like(
-    format($q$UPDATE pagamenti.vendite_contabili_righe SET contabile_id = %s WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('contabile_id', %s), jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_distinte WHERE et = 'D1'),
            (SELECT id FROM tmp_righe WHERE et = 'C')),
     '%non si aggiungono%',
@@ -296,10 +306,13 @@ SELECT throws_like(
 -- ⭐ La forma e' quella del backend (`abbina_riga`): abbinamento e stato in UN
 --    UPDATE. Nessuno dei fatti cambia: il trigger non scatta nemmeno.
 SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili_righe r
-                 SET fattura_id = %s, billing_account_id = %s, scadenza_id = NULL,
-                     forzata = false, motivo_forzatura = NULL, stato_id = %s
-               WHERE r.id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+        'fattura_id', %s,
+        'billing_account_id', %s,
+        'scadenza_id', NULL,
+        'forzata', false,
+        'motivo_forzatura', NULL,
+        'stato_id', %s), jsonb_build_object('id', %s))$q$,
            (SELECT fattura_id FROM tmp_fattura),
            (SELECT billing_account_id FROM tmp_refs),
            (SELECT st_abbinata FROM tmp_refs),
@@ -309,9 +322,11 @@ SELECT lives_ok(
 -- ⚠️ Un UPDATE OF scatta anche a valore invariato: il backend scrive piu'
 --    colonne in una SET, e «importo = importo» non deve fermare nessuno.
 SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili_righe
-                 SET importo = importo, riferimento_ente = riferimento_ente, meta = meta
-               WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+        'importo', r.importo,
+        'riferimento_ente', r.riferimento_ente,
+        'meta', r.meta), jsonb_build_object('id', r.id))
+                FROM pagamenti.vendite_contabili_righe r WHERE r.id = %s$q$,
            (SELECT id FROM tmp_righe WHERE et = 'A')),
     '13) un UPDATE OF a valore invariato passa: nessun contenuto si muove');
 
@@ -334,11 +349,15 @@ SELECT saldo_contabile AS base
 
 -- La riga «sbagliata»: stessi 400, digitati due volte.
 SELECT lives_ok(
-    format($q$INSERT INTO pagamenti.vendite_contabili_righe
-                 (contabile_id, riferimento_ente, data_pagamento, importo,
-                  fattura_id, billing_account_id, stato_id, meta)
-              VALUES (%s, 'PGTAP_ELIM_B', script.fn_data_operativa(), 400.00, %s, %s, %s,
-                      jsonb_build_object('test_scope', %L, 'et', 'B'))$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
+        'contabile_id', %s,
+        'riferimento_ente', 'PGTAP_ELIM_B',
+        'data_pagamento', script.fn_data_operativa(),
+        'importo', 400.00,
+        'fattura_id', %s,
+        'billing_account_id', %s,
+        'stato_id', %s,
+        'meta', jsonb_build_object('test_scope', %L, 'et', 'B')))$q$,
            (SELECT id FROM tmp_distinte WHERE et = 'D1'),
            (SELECT fattura_id FROM tmp_fattura),
            (SELECT billing_account_id FROM tmp_refs),
@@ -359,10 +378,8 @@ SELECT is(
 
 -- «Scarto» la sbagliata: ABBINATA -> SOSPESA -> SCARTATA (la matrice non ha la
 -- via diretta — e' il «vincolo troppo stretto» visto al collaudo).
-UPDATE pagamenti.vendite_contabili_righe SET stato_id = (SELECT st_sospesa  FROM tmp_refs)
- WHERE id = (SELECT id FROM tmp_righe WHERE et = 'B');
-UPDATE pagamenti.vendite_contabili_righe SET stato_id = (SELECT st_scartata FROM tmp_refs)
- WHERE id = (SELECT id FROM tmp_righe WHERE et = 'B');
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('stato_id', (SELECT st_sospesa  FROM tmp_refs)), jsonb_build_object('id', (SELECT id FROM tmp_righe WHERE et = 'B'))); END $fx$;
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('stato_id', (SELECT st_scartata FROM tmp_refs)), jsonb_build_object('id', (SELECT id FROM tmp_righe WHERE et = 'B'))); END $fx$;
 
 -- ⚠️ La quadratura conta ANCHE le scartate (D12-e): 800 <> 400.
 SELECT throws_like(
@@ -374,7 +391,7 @@ SELECT throws_like(
 
 -- ⭐ D17: l'eliminazione.
 SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili_righe SET attivo = false WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('attivo', false), jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'B')),
     '18) D17: la riga sbagliata si ELIMINA (attivo = false) su una manuale in bozza');
 
@@ -394,12 +411,12 @@ DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabi
     jsonb_build_object('id', (SELECT id FROM tmp_distinte WHERE et = 'D1'))); END $fx$;
 
 SELECT lives_ok(
-    format($q$UPDATE pagamenti.vendite_contabili_righe SET attivo = true WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('attivo', true), jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'B')),
     '21) riattivare in bozza e'' ammesso: guard_distinta_finale non parla, e la porta 2 vede BOZZA');
 
 SELECT lives_ok(
-    format($q$DELETE FROM pagamenti.vendite_contabili_righe WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'B')),
     '22) il DELETE fisico in bozza passa: stesso perimetro della disattivazione');
 
@@ -424,7 +441,7 @@ SELECT ok(
 --    prevent_deactivate_if_children («ci sono ancora righe collegate»), che
 --    verrebbe dopo in ordine alfabetico.
 SELECT throws_like(
-    format($q$UPDATE pagamenti.vendite_contabili_righe SET attivo = false WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('attivo', false), jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'E')),
     '%non si lavorano%',
     '24) disattivare la riga REGISTRATA e'' rifiutato da questo guard, col messaggio della distinta finale');
@@ -432,7 +449,7 @@ SELECT throws_like(
 -- ⚠️ Prima la FK NO ACTION del movimento diceva 23503 e basta: adesso il
 --    messaggio arriva PRIMA, ed e' quello giusto.
 SELECT throws_like(
-    format($q$DELETE FROM pagamenti.vendite_contabili_righe WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'E')),
     '%non si lavorano%',
     '25) il DELETE della riga registrata parla PRIMA della FK, col messaggio giusto');
@@ -441,7 +458,7 @@ SELECT throws_like(
 -- 26-28) La porta del DELETE: chiusa, e la GUC a mano non la apre
 -- ============================================================
 SELECT throws_like(
-    format($q$DELETE FROM pagamenti.vendite_contabili_righe WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'C')),
     '%non e'' compilata a mano%',
     '26) il DELETE sotto una GENERATA e'' rifiutato: la porta e'' chiusa');
@@ -456,7 +473,7 @@ SELECT throws_like(
 SELECT set_config('zeroerp.allow_contabile_riga_delete_override', 'on', true);
 
 SELECT throws_like(
-    format($q$DELETE FROM pagamenti.vendite_contabili_righe WHERE id = %s$q$,
+    format($q$SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('id', %s))$q$,
            (SELECT id FROM tmp_righe WHERE et = 'C')),
     '%non e'' compilata a mano%',
     '27) ...e la GUC accesa a mano non la apre: la porta e'' della primitiva del fondo, sulla riga del suo atto');
@@ -464,17 +481,20 @@ SELECT throws_like(
 SELECT set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
 
 -- Una seconda riga sotto la stessa GENERATA: la GUC e' richiusa, la porta anche.
-INSERT INTO pagamenti.vendite_contabili_righe
-    (contabile_id, riferimento_ente, data_pagamento, importo,
-     fattura_id, billing_account_id, stato_id, meta)
-SELECT d.id, 'PGTAP_ELIM_C2', script.fn_data_operativa(), 10.00,
-       (SELECT fattura_id FROM tmp_fattura), r.billing_account_id, r.st_abbinata,
-       jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', 'C2')
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(
+    'contabile_id', d.id,
+    'riferimento_ente', 'PGTAP_ELIM_C2',
+    'data_pagamento', script.fn_data_operativa(),
+    'importo', 10.00,
+    'fattura_id', (SELECT fattura_id FROM tmp_fattura),
+    'billing_account_id', r.billing_account_id,
+    'stato_id', r.st_abbinata,
+    'meta', jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti), 'et', 'C2')))
   FROM tmp_refs r, tmp_distinte d
- WHERE d.et = 'D2';
+ WHERE d.et = 'D2'; END $fx$;
 
 SELECT throws_like(
-    $q$DELETE FROM pagamenti.vendite_contabili_righe WHERE riferimento_ente = 'PGTAP_ELIM_C2'$q$,
+    $q$SELECT dbops.fn_pgtap_cancella_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('riferimento_ente', 'PGTAP_ELIM_C2'))$q$,
     '%non e'' compilata a mano%',
     '28) richiusa la GUC, la porta e'' di nuovo chiusa: non e'' un permesso, e'' un passaggio');
 

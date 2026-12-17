@@ -30,15 +30,9 @@ BEGIN
     --   emessi. Non appartiene a nessun giro.
     --
     -- 🔴 La domanda si fa FUORI dalla row security: pagamenti.sistemazioni
-    --   ha la RLS, e questo guard e' SECURITY INVOKER. La contabile
-    --   di una compensazione e' una distinta INTERNA, quindi
-    --   VISIBILE A TUTTI: senza la SECURITY DEFINER, un operatore
-    --   di un'altra azienda la aggancerebbe al proprio lotto e il
-    --   guard non vedrebbe l'atto che c'e' dietro.
-    --
-    -- Rev 2026-08-22 (lotto 7, D15-e): era
-    -- trgfn_vendite_contabili_lotti_guard_compensazione e leggeva
-    -- vendite_contabili.compensazione_id, che non esiste piu'.
+    --   ha la RLS, e questo guard e' SECURITY INVOKER. Letta sotto la
+    --   RLS, un atto che chi scrive non vede sembrerebbe un atto che
+    --   non c'e', e il guard tacerebbe.
     -- =========================================================
 
     v_sistemazione_id :=
@@ -65,7 +59,7 @@ END
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione()
-IS 'Una distinta contabile nata da una SISTEMAZIONE non si aggancia a un lotto di fatturazione: il lotto raccoglie le fatture prodotte in un giro di emissione, la distinta registra un rimborso o una compensazione decisi su documenti gia'' emessi. ⭐ Sostituisce trgfn_vendite_contabili_lotti_guard_compensazione (2026-08-22, D15-e): il predicato si allarga a tutte e tre le destinazioni — anche una distinta di rimborso non c''entra con un lotto, e la regola vecchia non la copriva solo perche'' il rimborso non esisteva ancora come atto. ⭐ E da DUE porte diventa UNA: girato il verso del legame la contabile non sa piu'' di essere nata da un atto, quindi il guard gemello su vendite_contabili perde il dato e il momento in cui scattare. Resta quella giusta: il pericolo e'' agganciare al lotto, e si presidia dove si aggancia. 🔴 La lettura passa da script.fn_get_sistemazione_di_contabile, SECURITY DEFINER: sistemazioni ha la RLS e la contabile di una compensazione e'' una distinta INTERNA, visibile a tutti — da SECURITY INVOKER il guard tacerebbe proprio nel caso che deve coprire.';
+IS 'Una distinta contabile nata da una sistemazione non si aggancia a un lotto di fatturazione, E_CONTABILE_SISTEMAZIONE_CON_LOTTO: il lotto raccoglie le fatture prodotte in un giro di emissione, la distinta registra un rimborso o una compensazione decisi su documenti gia'' emessi. Il riporto non genera una distinta, quindi non passa di qui. L''atto si cerca fuori dalla row security (script.fn_get_sistemazione_di_contabile, SECURITY DEFINER): il rifiuto non dipende da cio'' che chi scrive puo'' vedere.';
 ```
 
 </div>

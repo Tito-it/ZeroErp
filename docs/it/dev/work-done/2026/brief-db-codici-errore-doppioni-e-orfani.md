@@ -293,7 +293,7 @@ Fatto su `dev/backend-tid`, dopo il merge #460 (giro A).
 **R-A.**
 - `genera_error_policies`: i 15 sono in `CODICI_RITIRATI`, nessuna classe esistente cambia (`--check` pulito). Col
   rigenero sono entrati anche i sei `E_CONTABILE_*` del giro 2a della revisione `pagamenti` (in git dal merge #460):
-  è la R-G2a-5 di [brief-db-revisione-pagamenti](../../work-in-progress/brief-db-revisione-pagamenti.md), fatta qui perché il rigenero è uno
+  è la R-G2a-5 di [brief-db-revisione-pagamenti](brief-db-revisione-pagamenti-storia.md), fatta qui perché il rigenero è uno
   solo. I loro sei ripieghi sono scritti, o il cancello «ogni codice vivo ha un ripiego» sarebbe rosso.
 - Ripiego: tolte le 15 voci, col commento dei tre «progettati mai cablati» che la revoca di §2.2 smentisce; la frase
   di `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO` è quella nuova del catalogo, senza segnaposto. Override: tolta la

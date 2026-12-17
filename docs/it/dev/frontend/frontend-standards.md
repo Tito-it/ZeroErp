@@ -2145,7 +2145,7 @@ Prop e casi speciali:
   contratto, rifiuto offerta.
 * **Footer custom** (terzo bottone, wizard): slot `#footer` per sovrascrivere il
   footer mantenendo il chrome `AppDialog`. Es. `ChiudiVersioneDialog` (bottone
-  "Rimuovi chiusura" + Annulla/Conferma), `ApplicaVariazioneDialog` (wizard
+  "Togli la fine" + Annulla/Conferma), `ApplicaVariazioneDialog` (wizard
   multi-step: i bottoni dello step nello slot), `EmittenteAttivoDialog` (tre
   bottoni: riprova / rimanda / conferma).
 * **Solo Chiudi**: `close-only` (dialog informativo/viewer con un solo pulsante:
@@ -2740,7 +2740,7 @@ drawer (con due classi scoped), un Tag «Predefinito», un Tag «Sì» e un Badg
 ## Transizione a stato terminale con data (CESSATO / CHIUSO / TERMINATO)
 
 > **Regola standard**: per le entità il cui workflow include uno **stato terminale**
-> (es. contratto `CESSATO`, listino-versione `CHIUSA`, soggetto `ESTINTO`)
+> (es. contratto `CESSATO`, soggetto `ESTINTO`)
 > accompagnato da una **data finale** (`valido_al`, `data_chiusura`, `data_cessazione`),
 > la chiusura **non si fa modificando la data nel form**: si fa con un pulsante
 > dedicato che apre un dialog di conferma con DatePicker (default oggi).
@@ -2900,18 +2900,20 @@ def cambia_stato(
 
 ### Pattern DB — guard transizione + job notturno
 
-Lato DB serve **defense-in-depth** per chiudere il cerchio (analogo a listini-versioni):
+Lato DB serve **defense-in-depth** per chiudere il cerchio:
 
-1. **Trigger guard** BEFORE UPDATE OF `stato_doc_xxx_id`: ammette transizione a stato terminale (CESSATO/CHIUSA) **solo se** `valido_al IS NOT NULL AND valido_al < CURRENT_DATE`. Nome: `trgfn_<tabella>_a10_guard_transizione_stato`.
-2. **Job pgAgent notturno**: UPDATE → CESSATO/CHIUSA quando `valido_al < CURRENT_DATE`. L'UPDATE passa il guard per costruzione. Funzione incapsulante: `<schema>.fn_<tabella>_close_scadute()`.
-3. Brief al team DB (vedere [brief-db-contratti-cessazione-data-driven.md](../work-done/2026/brief-db-contratti-cessazione-data-driven.md); il gemello `brief-db-listini-stato-chiusa-sync.md` non è più nel repo).
+1. **Trigger guard** BEFORE UPDATE OF `stato_doc_xxx_id`: ammette transizione a stato terminale (CESSATO) **solo se** `valido_al IS NOT NULL AND valido_al < CURRENT_DATE`. Nome: `trgfn_<tabella>_a10_guard_transizione_stato`.
+2. **Job pgAgent notturno**: UPDATE → CESSATO quando `valido_al < CURRENT_DATE`. L'UPDATE passa il guard per costruzione. Funzione incapsulante: `<schema>.fn_<tabella>_close_scadute()`.
+3. Brief al team DB (vedere [brief-db-contratti-cessazione-data-driven.md](../work-done/2026/brief-db-contratti-cessazione-data-driven.md)).
 
 ### Esempi nel codice
 
 | Dominio           | Stato terminale              | File FE                                          |
 | ----------------- | ---------------------------- | ------------------------------------------------ |
 | Contratti vendite | CESSATO                      | `vendite/components/ContrattoDrawer.vue`         |
-| Listini-versioni  | CHIUSA (sync da `valido_al`) | `vendite/components/ChiudiVersioneDialog.vue`    |
+
+⛔ **La versione di listino non segue questo pattern** (dal 2026-12-16): non ha uno stato terminale. Che sia
+finita lo dicono le sue date, e lo stato da mostrare arriva dal backend già calcolato (`stato_visibile`).
 
 ### Anti-pattern da evitare
 
@@ -4325,9 +4327,9 @@ useTabFreshness(store, TAB_ENTITIES.CONTRATTO)
 
 Il primo (literal) **funziona** ma non è mai accettato in PR di nuovo codice: il pattern enum è la **fonte di verità** per tutti i call site.
 
-### Consumer cross-tab: due pattern
+### Consumer cross-tab: tre pattern
 
-Entrambi validi, ambedue usano `TAB_ENTITIES`:
+Tutti validi, tutti usano `TAB_ENTITIES`:
 
 ```js
 // Pattern A — standard per SearchTable paginata
@@ -4335,13 +4337,18 @@ useTabFreshness(store, TAB_ENTITIES.CONTRATTO)
 // Se un altro tab emette CONTRATTO, lo store fa fetchList() automatico
 
 // Pattern B — hook custom (es. pannelli senza SearchTable, view di profilo)
+// `onDataChanged` riceve UNA callback e ritorna la funzione che smette di ascoltare
 const { onDataChanged } = useTabEvents()
-onMounted(() => {
-  onDataChanged('profilo-reparto', () => store.fetchList())
-})
+onUnmounted(onDataChanged((e) => {
+  if (e.entityType === TAB_ENTITIES.PROFILO_REPARTO) store.fetchList()
+}))
+
+// Pattern C — chi mostra UN record (drawer, sezione, pannello)
+useEntitaCambiata(TAB_ENTITIES.FATTURA, () => props.fatturaId, ricarica)
+// Scatta sull'evento con quell'id, o senza id (vale per ogni record)
 ```
 
-Pattern A è la default. Pattern B si usa quando la view non ha uno `store` standard con `fetchList` o quando serve un handler custom.
+Pattern A è la default per le liste, Pattern C per il singolo record. Pattern B si usa quando la view non ha uno `store` standard con `fetchList` o quando serve un handler custom.
 
 ### Producer cross-tab
 
@@ -4678,7 +4685,7 @@ caso peggiore. Il test è nato da lì.
 9. Larghezze drawer da `constants.js` — mai hardcoded
 10. Navigazione da `navigation.js` — mai duplicata
 11. Paginazione/sort/search da `useSearchTable` — mai implementata manualmente
-12. Inter-tab freshness di una lista da `useTabFreshness` — mai un `onDataChanged` scritto a mano accanto a uno store-lista. `useTabEvents` diretto solo per **emettere** (nello store, §«Producer cross-tab») o per il **Pattern B** (view senza store-lista standard, §«Consumer cross-tab»)
+12. Inter-tab freshness di una lista da `useTabFreshness` — mai un `onDataChanged` scritto a mano accanto a uno store-lista. `useTabEvents` diretto solo per **emettere** (nello store, §«Producer cross-tab») o per il **Pattern B** (view senza store-lista standard, §«Consumer cross-tab»). Chi mostra un solo record usa `useEntitaCambiata`
 13. Stato drawer da `useDrawerState` — mai `ref(false)` + `ref('create')` separati
 14. CSS layout da `main.css` — mai `<style scoped>` per layout form/pagina
 15. Sola lettura da classe `.app-readonly` sul container — mai componenti duplicati
@@ -4744,6 +4751,7 @@ caso peggiore. Il test è nato da lì.
 | `useSearchTable` | Paginazione, sort, search debounce, applyFilters per DataTable lazy | useListaConfigurabilePage |
 | `useDrawerState` | Stato drawer: visible, mode, itemId, itemData, openCreate(), editRow(), close() | EmittentiFiscaliListView |
 | `useTabFreshness` | Refresh automatico lista su evento `dataChanged` | FornitoriSearchTable |
+| `useEntitaCambiata` | Rilettura di chi mostra un solo record su evento `dataChanged` | FatturaDrawer |
 | `useTabEvents` | Event bus inter-tab per invalidazione dati | store `contratti` (emit); RepartiProfiloView (listen, Pattern B) |
 | `useApiHandler` | Execute con loading, toast successo, gestione errori | DefinizioneEditorView |
 | `useNotify` | Toast PrimeVue centralizzato — MAI importare useToast direttamente | useApiHandler |

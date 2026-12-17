@@ -1,0 +1,133 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GLI IMPORTI DEI SALDI IN UNA SEDE SOLA
+#   pagamenti.fn_get_righe_in_lavorazione, pagamenti.fn_get_importi_fatture
+#   Brief: brief-db-revisione-pagamenti §17 (giro 4a), Q16 (a), S-D9.
+#
+#   Che cosa e' «in lavorazione» era scritto tre volte (nucleo delle rate, dichiarato
+#   del documento, quota propria del fondo), e la terza senza il filtro sulla distinta
+#   finale. Che cosa e' registrato, e quanto e' cassa, due volte. Qui una volta sola:
+#     - le RIGHE in lavorazione, una per una;
+#     - gli IMPORTI per fattura e rata, registrato e dichiarato, con le ipotesi.
+#   Da qui leggono il nucleo delle rate (-92), quello del documento (-93) e
+#   l'eccedenza (-94).
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-91-create-fn-importi-dei-saldi-mctit.yaml
+
+  - changeSet:
+      id: 20261214-91-create-fn-importi-dei-saldi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I due building block dei saldi: le righe contabili in lavorazione e gli importi registrati e
+        dichiarati per fattura e rata.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pagamenti.fn_get_righe_in_lavorazione(
+                  -- NUDO: %TYPE[] non e' sintassi in una firma.
+                  p_fattura_ids bigint[])
+              RETURNS TABLE(
+                  contabile_riga_id pagamenti.vendite_contabili_righe.id%TYPE,
+                  fattura_id        pagamenti.vendite_contabili_righe.fattura_id%TYPE,
+                  scadenza_id       pagamenti.vendite_contabili_righe.scadenza_id%TYPE,
+                  fondo_source_id   pagamenti.vendite_contabili_righe.fondo_source_id%TYPE,
+                  importo           pagamenti.vendite_contabili_righe.importo%TYPE)
+              LANGUAGE sql
+              STABLE
+              AS $function$
+              -- Scopo: le righe DICHIARATE e non ancora registrate di N fatture: attive,
+              --        in uno stato postabile, sotto una distinta non finale.
+              -- Lo stato della distinta si legge fuori dalla row security: chi vede la
+              -- riga dalla sola fattura non vede la distinta, e lo spazio sembrerebbe
+              -- libero.
+              SELECT cr.id, cr.fattura_id, cr.scadenza_id, cr.fondo_source_id, cr.importo
+                FROM pagamenti.vendite_contabili_righe cr
+                JOIN pagamenti.vendite_contabili_righe_stati st ON st.id = cr.stato_id
+               CROSS JOIN LATERAL script.fn_get_contabile_stato_origine(cr.contabile_id) co
+                JOIN pagamenti.vendite_contabili_stati cs       ON cs.id = co.stato_id
+               WHERE cr.attivo IS TRUE
+                 AND st.is_postabile IS TRUE
+                 AND cs.is_final IS NOT TRUE
+                 AND cr.fattura_id = ANY (p_fattura_ids);
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_get_righe_in_lavorazione(bigint[]) IS
+                  'Le righe contabili in lavorazione di N fatture: attive, in uno stato postabile, sotto una distinta non finale. E'' la sede unica di che cosa vuol dire «dichiarato e non ancora registrato»: la leggono pagamenti.fn_get_importi_fatture (e da li'' i saldi di rata e documento), pagamenti.fn_get_saldo_fattura_contabili, pagamenti.fn_get_eccedenze_fatture e vendite.fn_saldo_sorgente_fondo. Lo stato della distinta viene da script.fn_get_contabile_stato_origine, fuori dalla row security: la riga vista dalla sola fattura conta come le altre. p_fattura_ids e'' obbligatorio: NULL da'' zero righe. STABLE, LANGUAGE sql, INVOKER: non solleva, e restituisce le righe che chi legge vede.';
+
+              CREATE FUNCTION pagamenti.fn_get_importi_fatture(
+                  -- NUDO: %TYPE[] non e' sintassi in una firma.
+                  p_fattura_ids               bigint[],
+                  p_escludi_contabile_riga_id pagamenti.vendite_contabili_righe.id%TYPE DEFAULT NULL,
+                  -- NUDO di proposito: le righe ipotetiche, non una colonna.
+                  p_righe_ipotetiche          jsonb DEFAULT NULL)
+              RETURNS TABLE(
+                  fattura_id     pagamenti.vendite_movimenti.fattura_id%TYPE,
+                  scadenza_id    pagamenti.vendite_movimenti.scadenza_id%TYPE,
+                  movimenti      pagamenti.vendite_movimenti.importo%TYPE,
+                  incassato      pagamenti.vendite_movimenti.importo%TYPE,
+                  -- NUDO di proposito: un conteggio, non una colonna.
+                  n_movimenti    bigint,
+                  in_lavorazione pagamenti.vendite_contabili_righe.importo%TYPE)
+              LANGUAGE sql
+              STABLE
+              AS $function$
+              -- Scopo: il denaro di N fatture, sommato per fattura e rata (scadenza_id
+              --        NULL = senza rata): quanto e' registrato, quanto di quello e'
+              --        cassa, quanto e' in lavorazione.
+              -- p_righe_ipotetiche: array di (fattura_id, scadenza_id o null, importo),
+              --        contate fra le righe in lavorazione come se fossero gia' scritte.
+              SELECT x.fattura_id,
+                     x.scadenza_id,
+                     COALESCE(sum(x.importo) FILTER (WHERE x.registrato), 0)             AS movimenti,
+                     COALESCE(sum(x.importo) FILTER (WHERE x.registrato AND x.cassa), 0) AS incassato,
+                     count(*) FILTER (WHERE x.registrato)                                AS n_movimenti,
+                     COALESCE(sum(x.importo) FILTER (WHERE NOT x.registrato), 0)         AS in_lavorazione
+                FROM (
+                  -- Il REGISTRATO. E' cassa se il centro c'e' e non e' un trasferimento
+                  -- interno: senza centro il canale non e' dichiarato, e non e' «denaro
+                  -- arrivato».
+                  SELECT m.fattura_id, m.scadenza_id, m.importo,
+                         true AS registrato,
+                         (c.id IS NOT NULL
+                          AND c.is_fondo_fattura IS FALSE
+                          AND c.is_compensazione IS FALSE) AS cassa
+                    FROM pagamenti.vendite_movimenti m
+                    LEFT JOIN pagamenti.centri_riscossione c ON c.id = m.centro_riscossione_id
+                   WHERE m.attivo IS TRUE
+                     AND m.fattura_id = ANY (p_fattura_ids)
+                     AND (p_escludi_contabile_riga_id IS NULL
+                          OR m.contabile_riga_id IS DISTINCT FROM p_escludi_contabile_riga_id)
+                  UNION ALL
+                  -- Il DICHIARATO.
+                  SELECT r.fattura_id, r.scadenza_id, r.importo, false, false
+                    FROM pagamenti.fn_get_righe_in_lavorazione(p_fattura_ids) r
+                   WHERE p_escludi_contabile_riga_id IS NULL
+                      OR r.contabile_riga_id <> p_escludi_contabile_riga_id
+                  UNION ALL
+                  -- Cio' che chi chiede sta per scrivere.
+                  SELECT h.fattura_id, h.scadenza_id, h.importo, false, false
+                    -- Tipi NUDI: l'elenco di colonne di una funzione non ammette %TYPE.
+                    FROM jsonb_to_recordset(p_righe_ipotetiche)
+                         AS h(fattura_id bigint, scadenza_id bigint, importo numeric)
+                   WHERE p_righe_ipotetiche IS NOT NULL
+                     AND h.fattura_id = ANY (p_fattura_ids)
+                     ) x
+               GROUP BY x.fattura_id, x.scadenza_id;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_get_importi_fatture(bigint[], pagamenti.vendite_contabili_righe.id%TYPE, jsonb) IS
+                  'Il denaro di N fatture sommato per fattura e rata, una riga per coppia che ne ha (scadenza_id NULL = senza rata). movimenti = i movimenti attivi; incassato = quanto di quelli e'' denaro davvero arrivato (centro presente, ne'' fondo fattura ne'' compensazione); n_movimenti = quanti sono; in_lavorazione = le righe di pagamenti.fn_get_righe_in_lavorazione. E'' la base comune dei due nuclei dei saldi, pagamenti.fn_get_saldi_rate_con_ipotesi e pagamenti.fn_get_saldi_fatture: rata e documento sommano le stesse righe. p_escludi_contabile_riga_id toglie la riga che chi chiede sta scrivendo, col suo movimento. p_righe_ipotetiche e'' un array jsonb di oggetti con fattura_id, scadenza_id (o null) e importo, contati fra le righe in lavorazione; NULL = nessuna ipotesi. p_fattura_ids e'' obbligatorio: NULL da'' zero righe. STABLE, LANGUAGE sql, INVOKER: non solleva, e somma cio'' che chi legge vede.';

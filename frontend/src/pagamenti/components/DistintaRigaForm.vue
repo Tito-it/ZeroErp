@@ -413,15 +413,12 @@ async function onSalva() {
     if (esito !== null) emit('salvata')
     return
   }
-  // ⭐ La destinazione viaggia coi fatti: un INSERT solo, e la riga nasce
-  //    ABBINATA. `billing_account_id` dal lookup quando c'e' (il backend lo
-  //    legge dalla fattura se manca).
+  // ⭐ La destinazione viaggia coi fatti, in una chiamata sola: la riga nasce
+  //    ABBINATA. ⛔ Il cliente NON si manda: e' quello della fattura, e lo
+  //    scrive il database (giro 3).
   const destinazione = !nonIdentificata.value && fattura.value?.id != null
     ? {
         fattura_id: fattura.value.id,
-        ...(fattura.value.billing_account_id != null
-          ? { billing_account_id: fattura.value.billing_account_id }
-          : {}),
         ...(scadenzaId.value != null ? { scadenza_id: scadenzaId.value } : {}),
       }
     : {}

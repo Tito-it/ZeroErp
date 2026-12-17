@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_crea_magazzino`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -32,7 +32,9 @@ dei dati di sviluppo.
 * Codice, descrizione e indirizzo sono obbligatori.
 * Facoltativi: l'uso delle ubicazioni, il magazzino predefinito, le note
   strutturate (`meta`). Un campo diverso è rifiutato col suo nome
-  (`E_CAMPO_NON_AMMESSO`).
+  (`E_CAMPO_NON_AMMESSO`). Un campo a `null` prende il valore di default; i
+  `null` dentro `meta` sono dati, e restano
+  ([script.fn_togli_chiavi_null](/dbzero/script/funzioni/fn_togli_chiavi_null)).
 * Un magazzino **nasce attivo**: non si sceglie alla nascita.
 * **L'azienda**: se non la si indica, è quella su cui lavora l'operatore
   collegato. Se la si indica, deve essere una delle sue.

@@ -25,17 +25,16 @@ BEGIN
     --   in uno stato REGISTRATO, l'atto che l'ha generata passa
     --   a ESEGUITO.
     --
-    -- ⭐ Perche' qui e non nella madre del posting: la madre non
-    --    e' l'unica strada per cui una riga finisce registrata
-    --    (correzione a mano, import da flusso, ri-posting). Un
-    --    trigger sulla tabella protegge il DATO, una riga dentro
-    --    una funzione protegge QUELLA funzione.
+    -- ⭐ Perche' qui e non nella registrazione
+    --    (pagamenti.fn_registra_distinta_interna): un trigger
+    --    sulla tabella protegge il DATO, qualunque strada porti
+    --    la riga in POSTATA; una riga dentro una funzione
+    --    protegge QUELLA funzione.
     --
-    -- ⚠️ Scrive da `pagamenti` verso `vendite`: quella tabella
-    --    non ha RLS e `stato` non e' fra le colonne bloccate da
-    --    trgfn_lock_columns. Ma fa scattare il guard delle
-    --    transizioni del fondo: e' il motivo dell'ordine
-    --    obbligato -49 -> -50 -> -51.
+    -- ⚠️ Scrive da `pagamenti` verso `vendite`: quella tabella ha
+    --    la RLS, ma la riga la scrive solo un verbo del
+    --    proprietario, a cui la RLS non si applica. L'UPDATE fa
+    --    scattare il guard delle transizioni del fondo.
     --
     -- Uso: AFTER INSERT OR UPDATE OF stato_id FOR EACH ROW
     -- =========================================================
@@ -69,7 +68,7 @@ BEGIN
     END IF;
 
     -- ⭐ Idempotente e non forzante: si tocca solo un atto
-    --    ancora ASSEGNATO. Un atto gia' ESEGUITO (ri-posting)
+    --    ancora ASSEGNATO. Un atto gia' ESEGUITO
     --    non cambia; uno ANNULLATO o DISPONIBILE non si
     --    resuscita — quella transizione la matrice la
     --    rifiuterebbe, e l'errore accuserebbe questo trigger
@@ -84,7 +83,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_righe_marca_fondo_eseguito()
-IS 'Porta l''atto di fondo fattura (vendite.fatture_fondi_fattura_source) a ESEGUITO quando la riga contabile che ne nasce entra in POSTATA. Nasce il 2026-08-21 col lotto 3 del cantiere incassi (S1-16, decisione D11). ⭐ E'' un trigger e non una riga dentro la madre del posting perche'' scatta sul FATTO: la madre non e'' l''unica strada per cui una riga puo'' finire registrata (correzione a mano, import da flusso, ri-posting), e un trigger sulla tabella protegge il dato invece di proteggere una funzione. ⭐ Effetto strutturale: i tre lettori dei fondi (fn_sync_contabili_fondo_fattura, fn_applica_fondi_fattura, vw_fondi_fattura_da_decidere) filtrano su ASSEGNATO o DISPONIBILE, quindi un atto che passa a ESEGUITO esce da tutti e tre senza che nessuno di loro cambi: e'' cosi'' che i difetti C-2 (il sync che riscriveva una riga gia'' registrata) e C-3 (il fondo interamente postato che si auto-annullava) smettono di essere raggiungibili. ⚠️ Scrive da pagamenti verso vendite: quella tabella non ha RLS e `stato` non e'' fra le colonne bloccate dal lock, ma l''UPDATE fa scattare vendite.trgfn_fondi_source_guard_transizione — da cui l''ordine obbligato CHECK (20260821-49) -> matrice (-50) -> trigger (questo). ⚠️ Idempotente: l''UPDATE filtra stato = ASSEGNATO, quindi un ri-posting non cambia nulla e un atto ANNULLATO non viene resuscitato. ⚠️ «Stato registrato» e'' oggi POSTATA e basta, confrontato per codice_interno; se un giorno gli stati registrati diventassero due, la mossa giusta e'' una bandiera di catalogo accanto a is_postabile/is_final/richiede_abbinamento.';
+IS 'Porta il fondo fattura (vendite.fatture_fondi_fattura_source) a ESEGUITO quando la riga contabile che ne nasce entra in POSTATA (AFTER INSERT OR UPDATE OF stato_id). E'' un trigger e non un passo della registrazione perche'' scatta sul fatto, qualunque sia la strada. Un fondo ESEGUITO esce da chi guarda solo ASSEGNATO e DISPONIBILE (vendite.fn_sync_contabili_fondo_fattura, vendite.fn_applica_fondi_fattura, vendite.vw_fondi_fattura_da_decidere): una riga registrata non si riscrive e il suo fondo non si annulla. Tocca solo un fondo ASSEGNATO, quindi ripetere non cambia niente e un fondo ANNULLATO non torna in vita. INVOKER: gira coi diritti di chi scrive la riga, cioe'' di un verbo del proprietario, perche'' l''applicazione non scrive le righe; la row security del fondo non lo nasconde al proprietario. Il passaggio di stato lo giudica vendite.trgfn_fondi_source_guard_transizione.';
 ```
 
 </div>

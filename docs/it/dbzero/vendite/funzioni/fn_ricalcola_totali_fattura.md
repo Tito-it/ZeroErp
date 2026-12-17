@@ -76,7 +76,16 @@ BEGIN
            f.termine_pagamento_id, f.modalita_pagamento_id, f.arrotondamento_attuale, f.utility_id
       INTO v_billing_account_id, v_tipo_doc_fiscale_id, v_emittente_soggetto_ruolo_id, v_valuta_id,
            v_termine_id, v_modalita_id, v_arro_proprio, v_utility_id
-      FROM vendite.fatture f WHERE f.id = p_fattura_id;
+      FROM vendite.fatture f WHERE f.id = p_fattura_id
+       FOR NO KEY UPDATE;
+
+    -- ⭐ I fondi si riallineano PRIMA di sommarli: un fondo la cui sorgente
+    --   si e' coperta cade qui, e il totale nasce gia' senza. Il sync non
+    --   legge i totali di questa fattura.
+    --   ⚠️ L'ordine dei lucchetti e' riga della fattura (la SELECT qui
+    --   sopra), poi la fila sulle sorgenti: lo stesso della conferma e
+    --   dell'annullo di un riporto. Invertito, si fermerebbero a vicenda.
+    PERFORM vendite.fn_sync_contabili_fondo_fattura(p_fattura_id);
 
     SELECT COALESCE(SUM(r.imponibile), 0), COALESCE(SUM(r.imposta), 0)
       INTO v_imponibile_tot, v_imposta_tot
@@ -131,13 +140,11 @@ BEGIN
            minimo = ((v_min_soglia_min IS NOT NULL AND v_totale_a_pagare >= v_min_soglia_min) AND (v_min_soglia_max IS NULL OR v_totale_a_pagare <= v_min_soglia_max)),
            data_update = now(), user_update = current_user
      WHERE f.id = p_fattura_id;
-
-    PERFORM vendite.fn_sync_contabili_fondo_fattura(p_fattura_id);
 END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_ricalcola_totali_fattura(p_fattura_id bigint)
-IS 'Ricalcola totali e arrotondamento della fattura. D-N pezzo 1: l''ambito di compensazione comprende (termine_pagamento_id, modalita_pagamento_id). D-N pezzo 2: il saldo d''ambito si legge al netto del contributo gia'' dato da questa fattura, cosi'' la riesecuzione ripete il primo calcolo invece di inseguirlo e la scomposizione precedente/attuale in testata resta vera. Da 3b.3 l''utility si legge da vendite.fatture.utility_id: la deduzione COALESCE(lotto, BA) partiva dal BA della fattura (il padre) mentre la chiave usa quello dell''attivita'' (il figlio), quindi con la gerarchia attiva avrebbe scelto la configurazione di arrotondamento di un''altra utility. Da K-7 (2026-10-21, brief-db-modelli-documento-standard §10.3, D-7): decimali, metodo e soglie dal BB anagrafiche.fn_parametri_importo_utility, cioe'' la riga dell''emittente se c''e'' e altrimenti il valore di sistema dell''utility; E_CONFIG_MANCANTE resta solo per una fattura senza utility. Da R-2 (2026-10-21, §10.7): l''arrotondamento del totale e'' script.fn_arrotonda_importo, la sede unica delle quattro regole, al posto di una copia delle formule.';
+IS 'Ricalcola totali e arrotondamento della fattura. Blocca la riga della fattura, riallinea i suoi fondi (vendite.fn_sync_contabili_fondo_fattura), poi somma: totale documento = imponibile + imposta dei riepiloghi IVA; totale a pagare = totale documento + fondi applicati + arrotondamento precedente + arrotondamento attuale. L''ambito di compensazione dell''arrotondamento comprende termine e modalita'' di pagamento, e il suo saldo si legge al netto del contributo gia'' dato da questa fattura: una riesecuzione ripete il primo calcolo invece di inseguirlo. L''utility si legge dalla testata. Decimali, metodo e soglie del minimo vengono da anagrafiche.fn_parametri_importo_utility (la riga dell''emittente, o il valore di sistema dell''utility); senza utility E_CONFIG_MANCANTE. Arrotonda con script.fn_arrotonda_importo. Non tocca il piano rate: chi ricalcola una fattura che ne ha gia'' uno lo rigenera con vendite.fn_genera_scadenze_fattura.';
 ```
 
 </div>

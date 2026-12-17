@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IN FILA SULLO SPAZIO DI UNA FATTURA: pagamenti.fn_prendi_lucchetti_fatture
+#   Brief: brief-db-revisione-pagamenti §15.3 (giro 3), S-C5.
+#
+#   Due abbinamenti contemporanei sulla stessa fattura leggevano lo stesso spazio e
+#   passavano entrambi. Chi legge lo spazio di una fattura prima si mette in fila.
+#   ⚠️ Una sede sola per la chiave e per l'ordine: chi tocca piu' fatture (il
+#   ripensamento) le prende tutte insieme, prima di scrivere; il guard della rata,
+#   riga per riga, le ritrova gia' prese.
+#   Riservata al proprietario (postura: 90_end 20261214-88).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-74-create-fn-prendi-lucchetti-fatture-mctit.yaml
+
+  - changeSet:
+      id: 20261214-74-create-fn-prendi-lucchetti-fatture
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il building block dei lucchetti di transazione sullo spazio delle fatture, una chiave per
+        fattura, presi in ordine.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pagamenti.fn_prendi_lucchetti_fatture(
+                  -- NUDO di proposito: in una firma colonna%TYPE[] non e' sintassi ammessa.
+                  -- Sono id di vendite.fatture.
+                  p_fattura_ids bigint[]
+              )
+              RETURNS void
+              LANGUAGE plpgsql
+              VOLATILE
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: mettere in fila, fino alla fine della transazione, chi legge lo
+              --   spazio delle stesse fatture per decidere se un importo ci rientra.
+              -- ⚠️ Lettura e presa in due tempi: prima le chiavi ORDINATE, poi una alla
+              --    volta. In una SELECT sola il piano potrebbe prendere i lucchetti prima
+              --    di ordinare.
+              DECLARE
+                  v_chiave integer;  -- un hash: nessuna colonna
+              BEGIN
+                  FOR v_chiave IN
+                      SELECT DISTINCT hashtext(x.fattura_id::text) AS chiave
+                        FROM unnest(p_fattura_ids) AS x(fattura_id)
+                       WHERE num_nulls(x.fattura_id) = 0
+                       ORDER BY chiave
+                  LOOP
+                      PERFORM pg_advisory_xact_lock(hashtext('pagamenti.capienza.fattura'), v_chiave);
+                  END LOOP;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_prendi_lucchetti_fatture(bigint[]) IS
+                  'Prende, fino alla fine della transazione, il lucchetto sullo spazio di ogni fattura dell''elenco: chi abbina denaro alla stessa fattura si mette in fila, e legge lo spazio che l''altro ha lasciato. Una sede sola per la chiave e per l''ordine di presa (chiavi distinte, ordinate): chi tocca piu'' fatture le passa tutte insieme prima di scrivere. Gli elementi NULL non chiedono niente; un elenco vuoto o NULL e'' «nessuna fattura», non un errore. La chiamano pagamenti.trgfn_vendite_contabili_righe_guard_rata, prima di leggere la capienza, e pagamenti.fn_ripensa_righe, per tutte le destinazioni. Riservata al proprietario: l''applicazione ci arriva dai verbi.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS pagamenti.fn_prendi_lucchetti_fatture(bigint[]);

@@ -8,7 +8,7 @@
 > • [catalogo.articoli](/dbzero/catalogo/tabelle/articoli)  
 > • [catalogo.unita_misura](/dbzero/catalogo/tabelle/unita_misura)  
 >
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 ### 🎯 Scopo Principale
 La tabella `vendite.listini_righe` contiene i prezzi elementari per articolo/UOM,
@@ -43,7 +43,7 @@ specifico rispetto al contesto operativo.
   qui: la sua periodicità sta in [vendite.listini_kit](/dbzero/vendite/manual/listini_kit), e la
   sede che le legge tutte e due è
   [vendite.fn_listino_periodicita_articolo](/dbzero/vendite/manual/fn_listino_periodicita_articolo).
-* ⭐ **Le righe si scrivono solo in bozza**: in una versione attiva o chiusa non si aggiungono, non
+* ⭐ **Le righe si scrivono solo in bozza**: in una versione attivata, anche finita, non si aggiungono, non
   si modificano e non si eliminano
   ([vendite.trgfn_listini_righe_guard_stato](/dbzero/vendite/manual/trgfn_listini_righe_guard_stato)).
   Fuori dalla bozza c'è una sola scrittura, la **rettifica** del prezzo di una riga della versione in
@@ -62,7 +62,7 @@ specifico rispetto al contesto operativo.
   primo giorno scoperto). La regola si rompe anche da altri due lati, e lì è presidiata: il periodo
   della versione che si allunga
   ([vendite.trgfn_listini_versioni_guard_uom_periodo](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_uom_periodo))
-  e il catalogo che cambia sotto una versione attiva
+  e il catalogo che cambia sotto una versione attivata e non finita
   ([catalogo.trgfn_uom_guard_listini_attivi](/dbzero/catalogo/funzioni/trgfn_uom_guard_listini_attivi)).
   Una bozza rotta dal catalogo non si attiva
   ([script.fn_check_versione_listino_attivabile](/dbzero/script/manual/fn_check_versione_listino_attivabile),

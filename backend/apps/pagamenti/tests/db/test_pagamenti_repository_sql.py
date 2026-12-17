@@ -18,23 +18,21 @@ Indice test eseguiti:
 3) UpdateWhitelistTests.test_colonna_fuori_whitelist_rifiutata
 4) UpdateWhitelistTests.test_colonna_in_whitelist_ammessa
 5) UpdateWhitelistTests.test_meta_della_testata_non_si_modifica
-6) UpdateWhitelistTests.test_la_riga_non_aggiorna_le_colonne_della_testata
+6) UpdateWhitelistTests.test_la_testata_non_aggiorna_le_colonne_della_riga
 7) CataloghiTests.test_gli_stati_richiedibili_esistono_a_catalogo
-8) CataloghiTests.test_gli_stati_iniziali_esistono_a_catalogo
+8) CataloghiTests.test_lo_stato_iniziale_esiste_a_catalogo
 9) CataloghiTests.test_nessuno_stato_richiedibile_e_ritirato
 10) OrdinamentiDichiaratiTests.test_le_colonne_delle_distinte_esistono
 11) OrdinamentiDichiaratiTests.test_le_colonne_della_coda_esistono
 12) OrdinamentiDichiaratiTests.test_le_colonne_delle_rate_esistono_nella_vista
 13) OrdinamentiDichiaratiTests.test_la_coda_porta_la_sua_distinta
 14) CataloghiTests.test_gli_stati_delle_code_esistono_a_catalogo
-15) CataloghiTests.test_lo_stato_dell_abbinamento_esiste_a_catalogo
+15) CataloghiTests.test_richiedibili_e_uscite_dal_catalogo
 16) CataloghiTests.test_i_motivi_fuori_capienza_sono_quelli_della_vista
 16-bis) CataloghiTests.test_le_situazioni_degli_incassi_sono_quelle_della_vista
 17) CataloghiTests.test_i_codici_errore_del_service_esistono_a_catalogo
-18) EnteIncassoScrittureTests.test_regole_match_esce_castata_a_jsonb
-19) EnteIncassoScrittureTests.test_regole_match_si_legge_come_oggetto
-20) EnteIncassoScrittureTests.test_insert_colonna_fuori_whitelist_rifiutata
-21) EnteIncassoScrittureTests.test_insert_passa_dal_bb_con_la_regola_jsonb
+18) EnteIncassoTests.test_regole_match_si_legge_come_oggetto
+19) EnteIncassoTests.test_le_scritture_passano_dai_verbi
 """
 
 import csv
@@ -47,10 +45,6 @@ from apps.core.services.error_manager import ServiceError
 from apps.pagamenti.db import pagamenti_repository as repo_mod
 from apps.pagamenti.db.pagamenti_repository import (
     _COLONNE_DISTINTA_AGGIORNABILI,
-    _COLONNE_ENTE_INCASSO_AGGIORNABILI,
-    _COLONNE_ENTE_INCASSO_INSERIBILI,
-    _JSONB_COLS,
-    _COLONNE_RIGA_AGGIORNABILI,
     DISTINTE_SORT_COLUMNS,
     RATE_FUORI_CAPIENZA_SORT_COLUMNS,
     RIGHE_SORT_COLUMNS,
@@ -95,60 +89,40 @@ class LottiNonDuplicanoTests(TestCase):
 
 
 class UpdateWhitelistTests(TestCase):
-    """⛔ Nessun nome di colonna entra in SQL senza passare dalla whitelist."""
+    """⛔ Una chiave fuori dalla whitelist della testata e' un chiamante rotto."""
 
-    # Scopo: E' l'ULTIMO cancello prima che una chiave finisca dentro una
-    #        stringa SQL. Il giorno in cui qualcuno chiamasse questi metodi con
-    #        chiavi che arrivano da un payload, la differenza fra avere e non
-    #        avere questo controllo sarebbe una SQL injection.
+    # Scopo: E' l'ULTIMO cancello prima del trasporto verso il verbo, e parla
+    #        col codice del modulo.
     def test_colonna_fuori_whitelist_rifiutata(self):
         with self.assertRaises(ServiceError):
-            PagamentiRepository._set_clause(
+            PagamentiRepository._verifica_colonne(
                 {"stato_id = 4, codice": "x"},
                 _COLONNE_DISTINTA_AGGIORNABILI,
                 "modifica_distinta",
             )
 
     def test_colonna_in_whitelist_ammessa(self):
-        clause, params = PagamentiRepository._set_clause(
+        PagamentiRepository._verifica_colonne(
             {"importo_dichiarato": 10}, _COLONNE_DISTINTA_AGGIORNABILI, "x"
         )
-        self.assertEqual(clause, "importo_dichiarato = %s")
-        self.assertEqual(params, [10])
 
     # Scopo: ⛔ `meta` della testata e' fuori dalla whitelist dal giro 2a:
     #        il verbo `fn_modifica_distinta` non la riceve (R-G2a-2).
     def test_meta_della_testata_non_si_modifica(self):
         with self.assertRaises(ServiceError):
-            PagamentiRepository._set_clause(
+            PagamentiRepository._verifica_colonne(
                 {"meta": "{}"}, _COLONNE_DISTINTA_AGGIORNABILI, "x"
             )
 
-    # Scopo: Le due whitelist sono DUE: la testata non ha `importo`, la riga
-    #        non ha `importo_dichiarato`. Confonderle scriverebbe su una
-    #        colonna che non esiste, ma solo a runtime.
-    def test_la_riga_non_aggiorna_le_colonne_della_testata(self):
-        self.assertNotIn("importo_dichiarato", _COLONNE_RIGA_AGGIORNABILI)
+    # Scopo: `importo` e' della riga, non della testata. ⭐ La riga non ha piu'
+    #        una whitelist sua: i campi ammessi li dice il verbo.
+    def test_la_testata_non_aggiorna_le_colonne_della_riga(self):
         self.assertNotIn("importo", _COLONNE_DISTINTA_AGGIORNABILI)
 
 
-class EnteIncassoScrittureTests(TestCase):
-    """🔴 `regole_match` e' jsonb NOT NULL: una regola sola per scriverla e leggerla.
-
-    Fino al 2026-09-26 l'INSERT la castava con un'eccezione scritta a mano,
-    l'UPDATE no, e la lettura la serviva come STRINGA (il driver restituisce
-    jsonb come testo e `_shape` non la decodificava). Nessun errore: un
-    contratto che in ingresso vuole un oggetto e in uscita da' una stringa.
-    Dal 2026-10-28 la lettura la decodifica il lettore comune (`rows_to_list`,
-    dal tipo della colonna): `_shape` e' ritirato.
-    """
-
-    def test_regole_match_esce_castata_a_jsonb(self):
-        clause, params = PagamentiRepository._set_clause(
-            {"regole_match": '{"a": 1}'}, _COLONNE_ENTE_INCASSO_AGGIORNABILI, "x"
-        )
-        self.assertEqual(clause, "regole_match = %s::jsonb")
-        self.assertEqual(params, ['{"a": 1}'])
+class EnteIncassoTests(TestCase):
+    """Il canale: `regole_match` e' un oggetto in lettura come in scrittura, e si
+    scrive solo dai verbi (R-G5-2 di brief-db-revisione-pagamenti)."""
 
     # Il dettaglio del canale col cursore come lo da' il driver: le due colonne
     # jsonb (tipo 3802) come testo.
@@ -167,24 +141,18 @@ class EnteIncassoScrittureTests(TestCase):
         self.assertEqual(riga["regole_match"], {"a": 1})
         self.assertEqual(riga["meta"], {})
 
-    # ⛔ L'INSERT passa dallo stesso cancello dell'UPDATE: prima componeva le
-    #    colonne da `list(campi)` senza whitelist nel repository.
-    def test_insert_colonna_fuori_whitelist_rifiutata(self):
-        with patch.object(repo_mod, "execute_dynamic_insert") as bb:
-            with self.assertRaises(ServiceError):
-                PagamentiRepository().create_ente_incasso(
-                    {"codice": "X", "codice_interno": "Y"}
-                )
-            bb.assert_not_called()
-
-    def test_insert_passa_dal_bb_con_la_regola_jsonb(self):
-        with patch.object(repo_mod, "execute_dynamic_insert", return_value={"id": 9}) as bb:
-            esito = PagamentiRepository().create_ente_incasso({"codice": "X"})
-        self.assertEqual(esito, 9)
-        kwargs = bb.call_args.kwargs
-        self.assertEqual(kwargs["allowed"], _COLONNE_ENTE_INCASSO_INSERIBILI)
-        self.assertEqual(kwargs["jsonb"], _JSONB_COLS)
-        self.assertIn("regole_match", _JSONB_COLS)
+    def test_le_scritture_passano_dai_verbi(self):
+        with patch.object(repo_mod, "esegui_verbo", return_value=9) as verbo:
+            self.assertEqual(
+                PagamentiRepository().create_ente_incasso({"codice": "X", "regole_match": {"a": 1}}), 9
+            )
+            sql, params = verbo.call_args.args
+            self.assertIn("pagamenti.fn_crea_ente_incasso(%s::jsonb)", sql)
+            self.assertEqual(params, ['{"codice": "X", "regole_match": {"a": 1}}'])
+            PagamentiRepository().update_ente_incasso(4, {"obsoleto_dal": None})
+            sql, params = verbo.call_args.args
+            self.assertIn("pagamenti.fn_modifica_ente_incasso(%s, %s::jsonb)", sql)
+            self.assertEqual(params, [4, '{"obsoleto_dal": null}'])
 
 
 class CataloghiTests(TestCase):
@@ -203,15 +171,12 @@ class CataloghiTests(TestCase):
         for codice in pagamenti_service.STATI_RIGA_RICHIEDIBILI:
             self.assertIn(codice, riga, f"stato riga {codice} non a catalogo")
 
-    # Scopo: Idem per i due stati in cui gli oggetti NASCONO.
-    def test_gli_stati_iniziali_esistono_a_catalogo(self):
+    # Scopo: Idem per lo stato in cui la distinta NASCE. Quello della riga lo
+    #        decide il verbo.
+    def test_lo_stato_iniziale_esiste_a_catalogo(self):
         self.assertIn(
             pagamenti_service.STATO_DISTINTA_INIZIALE,
             _catalogo("vendite_contabili_stati.csv"),
-        )
-        self.assertIn(
-            pagamenti_service.STATO_RIGA_SENZA_DESTINAZIONE,
-            _catalogo("vendite_contabili_righe_stati.csv"),
         )
 
     # Scopo: Gli stati che compongono le DUE CODE del riconciliatore. Sono
@@ -225,15 +190,20 @@ class CataloghiTests(TestCase):
             for codice in stati:
                 self.assertIn(codice, catalogo, f"coda {coda}: {codice} non a catalogo")
 
-    # Scopo: E lo stato in cui l'abbinamento porta la riga.
-    def test_lo_stato_dell_abbinamento_esiste_a_catalogo(self):
+    # Scopo: 🔴 R-G3-2 — i due elenchi del service dicono la stessa cosa del
+    #        catalogo: a `stato/` non si chiede uno stato che pretende
+    #        l'abbinamento o che ha un movimento (il verbo lo rifiuta), e la
+    #        sola uscita in piu' e' quella a cui porta `abbina/`.
+    def test_richiedibili_e_uscite_dal_catalogo(self):
         catalogo = _catalogo("vendite_contabili_righe_stati.csv")
-        self.assertIn(pagamenti_service.STATO_RIGA_ABBINATA, catalogo)
-        # ⭐ E deve essere POSTABILE: e' il senso dell'abbinamento — la riga
-        #    diventa denaro pronto a essere registrato.
-        self.assertEqual(
-            catalogo[pagamenti_service.STATO_RIGA_ABBINATA]["is_postabile"], "true"
-        )
+        for codice in pagamenti_service.STATI_RIGA_RICHIEDIBILI:
+            self.assertEqual(catalogo[codice]["richiede_abbinamento"], "false", codice)
+            self.assertEqual(catalogo[codice]["ha_movimento"], "false", codice)
+        in_piu = set(pagamenti_service.USCITE_RIGA) - set(pagamenti_service.STATI_RIGA_RICHIEDIBILI)
+        for codice in in_piu:
+            self.assertEqual(catalogo[codice]["richiede_abbinamento"], "true", codice)
+            self.assertEqual(catalogo[codice]["ha_movimento"], "false", codice)
+        self.assertEqual(len(in_piu), 1)
 
     # Scopo: I due motivi per cui una rata esce dalla banda sono scritti nel
     #        service e prodotti da un `CASE` dentro la vista: due sedi per lo
@@ -280,7 +250,6 @@ class CataloghiTests(TestCase):
             pagamenti_service.E_VALIDAZIONE,
             pagamenti_service.E_DISTINTA_NON_TROVATA,
             pagamenti_service.E_RIGA_NON_TROVATA,
-            pagamenti_service.E_STATO_NON_CONFIGURATO,
         ):
             self.assertIn(codice, catalogo, f"{codice} non e' a catalogo")
 

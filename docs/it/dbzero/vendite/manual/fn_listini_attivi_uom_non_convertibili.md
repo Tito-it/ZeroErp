@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_listini_attivi_uom_non_convertibili`
 
-> **Ultimo aggiornamento**: 10 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,8 @@
 
 ### 🎯 Scopo Principale
 
-Elenca i prezzi delle versioni di listino ATTIVE in un'unità che, con le conversioni di adesso, in
+Elenca i prezzi delle versioni di listino attivate e **non ancora finite**
+([`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita)) in un'unità che, con le conversioni di adesso, in
 un giorno del periodo non si converte per l'articolo: quelli che una chiusura nel catalogo lascia
 scoperti. Per la mappatura si filtra su articolo e unità; per la conversione generale su una delle
 due unità, per gli articoli la cui base è l'altra.

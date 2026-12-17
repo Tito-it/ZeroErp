@@ -1,0 +1,207 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL NUCLEO DEL DOCUMENTO, E LE PORTE DEI SALDI STABILI
+#   pagamenti.fn_get_saldi_fatture (nuova), fn_get_saldo_fattura,
+#   fn_get_saldo_fattura_contabili, fn_get_saldo_rata
+#   Brief: brief-db-revisione-pagamenti §17 (giro 4a), Q16 (a), Q18 (b), S-D9, S-D10,
+#   S-D12.
+#
+#   Il saldo di N documenti in un passaggio, dagli stessi importi del nucleo delle rate.
+#   fn_get_saldo_fattura ne diventa la porta a un elemento: guard di parametro ed errore
+#   restano qui, la formula no. Il dichiarato legge le righe da -91.
+#   Le tre porte diventano STABLE: non scrivono, e il ramo d'errore scrive dentro una
+#   funzione VOLATILE, che una STABLE chiama senza impedirglielo. Chi le chiama da
+#   plpgsql VOLATILE continua a vedere cio' che ha scritto prima: ogni istruzione ha il
+#   suo snapshot.
+#   Il COMMENT di script.fn_get_contabile_stato_origine nomina il suo lettore nuovo.
+#   Firme invariate.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261214-93-create-fn-get-saldi-fatture-mctit.yaml
+
+  - changeSet:
+      id: 20261214-93-create-fn-get-saldi-fatture
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il nucleo per insiemi del saldo dei documenti; le porte a un elemento dei saldi lo leggono e
+        diventano STABLE.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pagamenti.fn_get_saldi_fatture(
+                  -- NUDO: %TYPE[] non e' sintassi in una firma.
+                  p_fattura_ids               bigint[],
+                  p_escludi_contabile_riga_id pagamenti.vendite_contabili_righe.id%TYPE DEFAULT NULL)
+              RETURNS TABLE(
+                  fattura_id     vendite.fatture.id%TYPE,
+                  saldo          vendite.fatture.totale_a_pagare%TYPE,
+                  in_lavorazione vendite.fatture.totale_a_pagare%TYPE,
+                  incassato      vendite.fatture.totale_a_pagare%TYPE,
+                  -- NUDO di proposito: una domanda, non una colonna.
+                  has_movimenti  boolean)
+              LANGUAGE sql
+              STABLE
+              AS $function$
+              -- Scopo: IL NUCLEO set-based dei saldi dei documenti. Gli importi sono
+              --        quelli del nucleo delle rate, sommati sul documento.
+              SELECT f.id                                             AS fattura_id,
+                     COALESCE(f.totale_a_pagare, 0)
+                       - COALESCE(i.movimenti, 0)                     AS saldo,
+                     COALESCE(i.in_lavorazione, 0)                    AS in_lavorazione,
+                     COALESCE(i.incassato, 0)                         AS incassato,
+                     COALESCE(i.n_movimenti, 0) > 0                   AS has_movimenti
+                FROM vendite.fatture f
+                LEFT JOIN (
+                    SELECT x.fattura_id,
+                           sum(x.movimenti)      AS movimenti,
+                           sum(x.in_lavorazione) AS in_lavorazione,
+                           sum(x.incassato)      AS incassato,
+                           sum(x.n_movimenti)    AS n_movimenti
+                      FROM pagamenti.fn_get_importi_fatture(p_fattura_ids, p_escludi_contabile_riga_id, NULL::jsonb) x
+                     GROUP BY x.fattura_id
+                ) i ON i.fattura_id = f.id
+               WHERE f.id = ANY (p_fattura_ids);
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_get_saldi_fatture(bigint[], pagamenti.vendite_contabili_righe.id%TYPE) IS
+                  'IL NUCLEO dei saldi dei documenti, in forma set-based: per N fatture, saldo = totale_a_pagare meno i movimenti attivi; in_lavorazione = cio'' che e'' dichiarato e non ancora registrato; incassato = quanto di registrato e'' denaro davvero arrivato; has_movimenti = almeno un movimento attivo. Un totale mancante vale zero. Gli importi vengono da pagamenti.fn_get_importi_fatture, la stessa base del nucleo delle rate pagamenti.fn_get_saldi_rate_con_ipotesi: la somma delle rate e'' il saldo del documento. p_fattura_ids e'' obbligatorio: NULL da'' zero righe. p_escludi_contabile_riga_id toglie la riga che sta scrivendo. Da qui leggono pagamenti.fn_get_saldo_fattura (un documento, con guard ed E_FATTURA_NON_TROVATA) e pagamenti.fn_get_eccedenze_fatture. STABLE, LANGUAGE sql, INVOKER: non solleva, una fattura che chi legge non vede e'' zero righe, e le somme sono su cio'' che chi legge vede.';
+
+              CREATE OR REPLACE FUNCTION pagamenti.fn_get_saldo_fattura(
+                  p_fattura_id                vendite.fatture.id%TYPE,
+                  p_escludi_contabile_riga_id pagamenti.vendite_contabili_righe.id%TYPE DEFAULT NULL)
+              RETURNS TABLE(saldo          vendite.fatture.totale_a_pagare%TYPE,
+                            in_lavorazione vendite.fatture.totale_a_pagare%TYPE,
+                            incassato      vendite.fatture.totale_a_pagare%TYPE,
+                            -- NUDO di proposito: una domanda, non una colonna.
+                            has_movimenti  boolean)
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+              -- Scopo: il saldo di UN documento — la porta a un elemento del nucleo
+              --        pagamenti.fn_get_saldi_fatture. Qui stanno il guard di
+              --        parametro e l'errore; la formula sta nel nucleo.
+              BEGIN
+                  -- Guard di parametro: un id nullo o non positivo non esce da
+                  -- nessuna interfaccia — lo produce solo un chiamante rotto.
+                  IF p_fattura_id IS NULL OR p_fattura_id <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database', 'pagamenti.fn_get_saldo_fattura', 'E_PAGAMENTI_CHIAMATA_NON_VALIDA',
+                      jsonb_build_object(
+                        'detail', 'fattura_id obbligatoria e maggiore di zero',
+                        'p_fattura_id', p_fattura_id
+                      ),
+                      NULL::uuid,
+                      'pagamenti.fn_get_saldo_fattura', 'p_fattura_id (obbligatorio, maggiore di zero)'
+                    );
+                  END IF;
+
+                  IF p_escludi_contabile_riga_id IS NOT NULL AND p_escludi_contabile_riga_id <= 0 THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database', 'pagamenti.fn_get_saldo_fattura', 'E_PAGAMENTI_CHIAMATA_NON_VALIDA',
+                      jsonb_build_object(
+                        'detail', 'p_escludi_contabile_riga_id, se fornito, deve essere maggiore di zero',
+                        'p_fattura_id', p_fattura_id,
+                        'p_escludi_contabile_riga_id', p_escludi_contabile_riga_id
+                      ),
+                      NULL::uuid,
+                      'pagamenti.fn_get_saldo_fattura', 'p_escludi_contabile_riga_id, se fornito, deve essere maggiore di zero'
+                    );
+                  END IF;
+
+                  RETURN QUERY
+                      SELECT s.saldo, s.in_lavorazione, s.incassato, s.has_movimenti
+                        FROM pagamenti.fn_get_saldi_fatture(ARRAY[p_fattura_id], p_escludi_contabile_riga_id) s;
+
+                  -- ⚠️ L'id e' valido: e' il documento a non esserci. Codice
+                  --    diverso dal guard di parametro perche' il rimedio e'
+                  --    diverso. E la tabella ha la RLS: «non esiste» e «non la
+                  --    vedi» arrivano qui allo stesso modo, per scelta.
+                  IF NOT FOUND THEN
+                    PERFORM script.fn_log_and_raise_error(
+                      'database', 'pagamenti.fn_get_saldo_fattura', 'E_FATTURA_NON_TROVATA',
+                      jsonb_build_object('detail','Fattura non trovata', 'fattura_id', p_fattura_id),
+                      NULL::uuid,
+                      p_fattura_id::text
+                    );
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_get_saldo_fattura(vendite.fatture.id%TYPE, pagamenti.vendite_contabili_righe.id%TYPE) IS
+                  'Il saldo di un DOCUMENTO, in tre numeri: saldo = totale_a_pagare meno i movimenti attivi; in_lavorazione = quanto e'' gia'' dichiarato su righe contabili pronte sotto una testata non finale; incassato = quanto di cio'' che e'' registrato e'' denaro davvero arrivato. E'' la porta a un elemento del nucleo pagamenti.fn_get_saldi_fatture, dove sta la formula; qui restano il guard di parametro (E_PAGAMENTI_CHIAMATA_NON_VALIDA, TECNICO) e l''errore sul documento che non c''e'' (E_FATTURA_NON_TROVATA). incassato esclude i centri is_fondo_fattura e is_compensazione, che saldano il documento per trasferimento senza che in banca entri niente, e i movimenti senza centro: «canale non dichiarato» non e'' «denaro arrivato». saldo e in_lavorazione restano due colonne e non si sommano: il registrato e il dichiarato sono due stati dello stesso denaro. p_escludi_contabile_riga_id toglie dai due conti la riga che chi chiede sta scrivendo, e il suo movimento, come in pagamenti.fn_get_saldo_rata. La fattura ha la RLS: «non esiste» e «non la vedi» danno lo stesso errore, per scelta. STABLE, INVOKER.';
+
+              CREATE OR REPLACE FUNCTION pagamenti.fn_get_saldo_fattura_contabili(
+                  p_fattura_id                vendite.fatture.id%TYPE,
+                  p_escludi_contabile_riga_id pagamenti.vendite_contabili_righe.id%TYPE DEFAULT NULL)
+              RETURNS TABLE(saldo_contabile vendite.fatture.totale_a_pagare%TYPE,
+                            -- NUDO di proposito: una domanda, non una colonna.
+                            has_righe_postabili boolean)
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+              -- Scopo: il dichiarato di UN documento, e se c'e' almeno una riga che lo
+              --        compone. Quali righe contano lo dice
+              --        pagamenti.fn_get_righe_in_lavorazione.
+              BEGIN
+                IF p_fattura_id IS NULL OR p_fattura_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'database', 'pagamenti.fn_get_saldo_fattura_contabili', 'E_PAGAMENTI_CHIAMATA_NON_VALIDA',
+                    jsonb_build_object(
+                      'detail', 'fattura_id obbligatoria e maggiore di zero',
+                      'p_fattura_id', p_fattura_id
+                    ),
+                    NULL::uuid,
+                    'pagamenti.fn_get_saldo_fattura_contabili', 'p_fattura_id (obbligatorio, maggiore di zero)'
+                  );
+                END IF;
+
+                -- Un id di esclusione fornito e non positivo non esce da nessuna
+                -- interfaccia: lo produce solo un chiamante rotto (TECNICO).
+                IF p_escludi_contabile_riga_id IS NOT NULL AND p_escludi_contabile_riga_id <= 0 THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'database', 'pagamenti.fn_get_saldo_fattura_contabili', 'E_PAGAMENTI_CHIAMATA_NON_VALIDA',
+                    jsonb_build_object(
+                      'detail', 'p_escludi_contabile_riga_id, se fornito, deve essere maggiore di zero',
+                      'p_fattura_id', p_fattura_id,
+                      'p_escludi_contabile_riga_id', p_escludi_contabile_riga_id
+                    ),
+                    NULL::uuid,
+                    'pagamenti.fn_get_saldo_fattura_contabili', 'p_escludi_contabile_riga_id, se fornito, deve essere maggiore di zero'
+                  );
+                END IF;
+
+                RETURN QUERY
+                SELECT COALESCE(sum(r.importo), 0)::numeric AS saldo_contabile,
+                       count(*) > 0                         AS has_righe_postabili
+                  FROM pagamenti.fn_get_righe_in_lavorazione(ARRAY[p_fattura_id]) r
+                 WHERE p_escludi_contabile_riga_id IS NULL
+                    OR r.contabile_riga_id <> p_escludi_contabile_riga_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.fn_get_saldo_fattura_contabili(vendite.fatture.id%TYPE, pagamenti.vendite_contabili_righe.id%TYPE) IS
+                  'Il denaro dichiarato su una fattura e non ancora registrato: la somma delle righe di pagamenti.fn_get_righe_in_lavorazione (attive, in uno stato postabile, sotto una distinta non finale), e se ce ne sono. p_escludi_contabile_riga_id toglie una riga dal conto: chi la sta scrivendo chiede quanto era dichiarato prima di lei, come in pagamenti.fn_get_saldo_rata. Un id nullo o non positivo e'' E_PAGAMENTI_CHIAMATA_NON_VALIDA (TECNICO). STABLE, INVOKER: somma le righe che chi legge vede.';
+
+              -- La porta della rata: corpo e firma invariati, cambia la volatilita'.
+              ALTER FUNCTION pagamenti.fn_get_saldo_rata(
+                  vendite.fatture_scadenze.id%TYPE, pagamenti.vendite_contabili_righe.id%TYPE) STABLE;
+
+              COMMENT ON FUNCTION pagamenti.fn_get_saldo_rata(vendite.fatture_scadenze.id%TYPE, pagamenti.vendite_contabili_righe.id%TYPE) IS
+                  'Il saldo di una RATA, in tre numeri: saldo = importo della rata meno i movimenti registrati; in_lavorazione = quanto e'' gia'' dichiarato su righe contabili pronte ma non ancora registrato; incassato = quanto di cio'' che e'' registrato e'' denaro davvero arrivato. E'' la porta a un elemento del nucleo pagamenti.fn_get_saldi_rate, dove sta la formula; qui restano il guard di parametro (E_PAGAMENTI_CHIAMATA_NON_VALIDA, TECNICO) e l''errore sulla rata che non c''e'' (E_RATA_NON_TROVATA). incassato esclude i centri is_fondo_fattura e is_compensazione, che saldano per trasferimento senza che in banca entri niente, e i movimenti senza centro. saldo e in_lavorazione restano due colonne: chi vuole sapere quanto spazio c''e'' ancora fa saldo - in_lavorazione, ed e'' cio'' che fa il guard di capienza. p_escludi_contabile_riga_id: chi sta scrivendo una riga chiede quanto spazio c''era prima di lei. La tabella delle rate ha la RLS: «non esiste» e «non la vedi» danno lo stesso errore; dove la differenza conta si usa script.fn_check_scadenza_di_fattura, che gira fuori dalla row security. STABLE, INVOKER.';
+
+              -- Il corpo non cambia: cambia chi la legge per il dichiarato.
+              COMMENT ON FUNCTION script.fn_get_contabile_stato_origine(pagamenti.vendite_contabili.id%TYPE) IS
+                  'Stato e origine di una distinta contabile, letti fuori dalla row security. Una riga contabile si vede anche dalla FATTURA: chi la vede cosi'' non vede la sua distinta, e un lettore sotto row security non la troverebbe. La usano i guard delle righe (pagamenti.trgfn_vendite_contabili_righe_guard_distinta_finale, la porta del congelamento di pagamenti.trgfn_vendite_contabili_righe_guard_contenuto, pagamenti.trgfn_vendite_contabili_righe_guard_rata) e pagamenti.fn_get_righe_in_lavorazione, la sede unica del dichiarato, che e'' INVOKER: per lei l''applicazione ne ha l''EXECUTE. Non risponde il codice: chi non vede la distinta non ne legge il numero. Zero righe se la distinta non esiste. Dipende dalla row security abilitata e NON forzata, come script.fn_get_sistemazione_di_contabile.';

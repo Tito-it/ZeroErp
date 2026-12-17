@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tabelle_gestibili`
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -94,6 +94,13 @@ quindi niente presuppone una riga sola per oggetto.
 * ⛔ **Nel pannello, una tabella che non è nelle tendine.** Il pannello ne
   elenca le righe passando dal lookup: `pannello` senza `lookup` è impedito
   dalla tabella stessa (vincolo, 27-09-2026).
+
+#### Nel pannello, ma solo per un SUPER_ADMIN
+
+`solo_super_admin` segna i cataloghi condivisi da tutte le aziende, dove una modifica cambia il lavoro di ognuna:
+`pagamenti.centri_riscossione`, i due cataloghi degli stati contabili, `config.termini_pagamento`. Il verbo del
+pannello chiede il SUPER_ADMIN oltre al livello, e chi non lo è riceve `E_PERMESSO_NEGATO`. La lettura resta di
+tutti: le tendine ne hanno bisogno.
 
 Le tabelle tenute fuori dal pannello restano nella lista con `lookup`: servono
 alle tendine, ma non si modificano dal pannello (27-09-2026). Nel pannello ogni

@@ -24,12 +24,11 @@ BEGIN
     --   riga non ammette, col primo motivo. Viva = attiva, e il
     --   documento non e' chiuso. Le sette tabelle sono quelle di
     --   script.trgfn_righe_guard_articolo_ammesso.
-    -- Rev 2026-10-21 (20261021-55, brief-db-offerta-emissione-ed-
-    --   erogazione §I.2): la check e' la riga INTERA,
-    --   script.fn_check_riga_documento_su_contesto — su offerta e
-    --   contratto anche erogazione e fonte. Prima una correzione della
-    --   tipologia (catalogo.fn_articolo_correggi_struttura) poteva portare
-    --   una riga fuori dal perimetro d'erogazione senza essere fermata.
+    --   La check e' la riga INTERA,
+    --   script.fn_check_riga_documento_su_contesto: su offerta e
+    --   contratto anche erogazione e fonte.
+    --   Una versione di listino e' viva in bozza, e fuori dalla bozza
+    --   finche' non e' finita.
     -- =========================================================
     RETURN QUERY
     SELECT g.documento, g.documento_id, g.riga_id, g.motivo
@@ -79,7 +78,8 @@ BEGIN
                   FROM vendite.listini_righe r
                   JOIN vendite.listini_versioni lv ON lv.id = r.listino_versione_id
                   JOIN config.stati_doc_listino_versioni sv ON sv.id = lv.stato_doc_listino_versione_id
-                 WHERE r.articolo_id = p_articolo_id AND r.attivo AND sv.codice_interno <> 'CHIUSA'
+                 WHERE r.articolo_id = p_articolo_id AND r.attivo
+                   AND (sv.iniziale OR NOT script.fn_validita_finita(lv.valido_al))
                 UNION ALL
                 SELECT 'PROMO_ARTICOLO', p.id, p.id, NULL, NULL, NULL, NULL
                   FROM vendite.promo_articoli p
@@ -94,7 +94,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION catalogo.fn_articolo_righe_vive_non_ammesse(p_articolo_id uuid)
-IS 'Le righe VIVE di un articolo che la check dei guard di riga non ammette: {documento (codice di config.tipi_entita), documento_id, riga_id, motivo = il primo motivo della riga intera, script.fn_check_riga_documento_su_contesto, con la natura, il tipo d''eccezione, l''erogazione e la fonte della riga}; solo le righe con un motivo. Viva = attiva, e il documento non e'' chiuso: fase dello stato diversa da CHIUSO per preventivo, ordine, bolla, offerta e contratto; versione di listino non CHIUSA (lo stato dal vocabolario config.stati_doc_listino_versioni, per codice_interno); promo col periodo non finito alla data operativa (script.fn_data_operativa). Le sette tabelle sono quelle dove e'' montato script.trgfn_righe_guard_articolo_ammesso (per la promo documento_id = riga_id = id della promo). SECURITY INVOKER: sotto RLS chi la chiama vede le sue righe; il verbo catalogo.fn_articolo_correggi_struttura (SECURITY DEFINER) la chiama su tutte le aziende, prima e dopo la correzione, e rifiuta solo le righe che la correzione rende non ammesse.';
+IS 'Le righe VIVE di un articolo che la check dei guard di riga non ammette: {documento (codice di config.tipi_entita), documento_id, riga_id, motivo = il primo motivo della riga intera, script.fn_check_riga_documento_su_contesto, con la natura, il tipo d''eccezione, l''erogazione e la fonte della riga}; solo le righe con un motivo. Viva = attiva, e il documento non e'' chiuso: fase dello stato diversa da CHIUSO per preventivo, ordine, bolla, offerta e contratto; versione di listino in bozza (lo stato iniziale del vocabolario config.stati_doc_listino_versioni) o non ancora finita (script.fn_validita_finita della sua fine); promo col periodo non finito alla data operativa (script.fn_data_operativa). Le sette tabelle sono quelle dove e'' montato script.trgfn_righe_guard_articolo_ammesso (per la promo documento_id = riga_id = id della promo). SECURITY INVOKER: sotto RLS chi la chiama vede le sue righe; il verbo catalogo.fn_articolo_correggi_struttura (SECURITY DEFINER) la chiama su tutte le aziende, prima e dopo la correzione, e rifiuta solo le righe che la correzione rende non ammesse.';
 ```
 
 </div>

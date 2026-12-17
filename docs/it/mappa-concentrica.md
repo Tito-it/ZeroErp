@@ -644,7 +644,7 @@ Gli anelli esterni possono dipendere direttamente da anelli non adiacenti — ve
 
 | Cosa | Dove sta | Stato |
 | --- | --- | --- |
-| **Il reseller** | [brief DB](dev/work-in-progress/brief-db-reseller.md) | Aperto, non iniziato: il codice senza generatore, il legame col billing account senza periodo, il reseller della fattura preso dal legame più vecchio. Aspetta la decisione di Tid su che cosa serve oggi (D-R-0) |
+| **Il reseller** | [brief DB](dev/work-in-progress/brief-db-reseller.md) | Aperto, non iniziato: il codice senza generatore, il legame col billing account senza periodo, il reseller della fattura preso dal legame più vecchio. Deciso il 2026-12-16: un reseller per billing account, come colonna, e il ritiro con una data; decisioni tutte prese, aspetta il via di Tid |
 | **Il cliente: i temi aperti** | [temi](dev/work-in-progress/clienti-temi-aperti.md) | Aperto, non iniziato: subentro e disdetta dall'applicazione (le funzioni DB ci sono, nessuno le chiama), il conto padre, le azioni sul cliente |
 
 #### Fatturazione elettronica, interfaccia e AI

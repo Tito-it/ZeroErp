@@ -1,0 +1,65 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La versione di listino esce dalla chiusura per scadenza
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, §11.3 (giro 1b).
+#
+#   Si toglie la riga del registro dbops.automazione_chiusura_scadenze e quella del bersaglio del
+#   processo chiusura_scadenze_daily. Restano contratti e preventivi.
+#   Il loader non cancella: la riga esce dal CSV e, dove c'e' gia', con questa DELETE. Per id e per
+#   tabella, non per solo id.
+#   Prima della conversione (20261216-53): chi scrive CHIUSA si ferma per primo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261216-52-delete-listino-dalla-chiusura-scadenze-mctit.yaml
+
+  - changeSet:
+      id: 20261216-52-delete-listino-dalla-chiusura-scadenze
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il listino esce dal registro della chiusura per scadenza e dai bersagli del processo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DELETE FROM dbops.automazione_chiusura_scadenze r
+               WHERE r.id             = 1
+                 AND r.schema_tabella = 'vendite'
+                 AND r.nome_tabella   = 'listini_versioni';
+
+              DELETE FROM dbops.processi_bersagli b
+               WHERE b.id             = 2
+                 AND b.schema_tabella = 'vendite'
+                 AND b.nome_tabella   = 'listini_versioni';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              INSERT INTO dbops.automazione_chiusura_scadenze
+                  (id, schema_tabella, nome_tabella, col_stato, tipo_stato, col_valido_al,
+                   stato_attivo_codice, stato_chiuso_codice,
+                   fk_lookup_schema, fk_lookup_table, fk_lookup_codice_col, fk_lookup_id_col,
+                   attivo, descrizione, classe, verbo_chiusura)
+              VALUES (1, 'vendite', 'listini_versioni', 'stato_doc_listino_versione_id', 'FK', 'valido_al',
+                      'ATTIVA', 'CHIUSA', 'config', 'stati_doc_listino_versioni', 'codice_interno', 'id',
+                      true, 'Chiusura automatica delle versioni di listino con valido_al scaduta.',
+                      'DOMINIO', 'vendite.fn_chiudi_versioni_listino_scadute')
+              ON CONFLICT (id) DO NOTHING;
+
+              INSERT INTO dbops.processi_bersagli
+                  (id, processo_id, schema_tabella, nome_tabella, emittente_via, emittente_colonna, note)
+              VALUES (2, 12, 'vendite', 'listini_versioni', 'listino', 'listino_id',
+                      'Chiusura automatica alla scadenza (ATTIVA -> CHIUSA).')
+              ON CONFLICT (id) DO NOTHING;

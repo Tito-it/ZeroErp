@@ -26,19 +26,18 @@ Indice test eseguiti:
 7)  StatoDistintaTests.test_chiusa_non_e_richiedibile
 8)  StatoDistintaTests.test_annullata_e_richiedibile
 9)  StatoDistintaTests.test_distinta_inesistente_404
-10) StatoRigaTests.test_postata_non_e_richiedibile
-11) StatoRigaTests.test_motivo_sospeso_scritto_prima_dello_stato
+10) StatoRigaTests.test_stati_non_richiedibili
+11) StatoRigaTests.test_stato_e_motivo_in_una_chiamata
+11a) StatoRigaTests.test_senza_motivo_viaggia_none
 12) RegistrazioneTests.test_mezza_dichiarazione_rifiutata_solo_righe
 13) RegistrazioneTests.test_mezza_dichiarazione_rifiutata_solo_totale
 14) RegistrazioneTests.test_dichiarazione_intera_passa_al_database
 15) RegistrazioneTests.test_senza_dichiarazione_passa_none
 16) RegistrazioneTests.test_nulla_da_postare_non_e_un_errore
 16a) RegistrazioneTests.test_dichiarazione_zero_e_legittima
-16b) StatoNonConfiguratoTests.test_distinta_stato_non_a_catalogo
-16c) StatoNonConfiguratoTests.test_riga_stato_non_a_catalogo
 16d) ImportiTests.test_nan_rifiutato
 16e) ImportiTests.test_infinito_rifiutato
-16f) AtomicitaTests.test_crea_distinta_e_una_transazione_sola
+16f) AtomicitaTests.test_solo_le_righe_da_rate_aprono_una_transazione
 17) ImportiTests.test_float_non_perde_precisione
 18) ImportiTests.test_stringa_non_numerica_rifiutata
 19) ImportiTests.test_booleano_rifiutato
@@ -51,7 +50,8 @@ Indice test eseguiti:
 25) ListaTests.test_il_dettaglio_non_porta_piu_le_righe
 """
 
-from contextlib import nullcontext
+import ast
+import inspect
 from datetime import date
 from decimal import Decimal
 from unittest import TestCase
@@ -103,20 +103,12 @@ def _repo(**over) -> MagicMock:
     repo.list_stati_distinta.return_value = []
     repo.list_stati_riga.return_value = []
     repo.apri_distinta.return_value = 7
-    # ⚠️ Le scritture della RIGA rispondono il NUMERO DI RIGHE TOCCATE, e il
-    # service lo guarda: un doppio che rispondesse un `MagicMock` farebbe
-    # passare per riuscito un aggiornamento che non e' avvenuto. ⭐ Quelle
-    # della testata sono verbi (giro 2a): o scrivono o sollevano.
-    repo.set_stato_riga.return_value = 1
-    repo.update_riga.return_value = 1
-    repo.disattiva_riga.return_value = 1
+    # ⭐ Le scritture, della testata e della riga, sono verbi: o scrivono o
+    #    sollevano, e non c'e' un conteggio da guardare.
+    repo.crea_riga.return_value = 11
     # Le due matrici, come coppie di codici: vuote qui, la forma e' provata in
     # `test_riga_nasce_abbinata_ed_elimina`.
     repo.list_transizioni.return_value = ([], [])
-    repo.get_riferimenti_fattura.return_value = {
-        "fattura_id": 2263, "billing_account_id": 41,
-        "emittente_soggetto_ruolo_id": 32, "cliente_soggetto_ruolo_id": 9,
-    }
     for chiave, valore in over.items():
         getattr(repo, chiave).return_value = valore
     return repo
@@ -131,16 +123,6 @@ class _ServiceTestCase(TestCase):
         )
         patcher.start()
         self.addCleanup(patcher.stop)
-        # ⚠️ `transaction.atomic` neutralizzato: aprire una transazione e' una
-        # query vera e qui non c'e' database. E' la convenzione del progetto.
-        # ⭐ Resta per `cambia_stato_riga` (motivo e stato insieme). La
-        #    testata non ne ha piu' bisogno: `crea_distinta` e' un verbo solo
-        #    dal giro 2a, e `AtomicitaTests` prova che non apre transazioni.
-        atomic_patcher = patch.object(
-            pagamenti_service.transaction, "atomic", new=lambda *a, **k: nullcontext()
-        )
-        atomic_patcher.start()
-        self.addCleanup(atomic_patcher.stop)
 
 
 class CreaDistintaTests(_ServiceTestCase):
@@ -251,58 +233,58 @@ class StatoDistintaTests(_ServiceTestCase):
 
 
 class StatoRigaTests(_ServiceTestCase):
-    # Scopo: `POSTATA` la scrive il posting, non una persona.
-    def test_postata_non_e_richiedibile(self):
-        with self.assertRaises(ServiceError):
-            pagamenti_service.cambia_stato_riga(11, {"nuovo_stato": "POSTATA"})
-        self.repo.set_stato_riga.assert_not_called()
+    # Scopo: `POSTATA` e `DA_ATTRIBUIRE` le scrive la registrazione; ad
+    #        `ABBINATA` si arriva da `abbina/` (R-G3-2).
+    def test_stati_non_richiedibili(self):
+        for stato in ("POSTATA", "DA_ATTRIBUIRE", "ABBINATA"):
+            with self.subTest(stato=stato), self.assertRaises(ServiceError) as ctx:
+                pagamenti_service.cambia_stato_riga(11, {"nuovo_stato": stato})
+            self.assertEqual(ctx.exception.code, pagamenti_service.E_VALIDAZIONE)
+        self.repo.cambia_stato_riga.assert_not_called()
 
-    # Scopo: Il motivo accompagna la sospensione NELLO STESSO GIRO e prima del
-    #        cambio di stato: sospendere senza dire perche' lascia la riga in
-    #        una coda dove il prossimo non sa che cosa si era gia' capito.
-    def test_motivo_sospeso_scritto_prima_dello_stato(self):
-        chiamate: list[str] = []
-        self.repo.update_riga.side_effect = (
-            lambda *a, **k: (chiamate.append("motivo"), 1)[1]
-        )
-        self.repo.set_stato_riga.side_effect = (
-            lambda *a, **k: (chiamate.append("stato"), 1)[1]
-        )
+    # Scopo: Stato e motivo in UNA chiamata: un rifiuto non puo' lasciare
+    #        scritto il solo motivo.
+    def test_stato_e_motivo_in_una_chiamata(self):
         pagamenti_service.cambia_stato_riga(
-            11, {"nuovo_stato": "SOSPESA", "motivo_sospeso": "cliente non chiaro"}
+            11, {"nuovo_stato": "sospesa", "motivo_sospeso": "cliente non chiaro"}
         )
-        self.assertEqual(chiamate, ["motivo", "stato"])
+        self.repo.cambia_stato_riga.assert_called_once_with(
+            11, "SOSPESA", "cliente non chiaro"
+        )
+        self.repo.modifica_riga.assert_not_called()
+
+    # Scopo: Senza motivo viaggia `None`: il verbo lascia quello che c'era.
+    def test_senza_motivo_viaggia_none(self):
+        pagamenti_service.cambia_stato_riga(11, {"nuovo_stato": "SCARTATA"})
+        self.repo.cambia_stato_riga.assert_called_once_with(11, "SCARTATA", None)
 
 
 class AtomicitaTests(_ServiceTestCase):
-    # Scopo: 🔴 Aprire una distinta col suo totale dichiarato e' UN verbo solo
-    #        (R-G2a-1): l'atomicita' sta dentro `fn_apri_distinta`. Un
-    #        `transaction.atomic` qui vorrebbe dire che e' tornata una seconda
-    #        scrittura da tenere insieme alla prima.
-    def test_crea_distinta_non_apre_transazioni(self):
-        with patch.object(pagamenti_service.transaction, "atomic") as atomic:
-            pagamenti_service.crea_distinta(
-                {
-                    "centro_riscossione_id": 39,
-                    "data_contabile": "2026-08-24",
-                    "importo_dichiarato": "1250.50",
-                }
-            )
-        atomic.assert_not_called()
+    # Scopo: 🔴 Ogni scrittura di distinte e righe e' UN verbo solo: l'atomicita'
+    #        sta dentro la funzione del database. Una transazione aperta qui
+    #        vorrebbe dire che e' tornata una seconda scrittura da tenere
+    #        insieme alla prima.
+    # ⭐ Una eccezione, nominata (R-G4b-2): `crea_righe_da_rate` tiene insieme la
+    #    PRENOTAZIONE dei lucchetti e le righe del giro, perche' i lucchetti
+    #    valgono finche' dura la transazione. Non e' una seconda scrittura.
+    def test_solo_le_righe_da_rate_aprono_una_transazione(self):
+        albero = ast.parse(inspect.getsource(pagamenti_service))
+        chi = {
+            f.name
+            for f in albero.body
+            if isinstance(f, ast.FunctionDef)
+            for n in ast.walk(f)
+            if isinstance(n, ast.Name) and n.id == "transaction"
+        }
+        self.assertEqual(chi, {"crea_righe_da_rate"})
+        pagamenti_service.crea_distinta(
+            {
+                "centro_riscossione_id": 39,
+                "data_contabile": "2026-08-24",
+                "importo_dichiarato": "1250.50",
+            }
+        )
         self.repo.apri_distinta.assert_called_once()
-
-
-class StatoNonConfiguratoTests(_ServiceTestCase):
-    # Scopo: 🔴 Zero righe toccate NON e' un successo silenzioso. La riga
-    #        esiste (appena letta), quindi a non risolvere e' il CODICE DI
-    #        STATO: senza questo controllo la risposta sarebbe un 200 con lo
-    #        stato invariato. ⭐ Sulla testata il controllo non c'e' piu': il
-    #        verbo `fn_cambia_stato_distinta` scrive o solleva (R-G2a-3).
-    def test_riga_stato_non_a_catalogo(self):
-        self.repo.set_stato_riga.return_value = 0
-        with self.assertRaises(ServiceError) as ctx:
-            pagamenti_service.cambia_stato_riga(11, {"nuovo_stato": "SCARTATA"})
-        self.assertEqual(ctx.exception.code, pagamenti_service.E_STATO_NON_CONFIGURATO)
 
 
 class RegistrazioneTests(_ServiceTestCase):
@@ -603,14 +585,14 @@ class PatchTests(_ServiceTestCase):
     def test_riga_non_accetta_abbinamento(self):
         with self.assertRaises(ServiceError):
             pagamenti_service.aggiorna_riga(11, {"fattura_id": 2263})
-        self.repo.update_riga.assert_not_called()
+        self.repo.modifica_riga.assert_not_called()
 
     # Scopo: ⛔ Un PATCH che non nomina nessun campo e' un 400 (Tid,
     #        2026-10-20, §A2), e non scrive niente.
     def test_patch_vuoto_rifiutato(self):
         with self.assertRaises(ServiceError):
             pagamenti_service.aggiorna_riga(11, {})
-        self.repo.update_riga.assert_not_called()
+        self.repo.modifica_riga.assert_not_called()
 
 
 class ListaTests(_ServiceTestCase):

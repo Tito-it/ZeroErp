@@ -23,6 +23,7 @@ Indice test eseguiti:
 9) elenco vuoto e la ripetizione fallisce per un'altra ragione: si puo' riprovare
 10) destinazione cambiata e rimessa mentre legge: la domanda decaduta non torna
 11) la voce nomina il documento come il campo sopra, e il residuo segue la natura
+12) il verso del residuo lo dice l'importo della rata; senza, la natura
 */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -138,6 +139,16 @@ describe('RipensaRigaDialog — si forza la sola destinazione senza spazio', () 
     expect(w.emitted('ripensata')).toHaveLength(1)
   })
 
+  it('1-bis) la destinazione senza rata e\' nominata sul documento', async () => {
+    ripensaRighe.mockRejectedValueOnce(rifiuto('non ci sta'))
+    const risposta = senzaSpazio(2)
+    Object.assign(risposta.data.data.results[0], { scadenza_id: null, numero_rata: null, data_scadenza: null })
+    listRipensamentoFuoriCapienza.mockResolvedValueOnce(risposta)
+    await apriEInvia()
+    expect(parametriVoce.at(-1).rata).toContain('pagamenti.rata.sul_documento')
+    expect(pulsante('pagamenti.abbina.forza')).toBeDefined()
+  })
+
   it('2) elenco vuoto: ripete una volta senza forzare', async () => {
     ripensaRighe.mockRejectedValueOnce(rifiuto('non ci sta')).mockResolvedValueOnce(FATTA)
     listRipensamentoFuoriCapienza.mockResolvedValueOnce(senzaSpazio())
@@ -250,5 +261,27 @@ describe('RipensaRigaDialog — si forza la sola destinazione senza spazio', () 
     expect(parametriVoce.map((p) => p.fattura)).toEqual(['1234 - R1', 'fattura_lookup.senza_numero'])
     expect(w.findAllComponents(STUBS.RataSelect).map((r) => r.props('naturaDocCodice')))
       .toEqual(['NOTA_CREDITO', null])
+  })
+
+  it('12) il verso del residuo lo dice l\'importo della rata; senza, la natura', async () => {
+    const voce = (posizione, resto) => ({
+      contabile_riga_id: 7, posizione, fattura_id: 100 + posizione, importo: 40, residuo: -20, ...resto,
+    })
+    ripensaRighe.mockRejectedValue(rifiuto('non ci sta'))
+    // Una FATTURA con la rata negativa (il riporto di un credito piu' grande), e
+    // una nota di credito imputata sul documento intero: nessuna rata.
+    listRipensamentoFuoriCapienza.mockResolvedValue(ok({
+      count: 2,
+      results: [
+        voce(1, { scadenza_id: 1, numero_rata: 1, data_scadenza: '2026-12-31', importo_rata: -50 }),
+        voce(2, { scadenza_id: null, numero_rata: null, data_scadenza: null, importo_rata: null }),
+      ],
+    }))
+    await apriEInvia([
+      { id: 101, natura_doc_codice_interno: 'FATTURA' },
+      { id: 102, natura_doc_codice_interno: 'NOTA_CREDITO' },
+    ])
+    expect(parametriVoce).toHaveLength(2)
+    for (const { rata } of parametriVoce) expect(rata).toContain('pagamenti.rata.da_rimborsare')
   })
 })

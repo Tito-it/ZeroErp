@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `catalogo.trgfn_uom_guard_listini_attivi`
 
-> **Ultimo aggiornamento**: 10 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,8 @@
 ### 🎯 Scopo Principale
 
 Una mappatura o una conversione generale **non si chiude, non si spegne e non si toglie** se lascia
-un prezzo di un listino attivo in un'unità che, in un giorno del periodo, non si converte più.
+un prezzo di una versione di listino attivata e non ancora finita in un'unità che, in un giorno del
+periodo, non si converte più.
 
 ---
 
@@ -32,7 +33,7 @@ Il rimedio è chiudere prima quelle versioni.
 
 È un constraint trigger differito: «chiudi e inserisci» chiude la riga vecchia e apre la nuova, e
 un giudizio immediato rifiuterebbe la chiusura prima che la nuova esista. Contano solo le versioni
-ATTIVE: una bozza la ferma l'attivazione.
+attivate e non finite: una bozza la ferma l'attivazione, una finita la ferma la riapertura.
 
 ---
 

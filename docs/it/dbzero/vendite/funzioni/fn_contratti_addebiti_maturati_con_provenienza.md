@@ -281,7 +281,7 @@ BEGIN
         FROM vendite.fn_resolve_prezzo_listino_v2_esito(
                cr.articolo_id, a.uom_id, c.valido_dal, c.billing_account_id,
                c.utility_id, c.emittente_id, NULL::integer, NULL::uuid,
-               c.listino_versione_id) r
+               NULL::bigint, c.id) r
        WHERE cr.prezzo_unitario IS NULL
          AND a.is_composito IS NOT TRUE
          AND r.esito_codice IS NULL) rp ON true
@@ -333,7 +333,8 @@ BEGIN
       p.competenza_mese,
       -- Il prezzo: quello della riga (OVERRIDE, AGGIUNTA), o quello del
       -- listino del contratto all'inizio del pezzo (ADESIONE, quota fissa),
-      -- con la variazione globale (G-0).
+      -- con la variazione globale (G-0), alla periodicita' della riga: lo dice il
+      -- resolver col contratto esplicito, e per il kit fn_contratto_kit_componenti.
       COALESCE(f.prezzo, CASE WHEN f.kit THEN kp.prezzo ELSE rp.prezzo_finale END) AS prezzo,
       (f.prezzo IS NOT NULL) AS prezzo_bloccato,
       jsonb_build_object(
@@ -348,7 +349,11 @@ BEGIN
         'origine_canone',        f.origine,
         'tipo_commessa',         'AUTO',
         'policy_fatturazione',   'DA_DOCUMENTO'
-      ) AS meta,
+      ) || CASE WHEN f.prezzo IS NULL AND pl.periodicita <> f.periodicita
+                -- Il prezzo del listino convertito: prezzo_base_snapshot vale
+                -- per questo periodo, prezzo_snapshot per quello della riga.
+                THEN jsonb_build_object('periodicita_listino', pl.periodicita)
+                ELSE '{}'::jsonb END AS meta,
       pv.origine_prezzo AS prov_origine,
       pv.listino_versione_id AS prov_versione,
       pv.listino_riga_id AS prov_riga,
@@ -391,7 +396,7 @@ BEGIN
         FROM vendite.fn_resolve_prezzo_listino_v2_esito(
                f.articolo_id, f.uom_id, p.periodo_dal, c.billing_account_id,
                c.utility_id, c.emittente_id, NULL::integer, NULL::uuid,
-               c.listino_versione_id) r
+               NULL::bigint, c.id) r
        WHERE f.prezzo IS NULL
          AND f.kit IS NOT TRUE
          AND r.esito_codice IS NULL) rp ON true
@@ -402,6 +407,9 @@ BEGIN
         FROM vendite.fn_contratto_kit_componenti(c.id, f.articolo_id, p.periodo_dal) k
        WHERE f.prezzo IS NULL
          AND f.kit IS TRUE) kp ON true
+    CROSS JOIN LATERAL (
+      SELECT vendite.fn_listino_periodicita_articolo(
+               COALESCE(rp.listino_versione_id, c.listino_versione_id), f.articolo_id) AS periodicita) pl
     -- La provenienza (R-3): della riga se la riga ha il prezzo (OVERRIDE,
     -- AGGIUNTA); COMPONENTI per il kit a somma; del resolver per l'ADESIONE e la
     -- quota fissa del listino.
@@ -590,7 +598,7 @@ END
 $function$
 
 COMMENT ON FUNCTION vendite.fn_contratti_addebiti_maturati_con_provenienza(p_competenza_mese date, p_billing_account_id bigint, p_contratto_id bigint)
-IS 'Gli addebiti maturati dei contratti ATTIVO e CESSATO a questo giro e non ancora in commessa, con gli scartati e il motivo (scarto), e la provenienza del prezzo di ciascuno nelle dieci colonne della riga di commessa (origine_prezzo, listino_versione_id, listino_riga_id, prezzo_base_snapshot, tipo_variazione_applicata, valore_variazione_applicata, promo_id, prezzo_contratto_id, categoria_cliente_id_snapshot, classe_utenza_id_snapshot). Sede unica della regola del push dei contratti: la leggono vendite.fn_list_contratti_da_pushare (scarto NULL) e vendite.fn_contratti_addebiti_maturati (la stessa cosa senza la provenienza, per la dashboard). Rami: 0 una tantum, 1 canoni a periodi (vendite.fn_canone_periodi), 2 storni come differenza dal gia'' stornato, 3 fonti scartate (una riga per fonte, senza pezzo). Le fonti del canone sono le righe del contratto (ADESIONE, AGGIUNTA, l''OVERRIDE di una quota fissa) e le quote fisse del listino senza una riga del contratto sullo stesso articolo, kit compresi (quota fissa da vendite.listini_kit, prezzo non negoziato = somma dei componenti da vendite.fn_contratto_kit_componenti; periodicita'' da vendite.fn_listino_periodicita_articolo). Scarto: SENZA_PERIODICITA, DURATA_SENZA_CALENDARIO, QUOTA_FISSA_SENZA_CANONE (ramo 3), SENZA_PREZZO. La provenienza: quella della riga del contratto se la riga ha il prezzo; COMPONENTI per il kit a somma; quella del resolver per l''ADESIONE e la quota fissa del listino; per uno storno quella del pezzo che storna (vendite.fn_provenienza_prezzo_esplosa). Le righe gia'' inviate (script.fn_get_stato_push_segment <> LIBERA) e le quantita'' a zero non escono.';
+IS 'Gli addebiti maturati dei contratti ATTIVO e CESSATO a questo giro e non ancora in commessa, con gli scartati e il motivo (scarto), e la provenienza del prezzo di ciascuno nelle dieci colonne della riga di commessa (origine_prezzo, listino_versione_id, listino_riga_id, prezzo_base_snapshot, tipo_variazione_applicata, valore_variazione_applicata, promo_id, prezzo_contratto_id, categoria_cliente_id_snapshot, classe_utenza_id_snapshot). Sede unica della regola del push dei contratti: la leggono vendite.fn_list_contratti_da_pushare (scarto NULL) e vendite.fn_contratti_addebiti_maturati (la stessa cosa senza la provenienza, per la dashboard). Rami: 0 una tantum, 1 canoni a periodi (vendite.fn_canone_periodi), 2 storni come differenza dal gia'' stornato, 3 fonti scartate (una riga per fonte, senza pezzo). Le fonti del canone sono le righe del contratto (ADESIONE, AGGIUNTA, l''OVERRIDE di una quota fissa) e le quote fisse del listino senza una riga del contratto sullo stesso articolo, kit compresi (quota fissa da vendite.listini_kit, prezzo non negoziato = somma dei componenti da vendite.fn_contratto_kit_componenti; periodicita'' da vendite.fn_listino_periodicita_articolo). Il prezzo del listino lo da'' il resolver col contratto esplicito: con la variazione globale e, per l''ADESIONE, convertito alla periodicita'' della riga; il meta porta periodicita_listino quando e'' diversa. Un articolo che il listino del contratto non ha esce SENZA_PREZZO. Scarto: SENZA_PERIODICITA, DURATA_SENZA_CALENDARIO, QUOTA_FISSA_SENZA_CANONE (ramo 3), SENZA_PREZZO. La provenienza: quella della riga del contratto se la riga ha il prezzo; COMPONENTI per il kit a somma; quella del resolver per l''ADESIONE e la quota fissa del listino; per uno storno quella del pezzo che storna (vendite.fn_provenienza_prezzo_esplosa). Le righe gia'' inviate (script.fn_get_stato_push_segment <> LIBERA) e le quantita'' a zero non escono.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_apply_chiusura_scadenze`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -127,8 +127,8 @@ volta sola con un'identità tecnica: non c'è, e va sviluppato prima di aprirgli
 
 ### Test
 
-* `db/pgtap/dbops/test-fn-apply-chiusura-scadenze-v1.sql` — la chiusura col verbo su versione di
-  listino e contratto, l'idempotenza, i rifiuti per tabella, colonna o codice inesistenti, la
+* `db/pgtap/dbops/test-fn-apply-chiusura-scadenze-v1.sql` — la chiusura col verbo su preventivo
+  e contratto, l'idempotenza, i rifiuti per tabella, colonna o codice inesistenti, la
   testata sotto la porta senza verbo, il verbo che non esiste. ⚠️ Il ramo `UPDATE` diretto non ha
   un bersaglio configurato: lo attraversano solo i controlli preliminari.
 * `db/pgtap/dbops/test-chiusura-scadenze-classe.sql` — una sola firma, senza argomenti, e la

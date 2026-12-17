@@ -77,7 +77,7 @@ END
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_enti_incasso_guard_conto_incasso()
-IS 'Guard di configurazione: il conto agganciato a un canale di incasso deve avere uso = ''INCASSO''. ⭐ Serve perche'' l''unicita'' che regge il perimetro (ex_src_bancari_conto_incasso_un_solo_soggetto) vive SOLO sulle righe INCASSO: un ente appeso al conto dei pagamenti starebbe fuori da quella garanzia e nessuno se ne accorgerebbe. ⛔ NON guarda bloccato ne'' valido_al di proposito: sono stati che cambiano per ragioni che non riguardano questo ente, e rifiutare il blocco di un conto perche'' «c''e'' un ente che lo cita» sposterebbe l''errore sul gesto sbagliato. ⚠️ Legge sotto RLS ma la tabella puntata ce l''ha spenta: se un giorno entra sotto row security, va portata su SECURITY DEFINER.';
+IS 'Guard del conto di un canale d''incasso: il legame agganciato deve avere uso = ''INCASSO'', altrimenti E_ENTE_INCASSO_CONTO_NON_DI_INCASSO. Serve perche'' l''unicita'' che regge il perimetro, un conto d''incasso un solo soggetto (ex_src_bancari_conto_incasso_un_solo_soggetto), vale solo sulle righe INCASSO. In modifica guarda solo se il conto cambia. Non giudica se il conto e'' bloccato o scaduto: cambiano per ragioni che non riguardano il canale; il conto ritirato lo ferma trg_enti_incasso_a10_conto_non_ritirato_ins_upd. Un legame inesistente lo rifiuta la FK. INVOKER: anagrafiche.soggetti_ruoli_conti_bancari non ha la row security; con la row security il guard confonderebbe «non e'' di incasso» con «non lo vedo».';
 ```
 
 </div>

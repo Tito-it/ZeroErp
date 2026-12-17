@@ -15,10 +15,10 @@
 //
 // ⛔ Il residuo NEGATIVO non si mostra come numero negativo: «-120,00» si legge
 //    come un guasto anche quando racconta correttamente il mondo. Si dice cosa
-//    significa, e a deciderlo e' la NATURA del documento (una sede:
-//    `useEtichettePagamenti().residuoNegativo`): «di troppo» sulla fattura,
-//    «da rimborsare» sulla nota di credito — il segno e' lo stesso, cambia cosa
-//    vuol dire.
+//    significa, e a deciderlo e' il SEGNO DELLA RATA (una sede:
+//    `useEtichettePagamenti().residuoNegativo`): «di troppo» su una rata da
+//    incassare, «da rimborsare» su una rata a credito del cliente — nota di
+//    credito, o fattura con un riporto piu' grande di lei.
 //
 // ⭐ `nota` e' il terzo stato, e resta del CHIAMANTE: il picker sa che una rata
 //    con spazio zero e' «esaurita» (predicato `rataEsaurita` + la sua chiave),
@@ -38,7 +38,9 @@ import { useEtichettePagamenti } from '../etichette'
 const props = defineProps({
   // Il residuo della rata (stringa decimale dal backend o numero).
   residuo: { type: [String, Number, null], default: null },
-  // `natura_doc_codice_interno` del documento: decide la frase del negativo.
+  // L'importo della rata: il suo segno decide la frase del negativo.
+  importoRata: { type: [String, Number, null], default: null },
+  // `natura_doc_codice_interno` del documento: il ripiego se l'importo manca.
   naturaCodice: { type: [String, null], default: null },
   // Una frase del chiamante da rendere al posto del numero, quando il residuo
   // NON e' negativo (es. «esaurita»). `null` = il numero.
@@ -55,7 +57,7 @@ const negativo = computed(() => props.residuo != null && Number(props.residuo) <
 <template>
   <Tag
     v-if="negativo"
-    :value="residuoNegativo(residuo, naturaCodice)"
+    :value="residuoNegativo(residuo, naturaCodice, importoRata)"
     severity="warn"
   />
   <Tag v-else-if="nota" :value="nota" severity="secondary" />

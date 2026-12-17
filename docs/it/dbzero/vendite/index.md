@@ -149,7 +149,6 @@ search:
 - [fn_chiudi_contratto_per_successione](funzioni/fn_chiudi_contratto_per_successione.md) — `vendite.fn_chiudi_contratto_per_successione(...)` è la **seconda metà** del meccanismo di successione: dopo che [`fn_contratto_sovrapposto`](/dbzero/vendite/funzioni/fn_contratto_sovrapposto) ha individuato un contratto in conflitto, questa funzione lo **accorcia** per fare spazio al nuovo, impostando:
 - [fn_chiudi_preventivi_scaduti](funzioni/fn_chiudi_preventivi_scaduti.md)
 - [fn_chiudi_riconsegna_reso](funzioni/fn_chiudi_riconsegna_reso.md) — (rev 2026-07-26)
-- [fn_chiudi_versioni_listino_scadute](funzioni/fn_chiudi_versioni_listino_scadute.md)
 - [fn_classe_emittibilita_per_giro](funzioni/fn_classe_emittibilita_per_giro.md) — (latest review 12-09-2026)
 - [fn_cleanup_fatture_by_ids](funzioni/fn_cleanup_fatture_by_ids.md) — La funzione **`vendite.fn_cleanup_fatture_by_ids()`** è il **proprietario unico** del ripristino: cancella le fatture indicate e riporta indietro **tutto** ciò che avevano consumato.
 - [fn_clona_versione_listino](funzioni/fn_clona_versione_listino.md)
@@ -215,7 +214,7 @@ search:
 - [fn_fail_lotto_task_run](funzioni/fn_fail_lotto_task_run.md) — Chiude un task run in errore impostando `task_stato = ERRORE`, codice e messaggio.
 - [fn_fattura_origini](funzioni/fn_fattura_origini.md) — **I documenti a monte che una fattura cita**: la bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito anche la fattura che corregge e il reso. Sono tutte sorgenti, di tipo diverso: una regola sola per ogni documento. Non la commessa, che per il cliente è un contenitore interno. La stampa e il dettaglio della fattura leggono la stessa risposta.
 - [fn_fattura_proietta_stato](funzioni/fn_fattura_proietta_stato.md)
-- [fn_fondo_fattura_proponibile](funzioni/fn_fondo_fattura_proponibile.md) — (latest review 15-08-2026)
+- [fn_fondo_fattura_proponibile](funzioni/fn_fondo_fattura_proponibile.md) — **Che cosa farebbe l'automatismo, adesso.**
 - [fn_genera_ddt_da_ordine](funzioni/fn_genera_ddt_da_ordine.md) — **`vendite.fn_genera_ddt_da_ordine`** è la **funzione madre** dell'evasione: da un ordine di vendita crea un **DDT** (testata `DRAFT` + righe + componenti) e il **fulfillment** riga↔riga. È DB-first e **atomica** (una `SELECT`, `SECURITY INVOKER`), sullo stile di `fn_push_preventivo_a_ordine`.
 - [fn_genera_ddt_riconsegna](funzioni/fn_genera_ddt_riconsegna.md) — **Funzione madre atomica** (`SECURITY DEFINER`) che genera il **DDT di ri-spedizione** per un reso emesso (confermato) e chiude l'aggancio duro con la coda di ri-consegna.
 - [fn_genera_fondi_fattura_lotto](funzioni/fn_genera_fondi_fattura_lotto.md) — (latest review 15-08-2026)
@@ -268,14 +267,16 @@ search:
 - [fn_list_lotto_task_runs](funzioni/fn_list_lotto_task_runs.md) — Elenca i task run di un lotto, con filtri opzionali per step e task.
 - [fn_list_ordini_da_pushare](funzioni/fn_list_ordini_da_pushare.md) — `vendite.fn_list_ordini_da_pushare(...)` seleziona le righe ordine pronte per il push verso `commesse_attivita`, restituendo un payload completo per l’handler di acquisizione.
 - [fn_list_preventivi_da_pushare](funzioni/fn_list_preventivi_da_pushare.md) — `vendite.fn_list_preventivi_da_pushare(...)` seleziona le righe preventivo pronte per il push verso `commesse_attivita`, restituendo un payload completo per l’handler di acquisizione.
-- [fn_listini_attivi_uom_non_convertibili](funzioni/fn_listini_attivi_uom_non_convertibili.md) — Elenca i prezzi delle versioni di listino ATTIVE in un'unità che, con le conversioni di adesso, in un giorno del periodo non si converte per l'articolo: quelli che una chiusura nel catalogo lascia scoperti. Per la mappatura si filtra su articolo e unità; per la conversione generale su una delle due unità, per gli articoli la cui base è l'altra.
+- [fn_listini_attivi_uom_non_convertibili](funzioni/fn_listini_attivi_uom_non_convertibili.md) — Elenca i prezzi delle versioni di listino attivate e **non ancora finite** ([`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita)) in un'unità che, con le conversioni di adesso, in un giorno del periodo non si converte per l'articolo: quelli che una chiusura nel catalogo lascia scoperti. Per la mappatura si filtra su articolo e unità; per la conversione generale su una delle due unità, per gli articoli la cui base è l'altra.
 - [fn_listini_in_scadenza_senza_successore](funzioni/fn_listini_in_scadenza_senza_successore.md)
 - [fn_listini_selezionabili](funzioni/fn_listini_selezionabili.md)
 - [fn_listino_ha_storia](funzioni/fn_listino_ha_storia.md) — (rev 2026-10-22, decisione di Tid del 2026-10-21 e D-1 del 2026-10-22)
 - [fn_listino_periodicita_articolo](funzioni/fn_listino_periodicita_articolo.md)
+- [fn_listino_versione_ferma](funzioni/fn_listino_versione_ferma.md)
 - [fn_listino_versione_in_vigore](funzioni/fn_listino_versione_in_vigore.md) — (funzione nata il 2026-09-28, `20260928-35`)
 - [fn_listino_versione_operativa](funzioni/fn_listino_versione_operativa.md)
 - [fn_listino_versione_riga_uom_non_convertibile](funzioni/fn_listino_versione_riga_uom_non_convertibile.md) — Dice la prima riga attiva di una versione di listino con un'unità che, in un giorno del periodo della versione, non si converte per l'articolo: la riga, l'articolo, i codici, il primo giorno scoperto. Nessuna riga se la versione è coperta.
+- [fn_listino_versione_stato_visibile](funzioni/fn_listino_versione_stato_visibile.md)
 - [fn_log_event](funzioni/fn_log_event.md) — `vendite.fn_log_event` fornisce un entrypoint unico (DB) per registrare eventi append-only in `vendite.event_log`, sia da servizi Python sia da funzioni SQL.
 - [fn_log_lotto_esito_fatture](funzioni/fn_log_lotto_esito_fatture.md) — (latest review 29-01-2026)   La funzione **`vendite.fn_log_lotto_esito_fatture()`** registra un log di esito lotto dedotto dai log fatture associate al lotto.
 - [fn_log_pipeline_fase](funzioni/fn_log_pipeline_fase.md) — (latest review 2026-09-08)   La funzione **`vendite.fn_log_pipeline_fase()`** inserisce un record nel log del lotto per registrare l’avanzamento (fase) della pipeline.
@@ -316,6 +317,7 @@ search:
 - [fn_preventivo_riga_componenti_init](funzioni/fn_preventivo_riga_componenti_init.md)
 - [fn_preventivo_riga_componenti_preview](funzioni/fn_preventivo_riga_componenti_preview.md)
 - [fn_prezzi_legame_oltre_la_fine](funzioni/fn_prezzi_legame_oltre_la_fine.md) — Dice **quali prezzi bundle di un legame di distinta vanno oltre una data di fine**, cioè quelli che una chiusura del legame a quella data tocca, e che cosa ne fa la chiusura. Lo leggono la check e il guard della distinta, il verbo di chiusura e la finestra di conferma.
+- [fn_prezzo_listino_a_periodicita](funzioni/fn_prezzo_listino_a_periodicita.md)
 - [fn_prezzo_resolver_contesto](funzioni/fn_prezzo_resolver_contesto.md)
 - [fn_programma_chiusura_versione_listino](funzioni/fn_programma_chiusura_versione_listino.md)
 - [fn_promo_vincoli_temporali](funzioni/fn_promo_vincoli_temporali.md) — È **la regola del tempo** di una promo articolo, in una sede sola. Dalle date della promo contro il giorno rende tre cose:
@@ -347,6 +349,7 @@ search:
 - [fn_resolve_stato_esecuzione](funzioni/fn_resolve_stato_esecuzione.md) — (latest review 22-02-2026) Helper condiviso per risolvere in modo uniforme il valore di `stato_esecuzione` nei flussi `fatturazione_lotti` e `attivita_fatturabili`.
 - [fn_resolve_termini_pagamento](funzioni/fn_resolve_termini_pagamento.md) — `vendite.fn_resolve_termini_pagamento(p_attivita_id)` è l'**unica** implementazione della catena delle condizioni di pagamento. Per una singola attività fatturabile risponde alla domanda «con quale termine e con quale modalità si paga?», restituendo la coppia `(termine_pagamento_id, modalita_pagamento_id)`.
 - [fn_rettifica_riga_listino](funzioni/fn_rettifica_riga_listino.md)
+- [fn_riallinea_figlia_fondo](funzioni/fn_riallinea_figlia_fondo.md)
 - [fn_riapri_riconsegna_reso](funzioni/fn_riapri_riconsegna_reso.md) — (rev 2026-07-26)
 - [fn_ricalcola_fattura](funzioni/fn_ricalcola_fattura.md) — La funzione **`vendite.fn_ricalcola_fattura()`** e` un wrapper che esegue, **in sequenza**:
 - [fn_ricalcola_riepiloghi_iva_lotto](funzioni/fn_ricalcola_riepiloghi_iva_lotto.md) — (latest review 10-02-2026)   La funzione **`vendite.fn_ricalcola_riepiloghi_iva_lotto()`** ricalcola i riepiloghi IVA per tutte le fatture collegate a un lotto, usando un’elaborazione a batch e delegando il ricalcolo alla funzione per singola fattura.   Al termine di ciascun ricalcolo aggiorna anche i **totali testata**.
@@ -361,7 +364,7 @@ search:
 - [fn_riporta_attivita_da_emettere](funzioni/fn_riporta_attivita_da_emettere.md) — (latest review 26-08-2026)
 - [fn_riporta_lotto_a_draft](funzioni/fn_riporta_lotto_a_draft.md) — La funzione **`vendite.fn_riporta_lotto_a_draft()`** riporta **in bozza** un lotto già lavorato, perché l'operatore possa correggere qualcosa a monte e **rifare il giro**. È il pezzo mancante del disegno *«EMESSA = documento non modificabile; per correggere si riporta a DRAFT e si ricalcola»*: fino al 03-08-2026 la matrice degli stati ammetteva il ritorno, ma **nessuna funzione lo eseguiva**.
 - [fn_ritira_commessa_attivita_da_sorgente](funzioni/fn_ritira_commessa_attivita_da_sorgente.md) — **Il ritiro: il documento riprende ciò che aveva spinto.** Porta ad `ANNULLATA` le sole righe di commessa in **`NON_EMESSA`** della sorgente indicata, e lascia una riga di registro **per ciascuna**. Restituisce **quante** ne ha ritirate.
-- [fn_saldo_sorgente_fondo](funzioni/fn_saldo_sorgente_fondo.md) — (latest review 15-08-2026)
+- [fn_saldo_sorgente_fondo](funzioni/fn_saldo_sorgente_fondo.md) — Risponde a una domanda sola: **«quanto regge ancora questa fattura sorgente, tolto ciò che questo fondo le ha già dato?»**
 - [fn_segna_esito_gruppo_lotto](funzioni/fn_segna_esito_gruppo_lotto.md) — (latest review 2026-09-08)
 - [fn_select_attivita_fatturabili](funzioni/fn_select_attivita_fatturabili.md) — La funzione **`vendite.fn_select_attivita_fatturabili()`** seleziona le righe **eleggibili** per la fatturazione e, se richiesto, le **locka** in modo atomico.
 - [fn_set_arrotondamento_scope](funzioni/fn_set_arrotondamento_scope.md) — (latest review 10-02-2026)   La funzione **`vendite.fn_set_arrotondamento_scope()`** imposta (upsert) il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione.

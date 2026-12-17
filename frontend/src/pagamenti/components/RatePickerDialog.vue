@@ -372,12 +372,13 @@ function confermaUscita(procedi) {
            dice «questa e' una nota di credito» prima che la si scelga. -->
 
       <!-- ⛔ Il residuo NEGATIVO non si mostra come numero negativo: si dice
-           cosa significa, PER NATURA — nel BB `ResiduoCella`, la stessa cella
+           cosa significa, dal segno della rata — nel BB `ResiduoCella`, la stessa cella
            della lista fuori capienza. La rata ESAURITA lo dichiara (si vede, e
            non si sceglie): il predicato e la frase restano qui, del picker. -->
       <template #cell-residuo="{ data }">
         <ResiduoCella
           :residuo="data.residuo"
+          :importo-rata="data.importo"
           :natura-codice="data.natura_doc_codice_interno"
           :nota="rataEsaurita(data) ? t('pagamenti.rate.esaurita') : null"
         />

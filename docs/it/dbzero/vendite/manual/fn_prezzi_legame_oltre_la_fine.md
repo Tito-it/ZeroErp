@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_prezzi_legame_oltre_la_fine`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,15 +30,19 @@ che resta aperto oltre la fine va chiuso o tolto.
 
 ### Le colonne
 
-* Il prezzo: riga, versione, listino (id e codice), codice della versione, stato della versione, inizio, fine,
-  prezzo, attivo. Escono anche i prezzi spenti: anche loro stanno dentro il legame.
+* Il prezzo: riga, versione, listino (id e codice), codice della versione, inizio, fine,
+  prezzo, attivo. Escono anche i prezzi spenti e quelli delle versioni finite: anche loro stanno dentro il legame.
+* `stato_visibile` (ultima colonna): lo stato della versione come lo vede l'operatore, `IN_BOZZA`, `FUTURA`,
+  `IN_VIGORE` o `FINITA` ([`vendite.fn_listino_versione_stato_visibile`](/dbzero/vendite/funzioni/fn_listino_versione_stato_visibile)). Il codice del documento non esce:
+  di una versione finita direbbe solo che è attivata.
 * `importo_per_kit`: prezzo per il coefficiente del legame, cioè quanto il componente pesa sul prezzo di un kit in
   quella versione (il prezzo del kit è la somma dei suoi componenti).
-* `esito`:
-  * `CHIUDE` — il prezzo comincia entro la fine, e ne prende la stessa fine;
-  * `TOGLIE` — comincia dopo la fine, in una versione in bozza: si cancella;
-  * `BLOCCA` — comincia dopo la fine, in una versione non in bozza: non si accorcia (il periodo resterebbe vuoto) e
-    non si cancella. La fine del legame deve arrivare almeno al suo inizio.
+* `esito`, deciso sul giorno da cui il prezzo vale, cioè l'inizio più tardo fra quello della riga e quello della
+  versione:
+  * `CHIUDE` — il prezzo vale già entro la fine, e ne prende la stessa fine;
+  * `TOGLIE` — varrebbe solo dopo la fine, in una versione in bozza: si cancella;
+  * `BLOCCA` — varrebbe solo dopo la fine, in una versione non in bozza: resterebbe un prezzo che non vale mai, e
+    non si cancella. La fine del legame deve arrivare almeno a quel giorno.
 * `nel_perimetro`: il prezzo sta nel perimetro di chi chiama.
 
 Con la data vuota non esce nessuna riga.
@@ -68,12 +72,15 @@ perimetro.
 
 * `db/pgtap/catalogo/test-chiudi-legame-con-prezzi-v1.sql` — i tre esiti, il prezzo di un'altra azienda che esce
   senza dati.
+* `db/pgtap/vendite/test-listino-prezzi-kit-periodo-del-legame-v1.sql` — gli esiti quando la riga comincia prima
+  della versione.
 
 ---
 
 ### Note di migrazione
 
 * 2026-11-09 — nasce con il verbo di chiusura del legame (brief-db-revisione-catalogo, giro 3).
+* 2026-12-16 — entra `stato_visibile` ed esce `stato_versione` (brief-db-listino-versione-chiusa-dalle-date).
 
 ---
 

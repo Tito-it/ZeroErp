@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -428,7 +428,7 @@ chiama il verbo dell'attivazione, l'attivazione dall'applicazione è rifiutata d
 | Reso | ✅ | ✅ | ✅ `fn_conferma_reso`, `fn_annulla_reso` sul verbo comune, con la porta | ✅ `conferma_reso` sulla riga di conferma e annullo del confermato | — la conferma fa da emissione | ✅ `fn_annulla_reso` → verbo comune; prima ciò che vieta (una ri-spedizione, un accredito, la merce rientrata già ripartita, `fn_check_reso_annullabile`), la stessa check che spegne il pulsante |
 | Commessa | ✅ | ✅ (tabella in `vendite`, non in `config`) | ✅ `fn_cambia_stato_commessa` sul verbo comune, con la porta; il passaggio a pronta della push dalla proiezione `fn_commessa_proietta_stato_emittibile` | ✅ `cambia_stato_commessa` su «rendi pronta», «riapri», «chiudi» e sull'annullo di una commessa non in bozza | — nasce dalla push | ✅ `fn_annulla_commessa` → verbo di stato |
 | Fattura (col lotto) | ✅ | ✅ (`config.stati_doc_fiscale_transizioni`, con passaggi solo del lotto e solo della fattura singola) | ✅ il lotto `fn_cambia_stato_lotto` (passaggi manuali) e `fn_lotto_proietta_stato_step` (il giro), la fattura `fn_fattura_proietta_stato`, con la porta su entrambi | ✅ `numera_fatture_lotti` su «numera» e «riporta in bozza»; l'annullo della bozza senza azione | — la pipeline (numera) | — la nota di credito; prima della numerazione, «togli dal lotto»; il lotto in bozza si annulla |
-| Versione di listino | ✅ | ✅ (`config.transizioni_stati_listino_versioni`) | ✅ `fn_attiva_versione_listino` sul verbo comune, con la porta: chiude anche le versioni precedenti che si sovrappongono; la chiusura a scadenza da `fn_chiudi_versioni_listino_scadute` (il job) | ✅ `attiva_listino` su «Attiva» | — l'attivazione mette i prezzi in uso; la versione non si stampa | — non si annulla: in bozza si elimina, attiva si chiude con la fine validità |
+| Versione di listino | ✅ | ✅ (`config.transizioni_stati_listino_versioni`) | ✅ `fn_attiva_versione_listino` sul verbo comune, con la porta: chiude anche le versioni precedenti che si sovrappongono; che una versione sia futura, in vigore o finita lo dicono le date (`fn_listino_versione_stato_visibile`), non uno stato | ✅ `attiva_listino` su «Attiva» | — l'attivazione mette i prezzi in uso; la versione non si stampa | — non si annulla: in bozza si elimina, attivata si chiude con la fine validità; una finita si riapre solo se è l'ultima del listino |
 | Ordine e DDT d'acquisto | ✅ | ❌ nessun guard di transizione | ❌ | ❌ | ❌ | ❌ |
 
 Le azioni a catalogo che nessuno usava — `genera_fattura`, `approva_fattura`, `emetti_fattura` — sono

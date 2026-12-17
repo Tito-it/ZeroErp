@@ -774,15 +774,18 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   Dal giro 2a (brief §14.2) anche la DISTINTA e i suoi legami coi lotti: la
 --   testata la scrivono i verbi della distinta, la registrazione e la correzione, i
 --   legami il get-or-create e il sync del fondo, tutti DEFINER.
+--   Dal giro 3 (brief §15) anche le RIGHE: i cinque verbi e i processi DEFINER.
+--   Dal giro 5 (brief §20) anche i CANALI D'INCASSO: i loro due verbi.
 --   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e dei forward
---   90_end/20261212-16 e 90_end/20261213-18;
+--   90_end/20261212-16, 90_end/20261213-18, 90_end/20261214-88 e 90_end/20261216-47;
 --   `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` lo dice se non lo fa.
 SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
 FROM (VALUES ('pagamenti.vendite_movimenti'), ('pagamenti.sistemazioni'),
              ('pagamenti.transizioni_stati_contabile'), ('pagamenti.transizioni_stati_contabile_riga'),
              ('pagamenti.vendite_contabili_stati'), ('pagamenti.vendite_contabili_righe_stati'),
              ('pagamenti.centri_riscossione'), ('pagamenti.sepa_mandati'),
-             ('pagamenti.vendite_contabili'), ('pagamenti.vendite_contabili_lotti')) AS t(nome)
+             ('pagamenti.vendite_contabili'), ('pagamenti.vendite_contabili_lotti'),
+             ('pagamenti.vendite_contabili_righe'), ('pagamenti.enti_incasso')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
@@ -880,6 +883,9 @@ WHERE (n.nspname, p.proname) IN (
         --   Forward 90_end/20261125-22; presidio vendite/test-porta-reset-lotto-e-fondo-v1.
         ('vendite', 'fn_cleanup_fatture_by_ids'), ('vendite', 'fn_reset_fondi_fattura'),
         ('vendite', 'fn_applica_cancellazione_fondo_fattura'),
+        -- ⭐ Dal 2026-12-16 il riallineamento della fattura che riceve o perde un fondo.
+        --   Forward 90_end/20261215-14; presidio pagamenti/test-porta-pagamenti-postura-v1.
+        ('vendite', 'fn_riallinea_figlia_fondo'),
         -- ⭐ Dal 2026-11-26 le primitive dell'accesso e i passi interni della creazione
         --   dell'operatore: ci si arriva solo dai verbi DEFINER col guard del SUPER_ADMIN.
         --   Forward 90_end/20261126-25; presidio config/test-porta-tabelle-accesso-v1.
@@ -933,6 +939,11 @@ WHERE (n.nspname, p.proname) IN (
         --   pagamenti.fn_posta_contabile e pagamenti.fn_ripensa_righe. Forward
         --   90_end/20261214-23; presidio pagamenti/test-porta-pagamenti-postura-v1.
         ('pagamenti', 'fn_registra_distinta_interna'),
+        -- ⭐ Dal 2026-12-15 i building block dei verbi delle righe contabili. Forward
+        --   90_end/20261214-88; presidio pagamenti/test-porta-pagamenti-postura-v1.
+        ('pagamenti', 'fn_prendi_riga_contabile'),
+        ('pagamenti', 'fn_get_cliente_fattura_da_abbinare'),
+        ('pagamenti', 'fn_prendi_lucchetti_fatture'),
         -- ⭐ Dal 2026-12-14 le funzioni interne di anagrafiche: ci si arriva solo dai verbi
         --   DEFINER e dalle madri riservate. Forward 90_end/20261214-47; presidio
         --   anagrafiche/test-funzioni-interne-riservate-v1.

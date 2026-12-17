@@ -44,6 +44,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
+from apps.config.sorgenti import SORGENTE_CONTRATTO
 from apps.vendite.db.commesse_repository import COLONNE_PROVENIENZA_PREZZO
 from apps.vendite.services import _kit_meta as kit_meta
 # ⛔ L'origine «prezzo scritto a mano» ha una sede sola, il gate prezzi
@@ -78,6 +79,11 @@ CAMPI_PROVENIENZA = COLONNE_PROVENIENZA_PREZZO
 #        ⭐ La data e' `data_attivita` e, in sua assenza, `competenza_mese`; il
 #        contesto del kit e' il padre scritto nel `meta` dall'espansione BoM
 #        (`componente_di`), che porta il resolver allo stadio BUNDLE.
+#        ⭐ Una riga nata da un CONTRATTO si prezza su quel contratto (R-3 di
+#        brief-db-listino-versione-chiusa-dalle-date §12.6), anche il componente
+#        di un kit: cercandolo per cliente e data il canone tornerebbe al prezzo
+#        del listino, senza la periodicita' della riga del contratto (30 al
+#        trimestre diventava 10).
 def argomenti_resolver(
     *,
     articolo_id: Any,
@@ -88,6 +94,8 @@ def argomenti_resolver(
     utility_id: int | None,
     emittente_soggetto_ruolo_id: int | None,
     meta: Mapping[str, Any] | None,
+    sorgente_codice_interno: str | None,
+    sorgente_id: int | None,
 ) -> dict[str, Any] | None:
     data_riferimento = data_attivita or competenza_mese
     if (
@@ -107,6 +115,7 @@ def argomenti_resolver(
         "utility_id": utility_id,
         "emittente_soggetto_ruolo_id": emittente_soggetto_ruolo_id,
         "articolo_padre_contesto": (meta or {}).get(kit_meta.META_KEY_COMPONENTE_DI),
+        "contratto_id": sorgente_id if sorgente_codice_interno == SORGENTE_CONTRATTO else None,
     }
 
 

@@ -1,0 +1,72 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I CANALI D'INCASSO IN SOLA LETTURA PER L'APP
+#   Brief: brief-db-revisione-pagamenti §20 (giro 5).
+#
+#   pagamenti.fn_crea_ente_incasso, pagamenti.fn_modifica_ente_incasso
+#   Il loop ci_apply 20260205-41 (v_tabelle_sola_lettura_app) e il provisioning ripetono la revoca a ogni
+#   passata: questo changeSet la porta su dev subito (linee-guida-sql §11.8).
+#   Presidio: db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261216-47-postura-enti-incasso-dai-verbi-mctit.yaml
+
+  - changeSet:
+      id: 20261216-47-postura-enti-incasso-dai-verbi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        pagamenti.enti_incasso in sola lettura per l'app; i due verbi senza PUBLIC ed eseguibili dall'app.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE
+              n.nspname = 'pagamenti' AND p.proname IN ('fn_crea_ente_incasso', 'fn_modifica_ente_incasso')
+              AND p.prosecdef;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_crea_ente_incasso(jsonb) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION pagamenti.fn_modifica_ente_incasso(pagamenti.enti_incasso.id%TYPE, jsonb) FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: postura dell''app saltata.';
+                      RETURN;
+                  END IF;
+
+                  GRANT  SELECT                 ON TABLE pagamenti.enti_incasso TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE pagamenti.enti_incasso FROM zeroerp_app;
+                  GRANT  EXECUTE ON FUNCTION pagamenti.fn_crea_ente_incasso(jsonb) TO zeroerp_app;
+                  GRANT  EXECUTE ON FUNCTION pagamenti.fn_modifica_ente_incasso(pagamenti.enti_incasso.id%TYPE, jsonb) TO zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Riapre all'app. Senza togliere la voce dal loop 20260205-41 e dal provisioning, la
+              -- passata ci_apply successiva richiude.
+              DO $riapri$
+              BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      GRANT INSERT, UPDATE, DELETE ON TABLE pagamenti.enti_incasso TO zeroerp_app;
+                  END IF;
+              END
+              $riapri$;

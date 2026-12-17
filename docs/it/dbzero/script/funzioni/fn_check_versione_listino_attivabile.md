@@ -48,7 +48,9 @@ BEGIN
     END IF;
 
     -- 2. La versione non ha prezzi: ne' una riga attiva, ne' un
-    --    composito col prezzo bundle.
+    --    composito col prezzo bundle. Il periodo di un componente e' quello
+    --    del suo legame: se non tocca la versione, quel prezzo non vale mai
+    --    e non conta (qui e nel motivo 3).
     SELECT r.id INTO v_riga_id
       FROM vendite.listini_righe r
      WHERE r.listino_versione_id = v_versione.id
@@ -59,6 +61,7 @@ BEGIN
           FROM vendite.listini_righe_componenti c
          WHERE c.listino_versione_id = v_versione.id
            AND c.attivo IS TRUE
+           AND c.validita && v_versione.validita
          LIMIT 1;
     END IF;
     IF NOT FOUND THEN
@@ -82,7 +85,8 @@ BEGIN
             SELECT c.articolo_padre_id
               FROM vendite.listini_righe_componenti c
              WHERE c.listino_versione_id = v_versione.id
-               AND c.attivo IS TRUE) x
+               AND c.attivo IS TRUE
+               AND c.validita && v_versione.validita) x
       JOIN catalogo.articoli a ON a.id = x.articolo_id
      -- rev 2026-10-31 (20261031-50): «quota fissa a canone» dalla sede.
      WHERE vendite.fn_articolo_quota_fissa_a_canone(a.id)
@@ -127,7 +131,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_versione_listino_attivabile(p_versione_id bigint)
-IS 'Perche'' una versione di listino NON si attiva: jsonb array di motivi (codice, reason, reason_key, dettaglio, valori), il primo e'' quello che si solleva; ''[]'' = si attiva. Motivi, nell''ordine: 1. E_LISTINO_VERSIONE_SPENTA (attivo = false); 2. E_LISTINO_VERSIONE_SENZA_RIGHE (nessuna riga attiva e nessun composito con prezzo bundle); 3. E_LISTINO_VERSIONE_QUOTA_FISSA_SENZA_PERIODICITA (un articolo di una riga attiva o di un kit e'' una quota fissa a canone, vendite.fn_articolo_quota_fissa_a_canone, e la versione non gli da'' una periodicita'', vendite.fn_listino_periodicita_articolo; il primo per codice articolo). 4. E_LISTINO_UOM_NON_CONVERTIBILE (un prezzo attivo in un''unita'' che in un giorno del periodo della versione non si converte per l''articolo, vendite.fn_listino_versione_riga_uom_non_convertibile: la bozza si e'' rotta sotto, dal catalogo; valori versione, unita'', articolo, primo giorno scoperto). Lo stato non e'' un motivo: lo giudica la matrice delle transizioni. Versione inesistente o fuori perimetro: ''[]''. Non solleva. La chiamano il guard vendite.trgfn_listini_versioni_guard_transizione_stato (verso ATTIVA), il verbo vendite.fn_attiva_versione_listino (prima di chiudere le precedenti) e la superficie vendite.vw_listini_versioni_azioni (registro config.azioni_riga). SECURITY INVOKER, STABLE.';
+IS 'Perche'' una versione di listino NON si attiva: jsonb array di motivi (codice, reason, reason_key, dettaglio, valori), il primo e'' quello che si solleva; ''[]'' = si attiva. Motivi, nell''ordine: 1. E_LISTINO_VERSIONE_SPENTA (attivo = false); 2. E_LISTINO_VERSIONE_SENZA_RIGHE (nessuna riga attiva e nessun composito con un prezzo bundle che valga in un giorno del periodo della versione); 3. E_LISTINO_VERSIONE_QUOTA_FISSA_SENZA_PERIODICITA (un articolo di una riga attiva, o di un kit coi prezzi che valgono nel periodo della versione, e'' una quota fissa a canone, vendite.fn_articolo_quota_fissa_a_canone, e la versione non gli da'' una periodicita'', vendite.fn_listino_periodicita_articolo; il primo per codice articolo). 4. E_LISTINO_UOM_NON_CONVERTIBILE (un prezzo attivo in un''unita'' che in un giorno del periodo della versione non si converte per l''articolo, vendite.fn_listino_versione_riga_uom_non_convertibile: la bozza si e'' rotta sotto, dal catalogo; valori versione, unita'', articolo, primo giorno scoperto). Lo stato non e'' un motivo: lo giudica la matrice delle transizioni. Versione inesistente o fuori perimetro: ''[]''. Non solleva. La chiamano il guard vendite.trgfn_listini_versioni_guard_transizione_stato (verso ATTIVA), il verbo vendite.fn_attiva_versione_listino (prima di chiudere le precedenti) e la superficie vendite.vw_listini_versioni_azioni (registro config.azioni_riga). SECURITY INVOKER, STABLE.';
 ```
 
 </div>

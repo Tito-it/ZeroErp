@@ -2069,6 +2069,10 @@ class CommesseRepository(EventLogRepositoryMixin):
                     -- sono colonne di `ca`, gia' in join.
                     ca.stato_emissione,
                     ca.sorgente_tipo_id,
+                    -- Il documento da cui la riga nasce: una riga di contratto
+                    -- si riprezza su QUEL contratto (BB `prezzo_riga_commessa`).
+                    so.codice_interno AS sorgente_codice_interno,
+                    ca.sorgente_id,
                     ca.tipo_movimento,
                     sc.codice_interno AS commessa_stato,
                     sc.modificabile AS commessa_modificabile,
@@ -2082,6 +2086,7 @@ class CommesseRepository(EventLogRepositoryMixin):
                   FROM vendite.commesse_attivita ca
                   JOIN vendite.commesse c ON c.id = ca.commessa_id
                   JOIN vendite.stati_commessa sc ON sc.id = c.stato_commessa_id
+                  LEFT JOIN config.sorgenti so ON so.id = ca.sorgente_tipo_id
                   LEFT JOIN vendite.attivita_fatturabili af
                     ON af.commessa_attivita_id = ca.id
                  WHERE ca.commessa_id = %s

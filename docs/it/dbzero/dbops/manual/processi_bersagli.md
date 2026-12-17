@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.processi_bersagli`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -66,8 +66,9 @@ l'emittente della riga. La colonna è quella che il modo legge. Sono i due argom
 | `listino` | l'id del listino da cui una versione eredita l'emittente |
 | `magazzino` | l'id di un magazzino, che appartiene a un emittente |
 
-Una riga figlia dichiara il modo con cui il guard la risolve: una versione di listino dice `listino`
-sulla colonna `listino_id`, come il guard montato su `vendite.listini_versioni`. Che cosa vuol dire
+Una riga figlia dichiara il modo con cui il guard la risolve: una versione di listino direbbe `listino`
+sulla colonna `listino_id`, come il guard montato su `vendite.listini_versioni` (oggi nessun processo
+la dichiara: che sia finita lo dice la data). Che cosa vuol dire
 ogni modo, e da dove passa, lo dice il registro.
 
 ⚠️ **Via e colonna vivono o muoiono insieme** (`chk_processi_bersagli_via_colonna`): o si

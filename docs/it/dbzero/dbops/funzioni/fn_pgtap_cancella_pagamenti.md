@@ -27,7 +27,9 @@ DECLARE
                    'pagamenti.vendite_contabili_righe_stati'::regclass,
                    'pagamenti.centri_riscossione'::regclass,
                    'pagamenti.sepa_mandati'::regclass,
-                   'pagamenti.vendite_contabili'::regclass];
+                   'pagamenti.vendite_contabili'::regclass,
+                   'pagamenti.vendite_contabili_righe'::regclass,
+                   'pagamenti.enti_incasso'::regclass];
     v_ambiente dbops.installazione.ambiente%TYPE;
     v_righe    bigint;  -- ROW_COUNT: un conteggio, non una colonna
 BEGIN
@@ -82,7 +84,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_cancella_pagamenti(p_tabella regclass, p_dove jsonb)
-IS 'Fixture dei test (pgTAP e test Django sul database vero): cancella le righe di una tabella di pagamenti che l''applicazione non cancella (vendite_movimenti, sistemazioni, le due matrici delle transizioni, i due cataloghi degli stati, centri_riscossione, sepa_mandati, vendite_contabili) che contengono p_dove: to_jsonb(riga) @> p_dove, quindi anche dentro meta ({"meta": {"test_scope": ...}}). Rende quante righe. Serve a ripulire le righe di prova e a provare i guard di cancellazione: giudicano i trigger e i vincoli della tabella; la cancellazione si fa col proprietario, senza il perimetro della sessione. SECURITY DEFINER ed eseguibile dall''applicazione: per questo parte solo dove sono ammessi i dati di sviluppo (dbops.fn_dati_di_sviluppo_ammessi_su_valori sull''ambiente dell''installazione), e in PRODUZIONE solleva E_DATI_DI_SVILUPPO_IN_PRODUZIONE. Tabella fuori elenco, p_dove mancante, non oggetto o vuoto (cancellerebbe tutto): E_SCRIPT_CHIAMATA_NON_VALIDA. La gemella che scrive: dbops.fn_pgtap_scrivi_pagamenti.';
+IS 'Fixture dei test (pgTAP e test Django sul database vero): cancella le righe di una tabella di pagamenti che l''applicazione non cancella (vendite_movimenti, sistemazioni, le due matrici delle transizioni, i due cataloghi degli stati, centri_riscossione, enti_incasso, sepa_mandati, vendite_contabili, vendite_contabili_righe) che contengono p_dove: to_jsonb(riga) @> p_dove, quindi anche dentro meta ({"meta": {"test_scope": ...}}). Rende quante righe. Serve a ripulire le righe di prova e a provare i guard di cancellazione: giudicano i trigger e i vincoli della tabella; la cancellazione si fa col proprietario, senza il perimetro della sessione. SECURITY DEFINER ed eseguibile dall''applicazione: per questo parte solo dove sono ammessi i dati di sviluppo (dbops.fn_dati_di_sviluppo_ammessi_su_valori sull''ambiente dell''installazione), e in PRODUZIONE solleva E_DATI_DI_SVILUPPO_IN_PRODUZIONE. Tabella fuori elenco, p_dove mancante, non oggetto o vuoto (cancellerebbe tutto): E_SCRIPT_CHIAMATA_NON_VALIDA. La gemella che scrive: dbops.fn_pgtap_scrivi_pagamenti.';
 ```
 
 </div>
