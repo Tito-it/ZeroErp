@@ -27,7 +27,8 @@ Shape del context ([vedi sorgente](../../../../../backend/apps/vendite/services/
 
 - `offerta` — testata: `codice`, `validita_dal/al`, `data_emissione`,
   `stato.{codice,descrizione}`, `emittente_fiscale.{codice,ragione_sociale}`,
-  `utility_ref.{codice,descrizione}`, `listino.{codice,descrizione,versione_codice}`,
+  `utility_ref.{codice,descrizione}`, `listino.{codice,descrizione,versione_codice,prezzi_bloccati}`
+  (`prezzi_bloccati`, booleano: `false` = i prezzi seguono il listino),
   `pricing.{modalita,tipo_variazione_globale,valore_variazione_globale}`,
   `revisione_numero`, `contratto.{id,numero}` (popolato dopo push), `meta`.
 - `cliente` — `billing_account_id/codice`, `denominazione`, `id_fiscale`.

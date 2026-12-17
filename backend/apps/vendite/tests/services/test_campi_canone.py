@@ -73,12 +73,14 @@ class CampiCanoneTests(SimpleTestCase):
         self.assertTrue(all(v[0] == "E_X" for v in mappa.values()))
 
     # Scopo: 6) il punto della regola del 2: le due mappe dei service sono il
-    #        BB, con i nomi dei loro vincoli.
+    #        BB, con i nomi dei loro vincoli. Il contratto ne ha uno in piu',
+    #        suo: i prezzi bloccati vogliono un listino (sull'offerta c'e' sempre).
     def test_contratto_e_offerta_stessi_check(self):
         from apps.vendite.services import contratti_service, offerte_service
 
+        suoi = {"chk_contratti_versione_bloccata_con_listino"}
         self.assertEqual(
-            contratti_service._CHECK_CONSTRAINTS,
+            {k: v for k, v in contratti_service._CHECK_CONSTRAINTS.items() if k not in suoi},
             check_campi_canone("contratti", "E_VENDITE_VALIDATION"),
         )
         self.assertEqual(

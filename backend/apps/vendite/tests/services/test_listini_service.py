@@ -34,6 +34,7 @@ Indice test eseguiti:
 22bis) ListiniServiceTests.test_programma_chiusura_dal_verbo
 22ter) ListiniServiceTests.test_programma_chiusura_corpo
 22quater) ListiniServiceTests.test_programma_chiusura_rifiuto_del_db
+22quinquies) ListiniServiceTests.test_programma_chiusura_dry_run
 24) ListiniServiceTests.test_delete_listino_orphan_ok
 25) ListiniServiceTests.test_delete_listino_with_versioni_rejected
 26) ListiniServiceTests.test_delete_listino_with_associazioni_rejected
@@ -518,6 +519,7 @@ class ListiniServiceTests(TestCase):
         repo.get_versione.return_value = {"id": 202, "listino_id": 10, "stato": "BOZZA"}
         repo.anteprima_attivazione.return_value = {
             "stato_visibile": "FINITA",
+            "contratti_senza_prezzi": {"contratti": 2, "dal": date(2026, 7, 1)},
             "da_chiudere": [{
                 "versione_id": 101,
                 "codice_versione": "V001",
@@ -533,6 +535,10 @@ class ListiniServiceTests(TestCase):
         self.assertEqual(result["nuovo_stato"], "ATTIVA")
         # Lo stato d'arrivo lo dice il DB: il dialogo ci decide l'avviso (D-6).
         self.assertEqual(result["stato_visibile"], "FINITA")
+        # P-3: chi la fine della versione lascia scoperto.
+        self.assertEqual(
+            result["contratti_senza_prezzi"], {"contratti": 2, "dal": date(2026, 7, 1)},
+        )
         self.assertEqual(result["auto_close"], [{
             "id": 101,
             "codice_versione": "V001",
@@ -671,6 +677,31 @@ class ListiniServiceTests(TestCase):
 
         fn_programma_chiusura_versione(10, 101, {"valido_al": None})
         repo.programma_chiusura.assert_called_with(101, None)
+
+    # Scopo: P-3 - `dry_run` passa dall'anteprima del repository e dice quanti
+    #        contratti restano senza prezzi; il verbo vero non si chiama.
+    #        Un `dry_run` che non e' un booleano e' un 400, non una chiusura.
+    @patch("apps.vendite.services.listini_service.transaction.atomic")
+    @patch("apps.vendite.services.listini_service.ListiniRepository", autospec=True)
+    def test_programma_chiusura_dry_run(self, mock_repo_cls, mock_atomic):
+        from apps.vendite.services.listini_service import fn_programma_chiusura_versione
+
+        repo = mock_repo_cls.return_value
+        repo.get_versione.return_value = {"id": 101, "listino_id": 10, "stato": "ATTIVA"}
+        conto = {"contratti": 3, "dal": date(2027, 1, 1)}
+        repo.anteprima_chiusura.return_value = conto
+
+        result = fn_programma_chiusura_versione(10, 101, {"valido_al": "2026-12-31", "dry_run": True})
+
+        self.assertEqual(result, {
+            "dry_run": True, "versione_id": 101, "valido_al": date(2026, 12, 31),
+            "contratti_senza_prezzi": conto,
+        })
+        repo.anteprima_chiusura.assert_called_once_with(101, date(2026, 12, 31))
+        with self.assertRaises(ServiceError):
+            fn_programma_chiusura_versione(10, 101, {"valido_al": "2026-12-31", "dry_run": "true"})
+        repo.programma_chiusura.assert_not_called()
+        mock_atomic.assert_not_called()
 
     # Scopo: ⚠️ `valido_al` e' obbligatorio anche se null: un corpo vuoto e'
     #        un 400 sul campo, non una rimozione muta della chiusura. Chiavi

@@ -924,6 +924,7 @@ class OffertaRow(TypedDict):
     utility_id: int
     listino_id: int
     listino_versione_id: int | None
+    listino_versione_bloccata: bool
     valore_variazione_globale: str | None
     tipo_variazione_globale: str | None
     validita_dal: str

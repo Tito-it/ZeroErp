@@ -15,6 +15,9 @@
 //        quale giorno la versione non da' prezzi, e finche' la casella non e'
 //        spuntata il pulsante e' spento (D-6 di brief-db-listino-versione-
 //        chiusa-dalle-date).
+//        ⭐ Se la versione ha una fine, l'anteprima dice anche quanti contratti
+//        resteranno senza prezzi da quel giorno (P-3 dello stesso brief): un
+//        avviso, che non vieta.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApiHandler } from '../../core/composables/useApiHandler'
@@ -70,6 +73,8 @@ const senzaPrezziDal = computed(() => {
   d.setDate(d.getDate() + 1)
   return displayDate(d)
 })
+
+const senzaPrezzi = computed(() => preview.value?.contratti_senza_prezzi)
 
 async function loadPreview() {
   if (!props.listinoId || !props.versione?.id) return
@@ -219,6 +224,9 @@ const fotografia = useFotografiaDialog(() => ({ dataValidoDal: dataValidoDal.val
           <label for="attiva-versione-gia-finita">{{ t('vendite.listini.attivazione_gia_finita_conferma') }}</label>
         </div>
       </template>
+      <Message v-if="senzaPrezzi?.contratti" severity="warn" :closable="false" class="mt-1">
+        {{ t('vendite.listini.contratti_senza_prezzi', { n: senzaPrezzi.contratti, dal: displayDate(senzaPrezzi.dal) }, senzaPrezzi.contratti) }}
+      </Message>
       <div v-if="!preview.auto_close?.length" class="mt-1">
         <Message severity="info" :closable="false">
           {{ t('vendite.listini.attivazione_no_precedenti') }}

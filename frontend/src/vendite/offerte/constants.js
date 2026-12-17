@@ -45,6 +45,7 @@ export const CAMPI_FORM_TESTATA_OFFERTA = Object.freeze([
   // con lui (`utility_id` non e' piu' un campo a se').
   'billing_account_id',
   'listino_id',
+  'listino_versione_bloccata',
   'tipo_variazione_globale',
   'valore_variazione_globale',
   'valuta_id',

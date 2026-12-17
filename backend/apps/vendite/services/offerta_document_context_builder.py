@@ -194,6 +194,10 @@ class OffertaDocumentContextBuilder(DocumentContextBuilder):
                 "descrizione": testata.get("listino_descrizione"),
                 "versione_id": testata.get("listino_versione_id"),
                 "versione_codice": testata.get("listino_versione_codice"),
+                # Se il cliente ha una promessa di prezzo fermo (P-4 di
+                # brief-db-listino-versione-chiusa-dalle-date): False = i
+                # prezzi seguono il listino.
+                "prezzi_bloccati": bool(testata.get("listino_versione_bloccata")),
             },
             "pricing": {
                 "modalita": self._resolve_modalita(testata),

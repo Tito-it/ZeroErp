@@ -145,6 +145,7 @@ _VERSIONE_CHIUSURA_REQUEST = inline_serializer(
     fields={
         # Obbligatorio anche quando e' null: null toglie la fine.
         "valido_al": serializers.DateField(required=True, allow_null=True),
+        "dry_run": serializers.BooleanField(required=False),
     },
 )
 _RIGA_CREATE_REQUEST = inline_serializer(
@@ -439,7 +440,7 @@ class ApiListinoVersioneChiusura(DomainAPIView):
     )
     # Scopo: «Chiudi», «Prolunga» e «Togli la fine» di una versione attivata dal
     #        verbo del DB: fissa la fine della validita', o la toglie con
-    #        `valido_al` null.
+    #        `valido_al` null (o ne da' l'anteprima con `dry_run`).
     def post(self, request: Request, listino_id: int, ver_id: int) -> JsonResponse:
         return handle_post_json(
             request,

@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-17
 
-**Riparte: il team BE/FE**, con la metà del giro 2 (§17.5). D-10 è decisa il 2026-12-17: resta com'è oggi (§17.6). Il giro 2 (il contratto segue il listino, D-9, salvo i
+**Riparte: la sessione DB**, con le due richieste del §17.10 (la colonna nelle liste, la frase nell'offerta stampata). La metà BE/FE del giro 2 è fatta e rivista il 2026-12-17 (§17.9). A Tid resta il giro a video (§14.3 e §17.11). D-10 è decisa il 2026-12-17: resta com'è oggi (§17.6). Il giro 2 (il contratto segue il listino, D-9, salvo i
 prezzi bloccati, P-2: `20261217-01` … `-26` e due CSV, §17) è applicato su dbdev il 2026-12-17, la doc è rigenerata e i pgTAP sono verdi. Le ricadute BE/FE del giro 1b sono fatte il
 2026-12-17 (§16.6); a Tid resta anche il giro a video (§14.3). Il giro 1b, che ritira CHIUSA (`20261216-48` … `-57` e
 nove CSV, §16), è applicato su dbdev il 2026-12-16; la doc è rigenerata e i pgTAP del §16.3 sono verdi il 2026-12-17.
@@ -33,17 +33,18 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 | 7b | ✅ sessione DB | Il giro 1b, che toglie: la conversione delle righe, il ritiro di CHIUSA, la lista 112 sullo stato visibile. Scritto e provato sullo scratch (2026-12-16) | §11.3, §15, §16 | — |
 | 7e | ✅ Tid | L'apply del giro 1b (2026-12-16), la doc rigenerata, i pgTAP verdi (2026-12-17) | §16.3 | — |
 | 7f | team BE/FE | ✅ (2026-12-17) Le ricadute del 1b: policy rigenerate, il testo di ripiego, la chiave d'ordinamento `stato` ritirata, doc dell'API, commenti e test | §16.5, §16.6 | — |
-| 7g | Tid | Il giro a video: «Prolunga», la conferma su una bozza già finita, la chiusura di un legame | §14.3 | — |
+| 7g | Tid | Il giro a video: «Prolunga», la conferma su una bozza già finita, la chiusura di un legame; i prezzi bloccati e l'avviso dei contratti senza prezzi | §14.3, §17.11 | — |
 | 7c | team BE/FE | ✅ (2026-12-16) R-2: il censimento dei lettori della versione scritta sul contratto | §11.7, §14.2 | — |
 | 7d | ✅ sessione DB | Il giro 2: il contratto segue il listino (D-9), salvo i contratti a prezzi bloccati (P-2). Scritto e provato sullo scratch (2026-12-17) | §11.7, §12.2, §12.5, §17 | — |
 | 7h | ✅ Tid | L'apply del giro 2, la doc rigenerata, i pgTAP verdi (2026-12-17) | §17.4 | — |
 | 7j | ✅ Tid | D-10: l'eccezione di riga si confronta col listino, come oggi, per il momento (2026-12-17) | §17.6 | — |
-| 7i | team BE/FE | La metà del giro 2: il campo, la spunta, gli avvisi, i testi | §17.5 | — |
+| 7i | team BE/FE | ✅ (2026-12-17) La metà del giro 2: il campo, la spunta, gli avvisi, i testi | §17.5, §17.9 | — |
+| 7k | sessione DB | La colonna «Prezzi bloccati» nelle liste di contratti e offerte; la frase nel template standard dell'offerta | §17.10 | — |
 | 5g | Tid | ✅ B-1 … B-3, le regole dei prezzi bloccati (2026-12-16) | §12.5 | — |
-| 8 | sessione DB | La chiusura del brief | §9 | 7g, 7i |
+| 8 | sessione DB | La chiusura del brief | §9 | 7g, 7k |
 
 **Decisioni aperte di Tid**: nessuna. Il via al giro 0, al giro 1a e alla scrittura del giro 1b sono del 2026-12-16; l'apply del 1b lo fa Tid.
-**Da committare**: niente; il giro 2 (§17) è committato il 2026-12-17 su `dev/db-tid`. Le ricadute BE/FE del giro 1b (§16.6) sono committate il 2026-12-17 su `dev/backend-tid`. Il giro 1b è nel commit `cf83e524f`, il giro 1a nel `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
+**Da committare**: niente. La metà BE/FE del giro 2, con la sua revisione (§17.9), è committata il 2026-12-17 su `dev/backend-tid`. Il giro 2 lato DB (§17) è committato il 2026-12-17 su `dev/db-tid`. Le ricadute BE/FE del giro 1b (§16.6) sono committate il 2026-12-17 su `dev/backend-tid`. Il giro 1b è nel commit `cf83e524f`, il giro 1a nel `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
 il 2026-12-16 su `dev/backend-tid`.
 
 **Brief vicini verificati** (2026-12-13):
@@ -164,7 +165,7 @@ il 2026-12-16 su `dev/backend-tid`.
 - [x] Versione, quote e periodicità per ogni periodo; lo scarto «listino mancante»; lo storno sul pezzo com'era (2026-12-17, §17)
 - [x] I mesi scoperti che non si perdono, l'attivazione alla data d'inizio, l'articolo uscito dal listino (§12.2, punti 1, 3, 4) (2026-12-17, §17)
 - [x] I prezzi bloccati: colonna, congelamento solo per chi la sceglie, push dell'offerta, pgTAP (§12.5) (2026-12-17, §17)
-- [x] L'avviso dei contratti che restano senza prezzi (P-3): la funzione e la scadenza (2026-12-17, §17); a video lo porta il BE/FE
+- [x] L'avviso dei contratti che restano senza prezzi (P-3): la funzione e la scadenza (2026-12-17, §17); a video dal 2026-12-17 (§17.9)
 - [x] Il ritiro della versione fissata sugli altri contratti (2026-12-17, §17)
 - [x] Le guide `gestione-contratti`, `gestione-offerte-commerciali`, `gestione-listini`, `cruscotti-fatturazione` e le pagine `manual/` (2026-12-17)
 - [x] L'apply di `20261217-01` … `-26` coi due CSV, e la doc autogenerata (Tid, 2026-12-17)
@@ -1330,3 +1331,60 @@ BE/FE non c'è, nessuno può scegliere i prezzi bloccati e tutti i contratti seg
 
 La chiave di un pezzo è a mese. Se un contratto finisce a metà mese, quel mezzo mese è addebitato, e poi la fine si sposta in avanti, il resto del mese avrebbe la
 stessa chiave e non esce. Letto dal corpo, non provato. Non nasce da questo giro.
+
+### 17.9 La metà BE/FE, fatta il 2026-12-17
+
+1. **Il campo** (§17.5, 1): `listino_versione_bloccata` in lettura, creazione e modifica di contratto e offerta. Booleano JSON stretto; `null`
+   si omette. Il CHECK `chk_contratti_versione_bloccata_con_listino` arriva tradotto sul campo (`E_VENDITE_VALIDATION`, 400): la regola resta del DB.
+2. **La spunta** (2): un componente solo, `PrezziBloccatiCampo`, nei due drawer. Si accende solo con un listino; tolto il listino si spegne da
+   sola. Fuori bozza la spegne la capability.
+3. **Il contesto dei prezzi** (3): passa `valido_dal` a `fn_listino_versione_operativa`, e porta anche `listino_versione_bloccata`. Provato: un
+   contratto che comincia fra 40 giorni mostra la versione che sarà in vigore allora, non quella di oggi.
+4. **L'avviso P-3** (4): `contratti_senza_prezzi` (`contratti`, `dal`) nell'anteprima di «Attiva» e in quella nuova di «Chiudi» (`dry_run` sulla
+   rotta `chiusura/`). Il conto si legge dopo il verbo, nel savepoint che si annulla, quindi sulle date che il verbo scrive davvero. «Chiudi» lo
+   richiede a ogni cambio di data. Non vieta. Se l'anteprima cade per la rete o un 5xx, il dialogo dice «conteggio non disponibile» (Tid, 2026-12-17).
+5. **Le liste** (5): `listino_versione_bloccata` è ordinabile in contratti e offerte. La colonna aspetta il DB (§17.10).
+6. **I testi** (7): la chiave del contratto in `it.json` e `en.json`, il ripiego, le policy rigenerate (una nota, nessuna classe).
+7. **L'offerta stampata** (8): il contesto di stampa porta `offerta.listino.prezzi_bloccati`. La frase aspetta il DB (§17.10). La forma del
+   contesto resta la 3: una chiave aggiunta non la cambia.
+8. **La doc** (9): `api_contratti`, `modello-contratti`, `api_offerte`, `api_listini`, `template_offerta_iniziale`. I motivi nuovi di scarto
+   compaiono per nome solo nel preventivo: nessuna vista da cambiare.
+
+**Le prove**: 5560 test di `vendite`, `core` e `documenti` sul DB vero, con un solo rosso, estraneo (sotto); 1973 del frontend, lint, guardie, build e mypy
+puliti; lo smoke dei listini verde. Nuovo `test_contratto_prezzi_bloccati_db`. Adeguati i due test delle scadenze: una bozza successiva non spegne più l'avviso,
+una versione attivata sì.
+
+⚠️ **Il rosso estraneo**: `test_il_file_generato_e_allineato_al_catalogo`. Durante la prova il catalogo di dbdev è cambiato: la nota di
+`E_TOTP_CONFIGURAZIONE_RICHIESTA` ora dice «o accesso per un'azienda», e nel repo quel testo non c'è. Le policy non si rigenerano con il DB
+avanti a git: lo fa chi porta quel changeSet.
+
+**Guide verificate**: `gestione-contratti` (§4.2), `gestione-offerte-commerciali` (§8.3) e `gestione-listini`: coerenti, le aveva già aggiornate il giro DB.
+
+**La revisione, lo stesso giorno** (`/verifica`): un difetto, corretto. Il drift confrontava la versione fissata con quella in vigore **oggi**: un contratto
+a prezzi bloccati che deve ancora cominciare fissa la versione del suo primo giorno, e il banner diceva «Listino aggiornato a» una versione più
+vecchia. Ora `listino_versione_corrente_*` è la versione che il contratto avrebbe se seguisse il listino, alla stessa data della fissata
+(`fn_listino_versione_operativa` senza la fissata). Due prove nuove in `test_contratto_prezzi_bloccati_db`. Corretti anche l'avviso «nessun prezzo da
+mostrare», che diceva «oggi», e i commenti rimasti alla versione fissata all'attivazione.
+Dopo la revisione sono stati rilanciati i soli test dei moduli toccati, backend (anche sul DB vero) e frontend, con ruff, mypy, guardie e i18n: verdi. Le suite
+intere e la build qui sopra sono di prima della revisione. La doc dell'API è riletta sul codice: il campo negli esempi e nelle risposte di contratto
+e offerta, l'errore sul campo, la bozza che non spegne la scadenza.
+
+### 17.10 Due richieste alla sessione DB
+
+* **R-G2-1, la colonna nelle liste.** Una riga di `ui.lista_colonna` per «Prezzi bloccati» nelle liste dei contratti (`vendite.contratti`) e delle
+  offerte (`vendite.offerte`), `campo_sorgente` = `listino_versione_bloccata`, booleana e ordinabile. Le viste la portano già e la whitelist del
+  backend la accetta. Se sia visibile di partenza lo decide chi scrive il changeSet.
+* **R-G2-2, la frase nell'offerta stampata** (P-4). Il template standard (`20261020-15`) mostra la versione senza dire che cosa succede ai prezzi. Con
+  `offerta.listino.prezzi_bloccati` si scrive una frase per caso. Proposta: «I prezzi restano quelli di questa versione del listino per tutta la durata del
+  contratto.» se vero; «I prezzi seguono il listino: una versione nuova li cambia dal suo primo giorno.» se falso. Il testo va al cliente: lo
+  conferma Tid.
+
+### 17.11 Il giro a video di Tid, per il giro 2
+
+* contratto in bozza: «Prezzi bloccati» spento senza listino; acceso, salvato e riaperto resta acceso; tolto il listino si spegne;
+* lo stesso sull'offerta, poi il passaggio a contratto: la scelta arriva;
+* contratto attivo: la spunta è ferma; nelle righe, «Versione fissata» compare solo a prezzi bloccati;
+* «Chiudi» di un listino con contratti attivi: l'avviso dice quanti e da quando, e cambia con la data;
+* «Attiva» di una versione con una fine: lo stesso avviso;
+* contratto a prezzi bloccati che comincia più avanti, con una versione nuova del listino già attivata da prima di quel giorno: da attivo, nelle righe c'è
+  «Versione fissata» e non «Listino aggiornato a …».

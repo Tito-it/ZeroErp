@@ -319,7 +319,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO": "L'articolo e' gia' presente nel listino del documento: usare OVERRIDE per modificarne il prezzo, non AGGIUNTA.",
     "E_CONTRATTO_ANNULLATO_CON_FATTURE": "Impossibile annullare il contratto: esistono attivita' gia' fatturate. Per chiudere il contratto usa la cessazione (stato CESSATO con data di fine validita').",
     "E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA": "Il contratto e' di un'azienda ritirata: la scadenza non si allunga.",
-    "E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO": "Impossibile attivare il contratto: il listino di riferimento non ha una versione in vigore oggi.",
+    "E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO": "Impossibile attivare il contratto: il listino di riferimento non ha una versione in vigore alla data da cui il contratto vale.",
     "E_CONTRATTO_CAMPI_BLOCCATI_CON_RIGHE": "Modifica del listino bloccata: ci sono righe gia' caricate contro questo contesto pricing. Elimina prima le righe oppure annulla il contratto e creane uno nuovo.",
     "E_CONTRATTO_CAMPI_BLOCCATI_POST_ATTIVAZIONE": "Il contratto e' ATTIVO: listino, versione listino, variazione globale ed eccezioni sono congelati. Per modifiche sostanziali creare un nuovo contratto.",
     "E_CONTRATTO_CATEGORIA_SNAPSHOT_IMMUTABILE": "Categoria cliente congelata alla creazione del contratto: non modificabile.",

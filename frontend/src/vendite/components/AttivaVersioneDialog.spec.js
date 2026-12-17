@@ -17,6 +17,7 @@
 //  3) un'anteprima nuova azzera la conferma data
 //  4) cambiata la decorrenza e rimessa quella di prima, si salva anche il ritorno
 //  5) un salvataggio rifiutato rimette la data che sta a DB, non quella di apertura
+//  6) P-3: quanti contratti restano senza prezzi dopo la fine; non vieta
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
@@ -41,7 +42,7 @@ const anteprima = (stato_visibile) => ({ data: { data: { dry_run: true, stato_vi
 
 async function apri() {
   const w = monta(AttivaVersioneDialog, { visible: true, listinoId: 10, versione: VERSIONE }, {
-    messages: { vendite: { listini: { attivazione_gia_finita: 'finita il {fine}, scoperta dal {dal}' } } },
+    messages: { vendite: { listini: { attivazione_gia_finita: 'finita il {fine}, scoperta dal {dal}', contratti_senza_prezzi: 'uno dal {dal} | {n} dal {dal}' } } },
     global: { stubs: { AppDialog: CorniceFinta, DatePicker: true } },
   })
   await flushPromises()
@@ -106,5 +107,16 @@ describe('AttivaVersioneDialog', () => {
     updateVersione.mockRejectedValue(new Error('rifiuto'))
     await scegli(w, new Date(2026, 2, 1))
     expect(w.findComponent({ name: 'DatePicker' }).props('modelValue')).toEqual(new Date(2026, 1, 1))
+  })
+
+  it('6) i contratti che restano senza prezzi: un avviso, non un divieto', async () => {
+    const risposta = anteprima('IN_VIGORE')
+    risposta.data.data.contratti_senza_prezzi = { contratti: 3, dal: '2026-04-01' }
+    changeVersioneStato.mockResolvedValue(risposta)
+    const w = await apri()
+    expect(w.text()).toContain('3 dal 01/04/2026')
+    expect(spento(w)).toBe(false)
+    risposta.data.data.contratti_senza_prezzi = { contratti: 0, dal: null }
+    expect((await apri()).text()).not.toContain(' dal ')
   })
 })

@@ -91,6 +91,7 @@ _ORDER_COLS_CONTRATTI: dict[str, str] = {
     "ambito": "v.ambito",
     "listino_codice": "v.listino_codice",
     "listino_versione_codice": "v.listino_versione_codice",
+    "listino_versione_bloccata": "v.listino_versione_bloccata",
     "tipo_variazione_globale": "v.tipo_variazione_globale",
     "valore_variazione_globale": "v.valore_variazione_globale",
     "valuta_codice": "v.valuta_codice",
@@ -150,6 +151,8 @@ _SELECT_COLS_CONTRATTO = """
     c.listino_id,
     l.codice AS listino_codice,
     l.descrizione AS listino_descrizione,
+    -- Prezzi bloccati: la versione c'e' solo qui (il DB la svuota agli altri).
+    c.listino_versione_bloccata,
     c.listino_versione_id,
     lv.codice_versione AS listino_versione_codice,
     c.tipo_variazione_globale,
@@ -531,8 +534,9 @@ class ContrattiRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositor
     # Scopo: Restituisce il contesto pricing del contratto in forma compatta
     #        per il banner FE (refactor 2026-05-15, mutuato dal pattern
     #        preventivi `resolve_contesto_pricing`). Espone forma (con/senza
-    #        listino), riferimento listino + versione (FISSATA se ATTIVO,
-    #        CORRENTE se DRAFT), variazione globale, categoria cliente.
+    #        listino), riferimento listino + versione (quella fissata a prezzi
+    #        bloccati, altrimenti quella in vigore: il contratto segue il
+    #        listino), variazione globale, categoria cliente.
     #        Pura lettura: nessun side-effect. Restituisce None se contratto
     #        non esiste.
     def resolve_contesto_pricing_contratto(
@@ -544,6 +548,8 @@ class ContrattiRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositor
                        c.billing_account_id,
                        c.listino_id,
                        c.listino_versione_id,
+                       c.listino_versione_bloccata,
+                       c.valido_dal,
                        c.tipo_variazione_globale,
                        c.valore_variazione_globale,
                        c.categoria_cliente_id_snapshot,
@@ -553,33 +559,31 @@ class ContrattiRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositor
                     ON sd.id = c.stato_doc_contratto_id
                  WHERE c.id = %s
             ),
-            -- Versione listino: fissata se ATTIVO (anche se nel frattempo
-            -- e' finita: i prezzi snapshot restano fatturabili), altrimenti quella in vigore
-            -- oggi per DRAFT. ⛔ La regola e' del DB
-            -- (`vendite.fn_listino_versione_operativa`, la stessa che congela
-            -- all'emissione e all'attivazione): fino al 2026-10-28 qui ce
-            -- n'era una copia sulla colonna testo `stato` (giro 12, BE-L5).
+            -- La versione che da' i prezzi adesso: la fissata a prezzi bloccati
+            -- (anche finita), altrimenti quella in vigore oggi, o all'inizio
+            -- del contratto se deve ancora cominciare (`valido_dal`).
+            -- ⛔ La regola e' del DB (`vendite.fn_listino_versione_operativa`):
+            -- fino al 2026-10-28 qui ce n'era una copia (giro 12, BE-L5).
             ver AS (
                 SELECT lv.id, lv.codice_versione, lv.listino_id
                   FROM cnt
                   JOIN vendite.listini_versioni lv
                     ON lv.id = vendite.fn_listino_versione_operativa(
-                                   cnt.listino_id, cnt.listino_versione_id)
+                                   cnt.listino_id, cnt.listino_versione_id, cnt.valido_dal)
             ),
-            -- Versione operativa CORRENTE del listino oggi (drift detection
-            -- FE 2.4 refactor-contratti-modalita): la versione in vigore oggi
-            -- (`vendite.fn_listino_versione_in_vigore`). Serve per confrontare
-            -- contro la versione FISSATA dal contratto e segnalare al banner
-            -- se il listino ha evoluto post-attivazione contratto (il
-            -- contratto resta sulla fissata, ma l'operatore vede che ne
-            -- esiste una piu' recente). Per contratti DRAFT (no fissaggio)
-            -- ver_corrente coincide con ver, quindi mai drift.
+            -- La versione che il contratto avrebbe adesso SE SEGUISSE il
+            -- listino: la stessa funzione e la stessa data di `ver`, senza la
+            -- fissata. Si confronta con la FISSATA: a prezzi bloccati l'operatore
+            -- vede che il listino ha una versione piu' recente. ⛔ Non quella di
+            -- oggi: per un contratto che deve ancora cominciare sarebbe piu'
+            -- VECCHIA della fissata, e il drift falso. Chi segue il listino non
+            -- ha una fissata, quindi mai drift.
             ver_corrente AS (
                 SELECT lv.id, lv.codice_versione
                   FROM cnt
                   JOIN vendite.listini_versioni lv
-                    ON lv.id = vendite.fn_listino_versione_in_vigore(
-                                   cnt.listino_id, (SELECT script.fn_data_operativa()))
+                    ON lv.id = vendite.fn_listino_versione_operativa(
+                                   cnt.listino_id, NULL, cnt.valido_dal)
             )
             SELECT
                 cnt.id AS contratto_id,
@@ -591,14 +595,14 @@ class ContrattiRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositor
                 l.descrizione AS listino_descrizione,
                 COALESCE(cnt.listino_versione_id, ver.id) AS listino_versione_id,
                 ver.codice_versione AS listino_versione_codice,
-                -- True se il contratto e' ATTIVO con versione fissata: i prezzi
-                -- non drifteranno con nuove versioni del listino.
+                cnt.listino_versione_bloccata,
+                -- True se la versione e' fissata (solo a prezzi bloccati): i
+                -- prezzi non cambiano con le versioni nuove del listino.
                 (cnt.listino_versione_id IS NOT NULL) AS listino_versione_fissata,
                 -- Versione operativa CORRENTE del listino (drift detection):
                 -- diversa dalla fissata se il listino e' stato aggiornato
-                -- dopo l'attivazione del contratto. NULL se il listino non
-                -- ha nessuna versione ATTIVA oggi (caso limite: listino
-                -- senza versioni operative correnti). FE mostra Tag drift
+                -- dopo che la versione e' stata fissata. NULL se il listino non
+                -- ha una versione in vigore a quella data. FE mostra Tag drift
                 -- quando il contratto e' fissato e id differiscono.
                 ver_corrente.id AS listino_versione_corrente_id,
                 ver_corrente.codice_versione AS listino_versione_corrente_codice,
@@ -737,6 +741,7 @@ class ContrattiRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositor
         "parent_contratto_id",
         "data",
         "listino_id",
+        "listino_versione_bloccata",
         "tipo_variazione_globale",
         "valore_variazione_globale",
         "categoria_cliente_id_snapshot",

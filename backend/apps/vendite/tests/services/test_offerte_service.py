@@ -90,6 +90,7 @@ Codici a vocabolario della riga (BB `normalizza_codici_riga`, 2026-10-31):
 67) aggiorna_eccezione_codice_non_stringa_e_400          [400 col campo, repo non chiamato]
 68) aggiorna_offerta_campi_canone_come_il_contratto      [BB campi_canone: upper, intero]
 69) aggiorna_offerta_campi_canone_null_omessi            [null omesso, NOT NULL col default]
+70) aggiorna_offerta_prezzi_bloccati                     [booleano stretto, null omesso]
 """
 
 from unittest import TestCase
@@ -2051,3 +2052,16 @@ class OfferteScrittureBbTests(TestCase):
         repo.update_offerta.assert_called_once_with(1, {"meta": {"nota": "x"}})
         with self.assertRaises(ServiceError):
             svc.aggiorna_offerta(1, {"mese_partenza_canone": None})
+
+    # 70. I prezzi bloccati come sul contratto: `false` e' un valore, `null` si
+    #     omette (NOT NULL col default), una stringa e' un 400 e non un «vero».
+    @patch("apps.vendite.services.offerte_service.transaction.atomic")
+    @patch("apps.vendite.services.offerte_service.OfferteRepository", autospec=True)
+    def test_aggiorna_offerta_prezzi_bloccati(self, repo_cls, _atomic):
+        svc, repo = self._svc(repo_cls, _atomic)
+        svc.aggiorna_offerta(1, {"listino_versione_bloccata": False})
+        repo.update_offerta.assert_called_once_with(1, {"listino_versione_bloccata": False})
+        for valore in (None, "false"):
+            with self.subTest(valore=valore), self.assertRaises(ServiceError):
+                svc.aggiorna_offerta(1, {"listino_versione_bloccata": valore})
+        repo.update_offerta.assert_called_once()

@@ -55,6 +55,7 @@ import { SORGENTE_CODES } from '../../documenti/constants'
 import { CAMPI_FORM_TESTATA_CONTRATTO, FORMA_CONTRATTO } from '../constants'
 import TipoVariazioneSelect from './TipoVariazioneSelect.vue'
 import CampiCanoneTestata from '../_shared/canoni/CampiCanoneTestata.vue'
+import PrezziBloccatiCampo from '../_shared/pricing/PrezziBloccatiCampo.vue'
 import {
   campiCanoneDaDettaglio, campiCanoneDaForm, campiCanoneVuoti,
 } from '../_shared/canoni/campiCanone'
@@ -294,6 +295,7 @@ function defaultForm() {
     // Listino e variazione globale sono campi opzionali liberi; la "forma"
     // (con/senza listino) e' derivata e mostrata come badge readonly post-save.
     listino_id: null,
+    listino_versione_bloccata: false,
     tipo_variazione_globale: null,
     valore_variazione_globale: null,
     // Valuta snapshot: pre-popolata da getContrattoFormDefaults (cascata
@@ -336,6 +338,7 @@ function populateFromDetail(d) {
     fatturazione_immediata: d.fatturazione_immediata ?? false,
     ...campiCanoneDaDettaglio(d),
     listino_id: d.listino_id,
+    listino_versione_bloccata: d.listino_versione_bloccata ?? false,
     tipo_variazione_globale: d.tipo_variazione_globale,
     valore_variazione_globale: d.valore_variazione_globale,
     valuta_id: d.valuta_id,
@@ -580,6 +583,8 @@ function buildPayload() {
   // coppia coerente (entrambi NULL o entrambi NOT NULL) e' validato lato FE
   // in canSave e lato BE in _validate_variazione_globale_coppia_coerente.
   payload.listino_id = f.listino_id || null
+  // Prezzi bloccati: NOT NULL a DB, sempre un booleano e mai `null`.
+  payload.listino_versione_bloccata = !!f.listino_versione_bloccata
   payload.tipo_variazione_globale = f.tipo_variazione_globale || null
   payload.valore_variazione_globale = (f.valore_variazione_globale != null
     && f.valore_variazione_globale !== '')
@@ -1243,6 +1248,13 @@ const fotoCessa = useFotografiaDialog(() => ({ data: cessaDialogData.value }), {
       {{ t('vendite.contratti.hint_listino_opzionale') }}
     </small>
   </div>
+
+  <PrezziBloccatiCampo
+    v-model="form.listino_versione_bloccata"
+    :listino-id="form.listino_id"
+    :bloccato="isReadonly || (isEdit && isLocked('listino_versione_bloccata'))"
+    :campi-errati="campiErrati"
+  />
 
   <div class="form-grid-2col">
     <div class="form-field">
