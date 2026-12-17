@@ -795,8 +795,7 @@ Risposta: `{ valido_al, prezzi, righe[] }`. Per ogni riga ci sono `riga_id`,
 `listino_versione_id`, `listino_id`, `listino_codice`, `codice_versione`,
 `stato_visibile` (`IN_BOZZA`, `FUTURA`, `IN_VIGORE`, `FINITA`), `valido_dal`,
 `valido_al`, `prezzo`, `importo_per_kit`
-(prezzo × coefficiente del legame), `attivo`, `nel_perimetro` ed `esito`. C'e' ancora
-`stato_versione`, il codice del documento, che si ritira: non leggerlo.
+(prezzo × coefficiente del legame), `attivo`, `nel_perimetro` ed `esito`.
 
 | `esito` | Il prezzo… |
 | --- | --- |

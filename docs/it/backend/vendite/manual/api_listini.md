@@ -325,7 +325,7 @@ completa `{count, results}`, senza pagina.
 |---|---|---|---|
 | `search` | string | No | Ricerca libera sulle colonne che il catalogo accende (`codice_versione`); sotto 3 caratteri si ignora |
 | `limit` · `offset` | int | No | Come §1.1 |
-| `order_by` | string | No | `valido_dal` (default, DESC), `valido_al`, `codice_versione`, `righe_count`, `stato` e `stato_visibile` (lo stesso ordine: in bozza, futura, in vigore, finita), `giorni_alla_scadenza`. Senza `order_dir`: `desc` su `valido_dal` (il default della lista), `asc` sulle altre colonne, date comprese (dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
+| `order_by` | string | No | `valido_dal` (default, DESC), `valido_al`, `codice_versione`, `righe_count`, `stato_visibile` (nell'ordine in bozza, futura, in vigore, finita), `giorni_alla_scadenza`. Senza `order_dir`: `desc` su `valido_dal` (il default della lista), `asc` sulle altre colonne, date comprese (dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
 | `order_dir` | string | No | `asc` oppure `desc` |
 
 Campi dal modello del documento (giro 12, brief-modello-documento-vendita §16,
@@ -333,7 +333,7 @@ Campi dal modello del documento (giro 12, brief-modello-documento-vendita §16,
 
 | Campo | Cosa dice |
 |---|---|
-| `stato` | il codice dello stato del **documento**, dal vocabolario `config.stati_doc_listino_versioni`: `BOZZA` o `ATTIVA` (attivata). ⚠️ Il job scrive ancora `CHIUSA` su una versione finita, finche' il codice non si ritira (giro 1b di `brief-db-listino-versione-chiusa-dalle-date`): chi legge non deve dipenderne |
+| `stato` | il codice dello stato del **documento**, dal vocabolario `config.stati_doc_listino_versioni`: `BOZZA` o `ATTIVA` (attivata). Una versione finita resta `ATTIVA`: che sia finita lo dice `stato_visibile` |
 | `stato_visibile` · `stato_visibile_ordine` | lo stato come lo vede l'operatore: `IN_BOZZA`, `FUTURA`, `IN_VIGORE`, `FINITA`, e il suo posto nell'ordinamento. Lo calcola il DB dalla bozza e dalle date (`vendite.fn_listino_versione_stato_visibile`, 2026-12-16): il client lo mostra, non lo deduce |
 | `azioni_permesse` | le `action_key` dei passaggi che **l'operatore** puo' fare dallo stato della versione (`script.fn_doc_azioni_permesse`, che applica l'azione della riga del passaggio). Oggi solo `attiva`, da BOZZA, a chi ha `attiva_listino`. Permesso ⇒ nascondi |
 | `attivazione_blocco_reason` · `attivazione_blocco_reason_key` | perche' «Attiva» e' spento (codice macchina e chiave i18n del primo motivo di `script.fn_check_versione_listino_attivabile`, la stessa con cui il verbo rifiuta), da `vendite.vw_listini_versioni_azioni`; `null` = niente lo vieta. Sono le colonne che il registro `config.azioni_riga` dichiara per `ATTIVA_VERSIONE_LISTINO` |

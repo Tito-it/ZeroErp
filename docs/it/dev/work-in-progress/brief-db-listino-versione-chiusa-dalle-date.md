@@ -2,7 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-17
 
-**Riparte: il team BE/FE**, con le ricadute del §16.5 e il giro a video (§14.3). Il giro 1b, che ritira CHIUSA (`20261216-48` … `-57` e
+**Riparte: la sessione DB**, col giro 2 (il contratto segue il listino, D-9). Le ricadute BE/FE del giro 1b sono fatte il
+2026-12-17 (§16.6); a Tid resta il giro a video (§14.3), che non blocca il giro 2. Il giro 1b, che ritira CHIUSA (`20261216-48` … `-57` e
 nove CSV, §16), è applicato su dbdev il 2026-12-16; la doc è rigenerata e i pgTAP del §16.3 sono verdi il 2026-12-17.
 Il team BE/FE ha chiuso il 2026-12-16 la sua metà del giro 1a, R-3 e il censimento R-2 (§14). Il giro 1a (§13: `20261216-10` … `-29` e due CSV)
 è applicato su dbdev e sullo scratch il 2026-12-16, la doc è rigenerata e i pgTAP sono verdi. Il giro 0 (`20261216-01` … `-05`, §12.6) è applicato su dbdev il 2026-12-16 e i
@@ -30,14 +31,15 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 | 7 | team BE/FE | ✅ (2026-12-16) La sua metà, dal censimento di R-1 e dal giro 1a. Lo smoke è verde, resta il giro a video | §10.5, §13.5, §14.1, §14.3 | — |
 | 7b | ✅ sessione DB | Il giro 1b, che toglie: la conversione delle righe, il ritiro di CHIUSA, la lista 112 sullo stato visibile. Scritto e provato sullo scratch (2026-12-16) | §11.3, §15, §16 | — |
 | 7e | ✅ Tid | L'apply del giro 1b (2026-12-16), la doc rigenerata, i pgTAP verdi (2026-12-17) | §16.3 | — |
-| 7f | team BE/FE | Le ricadute del 1b: policy rigenerate, un testo di ripiego, commenti e mock | §16.5 | 7e |
+| 7f | team BE/FE | ✅ (2026-12-17) Le ricadute del 1b: policy rigenerate, il testo di ripiego, la chiave d'ordinamento `stato` ritirata, doc dell'API, commenti e test | §16.5, §16.6 | — |
+| 7g | Tid | Il giro a video: «Prolunga», la conferma su una bozza già finita, la chiusura di un legame | §14.3 | — |
 | 7c | team BE/FE | ✅ (2026-12-16) R-2: il censimento dei lettori della versione scritta sul contratto | §11.7, §14.2 | — |
 | 7d | sessione DB, poi BE/FE | Il giro 2: il contratto segue il listino (D-9), salvo i contratti a prezzi bloccati (P-2) | §11.7, §12.2, §12.5 | 6, 7c, 5g |
 | 5g | Tid | ✅ B-1 … B-3, le regole dei prezzi bloccati (2026-12-16) | §12.5 | — |
 | 8 | sessione DB | Le guide e la chiusura del brief | §5, §9 | 7b, 7d |
 
 **Decisioni aperte di Tid**: nessuna. Il via al giro 0, al giro 1a e alla scrittura del giro 1b sono del 2026-12-16; l'apply del 1b lo fa Tid.
-**Da committare**: il giro 1b (changeSet, CSV, pgTAP, guide, `manual/`, questo brief). Il giro 1a è nel commit `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
+**Da committare**: niente. Le ricadute BE/FE del giro 1b (§16.6) sono committate il 2026-12-17 su `dev/backend-tid`. Il giro 1b è nel commit `cf83e524f`, il giro 1a nel `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
 il 2026-12-16 su `dev/backend-tid`.
 
 **Brief vicini verificati** (2026-12-13):
@@ -1190,3 +1192,22 @@ CHIUSA: si corregge alla prima riscrittura (§11.5).
 * `listini_repository.py`: i commenti sullo stato; `test_listini_service.py`: le finte risposte con CHIUSA.
 * La lista 112 ordina e filtra la colonna dello stato su `stato_visibile`, già ammesso dal repository.
 * Nessuna urgenza: nessun codice applicativo legge CHIUSA o `stato_versione` (§14.1).
+
+### 16.6 Le ricadute BE/FE del giro 1b (team BE/FE, 2026-12-17)
+
+Fatto, punto per punto del §16.5:
+
+* `error_policies_generated.py` rigenerato: cambiano le sette note, nessuna classe.
+* Il ripiego di `E_VERSIONE_STATO_TRANSIZIONE_INVALIDA` dice il passaggio unico e rimanda a «Chiudi»; corretto anche il commento
+  gemello in `error_ui_overrides.py`, che il §16.5 non nominava.
+* `api_listini`: `stato` è `BOZZA` o `ATTIVA`, e una finita resta `ATTIVA`. `api_catalogo`: via `stato_versione`.
+* Commenti di `listini_repository.py` e finte risposte di `test_listini_service.py` senza lo stato CHIUSA. I codici
+  `VERSIONE_CHIUSA` e `E_RIGA_LISTINO_VERSIONE_CHIUSA` restano (D-5).
+* Ritirata la chiave d'ordinamento `stato` della lista versioni: serviva finché il catalogo la mandava. Ora manda
+  `stato_visibile`, e le preferenze non salvano l'ordinamento. Chi chiama l'API con `order_by=stato` riceve un 400.
+
+Prove: 108 test sul DB vero e gli unitari del perimetro verdi, ruff pulito, `smoke-test-listini-v5.sh` 48 su 48 col backend ricaricato.
+Nessun file frontend toccato. **Non provato**: il giro a video (§14.3).
+
+**Guide verificate**: `gestione-listini` e `distinta-dei-kit` coerenti, già aggiornate dal giro 1b; le altre trovate dallo script
+condividono solo oggetti che queste modifiche non cambiano.

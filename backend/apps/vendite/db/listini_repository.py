@@ -86,7 +86,7 @@ STATO_VISIBILE_VERSIONE_FINITA = "FINITA"
 # ⭐ `chiusura_programmata`: la versione e' attivata, non e' finita e ha la fine
 #    scritta. Finita non e' piu' «programmata»: lo dice `stato_visibile`.
 #    ⚠️ «Attivata» si scrive `NOT iniziale`, mai col codice: una versione finita
-#    lo e' per le date, qualunque codice porti.
+#    resta attivata, la fine la dicono le date (il codice CHIUSA e' ritirato).
 _SELECT_VERSIONE = f"""
     SELECT
         v.id,
@@ -182,9 +182,7 @@ VERSIONI_ORDER_COLUMNS: dict[str, str] = {
     "valido_al": "x.valido_al",
     "righe_count": "x.righe_count",
     # La cella mostra lo stato visibile, quindi si ordina per il suo ordine
-    # (in bozza, futura, in vigore, finita). `stato` e' il `campo_sorgente` di
-    # oggi a catalogo; `stato_visibile` quello che prende nel giro 1b.
-    "stato": "x.stato_visibile_ordine",
+    # (in bozza, futura, in vigore, finita).
     "stato_visibile": "x.stato_visibile_ordine",
     # NULL = non in scadenza: come `valido_al`, lo dichiara il catalogo.
     "giorni_alla_scadenza": "sc.giorni_rimanenti",
@@ -1192,7 +1190,7 @@ class ListiniRepository:
     #    cominciare (distinta-dei-kit §4.1), e la versione ha un prezzo per
     #    ciascuno (`upsert_bundle_componenti` ne scrive uno per ogni legame che
     #    tocca il periodo della versione). Con la distinta di oggi una bozza futura
-    #    non mostrava i legami che cominciano dopo oggi, una versione chiusa
+    #    non mostrava i legami che cominciano dopo oggi, una versione finita
     #    perdeva quelli finiti, e il salvataggio — tabula rasa sul padre —
     #    disattivava in silenzio i prezzi dei legami che il dialog non aveva.
     #    ⚠️ Non e' la domanda di `fn_distinta_alla_data` («di che cosa e'
