@@ -279,9 +279,10 @@ SELECT is(
   0,
   '5) Un id inesistente: zero righe dal nucleo'
 );
-SELECT throws_like(
-  'SELECT * FROM pagamenti.fn_get_saldo_rata(999999999)',
-  '%non esiste%',
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
+  'SELECT * FROM pagamenti.fn_get_saldo_rata(999999999)'),
+  'E_RATA_NON_TROVATA',
   '6) ...ed E_RATA_NON_TROVATA dalla porta 1'
 );
 

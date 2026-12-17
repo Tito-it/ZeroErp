@@ -3,7 +3,7 @@
 -- pgTAP test per Zero ERP
 -- Test: il giro completo di una sistemazione — dall'elenco al documento
 --
--- Elenco test (plan 13):
+-- Elenco test (plan 16):
 --  1) Riferimenti minimi presenti, e la fattura e' sovra-incassata
 --  2) La vista la vede, con l'eccedenza e con CHI e' in credito
 --  3) Un atto in bozza si conta, e non fa sparire la riga dall'elenco
@@ -17,6 +17,8 @@
 -- 10) ⭐ La COMPENSAZIONE genera DUE righe che sommano a ZERO
 -- 11) Un importo maggiore dell'eccedenza e' rifiutato ALLA CONFERMA
 -- 12) L'annullamento lascia l'atto a registro, e su uno inesistente rifiuta
+-- 13) Senza il centro delle compensazioni la conferma dice che manca la configurazione
+-- 13-bis) ...e rimesso il centro lo stesso atto si conferma
 -- 14) Assert finale cleanup
 --
 -- Scopo:
@@ -58,7 +60,7 @@ END $perm$;
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(14);
+SELECT plan(16);
 
 -- ============================================================
 -- Fixture — due fatture di uno stesso cliente, la prima sovra-incassata
@@ -156,10 +158,11 @@ SELECT is(
 -- ============================================================
 -- 4/5/6. Il giro del RIMBORSO
 -- ============================================================
-SELECT throws_ok(
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   format($sql$SELECT * FROM pagamenti.fn_conferma_sistemazione(%s)$sql$,
-         (SELECT atto_rimborso FROM tmp_atto)),
-  'P0001', NULL,
+         (SELECT atto_rimborso FROM tmp_atto))),
+  'E_CONTABILE_DATI_OBBLIGATORI',
   '4) Un rimborso confermato senza canale e'' rifiutato: da quale conto esce?'
 );
 
@@ -258,13 +261,21 @@ SELECT throws_ok(
   '8) Modificare un atto terminale e'' rifiutato: un fatto non si riscrive'
 );
 
-SELECT throws_ok(
+-- ⛔ Il lotto si costruisce, nella stessa azienda della distinta: uno pescato dal
+--   database puo' non esserci o essere di un'altra azienda, e allora il rifiuto
+--   arriva da un altro guard.
+CREATE TEMP TABLE tmp_lotto AS
+SELECT l.lotto_id
+  FROM tmp_ref r
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_lotto('sistemazioni giro lotto', 'DRAFT', r.ba_a) l;
+
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   format(
     $sql$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_lotti'::regclass,
-            jsonb_build_object('lotto_id', (SELECT id FROM vendite.fatturazione_lotti ORDER BY id DESC LIMIT 1),
-                               'contabile_id', %s))$sql$,
-    (SELECT contabile_id FROM tmp_esito)),
-  'P0001', NULL,
+            jsonb_build_object('lotto_id', %s, 'contabile_id', %s))$sql$,
+    (SELECT lotto_id FROM tmp_lotto), (SELECT contabile_id FROM tmp_esito))),
+  'E_CONTABILE_SISTEMAZIONE_CON_LOTTO',
   '9) La distinta di una sistemazione non si aggancia a un lotto di fatturazione'
 );
 
@@ -329,7 +340,42 @@ SELECT is(
 );
 
 -- ============================================================
--- 13. Cleanup
+-- 13. Una configurazione rotta si dice, non si aggira
+-- ============================================================
+-- La bandiera del centro delle compensazioni si spegne e si rimette subito dopo.
+CREATE TEMP TABLE tmp_atto_conf AS
+SELECT pagamenti.fn_crea_sistemazione(r.fattura_a, 'COMPENSAZIONE', 5, r.fattura_b, 'senza centro')
+         AS atto
+  FROM tmp_ref r;
+
+CREATE TEMP TABLE tmp_centro_comp AS
+SELECT c.id FROM pagamenti.centri_riscossione c WHERE c.is_compensazione IS TRUE;
+
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+    '{"is_compensazione": false}'::jsonb,
+    jsonb_build_object('id', (SELECT id FROM tmp_centro_comp))); END $fx$;
+
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    'SELECT * FROM pagamenti.fn_conferma_sistemazione(%s)', (SELECT atto FROM tmp_atto_conf))),
+  'E_CONFIG_MANCANTE',
+  '13) Senza un centro delle compensazioni la conferma si ferma e dice che manca la configurazione'
+);
+
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.centri_riscossione',
+    '{"is_compensazione": true}'::jsonb,
+    jsonb_build_object('id', (SELECT id FROM tmp_centro_comp))); END $fx$;
+
+-- La controprova: rimesso il centro, lo stesso atto si conferma.
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    'SELECT * FROM pagamenti.fn_conferma_sistemazione(%s)', (SELECT atto FROM tmp_atto_conf))),
+  NULL,
+  '13-bis) ...e rimesso il centro lo stesso atto si conferma'
+);
+
+-- ============================================================
+-- 14. Cleanup
 -- ============================================================
 SELECT ok(true, '14) Cleanup: la transazione viene annullata, nessun residuo');
 

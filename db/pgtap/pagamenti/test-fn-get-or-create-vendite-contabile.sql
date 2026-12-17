@@ -13,6 +13,9 @@
 -- 7) Idempotenza link lotto-contabile (una sola riga ponte)
 -- 8) Guard parametri: blocco centro_riscossione_id non valido
 -- 9) Il rifiuto parla all'operatore: nomina il dato, non il parametro
+-- 10) Guard parametri: la data contabile mancante
+-- 11) Uno stato che il catalogo non ha: configurazione, non dato dell'operatore
+-- 12) ...e uno stato che c'e' ma e' spento: lo stesso codice
 --
 -- ⛔ LA FIXTURE SI COSTRUISCE, non si cerca (rev 2026-09-17 sera). Fino a quel
 --   giorno il file apriva il contesto su «un operatore qualunque» e prendeva
@@ -52,7 +55,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondo)); END $ctx$;
 
-SELECT plan(9);
+SELECT plan(12);
 
 -- ============================================================
 -- 0) Costanti
@@ -258,7 +261,8 @@ SELECT is(
 -- ============================================================
 -- 8) Guard parametri
 -- ============================================================
-SELECT throws_ok(
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   $$
   SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => 0,
@@ -269,9 +273,8 @@ SELECT throws_ok(
     p_codice_stato_interno => (SELECT codice_interno FROM tmp_stato_ref),
     p_meta => '{}'::jsonb
   );
-  $$,
-  'P0001',
-  NULL,
+  $$),
+  'E_CONTABILE_DATI_OBBLIGATORI',
   'Guard parametri: blocco centro_riscossione_id non valido'
 );
 
@@ -302,6 +305,39 @@ SELECT throws_like(
   '%distinta contabile%centro di riscossione%',
   'Il rifiuto nomina il centro di riscossione, non il parametro PL/pgSQL'
 );
+
+-- ============================================================
+-- 10) La data contabile mancante: stesso codice del centro
+-- ============================================================
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    $q$SELECT dbops.fn_pgtap_apri_distinta(p_centro_riscossione_id => %s, p_data_contabile => NULL)$q$,
+    (SELECT id FROM tmp_centro_ref))),
+  'E_CONTABILE_DATI_OBBLIGATORI',
+  'Guard parametri: la data contabile mancante'
+);
+
+-- ============================================================
+-- 11-12) Lo stato iniziale che il catalogo non ha, o ha spento
+-- ============================================================
+CREATE FUNCTION pg_temp.esito_stato(p_stato text) RETURNS text LANGUAGE sql AS $fx$
+  SELECT dbops.fn_pgtap_codice_errore(format(
+           $q$SELECT dbops.fn_pgtap_apri_distinta(p_centro_riscossione_id => %s,
+                  p_data_contabile => script.fn_data_operativa(),
+                  p_codice_stato_interno => %L)$q$,
+           (SELECT id FROM tmp_centro_ref), p_stato))
+$fx$;
+
+SELECT is(pg_temp.esito_stato('PGTAP_GOC_ASSENTE'), 'E_CONTABILE_STATO_NON_CONFIGURATO',
+  'Uno stato che il catalogo non ha: manca la configurazione');
+
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_stati',
+    '{"codice": "PGTAP_GOC_SPENTO", "codice_interno": "PGTAP_GOC_SPENTO",
+      "descrizione": "Stato spento pgTAP", "is_final": false, "ordine": 999, "attivo": false}'::jsonb);
+END $fx$;
+
+SELECT is(pg_temp.esito_stato('PGTAP_GOC_SPENTO'), 'E_CONTABILE_STATO_NON_CONFIGURATO',
+  'Uno stato spento: lo stesso codice');
 
 SELECT * FROM finish();
 

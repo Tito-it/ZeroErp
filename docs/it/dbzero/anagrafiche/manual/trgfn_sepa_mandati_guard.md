@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_sepa_mandati_guard`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -59,7 +59,9 @@ Il formato li giudicano poi i vincoli della tabella.
 
 * `db/pgtap/dbops/test-punti-canale-campo-v1.sql` — il rifiuto dichiara il campo `data_attivazione`.
 * `db/pgtap/anagrafiche/test-conti-bancari-forma-e-legami-v1.sql` — la copia dell'IBAN è quella del conto, qualunque
-  cosa si mandi. Nessun test prova il rifiuto della data.
+  cosa si mandi.
+* `db/pgtap/pagamenti/test-sepa-mandati-date-v1.sql` — un mandato `ATTIVO` senza data di attivazione è rifiutato, alla
+  nascita e quando lo diventa.
 
 ---
 
