@@ -20,9 +20,7 @@ che la trova dichiarata nella riga del preventivo del registro delle chiusure: i
 preventivo è sotto la porta, e lo stato lo scrive solo un verbo.
 
 È la gemella di
-[`vendite.fn_cessa_contratti_scaduti`](/dbzero/vendite/funzioni/fn_cessa_contratti_scaduti)
-e di
-[`vendite.fn_chiudi_versioni_listino_scadute`](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute).
+[`vendite.fn_cessa_contratti_scaduti`](/dbzero/vendite/funzioni/fn_cessa_contratti_scaduti).
 
 ### Regole
 

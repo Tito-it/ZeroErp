@@ -1,0 +1,56 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La versione di listino perde lo stato CHIUSA
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, §11.3 (giro 1b).
+#
+#   Prima la riga 2 della matrice (ATTIVA -> CHIUSA), che tiene lo stato con la chiave esterna, poi
+#   la riga 3 del vocabolario. Le due righe escono anche dai CSV: il loader non cancella.
+#   Dopo la conversione (20261216-53). Se una versione porta ancora CHIUSA la chiave esterna ferma
+#   il changeSet, ed e' giusto cosi'.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261216-54-delete-stato-chiusa-listino-versioni-mctit.yaml
+
+  - changeSet:
+      id: 20261216-54-delete-stato-chiusa-listino-versioni
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Escono il passaggio ATTIVA -> CHIUSA e lo stato CHIUSA della versione di listino.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DELETE FROM config.transizioni_stati_listino_versioni t
+               WHERE t.id          = 2
+                 AND t.stato_da_id = 2
+                 AND t.stato_a_id  = 3;
+
+              DELETE FROM config.stati_doc_listino_versioni s
+               WHERE s.id             = 3
+                 AND s.codice_interno = 'CHIUSA';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              INSERT INTO config.stati_doc_listino_versioni
+                  (id, codice_interno, descrizione, ordine, iniziale, terminale, attivo)
+              VALUES (3, 'CHIUSA', 'Chiusa', 30, false, true, true)
+              ON CONFLICT (id) DO NOTHING;
+
+              INSERT INTO config.transizioni_stati_listino_versioni
+                  (id, stato_da_id, stato_a_id, azione_processo_codename, attivo, meta)
+              VALUES (2, 2, 3, NULL, true, '{"manuale": false}'::jsonb)
+              ON CONFLICT (id) DO NOTHING;

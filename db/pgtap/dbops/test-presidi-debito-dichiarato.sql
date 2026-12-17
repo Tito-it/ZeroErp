@@ -240,13 +240,13 @@ DO $rls_spenta$
 DECLARE
     v_manca text;
 BEGIN
-    ALTER TABLE vendite.listini_versioni DISABLE ROW LEVEL SECURITY;
+    ALTER TABLE vendite.contratti DISABLE ROW LEVEL SECURITY;
 
     SELECT manca INTO v_manca
       FROM dbops.vw_processi_dominio_senza_difesa
-     WHERE nome_tabella = 'listini_versioni';
+     WHERE nome_tabella = 'contratti';
 
-    ALTER TABLE vendite.listini_versioni ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE vendite.contratti ENABLE ROW LEVEL SECURITY;
 
     PERFORM set_config('pgtap.manca_rls_spenta', COALESCE(v_manca, ''), true);
 END

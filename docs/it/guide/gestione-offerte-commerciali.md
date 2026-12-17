@@ -1,6 +1,6 @@
 # Guida — Gestione Offerte commerciali
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -672,7 +672,7 @@ Codici sollevati dal dominio offerte (registrati in `config.messaggi_errore`):
 | Codice                                            | Quando                                                                                                                                              |
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `E_OFFERTA_EMISSIONE_SENZA_VERSIONE_LISTINO`      | Emissione (BOZZA→EMESSA) con `listino_versione_id` non valorizzato                                                                                  |
-| `E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA` | Emissione con versione listino non in stato ATTIVA                                                                                                  |
+| `E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA` | Emissione con una versione del listino in bozza o finita                                                                                            |
 | `E_OFFERTA_TRANSIZIONE_NON_AMMESSA`               | Transizione di stato non prevista in configurazione                                                                                                 |
 | `E_OFFERTA_REVISIONE_STATO_NON_AMMESSO`           | "Crea revisione" da uno stato diverso da EMESSA                                                                                                     |
 | `E_DELETE_DOC_NON_BOZZA` | Eliminazione di un'offerta uscita dalla bozza: si annulla (guard DB) |

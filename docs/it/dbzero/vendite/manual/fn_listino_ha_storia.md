@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_listino_ha_storia`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -14,20 +14,20 @@ Guide: [Gestione listini](/guide/gestione-listini)
 
 (rev 2026-10-22, decisione di Tid del 2026-10-21 e D-1 del 2026-10-22)
 
-Dice se un listino **ha storia**: se ha almeno una versione che è stata **attivata**, cioè oggi
-ATTIVA o CHIUSA, anche spenta.
+Dice se un listino **ha storia**: se ha almeno una versione che è stata **attivata**, in
+vigore, futura o finita, anche spenta.
 
 | Il listino ha… | Ha storia? |
 | --- | --- |
 | nessuna versione, o solo bozze | no |
-| almeno una versione ATTIVA o CHIUSA | sì |
+| almeno una versione attivata, anche finita | sì |
 
 Una **bozza** non conta: nessuno ci ha mai potuto prendere un prezzo. Una versione **attivata**
 conta sempre: da lì può essere uscito un prezzo che sta su un documento.
 
 Il predicato è «la versione **non è più in bozza**»: non è nello stato che il vocabolario
 [config.stati_doc_listino_versioni](/dbzero/config/manual/stati_doc_listino_versioni) marca
-`iniziale` (`NOT iniziale`). Col seed vuol dire ATTIVA o CHIUSA, e uno stato nuovo dopo
+`iniziale` (`NOT iniziale`). Col seed vuol dire ATTIVA, e uno stato nuovo dopo
 l'attivazione conterebbe da solo.
 
 ⚠️ Non è la regola «quale versione vale a una data», che ha la sua sede in
@@ -35,7 +35,7 @@ l'attivazione conterebbe da solo.
 qui non c'è una data e conta anche una versione spenta.
 
 Gli stati di una versione non tornano indietro (nessun passaggio della matrice entra nello
-stato iniziale, CHIUSA è finale), quindi «ha oggi una versione ATTIVA o CHIUSA» e «ha avuto una versione attiva» sono la
+stato iniziale), quindi «ha oggi una versione attivata» e «ha avuto una versione attiva» sono la
 stessa cosa.
 
 ---

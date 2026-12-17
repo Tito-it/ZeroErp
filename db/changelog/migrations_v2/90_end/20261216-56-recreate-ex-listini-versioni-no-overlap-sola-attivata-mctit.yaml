@@ -1,0 +1,66 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# ex_listini_versioni_no_overlap: il predicato sulla sola ATTIVATA
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, §11.3 (giro 1b).
+#
+#   CHIUSA non c'e' piu': il predicato perde l'id 3. Il registro dbops.automazione_overlap cambia
+#   nel suo CSV, ma il framework salta un vincolo che esiste gia': si ricrea qui. Stesso nome,
+#   perche' il backend lo traduce per nome e il registro lo cerca per nome.
+#   In 90_end, dopo la conversione delle righe (80_data, 20261216-53): restringerlo prima
+#   lascerebbe le versioni CHIUSE fuori dall'esclusione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261216-56-recreate-ex-listini-versioni-no-overlap-sola-attivata-mctit.yaml
+
+  - changeSet:
+      id: 20261216-56-recreate-ex-listini-versioni-no-overlap-sola-attivata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'esclusione delle sovrapposizioni fra versioni di listino vale per le attivate (id 2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.listini_versioni
+                  DROP CONSTRAINT ex_listini_versioni_no_overlap;
+
+              ALTER TABLE vendite.listini_versioni
+                  ADD CONSTRAINT ex_listini_versioni_no_overlap
+                  EXCLUDE USING gist (
+                      listino_id WITH =,
+                      validita   WITH &&
+                  )
+                  WHERE (attivo IS TRUE AND stato_doc_listino_versione_id = 2);
+
+              COMMENT ON CONSTRAINT ex_listini_versioni_no_overlap ON vendite.listini_versioni IS
+                  'Per ogni data al piu'' una versione in vigore dello stesso listino: le versioni accese e attivate (id 2, ATTIVA), anche finite, non si sovrappongono. L''id e'' scritto qui perche'' il predicato non legge un''altra tabella: lo confronta col codice il pgTAP vendite/test-listino-versione-al-modello-v1. Il backend lo traduce per nome in E_VENDITE_LISTINO_VERSIONE_OVERLAP; il registro dbops.automazione_overlap lo cerca per nome.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.listini_versioni
+                  DROP CONSTRAINT ex_listini_versioni_no_overlap;
+
+              ALTER TABLE vendite.listini_versioni
+                  ADD CONSTRAINT ex_listini_versioni_no_overlap
+                  EXCLUDE USING gist (
+                      listino_id WITH =,
+                      validita   WITH &&
+                  )
+                  WHERE (attivo IS TRUE AND stato_doc_listino_versione_id IN (2, 3));
+
+              COMMENT ON CONSTRAINT ex_listini_versioni_no_overlap ON vendite.listini_versioni IS
+                  'Per ogni data al piu'' una versione in vigore dello stesso listino: le versioni attive in stato ATTIVA (id 2) o CHIUSA (id 3) non si sovrappongono. Gli id sono scritti qui perche'' il predicato non legge un''altra tabella: li confronta coi codici il pgTAP vendite/test-listino-versione-al-modello-v1. Il backend lo traduce per nome in E_VENDITE_LISTINO_VERSIONE_OVERLAP; il registro dbops.automazione_overlap lo cerca per nome.';

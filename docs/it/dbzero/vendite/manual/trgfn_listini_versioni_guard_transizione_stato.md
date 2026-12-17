@@ -6,11 +6,10 @@
 > [config.transizioni_stati_listino_versioni](/dbzero/config/tabelle/transizioni_stati_listino_versioni) ·
 > [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile) ·
 > [vendite.fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino) ·
-> [vendite.fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute) ·
 > [Il modello del documento di vendita](/guide/modello-documento-di-vendita)
 
 ### 🎯 Scopo
-(ultima revisione 28-10-2026 — brief `brief-modello-documento-vendita` §16)
+(ultima revisione 16-12-2026 — brief `brief-db-listino-versione-chiusa-dalle-date`)
 
 Il guard dei **passaggi di stato** di una versione di listino. Montato da
 `trg_listini_versioni_a10_guard_transizione_stato_upd` (`BEFORE UPDATE OF
@@ -20,17 +19,15 @@ stato_doc_listino_versione_id`, solo quando lo stato cambia).
 
 * Il passaggio dev'essere una riga attiva della matrice
   [config.transizioni_stati_listino_versioni](/dbzero/config/tabelle/transizioni_stati_listino_versioni):
-  oggi BOZZA → ATTIVA e ATTIVA → CHIUSA. Altrimenti `E_VERSIONE_STATO_TRANSIZIONE_INVALIDA`
+  oggi la sola BOZZA → ATTIVA. Altrimenti `E_VERSIONE_STATO_TRANSIZIONE_INVALIDA`
   (versione, stato di partenza, stato d'arrivo, fine validità).
-* **Verso CHIUSA**: la fine validità c'è ed è passata (`valido_al` < data operativa). Prima,
-  la versione è ATTIVA con la chiusura programmata.
-* **Verso ATTIVA**: solleva il primo motivo di
+* **Fuori dalla bozza** (verso uno stato che il vocabolario non marca `iniziale`): solleva il primo motivo di
   [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile)
   (versione spenta, senza prezzi): la stessa regola che spegne «Attiva» nella lista.
 
-Lo stato lo scrivono solo i verbi, dietro la porta: l'attivazione
-([vendite.fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino)) e la
-chiusura a scadenza ([vendite.fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute)).
+Lo stato lo scrive solo il verbo dell'attivazione, dietro la porta
+([vendite.fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino)). Che una versione
+attivata sia finita non passa da qui: lo dice la sua fine validità.
 
 ---
 

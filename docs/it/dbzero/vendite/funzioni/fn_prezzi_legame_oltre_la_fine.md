@@ -13,7 +13,7 @@ CREATE FUNCTION fn_prezzi_legame_oltre_la_fine(p_articolo_componente_id uuid, p_
 
 ```sql
 CREATE OR REPLACE FUNCTION vendite.fn_prezzi_legame_oltre_la_fine(p_articolo_componente_id uuid, p_valido_al date)
- RETURNS TABLE(riga_id bigint, listino_versione_id bigint, listino_id bigint, listino_codice character varying, codice_versione character varying, stato_versione character varying, valido_dal date, valido_al date, prezzo numeric, importo_per_kit numeric, attivo boolean, nel_perimetro boolean, esito text, stato_visibile text)
+ RETURNS TABLE(riga_id bigint, listino_versione_id bigint, listino_id bigint, listino_codice character varying, codice_versione character varying, valido_dal date, valido_al date, prezzo numeric, importo_per_kit numeric, attivo boolean, nel_perimetro boolean, esito text, stato_visibile text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'pg_temp'
@@ -24,7 +24,6 @@ BEGIN ATOMIC
              lv.listino_id,
              l.codice AS listino_codice,
              lv.codice_versione,
-             s.codice_interno AS stato,
              GREATEST(lrc.valido_dal, lv.valido_dal) AS valido_dal,
              lrc.valido_al,
              lrc.prezzo,
@@ -67,10 +66,6 @@ BEGIN ATOMIC
              ELSE NULL::character varying
          END AS "case",
          CASE
-             WHEN r.visibile THEN r.stato
-             ELSE NULL::character varying
-         END AS "case",
-         CASE
              WHEN r.visibile THEN r.valido_dal
              ELSE NULL::date
          END AS "case",
@@ -101,7 +96,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION vendite.fn_prezzi_legame_oltre_la_fine(p_articolo_componente_id uuid, p_valido_al date)
-IS 'I prezzi bundle di un legame di distinta (vendite.listini_righe_componenti.articolo_componente_id) che vanno oltre la data p_valido_al, cioe'' quelli che una chiusura del legame a quella data tocca: il prezzo porta il periodo del legame (FK temporale fk_listrighe_comp_articoli_comp_temporal). Una riga per prezzo, attivi e spenti, in ogni versione, anche finita, e in ogni azienda. L''inizio di un prezzo e'' il piu'' alto fra quello della riga e quello della sua versione (valido_dal in uscita); valido_al e'' la fine scritta sulla riga. esito: CHIUDE (il prezzo comincia entro la fine e ne prende la stessa fine), TOGLIE (comincia dopo, in una versione in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni: si cancella), BLOCCA (comincia dopo, in una versione non in bozza: non si accorcia ne'' si cancella, e la fine del legame deve arrivare almeno al suo inizio). stato_visibile: come l''operatore vede la versione (IN_BOZZA, FUTURA, IN_VIGORE, FINITA: vendite.fn_listino_versione_stato_visibile); stato_versione e'' il codice dello stato del documento. importo_per_kit = prezzo per il coefficiente del legame: quanto il componente pesa sul prezzo di un kit in quella versione, che e'' la somma dei suoi componenti. nel_perimetro: la riga sta nel perimetro di chi chiama (script.fn_scope_ef_whitelist_via_listino_versione, la regola della policy delle righe); fuori perimetro escono solo nel_perimetro = false e l''esito, gli altri campi sono NULL. p_valido_al NULL: nessuna riga. Ordine: prima le righe nel perimetro, poi per listino, versione e riga. Lettori: script.fn_check_legame_distinta_chiudibile, catalogo.trgfn_articoli_componenti_guard_chiusura, catalogo.fn_chiudi_legame_distinta, la finestra di conferma. SECURITY DEFINER con search_path bloccato: la distinta e'' comune a tutte le aziende, i listini no. EXECUTE solo all''applicazione.';
+IS 'I prezzi bundle di un legame di distinta (vendite.listini_righe_componenti.articolo_componente_id) che vanno oltre la data p_valido_al, cioe'' quelli che una chiusura del legame a quella data tocca: il prezzo porta il periodo del legame (FK temporale fk_listrighe_comp_articoli_comp_temporal). Una riga per prezzo, attivi e spenti, in ogni versione, anche finita, e in ogni azienda. L''inizio di un prezzo e'' il piu'' alto fra quello della riga e quello della sua versione (valido_dal in uscita); valido_al e'' la fine scritta sulla riga. esito: CHIUDE (il prezzo comincia entro la fine e ne prende la stessa fine), TOGLIE (comincia dopo, in una versione in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni: si cancella), BLOCCA (comincia dopo, in una versione non in bozza: non si accorcia ne'' si cancella, e la fine del legame deve arrivare almeno al suo inizio). stato_visibile: come l''operatore vede la versione (IN_BOZZA, FUTURA, IN_VIGORE, FINITA: vendite.fn_listino_versione_stato_visibile). importo_per_kit = prezzo per il coefficiente del legame: quanto il componente pesa sul prezzo di un kit in quella versione, che e'' la somma dei suoi componenti. nel_perimetro: la riga sta nel perimetro di chi chiama (script.fn_scope_ef_whitelist_via_listino_versione, la regola della policy delle righe); fuori perimetro escono solo nel_perimetro = false e l''esito, gli altri campi sono NULL. p_valido_al NULL: nessuna riga. Ordine: prima le righe nel perimetro, poi per listino, versione e riga. Lettori: script.fn_check_legame_distinta_chiudibile, catalogo.trgfn_articoli_componenti_guard_chiusura, catalogo.fn_chiudi_legame_distinta, la finestra di conferma. SECURITY DEFINER con search_path bloccato: la distinta e'' comune a tutte le aziende, i listini no. EXECUTE solo all''applicazione.';
 ```
 
 </div>

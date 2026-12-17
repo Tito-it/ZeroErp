@@ -14,7 +14,7 @@ Guide: [Gestione listini](/guide/gestione-listini)
 
 Un listino **con storia** non si spegne con l'interruttore «Attivo»: ha dato prezzi ai documenti,
 e quei prezzi devono restare riproducibili. Si chiude mettendo la **fine validità** alla versione
-in vigore: alla scadenza la versione passa CHIUSA.
+in vigore: dal giorno dopo la versione è finita.
 
 | Codice | Quando |
 | --- | --- |
@@ -48,7 +48,7 @@ con un rimedio impossibile non aiuta nessuno.
 
 `db/pgtap/vendite/test-listino-spegnimento-storia-v1.sql` (7 casi): la storia nei tre casi
 (versione attiva, sola bozza, nessuna versione), il rifiuto col codice suo, lo spegnimento del
-listino senza storia, la versione CHIUSA senza fine validità rifiutata, il codice registrato.
+listino senza storia, la versione che nasce già attivata rifiutata, il codice registrato.
 
 ---
 {% include-markdown "signature-core.md" %}

@@ -26,7 +26,7 @@
 --   Prima del -79 l'anteprima passava a 0 righe e il gesto cadeva sulla
 --   traccia, con E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE.
 -- ⭐ I CASI SI COSTRUISCONO: la bozza dal builder con due articoli a 50,
---   l'attiva dal builder, la chiusa dal job. Nessuno skip.
+--   l'attiva dal builder, la chiusa con la fine passata. Nessuno skip.
 -- ⭐ LA MARCA SPOSTATA: iniziale su ATTIVA, e l'attiva si varia.
 -- ⚠️ La riga VARIA_PREZZI_LISTINO del registro config.azioni_riga, col verbo
 --   nuovo, viene dal CSV: la verifica config/test-azioni-riga-registro-v1
@@ -64,7 +64,7 @@ CREATE TEMP TABLE t_m AS
 SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('variazione percentuale di listino');
 
 -- B: la bozza, coi due articoli X e Y. A: l'attiva. C: una versione nel
--- 2020, chiusa dal job.
+-- 2020, quindi finita.
 CREATE TEMP TABLE t_b AS
 SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM t_m), 'variazione, bozza',
                                           p_in_bozza => true);
@@ -73,7 +73,6 @@ SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM t_m), 'variazi
 CREATE TEMP TABLE t_ch AS
 SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM t_m), 'variazione, chiusa',
                                           '2020-01-01'::date, '2020-12-31'::date);
-SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni', (SELECT listino_versione_id FROM t_ch), 'CHIUSA');
 
 -- ⚠️ Il builder in un'istruzione sua.
 CREATE TEMP TABLE t_art AS

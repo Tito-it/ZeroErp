@@ -5,8 +5,7 @@
 > 👀 **Vedi anche**
 >
 > [script.fn_check_versione_listino_chiudibile](/dbzero/script/funzioni/fn_check_versione_listino_chiudibile) ·
-> [vendite.vw_listini_versioni_azioni](/dbzero/vendite/views/vw_listini_versioni_azioni) ·
-> [vendite.fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute)
+> [vendite.vw_listini_versioni_azioni](/dbzero/vendite/views/vw_listini_versioni_azioni)
 
 ### 🎯 Scopo
 (29-10-2026 — brief `brief-modello-documento-vendita` §16.14, C-2 e C-3)

@@ -67,11 +67,10 @@ SELECT * FROM dbops.fn_pgtap_crea_commessa('rettifica riga di listino');
 CREATE TEMP TABLE t_l AS
 SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM t_c), 'rettifica', p_in_bozza => true);
 
--- L2: una versione nel 2020, chiusa dal job. L3: un'attiva che comincia fra trenta giorni.
+-- L2: la chiusa, una versione finita nel 2020. L3: un'attiva che comincia fra trenta giorni.
 CREATE TEMP TABLE t_l2 AS
 SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM t_c), 'rettifica, chiusa',
                                           '2020-01-01'::date, '2020-12-31'::date);
-SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni', (SELECT listino_versione_id FROM t_l2), 'CHIUSA');
 
 CREATE TEMP TABLE t_l3 AS
 SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM t_c), 'rettifica, futura',

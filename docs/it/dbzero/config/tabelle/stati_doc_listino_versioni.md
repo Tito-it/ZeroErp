@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Vocabolario degli stati di una versione di listino (vendite.listini_versioni.stato_doc_listino_versione_id): BOZZA (in preparazione: righe e date si cambiano), ATTIVA (i prezzi sono in uso), CHIUSA (la finestra di validita' e' passata: storia dei prezzi). I passaggi in config.transizioni_stati_listino_versioni. ⚠️ Gli id del seed sono scritti anche nel predicato di ex_listini_versioni_no_overlap e in chk_listini_versioni_chiusa_con_fine (un vincolo non legge un'altra tabella): si cambiano insieme, li confronta il pgTAP vendite/test-listino-versione-al-modello-v1. Seed dal CSV 80_data/sql/config/stati_doc_listino_versioni.csv. Brief: brief-modello-documento-vendita §16 (L-1, Tid 2026-10-28).
+> Vocabolario degli stati di una versione di listino (vendite.listini_versioni.stato_doc_listino_versione_id): BOZZA (in preparazione: righe e date si cambiano) e ATTIVA (attivata: i prezzi sono in uso nel periodo della versione). Che una versione sia futura, in vigore o finita non e' uno stato: lo dicono le sue date (vendite.fn_listino_versione_stato_visibile). I passaggi in config.transizioni_stati_listino_versioni. L'id di ATTIVA e' scritto anche nel predicato di ex_listini_versioni_no_overlap, perche' un vincolo non legge un'altra tabella: si cambiano insieme, li confronta il pgTAP vendite/test-listino-versione-al-modello-v1. Seed dal CSV 80_data/sql/config/stati_doc_listino_versioni.csv.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

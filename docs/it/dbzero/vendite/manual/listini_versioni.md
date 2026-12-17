@@ -100,37 +100,33 @@ Una versione finita che è l'**ultima** del listino si può riaprire, con «Chiu
 avanti, o si toglie. I prezzi restano fermi finché è finita. Una bozza preparata dopo non conta come successiva,
 una versione futura sì.
 
-⚠️ Il job delle scadenze scrive ancora lo stato CHIUSA su una versione finita, ma nessuna regola ne dipende: una
-CHIUSA si comporta come ogni altra versione finita.
-
 ---
 
 ### Lo stato, sul modello del documento
 
 Lo stato è `stato_doc_listino_versione_id`, id del vocabolario
 [config.stati_doc_listino_versioni](/dbzero/config/tabelle/stati_doc_listino_versioni)
-(BOZZA, ATTIVA, CHIUSA); i passaggi sono nella matrice
+(BOZZA, ATTIVA); il passaggio è nella matrice
 [config.transizioni_stati_listino_versioni](/dbzero/config/tabelle/transizioni_stati_listino_versioni).
 Le regole comuni stanno nella [guida del modello](/guide/modello-documento-di-vendita).
 
 | Pezzo | Oggetto |
 | --- | --- |
 | nascita in BOZZA | `trg_listini_versioni_a05_stato_iniziale_ins` (BB `script.trgfn_doc_stato_iniziale`) |
-| porta: lo stato solo dai verbi | `trg_listini_versioni_a05_stato_solo_dal_verbo_upd` (BB `script.trgfn_doc_stato_solo_dal_verbo`) |
-| passaggi dalla matrice; verso ATTIVA i motivi dell'attivazione; verso CHIUSA la fine passata | [trgfn_listini_versioni_guard_transizione_stato](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_transizione_stato) |
+| porta: lo stato solo dal verbo | `trg_listini_versioni_a05_stato_solo_dal_verbo_upd` (BB `script.trgfn_doc_stato_solo_dal_verbo`) |
+| passaggi dalla matrice; verso ATTIVA i motivi dell'attivazione | [trgfn_listini_versioni_guard_transizione_stato](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_transizione_stato) |
 | che cosa si cambia e si cancella, stato per stato | [trgfn_listini_versioni_guard_per_stato](/dbzero/vendite/funzioni/trgfn_listini_versioni_guard_per_stato) |
 | «Attiva» (BOZZA → ATTIVA), con la chiusura delle precedenti | [fn_attiva_versione_listino](/dbzero/vendite/funzioni/fn_attiva_versione_listino), azione `attiva_listino` |
 | le precedenti che l'attivazione chiude (anche l'anteprima) | [fn_versioni_listino_da_chiudere](/dbzero/vendite/funzioni/fn_versioni_listino_da_chiudere) |
 | perché «Attiva» è spento (spenta, senza prezzi) | [script.fn_check_versione_listino_attivabile](/dbzero/script/funzioni/fn_check_versione_listino_attivabile), superficie [vw_listini_versioni_azioni](/dbzero/vendite/views/vw_listini_versioni_azioni) |
-| la chiusura a scadenza (ATTIVA → CHIUSA, di processo) | [fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute), dal job `chiusura_scadenze_daily` ([dbops.automazione_chiusura_scadenze](/dbzero/dbops/tabelle/automazione_chiusura_scadenze), colonna `verbo_chiusura`) |
 
 Che cosa si cambia: in **bozza** tutto, e la versione si elimina; di una versione attivata solo
 `valido_al` (la chiusura programmata, la riapertura, o la chiusura delle precedenti all'attivazione di
 una nuova); di una versione **ferma** niente.
 
-⚠️ Gli id di ATTIVA (2) e CHIUSA (3) sono scritti nel predicato dell'esclusione
+⚠️ L'id di ATTIVA (2) è scritto nel predicato dell'esclusione
 (un vincolo non legge un'altra tabella); il pgTAP
-`vendite/test-listino-versione-al-modello-v1` li confronta coi codici del vocabolario.
+`vendite/test-listino-versione-al-modello-v1` lo confronta col codice del vocabolario.
 
 ---
 

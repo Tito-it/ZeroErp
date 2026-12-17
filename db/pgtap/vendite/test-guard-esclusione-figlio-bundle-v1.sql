@@ -65,7 +65,7 @@ SELECT
  WHERE lrc.attivo  = TRUE
    AND lrc.validita @> script.fn_data_operativa()
    AND lv.attivo   = TRUE
-   AND s.codice_interno IN ('ATTIVA', 'CHIUSA')
+   AND s.iniziale IS FALSE
    AND lv.validita @> script.fn_data_operativa()
    -- 2026-10-08 (§F.2): un bundle di un listino dell'emittente di chi agisce, perche'
    --   il contratto del fixture e' suo.

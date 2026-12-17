@@ -1,6 +1,6 @@
 # Guida — Gestione Preventivi vendita
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -294,8 +294,7 @@ ACCETTATO  → ANNULLATO  (annulla)
 `EMESSO → SCADUTO` è un passaggio **di processo**: non lo chiede l'operatore, e il
 verbo lo rifiuta se chiesto a mano. Lo scrive il job delle scadenze, ogni notte:
 [`vendite.fn_chiudi_preventivi_scaduti`](/dbzero/vendite/funzioni/fn_chiudi_preventivi_scaduti),
-dichiarato nel registro delle chiusure per scadenza come il contratto e la versione di
-listino. «Valido al» è l'**ultimo giorno valido**: un preventivo scade dal giorno dopo, e
+dichiarato nel registro delle chiusure per scadenza come il contratto. «Valido al» è l'**ultimo giorno valido**: un preventivo scade dal giorno dopo, e
 senza «Valido al» non scade mai.
 
 **Oltre la validità non si accetta.** Fra la fine della validità e il passaggio del job il
