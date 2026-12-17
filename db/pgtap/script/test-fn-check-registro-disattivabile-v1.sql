@@ -223,7 +223,7 @@ SELECT is(
 --   che e' di famiglia DDT — la FK e il guard guardano l'id, non la famiglia.
 --   L'emittente e' quello del registro (livello 1 di fn_get_emittente_distinta:
 --   fornito e coerente), nessun canale, un centro di riscossione attivo
---   qualunque (il guard centro/canale scatta solo con un canale).
+--   qualunque, non interno (il guard centro/canale scatta solo con un canale).
 -- ⚠️ Runner owner senza contesto: trgfn_guard_emittente_scope non scatta
 --   (row_security_active e' falso per il proprietario senza FORCE) — e' il
 --   motivo dichiarato in testa per cui questo file resta su owner.
@@ -235,7 +235,8 @@ WITH ins AS (
   SELECT 'PGTAP-CRD-DIS-' || t.registro_id::text,
          t.registro_id, t.emittente_sr,
          (SELECT c.id FROM pagamenti.centri_riscossione c
-           WHERE c.attivo ORDER BY c.id LIMIT 1),
+           WHERE c.attivo AND NOT (c.is_fondo_fattura OR c.is_compensazione)
+           ORDER BY c.id LIMIT 1),
          DATE '2101-06-15', DATE '2101-06-15', 'MANUALE'
     FROM tmp_crd t
   RETURNING id

@@ -1,0 +1,83 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SU UN CENTRO INTERNO NASCONO SOLO LE DISTINTE DEL SISTEMA
+#   Brief: brief-db-revisione-pagamenti §23 (D-CH-1 (a), Tid 2026-12-17).
+#
+#   I centri dei fondi fattura e delle compensazioni spostano denaro fra documenti: cio' che vi si
+#   registra salda la fattura e non conta come denaro entrato. Un canale non li usa gia'
+#   (20261216-36); una distinta senza canale si apriva ancora su uno di loro. Centro e origine non
+#   cambiano dopo la nascita (lucchetti a03), quindi basta l'INSERT.
+#
+#   Il codice E_CONTABILE_CENTRO_INTERNO sta nei CSV di 80_data/sql/config.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pagamenti/20261217-31-create-trgfn-distinta-a-mano-fuori-dai-centri-interni-mctit.yaml
+
+  - changeSet:
+      id: 20261217-31-create-trgfn-distinta-a-mano-fuori-dai-centri-interni
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Una distinta manuale o automatica non nasce su un centro interno.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pagamenti.trgfn_vendite_contabili_guard_centro_interno()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_centro pagamenti.centri_riscossione.codice%TYPE;
+              BEGIN
+                  -- Scopo: una distinta che non e' prodotta dal sistema non sta su un
+                  --   centro interno. Quali distinte guardare lo dice il WHEN del
+                  --   trigger. Un centro mancante lo rifiuta il NOT NULL, uno
+                  --   inesistente il trigger dei padri.
+                  SELECT cr.codice
+                    INTO v_centro
+                    FROM pagamenti.centri_riscossione cr
+                   WHERE cr.id = NEW.centro_riscossione_id
+                     AND (cr.is_fondo_fattura OR cr.is_compensazione);
+
+                  IF FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'pagamenti.trgfn_vendite_contabili_guard_centro_interno',
+                          'E_CONTABILE_CENTRO_INTERNO',
+                          jsonb_build_object('campo', 'centro_riscossione_id',
+                                             'centro_riscossione_id', NEW.centro_riscossione_id,
+                                             'origine', NEW.origine),
+                          NULL::uuid,
+                          v_centro::text);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_guard_centro_interno() IS
+                  'Guard del centro di una distinta contabile alla nascita: su un centro interno (fondi fattura, compensazioni) nascono solo le distinte prodotte dal sistema (origine GENERATA); una manuale o un''automatica riceve E_CONTABILE_CENTRO_INTERNO. Cio'' che si registra su quei centri salda il documento ma non conta come denaro entrato. Scatta solo all''inserimento: centro e origine di una distinta non cambiano. La stessa regola sui canali la tiene pagamenti.trgfn_enti_incasso_guard_centro_interno.';
+
+              CREATE TRIGGER trg_vendite_contabili_a10_guard_centro_interno_ins
+                  BEFORE INSERT ON pagamenti.vendite_contabili
+                  FOR EACH ROW
+                  WHEN (NEW.origine IS DISTINCT FROM 'GENERATA')
+                  EXECUTE FUNCTION pagamenti.trgfn_vendite_contabili_guard_centro_interno();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_vendite_contabili_a10_guard_centro_interno_ins ON pagamenti.vendite_contabili;
+              DROP FUNCTION IF EXISTS pagamenti.trgfn_vendite_contabili_guard_centro_interno();

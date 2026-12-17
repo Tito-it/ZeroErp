@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,6 +37,7 @@
 > * [pagamenti.trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) — le condizioni che la matrice non porta
 > * [pagamenti.trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) — si chiude solo registrando
 > * [pagamenti.trgfn_vendite_contabili_guard_ente_centro](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_ente_centro) — la coerenza fra canale e centro
+> * [pagamenti.trgfn_vendite_contabili_guard_centro_interno](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_centro_interno) — i centri interni, solo per le distinte del sistema
 > * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — un canale ritirato non si usa più
 > * [pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_sistemazione) — una distinta nata da un atto non si aggancia a un lotto
 > * [pagamenti.trgfn_vendite_contabili_lotti_guard_emittente](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_lotti_guard_emittente) — la distinta si lega solo a un lotto della sua azienda
@@ -273,6 +274,8 @@ guard di scrittura sull'utente di sessione.
 
 * **Canale e centro devono essere coerenti**: se c'è un canale, il suo centro è quello della
   distinta ([trgfn_vendite_contabili_guard_ente_centro](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_ente_centro)).
+* **Su un centro interno nascono solo le distinte `GENERATA`**: una manuale o un'automatica riceve
+  `E_CONTABILE_CENTRO_INTERNO` ([trgfn_vendite_contabili_guard_centro_interno](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_centro_interno)).
 * ⚠️ **La distinta non sa di essere nata da un atto: lo sa l'atto.** La sistemazione tiene
   l'id della distinta che ha generato. Per questo le due regole delle distinte nate da un
   atto stanno dove quel dato esiste: *«non si aggancia a un lotto di fatturazione»* su
@@ -302,6 +305,7 @@ guard di scrittura sull'utente di sessione.
 | [trgfn_vendite_contabili_guard_validazione](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_validazione) | di validare con righe non lavorate o un totale che non quadra; di riaprire o annullare una distinta non manuale |
 | [trgfn_vendite_contabili_guard_chiusura](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_chiusura) | di chiudere una distinta senza registrarla: senza conferma, o con righe che la registrazione porta altrove |
 | [trgfn_vendite_contabili_guard_ente_centro](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_ente_centro) | le incoerenze fra centro e canale |
+| [trgfn_vendite_contabili_guard_centro_interno](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_centro_interno) | una distinta manuale o automatica su un centro interno |
 | [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) | di usare un canale ritirato, alla nascita o spostando la distinta; passa la distinta generata da un ripensamento |
 | [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) | di scrivere una distinta di un emittente fuori dal proprio perimetro |
 
@@ -395,6 +399,7 @@ guard; quelli dei verbi nelle schede dei verbi.
   segno opposto e la legava in `contabile_corretta_id`) esce, e il suo posto lo prende il
   ripensamento per riga; `contabile_corretta_id` resta come storia. La registrazione chiude
   sempre, e una distinta entra in `CHIUSA` solo registrandola.
+* 2026-12-17 — una distinta manuale o automatica non nasce più su un centro interno.
 
 ---
 

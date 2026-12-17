@@ -14,6 +14,7 @@
 --            20261213-05 (nascita) · -06 (testata ferma) · -07 (anno) · -08 (legame) ·
 --            -09 (chiave di riuso) · -10 (fn_apri_distinta) · -11 (fn_modifica_distinta) ·
 --            -12 (fn_cambia_stato_distinta) · -14 (la porta della correzione) ·
+--            20261217-31 (il centro interno) ·
 --            20_code/vendite/20261213-13 (il sync DEFINER) · 90_end/20261213-17 (lucchetti)
 -- Brief: brief-db-revisione-pagamenti §14.2, §14.5 (giro 2a)
 --
@@ -27,7 +28,7 @@
 --   dbops.fn_pgtap_apri_distinta e dbops.fn_pgtap_scrivi_pagamenti, e a giudicarle
 --   sono i trigger della tabella.
 --
--- Elenco test (plan 32):
+-- Elenco test (plan 37):
 --    1) i quattro verbi e il sync: SECURITY DEFINER, search_path fissato
 --    2) con LETTURA sull'area aprire una distinta rifiuta: E_PERMESSO_NEGATO
 --   3a) con TUTTO la distinta si apre
@@ -49,6 +50,11 @@
 --   16) nascita: una AUTOMATICA non nasce: E_CONTABILE_NASCITA_NON_AMMESSA
 --   17) nascita: nessuna nasce CHIUSA: E_CONTABILE_NASCITA_NON_AMMESSA
 --   18) nascita: una GENERATA nasce VALIDATA (la distinta del fondo)
+--  18a) ⭐ il verbo su un centro interno (compensazioni): E_CONTABILE_CENTRO_INTERNO
+--  18b) ⭐ …e sul centro dei fondi fattura
+--  18c) ⭐ una AUTOMATICA su un centro interno: parla il centro, non la nascita
+--  18d) una GENERATA sul centro interno nasce
+--  18e) controllo: il verbo sul centro della banca passa
 --   19) ⭐ il centro non cambia: E_CONTABILE_IDENTITA_IMMUTABILE
 --   20) ⭐ l'origine non cambia: E_CONTABILE_IDENTITA_IMMUTABILE
 --   21) ⭐ il codice non cambia: E_CODICE_NON_MODIFICABILE
@@ -78,7 +84,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 -- ⚠️ 3. VINCOLI DIFFERITI.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(32);
+SELECT plan(37);
 
 -- ============================================================
 -- Fixture
@@ -276,6 +282,38 @@ SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.nasce('CHIUSA', 'GENERATA')), 'E_
 
 SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.nasce('VALIDATA', 'GENERATA')), NULL::text,
   '18) una GENERATA nasce VALIDATA: e'' la distinta del fondo');
+
+-- Il centro interno si cerca dalla bandiera, non dal nome: e' la bandiera che decide.
+CREATE OR REPLACE FUNCTION pg_temp.apri_su(p_centro_id bigint) RETURNS text LANGUAGE sql AS $f$
+  SELECT format('SELECT pagamenti.fn_apri_distinta(%s, script.fn_data_operativa() + 6)', p_centro_id);
+$f$;
+CREATE OR REPLACE FUNCTION pg_temp.nasce_interna(p_stato text, p_origine text) RETURNS text LANGUAGE sql AS $f$
+  SELECT format($q$SELECT dbops.fn_pgtap_apri_distinta(
+                     p_centro_riscossione_id => %s, p_data_contabile => script.fn_data_operativa() + 6,
+                     p_codice_stato_interno  => %L, p_origine => %L,
+                     p_meta => jsonb_build_object('test_scope', 'pgtap_distinta_giro_2a'))$q$,
+                (SELECT c.id FROM pagamenti.centri_riscossione c WHERE c.is_compensazione), p_stato, p_origine);
+$f$;
+
+SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.apri_su(
+          (SELECT c.id FROM pagamenti.centri_riscossione c WHERE c.is_compensazione))),
+  'E_CONTABILE_CENTRO_INTERNO',
+  '18a) l''operatore non apre una distinta sul centro delle compensazioni');
+
+SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.apri_su(
+          (SELECT c.id FROM pagamenti.centri_riscossione c WHERE c.is_fondo_fattura))),
+  'E_CONTABILE_CENTRO_INTERNO',
+  '18b) ne'' sul centro dei fondi fattura');
+
+SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.nasce_interna('BOZZA', 'AUTOMATICA')),
+  'E_CONTABILE_CENTRO_INTERNO',
+  '18c) nemmeno una distinta arrivata da un file sta su un centro interno');
+
+SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.nasce_interna('BOZZA', 'GENERATA')), NULL::text,
+  '18d) una distinta prodotta dal sistema su un centro interno nasce');
+
+SELECT is(dbops.fn_pgtap_codice_errore(pg_temp.apri_su((SELECT centro_banca_id FROM tmp_cat))), NULL::text,
+  '18e) controllo: sul centro della banca la stessa chiamata passa');
 
 -- ============================================================
 -- 19-22 L'identita' e il legame (dalle fixture: nessun verbo li cambia)

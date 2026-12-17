@@ -298,6 +298,20 @@ di incasso, i mandati SEPA e le compensazioni.
 
 ## 2-bis. ⭐ Le decisioni prese (2026-08-09, Tid)
 
+> ⚠️ **Decisioni completate o revocate dalla revisione di `pagamenti`** (Tid, 2026-12-13; marcate qui il 2026-12-17). Il testo
+> originale resta sotto, col suo rimando. Il modello in vigore è nella guida
+> [gestione-dei-pagamenti](/guide/gestione-dei-pagamenti); i perché sono nella [storia](../work-done/2026/brief-db-revisione-pagamenti-storia.md) del brief, ai paragrafi indicati.
+>
+> | Decisione | Esito | Che cosa vale oggi |
+> | --- | --- | --- |
+> | **D14-c**, una sola regola di capienza | ✅ completata (S-C6, §15.3) | La domanda si fa anche **senza rata**, sul residuo del documento |
+> | **R-16.1**, i fatti sotto una distinta finale | ✅ chiusa da Q11 (a) e Q20 (a) (§8, §14.9) | Sotto una distinta chiusa o annullata nessuna riga si tocca |
+> | **Q-A/γ**, l'incasso senza rata si imputa per scadenza | ✅ completata da Q14 (§8, §17) | Un importo di verso opposto toglie prima l'eccesso dalle rate pagate oltre il dovuto, dalla più vecchia |
+> | **C-4**, una correzione per distinta | ❌ revocata da Q8 (d) (§8.3) | Si **ripensa** la singola riga, con una distinta nuova già registrata |
+> | **D20-b**, la registrazione tardiva | ❌ revocata da Q8 (d) (§8.3) | La sospesa si registra subito, come incasso da attribuire; poi si ripensa |
+> | **D3-a**, «lascia lì il resto» | ❌ revocata in quella parte da Q8 (d) (§8.3) | L'unità resta la distinta, ma registrare la chiude sempre |
+> | **D12-d**, il cliente dedotto dal pagatore | ❌ revocata in quella parte da Q12 (a) (§8) | Il cliente della riga è quello della sua fattura. Fatti e decisioni restano separati |
+
 Tre decisioni portanti. Sono qui col loro **perché** e con **ciò che le
 ribalterebbe**: un brief che scrive solo l'esito costringe chi arriva dopo a
 riaprire il ragionamento da capo per capire se vale ancora.
@@ -705,7 +719,7 @@ risulta ancora da pagare per intero. Postare fa passare la riga da `ABBINATA` a
 
 | | Decisione | Perché |
 | --- | --- | --- |
-| **a** | **Unità = la testata contabile**, non la singola riga | ~~La contabile **è** il movimento bancario~~ → 🔴 **frase sbagliata, corretta il 2026-08-21: la contabile è la DISTINTA di giornata per canale** (vedi il riquadro sotto la tabella). La decisione non cambia — regge **solo** così. Postata a metà resta un documento per un pezzo fatto e per un pezzo brogliaccio, che nessuno sa più leggere. ⭐ Il caso difficile si risolve da sé: una riga dubbia va in **`SOSPESA`**, che non è postabile — quindi «posta la contabile» significa naturalmente *«registra tutto il pronto, lascia lì il resto»*. Nessun meccanismo nuovo |
+| **a** | **Unità = la testata contabile**, non la singola riga | ~~La contabile **è** il movimento bancario~~ → 🔴 **frase sbagliata, corretta il 2026-08-21: la contabile è la DISTINTA di giornata per canale** (vedi il riquadro sotto la tabella). La decisione non cambia — regge **solo** così. Postata a metà resta un documento per un pezzo fatto e per un pezzo brogliaccio, che nessuno sa più leggere. ⭐ Il caso difficile si risolve da sé: una riga dubbia va in **`SOSPESA`**, che non è postabile — quindi «posta la contabile» significa naturalmente *«registra tutto il pronto, lascia lì il resto»*. Nessun meccanismo nuovo. ⚠️ **«Lascia lì il resto» è revocato** da Q8 (d), 2026-12-13: la sospesa si registra come incasso da attribuire (riquadro in testa a §2-bis) |
 | **b** | **Una sola `SELECT fn_...()`** (madre DB), non orchestrazione Python | B-1 pretende che cambio di stato e creazione del movimento siano **inseparabili**. Una funzione sola lo è **per costruzione**; l'orchestrazione lo ottiene solo se qualcuno si ricorda di scriverlo. Fra una garanzia strutturale e una da ricordare si sceglie la prima. Ed è la regola del progetto: operazione di soli dati ⇒ sta nel database |
 | **c** | **Ripetizione tecnica = silenzio; seconda azione voluta = messaggio** | L'indice unico impedisce già il doppio movimento: la domanda non è cosa si rompe, è **cosa vede la persona**. Il replay di una richiesta ripetuta è già gestito dal meccanismo generale; un operatore che riclicca «conferma» su una contabile già registrata deve **sentirselo dire**, perché il silenzio direbbe «fatto» a chi sta cercando di cambiare qualcosa e non ha cambiato niente |
 | **d** | 🔴 **Lo storno NON esiste come concetto.** Esiste la contabile, e una contabile può avere **importi negativi** | Decisione di Tid, 2026-08-09 — vedi sotto |
@@ -1158,6 +1172,10 @@ che il cliente si fa è esattamente quella.
 
 ### 3.4 ⏸️ Lista scadenze / scadenzario
 
+> **2026-12-17 (Tid): lo scadenzario mostra anche i crediti da rimborsare**, cioè le rate negative con un residuo, come quella di
+> una nota di credito sotto la soglia minima. È la D8 (b) di §4-bis, rimandata qui. Oggi nessun elenco li mostra: «Eccedenze» tiene
+> solo i documenti incassati o rimborsati più del dovuto. La rotta `GET /pagamenti/rate/` ha già i dati, manca la pagina.
+
 Oggi **non esiste** alcuna lista scadenze in `ui.lista_definizione` (riverificato
 il 09-08: nessun codice che nomini scadenze, pagamenti, incassi o movimenti), e
 **non serve**: il piano rate si vede già nel drawer fattura tramite il building
@@ -1606,6 +1624,9 @@ cosa per cui esiste**: l'abbinamento. La linea passa **dentro la riga**:
 pagatore: il file dice *quell'IBAN*, dire *quel cliente* è una **nostra
 inferenza** — e le inferenze si correggono.
 
+⚠️ **Revocato in questa parte** da Q12 (a), 2026-12-13: il cliente della riga non si deduce più dal pagatore, è
+quello della fattura a cui la riga è abbinata (riquadro in testa a §2-bis).
+
 ⚠️ E «immutabile» ha **tre porte**: `UPDATE` (cambiare un importo), `INSERT`
 (aggiungere una riga a una distinta arrivata) e `DELETE` (toglierne una).
 Chiuderne una sola non serve a niente.
@@ -1768,6 +1789,8 @@ nasce già finita.
 > l'operatore conferma è sua la responsabilità.»*
 
 #### c) ⭐ E la capienza è **una regola sola**, per fatture e note di credito
+
+✅ **Completata** il 2026-12-15: vale anche senza rata, sul residuo del documento (riquadro in testa a §2-bis).
 
 Quattro situazioni diverse portate da Tid — fattura già saldata; pagamento oltre
 il totale; pagamento su un documento a credito; rimborso più grande del credito —
@@ -2012,7 +2035,7 @@ decisioni — si prendono quando un cantiere le incontra, non prima.
 
 | | Residuo | Cosa c'è oggi | La decisione da prendere |
 | --- | --- | --- | --- |
-| **R-16.1** | I **fatti** di una riga sotto una distinta **finale** restano modificabili da SQL | Sotto `CHIUSA`/`ANNULLATA` il guard del contenuto (porta 2) **tace di proposito**: la sede è `guard_distinta_finale`, che ferma stato e nuove righe ma lascia «le altre scritture su una riga già lì». Quindi l'`importo` di una riga `POSTATA` — col suo movimento — si cambia da SQL. Nessun verbo del BE lo fa | Fatti immutabili sotto una finale, **per ogni origine**? È la stessa classe di D12-d (immutabile ha tre porte) portata sui fatti della riga. Brief figlio §8 |
+| **R-16.1** ✅ chiusa da Q11 (a) e Q20 (a), 2026-12-13 … 15 (riquadro in testa a §2-bis) | I **fatti** di una riga sotto una distinta **finale** restano modificabili da SQL | Sotto `CHIUSA`/`ANNULLATA` il guard del contenuto (porta 2) **tace di proposito**: la sede è `guard_distinta_finale`, che ferma stato e nuove righe ma lascia «le altre scritture su una riga già lì». Quindi l'`importo` di una riga `POSTATA` — col suo movimento — si cambia da SQL. Nessun verbo del BE lo fa | Fatti immutabili sotto una finale, **per ogni origine**? È la stessa classe di D12-d (immutabile ha tre porte) portata sui fatti della riga. Brief figlio §8 |
 | **R-16.2** | «Chi può chiedere» una transizione vive nel BE, non nella matrice | Le due matrici (`transizioni_stati_contabile{,_riga}`, seed `20260821-31`) hanno `meta = {"manuale": false}` su ogni riga; il vocabolario dei richiedibili sta in `STATI_*_RICHIEDIBILI` (Python) e BE-5 lo interseca con la matrice | Seminare `manuale`, `action_key`, `label_key` (il `CHECK ck_transizioni_*_meta_ui` è già pronto) e far leggere al BE **solo** la matrice — la forma degli otto domini con `fn_available_actions_*`. Brief figlio §10.2-2 |
 | **R-16.3** | Il motivo 3 («contenuto fermo sotto `VALIDATA`») è scritto **tre volte** | `fn_check_riga_contabile_eliminabile` (motivo 3), `trgfn_vendite_contabili_righe_guard_contenuto` porta 2 (sull'`INSERT` non c'è una riga da passare alla check) e `contenuto_modificabile` nel BE (`BOZZA ∧ MANUALE`). Copie **dichiarate** e legate da test (pgTAP 7 vs 9-10; presidio BE sui codici) | Una `script.fn_check_contabile_contenuto_modificabile(p_contabile_id)` come sede unica, che check, guard e BE **leggono**. Brief figlio §10.3 A-5 |
 
@@ -2067,8 +2090,8 @@ trigger dell'`INSERT` di D16.
 | | Decisione | Il perché, in una riga |
 | --- | --- | --- |
 | **D20-a** | **VALIDATA = «ogni riga è stata guardata»**: nessuna riga attiva in uno stato non lavorato (`DA_ABBINARE`, `IMPORTATA`) — bandiera `lavorata` sul catalogo, `fn_check_contabile_validabile` chiamata dal guard ed esposta come capability. Il dichiarato resta **facoltativo sulla MANUALE** (D12, confermato) | `VALIDATA` è «ho finito di inserire»; una riga che nessuno ha guardato è lavoro non finito, e dopo la registrazione nessuno la guarderebbe più |
-| **D20-b** | **Registrazione tardiva per riga**: una `SOSPESA` sotto una distinta registrata si abbina **e** si registra nello stesso gesto (madre `fn_posta_riga_tardiva`), la distinta resta `CHIUSA`, la quadratura del giorno non cambia. Passa da `ABBINATA` (girano tutti i guard, capienza col doppio tempo compresa) e alla 4ª mossa si presenta con una GUC transazionale, come `app.cessazione_automatica` | ricreare la riga in una distinta di recupero raddoppia l'euro; allentare la 4ª mossa riapre «pronta e mai registrata»; `SOSPESA → POSTATA` diretta salta il guard della capienza |
-| **D20-c** | **`SCARTATA` = «non è nostra», un significato solo.** Resta nella distinta (traccia + quadratura) ma esce dal lavoro: nascosta di default (`Mostra scartate (N)`), mai nelle code; reversibile anche a distinta chiusa, e se risulta nostra si registra tardiva | toglierla dalla distinta romperebbe la quadratura («quel denaro è arrivato», D12-e) e una `CHIUSA` è immutabile |
+| **D20-b** ❌ revocata da Q8 (d), 2026-12-13 (riquadro in testa a §2-bis) | **Registrazione tardiva per riga**: una `SOSPESA` sotto una distinta registrata si abbina **e** si registra nello stesso gesto (madre `fn_posta_riga_tardiva`), la distinta resta `CHIUSA`, la quadratura del giorno non cambia. Passa da `ABBINATA` (girano tutti i guard, capienza col doppio tempo compresa) e alla 4ª mossa si presenta con una GUC transazionale, come `app.cessazione_automatica` | ricreare la riga in una distinta di recupero raddoppia l'euro; allentare la 4ª mossa riapre «pronta e mai registrata»; `SOSPESA → POSTATA` diretta salta il guard della capienza |
+| **D20-c** ⚠️ a distinta chiusa non si riprende più: si **ripensa**, o si chiude col suo esito (Q8 (d), Q20 (a)) | **`SCARTATA` = «non è nostra», un significato solo.** Resta nella distinta (traccia + quadratura) ma esce dal lavoro: nascosta di default (`Mostra scartate (N)`), mai nelle code; reversibile anche a distinta chiusa, e se risulta nostra si registra tardiva | toglierla dalla distinta romperebbe la quadratura («quel denaro è arrivato», D12-e) e una `CHIUSA` è immutabile |
 | **D20-d** | **«Registrabile» sta nel catalogo** (`is_registrabile` su `vendite_contabili_stati`): la madre legge la bandiera, il dettaglio la porta, «Registra» si spegne col motivo invece di finire in 409 da `BOZZA` | «la domanda si fa al catalogo, non a un elenco nel guard» — come `is_postabile` e `is_final` |
 | **D20-e** | *(Tid, 18/09: strada **b**)* dalla matrice di riga esce **solo** `ABBINATA → DA_ABBINARE`: su una abbinata si **ri-abbina** (il dialogo si apre già sulla destinazione), non si «sgancia». `ABBINATA → SOSPESA` **resta**: una abbinata con un dubbio si parcheggia con un motivo prima di registrare | lo «sgancia» è doppione di «Abbina»; la sospensione no — è l'unico parcheggio di una riga decisa su cui torna un dubbio |
 
@@ -2176,7 +2199,7 @@ qui perché una domanda non scritta si ripresenta come sorpresa.
 | **D4** | L'**abbinamento automatico** è nella prima slice? | **No** — vedi il riquadro sotto |
 | **D6** | L'**import del flusso** bancario è nella prima slice? | **No** — vedi il riquadro sotto |
 | ~~**D7**~~ | ~~Lo **storno** è una riga di segno opposto o un cambio di stato?~~ | **Chiusa da D3-d il 2026-08-09**: non è né l'uno né l'altro, perché lo storno non esiste come concetto. È una contabile con importi negativi |
-| **D8** | Come interagiscono **note di credito** e compensazioni col saldo per rata? | 🟡 **Aperta, ma dal 2026-08-18 molto più precisa.** `pagamenti.compensazioni` resta il candidato. ⭐ Il design NC ([brief-design-note-credito-resi.md](../work-done/2026/brief-design-note-credito-resi.md) §12.4-bis.7) ha stabilito che una NC ha `totale_a_pagare` **negativo** e quindi **nessuna rata** — `fn_genera_scadenze_fattura` lo tratta già (*«saldo a favore del cliente»*, D-D caso 3) e `fn_assign_numero_fattura` lo presidia (*«un documento non positivo non si rateizza»*). Ne discende che **la NC non entra nel saldo per rata: non ne ha**. Il credito si regola in due modi, e solo il secondo è aperto: (a) **dentro la banda del minimo** → fondo fattura negativo applicato alla fattura successiva, ✅ già progettato; (b) **fuori dalla banda** → nessun fondo automatico e nessuna rata, quindi serve il **processo rimborsi**, che la doc di `fatture_fondi_fattura_source` nomina già (fondo `origine = MANUALE`, motivo obbligatorio, *«arriva dal processo rimborsi di `pagamenti`»*) ma che **non esiste**. 🔴 **La domanda vera di D8 è (b): dove si vede un credito grande che va rimborsato?** — oggi da nessuna parte |
+| **D8** 🟡 chiusa a metà (2026-12-17): la nota di credito **entra** nel saldo per rata, ha una rata negativa dal 2026-09-17 (D19-e), e si rimborsa con una riga negativa. **La (b) è rimandata allo scadenzario** (Tid, 2026-12-17): nessun elenco mostra i crediti ancora da rimborsare, perché «Eccedenze» tiene solo i documenti oltre il dovuto. Il requisito è in §3.4 | Come interagiscono **note di credito** e compensazioni col saldo per rata? | 🟡 **Aperta, ma dal 2026-08-18 molto più precisa.** `pagamenti.compensazioni` resta il candidato. ⭐ Il design NC ([brief-design-note-credito-resi.md](../work-done/2026/brief-design-note-credito-resi.md) §12.4-bis.7) ha stabilito che una NC ha `totale_a_pagare` **negativo** e quindi **nessuna rata** — `fn_genera_scadenze_fattura` lo tratta già (*«saldo a favore del cliente»*, D-D caso 3) e `fn_assign_numero_fattura` lo presidia (*«un documento non positivo non si rateizza»*). Ne discende che **la NC non entra nel saldo per rata: non ne ha**. Il credito si regola in due modi, e solo il secondo è aperto: (a) **dentro la banda del minimo** → fondo fattura negativo applicato alla fattura successiva, ✅ già progettato; (b) **fuori dalla banda** → nessun fondo automatico e nessuna rata, quindi serve il **processo rimborsi**, che la doc di `fatture_fondi_fattura_source` nomina già (fondo `origine = MANUALE`, motivo obbligatorio, *«arriva dal processo rimborsi di `pagamenti`»*) ma che **non esiste**. 🔴 **La domanda vera di D8 è (b): dove si vede un credito grande che va rimborsato?** — oggi da nessuna parte |
 
 ### ⚠️ D4 e D6 sono **due mestieri diversi**, e vanno tenuti separati
 
@@ -2435,6 +2458,7 @@ stub vuoti.
 
 | Data | Cosa è cambiato |
 | --- | --- |
+| **2026-12-17** | Marcate le decisioni completate (D14-c, R-16.1, Q-A/γ) e revocate (C-4, D20-b, parte di D3-a e di D12-d; D20-c in parte) dalla revisione di `pagamenti`: riquadro in testa a §2-bis. D8 chiusa a metà: la (b), dove si vede un credito da rimborsare, va allo scadenzario (§3.4) |
 | **2026-09-17** (notte) | ✅ **D19 scritta per intero** (§2-bis): DB consegnato e applicato (P-1…P-5, terza forma di P-3 col nucleo `fn_get_saldi_rate`), BE/FE A-C-D scritti sui prerequisiti (B già committato). D19-e non è più «da verificare»: la NC ha una rata negativa. §3.4: lo scadenzario ha la sua rotta (`rate/`) e gli manca solo la view. Rilettura critica della stessa notte nel piano §9 (lo spazio in centesimi, i fatti comuni = 400, la lista che ricarica su PARZIALE, `FanOutItemErrore.eccezione` con l'ok di Tid). Residui DB: P-6 (esclusione sul saldo documento), P-7 (natura su `vw_rate_fuori_capienza`), P-8 (scala di `importo`) |
 | **2026-09-15** (2) | ⭐ **D19 — la distinta cerca le rate** (§2-bis): secondo giro in-app di Tid sul drawer della distinta; quattro pezzi (lookup fattura ricco · destinazione visibile sulla riga · picker delle rate = primo consumatore dello scadenzario · N rate → N righe con esito parziale) e la decisione sulla **nota di credito con una rata** (D19-e, da verificare). Brief DB [brief-db-distinta-ricerca-rate.md](../work-done/2026/brief-db-distinta-ricerca-rate.md) (P-1…P-5) e piano [piano-be-fe-distinta-ricerca-rate.md](piano-be-fe-distinta-ricerca-rate.md). §3.4 annotata: la rotta rate paginata nasce qui. Nessun codice |
 | **2026-09-15** | ✅ **Il brief figlio di D16-D18 è chiuso e archiviato** ([work-done](../work-done/2026/brief-db-riga-manuale-nasce-abbinata-ed-elimina-riga.md)): DB applicato (14/09) e verde in CI, BE/FE mergiati (PR #1589) con la Q-H decisa (il doppio tempo della capienza anche in modifica), copione riscritto. La prova a video (C-2) vive nel copione di collaudo. Qui entrano i **tre residui di modello** in §2-bis D16-D18 (R-16.1 fatti sotto una finale, R-16.2 `meta` delle matrici, R-16.3 sede unica del motivo 3): decisioni, non passi |
