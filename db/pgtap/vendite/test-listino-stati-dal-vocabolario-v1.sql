@@ -21,10 +21,10 @@
 --     iniziale: si elimina solo lei, un prezzo non ne proviene, il resolver
 --     non ne prende prezzi, non da' storia al listino, non e' in vigore, e in
 --     bozza la versione si cambia tutta;
---   - ATTIVA e CHIUSA restano col codice: sono le destinazioni dei processi di
---     attivazione e di chiusura (S-3);
---   - i lettori di significato non nominano BOZZA, e la versione in vigore non
---     nomina ATTIVA e CHIUSA (presidio sulla FORMA, dichiarato tale).
+--   - ATTIVA resta col codice nel verbo dell'attivazione: e' la sua
+--     destinazione (S-3);
+--   - i lettori di significato e il guard di transizione non nominano BOZZA, e
+--     la versione in vigore non nomina ATTIVA (presidio sulla FORMA, dichiarato tale).
 --
 -- ⭐ LA MARCA SPOSTATA: iniziale si sposta in transazione da BOZZA ad ATTIVA, e
 --   le risposte devono seguirla. Ogni contrasto e' letto prima dello
@@ -44,8 +44,8 @@
 --   4) contrasto: in vigore l'attiva, non la bozza
 --   5) contrasto: il resolver rifiuta la bozza come versione preferita
 --   6) contrasto: la bozza si cambia, l'attiva no
---   7) forma: i lettori non nominano BOZZA; la versione in vigore non nomina
---      ATTIVA e CHIUSA
+--   7) forma: i lettori e il guard di transizione non nominano BOZZA; la
+--      versione in vigore e il guard di transizione non nominano ATTIVA
 --   8) ⭐ iniziale su ATTIVA: si elimina l'attiva, non la bozza
 --   9) ⭐ ... un prezzo proviene dalla bozza, non dall'attiva
 --  10) ⭐ ... il listino con la sola attiva non ha storia
@@ -194,9 +194,10 @@ SELECT is(
                                             FILTER (WHERE x.colpa), '-')
        FROM (SELECT n.nspname || '.' || p.proname AS oggetto,
                     regexp_replace(pg_get_functiondef(p.oid), '--[^\n]*', '', 'g') ~ '''BOZZA'''
-                    OR (p.proname = 'fn_listino_versione_in_vigore'
+                    OR (p.proname IN ('fn_listino_versione_in_vigore',
+                                      'trgfn_listini_versioni_guard_transizione_stato')
                         AND regexp_replace(pg_get_functiondef(p.oid), '--[^\n]*', '', 'g')
-                            ~ '''(ATTIVA|CHIUSA)''') AS colpa
+                            ~ '''ATTIVA''') AS colpa
                FROM pg_proc p
                JOIN pg_namespace n ON n.oid = p.pronamespace
               WHERE n.nspname || '.' || p.proname IN (
@@ -209,9 +210,10 @@ SELECT is(
                     'vendite.trgfn_listini_kit_guard',
                     'vendite.trgfn_listini_righe_comp_guard_immutabilita_v5',
                     'vendite.trgfn_listini_righe_guard_stato',
-                    'vendite.trgfn_listini_versioni_guard_per_stato')) x),
-    '10 -',
-    '7. forma: i dieci lettori non nominano BOZZA, la versione in vigore non nomina ATTIVA e CHIUSA'
+                    'vendite.trgfn_listini_versioni_guard_per_stato',
+                    'vendite.trgfn_listini_versioni_guard_transizione_stato')) x),
+    '11 -',
+    '7. forma: gli undici corpi non nominano BOZZA; versione in vigore e guard di transizione non nominano ATTIVA'
 );
 
 -- ============================================================

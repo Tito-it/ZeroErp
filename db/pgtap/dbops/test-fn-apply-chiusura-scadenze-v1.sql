@@ -6,8 +6,8 @@
 --       (migration 20260426-02-create-fn-apply-chiusura-scadenze).
 --
 -- Indice test (1..8):
---   1) Esecuzione col verbo (listini_versioni, FK sotto la porta): chiude
---      versione ATTIVA scaduta
+--   1) Esecuzione col verbo (preventivi, FK sotto la porta): porta a SCADUTO
+--      il preventivo EMESSO con la validita' finita
 --   2) Esecuzione col verbo (contratti, FK sotto la porta): chiude contratto
 --      ATTIVO scaduto
 --   3) Idempotenza: rerun della fn non chiude righe gia' chiuse (no-op)
@@ -16,6 +16,10 @@
 --   6) Pre-check codice FK inesistente -> raise
 --   7) Testata sotto la porta senza verbo_chiusura -> raise
 --   8) verbo_chiusura che non e' una funzione viva -> raise
+--
+-- rev 2026-12-16 (brief-db-listino-versione-chiusa-dalle-date, giro 1b): la
+--   versione di listino esce dal framework (che sia finita lo dice la data). Il
+--   caso 1 passa al preventivo, i casi 4, 5, 7 e 8 al contratto.
 --
 -- rev 2026-10-28 (brief-modello-documento-vendita §16, giro 12): la versione di
 --   listino ha lo stato nel vocabolario (stato_doc_listino_versione_id, FK) e la
@@ -54,6 +58,11 @@ BEGIN;
 --   Brief: brief-db-pgtap-runner-rls-baseline §19.
 SET CONSTRAINTS ALL IMMEDIATE;
 
+-- ⛔ Il fuso a ovest viene prima del contesto: il preventivo del caso 1 si emette
+--   con la validita' di oggi, poi il fuso passa a est ed e' finita «ieri» (un
+--   preventivo gia' scaduto non si emette). Vedi vendite/test-preventivo-scadenza-v1.
+UPDATE config.parameters SET default_value = 'Etc/GMT+12' WHERE code = 'SYSTEM_FUSO_ORARIO';
+
 -- Contesto applicativo: questo test gira come gira l'applicazione (ruolo
 -- OPERATORE + RLS attiva), non come owner. Senza, con FORCE ROW LEVEL
 -- SECURITY disattivo l'owner salta la RLS e il test non la esercita mai.
@@ -65,7 +74,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 --   DOMINIO), perche' il framework legge le tabelle da questa configurazione e
 --   una riga nuova ne cambierebbe la natura senza che nessuno se ne accorga.
 --   Le fixture qui sotto usano DOMINIO: sono gli stessi bersagli del seed reale
---   (contratti e listini portano entrambi l'emittente).
+--   (preventivi e contratti portano entrambi l'emittente).
 SELECT plan(8);
 
 -- Rimuove le righe seed durante il test per evitare conflitti con
@@ -107,7 +116,7 @@ BEGIN
 END
 $pgtap$;
 
--- Listino con versione ATTIVA scaduta (da chiudere dal framework).
+-- Listino con una versione finita nel 2022: lo usa il contratto del caso 2.
 -- ⭐ rev 2026-09-23 (20260923-50): le due INSERT scritte qui erano la prima
 --   copia della ricetta; alla seconda (script/test-fn-available-actions-
 --   offerta-v1) e' nato dbops.fn_pgtap_crea_listino, e questa copia si
@@ -148,8 +157,26 @@ UPDATE vendite.contratti c
 SELECT dbops.fn_pgtap_porta_a_stato('vendite.contratti', t.contratto_id, 'ATTIVO')
   FROM tmp_contratto t;
 
+-- Preventivo EMESSO con la validita' di oggi; poi il tempo passa, di almeno un
+-- giorno (vedi il fuso in testa).
+CREATE TEMP TABLE tmp_preventivo AS
+SELECT * FROM dbops.fn_pgtap_crea_preventivo('chiusura scadenze', 'DRAFT');
+
+UPDATE vendite.preventivi
+   SET validita_dal = script.fn_data_operativa() - 10,
+       validita_al  = script.fn_data_operativa()
+ WHERE id = (SELECT preventivo_id FROM tmp_preventivo);
+
+DO $emetti$ BEGIN
+    PERFORM dbops.fn_pgtap_crea_preventivo_con_righe(
+                'chiusura scadenze', 'EMESSO',
+                p_preventivo_id => (SELECT preventivo_id FROM tmp_preventivo));
+END $emetti$;
+
+UPDATE config.parameters SET default_value = 'Pacific/Kiritimati' WHERE code = 'SYSTEM_FUSO_ORARIO';
+
 -- =============================================================
--- 1) Esecuzione VARCHAR: chiude versione listino scaduta
+-- 1) Esecuzione col verbo: il preventivo con la validita' finita
 -- =============================================================
 INSERT INTO dbops.automazione_chiusura_scadenze (
     id, schema_tabella, nome_tabella, col_stato, tipo_stato,
@@ -157,10 +184,10 @@ INSERT INTO dbops.automazione_chiusura_scadenze (
     fk_lookup_schema, fk_lookup_table, fk_lookup_codice_col, fk_lookup_id_col,
     attivo, descrizione, classe, verbo_chiusura
 ) VALUES (
-    1001, 'vendite', 'listini_versioni', 'stato_doc_listino_versione_id', 'FK',
-    'valido_al', 'ATTIVA', 'CHIUSA',
-    'config', 'stati_doc_listino_versioni', 'codice_interno', 'id',
-    true, 'pgtap test 1', 'DOMINIO', 'vendite.fn_chiudi_versioni_listino_scadute'
+    1001, 'vendite', 'preventivi', 'stato_doc_preventivo_id', 'FK',
+    'validita_al', 'EMESSO', 'SCADUTO',
+    'config', 'stati_doc_preventivi', 'codice_interno', 'id',
+    true, 'pgtap test 1', 'DOMINIO', 'vendite.fn_chiudi_preventivi_scaduti'
 );
 
 -- Esegui il framework.
@@ -168,11 +195,11 @@ DO $$ BEGIN PERFORM dbops.fn_apply_chiusura_scadenze(); END $$;
 
 SELECT is(
     (SELECT s.codice_interno
-       FROM vendite.listini_versioni lv
-       JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
-      WHERE lv.id = (SELECT listino_versione_id FROM tmp_listino)),
-    'CHIUSA'::varchar,
-    'Framework col verbo: versione listino scaduta passa a CHIUSA'
+       FROM vendite.preventivi p
+       JOIN config.stati_doc_preventivi s ON s.id = p.stato_doc_preventivo_id
+      WHERE p.id = (SELECT preventivo_id FROM tmp_preventivo)),
+    'SCADUTO'::varchar,
+    'Framework col verbo: il preventivo con la validita'' finita passa a SCADUTO'
 );
 
 -- Disattiva la riga di config per test 2 (no double processing).
@@ -235,7 +262,7 @@ INSERT INTO dbops.automazione_chiusura_scadenze (
     attivo, descrizione, classe
 ) VALUES (
     1003, 'vendite', 'tabella_che_non_esiste_pgtap', 'stato', 'VARCHAR',
-    'valido_al', 'ATTIVA', 'CHIUSA',
+    'valido_al', 'ATTIVO', 'CESSATO',
     true, 'pgtap test 4', 'DOMINIO'
 );
 
@@ -256,8 +283,8 @@ INSERT INTO dbops.automazione_chiusura_scadenze (
     col_valido_al, stato_attivo_codice, stato_chiuso_codice,
     attivo, descrizione, classe
 ) VALUES (
-    1004, 'vendite', 'listini_versioni', 'colonna_inesistente_pgtap', 'VARCHAR',
-    'valido_al', 'ATTIVA', 'CHIUSA',
+    1004, 'vendite', 'contratti', 'colonna_inesistente_pgtap', 'VARCHAR',
+    'valido_al', 'ATTIVO', 'CESSATO',
     true, 'pgtap test 5', 'DOMINIO'
 );
 
@@ -303,9 +330,9 @@ INSERT INTO dbops.automazione_chiusura_scadenze (
     fk_lookup_schema, fk_lookup_table, fk_lookup_codice_col, fk_lookup_id_col,
     attivo, descrizione, classe
 ) VALUES (
-    1006, 'vendite', 'listini_versioni', 'stato_doc_listino_versione_id', 'FK',
-    'valido_al', 'ATTIVA', 'CHIUSA',
-    'config', 'stati_doc_listino_versioni', 'codice_interno', 'id',
+    1006, 'vendite', 'contratti', 'stato_doc_contratto_id', 'FK',
+    'valido_al', 'ATTIVO', 'CESSATO',
+    'config', 'stati_doc_contratti', 'codice_interno', 'id',
     true, 'pgtap test 7', 'DOMINIO'
 );
 

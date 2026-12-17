@@ -71,7 +71,7 @@ La funzione emette righe da 4 blocchi `RETURN QUERY` concatenati. L'ordine corri
 Prima di emettere righe, risolve la versione operativa:
 
 - **Contratto ATTIVO** (`c.listino_versione_id IS NOT NULL`): usa direttamente lo snapshot fissato all'attivazione.
-- **Contratto DRAFT** (`c.listino_versione_id IS NULL`): lookup su `listini_versioni` con `stato IN ('ATTIVA','CHIUSA') AND validita @> CURRENT_DATE ORDER BY (stato='ATTIVA') DESC`. BOZZA esclusa (regola stati operativi — fix Bug A 2026-05-16, vedi [listini_versioni](/dbzero/vendite/manual/listini_versioni)).
+- **Contratto DRAFT** (`c.listino_versione_id IS NULL`): la versione in vigore oggi ([vendite.fn_listino_versione_in_vigore](/dbzero/vendite/funzioni/fn_listino_versione_in_vigore)). BOZZA esclusa (regola stati operativi — fix Bug A 2026-05-16, vedi [listini_versioni](/dbzero/vendite/manual/listini_versioni)).
 - Se `listino_id IS NULL` (contratto senza listino): salta le Parti 1a/1b, ritorna solo Parte 2.
 
 ### Parte 1a — Standalone dal listino (`is_composito = FALSE`)

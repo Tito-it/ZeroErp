@@ -56,10 +56,8 @@ AS $function$
 --   emittibile della push si costruisce anche da qui, dal passaggio
 --   manuale «rendi pronta» (il test scrive prima le righe approvate).
 -- rev 2026-10-28 (20261028-24, §16): la versione di listino ha la
---   porta. ATTIVA dal verbo vendite.fn_attiva_versione_listino (chiude
---   anche le precedenti); CHIUSA, di processo, da
---   vendite.fn_chiudi_versioni_listino_scadute: il test scrive prima
---   valido_al passata (la versione ATTIVA la accetta).
+--   porta: ATTIVA dal verbo vendite.fn_attiva_versione_listino (chiude
+--   anche le precedenti).
 -- rev 2026-10-27 (20261027-20, §15): fattura e lotto hanno la porta. Per
 --   loro il percorso comprende anche i passaggi di PROCESSO (la pipeline li
 --   scrive tutti): il lotto passa dal suo verbo sui passaggi manuali
@@ -116,11 +114,10 @@ BEGIN
            AND t.tgfoid  = 'script.trgfn_doc_stato_solo_dal_verbo()'::regprocedure
            AND NOT t.tgisinternal);
     IF v_porta THEN
-        -- Il percorso, sotto la porta: i soli passaggi manuali. Fattura,
-        -- lotto (rev 2026-10-27) e versione di listino (rev 2026-10-28)
-        -- anche quelli di processo: ogni passo ha il suo verbo.
-        IF p_testata NOT IN ('vendite.fatture'::regclass, 'vendite.fatturazione_lotti'::regclass,
-                             'vendite.listini_versioni'::regclass) THEN
+        -- Il percorso, sotto la porta: i soli passaggi manuali. Fattura e
+        -- lotto (rev 2026-10-27) anche quelli di processo: ogni passo ha il
+        -- suo verbo.
+        IF p_testata NOT IN ('vendite.fatture'::regclass, 'vendite.fatturazione_lotti'::regclass) THEN
             v_filtro := v_filtro || ' AND COALESCE((t.meta ->> ''manuale'')::boolean, true)';
         END IF;
         IF p_testata NOT IN ('vendite.ddt'::regclass, 'vendite.resi'::regclass,
@@ -214,17 +211,9 @@ BEGIN
             ELSIF p_testata = 'vendite.fatture'::regclass THEN
                 PERFORM vendite.fn_fattura_proietta_stato(p_id, v_passo);
             ELSIF p_testata = 'vendite.listini_versioni'::regclass THEN
-                -- Manuale: l'attivazione (con la chiusura delle precedenti);
-                -- di processo: la chiusura a scadenza, che vuole valido_al
-                -- passata (rev 2026-10-28).
-                IF v_codice = 'ATTIVA' THEN
-                    PERFORM 1 FROM vendite.fn_attiva_versione_listino(p_id);
-                ELSIF v_codice = 'CHIUSA' THEN
-                    PERFORM vendite.fn_chiudi_versioni_listino_scadute();
-                ELSE
-                    RAISE EXCEPTION
-                        'fn_pgtap_porta_a_stato: nessun verbo della versione di listino porta a %', v_codice;
-                END IF;
+                -- Un passaggio solo: l'attivazione, che da' la fine anche alle
+                -- precedenti che si sovrappongono.
+                PERFORM 1 FROM vendite.fn_attiva_versione_listino(p_id);
             ELSIF p_testata = 'vendite.offerte_commerciali'::regclass THEN
                 -- La motivazione dove la riga del passaggio la chiede.
                 PERFORM 1 FROM vendite.fn_cambia_stato_offerta(
@@ -258,16 +247,15 @@ BEGIN
     SET CONSTRAINTS ALL IMMEDIATE;
 
     -- Lo stato raggiunto si confronta con quello chiesto, per ogni
-    -- testata: un verbo che non porta dove deve (la chiusura delle
-    -- versioni scadute non tocca una versione che non e' scaduta, e
-    -- non dice niente) e' un errore del test, non uno stato da
-    -- restituire come se fosse quello voluto.
+    -- testata: un verbo che non porta dove deve, e non dice niente, e'
+    -- un errore del test, non uno stato da restituire come se fosse
+    -- quello voluto.
     EXECUTE format('SELECT s.codice_interno FROM %s t JOIN %s s ON s.id = t.%I WHERE t.id = $1',
                    p_testata, v_stati, v_col)
        INTO v_codice USING p_id;
     IF v_codice IS DISTINCT FROM p_stato THEN
         RAISE EXCEPTION
-            'fn_pgtap_porta_a_stato: % id = % chiesta in %, e'' rimasta in % — il passaggio non e'' avvenuto (per CHIUSA della versione di listino il test scrive prima valido_al passata)',
+            'fn_pgtap_porta_a_stato: % id = % chiesta in %, e'' rimasta in % — il passaggio non e'' avvenuto',
             p_testata, p_id, p_stato, coalesce(v_codice, 'NULL');
     END IF;
     RETURN v_codice;
@@ -275,7 +263,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_porta_a_stato(p_testata regclass, p_id bigint, p_stato text)
-IS 'Fixture pgTAP: porta una testata di vendita dallo stato corrente allo stato p_stato (codice_interno) per il percorso piu'' corto della sua matrice dei passaggi, sotto i guard veri: le condizioni d''uscita dalla bozza (righe, indirizzi, prezzi…) le scrive prima il test. La mappa delle testate (colonna di stato, vocabolario, matrice, filtro) la legge da script.fn_doc_stato_modello; lo stato voluto da script.fn_doc_stato_id. Se la testata ha la porta (script.trgfn_doc_stato_solo_dal_verbo montato, letto dal catalogo) ogni passo e'' il verbo del documento, sui soli passaggi manuali, con l''azione del passaggio (script.fn_doc_passaggio) concessa all''utente del contesto da dbops.fn_pgtap_concedi_azione: la fixture porta lo stato, non prova il permesso. Una testata senza la porta passa con un UPDATE per passo, su tutti i passaggi della matrice. I verbi: bolla vendite.fn_cambia_stato_ddt; preventivo vendite.fn_cambia_stato_preventivo; ordine vendite.fn_cambia_stato_ordine; contratto vendite.fn_cambia_stato_contratto (CESSATO vuole valido_al arrivata, che scrive il test); offerta vendite.fn_cambia_stato_offerta, con una motivazione della fixture dove il passaggio la chiede; commessa vendite.fn_cambia_stato_commessa; reso vendite.fn_conferma_reso e vendite.fn_annulla_reso. Fattura, lotto e versione di listino percorrono anche i passaggi di processo, ognuno col suo verbo: la fattura vendite.fn_fattura_proietta_stato; il lotto vendite.fn_cambia_stato_lotto sui manuali e vendite.fn_lotto_proietta_stato_step sugli altri (un lotto con fatture si muove invece col giro, vendite.fn_sync_lotto_fatture_stato); la versione di listino ATTIVA da vendite.fn_attiva_versione_listino e CHIUSA da vendite.fn_chiudi_versioni_listino_scadute, che chiude ogni versione scaduta e vuole valido_al passata, scritta prima dal test. Gli stati di processo che nascono da un altro documento (EVASO e PARZIALMENTE_EVASO dell''ordine, SUPERATA dell''offerta) non si raggiungono da qui: si costruiscono evadendo o creando una revisione. Restituisce il codice_interno dello stato raggiunto, che e'' sempre p_stato: se il passaggio non e'' avvenuto solleva. Un documento nasce solo nello stato iniziale (script.trgfn_doc_stato_iniziale): una fixture che vuole un documento avanti lo crea e lo porta avanti da qui. Errori del chiamante (testata non gestita, id, stato o percorso inesistenti, porta senza verbo noto, stato non raggiunto): RAISE EXCEPTION. ⚠️ Esce con i vincoli IMMEDIATE, come ogni helper.';
+IS 'Fixture pgTAP: porta una testata di vendita dallo stato corrente allo stato p_stato (codice_interno) per il percorso piu'' corto della sua matrice dei passaggi, sotto i guard veri: le condizioni d''uscita dalla bozza (righe, indirizzi, prezzi…) le scrive prima il test. La mappa delle testate (colonna di stato, vocabolario, matrice, filtro) la legge da script.fn_doc_stato_modello; lo stato voluto da script.fn_doc_stato_id. Se la testata ha la porta (script.trgfn_doc_stato_solo_dal_verbo montato, letto dal catalogo) ogni passo e'' il verbo del documento, sui soli passaggi manuali, con l''azione del passaggio (script.fn_doc_passaggio) concessa all''utente del contesto da dbops.fn_pgtap_concedi_azione: la fixture porta lo stato, non prova il permesso. Una testata senza la porta passa con un UPDATE per passo, su tutti i passaggi della matrice. I verbi: bolla vendite.fn_cambia_stato_ddt; preventivo vendite.fn_cambia_stato_preventivo; ordine vendite.fn_cambia_stato_ordine; contratto vendite.fn_cambia_stato_contratto (CESSATO vuole valido_al arrivata, che scrive il test); offerta vendite.fn_cambia_stato_offerta, con una motivazione della fixture dove il passaggio la chiede; commessa vendite.fn_cambia_stato_commessa; reso vendite.fn_conferma_reso e vendite.fn_annulla_reso; versione di listino vendite.fn_attiva_versione_listino. Fattura e lotto percorrono anche i passaggi di processo, ognuno col suo verbo: la fattura vendite.fn_fattura_proietta_stato; il lotto vendite.fn_cambia_stato_lotto sui manuali e vendite.fn_lotto_proietta_stato_step sugli altri (un lotto con fatture si muove invece col giro, vendite.fn_sync_lotto_fatture_stato). Gli stati di processo che nascono da un altro documento (EVASO e PARZIALMENTE_EVASO dell''ordine, SUPERATA dell''offerta) non si raggiungono da qui: si costruiscono evadendo o creando una revisione. Restituisce il codice_interno dello stato raggiunto, che e'' sempre p_stato: se il passaggio non e'' avvenuto solleva. Un documento nasce solo nello stato iniziale (script.trgfn_doc_stato_iniziale): una fixture che vuole un documento avanti lo crea e lo porta avanti da qui. Errori del chiamante (testata non gestita, id, stato o percorso inesistenti, porta senza verbo noto, stato non raggiunto): RAISE EXCEPTION. ⚠️ Esce con i vincoli IMMEDIATE, come ogni helper.';
 ```
 
 </div>

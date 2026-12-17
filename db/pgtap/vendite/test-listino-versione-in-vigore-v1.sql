@@ -8,10 +8,13 @@
 -- ⚠️ Attesa cambiata: test 6 e 9b (una finita e' ferma solo se il listino ha una versione successiva
 --   fuori dalla bozza; lo dicono le date, non lo stato).
 --
+-- ⚠️ Attesa cambiata (brief-db-listino-versione-chiusa-dalle-date, giro 1b): test 2, 5 e 12. Una
+--   versione finita resta ATTIVA: l'esclusione vale per quel solo stato.
+--
 -- Test: la versione del listino in vigore a una data, in UNA sede.
 --   vendite.fn_listino_versione_in_vigore, il vincolo
---   ex_listini_versioni_no_overlap esteso a CHIUSA, il guard che blocca le date
---   di una versione chiusa, e il ritiro delle sette copie della regola.
+--   ex_listini_versioni_no_overlap, che copre anche le finite, il guard che
+--   blocca le date di una versione finita, e il ritiro delle sette copie della regola.
 --   Brief: brief-db-liste-righe-documento §8.15 (decisione di Tid, 2026-09-28:
 --   «le versioni valide oggi», e il buco si chiude).
 --   changeSet: 20260928-33 (vincolo), -34 (guard), -35 (funzione),
@@ -21,15 +24,15 @@
 --   versioni scritte qui. Vale anche su un DB ricostruito da zero, come in CI.
 --
 -- LA STORIA DEL LISTINO COSTRUITA:
---   V1  2020-01-01 .. 2020-12-31   ATTIVA, poi CHIUSA (fine gia' passata)
+--   V1  2020-01-01 .. 2020-12-31   ATTIVA, finita (fine gia' passata)
 --   V2  2021-01-01 .. aperta       BOZZA, poi ATTIVA
 --   VX  2020-06-01 .. aperta       BOZZA che prova a diventare ATTIVA sopra V1
 --
 -- ⛔ COSA PRESIDIA:
 --   · per ogni data la versione in vigore e' al piu' UNA, per costruzione:
---     l'esclusione vale anche per le CHIUSE (8), e una fine che si sposta passa
+--     l'esclusione vale anche per le finite (8), e una fine che si sposta passa
 --     dal verbo (6) e dallo stesso vincolo;
---   · la funzione risponde anche per il PASSATO (una CHIUSA vale per il suo
+--   · la funzione risponde anche per il PASSATO (una finita vale per il suo
 --     periodo, 4) — e' cio' che serve al risolutore del prezzo, che lavora sulla
 --     data del documento;
 --   · la regola non e' piu' scritta altrove (12), e i sei consumatori la
@@ -37,17 +40,17 @@
 --
 -- Indice test (1..14):
 --    1) la funzione: STABLE, non STRICT, SECURITY INVOKER
---    2) il vincolo vale per ATTIVA e CHIUSA
+--    2) il vincolo vale per ATTIVA, l'unico stato fuori dalla bozza
 --    3) il registro dbops.automazione_overlap dice lo stesso predicato del vincolo
 --    4) V1 ATTIVA: in vigore nel suo periodo, NULL fuori
---    5) V1 si chiude (fine gia' passata)
+--    5) V1, con la fine gia' passata, e' ATTIVA e finita
 --    6) ⛔ la fine di V1, finita e ultima fuori dalla bozza, cambia solo dal verbo
---    7) un UPDATE che riscrive le STESSE date di una CHIUSA passa
---    8) ⛔ una versione che si sovrappone alla CHIUSA non diventa ATTIVA
+--    7) un UPDATE che riscrive le STESSE date di una finita passa
+--    8) ⛔ una versione che si sovrappone alla finita non diventa ATTIVA
 --    9) V2 diventa ATTIVA sul periodo libero
 --  9b) ⛔ ora V1 ha una versione successiva: la sua fine non si cambia piu'
 --   10) oggi e' in vigore V2
---   11) nel 2020 e' in vigore V1, CHIUSA: la storia risponde
+--   11) nel 2020 e' in vigore V1, finita: la storia risponde
 --   12) nessuna copia della regola rimasta in vendite/script
 --   13) i sei consumatori chiamano la funzione
 -- ------------------------------------------------------------
@@ -110,15 +113,12 @@ SELECT ok(
 
 SELECT ok(
     (SELECT substring(pg_get_constraintdef(c.oid) FROM ' WHERE (.*)$')
-                ~ format('stato_doc_listino_versione_id.*\m%s\M',
+                ~ format('stato_doc_listino_versione_id = %s\M',
                          script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'ATTIVA'))
-        AND substring(pg_get_constraintdef(c.oid) FROM ' WHERE (.*)$')
-                ~ format('stato_doc_listino_versione_id.*\m%s\M',
-                         script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'CHIUSA'))
        FROM pg_constraint c
       WHERE c.conrelid = 'vendite.listini_versioni'::regclass
         AND c.conname = 'ex_listini_versioni_no_overlap' AND c.contype = 'x'),
-    '2) ex_listini_versioni_no_overlap: EXCLUDE su ATTIVA e CHIUSA');
+    '2) ex_listini_versioni_no_overlap: EXCLUDE sul solo stato ATTIVA');
 
 -- ⚠️ Il registro e' la sede da cui il framework ricreerebbe il vincolo: se dicesse
 --    un predicato diverso, una ricreazione riaprirebbe il buco in silenzio.
@@ -144,17 +144,22 @@ SELECT is(
     '3) il registro overlap dice lo stesso predicato del vincolo (confronto normalizzato)');
 
 -- ============================================================
--- 4..7 — V1: attiva, poi chiusa, e le sue date ferme
+-- 4..7 — V1: attivata e finita, e le sue date ferme
 -- ============================================================
 SELECT ok(
     pg_temp.in_vigore('2020-06-01') = (SELECT listino_versione_id FROM tmp_lvv_listino)
     AND pg_temp.in_vigore('2021-06-01') IS NULL,
     '4) V1 ATTIVA: in vigore nel 2020, NULL nel 2021 (V2 e'' ancora BOZZA)');
 
-SELECT lives_ok(
-    $$SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni',
-           (SELECT listino_versione_id FROM tmp_lvv_listino), 'CHIUSA')$$,
-    '5) V1 si chiude: la sua fine e'' gia'' passata');
+SELECT is(
+    (SELECT s.codice_interno || ' ' || sv.codice
+       FROM vendite.listini_versioni lv
+       JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+      CROSS JOIN LATERAL vendite.fn_listino_versione_stato_visibile(
+                             lv.stato_doc_listino_versione_id, lv.valido_dal, lv.valido_al) sv
+      WHERE lv.id = (SELECT listino_versione_id FROM tmp_lvv_listino)),
+    'ATTIVA FINITA',
+    '5) V1, con la fine gia'' passata, e'' ATTIVA e finita');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$UPDATE vendite.listini_versioni SET valido_al = NULL
@@ -165,18 +170,18 @@ SELECT is(
 SELECT lives_ok(
     $$UPDATE vendite.listini_versioni SET valido_al = '2020-12-31'
        WHERE id = (SELECT listino_versione_id FROM tmp_lvv_listino)$$,
-    '7) riscrivere le STESSE date di una CHIUSA non e'' un cambio: passa');
+    '7) riscrivere le STESSE date di una finita non e'' un cambio: passa');
 
 -- ============================================================
 -- 8..11 — la storia risponde una versione per data
 -- ============================================================
--- ⛔ Il buco che l'esclusione solo-ATTIVA lasciava aperto: VX parte a giugno 2020,
---    dentro il periodo di V1 CHIUSA.
+-- ⛔ Il buco da tenere chiuso: VX parte a giugno 2020, dentro il periodo di V1,
+--    finita.
 SELECT throws_ok(
     $$SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni', (SELECT id FROM tmp_lvv_vx), 'ATTIVA')$$,
     '23P01',
     NULL,
-    '8) una versione che copre il periodo di una CHIUSA non diventa ATTIVA');
+    '8) una versione che copre il periodo di una finita non diventa ATTIVA');
 
 SELECT lives_ok(
     $$SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni', (SELECT id FROM tmp_lvv_v2), 'ATTIVA')$$,
@@ -192,23 +197,22 @@ SELECT is(pg_temp.in_vigore(script.fn_data_operativa()), (SELECT id FROM tmp_lvv
     '10) oggi e'' in vigore V2');
 
 SELECT is(pg_temp.in_vigore('2020-06-01'), (SELECT listino_versione_id FROM tmp_lvv_listino),
-    '11) nel 2020 e'' in vigore V1, anche CHIUSA: la storia risponde');
+    '11) nel 2020 e'' in vigore V1, anche finita: la storia risponde');
 
 -- ============================================================
 -- 12..13 — la regola in un posto solo
 -- ============================================================
 -- ⚠️ Presidio sul TESTO, commenti tolti: prende la ricopiatura della forma che
---    c'era (lo stato ATTIVA/CHIUSA scritto su listini_versioni), non una
---    riscrittura con altri nomi. Perimetro: le funzioni di vendite e script.
--- rev 2026-10-28 (§16): anche la forma del vocabolario, `codice_interno IN
---    ('ATTIVA', 'CHIUSA')`, quella che la sede unica scrive da oggi.
+--    c'era (il codice ATTIVA confrontato in una lettura, da solo o in un
+--    elenco), non una riscrittura con altri nomi. Perimetro: le funzioni di
+--    vendite e script.
 SELECT is(
     (SELECT count(*)::integer FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname IN ('vendite', 'script')
         AND p.proname <> 'fn_listino_versione_in_vigore'
-        AND regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ '(stato|codice_interno)\s+IN\s*\(\s*''ATTIVA''\s*,\s*''CHIUSA''\s*\)'),
+        AND regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ '(stato|codice_interno)\s*(=|IN\s*\()\s*''ATTIVA'''),
     0,
-    '12) nessuna copia della regola «ATTIVA o CHIUSA» fuori dalla sede unica');
+    '12) nessuna copia della regola, col codice ATTIVA, fuori dalla sede unica');
 
 -- rev 2026-10-04 (brief-db-righe-esclusione-solo-non-si-vende): per le righe di
 --   contratto e offerta la versione la chiede una sede sola,

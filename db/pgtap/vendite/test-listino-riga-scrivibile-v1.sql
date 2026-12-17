@@ -16,7 +16,7 @@
 -- Semantica attesa (il contratto, non l'implementazione):
 --   - in bozza si scrive tutto; in una versione finita niente
 --     (E_RIGA_LISTINO_VERSIONE_CHIUSA); in una versione non in bozza e non
---     chiusa (l'ATTIVA) niente, per ogni operazione e ogni colonna
+--     finita niente, per ogni operazione e ogni colonna
 --     (E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA): ne' una riga nuova, ne' una
 --     modifica, ne' un'eliminazione, ne' un prezzo di componente (attivo
 --     compreso), ne' la periodicita' di un kit. Il prezzo di una riga in uso si
@@ -28,12 +28,12 @@
 --     FORMA, dichiarato tale).
 --
 -- ⭐ I CASI SI COSTRUISCONO: la versione attiva dal builder (nata in bozza coi
---   suoi prezzi di kit, poi attivata dal verbo), la chiusa dal builder (dal job,
---   con la fine passata), la bozza futura dall'INSERT dell'applicazione; il composito K
+--   suoi prezzi di kit, poi attivata dal verbo), la chiusa dal builder
+--   (con la fine passata), la bozza futura dall'INSERT dell'applicazione; il composito K
 --   con la sua distinta (F1, F2), i prezzi dei componenti e il kit sulla bozza e
 --   sull'attiva. Nessuno skip.
--- ⭐ LA MARCA SPOSTATA: iniziale si sposta da BOZZA a CHIUSA: la chiusa si
---   scrive, e la bozza no.
+-- ⭐ LA MARCA SPOSTATA: iniziale si sposta da BOZZA ad ATTIVA: la chiusa, che
+--   e' un'attivata con la fine passata, si scrive, e la bozza no.
 -- ⚠️ Le righe del registro config.azioni_riga vengono dal CSV, che la prova in
 --   transazione non carica: le verifica config/test-azioni-riga-registro-v1 dopo
 --   l'apply.
@@ -54,7 +54,7 @@
 --   7) contrasto: la check da' il codice che il guard solleva
 --   8) forma: i tre guard chiamano la check e non nominano stati
 --   9) forma: la check non guarda i documenti (la propagazione e' della rettifica)
---  10) ⭐ iniziale su CHIUSA: la chiusa si scrive (superficie e guard)
+--  10) ⭐ iniziale su ATTIVA: la chiusa si scrive (superficie e guard)
 --  11) ⭐ ... e la bozza, ora fuori dallo stato iniziale, non si scrive piu'
 --  12) contrasto: nell'attiva la reason_key delle scritture e' righe_non_in_bozza,
 --      quella dell'eliminazione versione_non_in_bozza (§6.29: erano la stessa)
@@ -74,8 +74,8 @@ SELECT plan(12);
 CREATE TEMP TABLE t_m AS
 SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('riga di listino scrivibile');
 
--- L: l'attiva, nata in bozza per prendere il kit; L2: una versione nel 2020,
--- chiusa dal job.
+-- L: l'attiva, nata in bozza per prendere il kit; L2: la chiusa, una versione
+-- attivata e finita nel 2020.
 CREATE TEMP TABLE t_l AS
 SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM t_m), 'riga scrivibile',
                                           p_in_bozza => true);
@@ -83,8 +83,6 @@ SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM t_m), 'riga sc
 CREATE TEMP TABLE t_l2 AS
 SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM t_m), 'riga scrivibile, chiusa',
                                           '2020-01-01'::date, '2020-12-31'::date);
-
-SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni', (SELECT listino_versione_id FROM t_l2), 'CHIUSA');
 
 CREATE TEMP TABLE t_bozza AS
 WITH ins AS (
@@ -297,15 +295,15 @@ SELECT is(
 );
 
 -- ============================================================
--- 10-11) ⭐ La marca spostata: iniziale su CHIUSA
+-- 10-11) ⭐ La marca spostata: iniziale su ATTIVA
 -- ============================================================
 UPDATE config.stati_doc_listino_versioni SET iniziale = false WHERE codice_interno = 'BOZZA';
-UPDATE config.stati_doc_listino_versioni SET iniziale = true  WHERE codice_interno = 'CHIUSA';
+UPDATE config.stati_doc_listino_versioni SET iniziale = true  WHERE codice_interno = 'ATTIVA';
 
 SELECT is(
     concat_ws(' ', pg_temp.azioni('chiusa'), pg_temp.modifica('C'), pg_temp.guard(pg_temp.cambia_riga('C'))),
     '-/-/-/- - passa',
-    '10. con iniziale su CHIUSA, la chiusa si scrive: le superfici lo dicono, il guard lo lascia fare'
+    '10. con iniziale su ATTIVA, la chiusa si scrive: le superfici lo dicono, il guard lo lascia fare'
 );
 
 SELECT is(
@@ -315,7 +313,7 @@ SELECT is(
     '11. ... e la bozza, ora fuori dallo stato iniziale, non si scrive piu'': righe e kit'
 );
 
-UPDATE config.stati_doc_listino_versioni SET iniziale = false WHERE codice_interno = 'CHIUSA';
+UPDATE config.stati_doc_listino_versioni SET iniziale = false WHERE codice_interno = 'ATTIVA';
 UPDATE config.stati_doc_listino_versioni SET iniziale = true  WHERE codice_interno = 'BOZZA';
 
 SELECT * FROM finish();

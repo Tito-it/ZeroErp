@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_accoda_chiusura_scadenze`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -40,7 +40,7 @@ Il lavoro vero lo fa il drenatore, minuti dopo, dentro la row level security e c
 
 ### ⭐ pgAgent sveglia, la coda lavora
 
-La chiusura per scadenza è un processo di dominio: tocca i contratti e i listini delle aziende.
+La chiusura per scadenza è un processo di dominio: tocca i contratti e i preventivi delle aziende.
 Dentro pgAgent non avrebbe un'identità, e un fallimento non arriverebbe a nessuno. Per questo
 pgAgent chiama solo questa funzione (attraverso il wrapper
 `maintenance.proc_accoda_chiusura_scadenze_job`), e ogni lavoro accodato porta:

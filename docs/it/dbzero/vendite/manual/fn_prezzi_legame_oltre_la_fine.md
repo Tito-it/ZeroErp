@@ -30,11 +30,11 @@ che resta aperto oltre la fine va chiuso o tolto.
 
 ### Le colonne
 
-* Il prezzo: riga, versione, listino (id e codice), codice della versione, stato della versione, inizio, fine,
+* Il prezzo: riga, versione, listino (id e codice), codice della versione, inizio, fine,
   prezzo, attivo. Escono anche i prezzi spenti e quelli delle versioni finite: anche loro stanno dentro il legame.
 * `stato_visibile` (ultima colonna): lo stato della versione come lo vede l'operatore, `IN_BOZZA`, `FUTURA`,
-  `IN_VIGORE` o `FINITA` ([`vendite.fn_listino_versione_stato_visibile`](/dbzero/vendite/funzioni/fn_listino_versione_stato_visibile)). È quello da mostrare: `stato_versione` è il codice del documento, e di una versione
-  finita può dire ancora ATTIVA.
+  `IN_VIGORE` o `FINITA` ([`vendite.fn_listino_versione_stato_visibile`](/dbzero/vendite/funzioni/fn_listino_versione_stato_visibile)). Il codice del documento non esce:
+  di una versione finita direbbe solo che è attivata.
 * `importo_per_kit`: prezzo per il coefficiente del legame, cioè quanto il componente pesa sul prezzo di un kit in
   quella versione (il prezzo del kit è la somma dei suoi componenti).
 * `esito`, deciso sul giorno da cui il prezzo vale, cioè l'inizio più tardo fra quello della riga e quello della
@@ -80,6 +80,7 @@ perimetro.
 ### Note di migrazione
 
 * 2026-11-09 — nasce con il verbo di chiusura del legame (brief-db-revisione-catalogo, giro 3).
+* 2026-12-16 — entra `stato_visibile` ed esce `stato_versione` (brief-db-listino-versione-chiusa-dalle-date).
 
 ---
 

@@ -48,13 +48,13 @@
 --   13) …e l'emissione e' rifiutata con E_OFFERTA_EMISSIONE_SENZA_VERSIONE_LISTINO
 --   14) la revisione nasce SENZA versione (A-D3)
 --   15) …e la congela alla sua emissione
---   16) versione fissata CHIUSA: «Emetti» spento con LISTINO_VERSIONE_NON_ATTIVA
+--   16) versione fissata finita: «Emetti» spento con LISTINO_VERSIONE_NON_ATTIVA
 --   17) …e l'emissione e' rifiutata con E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA
 --   Contratto
 --   18) listino senza versione in vigore: «Attiva» spento, reason (A-D2)
 --   19) …e l'attivazione e' rifiutata con E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO
 --   20) listino in vigore: l'attivazione congela la versione in vigore
---   21) versione gia' fissata (anche CHIUSA): l'attivazione la tiene
+--   21) versione gia' fissata (anche finita): l'attivazione la tiene
 --   Catalogo
 --   22) E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO a catalogo, CONFLITTO_STATO, frase in italiano
 -- ------------------------------------------------------------
@@ -257,12 +257,9 @@ SELECT is(
     '15b) …e congela la versione in vigore alla sua emissione');
 
 -- ============================================================
--- 16-17) Versione fissata e CHIUSA
+-- 16-17) Versione fissata e finita
 -- ============================================================
--- La versione 2022 e' scaduta: la chiusura di processo la prende.
-SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni'::regclass,
-                                    (SELECT versione_scad FROM tmp_cl_ctx), 'CHIUSA');
-
+-- La versione 2022 ha la fine passata: e' finita dalla data.
 DO $fx$ BEGIN
     PERFORM pg_temp.offerta('D', (SELECT listino_scad FROM tmp_cl_ctx),
                                  (SELECT versione_scad FROM tmp_cl_ctx));
@@ -272,7 +269,7 @@ SELECT is(
     pg_temp.azione(script.fn_available_actions_offerta(
         (SELECT offerta_id FROM tmp_cl_off WHERE slot = 'D')), 'EMESSA') ->> 'reason',
     'LISTINO_VERSIONE_NON_ATTIVA',
-    '16) versione fissata CHIUSA: «Emetti» spento col motivo LISTINO_VERSIONE_NON_ATTIVA');
+    '16) versione fissata finita: «Emetti» spento col motivo LISTINO_VERSIONE_NON_ATTIVA');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(
@@ -354,7 +351,7 @@ SELECT is(
         $$SELECT * FROM vendite.fn_cambia_stato_contratto(%s, 'ATTIVO')$$,
         (SELECT contratto_id FROM tmp_cl_ctr WHERE slot = 'C3'))),
     NULL,
-    '21a) versione gia'' fissata, anche CHIUSA: l''attivazione passa');
+    '21a) versione gia'' fissata, anche finita: l''attivazione passa');
 
 SELECT is(
     (SELECT d.listino_versione_id FROM vendite.contratti d

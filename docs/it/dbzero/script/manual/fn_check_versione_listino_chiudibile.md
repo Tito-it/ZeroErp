@@ -6,7 +6,6 @@
 >
 > [vendite.fn_programma_chiusura_versione_listino](/dbzero/vendite/funzioni/fn_programma_chiusura_versione_listino) ·
 > [vendite.vw_listini_versioni_azioni](/dbzero/vendite/views/vw_listini_versioni_azioni) ·
-> [vendite.fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute) ·
 > [linee guida SQL](/linee-guida-sql) §12.5
 
 ### 🎯 Scopo

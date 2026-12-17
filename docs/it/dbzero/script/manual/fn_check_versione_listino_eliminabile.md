@@ -9,7 +9,7 @@
 > [linee guida SQL](/linee-guida-sql) §12.5
 
 ### 🎯 Scopo
-(28-10-2026 — brief `brief-modello-documento-vendita` §16.11, E-1, E-2, E-3; rivisto il 1-11-2026)
+(28-10-2026 — brief `brief-modello-documento-vendita` §16.11, E-1, E-2, E-3; rivisto il 16-12-2026)
 
 **Perché una versione di listino non si elimina.** Restituisce l'elenco dei motivi
 (`codice`, `reason`, `reason_key`, `dettaglio`, `valori`); il primo è quello che si solleva.
@@ -17,7 +17,7 @@ Elenco vuoto = si elimina. Non solleva.
 
 | # | Codice | Quando |
 | --- | --- | --- |
-| 1 | `E_LISTINO_VERSIONE_NON_ELIMINABILE` | la versione non è in bozza: attiva o chiusa, è stata usata per i prezzi |
+| 1 | `E_LISTINO_VERSIONE_NON_ELIMINABILE` | la versione non è in bozza: attivata, anche se finita, è stata usata per i prezzi |
 | 2 | `E_LISTINO_VERSIONE_CITATA` | la versione è in bozza, ma un documento la usa: un contratto, un'offerta, un'attività di commessa (la versione o una sua riga) |
 
 ### Regole

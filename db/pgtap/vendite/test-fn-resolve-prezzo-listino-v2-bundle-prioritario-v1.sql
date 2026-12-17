@@ -17,7 +17,7 @@
 --   contratto nascono qui. Prima il file CERCAVA composito, BA e listino nel
 --   database: da zero non trovava niente e i sette test andavano in skip — verde
 --   per sottrazione. E la versione restava in BOZZA, che il resolver non legge
---   (fn_listino_versione_in_vigore: ATTIVA o CHIUSA).
+--   (fn_listino_versione_in_vigore: fuori dalla bozza).
 --
 -- LA FIXTURE — il bundle P con due figli in distinta:
 --   F1: solo riga di bundle (75), nessuna riga standalone;

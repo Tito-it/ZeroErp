@@ -1,9 +1,10 @@
 # Brief DB — La versione di listino: chiusa dalle date, non da uno stato scritto
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-16
+## ⏭️ Chi riparte — aggiornato al 2026-12-17
 
-**Riparte: la sessione DB, col giro 1b** (§11.3): ritira CHIUSA. Il team BE/FE ha chiuso il 2026-12-16 la sua metà del giro 1a,
-R-3 e il censimento R-2 (§14). Prima del 1b gli resta il giro a video (§14.3): lo smoke è verde. Il giro 1a (§13: `20261216-10` … `-29` e due CSV)
+**Riparte: il team BE/FE**, con le ricadute del §16.5 e il giro a video (§14.3). Il giro 1b, che ritira CHIUSA (`20261216-48` … `-57` e
+nove CSV, §16), è applicato su dbdev il 2026-12-16; la doc è rigenerata e i pgTAP del §16.3 sono verdi il 2026-12-17.
+Il team BE/FE ha chiuso il 2026-12-16 la sua metà del giro 1a, R-3 e il censimento R-2 (§14). Il giro 1a (§13: `20261216-10` … `-29` e due CSV)
 è applicato su dbdev e sullo scratch il 2026-12-16, la doc è rigenerata e i pgTAP sono verdi. Il giro 0 (`20261216-01` … `-05`, §12.6) è applicato su dbdev il 2026-12-16 e i
 suoi pgTAP sono verdi come app. L'ordine: giro 0 (sconto), giro 1a, metà BE/FE, giro 1b, giro 2
 (il contratto segue il listino, D-9). L'analisi critica del 2026-12-16 è nel §11; le decisioni **rilette dopo D-9** sono nel §12. Il modello è deciso e confermato (§1): la versione di listino tiene la sola
@@ -27,14 +28,16 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 | 6 | ✅ sessione DB | Il giro 1a, che aggiunge: i lettori dalla data, lo stato visibile, D-2, D-5, D-8, i pgTAP. Scritto e provato sullo scratch (2026-12-16) | §13 | — |
 | 6b | ✅ Tid | L'apply del giro 1a, la doc rigenerata, i pgTAP verdi (2026-12-16) | §13.4 | — |
 | 7 | team BE/FE | ✅ (2026-12-16) La sua metà, dal censimento di R-1 e dal giro 1a. Lo smoke è verde, resta il giro a video | §10.5, §13.5, §14.1, §14.3 | — |
-| 7b | sessione DB | Il giro 1b, che toglie: la conversione delle righe, il ritiro di CHIUSA, la lista 112 sullo stato visibile | §11.3 | 7 |
+| 7b | ✅ sessione DB | Il giro 1b, che toglie: la conversione delle righe, il ritiro di CHIUSA, la lista 112 sullo stato visibile. Scritto e provato sullo scratch (2026-12-16) | §11.3, §15, §16 | — |
+| 7e | ✅ Tid | L'apply del giro 1b (2026-12-16), la doc rigenerata, i pgTAP verdi (2026-12-17) | §16.3 | — |
+| 7f | team BE/FE | Le ricadute del 1b: policy rigenerate, un testo di ripiego, commenti e mock | §16.5 | 7e |
 | 7c | team BE/FE | ✅ (2026-12-16) R-2: il censimento dei lettori della versione scritta sul contratto | §11.7, §14.2 | — |
 | 7d | sessione DB, poi BE/FE | Il giro 2: il contratto segue il listino (D-9), salvo i contratti a prezzi bloccati (P-2) | §11.7, §12.2, §12.5 | 6, 7c, 5g |
 | 5g | Tid | ✅ B-1 … B-3, le regole dei prezzi bloccati (2026-12-16) | §12.5 | — |
 | 8 | sessione DB | Le guide e la chiusura del brief | §5, §9 | 7b, 7d |
 
-**Decisioni aperte di Tid**: nessuna. Il via al giro 0 e quello al giro 1a sono del 2026-12-16.
-**Da committare**: niente. Il giro 1a è nel commit `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
+**Decisioni aperte di Tid**: nessuna. Il via al giro 0, al giro 1a e alla scrittura del giro 1b sono del 2026-12-16; l'apply del 1b lo fa Tid.
+**Da committare**: il giro 1b (changeSet, CSV, pgTAP, guide, `manual/`, questo brief). Il giro 1a è nel commit `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
 il 2026-12-16 su `dev/backend-tid`.
 
 **Brief vicini verificati** (2026-12-13):
@@ -75,6 +78,11 @@ il 2026-12-16 su `dev/backend-tid`.
   `processi-pgagent-funzionali` aggiornate nello stesso giro. Nominano ancora il job che scrive CHIUSA, perché c'è
   fino al 1b: le due righe si tolgono lì. `gestione-ordini`, `gestione-preventivi` e `gestione-offerte-commerciali`
   **coerenti**: non descrivono lo stato di una versione finita;
+* giro 1b (2026-12-16): `gestione-listini`, `processi-pgagent-funzionali`, `modello-documento-di-vendita` e
+  `processi-automatici-classe-e-identita` **indietro** sulla chiusura del job, aggiornate nello stesso giro;
+  `gestione-offerte-commerciali` **indietro** sul codice della versione non attiva (in bozza o finita), aggiornata;
+  `gestione-preventivi` **indietro** sul registro delle chiusure (nominava la versione di listino), aggiornata nella revisione;
+  `distinta-dei-kit`, `pgtap-come-si-scrive-un-test` e `gestione-code-di-lavoro` **coerenti**;
 * `automazione-db` (aggiunta il 2026-12-15): **coerente**. Cita solo la tabella
   `dbops.automazione_chiusura_scadenze`, che resta per contratti e preventivi.
 
@@ -125,12 +133,16 @@ il 2026-12-16 su `dev/backend-tid`.
 - [x] I pgTAP del perimetro (Tid, verdi il 2026-12-16, §13.4)
 
 **Fase 2-bis — Il giro 1b, toglie (dopo la Fase 3, §11.3)**
-- [ ] La conversione delle versioni CHIUSA, il ritiro di CHIUSA, del passaggio, del verbo e della riga del job col suo bersaglio
-- [ ] L'esclusione sul solo stato attivato (CSV dell'automazione)
-- [ ] Gli helper pgTAP, la riga 1156 della lista 112, la descrizione «Attivata» (D-3)
-- [ ] Il ritiro di `stato_versione` da `vendite.fn_prezzi_legame_oltre_la_fine`
-- [ ] La bonifica dei prezzi dei componenti, ripetuta (§13.3)
-- [ ] Le righe delle guide sul job che scrive CHIUSA
+- [x] La ricognizione sul catalogo dopo il giro 1a (2026-12-16, §15)
+- [x] La conversione delle versioni CHIUSA, il ritiro di CHIUSA, del passaggio, del verbo e della riga del job col suo bersaglio (2026-12-16)
+- [x] L'esclusione sul solo stato attivato, col registro dell'automazione (2026-12-16)
+- [x] L'helper pgTAP, la riga 1156 della lista 112, la descrizione «Attivata» (D-3) (2026-12-16)
+- [x] Il ritiro di `stato_versione` da `vendite.fn_prezzi_legame_oltre_la_fine` (2026-12-16)
+- [x] La bonifica dei prezzi dei componenti, ripetuta (§13.3) (2026-12-16)
+- [x] I pgTAP, le guide e le pagine `manual/` (2026-12-16)
+- [x] L'apply di `20261216-48` … `-57` coi nove CSV (Tid, 2026-12-16), e la doc autogenerata (2026-12-17)
+- [x] I pgTAP del §16.3, verdi su dbdev (2026-12-17)
+- [ ] Le ricadute BE/FE del §16.5
 
 **Fase 3 — Il giro BE/FE**
 - [x] La metà applicativa di R-1 e del giro 1a (§10.5, §13.5), coi test verdi (2026-12-16, §14.1)
@@ -868,7 +880,7 @@ non è fatto, quelle righe non si riallineano.
 **Non toccato, da sapere:** l'ordine generato da un'offerta (`vendite.fn_offerta_righe_espanse`) porta il prezzo del periodo del
 listino: un ordine non ha periodicità.
 
-## 13. Il giro 1a, scritto il 2026-12-16 (da applicare)
+## 13. Il giro 1a, scritto e applicato il 2026-12-16
 
 Via di Tid del 2026-12-16. Aggiunge, secondo il §11.3: CHIUSA resta nel vocabolario e il job continua a scriverla, ma
 nessuna regola ne dipende. I lettori scrivono «attivata» come **non iniziale**, quindi una CHIUSA si comporta come
@@ -1048,3 +1060,133 @@ Corretto:
 **Guide verificate** sugli oggetti della versione (`guide_coinvolte.py --oggetti`): `gestione-listini` e
 `gestione-commesse` coerenti col codice; `gestione-preventivi` coerente, passa dallo stesso risolutore senza contratto;
 `gestione-contratti` e `processi-pgagent-funzionali` restano al giro 2 e al 1b, come sopra.
+
+## 15. La ricognizione del giro 1b (sessione DB, 2026-12-16)
+
+Letta sul catalogo dello scratch, col giro 1a applicato, e cercando nel repo. Sola lettura: nessun changeSet scritto o provato.
+
+### 15.1 Chi legge ancora il codice CHIUSA
+
+* **Lato BE/FE: nessuno.** Restano commenti e finte risposte nei test (`test_listini_service`). `stato_visibile` è già
+  nell'ordinamento del backend: la riga 1156 della lista 112 può cambiare.
+* **Lato DB, tre corpi**: `vendite.fn_chiudi_versioni_listino_scadute` (si ritira),
+  `vendite.trgfn_listini_versioni_guard_transizione_stato` (il ramo CHIUSA), `dbops.fn_pgtap_porta_a_stato` (il ramo, il
+  messaggio e il filtro che ammette i passaggi di processo). Negli altri `CHIUSA` è parte di un motivo, di un codice
+  d'errore o di un commento.
+* **COMMENT**: 23 oggetti la nominano, non tutti parlando dello stato del listino. Si rileggono uno per uno.
+* **pgTAP**: 13 file la usano nel codice, altri 5 la nominano nei soli commenti. `dbops/test-fn-apply-chiusura-scadenze-v1`
+  prova il framework col verbo proprio sulla versione di listino: passa a contratti o preventivi, per non perdere la prova.
+
+### 15.2 Due regole che il §4.5 non diceva
+
+1. **I trigger non si riaccendono con controlli in sospeso.** Su `vendite.listini_versioni` ci sono due trigger differiti
+   (`trg_listini_versioni_a10_listini_require_attivo_ins_upd`, `trg_listini_versioni_a10_stati_doc_listino_versioni_requ_7e7d3a`).
+   Se la conversione dello stato ne accoda uno, l'`ALTER TABLE` che riaccende i trigger fallisce. Serve
+   `SET CONSTRAINTS ALL IMMEDIATE` fra l'`UPDATE` e la riaccensione.
+2. **Prima si ferma chi scrive CHIUSA, poi si converte.** La riga del registro delle chiusure e il verbo escono prima della
+   conversione. Altrimenti il job, passando in mezzo, riscrive CHIUSA e la cancellazione della riga 3 del
+   vocabolario si ferma sulla chiave esterna.
+
+### 15.3 L'ordine del giro
+
+1. Via la riga 1 del registro delle chiusure e il suo bersaglio (CSV e `DELETE`), poi il verbo.
+2. La conversione delle righe CHIUSA, e la bonifica ripetuta dei prezzi dei componenti (§13.3).
+3. `DELETE` della riga 2 della matrice, poi della riga 3 del vocabolario, coi CSV; la descrizione «Attivata».
+4. Il guard di transizione senza il ramo CHIUSA, l'esclusione sul solo id 2, `stato_versione` fuori da
+   `vendite.fn_prezzi_legame_oltre_la_fine`, la riga 1156, gli helper e i COMMENT.
+5. I pgTAP, le guide, le pagine `manual/`; la prova da zero (§11.14 delle linee guida SQL).
+
+Il giro a video (§14.3) non blocca la scrittura del 1b: prova il codice BE/FE, che non legge più CHIUSA. Conviene farlo
+prima dell'**apply**, così un difetto a video si attribuisce al giro giusto.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti`): `gestione-listini` e `processi-pgagent-funzionali` **indietro** nel 1b,
+nelle righe sul job; le altre quattro trovate si rileggono durante il giro.
+
+## 16. Il giro 1b, scritto e applicato il 2026-12-16
+
+Applicato da Tid il 2026-12-16 alle 21:35 su dbdev, e sullo scratch; doc rigenerata e pgTAP verdi il 2026-12-17.
+
+### 16.1 I changeSet
+
+| Numero | Fase | Che cosa fa |
+| --- | --- | --- |
+| `-48` | `20_code` | Il guard di transizione senza il ramo CHIUSA. Le condizioni dell'attivazione valgono per ogni arrivo fuori dallo stato `iniziale`: il guard non nomina più nessun codice |
+| `-49` | `20_code` | `vendite.fn_prezzi_legame_oltre_la_fine` senza `stato_versione` (ricreata, coi permessi) |
+| `-50` | `20_code` | `dbops.fn_pgtap_porta_a_stato`: della versione di listino conosce la sola attivazione |
+| `-51` | `20_code` | I COMMENT di colonna, vocabolario, matrice, trigger della porta e `fn_chiudi_preventivi_scaduti`; la policy dei listini e due colonne del registro delle chiusure |
+| `-52` | `80_data` | Via la versione di listino dal registro delle chiusure e dai bersagli del processo |
+| `-53` | `80_data` | Le versioni CHIUSA tornano ATTIVA |
+| `-54` | `80_data` | Via il passaggio ATTIVA → CHIUSA e lo stato CHIUSA |
+| `-55` | `80_data` | La bonifica dei prezzi dei componenti, seconda corsa |
+| `-56` | `90_end` | `ex_listini_versioni_no_overlap` sul solo id 2 |
+| `-57` | `90_end` | Via `vendite.fn_chiudi_versioni_listino_scadute`; si ferma se il registro la dichiara ancora |
+
+CSV: `stati_doc_listino_versioni`, `transizioni_stati_listino_versioni`, `automazione_chiusura_scadenze`,
+`processi_bersagli`, `automazione_overlap`, `lista_colonna` (riga 1156), `coda_lavori_tipi` (la descrizione di
+`CHIUSURA_SCADENZE`), `messaggi_errore` (causa e soluzione di `E_VERSIONE_STATO_TRANSIZIONE_INVALIDA`, causa di
+`E_LISTINO_VERSIONE_NON_ELIMINABILE`, soluzione di `E_LISTINO_CON_STORIA_NON_SPEGNIBILE`), `codici_errore` (le note di sette codici).
+
+Il vincolo si ricrea nel `-56` e non dal framework, che salta un vincolo già esistente.
+
+### 16.2 Prove sullo scratch, in `ROLLBACK`
+
+* **Il lotto dei dieci** gira per intero. La `preCondition` del `-57` sullo scratch risponde «non girerebbe» perché si legge prima
+  della prova: nell'ordine vero la riga l'ha già tolta il `-52`.
+* **La conversione**, su righe costruite: una CHIUSA ultima del listino, una ferma, una senza prezzi e una attivata senza
+  fine. Le tre chiuse diventano ATTIVA, con le stesse date; restano finite, e la ferma resta ferma. I trigger sono tutti riaccesi.
+* **I rollback**, in ordine inverso: le tre tornano CHIUSA, i cataloghi come prima, corpi, commenti e permessi delle quattro
+  funzioni identici.
+* **I pgTAP**: 51 file del perimetro, senza e con i changeSet e i CSV simulati. Nessun rosso nuovo dopo la correzione di
+  `dbops/test-presidi-debito-dichiarato` (usava la versione di listino come bersaglio d'esempio: ora il contratto).
+* **Non provato**: il caricamento dei CSV da Liquibase; i test girati come applicazione; la ricostruzione da zero, che è
+  stata solo riletta (il CSV dell'overlap si carica dopo il `20261028-30`, quindi vince il predicato nuovo).
+
+Rossi che c'erano già, uguali con e senza il giro: quattro file sono rossi perché la prova gira da proprietario
+(`catalogo/test-chiudi-legame-con-prezzi-v1` 10, `script/test-doc-verbo-comune-e-porta-v1` 23 e 24,
+`vendite/test-contratto-al-modello-v1` 22, `vendite/test-ordine-al-modello-v1` 17). ⚠️ `script/test-rubinetto-primo-motivo-v1` 5
+conta 79 funzioni e ne aspetta 78: non viene da questo giro, va capito a parte.
+
+**La revisione (`/verifica-db`, 2026-12-16)** non ha trovato difetti nei corpi né nell'ordine dei changeSet. Ha corretto i testi
+che parlavano ancora della chiusura senza nominare CHIUSA: il tipo di lavoro della coda, due messaggi, due note di codice, la
+policy dei listini e gli esempi del registro (`-51`), quattro pagine `manual/` e gli esempi di nome dei job in
+`processi-pgagent-funzionali`. Ha riprovato la conversione e i rollback su righe costruite: dopo il ritorno restano
+diverse le colonne di audit, la descrizione «Attivata» (viene dal CSV) e le note delle due righe dei registri, più corte.
+Riletti 110 file pgTAP sullo scratch, senza e con il giro: nessun rosso nuovo.
+
+**Dopo l'apply (2026-12-17)**, su dbdev e col runner normale: `dbops/test-fn-pgtap-porta-a-stato-v1` era rosso, perché monta un
+trigger su `vendite.listini_versioni` e l'applicazione non ne ha il permesso; la prova da proprietario non lo vedeva. Ora dichiara
+il runner owner col motivo. I 16 file pgTAP del giro sono verdi, 14 come applicazione e 2 come owner.
+
+### 16.3 Che cosa toccava a Tid (fatto il 2026-12-17)
+
+1. Il giro a video del BE/FE (§14.3), consigliato prima dell'apply: **resta da fare**, ora a giro applicato.
+2. L'apply, e la doc rigenerata: la pagina autogenerata del verbo ritirato sparisce lì (la sua pagina `manual/` è già tolta).
+3. I pgTAP. Cambiati: `vendite/test-listino-versione-al-modello-v1`, `-versione-in-vigore-v1`, `-versione-finita-dalle-date-v1`,
+   `-riga-scrivibile-v1`, `-rettifica-riga-v1`, `-variazione-percentuale-v1`, `-spegnimento-storia-v1`,
+   `-stati-dal-vocabolario-v1`, `vendite/test-guard-esclusione-figlio-bundle-v1`, i due di `vendite/offerte_commerciali`
+   (`test_offerte_commerciali_state_machine`, `test-offerta-emissione-congela-listino-v1`),
+   `dbops/test-fn-apply-chiusura-scadenze-v1`, `dbops/test-fn-pgtap-porta-a-stato-v1`, `dbops/test-presidi-debito-dichiarato`.
+   Altri due cambiano nei soli commenti.
+
+### 16.4 Garanzie ritirate
+
+| Che cosa si toglie | Chi ci contava | Esito |
+| --- | --- | --- |
+| Lo stato CHIUSA e il passaggio che ci arrivava | i tre corpi del §15.1 | due riscritti, uno ritirato |
+| La colonna `stato_versione` | nessuno, DB e applicazione (§14.1) | non ne dipende nessuno |
+| L'esclusione sull'id 3 | le versioni finite, che ora hanno l'id 2 | coperte: il vincolo vale per ogni attivata, anche finita |
+| «Una finita non si riattiva» detta dalla matrice | il verbo dell'attivazione | risponde `E_DOC_GIA_NELLO_STATO`; si riapre con «Chiudi» (D-2) |
+
+Nei corpi di `vendite.fn_listino_versione_in_vigore` e `vendite.fn_resolve_prezzo_listino_v2_esito` resta un commento che nomina
+CHIUSA: si corregge alla prima riscrittura (§11.5).
+
+### 16.5 Al team BE/FE, dopo l'apply
+
+* Rigenerare `error_policies_generated.py`: cambiano le note di sette codici.
+* `error_messages_fallback.py`, `E_VERSIONE_STATO_TRANSIZIONE_INVALIDA`: il testo di ripiego parla ancora della chiusura
+  automatica a fine validità. Il messaggio del DB non è cambiato, causa e soluzione sì.
+* La doc dell'API, che descrive ancora il prima: `docs/it/backend/vendite/manual/api_listini.md`, riga del campo `stato` («il job scrive
+  ancora `CHIUSA`»), e `docs/it/backend/catalogo/manual/api_catalogo.md`, `stato_versione` fra i campi dei prezzi del legame.
+* `listini_repository.py`: i commenti sullo stato; `test_listini_service.py`: le finte risposte con CHIUSA.
+* La lista 112 ordina e filtra la colonna dello stato su `stato_visibile`, già ammesso dal repository.
+* Nessuna urgenza: nessun codice applicativo legge CHIUSA o `stato_versione` (§14.1).

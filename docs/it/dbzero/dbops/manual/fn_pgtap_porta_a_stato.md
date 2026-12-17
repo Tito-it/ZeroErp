@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_pgtap_porta_a_stato`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,6 @@
 > * [script.fn_doc_stato_id](/dbzero/script/funzioni/fn_doc_stato_id) — lo stato voluto, per codice
 > * [dbops.fn_pgtap_concedi_azione](/dbzero/dbops/funzioni/fn_pgtap_concedi_azione) — l'azione del passaggio concessa all'operatore del contesto
 > * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) — il lock che rende necessaria la forma «bozza, righe, transizioni»
-> * [vendite.fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute) — il verbo di processo che chiude una versione di listino
 >
 > Guide:
 >
@@ -58,17 +57,17 @@ un elenco.
 | reso | la conferma o l'annullo del reso | solo i manuali |
 | fattura | il verbo di processo della fattura | manuali e di processo, i soli della fattura singola |
 | lotto di fatturazione | il verbo del lotto sui passaggi manuali, il passo della pipeline sugli altri | manuali e di processo, i soli del lotto |
-| versione di listino | l'attivazione (che chiude anche le versioni precedenti sovrapposte) o la chiusura delle scadute | manuali e di processo |
+| versione di listino | l'attivazione (che chiude anche le versioni precedenti sovrapposte) | solo i manuali |
 
-Gli stati di **processo** delle testate della prima metà non sono nel percorso: si
+Gli stati di **processo** delle testate con i soli passaggi manuali non sono nel percorso: si
 costruiscono facendo accadere la causa. L'ordine evaso o parzialmente evaso si costruisce
 evadendo ([dbops.fn_pgtap_crea_ddt_da_ordine](/dbzero/dbops/funzioni/fn_pgtap_crea_ddt_da_ordine));
 l'offerta superata creando una revisione; l'annullo di un'offerta con legami passa dal suo
 verbo d'annullo, non da qui.
 
 Alcuni stati vogliono un dato che il test scrive prima di chiederli: il contratto cessato
-vuole la fine validità arrivata; la versione di listino chiusa vuole la fine validità già
-passata. Il lotto si porta avanti **vuoto**: un lotto con fatture si muove col giro del
+vuole la fine validità arrivata. Una versione di listino **finita** non è uno stato da chiedere: si
+costruisce attivata, con la fine validità passata. Il lotto si porta avanti **vuoto**: un lotto con fatture si muove col giro del
 dominio.
 
 Una testata con la porta di cui la fixture non conosce il verbo si ferma.
@@ -105,12 +104,7 @@ chiesto**. Gli errori di un passo sono quelli del verbo.
 
 ⭐ Lo stato raggiunto si **confronta** con quello chiesto, per ogni testata: un verbo che non
 porta dove deve è un errore del test, non uno stato da restituire come se fosse quello voluto.
-Il caso che lo rende necessario è la **chiusura di una versione di listino**: il verbo di
-processo chiude tutte le versioni attive scadute che l'operatore vede, non solo quella chiesta,
-e se la versione chiesta non è scaduta non la tocca e non dice niente. La fixture allora
-solleva, nominando lo stato rimasto (attiva); il test scrive prima la fine validità passata. ⚠️
-Il verbo resta globale: chiudendo la versione chiesta chiude anche le altre versioni scadute
-del test.
+La fixture solleva, nominando lo stato rimasto.
 
 Esce con i vincoli **richiusi** (`IMMEDIATE`), come ogni helper di fixture.
 
@@ -121,9 +115,9 @@ Esce con i vincoli **richiusi** (`IMMEDIATE`), come ogni helper di fixture.
 * `db/pgtap/vendite/test-righe-e-componenti-debiti-residui-v1.sql` — l'ordine in bozza con le
   righe arriva a confermato per la matrice; uno stato che il catalogo non ha e un documento che
   la fixture non conosce sono eccezioni, non ritorni muti.
-* `db/pgtap/dbops/test-fn-pgtap-porta-a-stato-v1.sql` — una versione di listino senza fine,
-  chiesta chiusa, solleva e nomina lo stato rimasto; con la fine passata arriva a chiusa; una
-  testata già nello stato chiesto lo restituisce senza passi.
+* `db/pgtap/dbops/test-fn-pgtap-porta-a-stato-v1.sql` — una versione di listino con lo
+  stato tenuto fermo solleva e nomina lo stato rimasto, e senza il blocco arriva ad attivata; una
+  testata già nello stato chiesto lo restituisce senza passi; uno stato che il vocabolario non ha solleva.
 * `db/pgtap/dbops/test-fn-pgtap-crea-lotto-v1.sql` — il lotto vuoto raggiunge lo stato chiesto,
   e lo stato tornato è quello vero.
 * I presidi dei builder di documento (`db/pgtap/dbops/test-fn-pgtap-crea-*-v1.sql`) la usano per
@@ -144,6 +138,8 @@ Esce con i vincoli **richiusi** (`IMMEDIATE`), come ogni helper di fixture.
 * 2026-10-28 — la versione di listino sotto la porta (§16).
 * 2026-11-08 — lo stato raggiunto si confronta con quello chiesto: se il passaggio non è
   avvenuto solleva, invece di restituire lo stato di prima.
+* 2026-12-16 — la versione di listino ha il solo passaggio dell'attivazione
+  (`brief-db-listino-versione-chiusa-dalle-date`).
 
 ---
 

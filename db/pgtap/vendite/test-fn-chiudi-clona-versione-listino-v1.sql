@@ -32,7 +32,7 @@
 --   5) ⛔ il verbo su VA a ieri: E_LISTINO_VERSIONE_FINE_NEL_PASSATO
 --   6) ⛔ il verbo su VB: E_LISTINO_VERSIONE_NON_CHIUDIBILE
 --   7) il verbo su VA a oggi+30: la fine di prima (nessuna) e quella nuova
---   8) ...VA finisce a oggi+30 ed e' ancora ATTIVA (CHIUSA la scrive il job)
+--   8) ...VA finisce a oggi+30 ed e' ancora ATTIVA (lo stato non cambia con la fine)
 --   9) il verbo su VA senza data: la chiusura si toglie
 --  10) il verbo su VA a oggi: oggi e' ammesso
 --  11) ⛔ «Clona» VA da prima della sua decorrenza: E_LISTINO_VERSIONE_CLONE_PRIMA_DELLA_SORGENTE

@@ -1,13 +1,12 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.automazione_chiusura_scadenze`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 16 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
 > * [vendite.contratti](/dbzero/vendite/tabelle/contratti) — bersaglio: il contratto cessa alla scadenza
-> * [vendite.listini_versioni](/dbzero/vendite/tabelle/listini_versioni) — bersaglio: la versione di listino si chiude alla scadenza
 > * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — bersaglio: il preventivo emesso scade
 > * [dbops.coda_lavori](/dbzero/dbops/tabelle/coda_lavori) — dove la chiusura arriva come lavoro, uno per azienda
 >
@@ -58,7 +57,7 @@ potrebbero contraddirsi.
 
 ### ⭐ Una testata sotto la porta si chiude col suo verbo
 
-Le testate che seguono il modello del documento (oggi contratto, versione di listino e preventivo)
+Le testate che seguono il modello del documento (oggi, fra i bersagli, contratto e preventivo)
 hanno lo stato protetto dalla porta `script.trgfn_doc_stato_solo_dal_verbo`: lo stato lo scrive
 solo un verbo, e una scrittura diretta della colonna è rifiutata. Per loro il framework non scrive
 lo stato: chiama il verbo dichiarato in `verbo_chiusura`, una funzione senza argomenti, qualificata
@@ -77,9 +76,12 @@ Porta e verbo si guardano **prima** di scegliere come scrivere lo stato, con qua
 | non dichiara un verbo, e la tabella è sotto la porta | rifiuta la riga: è una configurazione non valida, perché la scrittura diretta sarebbe respinta |
 | non dichiara un verbo, e la tabella non ha la porta | scrive lo stato direttamente |
 
-Oggi tutte e tre le righe del seed sono testate sotto la porta, con il loro verbo:
-`vendite.fn_cessa_contratti_scaduti`, `vendite.fn_chiudi_versioni_listino_scadute` e
-`vendite.fn_chiudi_preventivi_scaduti`.
+Oggi le due righe del seed sono testate sotto la porta, con il loro verbo:
+`vendite.fn_cessa_contratti_scaduti` e `vendite.fn_chiudi_preventivi_scaduti`.
+
+⚠️ La **versione di listino** non è un bersaglio: non ha uno stato «chiusa» da scrivere, che sia finita lo
+dice la sua fine validità
+([`vendite.fn_listino_versione_stato_visibile`](/dbzero/vendite/funzioni/fn_listino_versione_stato_visibile)).
 
 ---
 
@@ -101,8 +103,7 @@ riga e il motore la rifiuterebbe (`E_AUTOMAZIONE_CHIUSURA_CONFIG_INVALIDA`, moti
 Senza, arruolerebbe un'altra tabella nel giro senza dirlo, che è il difetto per cui la colonna
 esiste.
 
-I bersagli portano l'emittente: il contratto e il preventivo con una colonna propria, la
-versione di listino attraverso il listino. La row level security fa il perimetro.
+I bersagli portano l'emittente con una colonna propria. La row level security fa il perimetro.
 
 ---
 
@@ -116,17 +117,18 @@ giro successivo la salta.
 
 ### Test
 
-* `db/pgtap/dbops/test-fn-apply-chiusura-scadenze-v1.sql` — il giro col verbo su versione di
-  listino e contratto, l'idempotenza, i rifiuti di una riga che punta a una tabella, una colonna o
+* `db/pgtap/dbops/test-fn-apply-chiusura-scadenze-v1.sql` — il giro col verbo su preventivo
+  e contratto, l'idempotenza, i rifiuti di una riga che punta a una tabella, una colonna o
   un codice inesistente, una testata sotto la porta senza verbo o con un verbo che non esiste.
 * `db/pgtap/dbops/test-chiusura-scadenze-classe.sql` — la colonna `classe`, il CHECK che ammette
   solo `DOMINIO`, il `NOT NULL` come cancello, i bersagli del seed tutti `DOMINIO`, il motore senza
   argomenti e il suo rifiuto di un bersaglio di altra classe; il verbo usato anche con
   `tipo_stato = VARCHAR`, e una testata `VARCHAR` sotto la porta senza verbo rifiutata.
 * `db/pgtap/dbops/test-chiusura-scadenze-audit-v1.sql` — un giro scrive la sua riga di audit.
-* `db/pgtap/vendite/test-listino-versione-al-modello-v1.sql` e
-  `db/pgtap/vendite/test-preventivo-scadenza-v1.sql` — la riga del seed della versione di listino e
-  del preventivo, e la chiusura attraverso il loro verbo.
+* `db/pgtap/vendite/test-preventivo-scadenza-v1.sql` — la riga del seed del preventivo, e la
+  chiusura attraverso il suo verbo.
+* `db/pgtap/vendite/test-listino-versione-al-modello-v1.sql` — i bersagli del seed sono contratti e
+  preventivi, e i loro verbi esistono.
 
 ---
 
@@ -147,6 +149,8 @@ giro successivo la salta.
 * 2026-11-08 — `classe` ammette solo `DOMINIO` (prima anche `MANUTENZIONE` e `AMMINISTRAZIONE`,
   che il motore avrebbe lavorato con l'identità di ogni azienda); porta e verbo valgono per ogni
   `tipo_stato` (prima il verbo si leggeva solo con `FK` sotto la porta).
+* 2026-12-16 — esce la versione di listino, col suo verbo: che sia finita lo dice la data
+  (`brief-db-listino-versione-chiusa-dalle-date`).
 
 ---
 

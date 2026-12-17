@@ -149,7 +149,6 @@ search:
 - [fn_chiudi_contratto_per_successione](funzioni/fn_chiudi_contratto_per_successione.md) — `vendite.fn_chiudi_contratto_per_successione(...)` è la **seconda metà** del meccanismo di successione: dopo che [`fn_contratto_sovrapposto`](/dbzero/vendite/funzioni/fn_contratto_sovrapposto) ha individuato un contratto in conflitto, questa funzione lo **accorcia** per fare spazio al nuovo, impostando:
 - [fn_chiudi_preventivi_scaduti](funzioni/fn_chiudi_preventivi_scaduti.md)
 - [fn_chiudi_riconsegna_reso](funzioni/fn_chiudi_riconsegna_reso.md) — (rev 2026-07-26)
-- [fn_chiudi_versioni_listino_scadute](funzioni/fn_chiudi_versioni_listino_scadute.md)
 - [fn_classe_emittibilita_per_giro](funzioni/fn_classe_emittibilita_per_giro.md) — (latest review 12-09-2026)
 - [fn_cleanup_fatture_by_ids](funzioni/fn_cleanup_fatture_by_ids.md) — La funzione **`vendite.fn_cleanup_fatture_by_ids()`** è il **proprietario unico** del ripristino: cancella le fatture indicate e riporta indietro **tutto** ciò che avevano consumato.
 - [fn_clona_versione_listino](funzioni/fn_clona_versione_listino.md)

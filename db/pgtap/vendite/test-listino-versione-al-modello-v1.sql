@@ -7,8 +7,7 @@
 --   vincoli sugli id (-04), la mappa (-06), la fn_check dell'attivazione
 --   (-07), il guard di transizione sulla matrice (-08), il guard per stato
 --   (-09), la nascita (-10), il lettore delle precedenti (-11), il verbo
---   dell'attivazione (-12), la chiusura a scadenza (-13) e il suo registro
---   (-05, -14), la superficie della lista (-15), la fixture (-24, -25), la
+--   dell'attivazione (-12), la superficie della lista (-15), la fixture (-24, -25), la
 --   porta (-26); il ramo «inesistente» del verbo (-32); la porta della fine
 --   di una ATTIVA (20261029-07 … -09: il caso 11 chiude V1 dall'attivazione,
 --   la chiusura programmata di V2 passa dal verbo «Chiudi»).
@@ -22,23 +21,26 @@
 --   V1  oggi-30 .. aperta   ATTIVA dalla fixture (con la riga d'appoggio)
 --   V2  oggi    .. aperta   BOZZA, senza prezzi, poi con un prezzo: ATTIVA,
 --                           e V1 si chiude a oggi-1
---   V1                      ATTIVA con la fine passata: la chiusura a
---                           scadenza la porta a CHIUSA
+--   V1                      ATTIVA con la fine passata: finita, e lo dice
+--                           la data; nessun processo le cambia lo stato
 --   V3  oggi+30 .. aperta   BOZZA che si cancella
 --
 -- ⭐ Prende il posto di vendite/test-listini-versioni-guard-transizione-stato-v1
 --   (ritirato nel giro: provava il guard con UPDATE diretti dello stato, che la
 --   porta ora rifiuta). I suoi casi stanno qui: 3 (i passaggi della matrice), 12
---   (lo stesso stato), 15-16 (la chiusura a scadenza, anche quella che non
---   tocca), 19 (da CHIUSA non si torna ATTIVA).
+--   (lo stesso stato), 19 (una finita non si riattiva).
+--
+-- ⚠️ Attesa cambiata (brief-db-listino-versione-chiusa-dalle-date, giro 1b):
+--   test 1-4, 15, 16, 19 e 20. Gli stati sono due, BOZZA e ATTIVA: che una
+--   versione sia finita lo dicono le date.
 --
 -- Elenco test (plan 21):
---   1) il vocabolario: 1 BOZZA (iniziale), 2 ATTIVA, 3 CHIUSA (terminale)
---   2) ⛔ gli id scritti nell'esclusione sono quelli di ATTIVA e CHIUSA, e nessun
---      vincolo pretende piu' la fine di una CHIUSA: decide la data
---   3) la matrice: BOZZA -> ATTIVA manuale con attiva_listino; ATTIVA -> CHIUSA di processo
+--   1) il vocabolario: 1 BOZZA (iniziale), 2 ATTIVA, e basta
+--   2) ⛔ l'id scritto nell'esclusione e' quello di ATTIVA, e nessun CHECK lega
+--      lo stato alla fine: decide la data
+--   3) la matrice: un passaggio solo, BOZZA -> ATTIVA, manuale con attiva_listino
 --   4) il registro della chiusura per scadenza: ogni verbo e' una funzione
---      viva senza argomenti; la versione di listino ha il suo
+--      viva senza argomenti; la versione di listino non c'e'
 --   5) la fixture: V1 ATTIVA dal verbo, con la riga d'appoggio
 --   6) la nascita: una versione senza stato nasce BOZZA
 --   7) ⛔ una versione non nasce ATTIVA
@@ -49,11 +51,11 @@
 --  12) ⛔ un secondo «Attiva»: E_DOC_GIA_NELLO_STATO
 --  13) ⛔ di una ATTIVA non si cambia il codice: E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE
 --  14) ⛔ una ATTIVA non si cancella: E_LISTINO_VERSIONE_NON_ELIMINABILE
---  15) la chiusura a scadenza porta V1 a CHIUSA
---  16) ...e non tocca V2, ATTIVA con la fine nel futuro (chiusura programmata)
---  17) ⛔ di una CHIUSA con una versione successiva non si cambia niente, neanche la fine
+--  15) V1, con la fine passata: ancora ATTIVA, e finita
+--  16) V2, con la fine nel futuro (chiusura programmata): ATTIVA e in vigore
+--  17) ⛔ di una finita con una versione successiva non si cambia niente, neanche la fine
 --  18) una BOZZA si cancella
---  19) ⛔ da CHIUSA non si torna ATTIVA: il verbo lo chiede, la matrice lo rifiuta
+--  19) ⛔ una finita non si riattiva: E_DOC_GIA_NELLO_STATO (si riapre con «Chiudi»)
 --  20) ⛔ la porta: UPDATE diretto dello stato
 --  21) ⛔ il verbo su una versione che non c'e' (V3 cancellata):
 --      E_VENDITE_LISTINO_VERSIONE_NOT_FOUND, non un errore tecnico
@@ -92,6 +94,16 @@ RETURNS text LANGUAGE sql STABLE AS $fx$
    WHERE lv.id = p_id;
 $fx$;
 
+-- Scopo: lo stato visibile di una versione, dalle sue date.
+CREATE OR REPLACE FUNCTION pg_temp.visibile(p_id bigint)
+RETURNS text LANGUAGE sql STABLE AS $fx$
+  SELECT sv.codice::text
+    FROM vendite.listini_versioni lv
+   CROSS JOIN LATERAL vendite.fn_listino_versione_stato_visibile(
+                          lv.stato_doc_listino_versione_id, lv.valido_dal, lv.valido_al) sv
+   WHERE lv.id = p_id;
+$fx$;
+
 -- Scopo: l'inizio del messaggio di un codice, fino al primo segnaposto, per
 --   throws_like.
 CREATE OR REPLACE FUNCTION pg_temp.msg(p_codice text)
@@ -106,20 +118,19 @@ $fx$;
 SELECT is(
     (SELECT string_agg(s.id || ':' || s.codice_interno || ':' || s.iniziale || ':' || s.terminale, ', ' ORDER BY s.id)
        FROM config.stati_doc_listino_versioni s WHERE s.attivo),
-    '1:BOZZA:true:false, 2:ATTIVA:false:false, 3:CHIUSA:false:true',
-    '1) il vocabolario: 1 BOZZA iniziale, 2 ATTIVA, 3 CHIUSA terminale');
+    '1:BOZZA:true:false, 2:ATTIVA:false:false',
+    '1) il vocabolario: 1 BOZZA iniziale, 2 ATTIVA, e nessun altro stato');
 
 SELECT ok(
     (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c
       WHERE c.conrelid = 'vendite.listini_versioni'::regclass AND c.conname = 'ex_listini_versioni_no_overlap')
-      LIKE format('%%ARRAY[(%s)::bigint, (%s)::bigint]%%',
-                  script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'ATTIVA'),
-                  script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'CHIUSA'))
+      LIKE format('%%stato_doc_listino_versione_id = %s)%%',
+                  script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'ATTIVA'))
     AND NOT EXISTS (
         SELECT 1 FROM pg_constraint c
          WHERE c.conrelid = 'vendite.listini_versioni'::regclass AND c.contype = 'c'
            AND pg_get_constraintdef(c.oid) LIKE '%stato_doc_listino_versione_id%'),
-    '2) l''esclusione nomina gli id di ATTIVA e CHIUSA del vocabolario, e nessun CHECK lega lo stato alla fine');
+    '2) l''esclusione nomina il solo id di ATTIVA del vocabolario, e nessun CHECK lega lo stato alla fine');
 
 SELECT is(
     (SELECT string_agg(da.codice_interno || '>' || a.codice_interno || ':'
@@ -129,8 +140,8 @@ SELECT is(
        JOIN config.stati_doc_listino_versioni da ON da.id = t.stato_da_id
        JOIN config.stati_doc_listino_versioni a  ON a.id  = t.stato_a_id
       WHERE t.attivo),
-    'BOZZA>ATTIVA:attiva_listino:true, ATTIVA>CHIUSA:-:false',
-    '3) la matrice: «Attiva» manuale con attiva_listino, la chiusura di processo');
+    'BOZZA>ATTIVA:attiva_listino:true',
+    '3) la matrice: il solo «Attiva», manuale con attiva_listino');
 
 SELECT is(
     (SELECT string_agg(r.nome_tabella || '=' || COALESCE(r.verbo_chiusura, '-')
@@ -139,9 +150,8 @@ SELECT is(
                                THEN '(MORTO)' ELSE '' END,
                        ', ' ORDER BY r.nome_tabella)
        FROM dbops.automazione_chiusura_scadenze r WHERE r.attivo),
-    'contratti=vendite.fn_cessa_contratti_scaduti, listini_versioni=vendite.fn_chiudi_versioni_listino_scadute, '
-    'preventivi=vendite.fn_chiudi_preventivi_scaduti',
-    '4) il registro della chiusura per scadenza dichiara i tre verbi, vivi');
+    'contratti=vendite.fn_cessa_contratti_scaduti, preventivi=vendite.fn_chiudi_preventivi_scaduti',
+    '4) il registro della chiusura per scadenza: contratti e preventivi coi verbi vivi, non la versione di listino');
 
 -- ============================================================
 -- 5-7) La fixture e la nascita
@@ -213,7 +223,7 @@ SELECT throws_like(
     '12) un secondo «Attiva»: E_DOC_GIA_NELLO_STATO');
 
 -- ============================================================
--- 13-17) Che cosa si cambia, stato per stato, e la chiusura
+-- 13-17) Che cosa si cambia, e la fine
 -- ============================================================
 SELECT throws_like(
     format($$UPDATE vendite.listini_versioni SET codice_versione = 'PGTAP_V2_BIS' WHERE id = %s$$,
@@ -231,21 +241,22 @@ SELECT throws_like(
 SELECT * FROM vendite.fn_programma_chiusura_versione_listino(
     (SELECT id FROM t_v2), (SELECT d + 10 FROM t_oggi));
 
-CREATE TEMP TABLE t_chiuse AS SELECT vendite.fn_chiudi_versioni_listino_scadute() AS n;
+SELECT is(
+    pg_temp.stato((SELECT listino_versione_id FROM t_lst)) || ':' ||
+    pg_temp.visibile((SELECT listino_versione_id FROM t_lst)),
+    'ATTIVA:FINITA',
+    '15) V1, con la fine passata, resta ATTIVA ed e'' finita: lo dice la data');
 
 SELECT is(
-    pg_temp.stato((SELECT listino_versione_id FROM t_lst)) || ':' || ((SELECT n FROM t_chiuse) >= 1),
-    'CHIUSA:true',
-    '15) la chiusura a scadenza porta V1 (fine passata) a CHIUSA');
-
-SELECT is(pg_temp.stato((SELECT id FROM t_v2)), 'ATTIVA',
-    '16) ...e non tocca V2, ATTIVA con la fine nel futuro');
+    pg_temp.stato((SELECT id FROM t_v2)) || ':' || pg_temp.visibile((SELECT id FROM t_v2)),
+    'ATTIVA:IN_VIGORE',
+    '16) V2, con la fine nel futuro, e'' ancora in vigore');
 
 SELECT throws_like(
     format($$UPDATE vendite.listini_versioni SET valido_al = valido_al - 1 WHERE id = %s$$,
            (SELECT listino_versione_id FROM t_lst)),
     pg_temp.msg('E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE'),
-    '17) di una CHIUSA con una versione successiva non si cambia niente, neanche la fine');
+    '17) di una finita con una versione successiva non si cambia niente, neanche la fine');
 
 CREATE TEMP TABLE t_v3 AS
 WITH ins AS (
@@ -259,20 +270,20 @@ SELECT lives_ok(
     '18) una BOZZA si cancella');
 
 -- ============================================================
--- 19) Da CHIUSA non si torna ATTIVA
+-- 19) Una finita non si riattiva
 -- ============================================================
 SELECT throws_like(
     format($$SELECT * FROM vendite.fn_attiva_versione_listino(%s)$$,
            (SELECT listino_versione_id FROM t_lst)),
-    pg_temp.msg('E_VERSIONE_STATO_TRANSIZIONE_INVALIDA'),
-    '19) «Attiva» su una CHIUSA: E_VERSIONE_STATO_TRANSIZIONE_INVALIDA');
+    'Il documento è già nello stato%',
+    '19) «Attiva» su una finita: E_DOC_GIA_NELLO_STATO');
 
 -- ============================================================
 -- 20) La porta
 -- ============================================================
 SELECT throws_like(
     format($$UPDATE vendite.listini_versioni SET stato_doc_listino_versione_id = %s WHERE id = %s$$,
-           script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'CHIUSA'),
+           script.fn_doc_stato_id('vendite.listini_versioni'::regclass, 'BOZZA'),
            (SELECT id FROM t_v2)),
     'Lo stato del documento%si cambia solo dalle sue operazioni%',
     '20) UPDATE diretto dello stato della versione: E_DOC_STATO_SOLO_DAL_VERBO');

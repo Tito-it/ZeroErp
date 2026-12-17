@@ -6,7 +6,7 @@
 --   script.fn_validita_finita, vendite.fn_listino_versione_stato_visibile,
 --   vendite.fn_listino_versione_ferma, e i lettori: «Chiudi», il guard per stato,
 --   le righe, il congelamento dell'offerta, l'attivazione, le righe vive.
---   Brief: brief-db-listino-versione-chiusa-dalle-date, giro 1a.
+--   Brief: brief-db-listino-versione-chiusa-dalle-date, giri 1a e 1b.
 --
 -- Semantica attesa (il contratto, non l'implementazione):
 --   - finita = la fine e' passata alla data operativa; il giorno della fine e' dentro;
@@ -14,12 +14,12 @@
 --     dopo non conta, una futura si';
 --   - una finita che e' l'ultima del listino si riapre, con una data da oggi in
 --     avanti o togliendo la fine, se le sue righe oggi sarebbero ammesse;
---   - i prezzi di una finita non si scrivono e non si rettificano, anche prima del
---     giro del job; riaperta, si rettifica;
+--   - i prezzi di una finita non si scrivono e non si rettificano; riaperta, si
+--     rettifica;
 --   - l'offerta non congela una bozza ne' una finita; una futura si';
 --   - l'attivazione chiude le precedenti in corso, anche nel passato, e non accorcia
 --     una gia' finita;
---   - lo stato CHIUSA scritto dal job non cambia niente di tutto questo.
+--   - finita o riaperta, la versione resta ATTIVA: lo stato non cambia.
 --
 -- ⭐ TUTTO COSTRUITO: un listino per caso, dai builder; date relative a oggi.
 --   Ogni listino nasce con la sua versione V, attivata, finita cento giorni fa.
@@ -28,7 +28,7 @@
 --   1) fn_validita_finita: manca, ieri, oggi, domani
 --   2) lo stato visibile: bozza (anche con la fine passata), futura, in vigore
 --      (anche all'ultimo giorno), finita, con l'ordine
---   3) lo stato visibile di una riga CHIUSA dal job: finita
+--   3) una finita resta nello stato ATTIVA
 --   4) finita e ultima: «Chiudi» acceso
 --   5) con una bozza dopo: ancora acceso
 --   6) con una futura attivata dopo: spento, VERSIONE_CHIUSA con la chiave sua
@@ -38,9 +38,9 @@
 --  10) la finita e ultima non si tocca con un UPDATE diretto: la porta e' dei verbi
 --  11) la riapertura con una data: torna in vigore oggi
 --  12) la riapertura togliendo la fine: in vigore, aperta
---  13) una CHIUSA dal job si riapre anche lei, senza fine
+--  13) riaperta, la versione e' ancora ATTIVA: lo stato non e' mai cambiato
 --  14) ... le sue righe tornano «non in bozza», e la rettifica passa
---  15) la finita non ancora passata dal job: righe e rettifica dicono VERSIONE_CHIUSA
+--  15) la finita: righe e rettifica dicono VERSIONE_CHIUSA
 --  16) ... e il messaggio dice «finita»
 --  17) una bozza con la fine passata si scrive
 --  18) offerta: la futura si congela
@@ -84,7 +84,7 @@ CREATE TEMP TABLE t_v (k text PRIMARY KEY, id bigint, listino_id bigint, tipolog
 DO $fx$
 DECLARE k text;
 BEGIN
-    FOREACH k IN ARRAY ARRAY['ULTIMA', 'FERMA', 'DATA', 'APERTA', 'JOB', 'PASSATO', 'TOCCA', 'RIGA', 'RIGA2', 'RITIRATO', 'OFF'] LOOP
+    FOREACH k IN ARRAY ARRAY['ULTIMA', 'FERMA', 'DATA', 'APERTA', 'STATO', 'PASSATO', 'TOCCA', 'RIGA', 'RIGA2', 'RITIRATO', 'OFF'] LOOP
         INSERT INTO t_v
         SELECT k, l.listino_versione_id, l.listino_id, l.tipologia_id
           FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM t_m), 'finita ' || k,
@@ -164,9 +164,16 @@ SELECT is(
     'IN_BOZZA/1 IN_BOZZA/1 FUTURA/2 IN_VIGORE/3 IN_VIGORE/3 FINITA/4',
     '2) lo stato visibile: la bozza anche con la fine passata, futura, in vigore fino all''ultimo giorno, finita');
 
-SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni', pg_temp.v('JOB'), 'CHIUSA');
-SELECT is(pg_temp.visibile('JOB') || ' ' || pg_temp.visibile('ULTIMA'), 'FINITA/4 FINITA/4',
-    '3) passata dal job o no, la versione con la fine passata e'' finita');
+-- Scopo: il codice dello stato scritto sulla riga.
+CREATE FUNCTION pg_temp.stato(p_k text) RETURNS text LANGUAGE sql STABLE AS $fx$
+  SELECT s.codice_interno::text
+    FROM vendite.listini_versioni lv
+    JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
+   WHERE lv.id = pg_temp.v(p_k)
+$fx$;
+
+SELECT is(pg_temp.stato('STATO') || ' ' || pg_temp.visibile('STATO'), 'ATTIVA FINITA/4',
+    '3) una versione con la fine passata e'' finita, e nello stato resta ATTIVA');
 
 -- ============================================================
 -- 4-8) Ferma o no
@@ -219,24 +226,21 @@ SELECT is(
     'senza fine IN_VIGORE/3',
     '12) riaperta togliendo la fine: in vigore, aperta');
 
-CREATE TEMP TABLE t_job AS
-SELECT * FROM vendite.fn_programma_chiusura_versione_listino(pg_temp.v('JOB'), NULL);
+CREATE TEMP TABLE t_stato AS
+SELECT * FROM vendite.fn_programma_chiusura_versione_listino(pg_temp.v('STATO'), NULL);
 SELECT is(
-    (SELECT s.codice_interno || ' ' || COALESCE(lv.valido_al::text, 'senza fine') || ' ' || pg_temp.visibile('JOB')
-       FROM vendite.listini_versioni lv
-       JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
-      WHERE lv.id = pg_temp.v('JOB')),
-    'CHIUSA senza fine IN_VIGORE/3',
-    '13) una CHIUSA dal job si riapre anche lei, e nessun vincolo pretende la fine');
+    pg_temp.stato('STATO') || ' ' || pg_temp.visibile('STATO'),
+    'ATTIVA IN_VIGORE/3',
+    '13) riaperta, la versione e'' ancora ATTIVA: a cambiare e'' stata la data');
 
-SELECT is(pg_temp.righe('JOB'), 'E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA -',
+SELECT is(pg_temp.righe('STATO'), 'E_RIGA_LISTINO_VERSIONE_NON_IN_BOZZA -',
     '14) ... le sue righe non sono in bozza, e il prezzo si rettifica: e'' il listino in uso');
 
 -- ============================================================
 -- 15-17) Le righe
 -- ============================================================
 SELECT is(pg_temp.righe('ULTIMA'), 'E_RIGA_LISTINO_VERSIONE_CHIUSA E_RIGA_LISTINO_VERSIONE_CHIUSA',
-    '15) finita e non ancora passata dal job: le righe non si scrivono e non si rettificano');
+    '15) finita: le righe non si scrivono e non si rettificano');
 
 SELECT throws_like(
     format('UPDATE vendite.listini_righe SET prezzo = prezzo + 1 WHERE listino_versione_id = %s', pg_temp.v('ULTIMA')),
@@ -267,7 +271,7 @@ SELECT is(
     (script.fn_check_listino_congelabile('OFFERTA_COMMERCIALE', (SELECT listino_id FROM t_v WHERE k = 'OFF'),
                                          pg_temp.v('OFF')) -> 0 ->> 'codice'),
     'E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA E_OFFERTA_EMISSIONE_VERSIONE_LISTINO_NON_ATTIVA',
-    '19) non congela una bozza, ne'' una finita che il job non ha ancora visto');
+    '19) non congela una bozza, ne'' una finita');
 
 -- ============================================================
 -- 20-24) L'attivazione

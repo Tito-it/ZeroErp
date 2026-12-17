@@ -1,0 +1,91 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# BONIFICA: le versioni di listino CHIUSE tornano ATTIVATE
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, §11.3 (giro 1b).
+#
+#   Una versione chiusa e' una versione attivata la cui fine e' passata: lo stato diventa ATTIVA,
+#   le date restano, e lo stato visibile resta «finita».
+#   Dalla porta non si passa: la matrice non ha quel passaggio, e i controlli dell'attivazione sono
+#   regole di oggi su una versione storica (una senza prezzi non li supera). Si sospendono i due
+#   trigger dello stato, dentro la transazione del changeSet. Gli altri lavorano.
+#   L'esclusione copre gia' i due stati, quindi la conversione non crea sovrapposizioni.
+#   In 80_data, prima di togliere la riga del vocabolario (20261216-54). Idempotente; su un database
+#   nuovo non trova righe.
+#   Rollback: CHIUSA a ogni versione attivata e finita, cio' che avrebbe scritto il job.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261216-53-converte-listini-versioni-chiuse-in-attivate-mctit.yaml
+
+  - changeSet:
+      id: 20261216-53-converte-listini-versioni-chiuse-in-attivate
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Una tantum: le versioni di listino CHIUSA passano ad ATTIVA; che siano finite lo dice la data.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.listini_versioni
+                  DISABLE TRIGGER trg_listini_versioni_a05_stato_solo_dal_verbo_upd,
+                  DISABLE TRIGGER trg_listini_versioni_a10_guard_transizione_stato_upd;
+
+              DO $bonifica$
+              DECLARE
+                  -- Tipo esplicito: un conteggio.
+                  v_righe integer;
+              BEGIN
+                  UPDATE vendite.listini_versioni lv
+                     SET stato_doc_listino_versione_id = a.id
+                    FROM config.stati_doc_listino_versioni a,
+                         config.stati_doc_listino_versioni c
+                   WHERE a.codice_interno = 'ATTIVA'
+                     AND c.codice_interno = 'CHIUSA'
+                     AND lv.stato_doc_listino_versione_id = c.id;
+
+                  GET DIAGNOSTICS v_righe = ROW_COUNT;
+                  RAISE NOTICE 'Versioni di listino da CHIUSA ad ATTIVA: %', v_righe;
+              END
+              $bonifica$;
+
+              -- I trigger differiti accodati dall'UPDATE vanno eseguiti prima dell'ALTER TABLE.
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              ALTER TABLE vendite.listini_versioni
+                  ENABLE TRIGGER trg_listini_versioni_a05_stato_solo_dal_verbo_upd,
+                  ENABLE TRIGGER trg_listini_versioni_a10_guard_transizione_stato_upd;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.listini_versioni
+                  DISABLE TRIGGER trg_listini_versioni_a05_stato_solo_dal_verbo_upd,
+                  DISABLE TRIGGER trg_listini_versioni_a10_guard_transizione_stato_upd;
+
+              UPDATE vendite.listini_versioni lv
+                 SET stato_doc_listino_versione_id = c.id
+                FROM config.stati_doc_listino_versioni a,
+                     config.stati_doc_listino_versioni c
+               WHERE a.codice_interno = 'ATTIVA'
+                 AND c.codice_interno = 'CHIUSA'
+                 AND lv.stato_doc_listino_versione_id = a.id
+                 AND script.fn_validita_finita(lv.valido_al);
+
+              -- I trigger differiti accodati dall'UPDATE vanno eseguiti prima dell'ALTER TABLE.
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              ALTER TABLE vendite.listini_versioni
+                  ENABLE TRIGGER trg_listini_versioni_a05_stato_solo_dal_verbo_upd,
+                  ENABLE TRIGGER trg_listini_versioni_a10_guard_transizione_stato_upd;

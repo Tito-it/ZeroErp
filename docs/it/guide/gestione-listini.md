@@ -141,9 +141,8 @@ e lo stato del documento lo cambiano solo operazioni del database.
   nuova, l'attivazione si ferma (`E_VENDITE_LISTINO_VERSIONE_OVERLAP`). Una bozza la cui fine è già passata si può attivare, ma nasce finita: il
   dialogo lo avverte e chiede una conferma in più. Il dialogo mostra anche le versioni che si chiudono, dallo stesso
   lettore ([vendite.fn_versioni_listino_da_chiudere](/dbzero/vendite/funzioni/fn_versioni_listino_da_chiudere)).
-* **La chiusura a scadenza**: su una versione finita un job scrive ancora lo stato CHIUSA
-  ([vendite.fn_chiudi_versioni_listino_scadute](/dbzero/vendite/funzioni/fn_chiudi_versioni_listino_scadute)).
-  Nessuna regola ne dipende: prima e dopo il job la versione è finita, e si comporta allo stesso modo.
+* **La scadenza**: quando la fine validità passa, la versione è finita da sola, dal giorno dopo. Non c'è un
+  passaggio di stato né un lavoro automatico che la chiude.
 
 Che cosa si cambia in ogni stato: in **bozza** tutto (righe, prezzi dei componenti, periodicità dei
 kit, variazione percentuale), e la versione si può eliminare; di una versione **in vigore o futura** solo la
