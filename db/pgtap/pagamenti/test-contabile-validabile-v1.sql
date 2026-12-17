@@ -304,12 +304,12 @@ SELECT lives_ok(
 -- ============================================================
 -- 14-15) D20-e — sulla abbinata non si «sgancia», si sospende
 -- ============================================================
--- ⚠️ La frase della matrice, con i codici interni: e' il guard delle
---   transizioni a parlare, non un altro.
-SELECT throws_like(
+-- ⚠️ Si asserisce il codice: e' il guard delle transizioni a parlare, non un altro.
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   format($q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object('stato_id', %s), jsonb_build_object('id', %s))$q$,
-         (SELECT st_da_abbinare FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'A')),
-  '%non puo'' passare da ABBINATA a DA_ABBINARE%',
+         (SELECT st_da_abbinare FROM tmp_refs), (SELECT id FROM tmp_righe WHERE et = 'A'))),
+  'E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA',
   '14) D20-e: ABBINATA -> DA_ABBINARE e'' spenta — su una abbinata si ri-abbina, non si sgancia'
 );
 

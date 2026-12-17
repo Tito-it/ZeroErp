@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione`
 
-> **Ultimo aggiornamento**: 3 novembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -65,7 +65,7 @@ che è `SECURITY DEFINER`: il rifiuto non dipende da che cosa vede chi scrive.
 ### Test
 
 * `db/pgtap/pagamenti/test-sistemazioni-giro-completo.sql` — il test 9: la distinta di un
-  rimborso confermato non si aggancia a un lotto.
+  rimborso confermato non si aggancia a un lotto della sua azienda.
 
 ---
 

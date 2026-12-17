@@ -101,7 +101,8 @@ SELECT lives_ok(
 -- ============================================================
 -- 2) 🔴 ABBINATA senza fattura
 -- ============================================================
-SELECT throws_ok(
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   $$
   SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
       'contabile_id', d.aperta,
@@ -110,16 +111,16 @@ SELECT throws_ok(
       'stato_id', r.st_abbinata,
       'meta', '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb))
     FROM tmp_rcgd_dist d, tmp_rcgd r;
-  $$,
-  'P0001',
-  NULL,
+  $$),
+  'E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO',
   'Una riga ABBINATA senza fattura e'' rifiutata'
 );
 
 -- ============================================================
 -- 3) 🔴 ABBINATA senza cliente
 -- ============================================================
-SELECT throws_ok(
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
   $$
   SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili_righe'::regclass, jsonb_build_object(
       'contabile_id', d.aperta,
@@ -128,9 +129,8 @@ SELECT throws_ok(
       'stato_id', r.st_abbinata,
       'meta', '{"test_scope":"pgtap_righe_contabili_guard_dati"}'::jsonb))
     FROM tmp_rcgd_dist d, tmp_rcgd r;
-  $$,
-  'P0001',
-  NULL,
+  $$),
+  'E_RIGA_CONTABILE_ABBINAMENTO_INCOMPLETO',
   'Una riga ABBINATA senza billing account e'' rifiutata'
 );
 

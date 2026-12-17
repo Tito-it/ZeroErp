@@ -19,7 +19,7 @@ CREATE OR REPLACE FUNCTION script.fn_totp_obbligatorio(p_auth_user_id integer)
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 -- Scopo: dire se la credenziale deve usare il secondo fattore, e
---   perche': CREDENZIALE, PROFILO o nessun obbligo (NULL).
+--   perche': CREDENZIALE, PROFILO, SOGGETTO o nessun obbligo (NULL).
 DECLARE
     v_credenziale config.credenziali.totp_obbligatorio%TYPE;
 BEGIN
@@ -56,12 +56,27 @@ BEGIN
         RETURN;
     END IF;
 
+    -- 3. Il soggetto: una veste esterna utilizzabile oggi su chi non e' un
+    --    privato. La natura assente e' «non un privato»: l'obbligo c'e'.
+    IF EXISTS (
+        SELECT 1
+          FROM anagrafiche.identita_digitali idg
+          JOIN anagrafiche.soggetti_ruoli sr ON sr.id = idg.soggetto_ruolo_id
+          JOIN anagrafiche.soggetti s        ON s.id = sr.soggetto_id
+         WHERE idg.auth_user_id = p_auth_user_id
+           AND idg.ruolo_applicativo IN ('CLIENTE', 'FORNITORE_PORTALE')
+           AND NOT anagrafiche.fn_natura_e_privato(s.tipo_soggetto_dettaglio_id)
+           AND script.fn_veste_utilizzabile(idg.id)) THEN
+        RETURN QUERY SELECT true, 'SOGGETTO'::text;
+        RETURN;
+    END IF;
+
     RETURN QUERY SELECT false, NULL::text;
 END;
 $function$
 
 COMMENT ON FUNCTION script.fn_totp_obbligatorio(p_auth_user_id integer)
-IS 'La risposta unica sull''obbligo del secondo fattore (TOTP) di una CREDENZIALE (brief-db-secondo-fattore-totp §2.3): obbligatorio = flag sulla credenziale OPPURE profilo privilegiato. motivo: CREDENZIALE (config.credenziali.totp_obbligatorio), PROFILO (un profilo applicabile in qualunque veste con richiede_secondo_fattore, o la credenziale e'' SUPER_ADMIN per script.fn_is_super_admin_account — il SUPER_ADMIN non e'' fra i profili di fn_get_profili_accesso_applicabili, e fn_is_super_admin si spegne fuori dalla veste OPERATORE), NULL = nessun obbligo. La credenziale e'' una e vale per tutte le porte. La chiama il backend al login e nel middleware che porta al setup; il motivo serve al frontend per spiegare perche''. Credenziale inesistente: (false, NULL), e'' una lettura; id NULL o <= 0 -> E_AUTH_CHIAMATA_NON_VALIDA. SECURITY DEFINER (la risposta non dipende da cosa vede chi chiede: senza contesto una RLS futura darebbe fail-open), STABLE, search_path bloccato.';
+IS 'La risposta unica sull''obbligo del secondo fattore (TOTP) di una CREDENZIALE, con il motivo della prima fonte che risponde si'', in quest''ordine. CREDENZIALE: config.credenziali.totp_obbligatorio. PROFILO: un profilo applicabile in qualunque veste con richiede_secondo_fattore, o la credenziale e'' SUPER_ADMIN per script.fn_is_super_admin_account (il SUPER_ADMIN non e'' fra i profili di script.fn_get_profili_accesso_applicabili, e script.fn_is_super_admin si spegne fuori dalla veste OPERATORE). SOGGETTO: una veste CLIENTE o FORNITORE_PORTALE utilizzabile oggi (script.fn_veste_utilizzabile) su un soggetto che non e'' un privato per anagrafiche.fn_natura_e_privato (ditta individuale, societa'', ente, o natura assente). NULL: nessun obbligo. La credenziale e'' una e l''obbligo vale per tutte le porte. La chiama il backend al login e nel controllo che porta alla configurazione; il motivo serve a spiegare perche''. Credenziale inesistente: (false, NULL), e'' una lettura; id NULL o <= 0: E_AUTH_CHIAMATA_NON_VALIDA. SECURITY DEFINER: le vesti sono sotto row level security e al login non c''e'' un contesto, quindi la risposta non dipende da cosa vede chi chiede. STABLE, ROWS 1, search_path bloccato.';
 ```
 
 </div>

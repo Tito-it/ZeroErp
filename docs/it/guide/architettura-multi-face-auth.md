@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -236,8 +236,9 @@ prima di leggere il codice.
   attivazione). ⛔ L'invito **non** lo accende e non tocca la password: la credenziale può essere di una
   persona che ha già un'altra veste, e la sua password vale anche lì.
 * Il **secondo fattore** è anch'esso della credenziale (`config.credenziali.totp_obbligatorio`); un
-  profilo può pretenderlo (`config.profili_accesso.richiede_secondo_fattore`). Ogni porta ha il suo passo
-  `…/token/secondo-fattore/`. Regole e flusso:
+  profilo può pretenderlo (`config.profili_accesso.richiede_secondo_fattore`), e lo pretende sempre il soggetto
+  della veste quando non è un privato: chi entra per un'azienda, cliente o fornitore, ha l'obbligo. Lo dice
+  `script.fn_totp_obbligatorio`. Ogni porta ha il suo passo `…/token/secondo-fattore/`. Regole e flusso:
   [Risorse umane — Secondo fattore di autenticazione](/guide/risorse-umane-e-accessi#secondo-fattore-di-autenticazione).
 * **L'iscrizione da sé ha un freno suo**, sulla provenienza (`config.iscrizioni_provenienze`): dopo un
   certo numero di domande da un indirizzo IP dentro una finestra di tempo, le domande da lì rispondono
@@ -656,8 +657,9 @@ database rifiuterebbe.
      domanda fra i suoi contatti. Riceve la veste sull'azienda, e ne diventa cliente se non lo era;
    * **altrimenti la domanda passa all'operatore** (`RICHIESTA`), col motivo: l'email è di un'altra
      persona (`ALTRA_PERSONA`), il soggetto è da verificare (`DA_VERIFICARE`), l'email non è fra i suoi
-     contatti (`EMAIL_NON_TRA_I_CONTATTI`), è una partita IVA, una società o un ente (`PARTITA_IVA`: un
-     contatto non prova il potere di rappresentarla). Non nasce niente, e la password non si usa;
+     contatti (`EMAIL_NON_TRA_I_CONTATTI`), ha una partita IVA o non è un privato (`PARTITA_IVA`: ditta
+     individuale, anche senza la partita IVA scritta, società o ente; un contatto non prova il potere di
+     rappresentarli). Non nasce niente, e la password non si usa;
    * **la veste su quel soggetto e quell'azienda è revocata**: la domanda si chiude (`RIFIUTATA`,
      `VESTE_REVOCATA`). La revoca tiene, come per l'invito.
 4. **L'operatore** dell'azienda, col livello `TUTTO` sul cliente (e, per approvare, anche sul contatto e

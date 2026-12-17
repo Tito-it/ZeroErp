@@ -20,7 +20,7 @@
 --   anagrafiche.fn_conferma_iscrizione            20261206-72
 --   anagrafiche.fn_approva_iscrizione             20261206-73; il livello dei figli 20261211-09
 --   anagrafiche.fn_rifiuta_iscrizione             20261206-74; il testo in motivo_rifiuto 20261208-02
---   anagrafiche.fn_esito_conferma_iscrizione      20261206-68 (interna)
+--   anagrafiche.fn_esito_conferma_iscrizione      20261206-68 (interna); il privato dal BB 20261217-28
 --   anagrafiche.fn_crea_soggetto_da_iscrizione    20261206-67 (interna)
 --   anagrafiche.fn_iscrizione_cliente_proposto    20261207-05
 --   anagrafiche.fn_crea_billing_account           20261207-06 (il canale)
@@ -41,7 +41,7 @@
 --   chiamano ogni verbo fra DEFERRED e IMMEDIATE, come un COMMIT: i guard
 --   differiti dei soggetti parlano a creazione finita.
 --
--- Elenco test (plan 55):
+-- Elenco test (plan 56):
 --   La postura
 --    1) i cinque verbi sono SECURITY DEFINER, l'app li esegue, PUBLIC no
 --    2) le tre interne: l'app non le esegue
@@ -129,13 +129,15 @@
 --   53) ⛔ TUTTO sull'area, indirizzo in LETTURA: non approva, E_PERMESSO_NEGATO
 --   54) ⛔ TUTTO sull'area, contatto in LETTURA: non approva, E_PERMESSO_NEGATO
 --   55) con tutti e due BLOCCATI il rifiuto passa: non fa nascere niente
+--   La ditta individuale non e' un privato (20261217-28)
+--   56) una ditta individuale senza partita IVA scritta: RICHIESTA, PARTITA_IVA
 -- ------------------------------------------------------------
 
 BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(55);
+SELECT plan(56);
 
 -- Esegue un'istruzione fra DEFERRED e IMMEDIATE e ne restituisce il nome del
 -- vincolo (il codice d'errore del dominio), lo SQLSTATE per un altro errore,
@@ -1000,6 +1002,39 @@ SELECT is(
     (SELECT esito FROM _t55) || '|' || (SELECT stato FROM anagrafiche.iscrizioni WHERE id = (SELECT richiesta FROM _dec)),
     'ok|RIFIUTATA',
     '55. il rifiuto chiede il solo cliente: passa anche con i figli bloccati');
+
+-- ============================================================
+-- La ditta individuale non e' un privato
+-- ============================================================
+-- Una natura di persona fisica che ammette la partita IVA e non la pretende: cosi' il
+-- soggetto la puo' non avere ancora scritta. La configurazione di partenza non ne ha una,
+-- il modello la ammette.
+INSERT INTO config.tipi_soggetto_dettaglio
+       (id, tipo_soggetto_id, stato_iso2, stato_id, codice_interno, descrizione, formato_cf, formato_piva,
+        dati_societari_policy, piva_obbligatoria, cf_obbligatorio, sesso_policy)
+SELECT (SELECT max(id) FROM config.tipi_soggetto_dettaglio) + 100000,
+       d.tipo_soggetto_id, d.stato_iso2, d.stato_id, 'PGTAPDIFAC', 'Ditta individuale pgTAP, partita IVA facoltativa',
+       d.formato_cf, d.formato_piva, d.dati_societari_policy, false, d.cf_obbligatorio, d.sesso_policy
+  FROM config.tipi_soggetto_dettaglio d
+ WHERE d.codice_interno = 'DI';
+INSERT INTO _s
+SELECT 'ditta', dbops.fn_pgtap_crea_soggetto_pf('Dittaindividuale', 'Esistente', d.id, script.fn_stato_id_da_iso2('IT'))
+  FROM config.tipi_soggetto_dettaglio d WHERE d.codice_interno = 'PGTAPDIFAC';
+UPDATE anagrafiche.contatti c
+   SET email = pg_temp.email('ditta')
+ WHERE c.soggetto_id = (SELECT id FROM _s WHERE chi = 'ditta');
+
+SELECT pg_temp.anonimo();
+CREATE TEMP TABLE _r56 AS
+SELECT pg_temp.esegui(pg_temp.del_soggetto('ditta', pg_temp.email('ditta'), md5('t-ditta' || (SELECT k FROM _k)))) AS r;
+SELECT is(
+    (SELECT COALESCE(s.partita_iva, 'senza partita IVA') FROM anagrafiche.soggetti s
+      WHERE s.id = (SELECT id FROM _s WHERE chi = 'ditta'))
+    || '|' ||
+    (SELECT d.esito || '|' || COALESCE(d.motivo, '-')
+       FROM anagrafiche.fn_esito_conferma_iscrizione((SELECT (r ->> 'iscrizione_id')::bigint FROM _r56)) d),
+    'senza partita IVA|RICHIESTA|PARTITA_IVA',
+    '56. una ditta individuale senza partita IVA scritta va all''operatore: non e'' un privato');
 
 SELECT * FROM finish();
 ROLLBACK;

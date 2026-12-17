@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_get_or_create_vendite_contabile`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -195,7 +195,8 @@ una distinta di un'azienda non si lega al lotto di un'altra.
   il presidio che le madri non passano `codice`.
 * `db/pgtap/pagamenti/test-fn-get-or-create-vendite-contabile.sql` — la creazione e il riuso
   con e senza lotto, un solo legame per coppia lotto–distinta, il rifiuto di un centro non
-  valido con la frase che nomina il dato.
+  valido con la frase che nomina il dato, la data mancante, uno stato che il catalogo non ha o
+  ha spento.
 * `db/pgtap/pagamenti/test-distinta-giro-2a-v1.sql` — la chiave di riuso non prende la
   distinta di una correzione.
 * `db/pgtap/pagamenti/test-porta-pagamenti-postura-v1.sql` — l'applicazione non la esegue.

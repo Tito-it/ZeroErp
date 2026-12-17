@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.transizioni_stati_contabile_riga`
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -144,7 +144,9 @@ del catalogo, che legge
 * `db/pgtap/pagamenti/test-transizioni-stati-contabili.sql` — il grafo seminato della riga, le
   uscite da `IMPORTATA` assenti, `STORNATA` fuori da ogni transizione, `POSTATA` senza uscite,
   `ABBINATA → DA_ABBINARE` seminata ma spenta. Il test guarda il
-  contenuto della matrice: nessun test prova il rifiuto del guard su un cambio di stato di riga.
+  contenuto della matrice.
+* `db/pgtap/pagamenti/test-contabile-validabile-v1.sql` — il test 14: il guard rifiuta il passaggio
+  spento, da `ABBINATA` a `DA_ABBINARE`.
 
 ---
 
