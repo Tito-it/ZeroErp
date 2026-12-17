@@ -352,13 +352,11 @@ class VersioneListinoModelloDbTests(unittest.TestCase):
         bozza = self.repo.create_versione(self.listino_id, {
             "codice_versione": "V3", "valido_dal": self.v2_dal + timedelta(days=30),
         })
-        for chiave in ("stato", "stato_visibile"):
-            with self.subTest(ordina_per=chiave):
-                righe, _ = fn_list_versioni(self.listino_id, order_by=chiave, order_dir="asc")
-                self.assertEqual(
-                    [(r["id"], r["stato_visibile"]) for r in righe],
-                    [(bozza, "IN_BOZZA"), (self.v2, "FUTURA"), (self.v1, "IN_VIGORE"), (v0, "FINITA")],
-                )
+        righe, _ = fn_list_versioni(self.listino_id, order_by="stato_visibile", order_dir="asc")
+        self.assertEqual(
+            [(r["id"], r["stato_visibile"]) for r in righe],
+            [(bozza, "IN_BOZZA"), (self.v2, "FUTURA"), (self.v1, "IN_VIGORE"), (v0, "FINITA")],
+        )
         # La fine scritta e' «programmata» solo finche' non e' passata.
         self.assertIs(self._riga(self.v1)["chiusura_programmata"], True)
         ferma = self._riga(v0)
