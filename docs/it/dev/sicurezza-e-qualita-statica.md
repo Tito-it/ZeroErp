@@ -1,6 +1,6 @@
 # Sicurezza e qualità statica — strumenti, presidi, configurazione
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > **Destinatari**: chi sviluppa su backend, frontend o DB, e chi mette in piedi una macchina.
 > La versione descrittiva, per tutti, è la guida [Sicurezza di ZeroErp](../guide/sicurezza.md).
@@ -333,7 +333,10 @@ una sua copia.
   (il workflow gira sui cambi). A mano:
   `pip-audit --no-deps --disable-pip -r backend/requirements.txt -r requirements.txt`.
 * **Trivy** — `ci.yaml`, sull'immagine Docker costruita: fallisce su vulnerabilità HIGH/CRITICAL
-  che hanno una correzione disponibile (`ignore-unfixed`).
+  che hanno una correzione disponibile (`ignore-unfixed`). Gira **prima** della pubblicazione: con
+  Trivy rosso l'immagine non arriva su GHCR. Le correzioni Debian le porta l'`apt-get upgrade` del
+  `Dockerfile`, che la CI riesegue alla prima build di ogni giorno (`APT_REFRESH`, la data): senza,
+  il passo resterebbe in cache e l'immagine terrebbe i pacchetti vecchi.
 * **npm** — le correzioni di sicurezza di dipendenze transitive si fissano in
   `frontend/package.json` → `overrides`. **`npm audit --audit-level=high`** in `ci-frontend.yaml`,
   dopo `npm ci`: il gemello di `pip-audit`. Ferma solo
