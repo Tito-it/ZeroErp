@@ -94,7 +94,7 @@ def argomenti_resolver(
     utility_id: int | None,
     emittente_soggetto_ruolo_id: int | None,
     meta: Mapping[str, Any] | None,
-    sorgente_codice: str | None,
+    sorgente_codice_interno: str | None,
     sorgente_id: int | None,
 ) -> dict[str, Any] | None:
     data_riferimento = data_attivita or competenza_mese
@@ -115,7 +115,7 @@ def argomenti_resolver(
         "utility_id": utility_id,
         "emittente_soggetto_ruolo_id": emittente_soggetto_ruolo_id,
         "articolo_padre_contesto": (meta or {}).get(kit_meta.META_KEY_COMPONENTE_DI),
-        "contratto_id": sorgente_id if sorgente_codice == SORGENTE_CONTRATTO else None,
+        "contratto_id": sorgente_id if sorgente_codice_interno == SORGENTE_CONTRATTO else None,
     }
 
 
