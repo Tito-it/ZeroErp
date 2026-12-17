@@ -6,13 +6,13 @@
 #
 annotated-types==0.8.0
     # via pydantic
-anthropic==2.20.0
+anthropic==2.22.0
     # via -r ../requirements.in
 anyio==4.16.0
     # via
     #   anthropic
     #   httpx2
-asgiref==3.13.0
+asgiref==3.14.0
     # via
     #   -r ../requirements.in
     #   django
@@ -72,7 +72,7 @@ inflection==0.6.1
     # via drf-spectacular
 jinja2==3.1.6
     # via -r ../requirements.in
-jiter==0.19.0
+jiter==0.20.1
     # via anthropic
 jsonschema==4.26.0
     # via drf-spectacular
@@ -84,7 +84,7 @@ markupsafe==3.0.4
     # via jinja2
 openpyxl==3.1.5
     # via -r ../requirements.in
-opentelemetry-api==1.46.1
+opentelemetry-api==1.46.2
     # via anthropic
 packaging==26.4
     # via -r ../requirements.in
@@ -114,9 +114,9 @@ pyotp==2.12.5
     # via -r ../requirements.in
 pyphen==0.19.0
     # via weasyprint
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via drf-spectacular
-redis==8.2.0
+redis==8.2.1
     # via
     #   -r ../requirements.in
     #   django-redis
