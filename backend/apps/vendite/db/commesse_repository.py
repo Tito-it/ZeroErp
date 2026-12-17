@@ -2071,7 +2071,7 @@ class CommesseRepository(EventLogRepositoryMixin):
                     ca.sorgente_tipo_id,
                     -- Il documento da cui la riga nasce: una riga di contratto
                     -- si riprezza su QUEL contratto (BB `prezzo_riga_commessa`).
-                    so.codice_interno AS sorgente_codice,
+                    so.codice_interno AS sorgente_codice_interno,
                     ca.sorgente_id,
                     ca.tipo_movimento,
                     sc.codice_interno AS commessa_stato,
