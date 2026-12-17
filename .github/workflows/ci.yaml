@@ -328,43 +328,31 @@ jobs:
               password: ${{ secrets.GITHUB_TOKEN }}
 
           # -------------------------
-          # Build per branch/PR (NO push)
+          # Build locale: si pubblica solo in fondo al job, dopo Trivy e smoke test
           # -------------------------
+          # La data entra nel layer di apt del Dockerfile: la prima build del
+          # giorno riesegue `apt-get upgrade` invece di riprenderlo dalla cache.
+          - name: Data del rinfresco dei pacchetti Debian
+            id: apt
+            run: echo "refresh=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
           - name: Build Docker image (local, cached)
-            if: github.ref != 'refs/heads/main'
             uses: docker/build-push-action@v7
             with:
               context: .
               file: ./Dockerfile
               build-args: |
                 PYTHON_VERSION=${{ steps.pyver.outputs.version }}
+                APT_REFRESH=${{ steps.apt.outputs.refresh }}
               tags: |
                 zeroerp:${{ github.sha }}
-              load: true
-              push: false
-              cache-from: type=gha
-              cache-to: type=gha,mode=max
-
-          # -------------------------
-          # Build&Push su main (GHCR)
-          # -------------------------
-          - name: Build and push Docker image (cached)
-            if: github.ref == 'refs/heads/main'
-            uses: docker/build-push-action@v7
-            with:
-              context: .
-              file: ./Dockerfile
-              build-args: |
-                PYTHON_VERSION=${{ steps.pyver.outputs.version }}
-              tags: |
-                ${{ env.REGISTRY }}/${{ steps.imgvars.outputs.owner_lc }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
-                ${{ env.REGISTRY }}/${{ steps.imgvars.outputs.owner_lc }}/${{ env.IMAGE_NAME }}:latest
               # Il pacchetto GHCR si collega al repo di `image.source`: dal
               # contesto, non scritto a mano, cosi' segue il repo in cui gira.
               labels: |
                 org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
                 org.opencontainers.image.revision=${{ github.sha }}
-              push: true
+              load: true
+              push: false
               cache-from: type=gha
               cache-to: type=gha,mode=max
 
@@ -372,17 +360,7 @@ jobs:
           # Trivy scan da TAR (stabile)
           # -------------------------
           - name: Prepare image tar for Trivy
-            run: |
-              set -euo pipefail
-
-              # Se l'immagine locale esiste (branch/PR), ok.
-              # Su main, l'immagine non è loadata: la pulliamo da GHCR.
-              if ! docker image inspect zeroerp:${{ github.sha }} >/dev/null 2>&1; then
-                docker pull ${{ env.REGISTRY }}/${{ steps.imgvars.outputs.owner_lc }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
-                docker tag  ${{ env.REGISTRY }}/${{ steps.imgvars.outputs.owner_lc }}/${{ env.IMAGE_NAME }}:${{ github.sha }} zeroerp:${{ github.sha }}
-              fi
-
-              docker save zeroerp:${{ github.sha }} -o image.tar
+            run: docker save zeroerp:${{ github.sha }} -o image.tar
 
           - name: Scan image for vulnerabilities (Trivy)
             uses: aquasecurity/trivy-action@0.35.0
@@ -458,6 +436,22 @@ jobs:
               fi
 
               docker rm -f zeroerp_test
+
+          # -------------------------
+          # Pubblicazione su GHCR (solo main)
+          # -------------------------
+          # Si spinge la stessa immagine appena scansionata e provata, non una
+          # ricostruita: con un controllo rosso `latest` resta quella di prima.
+          - name: Push Docker image to GHCR
+            if: github.ref == 'refs/heads/main'
+            env:
+              IMAGE: ${{ env.REGISTRY }}/${{ steps.imgvars.outputs.owner_lc }}/${{ env.IMAGE_NAME }}
+            run: |
+              set -euo pipefail
+              for tag in "${{ github.sha }}" latest; do
+                docker tag "zeroerp:${{ github.sha }}" "$IMAGE:$tag"
+                docker push "$IMAGE:$tag"
+              done
 
            #  Promemoria comando per scaricare l'immagine localmente (dopo push su main):
             #  docker pull ghcr.io/<tuo_owner>/zeroerp:latest
