@@ -80,6 +80,9 @@ Indice test eseguiti:
 19) CicloOperatoreDbTests.test_la_porta_con_un_percorso_si_riconosce_dalla_pagina
    (P-PERCORSO: la porta `host/rossi` si apre dalla pagina `/rossi/…`, non dal
     percorso dell'API; senza pagina, o da un'altra, 404 E_PORTA_NON_TROVATA)
+20) CicloOperatoreDbTests.test_cliente_di_una_societa_configura_il_secondo_fattore
+   (D-M5, R-BE-3 di brief-db-secondo-fattore-vesti-aziendali: dalla porta, col
+    motivo SOGGETTO, cancello -> configurazione -> rotta aperta -> login a due passi)
 """
 
 from __future__ import annotations
@@ -118,6 +121,8 @@ _URL_ME = "/api/v1/core/me/"
 _URL_SCELTA_PORTALE = "/api/v1/portale/token/veste/"
 _URL_REFRESH_PORTALE = "/api/v1/portale/token/refresh/"
 _URL_VESTE_DI_SESSIONE = "/api/v1/core/me/veste/"
+_URL_SECONDO_PASSO_PORTALE = "/api/v1/portale/token/secondo-fattore/"
+_URL_SECONDO_FATTORE = "/api/v1/auth/secondo-fattore/"
 # Con la credenziale il DB non legge l'impronta, ma la pretende (brief §13.6):
 # un check che la volesse solo per i nomi inesistenti darebbe al backend un
 # ramo in piu' da tenere uguale.
@@ -300,11 +305,17 @@ class _ViewVere(_TransazioneAnnullata):
     # `client`: per chi deve portare un cookie (il refresh); di norma uno nuovo.
     # `host_porta`: le chiamate vanno all'host della porta, se il test l'ha
     # aperta (il portale sceglie le vesti dall'indirizzo).
-    def _post(self, url: str, dati: dict, ip: str = "198.51.100.99", client: APIClient | None = None):
+    # `chiave`: l'`Idempotency-Key`, per le POST di sessione che la vogliono.
+    def _post(
+        self, url: str, dati: dict, ip: str = "198.51.100.99",
+        client: APIClient | None = None, *, chiave: str | None = None,
+    ):
         sid = transaction.savepoint_create()
         extra = {"HTTP_HOST": self.host_porta} if self.host_porta else {}
         if self.percorso_pagina:
             extra["HTTP_X_PAGINA_PERCORSO"] = self.percorso_pagina
+        if chiave:
+            extra["HTTP_IDEMPOTENCY_KEY"] = chiave
         risposta = (client or APIClient()).post(url, dati, format="json", REMOTE_ADDR=ip, **extra)
         if risposta.status_code in (200, 401):
             transaction.savepoint_commit(sid)
@@ -481,6 +492,7 @@ class CicloOperatoreDbTests(_ViewVere):
         "test_referente_di_due_clienti_sceglie_per_chi_entra",
         "test_la_porta_apre_le_sole_vesti_cliente_della_sua_azienda",
         "test_la_porta_con_un_percorso_si_riconosce_dalla_pagina",
+        "test_cliente_di_una_societa_configura_il_secondo_fattore",
     })
     # Quelli che vogliono una SECONDA azienda con la sua porta.
     _CON_SECONDA_AZIENDA = frozenset({
@@ -1194,3 +1206,79 @@ class CicloOperatoreDbTests(_ViewVere):
         r = self._post(_URL_LOGIN_PORTALE, corpo, ip)
         self.assertEqual(r.status_code, 200, r.content)
 
+    # Scopo: ⭐ D-M5 (R-BE-3 di brief-db-secondo-fattore-vesti-aziendali): chi
+    #        entra dalla porta per una SOCIETA', senza telefono, e' fermato
+    #        dal cancello finche' non configura il secondo fattore; dopo, la
+    #        stessa sessione passa e il login chiede il codice. L'obbligo non
+    #        lo scrive il test: lo risponde il DB dal soggetto (il cliente del
+    #        mondo e' una societa'), e il motivo letto dall'API lo dice.
+    def test_cliente_di_una_societa_configura_il_secondo_fattore(self):
+        import pyotp
+
+        from apps.core.api.cancello_obblighi import OBBLIGO_SECONDO_FATTORE
+        from apps.core.services import totp_service
+
+        ip = "198.51.100.55"
+        email = f"societa_{uuid.uuid4().hex[:10]}@example.invalid"
+        persona = User.objects.create_user(username=email, email=email, password=_PASSWORD)
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dbops.fn_pgtap_crea_veste(%s, %s, 'CLIENTE', %s, true)",
+                [persona.id, self.ruolo_cliente, self.azienda],
+            )
+        corpo = {"email": email, "password": _PASSWORD}
+
+        # 1. Senza device la password apre la sessione, ma non le pagine.
+        r = self._post(_URL_LOGIN_PORTALE, corpo, ip)
+        self.assertEqual(r.status_code, 200, r.content)
+        bearer = APIClient(REMOTE_ADDR=ip, HTTP_HOST=self.host_porta)
+        bearer.credentials(HTTP_AUTHORIZATION=f"Bearer {r.json()['access']}")
+        r = bearer.get(_URL_VESTE_DI_SESSIONE)
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertEqual(r.json()["error"]["code"], "E_TOTP_CONFIGURAZIONE_RICHIESTA")
+
+        # 2. Il profilo e la configurazione restano aperti, e dicono perche'.
+        r = bearer.get(_URL_ME)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["data"]["obblighi_pendenti"], [OBBLIGO_SECONDO_FATTORE])
+        r = bearer.get(_URL_SECONDO_FATTORE)
+        self.assertEqual(r.status_code, 200, r.content)
+        stato = r.json()["data"]
+        self.assertEqual(
+            (stato["stato"], stato["obbligatorio"], stato["motivo"]), ("ASSENTE", True, "SOGGETTO"),
+        )
+
+        # 3. La persona configura da se'. Si conferma col codice del passo
+        #    precedente (ammesso): quello di adesso resta libero per il login.
+        r = self._post(
+            f"{_URL_SECONDO_FATTORE}registra/", {"password": _PASSWORD}, ip,
+            client=bearer, chiave=str(uuid.uuid4()),
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        app = pyotp.TOTP(r.json()["data"]["segreto"].replace(" ", ""))
+        passo = totp_service.passo_corrente()
+        with patch("apps.core.services.totp_service.passo_corrente", return_value=passo):
+            r = self._post(
+                f"{_URL_SECONDO_FATTORE}conferma/", {"codice": app.generate_otp(passo - 1)}, ip,
+                client=bearer, chiave=str(uuid.uuid4()),
+            )
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertEqual(r.json()["data"]["stato"], "ATTIVO")
+
+            # 4. La stessa sessione ora passa dal cancello.
+            r = bearer.get(_URL_VESTE_DI_SESSIONE)
+            self.assertEqual(r.status_code, 200, r.content)
+
+            # 5. Il login dopo chiede il codice, e col codice entra.
+            r = self._post(_URL_LOGIN_PORTALE, corpo, ip)
+            self.assertEqual(r.status_code, 200, r.content)
+            primo = r.json()
+            self.assertTrue(primo["two_factor_required"])
+            self.assertNotIn("access", primo)
+            self.assertNotIn(REFRESH_COOKIE_NAME, r.cookies)
+            r = self._post(
+                _URL_SECONDO_PASSO_PORTALE, {"sfida": primo["sfida"], "codice": app.generate_otp(passo)}, ip,
+            )
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertIn("access", r.json()["data"])
+            self.assertIn(REFRESH_COOKIE_NAME, r.cookies)

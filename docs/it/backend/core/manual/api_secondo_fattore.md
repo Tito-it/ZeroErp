@@ -13,9 +13,15 @@ Gestisce il secondo fattore di autenticazione (codice a tempo, RFC 6238) di una 
   codici di recupero, chi può cosa. Il backend genera il segreto, lo cifra
   (`crypto_service`) e verifica il codice (`totp_service`): il DB non vede mai
   niente in chiaro.
-* **L'obbligo** è della credenziale (flag acceso dal SUPER_ADMIN) oppure di un
-  profilo (`profili_accesso.richiede_secondo_fattore`; il SUPER_ADMIN lo ha
-  sempre). Lo risponde `script.fn_totp_obbligatorio`.
+* **L'obbligo** ha tre fonti, e lo risponde `script.fn_totp_obbligatorio` col suo
+  `motivo`. Se ne valgono più d'una, vince la prima:
+  * `CREDENZIALE`: il flag acceso dal SUPER_ADMIN;
+  * `PROFILO`: un profilo che lo richiede
+    (`profili_accesso.richiede_secondo_fattore`); il SUPER_ADMIN lo ha sempre;
+  * `SOGGETTO`: la persona entra per un'azienda, cioè ha almeno una veste
+    `CLIENTE` o `FORNITORE_PORTALE` utilizzabile su un soggetto che non è un
+    privato (ditta individuale compresa). Vale per ogni sua porta, anche per il
+    gestionale e quando entra per il proprio conto privato.
 * **Il cancello degli obblighi** (`apps/core/api/cancello_obblighi.py`): con
   l'obbligo pendente e il device non `ATTIVO`, ogni richiesta col Bearer riceve
   403 `E_TOTP_CONFIGURAZIONE_RICHIESTA`, tranne queste view (`obblighi_ammessi`),
@@ -33,7 +39,7 @@ chiamante, registro `_SU_SE_STESSI` di `test_skip_area_check_registro`). Vale pe
 
 | Metodo e path | Corpo | Risposta `data` |
 | --- | --- | --- |
-| `GET /api/v1/auth/secondo-fattore/` | — | `stato` (`ASSENTE` / `DA_CONFERMARE` / `ATTIVO`), `obbligatorio`, `motivo` (`CREDENZIALE` / `PROFILO` / null), `codici_recupero_rimasti` |
+| `GET /api/v1/auth/secondo-fattore/` | — | `stato` (`ASSENTE` / `DA_CONFERMARE` / `ATTIVO`), `obbligatorio`, `motivo` (`CREDENZIALE` / `PROFILO` / `SOGGETTO` / null), `codici_recupero_rimasti` |
 | `POST /api/v1/auth/secondo-fattore/registra/` | `{password}` | `qr_data_uri` (data URI di un SVG, per un `<img>`), `segreto` (la chiave, a gruppi di 4), `codici_recupero` (dieci) |
 | `POST /api/v1/auth/secondo-fattore/conferma/` | `{codice}` | lo stato, ora `ATTIVO` |
 | `POST /api/v1/auth/secondo-fattore/codici-recupero/` | `{codice}` | `codici_recupero` (dieci nuovi: i vecchi non valgono più) |
@@ -79,7 +85,7 @@ operatore per un operatore. Prima stava sotto `operatori/<id>/`: ritirato.
 | `POST …/secondo-fattore/disattiva/` | `{motivo}` (obbligatorio) | lo stato |
 
 * `obbligo/` accende o spegne il solo flag della **credenziale**: un obbligo che
-  viene da un profilo resta (`motivo = PROFILO`). `valore` deve essere un booleano
+  viene da un profilo o dal soggetto resta (`motivo = PROFILO` o `SOGGETTO`). `valore` deve essere un booleano
   JSON: assente, `null` o di altro tipo → 400 `E_AMM_VALIDAZIONE`, verificato
   **prima** dell'esistenza della credenziale.
 * `disattiva/` (telefono perso) cancella il device; senza motivo il DB rifiuta
@@ -136,4 +142,6 @@ Envelope standard. Errori principali:
 `apps/core/tests/api/test_secondo_fattore_views.py` (view e servizio, coi
 repository finti), `apps/core/tests/db/test_obblighi_e_secondo_fattore_db.py`
 (servizio sui verbi veri, traccia compresa),
+`apps/core/tests/db/test_login_credenziale_db.py` (il cliente di una società
+dalla porta: cancello, configurazione, login a due passi),
 `apps/amm_software/tests/db/test_profilo_reparto_secondo_fattore_db.py`.

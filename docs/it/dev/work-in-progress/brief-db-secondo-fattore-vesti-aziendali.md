@@ -2,9 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-17
 
-**Riparte: il team BE/FE**, col passo 6. Il lavoro DB (§5, R-DB-1, R-DB-2) è rivisto (§13), **applicato da Tid il
-2026-12-17**, coi pgTAP verdi e la doc rigenerata. A Tid restano i due `EXPLAIN` e il provisioning degli utenti di prova (5b). La parte BE/FE che va prima dell'apply (§6, R-BE-1, R-BE-2 e R-BE-4) è fatta, committata
-(`b93c49765`) e già in `dev/db-tid`.
+**Riparte: Tid**, col passo 5b (i due `EXPLAIN` e il provisioning degli utenti di prova) e poi col collaudo a video
+(passo 7). Il lavoro DB è applicato dal 2026-12-17 (§12, §13). Il passo 6 del team BE/FE è fatto lo stesso giorno (§14).
 
 ⚠️ Fino al 2026-12-15 qui c'era «prima il DB, poi il team BE/FE»: l'analisi critica (§8) ha trovato che un motivo
 sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django diventano rossi.
@@ -17,14 +16,13 @@ sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django 
 | 4 ✅ | ~~`/verifica-db`~~ 2026-12-17 | La verifica del giro, in una sessione nuova | §13 | 2 |
 | 5a ✅ | ~~Tid~~ 2026-12-17 | Apply, pgTAP verdi, doc rigenerata, commit | §12, §13 | 3, 4 |
 | 5b | Tid | I due `EXPLAIN`; `./manage-env.sh provision_utenti_sviluppo` dove gli utenti di prova ci sono già | §5.2, §12 | 5a |
-| 6 | team BE/FE | La prova con una chiamata vera, la doc dell'API, `error_policies_generated.py` rigenerato | §6, R-BE-3, R-BE-5; §11, R-DB-2 | 5a |
-| 7 | Tid | Collaudo a video: un cliente di un'azienda senza telefono configurato entra dalla porta | §6 | 6 |
+| 6 ✅ | ~~team BE/FE~~ 2026-12-17 | La prova con una chiamata vera, la doc dell'API, `error_policies_generated.py` rigenerato | §14 | 5a |
+| 7 | Tid | Collaudo a video: un cliente di un'azienda senza telefono configurato entra dalla porta (`dev.portale2`) | §6 | 5b, 6 |
 | 8 | sessione DB | Archiviazione | — | 7 |
 
 **Decise da Tid:** D-SF-1 … D-SF-4 il 2026-12-14, D-SF-5 e D-SF-6 il 2026-12-15 (§4).
 **Decisioni aperte di Tid:** nessuna. D-SF-7, gli utenti di prova del portale, decisa il 2026-12-16 (§4; il lavoro è R-DB-1, §10).
-**Da committare:** niente. La verifica (§9), il lavoro BE/FE (§10) e la sua
-revisione (§11) sono nel commit `b93c49765`.
+**Da committare:** niente. Il passo 6 (§14) è committato su `dev/backend-tid`; resta da portare in `main` con la PR.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-14, su richiesta di Tid, dopo la verifica dello stato
 > reale di [analisi-modello-area-clienti](analisi-modello-area-clienti.md). **A chi:** Tid, team DB; poi il team BE/FE.
@@ -261,9 +259,9 @@ Il BE non decide l'obbligo: lo legge (`secondo_fattore_repository.get_obbligo`, 
 | --- | --- | --- | --- |
 | R-BE-1 ✅ | **prima** dell'apply | Il motivo `SOGGETTO` fra le costanti e la frase che lo spiega, in italiano e in inglese (es. «Lo richiede l'accesso per un'azienda.»). Anche il drawer dell'amministratore: oggi spiega solo `PROFILO`, e con `SOGGETTO` mostrerebbe l'interruttore spento su una persona obbligata, senza un perché | `frontend/src/core/constants.js` (`MOTIVO_OBBLIGO_SECONDO_FATTORE`), `frontend/src/locales/{it,en}.json` (`auth.secondo_fattore.motivo`, `amministrazione.secondo_fattore`), `frontend/src/amministrazione/components/CredenzialeSecondoFattore.vue` |
 | R-BE-2 ✅ | **prima** dell'apply | Censire ogni lettore del motivo e dell'obbligo che conta su «i motivi sono due» o su «un cliente non ha l'obbligo» | BE e FE, a partire da `motivo`, `MOTIVO_OBBLIGO_SECONDO_FATTORE`, `get_obbligo`, `get_fatti_obblighi` |
-| R-BE-3 | dopo l'apply | La prova con una **chiamata vera** dalla porta: login di un cliente di una società senza telefono → la configurazione obbligatoria; dopo, il login chiede il codice | test sul DB vero o collaudo |
+| R-BE-3 ✅ | dopo l'apply | La prova con una **chiamata vera** dalla porta: login di un cliente di una società senza telefono → la configurazione obbligatoria; dopo, il login chiede il codice | test sul DB vero o collaudo |
 | R-BE-4 ✅ | **prima** dell'apply | I test sul DB vero che entrano con una veste su una società e chiamano una rotta chiusa dal cancello: diventano 403. Trovati leggendo: `/core/me/sessioni/` nel primo, `/core/me/veste/` nel secondo. ⚠️ Dal 2026-12-16 (§9) se ne aggiungono due casi: i quattro 403 attesi di `test_me_veste_cliente_db`, che resterebbero **verdi per il motivo sbagliato** (il controllo deve leggere anche il codice d'errore), e `test_accessi_db`, che vuole il cliente di una società fra chi **non** ha l'obbligo. L'elenco non è chiuso. Il device confermato nel test, o un cliente privato, vale prima e dopo l'apply | `backend/apps/core/tests/db/test_me_veste_cliente_db.py`, `backend/apps/core/tests/db/test_login_credenziale_db.py`, `backend/apps/amm_software/tests/db/test_accessi_db.py` |
-| R-BE-5 | dopo l'apply | La doc dell'API: «L'obbligo è della credenziale oppure di un profilo» diventa a tre fonti. Anche la riga di `obbligo/`: «un obbligo che viene da un profilo resta (`motivo = PROFILO`)» vale pure per `SOGGETTO` | `docs/it/backend/core/manual/api_secondo_fattore.md` |
+| R-BE-5 ✅ | dopo l'apply | La doc dell'API: «L'obbligo è della credenziale oppure di un profilo» diventa a tre fonti. Anche la riga di `obbligo/`: «un obbligo che viene da un profilo resta (`motivo = PROFILO`)» vale pure per `SOGGETTO` | `docs/it/backend/core/manual/api_secondo_fattore.md` |
 
 **Chi cambia per primo: il BE/FE**, con R-BE-1, R-BE-2 e R-BE-4. Prima dell'apply sono innocui, perché il motivo nuovo
 non arriva mai. Nell'ordine inverso la pagina «Sicurezza dell'accesso» mostrerebbe a video la chiave di traduzione
@@ -361,7 +359,7 @@ configurarlo al posto loro: lo fa solo per chi ha una veste `OPERATORE` e il fla
 un'installazione già provvista la sessione DB dice come si riallineano quelli esistenti. Nello stesso giro si aggiornano
 il pgTAP `test-fn-provisiona-dati-di-sviluppo-v1` e la tabella degli utenti in `comandi-utili-run-book.md`.
 
-**Resta dopo l'apply:** R-BE-3 e R-BE-5.
+**Dopo l'apply:** R-BE-3 e R-BE-5, fatti il 2026-12-17 (§14).
 
 ## 11. La revisione del lavoro BE/FE (2026-12-16)
 
@@ -431,6 +429,17 @@ quattro changeSet, il provisioning nuovo due volte. Nasce il solo `DEV-PRIVATO-1
 senza revoca; l'obbligo resta a `dev.portale2` e `dev.fornitore`; la seconda corsa non crea niente.
 
 Resta al passo 5b il costo del terzo ramo.
+
+## 14. Il lavoro BE/FE dopo l'apply (2026-12-17)
+
+| Richiesta | Esito |
+| --- | --- |
+| R-BE-3 | Un test sul DB vero, `test_login_credenziale_db`, `test_cliente_di_una_societa_configura_il_secondo_fattore`: il cliente di una società entra dalla porta con la password, il cancello lo ferma (403 `E_TOTP_CONFIGURAZIONE_RICHIESTA`), l'API risponde `motivo = SOGGETTO`, la persona configura il telefono, la stessa sessione passa e il login dopo chiede il codice |
+| R-BE-5 | `api_secondo_fattore.md`: le tre fonti dell'obbligo, col loro ordine; `obbligo/` non toglie nemmeno quello che viene dal soggetto. Aggiornata anche la riga dell'autenticazione di `sicurezza-e-qualita-statica.md`, che elencava due fonti |
+| R-DB-2 | `error_policies_generated.py` rigenerato: cambia solo il commento di `E_TOTP_CONFIGURAZIONE_RICHIESTA` |
+
+I test sul DB vero di accesso, vesti, secondo fattore, `amm_software` e `portale` sono verdi dopo l'apply. Fra questi
+`test_accessi_db`, che prima dell'apply non si poteva provare (§10). Suite intera non lanciata: si lancia alla chiusura.
 
 ---
 {% include-markdown "signature-core.md" %}
