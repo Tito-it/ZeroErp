@@ -67,6 +67,7 @@ class ConfigCrudRepository:
             {
                 "schema": v["schema"], "table": v["table"], "rel": v["rel"],
                 "ammette_righe_nuove": v["ammette_righe_nuove"],
+                "solo_super_admin": v["solo_super_admin"],
             }
             for v in TabelleGestibiliRepository().voci_pannello()
         ]

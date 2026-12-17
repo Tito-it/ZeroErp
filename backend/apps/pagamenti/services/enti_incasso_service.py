@@ -13,17 +13,27 @@
 #       quelli con `uso = 'INCASSO'` del soggetto. Il database rifiuta gli altri
 #       con un errore parlante, ma un elenco che li propone fa sbagliare — e chi
 #       sbaglia se ne accorge dopo aver compilato tutto il resto.
+#
+#       ⭐ 2026-12-16 — le scritture dal VERBO (R-G5-2 di
+#       brief-db-revisione-pagamenti): `pagamenti.fn_crea_ente_incasso` e
+#       `fn_modifica_ente_incasso`. Le chiavi AMMESSE le dice il DB
+#       (`fn_enti_incasso_colonne_ammesse`), qui resta il TRASPORTO (tipo e
+#       obbligo di ogni chiave). Le regole sono del DB e non si riscrivono:
+#       l'azienda viene dal conto, la filiale e' quella del conto, il centro
+#       non e' mai interno, conto/centro/tipo/prestatore sono fermi dalla prima
+#       distinta, un canale usato non si spegne ma si RITIRA (`obsoleto_dal`;
+#       `null` lo rimette in uso).
 # ------------------------------------------------------------
 
-import json
-import logging
 from typing import Any
 
 from apps.core.api.constants import DEFAULT_LIMIT
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.list_helpers import validate_order_params, pagina_con_totale, collezione_completa
 from apps.core.services.payload_helpers import (
+    Lettura,
     PayloadValidator,
+    chiavi_lettura,
     make_db_errors_translator,
 )
 from apps.pagamenti.db.pagamenti_repository import (
@@ -31,8 +41,6 @@ from apps.pagamenti.db.pagamenti_repository import (
     PagamentiRepository,
 )
 from apps.pagamenti.services._helpers import E_VALIDAZIONE
-
-logger = logging.getLogger(__name__)
 
 _FN = "pagamenti.enti_incasso_service"
 
@@ -52,30 +60,14 @@ _db_errors = make_db_errors_translator(
     fallback_code=E_VALIDAZIONE,
     fallback_message="Violazione di vincolo su un canale di incasso.",
     unique_constraints={
-        "uq_enti_incasso_codice": (E_VALIDAZIONE, "Codice canale gia' usato."),
+        "uq_enti_incasso_emittente_codice": (
+            E_VALIDAZIONE, "Codice canale gia' usato in questa azienda.", "codice",
+        ),
     },
 )
 
 # ⭐ I quattro tipi di canale, a vocabolario chiuso (`CHECK` a database).
-TIPO_BANCA = "BANCA"
-TIPI: tuple[str, ...] = (TIPO_BANCA, "POSTE", "PSP", "ALTRO")
-
-# I campi che una persona compila. ⛔ `codice_interno` non c'e': e' la chiave
-# stabile con cui il resto del sistema nomina il canale, e cambiarla romperebbe
-# i riferimenti senza che niente lo dica.
-_CAMPI = (
-    "codice",
-    "descrizione",
-    "tipo",
-    "attivo",
-    "centro_riscossione_id",
-    "soggetto_ruolo_id",
-    "bank_branch_id",
-    "soggetto_ruolo_conto_bancario_id",
-    "formato_flusso",
-    "regole_match",
-    "meta",
-)
+TIPI: tuple[str, ...] = ("BANCA", "POSTE", "PSP", "ALTRO")
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -88,6 +80,7 @@ def list_enti_incasso(
     tipo: str | None = None,
     centro_riscossione_id: int | None = None,
     attivo: bool | None = None,
+    ritirato: bool | None = None,
     order_by: str | None = None,
     order_dir: str | None = None,
     limit: int = DEFAULT_LIMIT,
@@ -107,6 +100,7 @@ def list_enti_incasso(
         tipo=tipo,
         centro_riscossione_id=centro_riscossione_id,
         attivo=attivo,
+        ritirato=ritirato,
         order_by=order_by,
         order_dir=order_dir,
         limit=limit,
@@ -129,7 +123,9 @@ def _ente_o_404(repository: PagamentiRepository, ente_id: int) -> dict[str, Any]
     return ente
 
 
-# Scopo: Il dettaglio di un canale.
+# Scopo: Il dettaglio di un canale: la riga, piu' `identita_ferma` (conto,
+#        centro, tipo e prestatore non si cambiano piu') e `can_ritira` col suo
+#        motivo, alla data operativa.
 def get_ente_incasso(ente_id: int) -> dict[str, Any]:
     repository = PagamentiRepository()
     return {"ente_incasso": _ente_o_404(repository, ente_id)}
@@ -188,103 +184,79 @@ def _valida_tipo(tipo: str | None, *, obbligatorio: bool) -> str | None:
     return valore
 
 
-# Scopo: Legge dal payload i campi presenti, con la loro conversione.
-def _campi_dal_payload(payload: dict[str, Any], *, creazione: bool) -> dict[str, Any]:
-    _PAYLOAD.validate_allowed_keys(payload, allowed=frozenset(_CAMPI))
-    lettori: dict[str, Any] = {
-        "codice": lambda p: _PAYLOAD.require_string(p, "codice", max_len=50),
-        "descrizione": lambda p: _PAYLOAD.require_string(p, "descrizione"),
-        "tipo": lambda p: _valida_tipo(
-            _PAYLOAD.require_string(p, "tipo"), obbligatorio=True
-        ),
-        "attivo": lambda p: _PAYLOAD.optional_bool(p, "attivo"),
-        "centro_riscossione_id": lambda p: _PAYLOAD.optional_positive_int(
-            p, "centro_riscossione_id"
-        ),
-        "soggetto_ruolo_id": lambda p: _PAYLOAD.optional_positive_int(
-            p, "soggetto_ruolo_id"
-        ),
-        "bank_branch_id": lambda p: _PAYLOAD.optional_positive_int(p, "bank_branch_id"),
-        "soggetto_ruolo_conto_bancario_id": lambda p: _PAYLOAD.require_positive_int(
-            p,
-            "soggetto_ruolo_conto_bancario_id",
-            message="Il conto di incasso e' obbligatorio su ogni canale.",
-        ),
-        "formato_flusso": lambda p: _PAYLOAD.optional_string(p, "formato_flusso"),
-        "regole_match": lambda p: json.dumps(
-            _PAYLOAD.optional_meta(p, "regole_match") or {}
-        ),
-        "meta": lambda p: json.dumps(_PAYLOAD.optional_meta(p, "meta") or {}),
-    }
-    campi = {c: lettori[c](payload) for c in _CAMPI if c in payload}
+# Scopo: Il lettore di `tipo` nella forma di `campi_per_presenza`.
+def _leggi_tipo(payload: dict[str, Any], chiave: str) -> str | None:
+    return _valida_tipo(_PAYLOAD.require_string(payload, chiave), obbligatorio=True)
 
-    if creazione:
-        # ⚠️ Il conto e' obbligatorio su TUTTI i tipi, non solo su `BANCA`: un
-        #    canale `POSTE`, `PSP` o `ALTRO` senza conto sarebbe lo stesso
-        #    difetto travestito, con la coda invisibile spostata su un altro
-        #    tipo. Il dato c'e': un conto postale ha un IBAN, e il saldo di un
-        #    PSP arriva sul conto di accredito dell'emittente.
-        for obbligatorio in ("codice", "descrizione", "tipo",
-                             "soggetto_ruolo_conto_bancario_id"):
-            ErrorManager.require(
-                obbligatorio in campi,
-                code=E_VALIDAZIONE,
-                message=f"Campo '{obbligatorio}' obbligatorio.",
-                context={"field": obbligatorio},
-                function_name=f"{_FN}.crea_ente_incasso",
-            )
 
-    # ⚠️ La filiale e' un fatto DIVERSO dal conto, e vale solo per la banca: su
-    #    `POSTE`, `PSP` e `ALTRO` il database la pretende NULL. Ripetuto qui per
-    #    farlo arrivare come «campo di troppo» invece che come violazione di un
-    #    `CHECK` — ⛔ non e' una seconda sede della regola.
-    tipo = campi.get("tipo")
-    if tipo is not None and "bank_branch_id" in campi:
-        if tipo == TIPO_BANCA:
-            ErrorManager.require(
-                campi["bank_branch_id"] is not None,
-                code=E_VALIDAZIONE,
-                message="Su un canale di tipo BANCA la filiale e' obbligatoria.",
-                context={"field": "bank_branch_id"},
-                function_name=_FN,
-            )
-        else:
-            ErrorManager.require(
-                campi["bank_branch_id"] is None,
-                code=E_VALIDAZIONE,
-                message=f"Su un canale di tipo {tipo} la filiale non si indica.",
-                detail="bank_branch_id ammesso solo su BANCA.",
-                context={"field": "bank_branch_id"},
-                function_name=_FN,
-            )
-    elif tipo == TIPO_BANCA and creazione:
-        ErrorManager.require(
-            False,
-            code=E_VALIDAZIONE,
-            message="Su un canale di tipo BANCA la filiale e' obbligatoria.",
-            context={"field": "bank_branch_id"},
-            function_name=_FN,
-        )
-    return campi
+# Il trasporto delle chiavi, per gesto. I testi non hanno un tetto: le colonne
+# sono `text`.
+# ⛔ `codice_interno` non c'e': e' la chiave stabile con cui il resto del
+#    sistema nomina il canale. ⛔ `attivo` e `obsoleto_dal` non si scelgono alla
+#    nascita: un canale nasce in uso.
+_NASCITA: Lettura = {
+    "testi": {
+        "codice": (False, None),
+        "descrizione": (False, None),
+        "formato_flusso": (True, None),
+    },
+    # ⭐ Il conto e il centro sono obbligatori su TUTTI i tipi: il conto dice di
+    #    chi e' il denaro, il centro dove va a finire. Il prestatore c'e' solo
+    #    su `PSP` (`E_ENTE_INCASSO_RUOLO_SOLO_PSP`, dal DB).
+    "interi": {
+        "soggetto_ruolo_conto_bancario_id": False,
+        "centro_riscossione_id": False,
+        "soggetto_ruolo_id": True,
+    },
+    "altri": {
+        "tipo": _leggi_tipo,
+        "regole_match": _PAYLOAD.optional_meta,
+        "meta": _PAYLOAD.optional_meta,
+    },
+}
+_MODIFICA: Lettura = {
+    **_NASCITA,
+    "flag": frozenset({"attivo"}),
+    "altri": {**_NASCITA["altri"], "obsoleto_dal": _PAYLOAD.optional_date},
+}
+# I contratti di scrittura, con un nome: sono le chiavi che il backend sa
+# LEGGERE; quelle AMMESSE le dice il DB, e un test sul DB vero le confronta.
+CREATE_KEYS_ENTE_INCASSO: frozenset[str] = chiavi_lettura(_NASCITA)
+UPDATE_KEYS_ENTE_INCASSO: frozenset[str] = chiavi_lettura(_MODIFICA)
+
+_OBBLIGATORI = (
+    "codice", "descrizione", "tipo",
+    "soggetto_ruolo_conto_bancario_id", "centro_riscossione_id",
+)
 
 
 # Scopo: Crea un canale di incasso.
 def crea_ente_incasso(payload: dict[str, Any]) -> dict[str, Any]:
-    campi = _campi_dal_payload(payload, creazione=True)
     repository = PagamentiRepository()
+    campi = _PAYLOAD.campi_del_gesto(
+        payload,
+        ammesse=repository.colonne_ammesse_ente_incasso("crea"),
+        lettura=_NASCITA,
+        obbligatori=_OBBLIGATORI,
+        function_name=f"{_FN}.crea_ente_incasso",
+    )
     with _db_errors("crea_ente_incasso"):
         ente_id = repository.create_ente_incasso(campi)
     return {"ente_incasso": _ente_o_404(repository, ente_id)}
 
 
-# Scopo: Aggiorna un canale di incasso.
+# Scopo: Aggiorna un canale di incasso per delta: le chiavi presenti.
+# ⛔ Un PATCH senza campi e' un 400, non un 200 che non scrive (Tid,
+#    2026-10-20, brief-be-verifica-documentazione-api §A2): lo dice il BB.
 def aggiorna_ente_incasso(ente_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     repository = PagamentiRepository()
     _ente_o_404(repository, ente_id)
-    campi = _campi_dal_payload(payload, creazione=False)
-    # ⛔ Un PATCH senza campi e' un 400, non un 200 che non scrive (Tid,
-    #    2026-10-20, brief-be-verifica-documentazione-api §A2).
-    _PAYLOAD.require_campi_da_aggiornare(campi)
+    campi = _PAYLOAD.campi_del_gesto(
+        payload,
+        ammesse=repository.colonne_ammesse_ente_incasso("modifica"),
+        lettura=_MODIFICA,
+        function_name=f"{_FN}.aggiorna_ente_incasso",
+    )
     with _db_errors("aggiorna_ente_incasso"):
         repository.update_ente_incasso(ente_id, campi)
     return {"ente_incasso": _ente_o_404(repository, ente_id)}

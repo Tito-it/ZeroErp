@@ -5,7 +5,7 @@
 Endpoint REST per la gestione dei PSP, i prestatori dei servizi di pagamento che i canali d'incasso
 (`pagamenti.enti_incasso` di tipo `PSP`) nominano. Il PSP è un ruolo specializzato del soggetto
 (`soggetti → soggetti_ruoli → anagrafiche.psp`, una riga per ruolo). Nasce su una società **esistente**,
-col ruolo `PSP` e la sua riga in un colpo solo; si spegne con `attivo`, ma non finché ha canali accesi.
+col ruolo `PSP` e la sua riga in un colpo solo; si spegne con `attivo`, ma non finché ha canali in uso (accesi e non ritirati).
 La tabella sta in `anagrafiche`, la gestione in Pagamenti, accanto ai canali (D-T13-2).
 
 ## Contesto
@@ -31,7 +31,7 @@ anche `TUTTO` su `contatto` e su `indirizzo`, dell'area `anagrafiche` (`post_fig
 | `anagrafiche.psp` | Tabella | La specializzazione: codice, descrizione, attivo |
 | `anagrafiche.vw_psp_dettaglio` | Vista | Sorgente di lista, dettaglio ed export (col soggetto e `canali_attivi`) |
 | `anagrafiche.fn_crea_psp` | Funzione | La nascita: ruolo `PSP` (get or create), riga accesa, contatto e indirizzi del ruolo |
-| `anagrafiche.trgfn_psp_guard_enti_incasso_attivi` | Trigger | Il PSP con canali accesi non si spegne |
+| `anagrafiche.trgfn_psp_guard_enti_incasso_attivi` | Trigger | Il PSP con canali in uso (accesi e non ritirati) non si spegne |
 | `config.sistema_codici` | Tabella | Il codice generato quando non è dato |
 
 ---
@@ -55,7 +55,7 @@ anche `TUTTO` su `contatto` e su `indirizzo`, dell'area `anagrafiche` (`post_fig
 `descrizione`, `attivo`, `canali_attivi`, `data_insert`, `data_update`.
 
 Risposta: `{"data": {"count": N, "results": [...]}}`, una riga per PSP con le colonne della vista.
-⚠️ `canali_attivi` conta i canali accesi **che chi legge vede** (i canali hanno la RLS e la vista è
+⚠️ `canali_attivi` conta i canali accesi e non ritirati **che chi legge vede** (i canali hanno la RLS e la vista è
 `security_invoker`); il guard di spegnimento li conta tutti. Si può leggere 0 e ricevere il rifiuto.
 
 ## 2. Export
@@ -95,6 +95,6 @@ Risposta: `{"data": {"id": <psp_id>, "soggetto_ruolo_id": <id>}}`.
 | `E_ANAG_DUPLICATO` | 409 | Il soggetto ha già il PSP (`uq_psp_ruolo`) o il codice esiste (`uq_psp_codice`, sul campo `codice`) |
 | `E_ANAG_NOT_FOUND` | 404 | PSP inesistente |
 | `E_RUOLO_NATURA_NON_AMMESSA` | 400 | La natura del soggetto non ammette il ruolo `PSP` (una persona fisica) |
-| `E_PSP_ENTI_INCASSO_ATTIVI` | 409 | Spegnimento di un PSP con canali d'incasso accesi, di qualunque azienda |
+| `E_PSP_ENTI_INCASSO_ATTIVI` | 409 | Spegnimento di un PSP con canali d'incasso in uso (accesi e non ritirati), di qualunque azienda |
 | `E_CODICE_NON_MODIFICABILE`, `E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE` | — | Codice e ruolo li blocca il DB; la PATCH non li ammette come chiavi (400) |
 

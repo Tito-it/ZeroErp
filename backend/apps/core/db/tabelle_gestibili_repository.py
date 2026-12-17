@@ -33,11 +33,14 @@ class VoceTabellaGestibile(TypedDict):
     # Falso: le righe arrivano col programma e dal pannello si modificano e basta
     # (`E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE`). Il pannello non offre «Nuovo».
     ammette_righe_nuove: bool
+    # Vero: la tabella la scrive solo un SUPER_ADMIN (il verbo lo chiede con
+    # `script.fn_guard_super_admin`, `E_PERMESSO_NEGATO`); gli altri la leggono.
+    solo_super_admin: bool
 
 
 _COLONNE = (
     "codice_interno, schema_tabella, nome_tabella, app_label, model_name, lookup, pannello, "
-    "ammette_righe_nuove"
+    "ammette_righe_nuove, solo_super_admin"
 )
 
 
@@ -45,7 +48,7 @@ def _voce(row: tuple) -> VoceTabellaGestibile:
     return VoceTabellaGestibile(
         rel=row[0], schema=row[1], table=row[2], app_label=row[3],
         model_name=row[4], lookup=bool(row[5]), pannello=bool(row[6]),
-        ammette_righe_nuove=bool(row[7]),
+        ammette_righe_nuove=bool(row[7]), solo_super_admin=bool(row[8]),
     )
 
 

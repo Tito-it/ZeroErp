@@ -62,8 +62,8 @@ export function useEtichettePagamenti() {
   //        una nota di credito.
   // ⛔ L'importo, non il residuo: il residuo negativo c'e' in entrambi i casi,
   //    ed e' proprio lui che va spiegato.
-  // ⚠️ La natura resta il ripiego di chi l'importo della rata non ce l'ha (le
-  //    voci del ripensamento senza spazio); assente vale «fattura», il default
+  // ⚠️ La natura resta il ripiego di chi l'importo della rata non ce l'ha (una
+  //    voce che e' il DOCUMENTO intero); assente vale «fattura», il default
   //    della colonna a DB.
   const rataACreditoDelCliente = (importoRata, naturaCodice) => {
     const importo = Number(importoRata ?? 0)

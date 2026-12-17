@@ -22,6 +22,7 @@ import { MANAGE_ICONS, READONLY_DOMAINS } from '../constants'
 import { NAV_ICONS } from '../navigation'
 import { labelOrCode } from '../utils/i18nLabel'
 import { chiaveEtichettaTabella } from '../utils/campoConfig'
+import { useAuthStore } from '../../stores/auth'
 import { useDrawerState } from '../composables/useDrawerState'
 import GenericConfigDrawer from './GenericConfigDrawer.vue'
 import PageActionsBar from './PageActionsBar.vue'
@@ -38,6 +39,7 @@ import { USO_MISURA, misuraDefault, misureOpzioni } from '../misurePagina'
 
 const { t, te } = useI18n()
 useReadonlyMode(READONLY_DOMAINS.CONFIG)
+const auth = useAuthStore()
 const drawer = useDrawerState()
 const { execute } = useApiHandler()
 
@@ -102,13 +104,20 @@ const selectedLabel = computed(() =>
 // Le tabelle le cui righe arrivano col programma (`ammette_righe_nuove` falso) si
 // modificano e basta: niente «Nuovo». La regola e' del DB
 // (`E_PANNELLO_RIGHE_NUOVE_NON_AMMESSE`).
-const ammetteRigheNuove = computed(() =>
-  tabelle.value.find((tbl) => tbl.rel === selectedRel.value)?.ammette_righe_nuove !== false,
-)
+const tabellaScelta = computed(() => tabelle.value.find((tbl) => tbl.rel === selectedRel.value))
+const ammetteRigheNuove = computed(() => tabellaScelta.value?.ammette_righe_nuove !== false)
+// Le tabelle `solo_super_admin` (i cataloghi dei pagamenti) le scrive solo un
+// SUPER_ADMIN: gli altri le leggono, e il drawer dice perche'. La regola e' del
+// DB (`E_PERMESSO_NEGATO` dal verbo).
+const motivoSolaLettura = computed(() => (
+  tabellaScelta.value?.solo_super_admin && !auth.isSuperAdmin
+    ? t('config_panel.solo_super_admin')
+    : ''
+))
 const pageActions = computed(() => [
   {
     key: 'new',
-    visible: ammetteRigheNuove.value,
+    visible: ammetteRigheNuove.value && !motivoSolaLettura.value,
     kind: 'primary',
     label: t('common.new'),
     tooltip: `${t('common.new')} ${selectedLabel.value}`,
@@ -292,6 +301,7 @@ function selectTable(rel) {
       :rel="selectedRel || ''"
       :label="selectedLabel"
       :record-id="drawer.state.itemId"
+      :motivo-sola-lettura="motivoSolaLettura"
       @saved="onSaved"
     />
   </div>

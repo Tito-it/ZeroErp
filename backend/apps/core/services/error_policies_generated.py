@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1426, di cui 165 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1434, di cui 166 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -320,6 +320,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CATEGORIA_LISTINO_UTILITY_DIVERSA": "DATO_ERRATO",
     # pagamenti.trgfn_vendite_contabili_guard_ente_centro: la testata porta un compensazione_id ma il suo centro di riscossione non ha is_compensazione. Dal 2026-08-21 (passo P-1 dello stesso lotto) il centro di compensazione e' garantito unico da un indice unico PARZIALE: prima l'unicita' era dichiarata e non esisteva, perche' il where: era stato scritto su un addUniqueConstraint che quell'attributo non ha.
     "E_CENTRO_NON_ABILITATO_COMPENSAZIONE": "DATO_ERRATO",
+    # pagamenti.trgfn_centri_riscossione_guard_interno: si accende is_fondo_fattura o is_compensazione su un centro che ha canali d'incasso, anche ritirati. Verso opposto di E_ENTE_INCASSO_CENTRO_INTERNO. Valori: codice del centro, numero dei canali.
+    "E_CENTRO_RISCOSSIONE_CON_CANALI": "CONFLITTO_STATO",
     # script.fn_codice_fiscale_calcolato: il cognome non ha lettere (vuoto, o solo segni e cifre), e i tre caratteri del cognome non si compongono. Contesto con `campo` = cognome. Frase chiusa. Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis).
     "E_CF_CALCOLO_COGNOME_MANCANTE": "DATO_ERRATO",
     # script.fn_codice_fiscale_calcolato: il comune di nascita manca, o l'id non e' di un comune a catalogo. Contesto con `campo` = comune_id. Frase chiusa. Brief: brief-db-accessi-area-clienti §5.15.17 (8-bis).
@@ -970,8 +972,14 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_EMITTENTE_RITIRO_GESTORE_GLOBALE": "CONFLITTO_STATO",
     # Lock di colonna (dbops.automation_lock_columns) su anagrafiche.emittenti_fiscali.soggetto_ruolo_id - Tid, 2026-11-21 (richiesta del BE): un emittente fiscale e' l'emittente del suo soggetto (uq_emittenti_fiscali_ruolo) e non passa a un altro ruolo; quello creato sul soggetto sbagliato si ritira e si ricrea. Con E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE rende immutabile l'intera catena emittente -> ruolo -> soggetto. Il nome dice il significato, non la colonna, come E_BA_ISTANZA_IMMUTABILE. CONFLITTO_STATO come gli altri lock; VARIADIC il nome della colonna, come nella famiglia.
     "E_EMITTENTE_SOGGETTO_IMMUTABILE": "CONFLITTO_STATO",
+    # pagamenti.trgfn_enti_incasso_guard_centro_interno: il centro indicato sul canale e' interno (is_fondo_fattura o is_compensazione). Quei centri raccolgono distinte prodotte dal sistema, senza denaro in arrivo. Valori: codice del centro.
+    "E_ENTE_INCASSO_CENTRO_INTERNO": "DATO_ERRATO",
+    # pagamenti.trgfn_enti_incasso_emittente: il titolare del conto indicato sul canale non e' una nostra azienda (anagrafiche.emittenti_fiscali). Senza, il canale nascerebbe e ogni sua distinta fallirebbe dopo con E_CONFIG_MANCANTE. Distinto da E_ENTE_INCASSO_CONTO_NON_DI_INCASSO, che guarda l'uso del conto. Valori: codice del canale.
+    "E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE": "DATO_ERRATO",
     # pagamenti.trgfn_enti_incasso_guard_conto_incasso: il conto agganciato a un canale di incasso non ha uso INCASSO. E' un errore di CONFIGURAZIONE, e si fallisce li' apposta (D5): un ente senza il conto giusto produrrebbe una coda invisibile in esercizio, dove non se ne accorge nessuno. ⭐ Il punto non e' l'etichetta: l'unicita' che regge tutto il perimetro degli incassi (ex_src_bancari_conto_incasso_un_solo_soggetto) vive SOLO sulle righe con uso = 'INCASSO'. Un ente appeso alla riga dei PAGAMENTI starebbe fuori da quella garanzia, e «un conto -> un solo emittente» tornerebbe a essere un'assunzione senza che nessun errore lo dica. ⚠️ Da non confondere con la FK fk_enti_incasso_conto_incasso, che presidia una cosa diversa: quella sa che la riga ESISTE, questo che cosa E'. DATO_ERRATO e non NON_PERMESSO perche' il rimedio e' cambiare un campo — scegliere l'altro conto — e il contesto porta la chiave campo perche' l'interfaccia possa evidenziarlo.
     "E_ENTE_INCASSO_CONTO_NON_DI_INCASSO": "DATO_ERRATO",
+    # pagamenti.trgfn_enti_incasso_guard_identita: una distinta, in qualunque stato, nomina il canale, e si vuole cambiarne conto, centro, tipo o prestatore. Il conto dice di quale azienda e' ogni distinta del canale: spostarlo cambierebbe il perimetro di distinte gia' scritte. Valori: codice del canale, la cosa che si voleva cambiare.
+    "E_ENTE_INCASSO_IDENTITA_IMMUTABILE": "CONFLITTO_STATO",
     # Il canale di incasso indicato non esiste — o non e' visibile a chi chiede. Nasce il 2026-08-25 su richiesta del backend (slice 4 del cantiere incassi): senza, l'elenco e il dettaglio dei canali ripiegavano su E_PAGAMENTI_VALIDATION, che e' DATO_ERRATO (400) mentre qui la risposta giusta e' 404 - un ripiego dichiarato, non una scelta. ⛔ Non si e' usato un NON_TROVATO generico perche' nel progetto non esiste: ogni dominio ha il suo, ed e' la convenzione (E_FATTURA_NON_TROVATA, E_RATA_NON_TROVATA, E_CONTABILE_NON_TROVATA). ⚠️ Il messaggio NON ha segnaposti: a sollevarlo e' il backend, che passa accanto al codice la frase specifica; format() ignora i valori che avanzano ma non perdona quelli che mancano.
     "E_ENTE_INCASSO_NON_TROVATO": "NON_TROVATO",
     # pagamenti.trgfn_enti_incasso_guard_psp: il soggetto-ruolo ha il ruolo PSP ma non ha una riga attiva in anagrafiche.psp, dove stanno i dati del prestatore. CONFLITTO_STATO e non NON_TROVATO perche' la cosa indicata dalla richiesta - l'ente, il soggetto-ruolo - esiste: manca un censimento a monte, e finche' non c'e' l'operazione non si puo' fare. Terzo gradino del guard PSP: vedi E_ENTE_INCASSO_PSP_SOGGETTO_RUOLO_OBBLIGATORIO (949).
@@ -982,7 +990,16 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_ENTE_INCASSO_PSP_SOGGETTO_RUOLO_OBBLIGATORIO": "DATO_ERRATO",
     # pagamenti.trgfn_enti_incasso_guard_psp: un canale d'incasso PSP acceso vuole il suo PSP acceso; un canale spento si modifica anche col PSP spento. Distinto da E_ENTE_INCASSO_PSP_NON_CENSITO (la riga del PSP non c'e'). CONFLITTO_STATO. VARIADIC: codice del PSP, codice del canale. Brief: brief-db-revisione-anagrafiche §25.7 (D-T8c-12).
     "E_ENTE_INCASSO_PSP_SPENTO": "CONFLITTO_STATO",
-    # pagamenti.trgfn_vendite_contabili_guard_ente_centro: l'ente di incasso indicato sulla testata non esiste, oppure esiste e non ha centro_riscossione_id (la colonna e' nullable). Le due cause portano allo stesso posto - si va a guardare l'ente - quindi un codice solo: distinguerle produrrebbe due messaggi con lo stesso rimedio. Il messaggio le nomina entrambe apposta, per non mandare a cercare la cosa sbagliata.
+    # script.fn_check_ente_incasso_ritirabile (reason RITIRO_CON_DISTINTE_APERTE): il canale ha distinte in uno stato non finale. Valori: codice del canale, quante, codice della prima.
+    "E_ENTE_INCASSO_RITIRO_CON_DISTINTE_APERTE": "CONFLITTO_STATO",
+    # script.fn_check_ente_incasso_ritirabile (reason RITIRO_DATA_FUTURA): la data di ritiro e' dopo la data operativa. Che non ci siano distinte aperte oggi non vale per domani: il ritiro non si programma. Valori: codice del canale, data.
+    "E_ENTE_INCASSO_RITIRO_DATA_FUTURA": "DATO_ERRATO",
+    # script.fn_check_ente_incasso_ritirabile (reason RITIRO_PRIMA_DI_UNA_DISTINTA): la data di ritiro e' prima della data contabile dell'ultima distinta del canale. Non contano le annullate e quelle del ripensamento. Valori: codice del canale, data chiesta, data dell'ultima distinta.
+    "E_ENTE_INCASSO_RITIRO_PRIMA_DI_UNA_DISTINTA": "DATO_ERRATO",
+    # pagamenti.trgfn_enti_incasso_guard_psp: il canale non e' di tipo PSP ma porta un soggetto_ruolo_id. Il CHECK chk_enti_incasso_ruolo_solo_psp dice la stessa regola a chi scrive senza trigger. Valori: codice del canale, tipo.
+    "E_ENTE_INCASSO_RUOLO_SOLO_PSP": "DATO_ERRATO",
+    # RITIRATO il 2026-12-16 (brief-db-revisione-pagamenti §20, giro 5): nessuno lo solleva. Il centro di un canale d'incasso e' obbligatorio, e un canale inesistente lo rifiuta prima E_PADRE_INESISTENTE.
+    # ⚠️ RITIRATO il 2026-12-16
     "E_ENTE_INCASSO_SENZA_CENTRO": "DATO_ERRATO",
     # <- ERRORE_PARAMETRI  (vivo)
     "E_ERRORE_PARAMETRI": "DATO_ERRATO",
@@ -1828,7 +1845,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_PROMO_SCADUTA_IMMUTABILE": "CONFLITTO_STATO",
     # La sigla di una provincia non ha la forma ammessa (config.fn_sigla_provincia_ammessa): per una provincia italiana (regione di uno stato con codice_iso2 = IT) due lettere maiuscole, per ogni altra maiuscole e cifre da 1 a 10. Lo sollevano config.trgfn_province_guard_sigla (scrittura della provincia, campo sigla) e config.trgfn_regioni_guard_sigla_province (una regione che cambia stato, campo stato_id, nomina la prima provincia fuori regola). DATO_ERRATO: la sigla la scrive una persona nel form. Il CHECK chk_province_sigla_forma resta la rete. VARIADIC: sigla, nome della provincia. Brief: brief-db-character-n-spazi-di-riempimento (D-2, Tid 2026-10-10).
     "E_PROVINCIA_SIGLA_NON_VALIDA": "DATO_ERRATO",
-    # anagrafiche.trgfn_psp_guard_enti_incasso_attivi (BEFORE UPDATE OF attivo su anagrafiche.psp): un PSP con canali d'incasso attivi (pagamenti.enti_incasso che nominano il suo ruolo) non si spegne. CONFLITTO_STATO. VARIADIC: codice del PSP. Brief: brief-db-revisione-anagrafiche §25.5 (D-T8c-5), §25.7 (D-T8c-11).
+    # anagrafiche.trgfn_psp_guard_enti_incasso_attivi (BEFORE UPDATE OF attivo su anagrafiche.psp): un PSP con canali d'incasso in uso, accesi e non ritirati (pagamenti.enti_incasso che nominano il suo ruolo), non si spegne. CONFLITTO_STATO. VARIADIC: codice del PSP.
     "E_PSP_ENTI_INCASSO_ATTIVI": "CONFLITTO_STATO",
     "E_PULL_COMMESSA": "DATO_ERRATO",
     # Ritirato il 2026-09-07. Fermava lo step quando fallivano TUTTE le commesse di un giro di fatturazione, ma il rollback che si portava dietro cancellava anche le marcature d'esito appena scritte: il documento fallito spariva dal lotto e tornava a sembrare fatturabile in competenza, ed e' il difetto che ha aperto il cantiere (caso LTF-0009578 / ORD0036005, 2026-09-06). Dal 2026-09-07 il ramo «tutte fallite» si comporta come il parziale: l'esito si scrive in vendite.fatturazione_lotti_esiti e lo step si ferma SENZA sollevare, cosi' la contraddizione «lotto COMPLETATO con documenti in ERRORE» resta visibile al presidio vendite.vw_lotti_chiusi_con_gruppi_in_errore invece di sparire dentro un rollback. Non ha un codice sostituto, e non e' una dimenticanza: il caso non e' piu' un errore da sollevare, e' un esito da registrare. Non si cancella perche' dbops.error_log ha una FK NOT NULL verso config.messaggi_errore(id) e le righe gia' scritte sotto questo codice devono restare leggibili — e' il pattern obsoleto_dal, non attivo=false. Brief: brief-db-esito-gruppo-lotto P-6.
@@ -2704,6 +2721,7 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_DOCUMENTI_VERSIONE_NUMERO_CONCORRENTE",
         "E_DRYRUN_CREATE_TRIGGER",
         "E_EMITTENTE_DISATTIVAZIONE_BLOCCATA",
+        "E_ENTE_INCASSO_SENZA_CENTRO",
         "E_FONTE_QUANTITA_NON_VALIDA",
         "E_INVALID_SNAPSHOT",
         "E_ISTANZA_UTILITY_SENZA_UTILITY",

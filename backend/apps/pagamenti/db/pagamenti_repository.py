@@ -49,8 +49,6 @@ from apps.core.db.emittente_scope_helpers import add_emittente_scope_condition_r
 from apps.core.db.sql_write_helpers import (
     campi_jsonb,
     esegui_verbo,
-    execute_dynamic_insert,
-    sql_set_clause,
 )
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.system_context import connection_role_bypasses_rls
@@ -733,12 +731,21 @@ _UTILITY_DEL_CONTO_JOIN = """
 _ENTE_INCASSO_SELECT = f"""
     SELECT
         e.id, e.codice, e.codice_interno, e.descrizione, e.tipo, e.attivo,
+        -- «Ritirato» lo dice il DB, alla data operativa: il frontend non
+        -- confronta date.
+        e.obsoleto_dal, script.fn_e_obsoleto(e.obsoleto_dal) AS ritirato,
+        -- L'azienda del canale la ricava il DB dal conto: si legge e basta.
+        -- Il codice del canale e' unico DENTRO l'azienda, quindi chi ne vede
+        -- piu' d'una ha bisogno di saperla per distinguerli.
+        e.emittente_soggetto_ruolo_id,
+        ef.codice          AS emittente_codice,
+        sre.ragione_sociale_completa AS emittente_ragione_sociale,
         e.centro_riscossione_id,
         cr.codice          AS centro_codice,
         cr.descrizione     AS centro_descrizione,
         e.soggetto_ruolo_id,
         srp.ragione_sociale_completa AS soggetto_ragione_sociale,
-        e.bank_branch_id,
+        cb.bank_branch_id,
         bb.name       AS bank_branch_nome,
         bb.bank_code  AS bank_branch_bank_code,
         e.soggetto_ruolo_conto_bancario_id,
@@ -753,31 +760,41 @@ _ENTE_INCASSO_SELECT = f"""
       LEFT JOIN anagrafiche.soggetti_ruoli_conti_bancari src
              ON src.id = e.soggetto_ruolo_conto_bancario_id
       LEFT JOIN anagrafiche.conti_bancari cb ON cb.id = src.conto_bancario_id
-      -- ⭐ Filiale e soggetto PSP IN CHIARO, e non e' cosmesi: il drawer li
-      --    mostra su un canale gia' configurato, e senza il nome resterebbe un
-      --    campo vuoto accanto a un id valorizzato — cioe' direbbe «non c'e'
-      --    filiale» di un canale BANCA, dove la filiale e' obbligatoria.
-      LEFT JOIN anagrafiche.bank_branches bb ON bb.id = e.bank_branch_id
+      -- ⭐ La filiale e' quella del CONTO (giro 5, 2026-12-16: la colonna del
+      --    canale e' ritirata), in chiaro col suo nome; e in chiaro e' anche
+      --    il soggetto PSP, perche' il drawer mostra i nomi e non gli id.
+      LEFT JOIN anagrafiche.bank_branches bb ON bb.id = cb.bank_branch_id
+      -- L'azienda: stessa strada della testata della distinta.
+      LEFT JOIN anagrafiche.emittenti_fiscali ef
+             ON ef.soggetto_ruolo_id = e.emittente_soggetto_ruolo_id
+      LEFT JOIN anagrafiche.vw_soggetti_ruoli_dettaglio sre
+             ON sre.soggetto_ruolo_id = e.emittente_soggetto_ruolo_id
       LEFT JOIN anagrafiche.vw_soggetti_ruoli_dettaglio srp
              ON srp.soggetto_ruolo_id = e.soggetto_ruolo_id
       {_UTILITY_DEL_CONTO_JOIN}
 """  # noqa: S608 — _UTILITY_DEL_CONTO_JOIN costante di modulo
 
-# Le colonne aggiornabili di un canale. ⛔ `codice_interno` NON c'e': e' la
-# chiave stabile con cui il resto del sistema lo nomina, e cambiarla romperebbe
-# i riferimenti senza che niente lo dica.
-_COLONNE_ENTE_INCASSO_AGGIORNABILI = frozenset(
-    {"codice", "descrizione", "tipo", "attivo", "centro_riscossione_id",
-     "soggetto_ruolo_id", "bank_branch_id", "soggetto_ruolo_conto_bancario_id",
-     "formato_flusso", "regole_match", "meta"}
-)
-# Le colonne con cui un canale NASCE. Oggi coincidono con le aggiornabili (anche
-# `codice_interno` resta fuori: il service non lo compila), ma e' una domanda
-# diversa e ha un nome suo — il giorno in cui divergono, divergono qui.
-# 🔴 Prima di questa costante l'INSERT componeva le colonne da `list(campi)`
-#    SENZA whitelist nel repository: l'«ultimo cancello» valeva per l'UPDATE e
-#    non per l'INSERT.
-_COLONNE_ENTE_INCASSO_INSERIBILI = _COLONNE_ENTE_INCASSO_AGGIORNABILI
+# Il DETTAGLIO del canale: la riga, piu' cio' che il drawer deve sapere PRIMA
+# del gesto. Solo qui e non nella lista: la check gira per riga.
+# ⭐ `identita_ferma`: una distinta, in qualunque stato, nomina il canale —
+#    conto, centro, tipo e prestatore non si cambiano piu'
+#    (`E_ENTE_INCASSO_IDENTITA_IMMUTABILE`). ⚠️ La decisione resta del DB: qui
+#    si legge la stessa condizione per spegnere i campi col motivo.
+# ⭐ `can_ritira` e i suoi motivi vengono dalla STESSA funzione del guard, alla
+#    data operativa: «da oggi si potrebbe ritirare?». Una data scelta nel
+#    passato la giudica il guard al salvataggio, coi suoi codici.
+_ENTE_INCASSO_DETTAGLIO_SELECT = f"""
+    SELECT d.*,
+           EXISTS (SELECT 1 FROM pagamenti.vendite_contabili c
+                    WHERE c.ente_incasso_id = d.id) AS identita_ferma,
+           (rit.reason IS NULL) AS can_ritira,
+           rit.reason           AS can_ritira_reason,
+           rit.reason_key       AS can_ritira_reason_key,
+           rit.dettaglio        AS can_ritira_dettaglio
+      FROM ({_ENTE_INCASSO_SELECT} WHERE e.id = %s) d
+      {sql_lateral_primo_motivo(
+          "script.fn_check_ente_incasso_ritirabile(d.id, script.fn_data_operativa())", "rit")}
+"""  # noqa: S608 — frammenti costanti di modulo, l'id come parametro
 
 # Colonne ordinabili degli ATTI DI SISTEMAZIONE di una fattura (lista 61).
 # ⛔ Chiavata sui `campo_sorgente` FISICI, non sui codici logici: il frontend
@@ -823,28 +840,6 @@ ENTI_INCASSO_SORT_COLUMNS: dict[str, str] = {
     "tipo": "tipo",
     "centro_descrizione": "centro_descrizione",
 }
-
-# Colonne jsonb scritte da questo repository (`jsonb=` dei BB di scrittura). In
-# lettura le decodifica il lettore comune (`rows_to_list`, dal tipo della
-# colonna, 2026-10-28): fino ad allora le decodificava `_shape` da questo
-# elenco, ed era la sua ragione d'essere — i difetti qui sotto ne sono la
-# storia.
-# ⚠️ `elimina_blocco_dettaglio` e' l'oggetto coi NOMI dei parametri della frase
-#    i18n del cestino spento: servito come stringa non fallisce — il frontend
-#    si limita a non trovarci le chiavi, e la frase esce coi segnaposto dentro.
-# ⚠️ Idem per `validazione_blocco_dettaglio` e `righe_per_stato` (il dettaglio
-#    della distinta): il primo riempie la frase del «Porta a VALIDATA» spento,
-#    il secondo e' l'array che il dialog di validazione elenca.
-# ⚠️ `regole_match` (jsonb NOT NULL di `enti_incasso`) mancava fino al
-#    2026-09-26, e il difetto era muto: il dettaglio del canale la serviva come
-#    STRINGA (il driver restituisce jsonb come testo e `_shape` non la
-#    decodificava) mentre il contratto in ingresso la vuole oggetto; e l'UPDATE
-#    la scriveva senza `::jsonb`, mentre l'INSERT la castava con un'eccezione
-#    scritta a mano accanto a questa lista — due regole per la stessa colonna.
-_JSONB_COLS = (
-    "meta", "elimina_blocco_dettaglio", "validazione_blocco_dettaglio", "righe_per_stato",
-    "regole_match",
-)
 
 # 🔴 Le colonne che questo repository accetta di aggiornare, e non e' una
 # ripetizione della whitelist del service: quella dice che cosa il CONTRATTO
@@ -1111,10 +1106,8 @@ class PagamentiRepository:
             ],
         ))
 
-    # Scopo: Verifica che OGNI nome di colonna di una scrittura sia nella
-    #        whitelist del suo oggetto — UPDATE e INSERT, stesso cancello.
-    # ⚠️ Il BB fa lo stesso controllo (ValueError); questo resta davanti per
-    #    parlare col codice del modulo (`_E_CHIAMATA`), come ha sempre fatto.
+    # Scopo: Verifica che OGNI chiave di una scrittura sia nella whitelist del
+    #        suo oggetto, col codice del modulo (`_E_CHIAMATA`).
     @staticmethod
     def _verifica_colonne(
         campi: dict[str, Any], consentite: frozenset[str], metodo: str
@@ -1127,18 +1120,6 @@ class PagamentiRepository:
             detail=f"Colonne non ammesse: {', '.join(fuori)}",
             function_name=f"{_FN}.{metodo}",
         )
-
-    # Scopo: Compone la clausola SET di un UPDATE parziale, verificando che
-    #        OGNI nome di colonna sia nella whitelist del suo oggetto.
-    # ⛔ Nessun nome arriva mai in SQL senza passare di qui.
-    # ⭐ La composizione e' il BB `sql_set_clause` (2026-09-26): le colonne di
-    #    `_JSONB_COLS` escono `::jsonb` col valore gia' serializzato dal service.
-    @classmethod
-    def _set_clause(
-        cls, campi: dict[str, Any], consentite: frozenset[str], metodo: str
-    ) -> tuple[str, list[Any]]:
-        cls._verifica_colonne(campi, consentite, metodo)
-        return sql_set_clause(campi, allowed=consentite, jsonb=_JSONB_COLS)
 
     # Scopo: Modifica i campi che una persona compila sulla testata, dal verbo
     #        `pagamenti.fn_modifica_distinta(p_contabile_id, p_dati jsonb)`
@@ -1905,6 +1886,7 @@ class PagamentiRepository:
         tipo: str | None = None,
         centro_riscossione_id: int | None = None,
         attivo: bool | None = None,
+        ritirato: bool | None = None,
         order_by: str,
         order_dir: str | None,
         limit: int,
@@ -1923,6 +1905,11 @@ class PagamentiRepository:
         if attivo is not None:
             conditions.append("e.attivo = %s")
             params.append(attivo)
+        # ⚠️ Non e' `attivo`: un canale ritirato resta acceso. «Si puo' usare
+        #    per il nuovo» = attivo E non ritirato.
+        if ritirato is not None:
+            conditions.append("script.fn_e_obsoleto(e.obsoleto_dal) = %s")
+            params.append(ritirato)
         where_clause = ("WHERE " + " AND ".join(conditions)) if conditions else ""
 
         ordinamento = sql_order_clause(
@@ -1944,12 +1931,12 @@ class PagamentiRepository:
             offset=offset,
         )
 
-    # Scopo: Il dettaglio di un canale.
+    # Scopo: Il dettaglio di un canale, con cio' che il drawer deve sapere
+    #        prima del gesto (`_ENTE_INCASSO_DETTAGLIO_SELECT`).
     def get_ente_incasso(self, ente_id: int) -> dict[str, Any] | None:
         self._guard_canale_sistema("get_ente_incasso")
-        sql = f"{_ENTE_INCASSO_SELECT} WHERE e.id = %s"
         with connection.cursor() as cursor:
-            cursor.execute(sql, [int(ente_id)])
+            cursor.execute(_ENTE_INCASSO_DETTAGLIO_SELECT, [int(ente_id)])
             rows = rows_to_list(cursor)
         return rows[0] if rows else None
 
@@ -2047,40 +2034,31 @@ class PagamentiRepository:
             cursor.execute(sql, [int(soggetto_ruolo_id)])
             return rows_to_list(cursor)
 
-    # Scopo: Crea un canale di incasso.
-    # ⚠️ Nessuna funzione madre: e' un `INSERT` su una tabella di
-    #    configurazione, e i quattro guard (tipo/filiale, conto di incasso,
-    #    coerenza PSP, scope emittente) parlano da soli.
-    # ⭐ Stesso cancello dell'UPDATE (`_verifica_colonne`) e stessa regola
-    #    jsonb (`_JSONB_COLS`), via il BB `execute_dynamic_insert`.
-    def create_ente_incasso(self, campi: dict[str, Any]) -> int:
-        self._verifica_colonne(
-            campi, _COLONNE_ENTE_INCASSO_INSERIBILI, "create_ente_incasso"
-        )
-        riga = execute_dynamic_insert(
-            "pagamenti.enti_incasso",
-            campi,
-            allowed=_COLONNE_ENTE_INCASSO_INSERIBILI,
-            jsonb=_JSONB_COLS,
-        )
-        return int(riga["id"])
+    # Scopo: Le chiavi che il DB ammette per il canale nel `gesto` (`crea` o
+    #        `modifica`), da `pagamenti.fn_enti_incasso_colonne_ammesse`.
+    def colonne_ammesse_ente_incasso(self, gesto: str) -> frozenset[str]:
+        return frozenset(esegui_verbo(
+            "SELECT pagamenti.fn_enti_incasso_colonne_ammesse(%s)", [gesto],
+        ) or ())
 
-    # Scopo: Aggiorna un canale di incasso.
-    def update_ente_incasso(self, ente_id: int, campi: dict[str, Any]) -> int:
-        if not campi:
-            return 0
-        set_clause, params = self._set_clause(
-            campi, _COLONNE_ENTE_INCASSO_AGGIORNABILI, "update_ente_incasso"
+    # Scopo: Crea un canale di incasso, dal verbo
+    #        `pagamenti.fn_crea_ente_incasso(p_dati jsonb)`. Ritorna l'id: la
+    #        riga per la risposta la rilegge il service.
+    # ⭐ L'azienda non viaggia: il DB la ricava dal conto.
+    def create_ente_incasso(self, campi: dict[str, Any]) -> int:
+        return int(esegui_verbo(
+            "SELECT pagamenti.fn_crea_ente_incasso(%s::jsonb)", [campi_jsonb(campi)],
+        ))
+
+    # Scopo: Modifica un canale per delta, dal verbo
+    #        `pagamenti.fn_modifica_ente_incasso(p_id, p_dati jsonb)`: una
+    #        chiave assente resta com'e', una a `None` svuota la colonna
+    #        (`obsoleto_dal` a `None` rimette in uso).
+    def update_ente_incasso(self, ente_id: int, campi: dict[str, Any]) -> None:
+        esegui_verbo(
+            "SELECT pagamenti.fn_modifica_ente_incasso(%s, %s::jsonb)",
+            [int(ente_id), campi_jsonb(campi)],
         )
-        params.append(int(ente_id))
-        sql = f"""
-            UPDATE pagamenti.enti_incasso
-               SET {set_clause}
-             WHERE id = %s
-        """  # noqa: S608 — SET da _set_clause su whitelist _COLONNE_ENTE_INCASSO_AGGIORNABILI, valori come parametri
-        with connection.cursor() as cursor:
-            cursor.execute(sql, params)
-            return cursor.rowcount
 
     # ══════════════════════════════════════════════════════════════
     #  Le sistemazioni — il denaro di troppo
@@ -2477,7 +2455,7 @@ class PagamentiRepository:
         self._guard_canale_sistema("list_ripensamento_fuori_capienza")
         sql = """
             SELECT contabile_riga_id, posizione, fattura_id, scadenza_id,
-                   numero_rata, data_scadenza, residuo, importo
+                   numero_rata, data_scadenza, importo_rata, residuo, importo
               FROM pagamenti.fn_get_ripensamento_fuori_capienza(
                    p_contabile_id := %s,
                    p_ripensamenti := %s::jsonb
