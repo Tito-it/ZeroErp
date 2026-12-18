@@ -57,7 +57,8 @@ quali sono obbligatori per il tipo scelto.
 | `natura_soggetto` | `config.tipi_soggetto.natura_soggetto` | enum `config.natura_soggetto_enum` (`PF`/`PG`/`ENTE`), è il valore da passare al §2. Fino al 2026-10-11 qui usciva `tipi_soggetto.id` (per l'ente `ENC`, non `ENTE`) |
 | `cf_obbligatorio`, `piva_obbligatoria` | `tipi_soggetto_dettaglio` | bool |
 | `formato_cf`, `formato_piva` | `tipi_soggetto_dettaglio` | formato atteso di CF e P.IVA per il tipo |
-| `cliente_pa_ammesso`, `split_payment_ammesso` | `tipi_soggetto_dettaglio` | bool: il form mostra i due flag di regime fiscale solo dove ammessi (la regola la presidia il DB) |
+| `cliente_pa_ammesso`, `split_payment_ammesso` | `tipi_soggetto_dettaglio` | bool: il form mostra i due flag di regime fiscale solo dove ammessi, oppure se il soggetto li ha già a «Sì», così l'operatore può riportarli a No (la regola la presidia il DB) |
+| `titoli_iva_ammessi` | `tipi_soggetto_dettaglio` | bool: il tipo ammette almeno un titolo IVA, secondo `anagrafiche.fn_titolo_iva_ammesso`. Se è falso la scheda del soggetto non mostra i titoli IVA, salvo che ne abbia già uno |
 | `dati_societari_policy` | `tipi_soggetto_dettaglio` | enum `config.presenza_policy_enum` (`NONE`/`OPTIONAL`/`REQUIRED`) |
 | `sesso_policy` | `tipi_soggetto_dettaglio` | idem: `REQUIRED` asterisco, `OPTIONAL` vuoto ammesso, `NONE` campo nascosto (dal 2026-10-09) |
 
