@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_accessi_altri`
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -80,7 +80,12 @@ vede vuoti. Un elenco vuoto non vuol dire «nessun cliente».
 
 `vesti` e `secondo_fattore_obbligatorio` sono le due colonne più care, e servono soprattutto a essere mostrate. Nella
 vista sono sottoquery nella lista delle colonne: una lista a pagine le calcola per le sole righe della pagina. Se però
-la lista **filtra o ordina** su una di loro, PostgreSQL deve calcolarla per tutte le credenziali.
+la lista **filtra o ordina** su una di loro, PostgreSQL la calcola per tutte le righe della lista: mai per le credenziali
+che ne restano fuori (operatori, utenti tecnici, e per l'operatore di un'azienda le vesti delle altre).
+
+Per questo la vista calcola prima la lista, cioè la categoria e la visibilità, recintata, e le colonne sopra. Il
+prezzo: un filtro su qualunque colonna si applica alla lista già calcolata, quindi **leggere una credenziale sola costa
+la lista intera**. Chi deve leggere una credenziale sola, e spesso, parte dalle sue fonti, non da qui.
 
 Per filtrare sul tipo di veste c'è `vesti_elenco`, che costa poco:
 `'CLIENTE' = ANY (string_to_array(vesti_elenco, ', '))` dà le stesse righe di una ricerca dentro `vesti`.
@@ -113,7 +118,8 @@ riga.
 
 * `db/pgtap/anagrafiche/test-accessi-altri-costo-sulla-pagina-v1.sql` — le vesti di una credenziale con due aziende e
   un fornitore, i `cliente_ids` di ogni azienda, l'obbligo del secondo fattore; `vesti` e i riassunti d'accordo su ogni
-  riga; le due colonne care calcolate per le sole righe della pagina.
+  riga; le due colonne care calcolate per le sole righe della pagina; il filtro sull'obbligo calcolato per le righe
+  della lista, da SUPER_ADMIN e dall'operatore di un'azienda.
 * `db/pgtap/rls/test-rls-vesti-scope-emittente-v1.sql` — l'operatore di un'azienda vede solo le credenziali con una
   veste sulla sua.
 
@@ -128,6 +134,8 @@ Nessun test prova gli elenchi dei clienti letti da un operatore col suo perimetr
   l'eliminazione di una credenziale che ha vesti.
 * 2026-12-11 — `vesti` e l'obbligo del secondo fattore si calcolano per le righe mostrate; la categoria si legge per
   insieme.
+* 2026-12-18 — la lista si calcola prima delle colonne care: il filtro sull'obbligo non gira più sulle credenziali che
+  la lista non mostra (`20261217-33`).
 
 ---
 

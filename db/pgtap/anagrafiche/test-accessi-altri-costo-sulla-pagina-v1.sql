@@ -6,8 +6,10 @@
 --       soltanto (vesti, secondo_fattore_obbligatorio), e legge la categoria
 --       per insieme; righe e valori restano quelli
 -- ChangeSet: 20261211-05 (script.fn_categorie_accesso), -06
---            (script.fn_categoria_accesso la legge), -07 (vw_accessi_altri)
--- Brief: brief-db-accessi-area-clienti §5.15.16, F, «R-P26-2»
+--            (script.fn_categoria_accesso la legge), -07 (vw_accessi_altri);
+--            20261217-33 (la lista prima delle colonne: 13, 14)
+-- Brief: brief-db-accessi-area-clienti §5.15.16, F, «R-P26-2»;
+--        brief-db-secondo-fattore-vesti-aziendali §15.2 (D-SF-8)
 --
 -- Gira come l'applicazione (runner di default), guardando da SUPER_ADMIN senza
 -- azienda di lavoro: vede tutte le vesti. La lista letta dall'operatore di
@@ -18,7 +20,7 @@
 --   il LIMIT gira 2 volte, cio' che si calcola prima 6. Non dipende ne' dagli
 --   indici ne' dalla popolazione.
 --
--- Elenco test (plan 12):
+-- Elenco test (plan 14):
 --   La categoria
 --    1) fn_categorie_accesso: cliente ALTRO, operatore OPERATORE, utente tecnico
 --       SISTEMA; la credenziale senza vesti non c'e'
@@ -40,6 +42,9 @@
 --   10) l'obbligo del secondo fattore: 2 giri per una pagina da 2
 --   11) le vesti: 2 giri per una pagina da 2
 --   12) filtrare sull'obbligo funziona ancora: le due credenziali che lo hanno
+--   13) ⭐ filtrare sull'obbligo lo calcola per le righe della lista, non per
+--       le credenziali che ne restano fuori (operatori, utenti tecnici)
+--   14) ...e per l'operatore di un'azienda nemmeno per le vesti delle altre
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -62,7 +67,7 @@ SELECT * FROM dbops.fn_pgtap_crea_cliente('costo pagina A', NULL, (SELECT sogget
         dbops.fn_pgtap_crea_soggetto_pf('Costo pagina'), 'CL'));
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(12);
+SELECT plan(14);
 
 -- ============================================================
 -- Fixture
@@ -257,6 +262,41 @@ SELECT is(
       WHERE v.secondo_fattore_obbligatorio),
     'multi,u1',
     '12) filtrare sull''obbligo funziona ancora');
+
+-- ⭐ 13-14: il filtro sull'obbligo gira sulle righe della lista. Senza il
+--   recinto (20261217-33) il planner lo porta sulla scansione delle credenziali,
+--   sotto la categoria e la visibilita': giri = tutte le credenziali. Si
+--   confrontano i giri con le righe che la stessa lettura conta, non con un
+--   numero: la popolazione della macchina non entra nell'attesa.
+CREATE OR REPLACE FUNCTION pg_temp.giri_filtro_obbligo() RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE v_piano jsonb; v_giri text; v_righe bigint; v_credenziali bigint;
+BEGIN
+    v_piano := pg_temp.piano(
+        'SELECT v.auth_user_id FROM anagrafiche.vw_accessi_altri v WHERE v.secondo_fattore_obbligatorio');
+    SELECT string_agg(n ->> 'Actual Loops', ',') INTO v_giri
+      FROM jsonb_path_query(v_piano, 'strict $.** ? (@."Function Name" == "fn_totp_obbligatorio")') n;
+    SELECT count(*) INTO v_righe FROM anagrafiche.vw_accessi_altri;
+    SELECT count(*) INTO v_credenziali FROM script.fn_credenziali();
+    -- La prova morde solo se fuori dalla lista c'e' qualcuno: lo garantiscono
+    -- l'operatore e i due utenti tecnici della fixture.
+    RETURN concat_ws('|', (v_giri = v_righe::text)::text, (v_credenziali > v_righe)::text);
+END $$;
+
+SELECT is(
+    pg_temp.giri_filtro_obbligo(),
+    'true|true',
+    '13) il filtro sull''obbligo lo calcola per le righe della lista, non per ogni credenziale');
+
+-- L'operatore dell'azienda B vede le sole vesti di B: la lista e' piu' corta
+-- di quella del SUPER_ADMIN, e il filtro resta dentro la sua.
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
+    (SELECT auth_user_id FROM _mondi WHERE lato = 'B')); END $ctx$;
+
+SELECT is(
+    pg_temp.giri_filtro_obbligo(),
+    'true|true',
+    '14) per l''operatore di un''azienda, il filtro gira sulle sole righe che vede');
 
 SELECT * FROM finish();
 ROLLBACK;
