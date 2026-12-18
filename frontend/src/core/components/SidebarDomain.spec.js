@@ -19,6 +19,7 @@
 //   4) sidebar chiusa: il gruppo porta il chevron, le voci semplici no
 //   5) Ctrl+clic e clic centrale su una voce chiedono una scheda nuova
 //   6) il clic centrale su un gruppo non lo apre né lo chiude
+//   7) ⭐ «← Home» non chiude il menu a comparsa; una voce sì
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -117,5 +118,18 @@ describe('SidebarDomain — gruppi di voci', () => {
     const w = montaSidebar({ chiusa: true, superAdmin: true })
     expect(voceGruppo(w).find('.sidebar-item-gruppo').exists()).toBe(true)
     expect(w.findAll('.sidebar-item-gruppo')).toHaveLength(1)
+  })
+
+  it('7) «← Home» non chiude il menu a comparsa; una voce sì', async () => {
+    const w = montaSidebar({ chiusa: false, superAdmin: true })
+    await w.find('.sidebar-item-testa').trigger('click')
+    expect(push).toHaveBeenCalledWith('/')
+    expect(w.emitted('navigate')).toBeUndefined()
+    useNavigationStore().setDomain('strumenti')
+    await nextTick()
+    const voce = w.findAll('.sidebar-item')
+      .find(v => !v.classes('sidebar-item-testa') && v.find('i').attributes('class') !== NAV_ICONS.DIAGNOSTICA)
+    await voce.trigger('click')
+    expect(w.emitted('navigate')).toHaveLength(1)
   })
 })

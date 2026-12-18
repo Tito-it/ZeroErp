@@ -196,6 +196,10 @@ non la memoria di chi scrive.
 - Logo e nome applicazione in cima, logout e comprimi in fondo
 - Mobile (< 768px): overlay drawer invece di sidebar fissa, **sempre espanso**
   (icone + etichette, `--app-sidebar-mobile-width`)
+- ⭐ Il drawer del menu si chiude **solo quando si sceglie una pagina** (una voce
+  dell'area, un elemento di un gruppo, la Home): scegliere un'area o tornare con
+  «← Home» lo lascia aperto, perché è un passo verso la pagina che si cerca (Tid,
+  2026-12-18). Lo dice l'evento `navigate` di `SidebarHome`/`SidebarDomain`
 - Tablet (768–1023px): rail inline compresso a forza; il pulsante «espandi» in
   fondo apre lo **stesso drawer** espanso. Motivo: sul touch non c'e' hover,
   quindi niente tooltip — il menu coi nomi deve esistere come superficie
