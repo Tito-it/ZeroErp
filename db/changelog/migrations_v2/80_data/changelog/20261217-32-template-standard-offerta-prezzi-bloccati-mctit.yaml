@@ -1,0 +1,234 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'OFFERTA STAMPATA DICE CHE COSA SUCCEDE AI PREZZI
+#   Brief: brief-db-listino-versione-chiusa-dalle-date, §17.12 (R-G2-2;
+#   P-4 del 2026-12-16; D-11 (a) e D-12, Tid 2026-12-18).
+#   Forma dell'evoluzione: brief-db-modelli-documento-standard §4.1 Q-5 (i
+#   changeSet di evoluzione scrivono SOLO sullo standard). Precedente:
+#   20261208-59 (le note di stampa, sei standard).
+#
+# -- IL CASO --------------------------------------------------------------
+#   Lo standard dell'offerta stampa listino e versione, ma non dice se i
+#   prezzi del contratto che ne nasce restano quelli della versione (prezzi
+#   bloccati, listino_versione_bloccata) o seguono il listino. Dalla
+#   versione nuova la sezione delle condizioni lo dice, dopo la frase sulla
+#   validita', solo quando l'offerta ha un listino:
+#     * prezzi bloccati: «I prezzi restano quelli di questa versione del
+#       listino per tutta la durata del contratto.»
+#     * altrimenti:      «I prezzi seguono il listino: una versione nuova li
+#       cambia dal suo primo giorno.»
+#   Il dato e' offerta.listino.prezzi_bloccati, che il builder del backend
+#   porta dal 2026-12-17.
+#
+# -- LA FORMA DEI DATI: 4 (D-11 (a)) -----------------------------------------
+#   Una chiave che si aggiunge e' una forma nuova (Q-LD-5, 2026-12-09): una
+#   versione che legge prezzi_bloccati non deve girare su dati che non lo
+#   portano, perche' la chiave assente si leggerebbe «no» e la carta direbbe
+#   il falso a un cliente con i prezzi bloccati.
+#   ⚠️ Fra questo apply e il passo BE (il builder dell'offerta in forma 4)
+#   lo standard dell'offerta non stampa (409
+#   E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA, non un PDF sbagliato); dopo il
+#   passo BE non stampano le copie degli emittenti ancora in forma 3,
+#   finche' non le ripubblica chi amministra i modelli.
+#
+# -- COME ------------------------------------------------------------------
+#   * Lo standard si cerca per (standard, tipo di output, sorgente,
+#     codice_interno), la chiave del suo seed.
+#   * La versione nuova si COPIA dalla pubblicata valida oggi, che deve
+#     essere in forma 3: altrimenti si ferma.
+#   * Una sostituzione a testo esatto: la chiusura della frase sulla
+#     validita' e della sua <section class="conditions">. Se non compare
+#     esattamente una volta il changeSet si ferma invece di pubblicare una
+#     copia a meta'.
+#   * Pubblicata da script.fn_data_operativa(): la precedente si chiude al
+#     giorno prima. Le ristampe dei documenti gia' generati non cambiano:
+#     rileggono la versione e il contesto di allora.
+#   * Idempotente: se la pubblicata valida oggi legge gia' prezzi_bloccati,
+#     si salta. Una BOZZA gia' presente lo ferma. Scritto dal proprietario
+#     della tabella (il migrate): il guard di sola lettura dello standard
+#     (20261020-07) lo lascia passare.
+#   * Le copie degli emittenti NON si toccano qui (Q-5).
+#   * Una sorgente che comincia OGGI (un database costruito da zero, dove
+#     20261208-59 l'ha pubblicata nello stesso migrate): se non ha stampato
+#     e nessuna copia ne deriva si spegne e la nuova la sostituisce dallo
+#     stesso giorno; altrimenti ci si ferma (E_DOCUMENTI_VERSIONE_OVERLAP).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261217-32-template-standard-offerta-prezzi-bloccati-mctit.yaml
+
+  - changeSet:
+      id: 20261217-32-template-standard-offerta-prezzi-bloccati
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Modello standard dell'offerta commerciale: versione nuova che dice, nelle condizioni, se i
+        prezzi del contratto restano quelli della versione di listino (prezzi bloccati) o seguono il
+        listino; forma dei dati 4 (offerta.listino.prezzi_bloccati). Pubblicata dalla data operativa.
+        Brief: brief-db-listino-versione-chiusa-dalle-date §17.12.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM documenti.template_documenti t
+                JOIN config.sorgenti s ON s.id = t.sorgente_tipo_id
+                JOIN documenti.tipi_documento_output o ON o.id = t.tipo_documento_output_id
+               WHERE t.standard
+                 AND s.codice_interno = 'OFFERTA_COMMERCIALE'
+                 AND o.codice_interno = 'OFFERTA_COMMERCIALE'
+                 AND t.codice_interno = 'offerta_commerciale';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $evolve$
+              DECLARE
+                  -- un valore di meta (jsonb): nessuna colonna di cui sia il riflesso
+                  c_brief     CONSTANT text := 'brief-db-listino-versione-chiusa-dalle-date';
+                  c_marcatore CONSTANT documenti.template_documenti_versioni.html_template%TYPE := 'prezzi_bloccati';
+                  c_forma     CONSTANT documenti.template_documenti_versioni.versione_contesto%TYPE := 4;
+                  c_vecchio   CONSTANT documenti.template_documenti_versioni.html_template%TYPE := array_to_string(ARRAY[
+                      '      condizioni qui riportate decadono.',
+                      '    </section>'], E'\n');
+                  c_nuovo     CONSTANT documenti.template_documenti_versioni.html_template%TYPE := array_to_string(ARRAY[
+                      '      condizioni qui riportate decadono.',
+                      '      {%- if offerta.listino.codice or offerta.listino.descrizione %}',
+                      '      {% if offerta.listino.prezzi_bloccati -%}',
+                      '        I prezzi restano quelli di questa versione del listino per tutta la',
+                      '        durata del contratto.',
+                      '      {%- else -%}',
+                      '        I prezzi seguono il listino: una versione nuova li cambia dal suo',
+                      '        primo giorno.',
+                      '      {%- endif %}',
+                      '      {%- endif %}',
+                      '    </section>'], E'\n');
+                  v_oggi      CONSTANT documenti.template_documenti_versioni.valido_dal%TYPE := script.fn_data_operativa();
+                  v_tpl       documenti.template_documenti.id%TYPE;
+                  v_src       documenti.template_documenti_versioni%ROWTYPE;
+                  v_html      documenti.template_documenti_versioni.html_template%TYPE;
+                  v_versione_id documenti.template_documenti_versioni.id%TYPE;
+                  v_esito     record;
+                  -- quante volte il testo da sostituire compare: nessuna colonna
+                  v_occorrenze integer;
+              BEGIN
+                  SELECT t.id INTO v_tpl
+                    FROM documenti.template_documenti t
+                    JOIN config.sorgenti s ON s.id = t.sorgente_tipo_id
+                    JOIN documenti.tipi_documento_output o ON o.id = t.tipo_documento_output_id
+                   WHERE t.standard
+                     AND s.codice_interno = 'OFFERTA_COMMERCIALE'
+                     AND o.codice_interno = 'OFFERTA_COMMERCIALE'
+                     AND t.codice_interno = 'offerta_commerciale';
+
+                  -- Sorgente: la versione che la stampa sceglie oggi.
+                  SELECT v.* INTO v_src
+                    FROM documenti.template_documenti_versioni v
+                   WHERE v.template_documento_id = v_tpl
+                     AND v.stato = 'PUBBLICATA'
+                     AND v.attivo IS TRUE
+                     AND v.validita @> v_oggi
+                   ORDER BY v.versione DESC, v.id DESC
+                   LIMIT 1;
+
+                  IF NOT FOUND THEN
+                      RAISE EXCEPTION
+                        'Standard offerta_commerciale senza versione PUBBLICATA valida al %: non c''e'' da cosa partire.', v_oggi;
+                  END IF;
+
+                  -- Idempotente: la versione di oggi dice gia' che cosa succede ai prezzi.
+                  IF strpos(v_src.html_template, c_marcatore) > 0 THEN
+                      RAISE NOTICE 'standard offerta_commerciale: la versione % legge gia'' prezzi_bloccati, niente da fare.',
+                          v_src.versione;
+                      RETURN;
+                  END IF;
+
+                  IF v_src.versione_contesto <> c_forma - 1 THEN
+                      RAISE EXCEPTION
+                        'Standard offerta_commerciale: la versione % legge la forma %, non la % da cui parte questo changeSet.',
+                        v_src.versione, v_src.versione_contesto, c_forma - 1;
+                  END IF;
+
+                  -- Lo standard si cambia solo coi changeSet: una bozza lasciata
+                  -- in giro e' un'anomalia da guardare, non da sovrascrivere.
+                  IF EXISTS (SELECT 1 FROM documenti.template_documenti_versioni b
+                              WHERE b.template_documento_id = v_tpl AND b.stato = 'BOZZA') THEN
+                      RAISE EXCEPTION 'Standard offerta_commerciale con una BOZZA gia'' presente: rivederla prima di pubblicare.';
+                  END IF;
+
+                  -- La sorgente comincia oggi: l'ha pubblicata un changeSet precedente
+                  -- nello stesso migrate. Due versioni dallo stesso giorno non possono
+                  -- stampare tutte e due: la sorgente, se non ha stampato e nessuna
+                  -- copia ne deriva, si spegne e la nuova la sostituisce.
+                  IF v_src.valido_dal >= v_oggi THEN
+                      IF EXISTS (SELECT 1 FROM documenti.documenti_generati g
+                                  WHERE g.template_versione_id = v_src.id)
+                         OR EXISTS (SELECT 1 FROM documenti.template_documenti_versioni d
+                                     WHERE d.derivata_da_versione_id = v_src.id) THEN
+                          RAISE EXCEPTION
+                            'Standard offerta_commerciale: la versione % comincia oggi (%) ed e'' gia'' in uso (documenti generati o copie derivate): la nuova non puo'' partire lo stesso giorno. Rilanciare il migrate domani.',
+                            v_src.versione, v_src.valido_dal;
+                      END IF;
+                      UPDATE documenti.template_documenti_versioni
+                         SET attivo = false
+                       WHERE id = v_src.id;
+                      RAISE NOTICE 'standard offerta_commerciale: la versione % cominciava oggi e non ha stampato: spenta, la sostituisce la nuova.',
+                          v_src.versione;
+                  END IF;
+
+                  -- La sostituzione a testo esatto, una volta.
+                  v_occorrenze := (length(v_src.html_template) - length(replace(v_src.html_template, c_vecchio, '')))
+                                  / length(c_vecchio);
+                  IF v_occorrenze <> 1 THEN
+                      RAISE EXCEPTION
+                        'Standard offerta_commerciale: la chiusura delle condizioni compare % volte invece di 1: il template e'' stato ritoccato.',
+                        v_occorrenze;
+                  END IF;
+                  v_html := replace(v_src.html_template, c_vecchio, c_nuovo);
+
+                  INSERT INTO documenti.template_documenti_versioni (
+                      template_documento_id, stato, titolo,
+                      formato_template, html_template, css_template,
+                      markdown_template, render_engine_id, page_format,
+                      page_orientation, margin_top_mm, margin_right_mm,
+                      margin_bottom_mm, margin_left_mm, context_schema,
+                      versione_contesto, meta)
+                  VALUES (
+                      v_tpl, 'BOZZA', v_src.titolo,
+                      v_src.formato_template, v_html, v_src.css_template,
+                      v_src.markdown_template, v_src.render_engine_id, v_src.page_format,
+                      v_src.page_orientation, v_src.margin_top_mm, v_src.margin_right_mm,
+                      v_src.margin_bottom_mm, v_src.margin_left_mm, v_src.context_schema,
+                      c_forma,
+                      v_src.meta || jsonb_build_object(
+                          'brief',               c_brief,
+                          'origine',             'P-4, D-11 (a), D-12',
+                          'origine_versione_id', v_src.id,
+                          'motivo',              'i prezzi dopo la firma: bloccati o col listino (offerta.listino.prezzi_bloccati); forma ' || c_forma))
+                  RETURNING id INTO v_versione_id;
+
+                  SELECT * INTO v_esito
+                    FROM documenti.fn_pubblica_template_documento_versione(v_versione_id, v_oggi, c_forma, NULL);
+
+                  RAISE NOTICE 'standard offerta_commerciale: pubblicata la versione id % dal % (forma %), versioni rese obsolete: %',
+                      v_versione_id, v_oggi, c_forma, v_esito.versioni_obsolete;
+              END
+              $evolve$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Le versioni non si cancellano (trgfn_template_documenti_versioni_block_delete):
+              -- per tornare indietro si pubblica una versione nuova con un changeSet nuovo.
+              SELECT 1;

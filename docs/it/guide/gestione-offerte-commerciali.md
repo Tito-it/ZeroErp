@@ -1,6 +1,6 @@
 # Guida — Gestione Offerte commerciali
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -531,6 +531,11 @@ cosa paga dopo dipende dalla scelta fatta in bozza:
   canone è già al prezzo nuovo;
 * **a prezzi bloccati** il contratto tiene la versione dell'offerta per tutta la sua durata, anche se il listino è
   cambiato fra la firma e l'inizio.
+
+L'offerta stampata lo dice al cliente: il modello standard, nelle condizioni, scrive «I prezzi restano quelli di questa
+versione del listino per tutta la durata del contratto.» oppure «I prezzi seguono il listino: una versione nuova li cambia
+dal suo primo giorno.». La frase c'è solo se l'offerta ha un listino. Un modello personalizzato da un'azienda la stampa
+solo se chi lo amministra la riporta.
 
 A offerta emessa la scelta non si cambia: si fa una revisione, che la copia e la riapre in bozza. La regola completa è
 nella [guida dei contratti §4.2](/guide/gestione-contratti#42-il-contratto-segue-il-listino-salvo-i-prezzi-bloccati).
