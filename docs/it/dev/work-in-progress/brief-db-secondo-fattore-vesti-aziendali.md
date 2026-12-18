@@ -1,9 +1,10 @@
 # Brief DB — Il secondo fattore obbligatorio per chi entra per un'azienda (D-M5)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-17
+## ⏭️ Chi riparte — aggiornato al 2026-12-18
 
-**Riparte: Tid**, col passo 5b (i due `EXPLAIN` e il provisioning degli utenti di prova) e poi col collaudo a video
-(passo 7). Il lavoro DB è applicato dal 2026-12-17 (§12, §13). Il passo 6 del team BE/FE è fatto lo stesso giorno (§14).
+**Riparte: Tid**, col collaudo a video (passo 7) e con la decisione D-SF-8 (§15). Il lavoro DB è applicato dal
+2026-12-17 (§12, §13), il passo 6 del team BE/FE è fatto lo stesso giorno (§14), il 5b (provisioning e misure) il
+2026-12-18 (§15).
 
 ⚠️ Fino al 2026-12-15 qui c'era «prima il DB, poi il team BE/FE»: l'analisi critica (§8) ha trovato che un motivo
 sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django diventano rossi.
@@ -15,14 +16,16 @@ sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django 
 | 3 | ~~team BE/FE~~ | ~~La frase del motivo nuovo, il censimento dei lettori, i test Django~~ ✅ 2026-12-16 | §6, R-BE-1, R-BE-2, R-BE-4; esito al §10 | — |
 | 4 ✅ | ~~`/verifica-db`~~ 2026-12-17 | La verifica del giro, in una sessione nuova | §13 | 2 |
 | 5a ✅ | ~~Tid~~ 2026-12-17 | Apply, pgTAP verdi, doc rigenerata, commit | §12, §13 | 3, 4 |
-| 5b | Tid | I due `EXPLAIN`; `./manage-env.sh provision_utenti_sviluppo` dove gli utenti di prova ci sono già | §5.2, §12 | 5a |
+| 5b ✅ | ~~Tid~~ 2026-12-18, esito al §15 | Il provisioning degli utenti di prova, poi i due `EXPLAIN` (il cancello da proprietario, la lista «Altri accessi» come `zeroerp_app`) | §5.2, §15 | 5a |
 | 6 ✅ | ~~team BE/FE~~ 2026-12-17 | La prova con una chiamata vera, la doc dell'API, `error_policies_generated.py` rigenerato | §14 | 5a |
 | 7 | Tid | Collaudo a video: un cliente di un'azienda senza telefono configurato entra dalla porta (`dev.portale2`) | §6 | 5b, 6 |
 | 8 | sessione DB | Archiviazione | — | 7 |
 
 **Decise da Tid:** D-SF-1 … D-SF-4 il 2026-12-14, D-SF-5 e D-SF-6 il 2026-12-15 (§4).
-**Decisioni aperte di Tid:** nessuna. D-SF-7, gli utenti di prova del portale, decisa il 2026-12-16 (§4; il lavoro è R-DB-1, §10).
-**Da committare:** niente. Il passo 6 (§14) è committato su `dev/backend-tid`; resta da portare in `main` con la PR.
+**Decisioni aperte di Tid:** D-SF-8, il filtro sull'obbligo nella lista «Altri accessi» calcola la funzione per ogni
+credenziale e non per le sole righe della lista (§15.2): si cura in questo giro, va nel registro dei residui, o resta
+com'è. D-SF-7, gli utenti di prova del portale, decisa il 2026-12-16 (§4; il lavoro è R-DB-1, §10).
+**Da committare:** questo brief (il §15). Il passo 6 (§14) è committato su `dev/backend-tid`; resta da portare in `main` con la PR.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-14, su richiesta di Tid, dopo la verifica dello stato
 > reale di [analisi-modello-area-clienti](analisi-modello-area-clienti.md). **A chi:** Tid, team DB; poi il team BE/FE.
@@ -385,7 +388,7 @@ team BE/FE rigenera `error_policies_generated.py`, che riporta la descrizione in
 | [x] 2026-12-17 | I pgTAP del §5.3 e quello del provisioning | qui sotto |
 | [x] 2026-12-17 | Manuali, note, guide del §7, runbook §11 | §5.4, §7 |
 | [x] 2026-12-17 | Apply, pgTAP verdi, doc rigenerata (Tid) | passo 5a |
-| [ ] | I due `EXPLAIN` del §5.2, il provisioning degli utenti di prova | passo 5b |
+| [x] 2026-12-18 | I due `EXPLAIN` del §5.2, il provisioning degli utenti di prova | passo 5b, §15 |
 
 **R-DB-1, come è stata risolta.** Due scelte non erano nel brief:
 
@@ -428,7 +431,7 @@ solo ciò che il §12 dichiara. Corretto un censimento saltato, i testi che elen
 quattro changeSet, il provisioning nuovo due volte. Nasce il solo `DEV-PRIVATO-1`; le vesti sulle società 1 e 3 si spengono
 senza revoca; l'obbligo resta a `dev.portale2` e `dev.fornitore`; la seconda corsa non crea niente.
 
-Resta al passo 5b il costo del terzo ramo.
+Resta al passo 5b il costo del terzo ramo: misurato il 2026-12-18, §15.
 
 ## 14. Il lavoro BE/FE dopo l'apply (2026-12-17)
 
@@ -440,6 +443,62 @@ Resta al passo 5b il costo del terzo ramo.
 
 I test sul DB vero di accesso, vesti, secondo fattore, `amm_software` e `portale` sono verdi dopo l'apply. Fra questi
 `test_accessi_db`, che prima dell'apply non si poteva provare (§10). Suite intera non lanciata: si lancia alla chiusura.
+
+## 15. Il costo del terzo ramo (passo 5b, 2026-12-18)
+
+Tid ha rilanciato il provisioning e poi le due misure di sola lettura preparate dalla sessione DB, su dbdev. Prima della
+misura, la risposta della funzione per gli utenti di prova è quella attesa: `dev.emittente` (operatore) e
+`dev.portale1` (cliente privato) `f`, senza motivo; `dev.portale2` e `dev.fornitore` `t`, `SOGGETTO`. Il
+provisioning ha portato `dev.portale1` sul privato.
+
+I numeri qui sotto sono **fatti datati** di dbdev: servono a trovare un difetto, non a decidere la regola (§5.2).
+
+### 15.1 Il cancello degli obblighi, a ogni richiesta
+
+Mille chiamate di `script.fn_totp_obbligatorio`, da proprietario:
+
+| Chi | Rami percorsi | Per chiamata | Buffer per chiamata |
+| --- | --- | --- | --- |
+| operatore senza obblighi | tutti e tre | 0,51 ms | 98 |
+| cliente privato | tutti e tre | 0,22 ms | 79 |
+| cliente di una società | tre, si ferma con un sì | 0,18 ms | 70 |
+
+Il terzo ramo da solo:
+
+- l'operatore senza vesti esterne: un accesso per indice a `identita_digitali` (`ix_identita_digitali_auth_user_id`),
+  3 buffer, la riga `OPERATORE` scartata dal filtro, le due tabelle dopo mai lette;
+- il cliente privato: lo stesso indice, poi le chiavi primarie di `soggetti_ruoli` e `soggetti`, 46 buffer: la veste è
+  utilizzabile e la natura dice «privato».
+
+**Esito: nessun difetto.** Il terzo ramo segue la chiave per indice in tutti e due i casi, e non legge intera nessuna
+tabella. Il caso più caro è l'operatore, che il terzo ramo lo attraversa quasi senza lavoro: il suo costo è nel secondo,
+i profili applicabili, che questo giro non tocca.
+
+### 15.2 La lista «Altri accessi», come applicazione
+
+Da SUPER_ADMIN (`dev.smoke`) senza azienda di lavoro, come il presidio
+`anagrafiche/test-accessi-altri-costo-sulla-pagina-v1`.
+
+- **La pagina** (`LIMIT 25`): la funzione gira 4 volte, una per riga. ⚠️ La misura **non distingue** la pagina dalla
+  lista: la lista di dbdev ha 4 righe, meno della pagina. Che giri per le sole righe della pagina lo presidia il pgTAP,
+  che si costruisce una lista più lunga della pagina (test 10).
+- **Il filtro** (`secondo_fattore_obbligatorio`): la funzione gira **150 volte**, una per credenziale restituita da
+  `script.fn_credenziali`, mentre la lista ha 4 righe (2 con l'obbligo). Il piano valuta la condizione sulla scansione
+  delle credenziali, **prima** dell'anti join che toglie operatori e credenziali di sistema. Le 150 chiamate (0,22 ms
+  l'una) fanno 32 dei 38 ms dell'interrogazione.
+
+**Che cosa vuol dire sul modello.** R-P26-2 aveva dichiarato che col filtro la funzione si calcola «per tutte» le righe
+della lista. In realtà si calcola per tutte le **credenziali dell'installazione**, operatori compresi: l'operatore senza
+obblighi è il caso più caro (§15.1), e chi ha un profilo che lo chiede si ferma al secondo ramo. Il costo del filtro
+cresce con le credenziali, non con la lista.
+
+- **Non nasce da questo giro.** La spinta della condizione verso la scansione è del planner, e c'era anche con due
+  rami. Il terzo ramo aggiunge poco proprio alle credenziali che la lista scarta: per un operatore sono 3 buffer.
+- **Una cura possibile**, da provare e non provata: nella vista, il filtro sull'obbligo si applica dopo l'anti join, con
+  una barriera (`MATERIALIZED`, o `OFFSET 0`) attorno alle credenziali già ristrette agli «altri accessi». Tocca la
+  vista e il suo presidio, non `script.fn_totp_obbligatorio`.
+
+La decisione è **D-SF-8** di Tid: curarlo in questo giro, metterlo nel registro dei residui, oppure lasciarlo com'è.
 
 ---
 {% include-markdown "signature-core.md" %}
