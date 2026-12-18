@@ -2,9 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-18
 
-**Ripartono in parallelo: Tid**, col collaudo a video (passo 7); **il team BE/FE**, con
-R-BE-6 (passo 5d, §15.4). Il lavoro DB è applicato dal 2026-12-17 (§12, §13), D-SF-8 (`20261217-33`) il 2026-12-18
-(§15.3). Il passo 6 del team BE/FE è fatto il 2026-12-17 (§14), il 5b il 2026-12-18 (§15).
+**Riparte: nessuno. ✅ Chiuso e archiviato il 2026-12-18** su richiesta di Tid. Il collaudo a video (passo 7) non si fa
+più qui: è il §4-bis del copione
+[collaudo-in-app-accessi-clienti-invito-e-porta](../../work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md),
+da eseguire insieme al resto dell'area clienti. Il lavoro DB è applicato dal 2026-12-17 (§12, §13), D-SF-8
+(`20261217-33`) il 2026-12-18 (§15.3). Il passo 6 del team BE/FE è fatto il 2026-12-17 (§14), il 5b il 2026-12-18 (§15),
+il 5d (R-BE-6) il 2026-12-18 senza modifiche al codice (§15.4). Le suite intere alla chiusura: al §16.
 
 ⚠️ Fino al 2026-12-15 qui c'era «prima il DB, poi il team BE/FE»: l'analisi critica (§8) ha trovato che un motivo
 sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django diventano rossi.
@@ -18,27 +21,29 @@ sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django 
 | 5a ✅ | ~~Tid~~ 2026-12-17 | Apply, pgTAP verdi, doc rigenerata, commit | §12, §13 | 3, 4 |
 | 5b ✅ | ~~Tid~~ 2026-12-18, esito al §15 | Il provisioning degli utenti di prova, poi i due `EXPLAIN` (il cancello da proprietario, la lista «Altri accessi» come `zeroerp_app`) | §5.2, §15 | 5a |
 | 5c ✅ | ~~Tid~~ | D-SF-8: ~~l'apply di `20261217-33`, il pgTAP `anagrafiche/test-accessi-altri-costo-sulla-pagina-v1` (14) come app, la doc rigenerata, il commit~~ ✅ 2026-12-18 | §15.3 | 5b |
-| 5d | team BE/FE | R-BE-6: i lettori di `vw_accessi_altri` che leggono una credenziale sola | §15.4 | 5c |
+| 5d ✅ | ~~team BE/FE~~ 2026-12-18, esito al §15.4 | ~~R-BE-6: i lettori di `vw_accessi_altri` che leggono una credenziale sola~~: nessuno | §15.4 | 5c |
 | 6 ✅ | ~~team BE/FE~~ 2026-12-17 | La prova con una chiamata vera, la doc dell'API, `error_policies_generated.py` rigenerato | §14 | 5a |
-| 7 | Tid | Collaudo a video: un cliente di un'azienda senza telefono configurato entra dalla porta (`dev.portale2`) | §6 | 6 |
-| 8 | sessione DB | Archiviazione, con la suite pgTAP intera; il piano OAuth (§B.0.3) e l'analisi dell'area clienti (D-M5) si aggiornano | — | 5c, 5d, 7 |
+| 7 ➡️ | Tid | ~~Collaudo a video: un cliente di un'azienda senza telefono configurato entra dalla porta (`dev.portale2`)~~: spostato il 2026-12-18 nel copione dell'area clienti, §4-bis | copione | 6 |
+| 8 ✅ | ~~sessione DB~~ 2026-12-18, dalla sessione BE/FE su richiesta di Tid | ~~Archiviazione, con la suite pgTAP intera; il piano OAuth (§B.0.3) e l'analisi dell'area clienti (D-M5) si aggiornano~~ | §16 | 5c, 5d |
 
 **Decise da Tid:** D-SF-1 … D-SF-4 il 2026-12-14, D-SF-5 e D-SF-6 il 2026-12-15 (§4).
 **Decisioni aperte di Tid:** nessuna. D-SF-8 decisa il 2026-12-18: si cura, nella forma A (§15.3). D-SF-7, gli utenti di prova del portale, decisa il 2026-12-16 (§4; il lavoro è R-DB-1, §10).
 **Da committare:** niente. Il giro D-SF-8 (`20261217-33`, il pgTAP del costo, il manuale e la doc di
 `vw_accessi_altri`, linee-guida-sql §13.2, questo brief) è committato il 2026-12-18 su `dev/db-tid`, con la riga del
-cantiere in `PROJECT_CONTEXT.md`; resta da portare in `main` con la PR. Il passo 6 (§14) è committato su `dev/backend-tid`; resta da portare in `main` con la PR.
+cantiere in `PROJECT_CONTEXT.md`; resta da portare in `main` con la PR. Il passo 6 (§14) è committato su `dev/backend-tid`; resta da portare in `main` con la PR. L'esito di R-BE-6 (§15.4,
+solo questo brief) e l'archiviazione (§16: questo brief, il copione del collaudo, l'analisi dell'area clienti, il piano
+OAuth, `PROJECT_CONTEXT.md`) sono da committare su `dev/backend-tid`.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-14, su richiesta di Tid, dopo la verifica dello stato
-> reale di [analisi-modello-area-clienti](analisi-modello-area-clienti.md). **A chi:** Tid, team DB; poi il team BE/FE.
+> reale di [analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md). **A chi:** Tid, team DB; poi il team BE/FE.
 > **Origine:** D-M5 (Tid, 2026-11-25, analisi §7): *«il secondo fattore è obbligatorio per chi entra per
 > un'azienda; è della credenziale, quindi chi ha anche una veste aziendale lo usa sempre»*. Il brief DB unico
-> ([brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md)) e quello dei residui
-> ([brief-db-accessi-area-clienti-residui](../work-done/2026/brief-db-accessi-area-clienti-residui.md)) sono stati
+> ([brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md)) e quello dei residui
+> ([brief-db-accessi-area-clienti-residui](brief-db-accessi-area-clienti-residui.md)) sono stati
 > archiviati senza costruirla, e nessuno dei due la nomina.
 > **Brief vicini verificati:**
 >
-> - [piano-autenticazione-provider-esterni-oauth](piano-autenticazione-provider-esterni-oauth.md) §B.0.3 e «Tutti e due
+> - [piano-autenticazione-provider-esterni-oauth](../../work-in-progress/piano-autenticazione-provider-esterni-oauth.md) §B.0.3 e «Tutti e due
 >   sono della credenziale» (§B): dal 2026-12-14 dicono che D-M5 è decisa ma non ancora costruita, e rimandano qui. Si
 >   aggiornano quando questo brief chiude;
 > - D-M9 (b), il secondo fattore *proposto con forza* al privato: è lavoro FE/BE, non entra qui; questo brief non lo
@@ -244,14 +249,14 @@ Il presidio `script/test-rows-una-riga-token-e-totp-v1` deve restare verde dopo 
 
 ### 5.4 La doc
 
-- il manuale [fn_totp_obbligatorio](../../dbzero/script/manual/fn_totp_obbligatorio.md): le ragioni diventano tre, e
+- il manuale [fn_totp_obbligatorio](../../../dbzero/script/manual/fn_totp_obbligatorio.md): le ragioni diventano tre, e
   la riga di storia;
-- il manuale di [vw_accessi_altri](../../dbzero/anagrafiche/manual/vw_accessi_altri.md), se l'`EXPLAIN` cambia ciò
+- il manuale di [vw_accessi_altri](../../../dbzero/anagrafiche/manual/vw_accessi_altri.md), se l'`EXPLAIN` cambia ciò
   che dice del costo;
 - il manuale del building block nuovo, quello di
-  [fn_esito_conferma_iscrizione](../../dbzero/anagrafiche/manual/fn_esito_conferma_iscrizione.md) e quello di
-  [credenziali](../../dbzero/config/manual/credenziali.md), che dice «una delle due ragioni»;
-- il manuale di [fn_imposta_totp_obbligatorio](../../dbzero/script/manual/fn_imposta_totp_obbligatorio.md): togliere
+  [fn_esito_conferma_iscrizione](../../../dbzero/anagrafiche/manual/fn_esito_conferma_iscrizione.md) e quello di
+  [credenziali](../../../dbzero/config/manual/credenziali.md), che dice «una delle due ragioni»;
+- il manuale di [fn_imposta_totp_obbligatorio](../../../dbzero/script/manual/fn_imposta_totp_obbligatorio.md): togliere
   l'obbligo non toglie quello che viene da un profilo, **né quello che viene dal soggetto**;
 - le guide e le note del §7.
 
@@ -277,11 +282,11 @@ Django.
 
 | Guida / nota | Esito |
 | --- | --- |
-| [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) §«Secondo fattore di autenticazione» | **indietro**: «Obbligo = flag sulla credenziale oppure un profilo» e la tabella delle fonti; si aggiunge la terza fonte nello stesso giro |
-| [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §credenziale («Il secondo fattore è anch'esso della credenziale») | **indietro**: nomina credenziale e profilo; si aggiunge il soggetto. È la guida che l'analisi riscrive (riga 4): questo giro aggiorna solo la sua frase |
-| [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md) | coerente: tocca il dispositivo (`fn_guard_utente_stesso`), non l'obbligo |
-| [contratto-guc-app](../../guide/contratto-guc-app.md) | coerente: la funzione non legge le GUC |
-| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | coerente, ed è la base: privato e azienda sono due soggetti |
+| [risorse-umane-e-accessi](../../../guide/risorse-umane-e-accessi.md) §«Secondo fattore di autenticazione» | **indietro**: «Obbligo = flag sulla credenziale oppure un profilo» e la tabella delle fonti; si aggiunge la terza fonte nello stesso giro |
+| [architettura-multi-face-auth](../../../guide/architettura-multi-face-auth.md) §credenziale («Il secondo fattore è anch'esso della credenziale») | **indietro**: nomina credenziale e profilo; si aggiunge il soggetto. È la guida che l'analisi riscrive (riga 4): questo giro aggiorna solo la sua frase |
+| [architettura-permessi-e-autorizzazioni](../../../guide/architettura-permessi-e-autorizzazioni.md) | coerente: tocca il dispositivo (`fn_guard_utente_stesso`), non l'obbligo |
+| [contratto-guc-app](../../../guide/contratto-guc-app.md) | coerente: la funzione non legge le GUC |
+| [soggetti-e-ruoli-anagrafici](../../../guide/soggetti-e-ruoli-anagrafici.md) | coerente, ed è la base: privato e azienda sono due soggetti |
 | `pgtap-come-si-scrive-un-test`, `processi-pgagent-funzionali`, `storicizzazione-tabelle` | un oggetto in comune (`identita_digitali`), non toccato nella sua scrittura: coerenti |
 | `_iscrizione` | **indietro**: «Il soggetto non è una persona fisica, o ha la partita IVA» diventa «Il soggetto non è un privato, o ha la partita IVA» (D-SF-6) |
 | `_cambio-di-natura` | **indietro**: non dice che il cambio di natura accende o toglie l'obbligo del secondo fattore a chi ha una veste esterna su quel soggetto; si aggiunge |
@@ -428,8 +433,8 @@ solo ciò che il §12 dichiara. Corretto un censimento saltato, i testi che elen
 | --- | --- |
 | `COMMENT` di `config.credenziali.totp_obbligatorio` | «una delle due fonti» → tre. Nel `20261217-29`, che introduce la terza |
 | `COMMENT` di `script.fn_imposta_totp_obbligatorio` | spegnere il flag non toglie nemmeno l'obbligo che viene dal soggetto. Nel `20261217-29` |
-| manuale di [profili_accesso](../../dbzero/config/manual/profili_accesso.md) | le altre ragioni sono due, non una |
-| [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md), la conferma dell'iscrizione | `PARTITA_IVA` vale anche per la ditta individuale senza la partita IVA scritta |
+| manuale di [profili_accesso](../../../dbzero/config/manual/profili_accesso.md) | le altre ragioni sono due, non una |
+| [architettura-multi-face-auth](../../../guide/architettura-multi-face-auth.md), la conferma dell'iscrizione | `PARTITA_IVA` vale anche per la ditta individuale senza la partita IVA scritta |
 
 **Provato in più**, sullo scratch in ROLLBACK, il percorso di un'installazione già provvista: il provisioning di oggi, i
 quattro changeSet, il provisioning nuovo due volte. Nasce il solo `DEV-PRIVATO-1`; le vesti sulle società 1 e 3 si spengono
@@ -548,6 +553,33 @@ lettura per credenziale sola: per `auth_user_id`, `username` o un'altra colonna 
 un drawer o un controllo dopo una scrittura. Vale anche fuori dai file noti: la sessione DB non legge `backend/`. Se uno
 c'è e si ripete spesso, la richiesta torna alla sessione DB con il caso, e si sceglie dove leggere quella credenziale
 (dalle sue fonti, non dalla lista).
+
+**Esito di R-BE-6** (team BE/FE, `dev/backend-tid`, 2026-12-18): **nessun lettore per credenziale sola; nessuna
+richiesta torna alla sessione DB.** Il censimento è per nome della vista in `backend/` e `frontend/`, e poi per chi
+chiama il suo solo lettore.
+
+| Lettore | Come legge | Esito |
+| --- | --- | --- |
+| `AccessiRepository.list_accessi_altri` (`amm_software/db/accessi_repository.py`), chiamato solo da `AccessiService.list_accessi_altri` ← `AccessiAltriListView` (`GET /amm-software/accessi/altri/`) ← lo store `amm-accessi-altri` del tab «Altri accessi» | la lista paginata: filtri sulla veste, lo stato, `nessun_accesso`, il secondo fattore, il blocco, e la ricerca libera (anche su `username`), tutti filtri **di lista**. Nessun parametro per `auth_user_id` | non ne dipende: è la lettura per cui la cura è fatta |
+| Il drawer `AccessoAltroDrawer` | nessuna rilettura: mostra la riga della lista. Dopo un blocco o un'eliminazione avvisa la lista (`changed`), che ricarica la **pagina**, non la riga | non ne dipende |
+| Lo stato di una credenziale (`CredenzialeAzioni`, `AccessiRepository.get_credenziale`) | da `auth_user` e `config.credenziali`, per `auth_user_id`: **non** dalla vista | non ne dipende: la credenziale sola si legge già dalle sue fonti |
+| Nessun deep link | il tab si apre con `?tab=altri` (`ACCESSI_TABS`), senza una credenziale nel link | — |
+| `test_accessi_db` | legge la vista con `vesti @>` e `pg_get_viewdef`: è un test, non un lettore dell'applicazione | non ne dipende |
+
+Gli altri nomi della vista in `backend/` e `frontend/` sono commenti (`portale_repository.list_referenti`,
+`accessi_views`, `constants.js`, `AccessoAltroDrawer`), che la citano come fonte dello stato e non la leggono.
+
+## 16. La chiusura (2026-12-18)
+
+Archiviato dalla sessione BE/FE (`dev/backend-tid`) su richiesta di Tid.
+
+| Che cosa | Esito |
+| --- | --- |
+| Suite Django intera | ✅ verde: 7091 test, 400 saltati, 1 fallimento atteso (dal server backend, 2026-12-18) |
+| Suite pgTAP intera | ✅ fatta: lo dichiara Tid il 2026-12-18. ⚠️ La corsa lanciata dal server backend lo stesso giorno **non vale**: lì manca la password di `zeroerp_app`, e ogni file come applicazione si ferma alla connessione (`no password supplied`). Ne erano uscite 512 finte regressioni; la baseline non è stata toccata |
+| Il collaudo a video (passo 7) | spostato nel copione dell'area clienti, §4-bis: si esegue con il resto di quel copione |
+| Il piano OAuth, §B.0.3 e §B «Tutti e due sono della credenziale» | aggiornati: D-M5 è costruita |
+| L'analisi dell'area clienti, D-M5 (righe 6 della testata, fase 2, §7) | aggiornata: D-M5 è costruita |
 
 ---
 {% include-markdown "signature-core.md" %}
