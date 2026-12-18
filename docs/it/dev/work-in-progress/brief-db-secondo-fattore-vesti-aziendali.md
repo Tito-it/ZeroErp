@@ -2,9 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-18
 
-**Riparte: Tid**, col collaudo a video (passo 7) e con la decisione D-SF-8 (§15). Il lavoro DB è applicato dal
-2026-12-17 (§12, §13), il passo 6 del team BE/FE è fatto lo stesso giorno (§14), il 5b (provisioning e misure) il
-2026-12-18 (§15).
+**Ripartono in parallelo: Tid**, col collaudo a video (passo 7); **il team BE/FE**, con
+R-BE-6 (passo 5d, §15.4). Il lavoro DB è applicato dal 2026-12-17 (§12, §13), D-SF-8 (`20261217-33`) il 2026-12-18
+(§15.3). Il passo 6 del team BE/FE è fatto il 2026-12-17 (§14), il 5b il 2026-12-18 (§15).
 
 ⚠️ Fino al 2026-12-15 qui c'era «prima il DB, poi il team BE/FE»: l'analisi critica (§8) ha trovato che un motivo
 sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django diventano rossi.
@@ -17,15 +17,17 @@ sconosciuto al FE mostra a video la chiave di traduzione, e che due test Django 
 | 4 ✅ | ~~`/verifica-db`~~ 2026-12-17 | La verifica del giro, in una sessione nuova | §13 | 2 |
 | 5a ✅ | ~~Tid~~ 2026-12-17 | Apply, pgTAP verdi, doc rigenerata, commit | §12, §13 | 3, 4 |
 | 5b ✅ | ~~Tid~~ 2026-12-18, esito al §15 | Il provisioning degli utenti di prova, poi i due `EXPLAIN` (il cancello da proprietario, la lista «Altri accessi» come `zeroerp_app`) | §5.2, §15 | 5a |
+| 5c ✅ | ~~Tid~~ | D-SF-8: ~~l'apply di `20261217-33`, il pgTAP `anagrafiche/test-accessi-altri-costo-sulla-pagina-v1` (14) come app, la doc rigenerata, il commit~~ ✅ 2026-12-18 | §15.3 | 5b |
+| 5d | team BE/FE | R-BE-6: i lettori di `vw_accessi_altri` che leggono una credenziale sola | §15.4 | 5c |
 | 6 ✅ | ~~team BE/FE~~ 2026-12-17 | La prova con una chiamata vera, la doc dell'API, `error_policies_generated.py` rigenerato | §14 | 5a |
-| 7 | Tid | Collaudo a video: un cliente di un'azienda senza telefono configurato entra dalla porta (`dev.portale2`) | §6 | 5b, 6 |
-| 8 | sessione DB | Archiviazione | — | 7 |
+| 7 | Tid | Collaudo a video: un cliente di un'azienda senza telefono configurato entra dalla porta (`dev.portale2`) | §6 | 6 |
+| 8 | sessione DB | Archiviazione, con la suite pgTAP intera; il piano OAuth (§B.0.3) e l'analisi dell'area clienti (D-M5) si aggiornano | — | 5c, 5d, 7 |
 
 **Decise da Tid:** D-SF-1 … D-SF-4 il 2026-12-14, D-SF-5 e D-SF-6 il 2026-12-15 (§4).
-**Decisioni aperte di Tid:** D-SF-8, il filtro sull'obbligo nella lista «Altri accessi» calcola la funzione per ogni
-credenziale e non per le sole righe della lista (§15.2): si cura in questo giro, va nel registro dei residui, o resta
-com'è. D-SF-7, gli utenti di prova del portale, decisa il 2026-12-16 (§4; il lavoro è R-DB-1, §10).
-**Da committare:** questo brief (il §15). Il passo 6 (§14) è committato su `dev/backend-tid`; resta da portare in `main` con la PR.
+**Decisioni aperte di Tid:** nessuna. D-SF-8 decisa il 2026-12-18: si cura, nella forma A (§15.3). D-SF-7, gli utenti di prova del portale, decisa il 2026-12-16 (§4; il lavoro è R-DB-1, §10).
+**Da committare:** niente. Il giro D-SF-8 (`20261217-33`, il pgTAP del costo, il manuale e la doc di
+`vw_accessi_altri`, linee-guida-sql §13.2, questo brief) è committato il 2026-12-18 su `dev/db-tid`, con la riga del
+cantiere in `PROJECT_CONTEXT.md`; resta da portare in `main` con la PR. Il passo 6 (§14) è committato su `dev/backend-tid`; resta da portare in `main` con la PR.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-14, su richiesta di Tid, dopo la verifica dello stato
 > reale di [analisi-modello-area-clienti](analisi-modello-area-clienti.md). **A chi:** Tid, team DB; poi il team BE/FE.
@@ -389,6 +391,8 @@ team BE/FE rigenera `error_policies_generated.py`, che riporta la descrizione in
 | [x] 2026-12-17 | Manuali, note, guide del §7, runbook §11 | §5.4, §7 |
 | [x] 2026-12-17 | Apply, pgTAP verdi, doc rigenerata (Tid) | passo 5a |
 | [x] 2026-12-18 | I due `EXPLAIN` del §5.2, il provisioning degli utenti di prova | passo 5b, §15 |
+| [x] 2026-12-18 | D-SF-8: la lista prima delle colonne, il presidio, il manuale, linee-guida-sql §13.2 | `20_code/anagrafiche/20261217-33`, §15.3 |
+| [x] 2026-12-18 | L'apply di `20261217-33`, il pgTAP come app (14 verdi), la doc rigenerata (Tid) | passo 5c |
 
 **R-DB-1, come è stata risolta.** Due scelte non erano nel brief:
 
@@ -499,6 +503,51 @@ cresce con le credenziali, non con la lista.
   vista e il suo presidio, non `script.fn_totp_obbligatorio`.
 
 La decisione è **D-SF-8** di Tid: curarlo in questo giro, metterlo nel registro dei residui, oppure lasciarlo com'è.
+
+⚠️ **Riletto sul modello lo stesso giorno, prima di costruire.** La prima proposta si appoggiava al conteggio («150
+chiamate per 4 righe»), che è la fotografia di dbdev: lì gli operatori sono molti e i clienti pochi, in un'installazione
+vera può essere il contrario. E il manuale della vista diceva già «per tutte le credenziali». Il difetto resta sul
+modello: col filtro la funzione gira anche per chi la lista non mostrerà mai, cioè operatori e credenziali di sistema e,
+per l'operatore di un'azienda, le vesti delle altre. Due forme: **A**, la lista recintata e le colonne care sopra, che
+fa pagare la lista intera a chi legge una credenziale sola; **B**, un `CASE` nella colonna, che lascia l'esclusione
+degli operatori all'ordine scelto dal planner. **Tid, 2026-12-18: la A.**
+
+### 15.3 La cura (D-SF-8, forma A)
+
+`20261217-33`: la categoria e la visibilità, con l'aggregato delle vesti che serve a decidere, stanno in una sottoquery
+nel `FROM` recintata da `OFFSET 0`; sopra, le colonne della definizione viva, con gli stessi nomi, tipi e ordine. Il
+`COMMENT` dice il prezzo. Il rollback è la definizione del `20261211-07`.
+
+**Un vicolo cieco.** La prima stesura recintava la lista con una CTE `MATERIALIZED`. Il 13 e il 14 passavano, ma si
+rompevano il 10 e l'11: una vista con una CTE non si fonde nella query che la legge, e le sottoquery scalari tornano a
+calcolarsi per ogni riga prima del `LIMIT`. La regola è scritta in linee-guida-sql §13.2.
+
+**Le prove** (2026-12-18):
+
+| Dove | Che cosa | Esito |
+| --- | --- | --- |
+| scratch, `prova_changeset.py`, da proprietario | `anagrafiche/test-accessi-altri-costo-sulla-pagina-v1`, da 12 a 14: il 13 (da SUPER_ADMIN) e il 14 (dall'operatore di un'azienda) vogliono i giri della funzione uguali alle righe della lista | senza: rossi il 13 e il 14; con: 14 verdi |
+| scratch, come sopra | gli altri sei pgTAP che leggono la vista (`test-accessi-altri-veste-utilizzabile`, `test-area-accessi`, `test-veste-accensione-invito-fixture`, `test-elimina-credenziale`, `test-rls-vesti-scope-emittente`, `test-rows-una-riga-token-e-totp`) | lo stesso esito con e senza; i rossi che restano ci sono già senza, e sono quelli di perimetro della prova da proprietario |
+| dbdev, come `zeroerp_app` da SUPER_ADMIN, vista nuova in una vista temporanea | righe nei due versi (`EXCEPT ALL`), colonne e tipi | 4 e 4, nessuna differenza, colonne identiche |
+| dbdev, come sopra | i giri di `fn_totp_obbligatorio` | col filtro, da 150 a 4 (da 33 a 2,4 ms); la pagina da 2, 2 giri |
+
+⚠️ **Che cosa la prova non diceva:** il pgTAP come app. L'ha detto il passo 5c: Tid il 2026-12-18 ha applicato
+`20261217-33` su dbdev, il pgTAP è verde come app e la doc è rigenerata.
+
+**Guide:** `risorse-umane-e-accessi` (la sola che `guide_coinvolte.py` trova sulla vista) è coerente: descrive che
+cosa la lista mostra, non quanto costa. Il manuale della vista è aggiornato.
+
+### 15.4 Garanzie ritirate
+
+| Oggetto | Che cosa i lettori potevano dare per scontato | Censimento lato DB |
+| --- | --- | --- |
+| `anagrafiche.vw_accessi_altri` | leggere una credenziale sola (per `auth_user_id`, `nessun_accesso` o un'altra colonna selettiva) costa quella credenziale. Ora costa la lista intera, cioè le vesti di ogni credenziale `ALTRO` visibile; le due colonne care restano calcolate solo per le righe chieste | `dbops.vw_credenziali_da_sanare` (filtra `nessun_accesso`, legge `auth_user_id` e `username`): ne dipende per il costo, non per il risultato; adeguato nessuno, perché le righe sono le stesse. Nessuna funzione nomina la vista |
+
+**R-BE-6, al team BE/FE (dopo l'apply).** Censisci i lettori di `anagrafiche.vw_accessi_altri` che contano su una
+lettura per credenziale sola: per `auth_user_id`, `username` o un'altra colonna selettiva, per esempio un dettaglio,
+un drawer o un controllo dopo una scrittura. Vale anche fuori dai file noti: la sessione DB non legge `backend/`. Se uno
+c'è e si ripete spesso, la richiesta torna alla sessione DB con il caso, e si sceglie dove leggere quella credenziale
+(dalle sue fonti, non dalla lista).
 
 ---
 {% include-markdown "signature-core.md" %}

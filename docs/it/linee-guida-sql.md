@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -3973,6 +3973,16 @@ metà. Le regole restano in un posto solo. Precedente:
   ordina su di lui. Il presidio conta i **giri** del piano (`Actual Loops`) con una
   pagina più corta della lista, non i tempi. Caso: `anagrafiche.vw_accessi_altri`
   (`20261211-07`), `anagrafiche/test-accessi-altri-costo-sulla-pagina-v1`.
+* ⛔ **Un filtro su quella colonna scende sotto le condizioni della lista.** La
+  sottoquery scalare dipende dalla sola chiave della tabella di partenza, e il
+  planner porta il filtro sulla scansione di quella tabella, sotto i join e le
+  esclusioni che fanno la lista: la funzione gira per ogni riga di partenza,
+  anche per quelle che la lista non mostrerà. **Cura**: le condizioni della lista
+  in una sottoquery nel `FROM` recintata da `OFFSET 0`, le colonne care sopra.
+  ⛔ Non una CTE: una vista con una CTE non si fonde nella query che la legge, e
+  le sottoquery scalari tornano a calcolarsi per ogni riga prima del `LIMIT`.
+  Il prezzo, da dichiarare: un filtro su una colonna qualunque si applica alla
+  lista già calcolata. Caso: `20261217-33`, stesso presidio, test 13 e 14.
 * ⛔ **La terza forma nasce anche in una vista.** Una `LATERAL`, o una CTE letta
   una volta sola, che chiama la funzione nuda viene appiattita: la chiamata
   finisce nel `Filter` della tabella, per ogni riga, e la stima crolla come in
