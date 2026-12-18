@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.centri_riscossione`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -85,6 +85,7 @@ neutro entra, un secondo centro di compensazione no) e non l'esistenza dei vinco
 
 ⭐ **Un centro con dei canali d'incasso, anche ritirati, non diventa interno**
 (`E_CENTRO_RISCOSSIONE_CON_CANALI`), e un canale non si appoggia a un centro interno.
+Nemmeno una distinta compilata a mano ci nasce (`E_CONTABILE_CENTRO_INTERNO`).
 
 Il `codice` si scrive in maiuscolo, e `codice_interno` non si modifica dopo la creazione.
 

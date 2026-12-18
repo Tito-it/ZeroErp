@@ -1,10 +1,33 @@
-# Guida – Numerazione dei documenti e codici automatici
+# Guida — Numerazione dei documenti e codici automatici
 
-> **Ultimo aggiornamento:** 12 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
-> **Destinatari:** chiunque debba capire come nasce un numero o un codice in ZeroErp — sviluppatori database, backend, frontend e analisti funzionali
+> **Destinatari**: chiunque debba capire come nasce un numero o un codice in ZeroErp: sviluppatori database, backend, frontend e analisti funzionali
 >
-> **Prerequisiti:** nessuno. Le parti tecniche stanno in fondo a ogni capitolo. La guida descrive **come funziona oggi**; il *perché*, con le misure e le strade scartate, sta nei brief elencati in fondo (§10).
+> **Vedi anche** — schemi DB:
+>
+> * [config.sistema_codici](/dbzero/config/tabelle/sistema_codici) — il catalogo dei formati, con la checklist del trasloco
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — i registri di numerazione, con prefisso, suffisso e lunghezza
+> * [vendite.famiglie_documento](/dbzero/vendite/tabelle/famiglie_documento) — quali documenti si numerano su un registro, dove vivono e con quale forma nascono
+> * [vendite.commesse](/dbzero/vendite/tabelle/commesse) · [pagamenti.vendite_contabili](/dbzero/pagamenti/tabelle/vendite_contabili) — i due documenti con l'identità in una stringa sola
+>
+> **Vedi anche** — funzioni e trigger DB:
+>
+> * [vendite.fn_assegna_numero_documento](/dbzero/vendite/funzioni/fn_assegna_numero_documento) — l'assegnazione del numero, in una sede sola
+> * [vendite.fn_componi_numero_documento](/dbzero/vendite/funzioni/fn_componi_numero_documento) — la composizione della stringa
+> * [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo) — il contatore: la politica di azzeramento e il seme del secchio nuovo
+> * [vendite.fn_get_anno_registro](/dbzero/vendite/funzioni/fn_get_anno_registro) — l'anno del documento
+> * [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta) — l'azienda della distinta, da cui il suo registro
+> * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) · [anagrafiche.fn_get_storia_emittente_ba](/dbzero/anagrafiche/funzioni/fn_get_storia_emittente_ba) — la storia di un cliente con un'azienda, letta dalle famiglie
+>
+> **Vedi anche** — API e service backend:
+>
+> * [API famiglie documento](/backend/vendite/manual/api_famiglie_documento) · [API registri di numerazione](/backend/vendite/manual/api_registri_numerazione)
+>
+> **Vedi anche** — guide correlate:
+>
+> * [Fatturazione](/guide/fatturazione) — quando una fattura riceve il numero
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — la distinta contabile e il suo codice
 
 ---
 
@@ -636,32 +659,4 @@ anche il generatore che qualcuno scrivesse domani.
 
 ---
 
-## 10. Dove guardare
-
-* [`config.sistema_codici`](/dbzero/config/manual/sistema_codici) — il catalogo dei
-  formati, con la checklist del trasloco
-* [`vendite.registri_fatturazione`](/dbzero/vendite/manual/registri_fatturazione) —
-  i registri di numerazione, con prefisso, suffisso e lunghezza
-* [`vendite.famiglie_documento`](/dbzero/vendite/manual/famiglie_documento) — quali
-  documenti si numerano su un registro, dove vivono e **con quale forma nascono**;
-  il CRUD: [api_famiglie_documento](/backend/vendite/manual/api_famiglie_documento)
-* [`vendite.fn_assegna_numero_documento`](/dbzero/vendite/manual/fn_assegna_numero_documento) —
-  i sei passi, in una sede sola
-* [`vendite.fn_componi_numero_documento`](/dbzero/vendite/manual/fn_componi_numero_documento) —
-  la composizione della stringa, pura e verificabile in una riga
-* [`vendite.fn_get_next_progressivo`](/dbzero/vendite/manual/fn_get_next_progressivo) —
-  il contatore: la politica di azzeramento e il seme del secchio nuovo
-
-**I cantieri che hanno prodotto queste regole**, per chi cerca il *perché* con
-tutte le misure e le strade scartate:
-
-* [brief-db-registri-numerazione-chiave-del-contatore](../dev/work-done/2026/brief-db-registri-numerazione-chiave-del-contatore.md)
-  — gli assi dichiarati (§8-bis), il passaggio di politica e l'anno dentro il
-  numero (§8-ter)
-* [brief-db-prefisso-sul-registro-e-allineamento-contatori](../dev/work-done/2026/brief-db-prefisso-sul-registro-e-allineamento-contatori.md)
-  — la forma del numero sul registro
-* [brief-be-fe-crud-registri-di-numerazione](../dev/work-done/2026/brief-be-fe-crud-registri-di-numerazione.md)
-  — la maschera e le regole di modifica
-
----
 {% include-markdown "signature-core.md" %}

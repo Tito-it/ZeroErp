@@ -2,7 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-17
 
-**Riparte: Tid**, con la suite pgTAP intera (§23); i presidi (§22) sono committati. Poi la sessione DB chiude il brief.
+**Riparte: il team BE/FE**, con R-CH-1 … R-CH-3 (§23), tutte sbloccate. Poi **Tid** col collaudo a video (§23), e la sessione DB
+chiude il brief. Nessuna decisione aperta. `20261217-31` (D-CH-1) è applicato da Tid il 2026-12-17, coi pgTAP verdi e la doc
+rigenerata; la suite intera è stata fatta prima di quel changeSet.
 
 **Il giro dei metadati e R-DB-G5-1 sono applicati** il 2026-12-17 da Tid (`20261216-58 … -63`, §21.1; `-64 … -67`, §21.2), su
 scratch e dbdev, coi pgTAP verdi e la doc rigenerata. Per il BE/FE non c'è niente da fare.
@@ -38,10 +40,15 @@ Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`de
 | 9a | sessione DB | ✅ Il giro dei metadati: sei changeSet, presidio, prove (2026-12-17) | §21.1 | 7e |
 | 9b | Tid | ✅ D-META-2 (b) sul `20261216-45`, apply di `20261216-58 … -67`, pgTAP verdi, doc rigenerata e commit (2026-12-17) | §21.1 … §21.3 | 8b, 9a |
 | 10 | sessione DB | ✅ I presidi che nessun giro ha portato: undici pgTAP, nessun changeSet (2026-12-17) | §22 | 7e |
-| 11 | **Tid** ⏭️, sessione DB | La chiusura: suite intera, collaudo a video, residui, archiviazione | §23 | 1 … 10 |
+| 11a | Tid | ✅ La suite pgTAP intera (2026-12-17) | §23 | 1 … 10 |
+| 11b | sessione DB | ✅ Il copione riscritto, le decisioni marcate nel brief degli incassi (2026-12-17) | §23 | — |
+| 11c | **Tid** | Il collaudo a video con un operatore | §23 | 11b, 11f |
+| 11e | Tid | ✅ D-CH-1 (a): `20261217-31` applicato, pgTAP verdi, doc rigenerata (2026-12-17) | §23 | — |
+| 11f | **team BE/FE** ⏭️ | R-CH-1 … R-CH-3: il testo, la tendina di «Apri distinta», il codice nuovo | §23 | 11e |
+| 11d | sessione DB | Ciò che il collaudo trova, i residui, l'archiviazione | §23 | 11c |
 
 **Decisioni aperte di Tid:** nessuna. Quelle già prese per i giri rimasti sono al §19.1, al §19.8, al §20.1 e al §20.8.
-**Da committare:** niente. Il giro dei metadati, R-DB-G5-1 e la modifica al `20261216-45` sono su `dev/db-tid`, da portare in `Tito-dev`. Le ricadute BE/FE del giro 5 sono in `Tito-dev` (PR #488). Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
+**Da committare:** niente. I passi 11b e 11e entrano col commit che porta questa riga. I presidi (§22, `943898cfd`) sono in `Tito-dev` con la PR #499; il giro dei metadati, R-DB-G5-1 e la modifica al `20261216-45` ci sono già. Le ricadute BE/FE del giro 5 sono in `Tito-dev` (PR #488). Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
 le PR #483 … #485, il giro 5 lato DB con la #487.
 
 > **Ultima revisione:** 2026-12-17. **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
@@ -138,7 +145,17 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
   * [x] Il building block, le quindici nascite, i pgTAP, la doc e le prove (2026-12-17)
   * [x] Apply, pgTAP verdi, doc rigenerata, commit (Tid, 2026-12-17)
 * [x] I presidi rimasti (§22), 2026-12-17
-* [ ] La chiusura (§23)
+* **La chiusura** (§23)
+  * [x] La suite intera (Tid, 2026-12-17)
+  * [x] Il copione e le decisioni marcate (2026-12-17)
+  * [ ] Il collaudo a video
+  * [x] D-CH-1 (a) (Tid, 2026-12-17)
+  * [x] D-CH-1, la costruzione e la prova (2026-12-17)
+  * [x] D-CH-1, l'apply, i pgTAP e la doc (Tid, 2026-12-17)
+  * [ ] R-CH-1 … R-CH-3 (BE/FE)
+  * [x] D-CH-3, le due guide (2026-12-17)
+  * [x] D-CH-2 (a): allo scadenzario (Tid, 2026-12-17)
+  * [ ] I residui e l'archiviazione
 
 ## 18. La richiesta al team BE/FE del giro 4a
 
@@ -1207,14 +1224,75 @@ il centro mancante nel caso 8 e lo stato assente nel caso 11. I due cancelli sta
 
 ## 23. La chiusura
 
-* [ ] La suite pgTAP intera, una volta (Tid).
-* [ ] Il collaudo a video con un operatore: i giri BE/FE dell'elenco degli incassi da risolvere, del ripensamento con la
-  forzatura e delle righe dai verbi non l'hanno avuto (§14.19, §14.19-bis, §15.10). Il copione
-  `collaudo-in-app-incassi-distinte-e-sistemazioni` è precedente al ripensamento: va aggiornato prima.
-* [ ] Nel brief degli incassi si marcano, col rimando, le decisioni **completate** (D14-c, R-16.1, la regola del nucleo Q-A/γ) e
-  quelle **revocate**: C-4, D20-b, D3-a (da Q8 (d)), la parte di D12-d sul cliente della riga (da Q12 (a)). D8 è stantia: la
-  nota di credito ha una rata dal 2026-09-17, i rimborsi esistono dal 2026-08-22. La chiude Tid.
-* [ ] I residui in un brief nuovo in `work-in-progress/`, con un rimando breve nel registro. Candidati trovati lavorando, fuori
-  da questo schema: la forma della guida `numerazione-documenti-e-codici` (niente «Vedi anche», link ai brief); le soglie del
-  minimo dei fondi, che la guida `fatturazione` non porta; `script.fn_stato_scadenza_id` senza Scopo né firma (§2, §9.2, §9.3).
+* [x] La suite pgTAP intera, una volta (Tid, 2026-12-17).
+* [x] Il copione [collaudo-in-app-incassi-distinte-e-sistemazioni](collaudo-in-app-incassi-distinte-e-sistemazioni.md) aggiornato al
+  ripensamento, ai verbi e alle sistemazioni del 4b (2026-12-17). Scritto da guida, brief e testi a video: nessun passo è stato
+  eseguito.
+* [ ] Il collaudo a video con un operatore (Tid): i giri BE/FE dell'elenco degli incassi da risolvere, del ripensamento con la
+  forzatura e delle righe dai verbi non l'hanno avuto (§14.19, §14.19-bis, §15.10).
+* [x] Nel [brief degli incassi](brief-incassi-riconciliazione-rate-promemoria.md) sono marcate le decisioni completate (D14-c,
+  R-16.1, Q-A/γ) e revocate (C-4, D20-b, parte di D3-a e di D12-d), con un riquadro in testa al suo §2-bis (2026-12-17). In più
+  **D20-c**, che l'elenco non nominava: a distinta chiusa la scartata non si riprende, si ripensa. C-4 e Q-A/γ sono marcate anche
+  nei brief archiviati dove sono nate.
+* [x] Le decisioni qui sotto (Tid, 2026-12-17): D-CH-1, D-CH-2 e D-CH-3 prese.
 * [ ] La voce in `.codex/PROJECT_CONTEXT.md` si toglie, e questo documento va in `work-done/2026/` accanto alla storia.
+
+### Le decisioni per Tid
+
+**D-CH-1 — una distinta manuale su un centro interno. ✅ Decisa da Tid, 2026-12-17: (a).** Costruita e applicata, sotto. Trovata il 2026-12-17 aggiornando il copione (§7 là). Il giro 5 ha tolto i
+centri interni dai canali (S-A8), ma una distinta **senza canale** si apre ancora su `Fondi Fattura` o `Compensazione`: nessun guard
+di `vendite_contabili` guarda le bandiere del centro, e la tendina di `ApriDistintaDialog.vue` li offre. Ciò che vi si registra salda
+la fattura ma resta fuori dall'`incassato`.
+
+* **(a)** Il database lo rifiuta alla nascita di una distinta `MANUALE` o `AUTOMATICA`, con un codice suo, e la finestra non li
+  propone più (il lookup ha già la colonna `interno`, la usa il form del canale). **Raccomandata:** completa S-A8, e la guida dice già
+  che quei due centri li usa solo il sistema. È un changeSet, il suo pgTAP e una richiesta al BE/FE. Le `GENERATA` restano ammesse.
+* (b) Solo la finestra: la regola resta senza una sede nel database.
+* (c) Com'è, dichiarato nella guida.
+
+**D-CH-2 — D8 del brief degli incassi. ✅ Decisa da Tid, 2026-12-17: (a), allo scadenzario.** Una prima chiusura, lo stesso giorno,
+poggiava su una spiegazione sbagliata della sessione DB: che un credito grande da rimborsare si vedesse in «Eccedenze». Riletta `fn_get_eccedenze_fatture`: la
+vista tiene solo i documenti il cui residuo ha **attraversato** lo zero. Una nota di credito non ancora rimborsata non c'è.
+
+* Chiusa: come la nota di credito entra nel saldo per rata (una rata negativa), e come si rimborsa (una riga negativa di una distinta,
+  con la rata cercata per cliente).
+* Rimandata: **dove si vedono i crediti ancora da rimborsare**. La rotta `GET /pagamenti/rate/` ha già i dati, manca la pagina: è lo
+  scadenzario (brief incassi §3.4).
+* **(a)** Resta nel brief degli incassi come parte dello scadenzario, uno sviluppo futuro. **Scelta:** non blocca la chiusura
+  di questo brief. (b) Si costruisce subito una pagina delle note di credito da rimborsare.
+
+**D-CH-3 — i residui fuori da questo schema. ✅ Chiusa** (Tid, 2026-12-17: le prime due si sistemano, la terza si scarta). Riscritta la
+testata della guida `numerazione-documenti-e-codici`, con «Vedi anche» e senza link ai brief; la guida `fatturazione` ha il capitolo
+sulle soglie della fattura minima.
+
+### D-CH-1, la costruzione (2026-12-17)
+
+| File | Che cosa fa |
+| --- | --- |
+| `20_code/pagamenti/20261217-31` | `trgfn_vendite_contabili_guard_centro_interno` e il suo trigger `a10`, solo `INSERT`, su ogni origine diversa da `GENERATA` |
+| `codici_errore.csv`, `messaggi_errore.csv` (id 1715) | `E_CONTABILE_CENTRO_INTERNO`, `DATO_ERRATO`, campo `centro_riscossione_id` |
+| `test-distinta-giro-2a-v1` | 18a … 18e: il verbo sui due centri, l'automatica, la generata che nasce, il controllo sulla banca |
+
+Basta la nascita: centro e origine sono lucchetti `a03`. Tre pgTAP costruivano una distinta manuale su un centro interno, e sono
+adeguati: `test-abbinamento-rata` (ora `GENERATA`), `test-contabile-guard-ente-centro-v1` (ora `CASSA`),
+`test-fn-check-registro-disattivabile-v1` (prendeva il primo centro per id).
+
+**Provato** sullo scratch in `ROLLBACK`, da proprietario, col seed simulato: i 51 pgTAP che nominano distinte o centri danno lo stesso
+esito con e senza, e i casi 18a … 18c sono rossi senza il changeSet. **Applicato** da Tid il 2026-12-17: il changeSet è su scratch e dbdev, i quattro pgTAP qui sopra sono verdi, la doc è
+rigenerata. Le distinte già nate non si toccano.
+
+**Non copre:** un centro con distinte manuali, ma senza canali, può ancora diventare interno (solo un SUPER_ADMIN). Dichiarato nella
+pagina `manual/` del guard.
+
+### La richiesta al team BE/FE
+
+* [ ] **R-CH-1 — il testo della distinta registrata.** `pagamenti.distinte.stato_info.chiusa`, in `it.json` e `en.json`, dice «si
+  corregge con una distinta di segno opposto»: oggi si **ripensa**. Nessuna urgenza, va con R-CH-2.
+* [ ] **R-CH-2 — la tendina dei centri di «Apri distinta»** (`ApriDistintaDialog.vue`): non propone i centri interni, col filtro
+  `interno` che `CanaleIncassoDrawer.vue` usa già sullo stesso lookup. Sbloccata.
+* [ ] **R-CH-3 — il codice nuovo**, sbloccata: `error_policies_generated.py` rigenerato, il messaggio di riserva in
+  `error_messages_fallback.py`, la riga in `api_pagamenti.md`. Il campo `centro_riscossione_id` la finestra lo accende già.
+
+**Guide verificate** (`guide_coinvolte.py --oggetti`, 2026-12-17): `gestione-dei-pagamenti` aggiornata: una
+distinta a mano non nasce su un centro interno. `fatturazione` e
+`numerazione-documenti-e-codici` aggiornate con D-CH-3. `pgtap-come-si-scrive-un-test` e `uso-di-obsoleto` **coerenti**.

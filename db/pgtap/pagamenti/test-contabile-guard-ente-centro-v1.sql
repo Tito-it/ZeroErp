@@ -11,7 +11,8 @@
 --  4) 🔴 un canale senza centro non nasce (NOT NULL)
 --  5) 🔴 il centro di una distinta non cambia: E_CONTABILE_IDENTITA_IMMUTABILE (il lucchetto parla
 --     prima del guard)
---  6) senza canale il guard tace: qualunque centro
+--  6) senza canale il guard tace: qualunque centro di cassa (gli interni li ferma
+--     trgfn_vendite_contabili_guard_centro_interno, provato in test-distinta-giro-2a-v1)
 --  7) 🔴 dare dopo a quella distinta un canale di un altro centro: E_CONTABILE_CENTRO_ENTE_INCOERENTE
 --  8) Cleanup
 --
@@ -112,7 +113,7 @@ CREATE TEMP TABLE tmp_refs AS
 SELECT (SELECT c.id FROM pagamenti.centri_riscossione c
          WHERE c.attivo IS TRUE AND c.codice_interno = 'BANCA' ORDER BY c.id LIMIT 1)          AS centro_banca_id,
        (SELECT c.id FROM pagamenti.centri_riscossione c
-         WHERE c.attivo IS TRUE AND c.codice_interno = 'COMPENSAZIONI' ORDER BY c.id LIMIT 1)  AS centro_altro_id,
+         WHERE c.attivo IS TRUE AND c.codice_interno = 'CASSA' ORDER BY c.id LIMIT 1)  AS centro_altro_id,
        (SELECT s.id FROM pagamenti.vendite_contabili_stati s
          WHERE s.codice_interno = 'BOZZA' ORDER BY s.id LIMIT 1)                               AS d_bozza;
 
@@ -196,7 +197,7 @@ SELECT is(
     'NESSUN_RIFIUTO',
     '6) senza canale il guard tace: il centro della distinta lo sceglie chi la apre');
 
--- La distinta del 6 (centro COMPENSAZIONI, senza canale) riceve il canale del centro BANCA.
+-- La distinta del 6 (centro CASSA, senza canale) riceve il canale del centro BANCA.
 SELECT is(
     pg_temp.codice_rifiuto(format(
         $q$SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_contabili'::regclass,
