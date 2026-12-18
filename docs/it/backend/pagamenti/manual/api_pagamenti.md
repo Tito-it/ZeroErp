@@ -246,6 +246,13 @@ emittente esiste per impedire. ⚠️ La **chiave di riuso** del *get or create*
 comprende l'emittente: la manuale è il lotto di lavoro di un operatore **per
 un emittente**.
 
+⛔ **Il centro non può essere interno** (fondo fattura, compensazione): una distinta
+aperta a mano non vi nasce, `E_CONTABILE_CENTRO_INTERNO` (400, `fields:
+["centro_riscossione_id"]`, la frase nomina il centro; D-CH-1, dal 2026-12-17). Lì
+stanno solo le distinte `GENERATA`, prodotte dal sistema. La tendina di «Apri
+distinta» li esclude con la colonna `interno` del lookup
+`pagamenti.centri_riscossione`, come quella del canale.
+
 ⭐ **È un *get or create*** (il verbo `pagamenti.fn_apri_distinta`, dal giro
 2a della revisione pagamenti): se
 l'operatore riapre con gli stessi dati — stessa giornata, stesso centro,
@@ -1523,6 +1530,7 @@ arrivano dai guard e dalle madri, e il backend li fa passare intatti.
 | `E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` | 422 | cancello di perimetro | lista con `lista_codice` chiesta da un multi-emittente senza emittente scelto |
 | `E_CONTABILE_TRANSIZIONE_NON_AMMESSA` · `E_RIGA_CONTABILE_TRANSIZIONE_NON_AMMESSA` · `E_SISTEMAZIONE_TRANSIZIONE_NON_AMMESSA` | 409 | matrici DB | il passaggio di stato non è ammesso da dove si è |
 | `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` · `E_CONTABILE_DATI_OBBLIGATORI` · `E_CONTABILE_CENTRO_ENTE_INCOERENTE` | 400 | guard DB | la distinta non quadra, o i suoi dati non stanno insieme |
+| `E_CONTABILE_CENTRO_INTERNO` | 400 | guard DB (D-CH-1, dal 2026-12-17) | una distinta `MANUALE` o `AUTOMATICA` nasce su un centro interno, fondo fattura o compensazione (campo `centro_riscossione_id`) |
 | `E_CONTABILE_EMITTENTE_OBBLIGATORIO` · `E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE` | 400 | `fn_get_emittente_distinta` (dal 2026-09-17) | nessun emittente risolvibile per una distinta senza canale (campo `emittente_fiscale_id`); il canale scelto è di un altro emittente (campo `ente_incasso_id`) |
 | `E_CONTABILE_RIAPERTURA_NON_MANUALE` · `E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE` · `E_CONTABILE_NON_REGISTRABILE` · `E_CONTABILE_DICHIARAZIONE_NON_CORRISPONDE` · `E_CONTABILE_SISTEMAZIONE_CON_LOTTO` | 409 | guard e madri DB | lo stato della distinta non ammette il gesto |
 | `E_RIGA_CONTABILE_DISTINTA_FINALE` · `E_RIGA_CONTABILE_SENZA_ABBINAMENTO` | 409 | guard DB | la riga non si lavora più, o non ha di che postare |

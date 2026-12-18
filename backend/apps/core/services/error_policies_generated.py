@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1434, di cui 166 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1435, di cui 166 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -461,6 +461,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE": "DATO_ERRATO",
     # pagamenti.trgfn_vendite_contabili_guard_ente_centro: il centro di riscossione scritto sulla testata non e' quello a cui appartiene l'ente di incasso scelto. Il centro e' derivabile dall'ente e non andrebbe passato a mano: e' la stessa classe di problema di E_MOVIMENTO_RIFERIMENTO_INCOERENTE (944) un piano piu' su.
     "E_CONTABILE_CENTRO_ENTE_INCOERENTE": "DATO_ERRATO",
+    # pagamenti.trgfn_vendite_contabili_guard_centro_interno (a10, BEFORE INSERT): una distinta MANUALE o AUTOMATICA nasce su un centro interno (is_fondo_fattura o is_compensazione), dove stanno solo le distinte GENERATA. Stessa regola di E_ENTE_INCASSO_CENTRO_INTERNO, sulla distinta senza canale. Valori: codice del centro.
+    "E_CONTABILE_CENTRO_INTERNO": "DATO_ERRATO",
     # pagamenti.trgfn_vendite_contabili_guard_chiusura: si sta portando a uno stato registrato (vendite_contabili_stati.is_registrata, CHIUSA) una distinta contabile che ha ancora righe attive in uno stato che la registrazione porta altrove (codice_interno_alla_registrazione valorizzato: le abbinate e le sospese). E' la PORTA D'USCITA del difetto C-5: righe chiuse dentro una distinta senza che la registrazione le abbia portate a movimento spariscono da entrambi i conti. La regola in una riga: una distinta si chiude solo registrandola (pagamenti.fn_registra_distinta_interna), che porta quelle righe a POSTATA e DA_ATTRIBUIRE nella stessa istruzione. Le scartate restano: non diventano movimento. Gemello d'ingresso: E_RIGA_CONTABILE_DISTINTA_FINALE (956). Rev 2026-12-14 (giro 2b della revisione pagamenti): da is_postabile alla registrazione, sospese comprese.
     "E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE": "CONFLITTO_STATO",
     # pagamenti.trgfn_vendite_contabili_guard_chiusura (a10, BEFORE UPDATE OF stato_id): si sta portando una distinta in uno stato registrato (vendite_contabili_stati.is_registrata) senza data_conferma. La registrazione scrive la conferma e lo stato nella stessa istruzione (pagamenti.fn_registra_distinta_interna): una distinta registrata senza conferma e' un chiamante interno rotto. TECNICO: nessun gesto dell'operatore ci arriva. Tid, 2026-12-14 (giro 2b della revisione pagamenti).

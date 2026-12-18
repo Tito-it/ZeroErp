@@ -255,11 +255,18 @@ const fotografia = useFotografiaDialog(() => ({ ...form.value }), { visibile: ()
         </small>
       </div>
 
+      <!-- I centri interni (fondi fattura, compensazioni) non si propongono: li
+           usa solo il sistema, e una distinta a mano non vi nasce
+           (`E_CONTABILE_CENTRO_INTERNO`, D-CH-1). Il centro derivato da un
+           canale non e' mai interno (`E_ENTE_INCASSO_CENTRO_INTERNO`), quindi il
+           filtro non nasconde il valore derivato. -->
       <div class="form-field">
         <label>{{ t('pagamenti.distinte.campo_centro') }}</label>
         <LookupSelect
           v-model="form.centro_riscossione_id"
           rel="pagamenti.centri_riscossione"
+          filter-field="interno"
+          :filter-value="false"
           :placeholder="t('pagamenti.distinte.campo_centro_placeholder')"
           :disabled="centroDerivato"
           :invalid="campiErrati.includes('centro_riscossione_id')"

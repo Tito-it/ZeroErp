@@ -1,9 +1,9 @@
 # Brief DB — Revisione dello schema `pagamenti`: ciò che resta da fare
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-17
+## ⏭️ Chi riparte — aggiornato al 2026-12-18
 
-**Riparte: il team BE/FE**, con R-CH-1 … R-CH-3 (§23), tutte sbloccate. Poi **Tid** col collaudo a video (§23), e la sessione DB
-chiude il brief. Nessuna decisione aperta. `20261217-31` (D-CH-1) è applicato da Tid il 2026-12-17, coi pgTAP verdi e la doc
+**Riparte: Tid**, col collaudo a video con un operatore (§23); poi la sessione DB chiude il brief. Il team BE/FE ha fatto
+R-CH-1 … R-CH-3 il 2026-12-18 (§23, `dev/backend-tid`), riviste con `/verifica` e committate lo stesso giorno. Nessuna decisione aperta. `20261217-31` (D-CH-1) è applicato da Tid il 2026-12-17, coi pgTAP verdi e la doc
 rigenerata; la suite intera è stata fatta prima di quel changeSet.
 
 **Il giro dei metadati e R-DB-G5-1 sono applicati** il 2026-12-17 da Tid (`20261216-58 … -63`, §21.1; `-64 … -67`, §21.2), su
@@ -42,16 +42,16 @@ Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`de
 | 10 | sessione DB | ✅ I presidi che nessun giro ha portato: undici pgTAP, nessun changeSet (2026-12-17) | §22 | 7e |
 | 11a | Tid | ✅ La suite pgTAP intera (2026-12-17) | §23 | 1 … 10 |
 | 11b | sessione DB | ✅ Il copione riscritto, le decisioni marcate nel brief degli incassi (2026-12-17) | §23 | — |
-| 11c | **Tid** | Il collaudo a video con un operatore | §23 | 11b, 11f |
+| 11c | **Tid** ⏭️ | Il collaudo a video con un operatore | §23 | 11b, 11f |
 | 11e | Tid | ✅ D-CH-1 (a): `20261217-31` applicato, pgTAP verdi, doc rigenerata (2026-12-17) | §23 | — |
-| 11f | **team BE/FE** ⏭️ | R-CH-1 … R-CH-3: il testo, la tendina di «Apri distinta», il codice nuovo | §23 | 11e |
+| 11f | team BE/FE, poi Tid | ✅ R-CH-1 … R-CH-3: il testo, la tendina di «Apri distinta», il codice nuovo (2026-12-18), con `/verifica` e commit | §23 | 11e |
 | 11d | sessione DB | Ciò che il collaudo trova, i residui, l'archiviazione | §23 | 11c |
 
 **Decisioni aperte di Tid:** nessuna. Quelle già prese per i giri rimasti sono al §19.1, al §19.8, al §20.1 e al §20.8.
-**Da committare:** niente. I passi 11b e 11e entrano col commit che porta questa riga. I presidi (§22, `943898cfd`) sono in `Tito-dev` con la PR #499; il giro dei metadati, R-DB-G5-1 e la modifica al `20261216-45` ci sono già. Le ricadute BE/FE del giro 5 sono in `Tito-dev` (PR #488). Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
+**Da committare:** niente. Il passo 11f (R-CH-1 … R-CH-3) è committato il 2026-12-18 su `dev/backend-tid`, col commit che porta questa riga; i passi 11b e 11e col commit precedente. I presidi (§22, `943898cfd`) sono in `Tito-dev` con la PR #499; il giro dei metadati, R-DB-G5-1 e la modifica al `20261216-45` ci sono già. Le ricadute BE/FE del giro 5 sono in `Tito-dev` (PR #488). Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
 le PR #483 … #485, il giro 5 lato DB con la #487.
 
-> **Ultima revisione:** 2026-12-17. **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
+> **Ultima revisione:** 2026-12-18 (R-CH-1 … 3 committate, team BE/FE). **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** richiesta di Tid, 2026-12-12: una revisione dello schema `pagamenti` sullo stile di
 > [brief-db-revisione-magazzino](../work-done/2026/brief-db-revisione-magazzino.md).
 >
@@ -152,7 +152,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
   * [x] D-CH-1 (a) (Tid, 2026-12-17)
   * [x] D-CH-1, la costruzione e la prova (2026-12-17)
   * [x] D-CH-1, l'apply, i pgTAP e la doc (Tid, 2026-12-17)
-  * [ ] R-CH-1 … R-CH-3 (BE/FE)
+  * [x] R-CH-1 … R-CH-3 (BE/FE, `/verifica` e commit, 2026-12-18)
   * [x] D-CH-3, le due guide (2026-12-17)
   * [x] D-CH-2 (a): allo scadenzario (Tid, 2026-12-17)
   * [ ] I residui e l'archiviazione
@@ -990,7 +990,7 @@ stato scritto. Resta nella chiusura (§23).
 
 * [x] changeSet, CSV, pgTAP, guide, prove (2026-12-16)
 * [x] `/verifica-db` (2026-12-16, §20.13)
-* [ ] R-G5-1 in `Tito-dev` (team BE/FE): scritta, provata e committata il 2026-12-16 su `dev/backend-tid`
+* [x] R-G5-1 in `Tito-dev` (team BE/FE): committata il 2026-12-16 su `dev/backend-tid` (`a6babecb5`), entrata con la PR #488
 * [x] apply, `db-ci-apply`, pgTAP, doc rigenerata, commit (Tid, 2026-12-16)
 
 ### 20.13 La revisione (`/verifica-db`, 2026-12-16)
@@ -1286,12 +1286,25 @@ pagina `manual/` del guard.
 
 ### La richiesta al team BE/FE
 
-* [ ] **R-CH-1 — il testo della distinta registrata.** `pagamenti.distinte.stato_info.chiusa`, in `it.json` e `en.json`, dice «si
+* [x] **R-CH-1 — il testo della distinta registrata.** `pagamenti.distinte.stato_info.chiusa`, in `it.json` e `en.json`, dice «si
   corregge con una distinta di segno opposto»: oggi si **ripensa**. Nessuna urgenza, va con R-CH-2.
-* [ ] **R-CH-2 — la tendina dei centri di «Apri distinta»** (`ApriDistintaDialog.vue`): non propone i centri interni, col filtro
+* [x] **R-CH-2 — la tendina dei centri di «Apri distinta»** (`ApriDistintaDialog.vue`): non propone i centri interni, col filtro
   `interno` che `CanaleIncassoDrawer.vue` usa già sullo stesso lookup. Sbloccata.
-* [ ] **R-CH-3 — il codice nuovo**, sbloccata: `error_policies_generated.py` rigenerato, il messaggio di riserva in
+* [x] **R-CH-3 — il codice nuovo**, sbloccata: `error_policies_generated.py` rigenerato, il messaggio di riserva in
   `error_messages_fallback.py`, la riga in `api_pagamenti.md`. Il campo `centro_riscossione_id` la finestra lo accende già.
+
+### Risposta del team BE/FE (2026-12-18)
+
+| Richiesta | Che cosa si è fatto | File |
+| --- | --- | --- |
+| R-CH-1 | La riga di stato della distinta registrata dice «una riga sbagliata si ripensa», con la parola dell'azione «Ripensa» | `frontend/src/locales/it.json`, `en.json` |
+| R-CH-2 | La tendina dei centri filtra `interno = false`, come quella del canale. Il centro derivato da un canale non è mai interno (`E_ENTE_INCASSO_CENTRO_INTERNO`), quindi il filtro non nasconde il valore derivato | `ApriDistintaDialog.vue` |
+| R-CH-3 | Policy rigenerate dal catalogo (il diff è il solo codice nuovo, `DATO_ERRATO`); ripiego senza `%s`; in `api_pagamenti.md` il paragrafo dell'apertura e la riga della tabella degli errori | `error_policies_generated.py`, `error_messages_fallback.py`, `api_pagamenti.md` |
+| Prova | Test DB nuovo dal service vero: su ogni centro interno `crea_distinta` è rifiutata con `E_CONTABILE_CENTRO_INTERNO`, status 400, campo `centro_riscossione_id`, e il lookup marca `interno` quei centri e nessun altro | `test_riga_elimina_e_transizioni_db.py` (27 test verdi) |
+
+Il [copione del collaudo](collaudo-in-app-incassi-distinte-e-sistemazioni.md) è allineato: §2.3 e §4.4 attendono il comportamento
+nuovo, il §7 non ha più punti noti. Guida `gestione-dei-pagamenti`: **coerente** (dice già che una distinta a mano non nasce su un
+centro interno).
 
 **Guide verificate** (`guide_coinvolte.py --oggetti`, 2026-12-17): `gestione-dei-pagamenti` aggiornata: una
 distinta a mano non nasce su un centro interno. `fatturazione` e
