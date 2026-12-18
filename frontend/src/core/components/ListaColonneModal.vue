@@ -26,7 +26,7 @@ import { etichettaColonna } from '../utils/i18nLabel'
 import { DRAWER_WIDTH, MANAGE_ICONS } from '../constants'
 import { useConfirmAction } from '../composables/useConfirmAction'
 import { useDrawerFormPreserve, valoriUguali } from '../composables/useDrawerFormPreserve'
-import { misureOpzioni } from '../misurePagina'
+import { misuraPerViewport, misureOpzioni } from '../misurePagina'
 import { ORIGINE_PREFERENZA } from '../preferenzaPerChiave'
 
 
@@ -94,16 +94,20 @@ watch(
 )
 
 // Le voci di «Righe per pagina»: «Come lo standard (N)» e le misure del
-// catalogo (`ui.misure_pagina`), le stesse del paginatore.
+// catalogo (`ui.misure_pagina`), le stesse del paginatore. N e' lo standard su
+// QUESTO schermo: sotto il tablet la lista ne mostra al massimo la compatta.
 // ⚠️ La voce `null` e' anche il placeholder: col valore `null` il Select di
 //    PrimeVue mostra il placeholder, non l'etichetta della voce.
-const opzioniPagina = computed(() => [
-  {
-    label: t('lista_config.pagina_standard', { n: props.config?.pagina_dimensione_standard ?? '' }),
-    value: null,
-  },
-  ...misureOpzioni().map((m) => ({ label: String(m), value: m })),
-])
+const opzioniPagina = computed(() => {
+  const standard = props.config?.pagina_dimensione_standard
+  return [
+    {
+      label: t('lista_config.pagina_standard', { n: standard ? misuraPerViewport(standard) : '' }),
+      value: null,
+    },
+    ...misureOpzioni().map((m) => ({ label: String(m), value: m })),
+  ]
+})
 
 // Map metadata catalogo per codice — lookup O(1) durante render.
 const catalogoByCodice = computed(() => {

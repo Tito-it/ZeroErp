@@ -125,9 +125,7 @@
     titolo è nella tabella sbagliata. Da decidere, di Tid;
   - **censimento dei titoli IVA fuori regola** (§8.2, query pronta): la deve lanciare Tid **come owner**, perché
     come app la RLS non mostra nessun titolo. I titoli fuori regola non bloccano niente, ma alla prossima
-    modifica il guard li rifiuta;
-  - **`SGT-0000121` con `cliente_pa = 'S'`** (§8.1): un privato, il caso della segnalazione. Il guard lo rifiuterà
-    alla prossima modifica dei flag o della natura. Da riportare a `N` a mano (Tid).
+    modifica il guard li rifiuta.
 - **Residui di `work-done/2026/brief-db-titoli-iva-restituzione-plafond.md`** (ereditati il 2026-12-02 dalla
   chiusura, §4 D-T10-3-bis e §4-bis D-T10-12). Tutti e due stanno sullo stesso bordo: **la nota di credito, per un
   cliente con dichiarazione d'intento, su operazioni che il titolo aveva coperto**. Il giro dei titoli IVA li ha lasciati

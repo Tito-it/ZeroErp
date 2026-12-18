@@ -123,8 +123,9 @@ senza paginazione; ogni voce porta `id`, `codice`, `codice_interno`,
 
 - Il filtro è il **predicato del guard**, `anagrafiche.fn_titolo_iva_ammesso`
   (brief-db-dati-fiscali-e-societari-del-soggetto, parte D): nessuna riga di
-  matrice = nessun tipo, soggetto senza natura = nessun tipo. Un privato ha la
-  sola `AGEVOLATA_104`; una società l'intento e l'uso industriale.
+  matrice = nessun tipo, soggetto senza natura = nessun tipo. Società, enti e
+  ditte individuali hanno l'intento e l'uso industriale; il privato al più la
+  `AGEVOLATA_104`, che si ritira (brief-db-titoli-iva-privato-senza-104).
 - ⚠️ È una **comodità del form**: un tipo non ammesso lo rifiuta comunque il DB,
   `E_TITOLO_IVA_NON_AMMESSO_PER_TIPO_SOGGETTO` (400, `error.fields =
   ["tipo_titolo_iva_id"]`).

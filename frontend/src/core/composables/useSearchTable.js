@@ -48,6 +48,11 @@ export function useSearchTable(store, options = {}) {
     //    Il listener di qui restava su `window` sotto KeepAlive, e ogni F5
     //    ricaricava tutte le liste gia' visitate.
     incorporata = false,
+    // La misura della configurazione della lista per lo schermo di adesso, o
+    // `null` finche' la config non c'e' (`allineaMisuraConfig().corrente`). La
+    // passa `useListaConfigurabilePage`: senza, al cambio di larghezza la
+    // lista prenderebbe il default generale e non il suo preset.
+    misuraDaConfig = null,
   } = options
 
   const route = useRoute()
@@ -167,10 +172,13 @@ export function useSearchTable(store, options = {}) {
   }
 
   // Scopo: applica il default responsive solo alle liste standard che nascono
-  // alla misura di pagina. Le liste che nascono compatte restano eccezioni esplicite.
+  // alla misura di pagina. Le liste che nascono compatte restano eccezioni
+  // esplicite finche' non arriva la loro configurazione: da li' comanda quella.
   function applyResponsiveDefaultRows({ fetch = false } = {}) {
-    if (!useResponsiveDefaultRows || userChangedRows) return
-    const nextLimit = misuraPerViewport()
+    if (userChangedRows) return
+    const dallaConfig = misuraDaConfig?.()
+    if (!dallaConfig && !useResponsiveDefaultRows) return
+    const nextLimit = dallaConfig ?? misuraPerViewport()
     if (store.filters.limit === nextLimit) return
     store.filters.limit = nextLimit
     store.filters.offset = 0

@@ -11,6 +11,7 @@
 //        Dal 2026-10-10 anche il regime fiscale (brief-db-dati-fiscali-e-
 //        societari-del-soggetto, A): cliente PA e split payment si mostrano
 //        solo dove la natura li ammette, letti dal lookup.
+//        Allo stesso modo i titoli IVA (`titoli_iva_ammessi`).
 //        Dal 2026-12-02 la matrice degli indirizzi della natura: si rilegge
 //        anche dopo un reset che rimette lo stesso tipo (la sezione indirizzi
 //        del soggetto nuovo restava vuota dalla seconda creazione).
@@ -24,9 +25,9 @@ vi.mock('../../core/composables/useLookup', async () => {
   const { ref } = await import('vue')
   const tipi = [
     { id: 1, codice_interno: 'PR', natura_soggetto: 'PF', sesso_policy: 'REQUIRED',
-      cliente_pa_ammesso: false, split_payment_ammesso: false },
+      cliente_pa_ammesso: false, split_payment_ammesso: false, titoli_iva_ammessi: false },
     { id: 2, codice_interno: 'DI', natura_soggetto: 'PF', sesso_policy: 'OPTIONAL',
-      cliente_pa_ammesso: false, split_payment_ammesso: false },
+      cliente_pa_ammesso: false, split_payment_ammesso: false, titoli_iva_ammessi: true },
     { id: 4, codice_interno: 'SP', natura_soggetto: 'PG', sesso_policy: 'NONE',
       cliente_pa_ammesso: false, split_payment_ammesso: true },
     { id: 5, codice_interno: 'ENC', natura_soggetto: 'ENTE', sesso_policy: 'NONE',
@@ -144,6 +145,14 @@ describe('useSoggettoForm — regime fiscale dalla natura', () => {
   it('senza tipo: nessuno dei due', () => {
     const s = useSoggettoForm()
     expect([s.showClientePa.value, s.showSplitPayment.value]).toEqual([false, false])
+  })
+})
+
+describe('useSoggettoForm — titoli IVA dalla natura', () => {
+  it.each([[PR, false], [DI, true], [null, false]])('tipo %s: %s', (tipo, atteso) => {
+    const f = useSoggettoForm()
+    f.form.tipo_soggetto_dettaglio_id = tipo
+    expect(f.showTitoliIva.value).toBe(atteso)
   })
 })
 

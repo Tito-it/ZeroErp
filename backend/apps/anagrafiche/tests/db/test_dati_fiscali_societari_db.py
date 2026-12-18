@@ -41,6 +41,7 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 17) DatiFiscaliSocietariDbTests.test_creazione_societa_con_data_di_costituzione
 18) DatiFiscaliSocietariDbTests.test_creazione_ditta_individuale_con_la_sezione
 19) DatiFiscaliSocietariDbTests.test_creazione_privato_con_la_sezione_rifiutata
+20) DatiFiscaliSocietariDbTests.test_lookup_tipi_dice_chi_ammette_titoli_iva
 """
 from __future__ import annotations
 
@@ -319,9 +320,23 @@ class DatiFiscaliSocietariDbTests(unittest.TestCase):
         self.assertNotIn("AGEVOLATA_104", sc_codici)
         self.assertEqual(self._tipi_titolo(_SOGGETTO_INESISTENTE), set())
 
-    # 12. Parte D: il privato ha la sola agevolazione 104 (D-3).
+    # 12. Parte D: un privato non ha mai un titolo delle imprese. Se abbia la 104
+    #     lo dice la matrice, che si puo' ritirare: qui non la si fissa.
     def test_lookup_tipi_titolo_per_natura_privato(self):
-        self.assertEqual(self._tipi_titolo(self._privato()), {"AGEVOLATA_104"})
+        self.assertLessEqual(self._tipi_titolo(self._privato()), {"AGEVOLATA_104"})
+
+    # 20. `titoli_iva_ammessi` (la sezione della scheda) dice la stessa cosa della
+    #     tendina dei titoli, e la ditta individuale resta fra chi ne ammette.
+    def test_lookup_tipi_dice_chi_ammette_titoli_iva(self):
+        from apps.core.db.lookup_repository import LookupRepository
+
+        ammessi = {
+            t["codice_interno"]: t["titoli_iva_ammessi"]
+            for t in LookupRepository().list_tipi_soggetto_dettaglio()
+        }
+        self.assertIs(ammessi["PR"], bool(self._tipi_titolo(self._privato())))
+        self.assertIs(ammessi["DI"], True)
+        self.assertIs(ammessi["SC"], True)
 
     # 13. Il REA di un'altra societa' (`uq_ds_prov_cea`): rifiuto di
     #     duplicato col campo `iscrizione_rea` acceso, non un banner muto.

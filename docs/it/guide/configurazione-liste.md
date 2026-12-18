@@ -1,6 +1,6 @@
 # Guida — Configurazione, Personalizzazione e Responsività delle Liste
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 17 dicembre 2026
 >
 > **Destinatari**: amministratori del sistema (SUPER_ADMIN), tenant admin
 > con azioni `ui_preset_manage` / `ui_permesso_manage`, operatori finali
@@ -231,7 +231,12 @@ esce anche dalle preferenze che la usavano, e quegli operatori tornano allo stan
 Una misura non si cambia di valore: se ne aggiunge una nuova. Il dettaglio è in
 [ui.misure_pagina](/dbzero/ui/tabelle/misure_pagina).
 
-La misura che l'operatore vede è anche quella con cui il programma serve la lista a chi
+**Sugli schermi piccoli** (sotto i 1024 pixel) lo standard si accorcia: la lista parte al
+massimo dalla misura compatta, oggi 10 righe, anche se il preset ne dichiara di più. Una
+misura che l'operatore ha scelto e salvato per sé in «Personalizza colonne» vale invece
+com'è su ogni schermo.
+
+Su uno schermo normale, la misura che l'operatore vede è anche quella con cui il programma serve la lista a chi
 non dice quante righe vuole: la regola è una sola
 ([ui.fn_misura_pagina_risolta](/dbzero/ui/funzioni/fn_misura_pagina_risolta)).
 

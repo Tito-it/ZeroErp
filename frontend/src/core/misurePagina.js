@@ -122,8 +122,11 @@ export function misuraDefault(uso = USO_MISURA.PAGINA) {
 //        (`useSearchTable`): la soglia resta scritta qui.
 export const QUERY_VIEWPORT_COMPATTO = `(width < ${BREAKPOINTS.TABLET}px)`
 
-export function misuraPerViewport() {
+// ⭐ `standard` e' la misura della lista, quando la sua configurazione la
+//    dichiara (2026-12-17): sotto il tablet non supera mai la compatta, e un
+//    preset piu' piccolo resta com'e'.
+export function misuraPerViewport(standard = misuraDefault(USO_MISURA.PAGINA)) {
   const compatto = typeof window !== 'undefined'
     && window.matchMedia(QUERY_VIEWPORT_COMPATTO).matches
-  return misuraDefault(compatto ? USO_MISURA.COMPATTA : USO_MISURA.PAGINA)
+  return compatto ? Math.min(standard, misuraDefault(USO_MISURA.COMPATTA)) : standard
 }
