@@ -53,7 +53,7 @@
 > | **§3.1 – 3.3-bis** | ri-abbinamento: **«Abbina» sulla riga già abbinata** (dal 19/09 «Porta a DA_ABBINARE» non c'è più — D20-e); il kebab **non** offre SCARTATA su una `ABBINATA` e offre ancora «Sospendi» (le voci vengono dalla matrice); la coda recupera l'eccezione col verbo `abbina` | D16 · BE-5 · D20-e |
 > | **§3.4 – 3.5** | il doppio tempo della capienza vale anche **alla nascita** e in **modifica** (PATCH di `importo`, Q-H): domanda col messaggio del DB, poi «Forza» col motivo | BE-2 · Q-H |
 > | **§4.0 · 4.0-bis** | **Porta a VALIDATA** prima di «Registra»: con un dichiarato sbagliato **o una riga da abbinare** il pulsante è **spento col motivo** (dal 19/09, D20-a), non un errore dopo il click; e «Registra» in BOZZA è **spento col motivo**, non un 409 (D20-d) | §3 del brief · D20-a · D20-d |
-> | **§3.8 – 3.10** | 🆕 il **futuro di chi resta indietro** (D20-b/c): una sospesa sotto una distinta registrata si **abbina e registra** dalla coda; una scartata si **riprende** da «Mostra scartate» e poi idem; la distinta resta `CHIUSA` e la quadratura non cambia | D20-b · D20-c |
+> | **§3.8 – 3.10** | 🆕 il **futuro di chi resta indietro**: registrando, una sospesa diventa denaro **da attribuire** e si risolve col **ripensamento** (§5); una scartata si vede con «Mostra scartate» e **non si riprende**: si ripensa o se ne chiude lo scarto (§5.10 – 5.11). La distinta resta `CHIUSA` e la quadratura non cambia. ⚠️ Fino al 2026-12-17 questa riga diceva «abbina e registra» e «riprendi», gesti ritirati | D20-c rivista · D20-b revocata |
 > | **§4.4** | dopo la registrazione il cestino di ogni riga è **spento** col motivo «chiusa» | D17, motivo 1 |
 >
 > **Con chi**: un operatore **dentro** il perimetro per il giro intero, e uno
