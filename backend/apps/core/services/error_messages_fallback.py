@@ -292,6 +292,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CONTABILE_EMITTENTE_OBBLIGATORIO": "Per aprire una distinta senza canale bisogna indicare l'emittente.",
     "E_CONTABILE_ANNULLO_NON_MANUALE": "La distinta contabile non si annulla da qui: non e' stata compilata a mano.",
     "E_CONTABILE_CENTRO_ENTE_INCOERENTE": "Il centro di riscossione della testata non e' quello dell'ente di incasso indicato.",
+    "E_CONTABILE_CENTRO_INTERNO": "Il centro di riscossione indicato e' interno: una distinta compilata a mano non lo puo' usare.",
     "E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE": "La distinta contabile ha ancora righe da registrare, abbinate o sospese: si chiude solo registrandola.",
     "E_CONTABILE_CHIUSURA_SENZA_CONFERMA": "La distinta contabile non si registra senza la conferma.",
     "E_CONTABILE_DATI_OBBLIGATORI": "Per aprire una distinta contabile mancano dei dati obbligatori.",

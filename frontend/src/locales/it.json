@@ -5010,7 +5010,7 @@
       "stato_info": {
         "bozza": "Bozza: si digita. Le righe si aggiungono, si correggono e si eliminano.",
         "validata": "Validata: pronta da registrare. Il denaro non è ancora registrato — i saldi lo vedono «in lavorazione».",
-        "chiusa": "Registrata: i movimenti esistono e i saldi sono cambiati. Da qui non si torna indietro; si corregge con una distinta di segno opposto.",
+        "chiusa": "Registrata: i movimenti esistono e i saldi sono cambiati. Da qui non si torna indietro: una riga sbagliata si ripensa.",
         "annullata": "Annullata: non ha toccato niente.",
         "importata": "Importata: arrivata da un file, non ancora guardata."
       },
