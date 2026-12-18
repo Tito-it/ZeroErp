@@ -223,7 +223,7 @@ Seed (D-2 e D-3 decisi, D-4 aperta):
 | --- | --- |
 | `INTENTO` | `DI`, `SP`, `SC`, `ENC` |
 | `USO_INDUSTRIALE` | `DI`, `SP`, `SC`, `ENC` |
-| `AGEVOLATA_104` | `PR` (D-3) |
+| `AGEVOLATA_104` | `PR` (D-3; ⚠️ ritirata il 2026-12-17, nessuna natura) |
 | `COOPERATIVA` | nessuna riga finché D-4 è aperta (ipotesi: `SC`, `ENC`) |
 
 ### 3bis.3 Tre trappole del modello che il disegno deve evitare
@@ -292,7 +292,7 @@ farne lo decide Tid, guardandoli (come C-3).
 | **C-3** | **Le righe fuori regola** (§3.2, §3bis.4). | ✅ **Deciso da Tid il 2026-10-10**: il team DB prepara le query di censimento (forme, flag A, titoli D) e le mostra a Tid, che decide riga per riga; niente changeSet di bonifica. Correggerle o cancellarle **a mano** prima del guard, come la provincia `TEST` del brief character-n. Se sono residui di fixture, anche l'helper che le scrive va corretto. |
 | **D-1** | **Matrice senza righe, soggetto senza dettaglio** (§3bis.3). | **Rifiuto** in entrambi i casi (soggetto senza dettaglio: ✅ deciso da Tid con A-5): nessuna riga = nessun titolo ammesso. Dichiarato nel commento del guard. |
 | **D-2** | **Seed della matrice** (§3bis.2). | ✅ **Deciso da Tid il 2026-10-10**: INTENTO e USO_INDUSTRIALE su DI, SP, SC, ENC (chiunque abbia partita IVA); AGEVOLATA_104 su PR (D-3); COOPERATIVA in attesa di D-4. |
-| **D-3** | **`AGEVOLATA_104` sulla ditta individuale.** | ✅ **Deciso da Tid il 2026-10-10: solo `PR`.** L'agevolazione riguarda acquisti per uso personale: si fattura alla persona come privato, non all'impresa. |
+| **D-3** | **`AGEVOLATA_104` sulla ditta individuale.** | ⚠️ **Revocata il 2026-12-17** (D-1 di [brief-db-titoli-iva-privato-senza-104](brief-db-titoli-iva-privato-senza-104.md)): il privato non ha titoli IVA, e nessuna natura ammette la L. 104. ✅ **Deciso da Tid il 2026-10-10: solo `PR`.** L'agevolazione riguarda acquisti per uso personale: si fattura alla persona come privato, non all'impresa. |
 | **D-4** | ❓ **Che cosa registra `COOPERATIVA`.** | Il titolo sta sul cliente, ma l'aliquota agevolata delle cooperative sociali riguarda di solito le prestazioni rese **dalla** cooperativa. Va chiarito il caso d'uso prima del seed: se il titolare non è il cliente, il titolo è nella tabella sbagliata. ⏳ **2026-10-10: Tid lo verifica.** Intanto `COOPERATIVA` resta **senza righe di matrice**: con D-1 non è ammesso su nessun soggetto; i titoli `COOPERATIVA` vigenti entrano nel censimento (§3bis.4). |
 | **D-5** | **Criterio «vigente»** (§3bis.3 punto 2). | `attivo AND validita && daterange(current_date, NULL)`, non il solo `attivo`: un titolo con movimenti non si disattiva mai. |
 | **D-6** | **Ritiro di una riga di matrice** (§3bis.3 punto 3). | Ritiro con `attivo = false` nel CSV, mai DELETE; il guard scatta sulla transizione `true → false` se esistono titoli vigenti, letti da DEFINER. |
