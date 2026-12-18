@@ -60,10 +60,13 @@ function isGroupOpen(item) {
   return openGroups.value[item.key] !== false || flatChildren(item).some(child => route.path === child.to)
 }
 
+// ⭐ «← Home» NON chiude il menu a comparsa (rilievo di Tid, 2026-12-18): non
+//    e' una pagina scelta, e' un passo verso l'area che si cerca. Chiuderlo
+//    obbligava a riaprirlo subito, sul telefono, per scegliere l'area. Il
+//    menu si chiude solo quando si sceglie una voce (`handleLeafClick`).
 function handleBackHome() {
   nav.clearDomain()
   router.push('/')
-  emit('navigate')
 }
 
 function handleLeafClick(item, event = null) {

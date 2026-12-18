@@ -84,6 +84,9 @@ export function useSoggettoForm(options = {}) {
   // non gli si propongono (brief-db-dati-fiscali-e-societari-del-soggetto, A).
   const showClientePa = computed(() => !!tipoCorrente.value?.cliente_pa_ammesso)
   const showSplitPayment = computed(() => !!tipoCorrente.value?.split_payment_ammesso)
+  // Titoli IVA: si mostrano solo se la natura ne ammette almeno uno, dalla
+  // matrice del DB (`config.tipi_titolo_iva_tipi_soggetto_dettaglio`).
+  const showTitoliIva = computed(() => !!tipoCorrente.value?.titoli_iva_ammessi)
 
   // ⭐ La proposta e' VISIBILE e si ritira se non serve piu': passando da
   //    privato a ditta individuale l'«M» proposto (non scelto) torna vuoto. Un
@@ -192,6 +195,7 @@ export function useSoggettoForm(options = {}) {
     requireSesso,
     showClientePa,
     showSplitPayment,
+    showTitoliIva,
     matriceIndirizzi,
     indirizziObbligatori,
     validate,
