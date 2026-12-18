@@ -12,7 +12,9 @@
 -- Elenco test (plan 6):
 --  1) ⭐ ogni standard ha una sola versione che si stampa oggi (PUBBLICATA,
 --       attiva, valida alla data operativa), e dichiara la forma con le note:
---       preventivo 3, contratto 3, offerta 3, ordine 4, DDT 3, fattura 7
+--       preventivo 3, contratto 3, offerta 4, ordine 4, DDT 3, fattura 7
+--       (l'offerta e' alla 4 dal 20261217-32, i prezzi bloccati: la frase la
+--       presidia test-template-standard-offerta-prezzi-bloccati-v1)
 --  2) ...stampa le tre note di testata: intestazione, sezione, piede
 --  3) ...stampa le note di riga: note_prima e note_dopo, dentro il ciclo
 --  4) ...non stampa piu' i testi di prova del software (Note demo, «document
@@ -44,7 +46,7 @@ CREATE TEMP TABLE tmp_attesi (sorgente text, output text, codice text, forma int
 INSERT INTO tmp_attesi VALUES
     ('PREVENTIVO',          'PREVENTIVO',          'preventivo',          3),
     ('CONTRATTO',           'CONTRATTO',           'contratto',           3),
-    ('OFFERTA_COMMERCIALE', 'OFFERTA_COMMERCIALE', 'offerta_commerciale', 3),
+    ('OFFERTA_COMMERCIALE', 'OFFERTA_COMMERCIALE', 'offerta_commerciale', 4),
     ('ORDINE_VENDITA',      'ORDINE_VENDITA',      'ordine_vendita',      4),
     ('DDT_VENDITA',         'DDT_VENDITA',         'ddt_vendita',         3),
     ('FATTURA',             'FATTURA_VENDITA',     'fattura_vendita',     7);
