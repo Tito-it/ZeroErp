@@ -59,7 +59,12 @@ class OffertaDocumentContextBuilder(DocumentContextBuilder):
 
     CODE = SORGENTE_OFFERTA_COMMERCIALE
     # La forma dei dati prodotti: sede unica (vedi DocumentContextBuilder).
-    CONTEXT_VERSION = 3
+    # Forma 4 dal 2026-12-18: il contesto porta `offerta.listino.prezzi_bloccati`,
+    # che lo standard legge per la frase dei prezzi nelle condizioni. Una chiave
+    # che una versione legge e' una forma nuova (Q-LD-5): una versione che la
+    # legge non deve girare su dati che non la portano (D-11 di
+    # brief-db-listino-versione-chiusa-dalle-date).
+    CONTEXT_VERSION = 4
 
     # Tipi indirizzo ammessi nell'ambito OFFERTA_COMMERCIALE
     # (`config.tipi_indirizzi_allowed`). Dichiarati qui e non letti a runtime:
@@ -134,6 +139,7 @@ class OffertaDocumentContextBuilder(DocumentContextBuilder):
                 # v2 (2026-08-05): aggiunto il blocco `indirizzi`.
                 # v3 (2026-12-09): `note_documento` e, su ogni eccezione,
                 # `note_prima`/`note_dopo` (`_note_di_stampa`).
+                # v4 (2026-12-18): `offerta.listino.prezzi_bloccati`.
                 "context_version": self.CONTEXT_VERSION,
                 "context_code": self.CODE,
                 "righe_source": "OFFERTE_ECCEZIONI",
@@ -196,8 +202,11 @@ class OffertaDocumentContextBuilder(DocumentContextBuilder):
                 "versione_codice": testata.get("listino_versione_codice"),
                 # Se il cliente ha una promessa di prezzo fermo (P-4 di
                 # brief-db-listino-versione-chiusa-dalle-date): False = i
-                # prezzi seguono il listino.
-                "prezzi_bloccati": bool(testata.get("listino_versione_bloccata")),
+                # prezzi seguono il listino. Letta per indice, non con `.get`:
+                # la colonna e' NOT NULL, e una chiave che la query smette di
+                # portare deve fermare la stampa, non diventare «no» e far
+                # dire alla carta che i prezzi seguono il listino (D-11).
+                "prezzi_bloccati": bool(testata["listino_versione_bloccata"]),
             },
             "pricing": {
                 "modalita": self._resolve_modalita(testata),
