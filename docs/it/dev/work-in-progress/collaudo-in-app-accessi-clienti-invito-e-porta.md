@@ -1,6 +1,6 @@
 # Collaudo in-app · Accessi dei clienti: la porta dell'azienda, l'invito, l'ingresso «per chi»
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 
 > **Cos'è.** Il copione della validazione a video dell'accesso dei clienti: si tiene aperto accanto
 > all'applicazione e si spunta, dall'alto in basso. Non è il piano: il *perché* sta in
@@ -38,6 +38,12 @@
 > porta vera»): le API sono provate dalla porta vera il 2026-12-11, **le pagine nessuno le ha guardate**.
 > Il *come funziona* sta nella guida [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md)
 > §8.2.
+>
+> **Il secondo fattore di chi entra per un'azienda** (§4-bis) è entrato qui il 2026-12-18 dalla chiusura di
+> [brief-db-secondo-fattore-vesti-aziendali](../work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md) (D-M5):
+> la regola è provata sul DB vero e da un test che entra dalla porta, ma **nessuno ha visto le pagine**. Si fa con
+> gli utenti di prova, non con i clienti A e B. Il *come funziona* sta nella guida
+> [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) §«Secondo fattore di autenticazione».
 
 ---
 
@@ -138,6 +144,40 @@ const me = async (access) => {
 
 ---
 
+## 4-bis. Il secondo fattore di chi entra per un'azienda (D-M5)
+
+Chi ha una veste di cliente o di fornitore del portale su un soggetto che **non è un privato** (ditta individuale
+compresa) deve usare il secondo fattore: è il motivo `SOGGETTO` di `script.fn_totp_obbligatorio`. La regola è della
+**credenziale**, e il cancello del backend la legge a ogni richiesta, non solo al login.
+
+**Prima:**
+
+- **Gli utenti di prova** (run book §11): `dev.portale2` (cliente di una società, senza telefono configurato) e
+  `dev.portale1` (cliente privato), sull'azienda di prova A (`DEVA`). Entrano con l'email,
+  `<username>@sviluppo.invalid`. Le password le dà `./manage-env.sh provision_utenti_sviluppo`: chi non le ha più
+  le rigenera con `--nuove-password`.
+- **La porta di `DEVA` accesa**: quella del 2026-12-11 è la 1627, oggi **spenta**. Si riaccende da «Porte del
+  portale» (§1). Nei passi l'indirizzo è `…/ProvaA`: va sostituito con il percorso vero.
+- **Un'app di autenticazione sul telefono** (Google Authenticator, Microsoft Authenticator…).
+- **Due browser**: il SUPER_ADMIN nel normale, il cliente in **incognito**.
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **4b.1** | SUPER_ADMIN: area *Accessi* → «Altri accessi», filtro sul secondo fattore **obbligatorio** | Ci sono `dev.portale2` e `dev.fornitore`; **non** ci sono `dev.portale1` né `dev.multiveste` | `dev.portale2` assente = la colonna non legge il motivo del soggetto. `dev.portale1` presente = il privato è preso per un'azienda |
+| **4b.2** | Il drawer di `dev.portale2` → sezione «Secondo fattore» | Obbligatorio, con la frase «È obbligatorio comunque perché la persona accede per un'azienda: dipende dal soggetto dell'accesso, non si toglie da qui.» | Interruttore spento senza spiegazione = il drawer non conosce il motivo `SOGGETTO` |
+| **4b.3** | Incognito: `…/ProvaA/login`, email e password di `dev.portale2` | Dopo la password si apre «Sicurezza dell'accesso», con «Prima di continuare devi attivare il secondo fattore di autenticazione.» e il motivo «Lo richiede l'accesso per un'azienda.» | Si apre il portale = il cancello non vede l'obbligo. A video la chiave `auth.secondo_fattore.motivo.SOGGETTO` = manca la frase |
+| **4b.4** | Dalla barra degli indirizzi: `…/ProvaA/portale` | Si torna su «Sicurezza dell'accesso»: il portale resta chiuso finché il telefono non è configurato | Il portale si apre = il cancello lascia passare (403 `E_TOTP_CONFIGURAZIONE_RICHIESTA` atteso) |
+| **4b.5** | «Configura il secondo fattore»: la password, il QR inquadrato, i codici di recupero scaricati, il codice dell'app → «Attiva» | «Secondo fattore attivato.», e il portale si apre **nella stessa sessione**, senza rifare il login | Si torna al login = la sessione non si accorge che l'obbligo è soddisfatto |
+| **4b.6** | Esci, poi rientra con email e password | Dopo la password chiede il **codice dell'app**; col codice si entra | Si entra con la sola password = il login della porta non legge l'obbligo |
+| **4b.7** | Esci, poi entra con `dev.portale1` | Si entra con la **sola password**, senza la pagina «Sicurezza dell'accesso» | La pagina si apre = il privato ha un obbligo che non deve avere |
+| **4b.8** | Rientra con `dev.portale2` e resta nel portale. SUPER_ADMIN: drawer di `dev.portale2` → disattiva il secondo fattore, col motivo (per esempio «collaudo»). Incognito: un'azione qualunque (apri una pagina del portale) | Si torna su «Sicurezza dell'accesso» **a sessione aperta**, senza un nuovo login | Si continua a navigare = il cancello legge l'obbligo solo al login. ⚠️ Una pagina già caricata resta a video finché non chiama il backend |
+| **4b.9** | SUPER_ADMIN: riapri il drawer di `dev.portale2` | Secondo fattore non configurato, obbligo **ancora acceso** con la frase del 4b.2 | Obbligo spento = disattivare il dispositivo ha tolto anche l'obbligo del soggetto |
+
+**Alla fine:** `dev.portale2` resta senza telefono, come lo lascia il provisioning (lo ha già fatto il 4b.8). Si
+spegne di nuovo la porta 1627, se era stata riaccesa. Sul telefono si cancella la voce dell'app.
+
+---
+
 ## 5. Reinvio, disattivazione, ciò che è ritirato
 
 | | Cosa fare | Cosa deve succedere | Se non succede |
@@ -200,6 +240,7 @@ Dopo 5b.16 (utility chiuse): ricarica `…/ProvaX/login`, il link «Iscriviti» 
 
 | Data | Che cosa |
 | --- | --- |
+| 2026-12-18 | §4-bis: il secondo fattore di chi entra per un'azienda (D-M5), dalla chiusura di `brief-db-secondo-fattore-vesti-aziendali` (passo 7, il collaudo a video) |
 | 2026-12-12 | §5-bis: il link «Iscriviti» dal login della porta (5b.0); l'iscrizione da sé, dalla chiusura di `brief-db-accessi-area-clienti` (l'occhio sulle pagine, mai fatto); «Dove» con *Iscrizioni* e la pagina della porta |
 | 2026-12-12 | §4.3-bis: il cliente non apre le rotte senza area (Q-PROFILO-1); §6 riallineato |
 | 2026-12-11 | Il cliente entra dal form (R-PROFILO-1): §4.1 con ciò che si vede in testata, tolto l'avviso, §6 riallineato |

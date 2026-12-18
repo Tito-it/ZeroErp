@@ -1,6 +1,6 @@
 # Collaudo in-app · Listini e prezzi: i kit, l'approvazione del prezzo, la sola lettura
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026 (§8, la versione finita dalle date e i prezzi bloccati)
 
 > **Cos'è.** Il copione della validazione a video del pricing (listini, contratti, promo,
 > distinta dei kit, prezzo manuale e sua approvazione): si tiene aperto accanto
@@ -10,7 +10,9 @@
 > [brief-db-componenti-relaxed-override.md](../work-done/2026/brief-db-componenti-relaxed-override.md)
 > (il componente senza listino) e nella doc del DB di
 > [vendite.contratti](/dbzero/vendite/manual/contratti) e
-> [vendite.promo_articoli](/dbzero/vendite/manual/promo_articoli).
+> [vendite.promo_articoli](/dbzero/vendite/manual/promo_articoli). Il §8 viene da
+> [brief-db-listino-versione-chiusa-dalle-date.md](../work-done/2026/brief-db-listino-versione-chiusa-dalle-date.md),
+> archiviato il 2026-12-18: lì stanno le decisioni (D-1 … D-12, P-1 … P-4, B-1 … B-3).
 >
 > Qui c'è solo **cosa fare, cosa deve succedere, e cosa fare se non succede**.
 >
@@ -26,12 +28,12 @@
 > mezzo il codice è cambiato: il contratto non ha più la scelta A/B/C, la distinta si chiude dal verbo
 > del DB e non da un PATCH, il componente senza listino è ammesso a chi può fissare il prezzo.
 >
-> **Stato**: ✏️ scritto il 2026-12-06 rileggendo il codice; **da eseguire**.
+> **Stato**: ✏️ scritto il 2026-12-06 rileggendo il codice; il §8 aggiunto il 2026-12-18; **da eseguire**.
 > **Ambiente**: sviluppo (`dbdev`).
 > **Utenti**: tre, descritti nel ⛔ qui sotto. ⚠️ **Non il super admin** per i §4 e §6: passa
 > senza azioni, e i casi dei permessi sarebbero verdi per costruzione.
 > **Dove**: Amm. Software → *Categorie clienti*, *Matrice categorie listini*; Catalogo → *Articoli*;
-> Vendite → *Listini*, *Contratti*, *Promo articoli*, *Preventivi*, *Approvazioni prezzo*.
+> Vendite → *Listini*, *Contratti*, *Offerte*, *Promo articoli*, *Preventivi*, *Approvazioni prezzo*.
 
 ---
 
@@ -255,9 +257,96 @@ Vendite in scrittura, ma l'oggetto **contratto** bloccato.
   dalla console del browser) **non si fanno più**: la rotta di modifica e cancellazione della singola
   riga della distinta non esiste (`catalogo/api/urls.py`: solo lista, chiudi, chiusura, note). Le
   regole del DB le provano i pgTAP.
+- **L'eccezione di riga del contratto si confronta col prezzo di listino** (D-10, decisa il 2026-12-17 «per il
+  momento»): senza la variazione globale e senza la conversione alla periodicità della riga. Non è un difetto da
+  segnalare; su una riga con periodicità diversa dal listino il confronto mette insieme importi di periodi diversi.
 
-## 8. Registro
+## 8. La versione di listino finita dalle date, e i prezzi bloccati
+
+Dal 2026-12-17 una versione di listino ha due soli stati scritti, **bozza** e **attivata**; che sia finita lo
+dicono le sue date, e nessun job la chiude più. A video lo stato è quello calcolato dal DB: **In bozza**,
+**Futura**, **In vigore**, **Finita** (una versione è finita quando la sua fine è prima della data operativa).
+Il contratto **segue il listino** e non una sua versione: una versione nuova cambia i prezzi dal suo primo giorno.
+Fa eccezione il contratto (o l'offerta) a **prezzi bloccati**, che tiene la versione fissata per tutta la durata.
+
+Da utente **Senior**, salvo dove detto.
+
+**Il dato.** Un listino di prova, **diverso** da quello del ⛔ (qui le versioni si chiudono), con:
+
+* `V1` attivata, finita **ieri**, con un prezzo di un articolo a 100;
+* `V2` attivata dal giorno dopo la fine di `V1`, **senza fine**, lo stesso articolo a 110;
+* un cliente della categoria del listino, con utility e azienda.
+
+### 8.1 Lo stato visibile e «Prolunga»
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **8.1.1** | *Listini* → il listino di prova → tab delle versioni | `V1` **Finita**, `V2` **In vigore**; colore della cella e testata del dettaglio dicono lo stesso | Compare «Chiusa» o «Attiva» = un lettore legge ancora il codice dello stato e non le date |
+| **8.1.2** | Ordina per stato | L'ordine è bozza, futura, in vigore, finita | — |
+| **8.1.3** | Kebab di `V1` | La voce è **«Prolunga»** (non «Chiudi»), **spenta**: il listino ha già una versione dopo. Il motivo nel tooltip: «La versione è finita e il listino ne ha già una successiva…» | «Prolunga» acceso = la regola dell'ultima versione (D-2) non arriva al FE |
+| **8.1.4** | Apri una riga di prezzo di `V1` | Campi spenti; il motivo dice che i prezzi di una versione finita sono la storia e non si cambiano | Riga modificabile = il guard della versione ferma non risponde |
+| **8.1.5** | Su `V2` (in vigore, senza fine): «Chiudi» a ieri | Il dialogo «Chiudi versione»; con contratti che seguono il listino, l'avviso dei **contratti senza prezzi** (§8.4). Conferma: `V2` **Finita** | — |
+| **8.1.6** | Ora `V2` è l'ultima ed è finita: kebab → **«Prolunga»** | Il dialogo «Prolunga versione», **senza data proposta**, con l'avviso «La versione è finita il … Prolungandola i suoi prezzi tornano in uso, anche per i giorni passati da allora» | Data già scritta nel campo = il default di «Chiudi» si è riusato |
+| **8.1.7** | «Riapri senza fine» | Toast; `V2` torna **In vigore**, senza fine | — |
+| **8.1.8** | Su `V2` con una fine futura scritta: «Chiudi» | In fondo al dialogo, accanto a Annulla e Conferma, c'è **«Togli la fine»**: toglie la data, `V2` resta **In vigore** senza fine | — |
+| **8.1.9** | Crea `V3` in bozza dal giorno dopo, poi guarda lo stato | `V3` **In bozza**; attivata con l'inizio nel futuro diventa **Futura** | — |
+
+### 8.2 L'attivazione di una bozza già finita (D-6)
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **8.2.1** | Una bozza con la fine **già passata** → «Attiva» | Il dialogo avverte: «La versione finisce il …, una data già passata: dal … non dà prezzi…» e chiede una conferma in più, «Attiva comunque la versione già finita» | Si attiva senza avviso = l'anteprima non porta lo stato d'arrivo |
+| **8.2.2** | Conferma | Attivata, stato **Finita**; la versione precedente è chiusa come sempre (D-7) | — |
+| **8.2.3** | Una bozza con fine futura → «Attiva» | Nessun avviso di versione finita; c'è solo, se serve, quello dei contratti senza prezzi | — |
+
+### 8.3 Il legame di un kit che si chiude
+
+Sul kit `ART-COMP-001` del ⛔, con un prezzo «di kit» (§3.4) su una versione **finita** e uno su una in vigore.
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **8.3.1** | Distinta → «Chiudi riga» su `ART-LAV-OBB2`, a una data prima della fine dei suoi prezzi di kit | L'elenco dei prezzi coinvolti, con le versioni **finite** comprese e il loro stato visibile | Mancano le versioni finite = il dialogo filtra ancora sullo stato scritto |
+| **8.3.2** | Conferma | La riga si chiude; i prezzi di kit oltre la data seguono la fine del legame (D-8) | — |
+
+### 8.4 Il contratto che segue il listino, e i prezzi bloccati
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **8.4.1** | *Contratti* → nuovo, in bozza, **senza listino** | La spunta **«Prezzi bloccati»** è spenta e non si accende | — |
+| **8.4.2** | Scegli il listino di prova; accendi «Prezzi bloccati»; salva e riapri | La spunta resta accesa | Spenta alla riapertura = il campo non torna dall'API |
+| **8.4.3** | Togli il listino | La spunta si spegne da sola | Resta accesa e il salvataggio dà `E_VENDITE_VALIDATION` sul campo = il FE non la spegne (il DB la rifiuta comunque) |
+| **8.4.4** | Lo stesso su un'**offerta** (*Offerte* → nuova): spunta, salva, emetti, accetta, passa a contratto | Il contratto nato dall'offerta ha «Prezzi bloccati» accesa | Spenta = il push non copia la scelta |
+| **8.4.5** | Attiva un contratto a prezzi bloccati | La spunta non si cambia più (B-3); nelle righe compare **«Versione fissata»** | — |
+| **8.4.6** | Attiva un contratto **non** bloccato | Nelle righe **non** compare «Versione fissata»: i prezzi sono quelli della versione in vigore alla data | — |
+| **8.4.7** | Su `V2`, con contratti attivi non bloccati sul listino: «Chiudi» | L'avviso «N contratti che seguono questo listino restano senza prezzi, il primo dal …»; cambiando la data il conto si aggiorna. Non vieta | — |
+| **8.4.8** | Stessa prova, con la rete staccata dagli strumenti del browser al cambio di data | «Conteggio non disponibile…; si può confermare lo stesso» | Il dialogo si blocca = l'errore dell'anteprima non è gestito |
+| **8.4.9** | «Attiva» di una versione con una fine, sullo stesso listino | Lo stesso avviso dei contratti senza prezzi | — |
+| **8.4.10** | Contratto a prezzi bloccati che **comincia più avanti**, con una versione nuova del listino già attivata da prima di quel giorno; attivalo e guarda le righe | C'è «Versione fissata» e **non** «Listino aggiornato a …» | Compare il banner = il confronto è fatto con la versione di oggi e non con quella del primo giorno del contratto |
+
+### 8.5 L'offerta stampata
+
+Tre offerte emesse: a prezzi bloccati, col listino senza prezzi bloccati, senza listino. Almeno una stampata con la
+**copia di un emittente** (32 o 44 su dbdev), non solo con lo standard.
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **8.5.1** | Stampa l'offerta a prezzi bloccati | Nelle condizioni, dopo la frase sulla validità: «I prezzi restano quelli di questa versione del listino per tutta la durata del contratto.» | 409 `E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA` = il backend gira col builder in forma 3 (va ricaricato) o la versione del modello non è in forma 4 |
+| **8.5.2** | Stampa quella col listino | «I prezzi seguono il listino: una versione nuova li cambia dal suo primo giorno.» | — |
+| **8.5.3** | Stampa quella senza listino | Nessuna delle due frasi | — |
+
+### 8.6 Le liste
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **8.6.1** | *Contratti* e *Offerte*: la lista standard | La colonna «Prezzi bloccati» **non** c'è di partenza | — |
+| **8.6.2** | Accendila dal selettore delle colonne | Intestazione «Prezzi bloccati», valori Sì / No; si filtra, si ordina, si esporta | Si vede `vendite.….col_listino_versione_bloccata` = manca la chiave o la pagina non è ricaricata |
+| **8.6.3** | Passa all'inglese | «Locked prices», e tradotti stato visibile, «Prolunga» e avvisi del §8.1-8.4 | Una chiave grezza = manca in `en.json` |
+
+---
+
+## 9. Registro
 
 | Data | Che cosa |
 | --- | --- |
+| 2026-12-18 | Aggiunto il §8 dalla chiusura di `brief-db-listino-versione-chiusa-dalle-date` (passi 7g e la prova di stampa del §17.14): stato visibile, «Prolunga», D-6, il legame del kit, il contratto che segue il listino, i prezzi bloccati, l'offerta stampata, la colonna nelle liste; nel §7 D-10 |
 | 2026-12-06 | Scritto dal piano di aprile (`sviluppo-listini-v5-test-ui.md`, archiviato), riletto sul codice: tolto il già passato e il coperto dal collaudo del 2026-10-24; il contratto senza A/B/C; la chiusura della distinta dal verbo del DB; il componente senza listino; le prove dalla console ritirate |
