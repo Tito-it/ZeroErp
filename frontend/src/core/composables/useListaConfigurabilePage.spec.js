@@ -26,6 +26,10 @@
 //  — il «Nuovo» —
 //  7. `newMotivo`: con la frase il «Nuovo» resta, spento, e il tooltip la
 //     dice; senza, acceso col suo tooltip; segue il motivo quando cambia (D-SO-17)
+//  — lo schermo piccolo —
+//  8. ⭐ la config a 25 non toglie i 10 dello schermo piccolo; allargando si
+//     passa alla misura della lista, stringendo si torna a 10
+//  9. la misura scelta dal paginatore resta al cambio di larghezza
 // ------------------------------------------------------------
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -194,5 +198,52 @@ describe('useListaConfigurabilePage — il «Nuovo» spento col motivo (D-SO-17)
     await nextTick()
     expect(nuovo().disabled).toBeFalsy()
     expect(nuovo().tooltip).toBe('nuovo_cliente')
+  })
+})
+
+describe('useListaConfigurabilePage — lo schermo piccolo', () => {
+  let piccolo
+  let ascoltatori
+  const originale = window.matchMedia
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    query.value = {}
+    piccolo = true
+    ascoltatori = new Set()
+    window.matchMedia = () => ({
+      get matches() { return piccolo },
+      addEventListener: (_, fn) => ascoltatori.add(fn),
+      removeEventListener: (_, fn) => ascoltatori.delete(fn),
+    })
+  })
+  afterEach(() => { window.matchMedia = originale })
+
+  const cambiaSchermo = (valore) => {
+    piccolo = valore
+    ascoltatori.forEach((fn) => fn())
+  }
+  const preset = (misura) => config({
+    pagina_dimensione: misura, origine: { pagina_dimensione: 'sistema' },
+  })
+
+  it('8. la config non toglie i 10; allargando vale la misura della lista', () => {
+    const store = creaStore(spia())
+    const { onConfigLoaded } = monta(store)
+    expect(store.filters.limit).toBe(10)
+    onConfigLoaded(preset(50))
+    expect(store.filters.limit).toBe(10)
+    cambiaSchermo(false)
+    expect(store.filters.limit).toBe(50)
+    cambiaSchermo(true)
+    expect(store.filters.limit).toBe(10)
+  })
+
+  it('9. la scelta dal paginatore resta al cambio di larghezza', () => {
+    const store = creaStore(spia())
+    const { onConfigLoaded, onPage } = monta(store)
+    onConfigLoaded(preset(25))
+    onPage({ first: 0, rows: 100 })
+    cambiaSchermo(false)
+    expect(store.filters.limit).toBe(100)
   })
 })

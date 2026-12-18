@@ -73,7 +73,13 @@ export function useListaConfigurabilePage(
   } = {},
 ) {
   const { t } = useI18n()
-  const search = useSearchTable(store, searchTableOptions)
+  // Allinea store.filters.limit alla pagina_dimensione risolta dal BE quando
+  // la misura della configurazione cambia (BB `allineaMisuraConfig`); la
+  // stessa misura la usa `useSearchTable` quando cambia la larghezza.
+  const misuraConfig = allineaMisuraConfig()
+  const search = useSearchTable(store, {
+    ...searchTableOptions, misuraDaConfig: misuraConfig.corrente,
+  })
   // La frase che spegne «Nuovo», o niente (`newMotivo` sopra).
   const motivoNuovo = () => (typeof newMotivo === 'function' ? newMotivo() : unref(newMotivo)) || undefined
 
@@ -119,9 +125,6 @@ export function useListaConfigurabilePage(
   )
   const mostraSearchHint = computed(() => !mostraLista.value)
 
-  // Allinea store.filters.limit alla pagina_dimensione risolta dal BE quando
-  // la misura della configurazione cambia (BB `allineaMisuraConfig`).
-  const misuraConfig = allineaMisuraConfig()
   function onConfigLoaded(config) {
     // ⚠️ PRIMA dell'allineamento della misura: quello tocca il `limit` solo
     // quando la misura della configurazione cambia. Il cancello no — e' uno stato che
