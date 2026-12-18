@@ -1,10 +1,13 @@
-# Brief DB — Revisione dello schema `pagamenti`: ciò che resta da fare
+# Brief DB — Revisione dello schema `pagamenti`: la chiusura
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-18
 
-**Riparte: Tid**, col collaudo a video con un operatore (§23); poi la sessione DB chiude il brief. Il team BE/FE ha fatto
-R-CH-1 … R-CH-3 il 2026-12-18 (§23, `dev/backend-tid`), riviste con `/verifica` e committate lo stesso giorno. Nessuna decisione aperta. `20261217-31` (D-CH-1) è applicato da Tid il 2026-12-17, coi pgTAP verdi e la doc
-rigenerata; la suite intera è stata fatta prima di quel changeSet.
+**Archiviato il 2026-12-18 (Tid): non riparte nessuno da qui.** Resta aperto solo il collaudo a video con un operatore, che ha il
+suo documento: il [copione](../../work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md), in `work-in-progress/`,
+dice chi riparte e dove va ciò che trova. Il team BE/FE ha fatto R-CH-1 … R-CH-3 il 2026-12-18 (§23, `dev/backend-tid`), riviste
+con `/verifica` e committate lo stesso giorno. `20261217-31` (D-CH-1) è applicato da Tid il 2026-12-17, coi pgTAP verdi e la doc
+rigenerata; la suite intera è stata fatta prima di quel changeSet. Nessun debito residuo: D8 (b), i crediti da rimborsare, è
+parte dello scadenzario (D-CH-2), e il caso che D-CH-1 non copre è dichiarato nella pagina `manual/` del guard.
 
 **Il giro dei metadati e R-DB-G5-1 sono applicati** il 2026-12-17 da Tid (`20261216-58 … -63`, §21.1; `-64 … -67`, §21.2), su
 scratch e dbdev, coi pgTAP verdi e la doc rigenerata. Per il BE/FE non c'è niente da fare.
@@ -42,32 +45,33 @@ Le quattro ricadute BE/FE del giro 4a sono fatte e committate il 2026-12-16 (`de
 | 10 | sessione DB | ✅ I presidi che nessun giro ha portato: undici pgTAP, nessun changeSet (2026-12-17) | §22 | 7e |
 | 11a | Tid | ✅ La suite pgTAP intera (2026-12-17) | §23 | 1 … 10 |
 | 11b | sessione DB | ✅ Il copione riscritto, le decisioni marcate nel brief degli incassi (2026-12-17) | §23 | — |
-| 11c | **Tid** ⏭️ | Il collaudo a video con un operatore | §23 | 11b, 11f |
+| 11c | Tid | ➡️ Il collaudo a video con un operatore: passa al copione, che resta aperto (2026-12-18) | §23 | 11b, 11f |
 | 11e | Tid | ✅ D-CH-1 (a): `20261217-31` applicato, pgTAP verdi, doc rigenerata (2026-12-17) | §23 | — |
 | 11f | team BE/FE, poi Tid | ✅ R-CH-1 … R-CH-3: il testo, la tendina di «Apri distinta», il codice nuovo (2026-12-18), con `/verifica` e commit | §23 | 11e |
-| 11d | sessione DB | Ciò che il collaudo trova, i residui, l'archiviazione | §23 | 11c |
+| 11d | sessione DB | ✅ I residui e l'archiviazione, senza aspettare il collaudo (Tid, 2026-12-18). Ciò che il collaudo trova lo dice il copione | §23 | — |
 
 **Decisioni aperte di Tid:** nessuna. Quelle già prese per i giri rimasti sono al §19.1, al §19.8, al §20.1 e al §20.8.
-**Da committare:** niente. Il passo 11f (R-CH-1 … R-CH-3) è committato il 2026-12-18 su `dev/backend-tid`, col commit che porta questa riga; i passi 11b e 11e col commit precedente. I presidi (§22, `943898cfd`) sono in `Tito-dev` con la PR #499; il giro dei metadati, R-DB-G5-1 e la modifica al `20261216-45` ci sono già. Le ricadute BE/FE del giro 5 sono in `Tito-dev` (PR #488). Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
+**Da committare:** l'archiviazione (2026-12-18): lo spostamento in `work-done/2026/`, i link, la voce di `PROJECT_CONTEXT.md`, il copione. Il passo 11f (R-CH-1 … R-CH-3) è committato il 2026-12-18 su `dev/backend-tid`, col commit che porta questa riga; i passi 11b e 11e col commit precedente. I presidi (§22, `943898cfd`) sono in `Tito-dev` con la PR #499; il giro dei metadati, R-DB-G5-1 e la modifica al `20261216-45` ci sono già. Le ricadute BE/FE del giro 5 sono in `Tito-dev` (PR #488). Il giro 4b e le sue ricadute BE/FE sono in `Tito-dev` con
 le PR #483 … #485, il giro 5 lato DB con la #487.
 
-> **Ultima revisione:** 2026-12-18 (R-CH-1 … 3 committate, team BE/FE). **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
+> **Ultima revisione:** 2026-12-18 (archiviato da Tid; il collaudo resta nel suo copione). **Spostato** da `work-in-progress/`
+> il 2026-12-18, senza riscrivere il contenuto: i link relativi sono ricalcolati sulla cartella nuova. **Chi scrive:** sessione DB (`dev/db-tid`). **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** richiesta di Tid, 2026-12-12: una revisione dello schema `pagamenti` sullo stile di
-> [brief-db-revisione-magazzino](../work-done/2026/brief-db-revisione-magazzino.md).
+> [brief-db-revisione-magazzino](brief-db-revisione-magazzino.md).
 >
 > **Storia.** Tutto ciò che è chiuso fra il 2026-12-12 e il 2026-12-16 sta in
-> [brief-db-revisione-pagamenti-storia](../work-done/2026/brief-db-revisione-pagamenti-storia.md), con la numerazione
+> [brief-db-revisione-pagamenti-storia](brief-db-revisione-pagamenti-storia.md), con la numerazione
 > originale. Questo documento numera **dal §18**: un rimando «§n» fino a 17 è nella storia.
 >
 > **Brief vicini verificati:**
-> [brief-incassi-riconciliazione-rate-promemoria](brief-incassi-riconciliazione-rate-promemoria.md), sede delle decisioni
+> [brief-incassi-riconciliazione-rate-promemoria](../../work-in-progress/brief-incassi-riconciliazione-rate-promemoria.md), sede delle decisioni
 > D1 … D20 del dominio: qui si completano o si revocano, e si marcano là alla chiusura (§23). Non si riaprono D4
 > (abbinamento automatico) né D6 (import del flusso).
-> [collaudo-in-app-incassi-distinte-e-sistemazioni](collaudo-in-app-incassi-distinte-e-sistemazioni.md): il copione a video.
-> [piano-be-fe-distinta-ricerca-rate](piano-be-fe-distinta-ricerca-rate.md): nessun punto in comune.
-> [registro-residui-aperti](registro-residui-aperti.md): su quale documento si può registrare un incasso (Q-4, si aspetta
+> [collaudo-in-app-incassi-distinte-e-sistemazioni](../../work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md): il copione a video.
+> [piano-be-fe-distinta-ricerca-rate](../../work-in-progress/piano-be-fe-distinta-ricerca-rate.md): nessun punto in comune.
+> [registro-residui-aperti](../../work-in-progress/registro-residui-aperti.md): su quale documento si può registrare un incasso (Q-4, si aspetta
 > SDI) resta là.
-> [brief-db-immutabilita-parla-per-prima](../work-done/2026/brief-db-immutabilita-parla-per-prima.md), archiviato: ha il
+> [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md), archiviato: ha il
 > presidio dell'ordine dei lucchetti, a cui si dichiarano quelli nuovi del giro 5.
 >
 > **Guide verificate:** quelle dei giri chiusi sono nella storia (§5, §13-§17). Quelle del 4b e del 5 sono al §19.5 e al
@@ -148,14 +152,14 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data.
 * **La chiusura** (§23)
   * [x] La suite intera (Tid, 2026-12-17)
   * [x] Il copione e le decisioni marcate (2026-12-17)
-  * [ ] Il collaudo a video
+  * ➡️ Il collaudo a video: passa al copione, che resta aperto (Tid, 2026-12-18)
   * [x] D-CH-1 (a) (Tid, 2026-12-17)
   * [x] D-CH-1, la costruzione e la prova (2026-12-17)
   * [x] D-CH-1, l'apply, i pgTAP e la doc (Tid, 2026-12-17)
   * [x] R-CH-1 … R-CH-3 (BE/FE, `/verifica` e commit, 2026-12-18)
   * [x] D-CH-3, le due guide (2026-12-17)
   * [x] D-CH-2 (a): allo scadenzario (Tid, 2026-12-17)
-  * [ ] I residui e l'archiviazione
+  * [x] I residui e l'archiviazione (Tid, 2026-12-18)
 
 ## 18. La richiesta al team BE/FE del giro 4a
 
@@ -499,7 +503,7 @@ BE (§19.10).
   * `chi_e_in_credito`: lo dice il database dal segno del residuo;
   * la pipeline e il tag della natura: leggono la natura per l'IVA e per il nome del documento, non per il segno.
 
-  Per l'XML la domanda è nella voce «Builder XML SDI» di [registro-residui-aperti](registro-residui-aperti.md).
+  Per l'XML la domanda è nella voce «Builder XML SDI» di [registro-residui-aperti](../../work-in-progress/registro-residui-aperti.md).
 * **R-G4b-4** — dopo la conferma di un riporto, o il suo annullo, il drawer avvisa le altre schede: si rileggono l'elenco
   fatture, il drawer della fattura e il suo saldo. Lo stesso fa «cancella il fondo». La finestra di conferma del riporto ha una
   frase sua: diceva «non si torna indietro», che per il riporto è falso. Corretto anche il testo che mandava alla «correzione
@@ -622,7 +626,7 @@ Firme, rifiuti, `GRANT` e `COMMENT` non cambiano: per il BE/FE non c'è niente d
 | `20261216-07` | `vendite`: i sei `fn_cambia_stato_` e `fn_cessa_contratto` |
 | `20261216-08` | `vendite`: `fn_attiva_versione_listino`, `fn_elimina_versione_listino`, `fn_programma_chiusura_versione_listino` |
 
-**Perché non ritorni.** La regola è in [linee-guida-sql](../../linee-guida-sql.md), fra quelle sui lucchetti. Il presidio
+**Perché non ritorni.** La regola è in [linee-guida-sql](../../../linee-guida-sql.md), fra quelle sui lucchetti. Il presidio
 `dbops/test-presidio-blocco-e-stato-in-join-v1` legge i corpi di tutte le funzioni ed era rosso prima dei tre changeSet. Ha una sola eccezione, `script.fn_subentro_cliente`, e pretende che serva ancora. Limite: riconosce le tabelle di
 stato dal nome (`stati_…`, `…_stati`).
 
@@ -910,7 +914,7 @@ nessun pgTAP la vede.
 
 **Provato:** i test del blocco, backend sul database vero e frontend, e i controlli di qualità del codice.
 **Non provato:** il collaudo a video. I passi nuovi sono in
-[collaudo-in-app-incassi-distinte-e-sistemazioni](collaudo-in-app-incassi-distinte-e-sistemazioni.md), da 1.2 a 1.8.
+[collaudo-in-app-incassi-distinte-e-sistemazioni](../../work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md), da 1.2 a 1.8.
 
 #### La revisione BE/FE (`/verifica`, 2026-12-16)
 
@@ -1225,17 +1229,18 @@ il centro mancante nel caso 8 e lo stato assente nel caso 11. I due cancelli sta
 ## 23. La chiusura
 
 * [x] La suite pgTAP intera, una volta (Tid, 2026-12-17).
-* [x] Il copione [collaudo-in-app-incassi-distinte-e-sistemazioni](collaudo-in-app-incassi-distinte-e-sistemazioni.md) aggiornato al
+* [x] Il copione [collaudo-in-app-incassi-distinte-e-sistemazioni](../../work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md) aggiornato al
   ripensamento, ai verbi e alle sistemazioni del 4b (2026-12-17). Scritto da guida, brief e testi a video: nessun passo è stato
   eseguito.
-* [ ] Il collaudo a video con un operatore (Tid): i giri BE/FE dell'elenco degli incassi da risolvere, del ripensamento con la
+* ➡️ Il collaudo a video con un operatore (Tid), passato al copione il 2026-12-18, che resta aperto in `work-in-progress/`: i giri BE/FE dell'elenco degli incassi da risolvere, del ripensamento con la
   forzatura e delle righe dai verbi non l'hanno avuto (§14.19, §14.19-bis, §15.10).
-* [x] Nel [brief degli incassi](brief-incassi-riconciliazione-rate-promemoria.md) sono marcate le decisioni completate (D14-c,
+* [x] Nel [brief degli incassi](../../work-in-progress/brief-incassi-riconciliazione-rate-promemoria.md) sono marcate le decisioni completate (D14-c,
   R-16.1, Q-A/γ) e revocate (C-4, D20-b, parte di D3-a e di D12-d), con un riquadro in testa al suo §2-bis (2026-12-17). In più
   **D20-c**, che l'elenco non nominava: a distinta chiusa la scartata non si riprende, si ripensa. C-4 e Q-A/γ sono marcate anche
   nei brief archiviati dove sono nate.
 * [x] Le decisioni qui sotto (Tid, 2026-12-17): D-CH-1, D-CH-2 e D-CH-3 prese.
-* [ ] La voce in `.codex/PROJECT_CONTEXT.md` si toglie, e questo documento va in `work-done/2026/` accanto alla storia.
+* [x] La voce in `.codex/PROJECT_CONTEXT.md` lascia il posto a quella del collaudo, e questo documento va in `work-done/2026/`
+  accanto alla storia (Tid, 2026-12-18).
 
 ### Le decisioni per Tid
 
@@ -1302,7 +1307,7 @@ pagina `manual/` del guard.
 | R-CH-3 | Policy rigenerate dal catalogo (il diff è il solo codice nuovo, `DATO_ERRATO`); ripiego senza `%s`; in `api_pagamenti.md` il paragrafo dell'apertura e la riga della tabella degli errori | `error_policies_generated.py`, `error_messages_fallback.py`, `api_pagamenti.md` |
 | Prova | Test DB nuovo dal service vero: su ogni centro interno `crea_distinta` è rifiutata con `E_CONTABILE_CENTRO_INTERNO`, status 400, campo `centro_riscossione_id`, e il lookup marca `interno` quei centri e nessun altro | `test_riga_elimina_e_transizioni_db.py` (27 test verdi) |
 
-Il [copione del collaudo](collaudo-in-app-incassi-distinte-e-sistemazioni.md) è allineato: §2.3 e §4.4 attendono il comportamento
+Il [copione del collaudo](../../work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md) è allineato: §2.3 e §4.4 attendono il comportamento
 nuovo, il §7 non ha più punti noti. Guida `gestione-dei-pagamenti`: **coerente** (dice già che una distinta a mano non nasce su un
 centro interno).
 
