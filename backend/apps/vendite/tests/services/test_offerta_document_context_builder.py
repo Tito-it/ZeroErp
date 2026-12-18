@@ -123,8 +123,9 @@ class BuildContextOffertaTests(SimpleTestCase):
         self.assertEqual(ctx["cliente"]["id_fiscale"], "IT01234567890")
         self.assertEqual(ctx["_meta"]["context_code"], "OFFERTA_COMMERCIALE")
         # La forma dei dati (`CONTEXT_VERSION`): v2 dal 2026-08-05, il blocco
-        # `indirizzi`. Cambiarla vuole una versione di template che la legga.
-        self.assertEqual(ctx["_meta"]["context_version"], 3)
+        # `indirizzi`; v4 dal 2026-12-18, `listino.prezzi_bloccati` (D-11).
+        # Cambiarla vuole una versione di template che la legga.
+        self.assertEqual(ctx["_meta"]["context_version"], 4)
         self.assertEqual(ctx["_meta"]["righe_source"], "OFFERTE_ECCEZIONI")
         self.assertEqual(ctx["_meta"]["auth_user_id"], 9)
 
@@ -224,6 +225,34 @@ class BuildContextOffertaTests(SimpleTestCase):
         ctx = OffertaDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(7, auth_user_id=1)
         for riga in ctx["eccezioni"]:
             self.assertEqual(riga["componenti"], [])
+
+
+class BuildContextOffertaPrezziBloccatiTests(SimpleTestCase):
+    """`offerta.listino.prezzi_bloccati`, la chiave che la forma 4 legge (D-11)."""
+
+    def _build(self, testata: dict[str, Any]) -> dict[str, Any]:
+        repo = MagicMock()
+        repo.get_offerta.return_value = testata
+        repo.list_eccezioni.return_value = []
+        repo.get_utility.return_value = {"id": 5, "classe_utenza_codice": "DOM"}
+        return OffertaDocumentContextBuilder(repo=repo, note_repo=_senza_note()).build_context(
+            7, auth_user_id=1,
+        )
+
+    # Col listino e senza promessa di prezzo fermo: i prezzi seguono il listino.
+    def test_listino_non_bloccato_porta_false(self) -> None:
+        testata = _testata_row(listino_id=100)
+        testata["listino_versione_bloccata"] = False
+        ctx = self._build(testata)
+        self.assertIs(ctx["offerta"]["listino"]["prezzi_bloccati"], False)
+
+    # Una testata che non porta la colonna ferma la stampa: letta come «no»,
+    # la carta direbbe che i prezzi seguono il listino a chi li ha bloccati.
+    def test_chiave_assente_non_diventa_false(self) -> None:
+        testata = _testata_row(listino_id=100)
+        del testata["listino_versione_bloccata"]
+        with self.assertRaises(KeyError):
+            self._build(testata)
 
 
 class BuildContextOffertaGuardTests(SimpleTestCase):

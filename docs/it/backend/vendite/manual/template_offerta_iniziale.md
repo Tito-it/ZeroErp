@@ -39,8 +39,18 @@ Shape del context ([vedi sorgente](../../../../../backend/apps/vendite/services/
   `is_composito`, `prezzo_unitario` (decimale 6 cifre stringa), `quantita`,
   `qta_operativa`, `uom_codice`, `tipo_erogazione`, `periodicita`, `ordine`,
   `attivo`, `componenti[]` (BoM annidato sui compositi).
-- `_meta` — `context_version`, `context_code=OFFERTA_COMMERCIALE`,
+- `_meta` — `context_version` (oggi **4**), `context_code=OFFERTA_COMMERCIALE`,
   `righe_source=OFFERTE_ECCEZIONI`, `locale`.
+
+> **La forma dei dati è la 4** (dal 2026-12-18): la 4 aggiunge
+> `offerta.listino.prezzi_bloccati`. Una chiave che il modello legge è una forma
+> nuova, anche se si aggiunge soltanto: un modello che stampa la frase dei prezzi
+> non deve girare su dati che non portano la chiave, perché una chiave assente si
+> leggerebbe come «no» e la carta direbbe «i prezzi seguono il listino» a un
+> cliente con i prezzi bloccati. Un template copiato da qui va pubblicato in
+> **forma 4**; uno in forma 3 non si stampa più (409
+> `E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA`) finché chi amministra i modelli non lo
+> ripubblica.
 
 > **Confine v1**: il documento mostra **solo le eccezioni**, non il listino
 > effettivo completo. Per i prezzi non elencati si applica il listino base
@@ -527,6 +537,15 @@ Shape del context ([vedi sorgente](../../../../../backend/apps/vendite/services/
       chiamate esterne. La validita' della presente offerta e' quella indicata
       nell'intestazione; salvo accettazione entro la data di scadenza, le
       condizioni qui riportate decadono.
+      {%- if offerta.listino.codice or offerta.listino.descrizione %}
+      {% if offerta.listino.prezzi_bloccati -%}
+        I prezzi restano quelli di questa versione del listino per tutta la
+        durata del contratto.
+      {%- else -%}
+        I prezzi seguono il listino: una versione nuova li cambia dal suo
+        primo giorno.
+      {%- endif %}
+      {%- endif %}
     </section>
   </main>
 </body>
