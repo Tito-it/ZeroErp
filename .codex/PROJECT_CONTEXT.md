@@ -3,6 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
+> Ultima revisione: 2026-12-18 (listino: R-G2-1, la colonna «Prezzi bloccati» nelle liste, scritta e provata; la frase nell'offerta stampata aspetta D-11 e D-12 di Tid).
 > Ultima revisione: 2026-12-17 (revisione di `pagamenti`: suite intera fatta, copione del collaudo riscritto, decisioni marcate nel brief degli incassi; applicato `20261217-31`; riparte il BE/FE con R-CH-1 … 3, poi Tid col collaudo a video).
 > Ultima revisione: 2026-12-17 (revisione di `pagamenti`: i presidi scritti, solo pgTAP; resta la chiusura, riparte Tid con la suite intera).
 > Ultima revisione: 2026-12-17 (revisione di `pagamenti`: il giro dei metadati e R-DB-G5-1, i `null` annidati, applicati, pgTAP verdi; restano i presidi e la chiusura).
