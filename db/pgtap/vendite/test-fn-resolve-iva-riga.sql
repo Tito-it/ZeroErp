@@ -347,7 +347,8 @@ SELECT throws_ok(
 --   config.tipi_titolo_iva_tipi_soggetto_dettaglio, guard 20261010-92). Questo
 --   file mette QUATTRO tipi sullo stesso soggetto per misurare il risolutore
 --   (specificita', parita', plafond), e nessuna natura reale li ammette tutti:
---   l'agevolazione L. 104 e' solo del privato, l'intento mai. Dentro la
+--   l'agevolazione L. 104 non la ammette nessuna natura (dal 2026-12-17,
+--   brief-db-titoli-iva-privato-senza-104) e il privato non ammette l'intento. Dentro la
 --   transazione la natura del soggetto della fixture li ammette tutti e quattro;
 --   la regola della matrice la misura anagrafiche/test-soggetti-titoli-iva-tipo-soggetto-v1.
 INSERT INTO config.tipi_titolo_iva_tipi_soggetto_dettaglio

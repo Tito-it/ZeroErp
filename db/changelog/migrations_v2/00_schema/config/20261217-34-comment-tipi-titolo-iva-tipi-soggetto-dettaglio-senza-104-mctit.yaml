@@ -1,0 +1,53 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PRIVATO NON AMMETTE TITOLI IVA: IL COMMENT DELLA MATRICE
+#   config.tipi_titolo_iva_tipi_soggetto_dettaglio (20261010-88)
+#   Brief: brief-db-titoli-iva-privato-senza-104 (D-1 di Tid, 2026-12-17; R-3).
+#
+#   La riga AGEVOLATA_104 x PR passa ad attivo = f nel CSV del seed (mirror
+#   20261010-89): nessuna natura ammette piu' l'agevolazione L. 104. Il COMMENT
+#   della tabella diceva «l'agevolazione L. 104 spetta a una persona fisica»: si
+#   riscrive al presente (linee-guida-sql §5d), senza le sigle di decisione e il
+#   rimando al brief che il testo di ottobre portava. Il COMMENT della colonna
+#   attivo resta com'e': e' gia' vero.
+# Nessun comportamento cambia. Rollback: il COMMENT di prima, letto dal catalogo
+#   di dbdev il 2026-12-18 (coincide con 20261010-88).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261217-34-comment-tipi-titolo-iva-tipi-soggetto-dettaglio-senza-104-mctit.yaml
+
+  - changeSet:
+      id: 20261217-34-comment-tipi-titolo-iva-tipi-soggetto-dettaglio-senza-104
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT di config.tipi_titolo_iva_tipi_soggetto_dettaglio al presente: l'agevolazione L. 104 non la ammette nessuna natura. Brief: brief-db-titoli-iva-privato-senza-104 (D-1, R-3).
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: config
+            tableName: tipi_titolo_iva_tipi_soggetto_dettaglio
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE config.tipi_titolo_iva_tipi_soggetto_dettaglio IS
+                  'Matrice: quali nature di dettaglio (config.tipi_soggetto_dettaglio) possono essere titolari di quale tipo di titolo IVA (config.tipi_titolo_iva). L''intento e l''uso industriale li presenta un soggetto IVA, ditta individuale compresa, mai un privato. L''agevolazione L. 104 non la ammette nessuna natura: il privato non ha titoli IVA, e la sua riga e'' ritirata. ⭐ Nessuna riga attiva per una coppia = titolo NON ammesso: un dettaglio senza righe non e'' libero. Una riga si ritira con attivo = false nel CSV, mai con un DELETE, e allo stesso modo si riaccende; il ritiro e'' rifiutato finche'' esistono titoli vigenti che la usano. La leggono anagrafiche.fn_titolo_iva_ammesso e, attraverso lei, i guard sui titoli e sul cambio di natura del soggetto. Stampo: config.forme_giuridiche_tipi_soggetto_dettaglio. Seed dal CSV 80_data/sql/config/tipi_titolo_iva_tipi_soggetto_dettaglio.csv.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE config.tipi_titolo_iva_tipi_soggetto_dettaglio IS
+                  'Matrice: quali nature di dettaglio (config.tipi_soggetto_dettaglio) possono essere titolari di quale tipo di titolo IVA (config.tipi_titolo_iva). L''intento lo presenta un soggetto IVA, mai un privato; l''agevolazione L. 104 spetta a una persona fisica. ⭐ Nessuna riga attiva per una coppia = titolo NON ammesso: un dettaglio senza righe non e'' libero (D-1). Una riga si ritira con attivo = false nel CSV, mai con un DELETE (D-6), e il ritiro e'' rifiutato finche'' esistono titoli vigenti che la usano. La leggono anagrafiche.fn_titolo_iva_ammesso e, attraverso lei, i guard sui titoli e sul cambio di natura del soggetto. Stampo: config.forme_giuridiche_tipi_soggetto_dettaglio. Seed dal CSV 80_data/sql/config/tipi_titolo_iva_tipi_soggetto_dettaglio.csv. Brief: brief-db-dati-fiscali-e-societari-del-soggetto (Parte D).';

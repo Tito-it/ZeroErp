@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -400,7 +400,8 @@ che compra da due emittenti ha due titoli, con due plafond.
 Un titolo **vigente** (attivo e valido almeno fino a oggi) deve essere di un tipo che la natura
 del soggetto ammette (`E_TITOLO_IVA_NON_AMMESSO_PER_TIPO_SOGGETTO`). La matrice è
 [config.tipi_titolo_iva_tipi_soggetto_dettaglio](/dbzero/config/tabelle/tipi_titolo_iva_tipi_soggetto_dettaglio),
-ed è chiusa: un tipo senza riga per la natura non è ammesso. Un titolo chiuso o scaduto non si
+ed è chiusa: un tipo senza riga per la natura non è ammesso. Il privato non ne ammette nessuno:
+i titoli IVA sono di un soggetto IVA, ditta individuale compresa. Un titolo chiuso o scaduto non si
 giudica, perché non cambia più nessuna aliquota. Come il titolo entra nella riga di un
 documento lo spiega [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga).
 
