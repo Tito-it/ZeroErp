@@ -1,12 +1,15 @@
 # Brief DB — Il canone: due pezzi nello stesso mese hanno la stessa chiave
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-19 (dopo l'apply, §7.5)
+## ✅ Chiuso e archiviato — 2026-12-19
 
-**Riparte: Tid**, col commit del giro (elenco qui sotto) e la PR. Poi tocca al team BE/FE il passo 6, che non blocca
-niente. La correzione è applicata su dbdev (2026-12-19). Subito dopo sono girati lo script una tantum e
-`make db-ci-apply`. I pgTAP sono verdi, la verifica è fatta e la doc auto-generata è rigenerata (§7.5). Su dbdev non
-resta nessuna chiave `:M:` e le due colonne sono a 256. Prima, lo stesso giorno: D-1 e D-2 decise, censimento BE/FE
-fatto (§6.2), difetto riprodotto (§3: rossi esattamente 17-21 e 23).
+Tutti i passi sono fatti. Il giro DB è nel commit `a4bb9bad0` («Canone: la chiave del contratto al giorno,
+segment_key a 256»), entrato con la PR #510. Il passo 6 (le due chiavi di `test_commesse_source_handlers.py` alla
+grammatica a giorno, 68 test verdi) è committato su `dev/backend-tid` insieme all'archiviazione di questo brief.
+
+Prima, lo stesso giorno: la correzione applicata su dbdev, poi lo script una tantum e `make db-ci-apply`, i pgTAP
+verdi, la verifica, la doc auto-generata rigenerata (§7.5). Su dbdev non resta nessuna chiave `:M:` e le due colonne
+sono a 256. Ancora prima: D-1 e D-2 decise, censimento BE/FE fatto (§6.2), difetto riprodotto (§3: rossi esattamente
+17-21 e 23).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -16,13 +19,10 @@ fatto (§6.2), difetto riprodotto (§3: rossi esattamente 17-21 e 23).
 | 3 | sessione DB | [x] 2026-12-19 — il censimento BE/FE R-BE-1…4, con la lettura di `backend/` e `frontend/` autorizzata da Tid: nessun lettore dipende da `:M:` o da 128, `#CMP:` confermato | §6.2 | — |
 | 4 | sessione DB | [x] 2026-12-19 — la correzione in un giro (chiave a giorno, colonne a 256, upsert, script di conversione), sei pgTAP allineati, due pagine manuali; provata sullo scratch | §7 | — |
 | 5 | Tid | [x] 2026-12-19 — apply di `20261218-16`, `-20` … `-23`, lo script una tantum subito dopo, `make db-ci-apply`, i pgTAP verdi, la verifica, la doc auto-generata rigenerata | §7.5 | 4 |
-| 5-bis | Tid | Commit del giro (elenco qui sotto) e PR | — | 5 |
-| 6 | team BE/FE | Dopo l'apply: allineare le chiavi di un test alla grammatica nuova (coerenza, non un rosso) | §6.3 | 5 |
+| 5-bis | Tid | [x] 2026-12-19 — commit del giro (`a4bb9bad0`) e PR #510, entrata | — | 5 |
+| 6 | team BE/FE | [x] 2026-12-19 — `test_commesse_source_handlers.py` righe 450-452 a `:D:2026-06-01` e `:D:2026-07-01`; 68 test verdi | §6.3 | 5 |
 
 **Decisioni aperte di Tid**: nessuna. D-1 (§4) approvata e D-2 (§5) decisa a `varchar(256)`, tutte e due il 2026-12-19.
-**Da committare**, insieme: i cinque changeSet, lo script una tantum (ora in `scripts/sql/una-tantum/2026/`, §7.5), i
-sei pgTAP, le tre pagine manuali (la terza dalla verifica, §7.4), la doc auto-generata rigenerata delle funzioni e delle
-viste toccate, questo brief (§7.1).
 
 **Da dove viene**: `work-done/2026/brief-db-listino-versione-chiusa-dalle-date.md` §17.8 («Un limite di prima, non
 corretto»), archiviato il 2026-12-18. Tid ha deciso lo stesso giorno che il residuo va in un brief suo.
