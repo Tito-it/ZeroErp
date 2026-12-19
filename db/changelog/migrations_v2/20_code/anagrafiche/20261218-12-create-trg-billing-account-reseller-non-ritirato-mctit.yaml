@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN BILLING ACCOUNT NON PRENDE UN RESELLER RITIRATO
+#   Brief: brief-db-reseller (D-R-3, D-R-9 di Tid).
+#
+# Dal giorno del ritiro (anagrafiche.resellers.obsoleto_dal, 00_schema/20261218-01)
+#   nessun billing account nuovo prende il reseller, e nessuno lo riceve dopo; quelli
+#   che lo hanno gia' vanno avanti. E' la ricetta della guida «uso di obsoleto»: il
+#   guard generico dbops.trgfn_child_requires_non_obsolete_parent, una riga per
+#   relazione, come il collegamento del billing account all'azienda
+#   (trg_emittenti_fiscali_billing_account_a10_non_ritirato_ins_upd).
+#   AFTER INSERT OR UPDATE OF la colonna: il guard salta un UPDATE che riscrive lo
+#   stesso valore, quindi un billing account che ha gia' il reseller ritirato si
+#   salva senza errore. Senza esenzione (D-R-9): anche il figlio che prende dal padre
+#   un reseller ritirato (20261218-09) e' rifiutato.
+#
+# Rollback: il trigger si toglie.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261218-12-create-trg-billing-account-reseller-non-ritirato-mctit.yaml
+
+  - changeSet:
+      id: 20261218-12-create-trg-billing-account-reseller-non-ritirato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard generico del ritirato su anagrafiche.billing_account.reseller_soggetto_ruolo_id:
+        un reseller ritirato non si da' a un billing account (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA).
+        Brief: brief-db-reseller.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE TRIGGER trg_billing_account_a10_reseller_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF reseller_soggetto_ruolo_id
+                ON anagrafiche.billing_account
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                  'anagrafiche', 'resellers', 'obsoleto_dal', 'reseller_soggetto_ruolo_id', 'soggetto_ruolo_id'
+                );
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_billing_account_a10_reseller_non_ritirato_ins_upd ON anagrafiche.billing_account;

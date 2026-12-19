@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PICKER DEL RESELLER DI UN BILLING ACCOUNT
+#   Brief: brief-db-reseller §7.6 (D-R-19 di Tid).
+#
+# anagrafiche.fn_resellers_proponibili propone, per un billing account, i reseller
+#   della sua azienda, accesi e non ritirati: le righe che il billing account puo'
+#   prendere senza che lo rifiutino il guard dell'azienda (20261219-16), quello del
+#   ritirato (20261219-10) e il require del reseller spento. reseller_id e' il valore
+#   della colonna del billing account e del verbo che lo assegna.
+# INVOKER, SQL: la row level security del reseller vale anche qui. La lista e' la
+#   regola dei guard detta in positivo, non una seconda scrittura: un picker che
+#   proponesse di piu' farebbe solo rifiutare il salvataggio.
+#
+# Rollback: la funzione si toglie.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261219-20-create-fn-resellers-proponibili-mctit.yaml
+
+  - changeSet:
+      id: 20261219-20-create-fn-resellers-proponibili
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_resellers_proponibili(p_billing_account_id): i reseller della sua azienda, accesi
+        e non ritirati. Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_resellers_proponibili(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+               RETURNS TABLE(reseller_id  anagrafiche.resellers.id%TYPE,
+                             codice       anagrafiche.resellers.codice%TYPE,
+                             descrizione  anagrafiche.resellers.descrizione%TYPE)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+                  -- ⚠️ L'EXISTS sul billing account: per un id che non c'e'
+                  --   script.fn_get_ba_emittente_sr_id_installazione risponde con
+                  --   l'azienda predefinita, e il picker ne proporrebbe i reseller.
+                  SELECT r.id, r.codice, r.descrizione
+                    FROM anagrafiche.resellers r
+                   WHERE EXISTS (SELECT 1
+                                   FROM anagrafiche.billing_account ba
+                                  WHERE ba.id = p_billing_account_id)
+                     AND r.emittente_soggetto_ruolo_id
+                             = script.fn_get_ba_emittente_sr_id_installazione(p_billing_account_id)
+                     AND r.attivo
+                     AND NOT script.fn_e_obsoleto(r.obsoleto_dal)
+                   ORDER BY r.codice, r.id;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_resellers_proponibili(
+                  anagrafiche.billing_account.id%TYPE) IS
+                'Il picker del reseller di un billing account: i reseller della sua azienda (il collegamento del billing account, script.fn_get_ba_emittente_sr_id_installazione), accesi e non ritirati (script.fn_e_obsoleto alla data operativa), per codice. Una riga per reseller: reseller_id (il valore di anagrafiche.billing_account.reseller_id e di anagrafiche.fn_assegna_reseller_billing_account), codice e descrizione. Billing account NULL, inesistente o fuori dal perimetro di chi chiama: nessuna riga (per un id che non c''e'' il risolutore dell''azienda risponderebbe con la predefinita). Il reseller gia'' dato a un billing account ma poi ritirato non torna: lo mostra la riga del billing account. INVOKER: legge sotto la row level security del reseller, che lo fa vedere all''operatore della sua azienda. Non solleva.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_resellers_proponibili(anagrafiche.billing_account.id%TYPE);

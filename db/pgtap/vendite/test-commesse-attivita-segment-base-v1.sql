@@ -10,9 +10,11 @@
 --       segmento, e le due funzioni che entrano da li'.
 --       Brief: brief-db-segment-base-commesse-attivita (P-4);
 --       changeSet 20261010-80 / -81 / -82.
+-- rev 2026-12-19 (brief-db-canone-due-pezzi-nello-stesso-mese §5): la colonna
+--       e' a 256, come segment_key (20261218-16).
 --
 -- Elenco test (plan 6):
---  1) la colonna e' GENERATA STORED, NOT NULL, varchar(128)
+--  1) la colonna e' GENERATA STORED, NOT NULL, varchar(256), come segment_key
 --  2) ⭐ la base e' cio' che precede il primo '#', su chiavi COSTRUITE: esatta,
 --     componente #CMP, rettifica per componente #RET:…#CMP:…, suffisso ignoto
 --  3) ⭐ segue segment_key: cambiata la chiave, la base si ricalcola da sola
@@ -55,8 +57,8 @@ SELECT is(
      FROM pg_attribute a
     WHERE a.attrelid = 'vendite.commesse_attivita'::regclass
       AND a.attname = 'segment_base' AND NOT a.attisdropped),
-  's|true|character varying(128)',
-  '1) segment_base e'' generata STORED, NOT NULL, varchar(128)');
+  's|true|character varying(256)',
+  '1) segment_base e'' generata STORED, NOT NULL, varchar(256)');
 
 -- ============================================================
 -- Il mondo si COSTRUISCE, non si cerca.

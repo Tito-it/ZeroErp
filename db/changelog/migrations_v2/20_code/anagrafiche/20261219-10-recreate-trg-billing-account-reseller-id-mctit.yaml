@@ -1,0 +1,99 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I TRIGGER DEL RESELLER DEL BILLING ACCOUNT, SULLA COLONNA NUOVA
+#   Brief: brief-db-reseller §7.6.
+#
+# Tre trigger a mano guardano la colonna per nome (UPDATE OF, WHEN, argomenti) e si
+#   rimontano su anagrafiche.billing_account.reseller_id (00_schema/20261219-02), con gli
+#   stessi nomi e le stesse funzioni (20261218-10, -11, -12):
+#   - a05: il reseller non cambia su un billing account con documenti
+#     (E_BA_RESELLER_CON_STORIA);
+#   - a10: un reseller ritirato non si da' (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA), ora
+#     letto sulla riga, resellers(id);
+#   - z95: la famiglia ha un reseller solo (E_ALBERO_RESELLER_MISTO).
+# I COMMENT delle due funzioni di trigger, che nominano la colonna, si riscrivono.
+# Il require del reseller spento lo rigenera l'automazione ATTIVO dalla FK
+#   fk_billing_account_reseller; quello di prima si toglie in 80_data/20261219-21.
+#
+# Rollback: i trigger tornano sulla colonna di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261219-10-recreate-trg-billing-account-reseller-id-mctit.yaml
+
+  - changeSet:
+      id: 20261219-10-recreate-trg-billing-account-reseller-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I trigger a05, a10 e z95 del reseller di anagrafiche.billing_account su reseller_id.
+        Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_billing_account_a05_guard_reseller_storia_upd ON anagrafiche.billing_account;
+              CREATE TRIGGER trg_billing_account_a05_guard_reseller_storia_upd
+                BEFORE UPDATE OF reseller_id ON anagrafiche.billing_account
+                FOR EACH ROW
+                WHEN (OLD.reseller_id IS DISTINCT FROM NEW.reseller_id)
+                EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_reseller_storia();
+
+              DROP TRIGGER IF EXISTS trg_billing_account_a10_reseller_non_ritirato_ins_upd ON anagrafiche.billing_account;
+              CREATE TRIGGER trg_billing_account_a10_reseller_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF reseller_id ON anagrafiche.billing_account
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                    'anagrafiche', 'resellers', 'obsoleto_dal', 'reseller_id', 'id');
+
+              DROP TRIGGER IF EXISTS trg_billing_account_z95_guard_albero_reseller_ins_upd ON anagrafiche.billing_account;
+              CREATE TRIGGER trg_billing_account_z95_guard_albero_reseller_ins_upd
+                AFTER INSERT OR UPDATE OF parent_account_id, reseller_id ON anagrafiche.billing_account
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_albero_reseller();
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_albero_reseller() IS
+                'Trigger AFTER INSERT OR UPDATE OF parent_account_id, reseller_id su anagrafiche.billing_account: chiama anagrafiche.fn_guard_albero_ba_reseller sulla riga. Scatta a istruzione finita, quindi padre e figli aggiornati in una sola istruzione si giudicano allineati.';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_reseller_storia() IS
+                'Trigger BEFORE UPDATE OF reseller_id su anagrafiche.billing_account (a05), quando il valore cambia: un billing account con documenti non cambia reseller (E_BA_RESELLER_CON_STORIA, da anagrafiche.fn_check_ba_reseller_modificabile). Per un altro reseller si apre un billing account nuovo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_billing_account_a05_guard_reseller_storia_upd ON anagrafiche.billing_account;
+              CREATE TRIGGER trg_billing_account_a05_guard_reseller_storia_upd
+                BEFORE UPDATE OF reseller_soggetto_ruolo_id ON anagrafiche.billing_account
+                FOR EACH ROW
+                WHEN (OLD.reseller_soggetto_ruolo_id IS DISTINCT FROM NEW.reseller_soggetto_ruolo_id)
+                EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_reseller_storia();
+
+              DROP TRIGGER IF EXISTS trg_billing_account_a10_reseller_non_ritirato_ins_upd ON anagrafiche.billing_account;
+              CREATE TRIGGER trg_billing_account_a10_reseller_non_ritirato_ins_upd
+                AFTER INSERT OR UPDATE OF reseller_soggetto_ruolo_id ON anagrafiche.billing_account
+                FOR EACH ROW
+                EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                    'anagrafiche', 'resellers', 'obsoleto_dal', 'reseller_soggetto_ruolo_id', 'soggetto_ruolo_id');
+
+              DROP TRIGGER IF EXISTS trg_billing_account_z95_guard_albero_reseller_ins_upd ON anagrafiche.billing_account;
+              CREATE TRIGGER trg_billing_account_z95_guard_albero_reseller_ins_upd
+                AFTER INSERT OR UPDATE OF parent_account_id, reseller_soggetto_ruolo_id ON anagrafiche.billing_account
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_albero_reseller();
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_albero_reseller() IS
+                'Trigger AFTER INSERT OR UPDATE OF parent_account_id, reseller_soggetto_ruolo_id su anagrafiche.billing_account: chiama anagrafiche.fn_guard_albero_ba_reseller sulla riga. Scatta a istruzione finita, quindi padre e figli aggiornati in una sola istruzione si giudicano allineati.';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_reseller_storia() IS
+                'Trigger BEFORE UPDATE OF reseller_soggetto_ruolo_id su anagrafiche.billing_account (a05), quando il valore cambia: un billing account con documenti non cambia reseller (E_BA_RESELLER_CON_STORIA, da anagrafiche.fn_check_ba_reseller_modificabile). Per un altro reseller si apre un billing account nuovo.';

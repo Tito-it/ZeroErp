@@ -18,8 +18,8 @@
 -- ⭐ IL TEST 3 e' quello che protegge il vincolo piu' importante del brief.
 --    Se le colonne nuove moltiplicassero le righe cambierebbero il conteggio e
 --    i totali della lista, e il «seleziona tutto» della pagina manderebbe
---    DOPPIONI a fatturare. Non e' un timore teorico: sarebbe bastato un join a
---    anagrafiche.resellers_billing_account, che e' 1-N per billing account.
+--    DOPPIONI a fatturare. Non e' un timore teorico: basta un join a una
+--    tabella 1-N per billing account, come un legame storicizzato.
 --    Il confronto e' con la grana VECCHIA ricalcolata a mano dalla vista base,
 --    non con un numero scritto qui: cosi' resta valido al crescere dei dati.
 --

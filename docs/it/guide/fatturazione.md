@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -39,6 +39,7 @@
 > * [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) — il criterio dei fondi che il reset non tocca
 > * [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — la fattura è emessa dall'azienda del suo cliente, come ogni documento di vendita
 > * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) — un cliente con documenti, anche in bozza, non cambia azienda
+> * [vendite.fn_build_fattura_key](/dbzero/vendite/funzioni/fn_build_fattura_key) — la chiave con cui le attività finiscono sulla stessa fattura, reseller compreso
 >
 > **Vedi anche** — API e service backend:
 >
@@ -251,6 +252,15 @@ ha nessun documento**, di qualunque famiglia e in qualunque stato, anche una
 fattura in bozza; dopo, la strada è una fornitura nuova presso l'altro
 emittente. Vedi
 [generazione cliente § L'emittente del cliente](/guide/generazione-cliente).
+
+### Il reseller della fattura
+
+La fattura porta il **reseller** del billing account a cui va: è un elemento della chiave con cui le attività
+finiscono sulla stessa fattura
+([`vendite.fn_build_fattura_key`](/dbzero/vendite/funzioni/fn_build_fattura_key)). Due billing account con
+reseller diversi hanno fatture diverse. Padre e figli hanno lo stesso reseller, quindi la fattura del padre non
+mescola reseller. Come l'azienda, il reseller del cliente non cambia dopo il primo documento: vedi
+[generazione cliente § Il reseller del cliente](/guide/generazione-cliente#il-reseller-del-cliente).
 
 ---
 

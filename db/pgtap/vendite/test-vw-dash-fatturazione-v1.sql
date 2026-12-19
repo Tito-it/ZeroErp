@@ -575,7 +575,7 @@ SELECT ok(
 -- de-esplosione (DL-12) resta 1 riga; il giudizio e' del push (20261031-04,
 -- rev 2026-10-31): l'attivita' scritta a mano non lo cambia.
 -- ⚠️ rev 2026-10-24 (§4-octies): resta scritta a mano, perche' la chiave del
---   canone porta il mese (:M:<AAAA-MM>) e il builder non lo passa al
+--   canone porta il giorno (:D:<AAAA-MM-DD>) e il builder non lo passa al
 --   costruttore; la chiave pero' la compone script.fn_segment_key.
 INSERT INTO vendite.commesse_attivita (
   commessa_id, segment_key,

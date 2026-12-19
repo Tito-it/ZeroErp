@@ -1,0 +1,150 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RESELLER SI CAMBIA SOLO FINCHE' IL BILLING ACCOUNT NON HA DOCUMENTI
+#   Brief: brief-db-reseller (D-R-7 di Tid; §4-ter, punto 5).
+#
+# Un billing account nato senza reseller lo riceve dopo finche' non ha documenti;
+#   poi no, e si apre un billing account nuovo. E' la regola dell'azienda del billing
+#   account, con la stessa domanda: anagrafiche.fn_ba_ha_storia_emittente (qualunque
+#   documento di vendita col billing account, in qualunque stato, anche in bozza; non
+#   preventivo, offerta e contratto, che non portano il billing account). La frase
+#   elenca i documenti con anagrafiche.fn_get_storia_emittente_ba, come il cambio
+#   d'azienda. Vale per ogni cambio, anche verso «nessun reseller».
+#
+# Forma: una check che risponde coi motivi, anagrafiche.fn_check_ba_reseller_modificabile
+#   (la potra' leggere la capability del pulsante «Reseller», linee-guida-sql §12.6), e il
+#   guard sul trigger che la chiama (script.fn_raise_primo_motivo_se_presente).
+#
+# Quando: BEFORE UPDATE OF reseller_soggetto_ruolo_id, solo se il valore cambia
+#   (WHEN). Fase a05: «non si tocca in questo stato» (un billing account senza
+#   documenti la riapre). Parla prima del guard della famiglia (AFTER) e di quello del
+#   ritirato (AFTER): se il reseller non si puo' piu' cambiare, l'operatore lo legge
+#   per primo. UPDATE OF e' giusto: nessun BEFORE scrive la colonna in modifica.
+#   All'INSERT non serve: un billing account che nasce non ha documenti.
+#
+# Rollback: trigger e funzioni si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261218-11-create-trg-billing-account-guard-reseller-storia-mctit.yaml
+
+  - changeSet:
+      id: 20261218-11-create-trg-billing-account-guard-reseller-storia
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_check_ba_reseller_modificabile e il guard a05 sul billing account: il
+        reseller non si cambia piu' dopo il primo documento (E_BA_RESELLER_CON_STORIA). Brief:
+        brief-db-reseller.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_check_ba_reseller_modificabile(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+               -- l'array dei motivi (fn_check_*): nessuna colonna di cui sia il riflesso
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  -- l'array dei motivi: nessuna colonna dietro
+                  v_motivi    jsonb := '[]'::jsonb;
+                  v_codice_ba anagrafiche.billing_account.codice%TYPE;
+                  -- l'elenco «famiglia: n» e il totale, per la frase
+                  v_elenco    text;
+                  v_totale    bigint;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dire se il reseller del billing account si puo' ancora
+                  --   cambiare: si', finche' il billing account non ha
+                  --   documenti. Risponde coi motivi (fn_check_*), vuoto se
+                  --   si puo'.
+                  --
+                  -- ⚠️ SECURITY DEFINER: i documenti hanno la row level
+                  --   security, e una storia fuori dal perimetro di chi
+                  --   chiede direbbe «nessun documento» proprio nel caso da
+                  --   fermare. Risponde i soli conteggi per famiglia.
+                  -- =========================================================
+                  IF p_billing_account_id IS NULL THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  IF NOT anagrafiche.fn_ba_ha_storia_emittente(p_billing_account_id) THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  SELECT ba.codice INTO v_codice_ba
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = p_billing_account_id;
+
+                  SELECT string_agg(s.famiglia_descrizione || ': ' || s.n_documenti::text,
+                                    ', ' ORDER BY s.ord),
+                         sum(s.n_documenti)
+                    INTO v_elenco, v_totale
+                    FROM anagrafiche.fn_get_storia_emittente_ba(p_billing_account_id)
+                         WITH ORDINALITY AS s(famiglia_documento, famiglia_descrizione,
+                                              n_documenti, ord);
+
+                  v_motivi := v_motivi || jsonb_build_object(
+                      'codice',    'E_BA_RESELLER_CON_STORIA',
+                      'reason',    'BA_CON_STORIA',
+                      'dettaglio', jsonb_build_object(
+                                       'billing_account_id', p_billing_account_id,
+                                       'codice',             v_codice_ba,
+                                       'n_documenti',        COALESCE(v_totale, 0)),
+                      'valori',    jsonb_build_array(
+                                       COALESCE(v_codice_ba::text, p_billing_account_id::text),
+                                       COALESCE(v_elenco, '')));
+
+                  RETURN v_motivi;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_check_ba_reseller_modificabile(
+                  anagrafiche.billing_account.id%TYPE) IS
+                'Check: il reseller del billing account si puo'' ancora cambiare? Si'', finche'' il billing account non ha documenti (la stessa storia del cambio d''azienda, anagrafiche.fn_ba_ha_storia_emittente: ogni documento di vendita col billing account, in qualunque stato, anche in bozza). Risponde coi motivi: vuoto se si puo'', altrimenti E_BA_RESELLER_CON_STORIA (reason BA_CON_STORIA) col codice del billing account e l''elenco dei documenti per famiglia (anagrafiche.fn_get_storia_emittente_ba). Non solleva. La chiama il guard anagrafiche.trgfn_billing_account_guard_reseller_storia; la capability del pulsante la legge uguale. SECURITY DEFINER, STABLE.';
+
+              CREATE FUNCTION anagrafiche.trgfn_billing_account_guard_reseller_storia()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Il reseller cambia (lo dice il WHEN): si giudica la storia.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'anagrafiche', 'trgfn_billing_account_guard_reseller_storia',
+                      anagrafiche.fn_check_ba_reseller_modificabile(NEW.id));
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_reseller_storia() IS
+                'Trigger BEFORE UPDATE OF reseller_soggetto_ruolo_id su anagrafiche.billing_account (a05), quando il valore cambia: un billing account con documenti non cambia reseller (E_BA_RESELLER_CON_STORIA, da anagrafiche.fn_check_ba_reseller_modificabile). Per un altro reseller si apre un billing account nuovo.';
+
+              CREATE TRIGGER trg_billing_account_a05_guard_reseller_storia_upd
+                BEFORE UPDATE OF reseller_soggetto_ruolo_id ON anagrafiche.billing_account
+                FOR EACH ROW
+                WHEN (OLD.reseller_soggetto_ruolo_id IS DISTINCT FROM NEW.reseller_soggetto_ruolo_id)
+                EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_reseller_storia();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_billing_account_a05_guard_reseller_storia_upd ON anagrafiche.billing_account;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_billing_account_guard_reseller_storia();
+              DROP FUNCTION IF EXISTS anagrafiche.fn_check_ba_reseller_modificabile(
+                  anagrafiche.billing_account.id%TYPE);

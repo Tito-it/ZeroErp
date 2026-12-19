@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN RESELLER PER RUOLO E AZIENDA
+#   Brief: brief-db-reseller §7.6 (D-R-25 di Tid, 2026-12-19).
+#
+# uq_resellers_ruolo (una riga per ruolo) diventa uq_resellers_ruolo_emittente (una
+#   riga per ruolo e azienda): lo stesso rivenditore ha una riga per ogni azienda che
+#   lavora con lui. La seconda riga per la stessa azienda esce dal vincolo, che il
+#   backend traduce per nome.
+#
+# ⚠️ ORDINE. Le due FK che puntavano a resellers(soggetto_ruolo_id) si sono tolte in
+#   20261219-02 e -03: senza, l'unicita' non si toglierebbe.
+#
+# Rollback: torna l'unicita' per ruolo (fallisce, com'e' giusto, se un ruolo ha gia'
+#   due righe).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261219-04-alter-resellers-uq-ruolo-emittente-mctit.yaml
+
+  - changeSet:
+      id: 20261219-04-alter-resellers-uq-ruolo-emittente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.resellers: uq_resellers_ruolo lascia il posto a uq_resellers_ruolo_emittente
+        (soggetto_ruolo_id, emittente_soggetto_ruolo_id). Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.resellers
+                DROP CONSTRAINT uq_resellers_ruolo;
+
+              ALTER TABLE anagrafiche.resellers
+                ADD CONSTRAINT uq_resellers_ruolo_emittente
+                    UNIQUE (soggetto_ruolo_id, emittente_soggetto_ruolo_id);
+
+              COMMENT ON CONSTRAINT uq_resellers_ruolo_emittente ON anagrafiche.resellers IS
+                'Un reseller per ruolo RE e azienda: lo stesso soggetto ha una riga per ogni azienda che lavora con lui.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.resellers
+                DROP CONSTRAINT IF EXISTS uq_resellers_ruolo_emittente;
+              ALTER TABLE anagrafiche.resellers
+                ADD CONSTRAINT uq_resellers_ruolo UNIQUE (soggetto_ruolo_id);

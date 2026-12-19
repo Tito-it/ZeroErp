@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_billing_account`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,8 +34,9 @@ completo c'è `fn_crea_cliente`, che la chiama.
 ### I campi
 
 * **Il billing account** (`p_campi`): la categoria del cliente, obbligatoria; facoltativi il codice (se no lo
-  genera il trigger), il momento di fatturazione degli ordini, il conto padre, la valuta. Una chiave a `null`
-  vale come assente, e la colonna prende il suo default.
+  genera il trigger), il momento di fatturazione degli ordini, il conto padre, il reseller, la valuta. Una
+  chiave a `null` vale come assente, e la colonna prende il suo default; il reseller assente, sotto un padre, è
+  quello del padre.
 * **L'istanza nuova** (`p_istanza`): facoltativi il codice e l'indirizzo. Nasce sempre fittizia: un'istanza
   vera nasce dal motore delle pratiche. Con un'istanza esistente (`p_istanza_utility_id`) questi campi non si
   passano.

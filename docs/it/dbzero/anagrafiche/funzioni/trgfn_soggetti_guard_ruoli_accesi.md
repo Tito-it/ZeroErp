@@ -5,7 +5,7 @@
 CREATE FUNCTION trgfn_soggetti_guard_ruoli_accesi()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION trgfn_soggetti_guard_ruoli_accesi()
 CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_chi CONSTANT text := 'anagrafiche.trgfn_soggetti_guard_ruoli_accesi';
@@ -62,7 +64,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi()
-IS 'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con la specializzazione accesa; il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO.';
+IS 'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con una riga della specializzazione accesa (il reseller ne ha una per azienda, e basta quella di un''azienda qualsiasi); il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO. SECURITY DEFINER: la vista e'' security_invoker, e sotto la row level security del reseller chi spegne il soggetto non vedrebbe il reseller acceso di un''altra azienda.';
 ```
 
 </div>

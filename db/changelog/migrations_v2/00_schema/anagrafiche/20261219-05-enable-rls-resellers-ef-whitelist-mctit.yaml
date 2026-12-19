@@ -1,0 +1,88 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RESELLER LO VEDE L'OPERATORE DELLA SUA AZIENDA
+#   Brief: brief-db-reseller §7.6 (D-R-22 e D-R-25 di Tid, 2026-12-19).
+#
+# anagrafiche.resellers entra in row level security sull'azienda della riga
+#   (emittente_soggetto_ruolo_id, 20261219-01), nella forma di linee guida SQL §10.3:
+#   la veste OPERATORE, il perimetro di chi agisce calcolato una volta per
+#   istruzione. Nessun'altra veste lo vede (D-R-22). La policy vale anche per la
+#   scrittura (WITH CHECK); il guard del perimetro (20_code/20261219-06) rifiuta e
+#   spiega prima di lei.
+# Il proprietario non e' filtrato e FORCE resta spento (§10.5): i guard DEFINER che
+#   leggono il reseller (anagrafiche.fn_guard_albero_ba_reseller, il guard
+#   dell'azienda del billing account, anagrafiche.trgfn_soggetti_guard_ruoli_accesi)
+#   vedono tutte le righe.
+# Lo storico del reseller passa al modo SR sulla stessa colonna
+#   (storico_scope_policy.csv): la convergenza del migrate arma la policy della
+#   shadow.
+#
+# Il COMMENT della tabella si riscrive: diceva una riga per ruolo.
+#
+# Rollback: la RLS si spegne e la policy si toglie.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261219-05-enable-rls-resellers-ef-whitelist-mctit.yaml
+
+  - changeSet:
+      id: 20261219-05-enable-rls-resellers-ef-whitelist
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.resellers in row level security: la riga la vede e la scrive l'operatore della sua
+        azienda (rls_resellers_ef_whitelist). Brief: brief-db-reseller §7.6.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_class c
+               WHERE c.oid = 'anagrafiche.resellers'::regclass
+                 AND c.relrowsecurity;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_resellers_ef_whitelist ON anagrafiche.resellers
+                  FOR ALL
+                  USING (
+                      (SELECT current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)
+                      AND script.fn_scope_ef_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.resellers.rls_resellers_ef_whitelist'::text))),
+                              emittente_soggetto_ruolo_id))
+                  WITH CHECK (
+                      (SELECT current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)
+                      AND script.fn_scope_ef_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.resellers.rls_resellers_ef_whitelist'::text))),
+                              emittente_soggetto_ruolo_id));
+
+              ALTER TABLE anagrafiche.resellers ENABLE ROW LEVEL SECURITY;
+
+              COMMENT ON POLICY rls_resellers_ef_whitelist ON anagrafiche.resellers IS
+                  'Il reseller e'' di un''azienda: la sessione OPERATORE lo vede e lo scrive se l''azienda della riga '
+                  '(emittente_soggetto_ruolo_id) e'' nel suo perimetro (script.fn_get_emittenti_scope_sr_ids, calcolato '
+                  'una volta per istruzione; il SUPER_ADMIN le ha tutte, l''azienda di lavoro le restringe). Nessun''altra '
+                  'veste lo vede.';
+
+              COMMENT ON TABLE anagrafiche.resellers IS
+                  'Il reseller (rivenditore): la specializzazione del ruolo RE di un soggetto per un''azienda. Lo stesso soggetto ha una riga per ogni azienda che lavora con lui (uq_resellers_ruolo_emittente), ciascuna col suo codice unico (uq_resellers_codice, generato da config.sistema_codici se non lo si scrive), descrizione, attivo e ritiro (obsoleto_dal). Ne'' il soggetto del ruolo (E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE) ne'' l''azienda (E_COLONNA_NON_MODIFICABILE) cambiano. La vede e la scrive l''operatore della sua azienda (rls_resellers_ef_whitelist). Lo nominano il billing account (anagrafiche.billing_account.reseller_id, al piu'' uno, della stessa azienda, uguale in tutta la famiglia padre-figli) e la fattura (vendite.fatture.reseller_id, preso dal billing account di fatturazione). Un reseller nominato non si spegne: si ritira con obsoleto_dal. Si crea con anagrafiche.fn_crea_reseller, per l''azienda di chi lo crea.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.resellers DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_resellers_ef_whitelist ON anagrafiche.resellers;

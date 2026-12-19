@@ -62,8 +62,10 @@ semantica si tocca un posto solo.
 
 - **Pura**, `LANGUAGE sql STABLE`: nessun raise, nessuna scrittura.
 - Il parametro è la segment_key **completa** emessa dalla lista: per i
-  contratti include `:M:<YYYY-MM>` (il push contratti è ricorrente mensile by
-  design — il mese successivo ha chiave diversa e resta `LIBERA`).
+  contratti include `:D:<AAAA-MM-DD>`, il giorno d'inizio del pezzo: ogni pezzo
+  ha la sua chiave, anche due che cominciano nello stesso mese, e il pezzo
+  successivo resta `LIBERA` (aggiornato il 19 dicembre 2026; prima era il mese,
+  `:M:<AAAA-MM>`, e il secondo pezzo di un mese risultava già inviato).
 - `fn_list_consumi_da_pushare` NON la usa: la sua chiave è un prefisso
   per-documento (`CONS:<uid>:%`), già corretto; lì il fix è stato solo
   rimuovere il filtro su `stato_emissione`.

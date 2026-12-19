@@ -67,12 +67,14 @@
 | trg_emittenti_fiscali_billing_account_z90_clienti_chiave_iud | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
 | trg_emittenti_fiscali_billing_account_z90_clienti_chiave_iud | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
 | trg_emittenti_fiscali_billing_account_z90_clienti_chiave_iud | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_clienti_chiave()` |
-| trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
 | trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
+| trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
 | trg_emittenti_fiscali_billing_account_z95_albero_emittente_iud | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_albero_emittente()` |
 | trg_emittenti_fiscali_billing_account_z95_istanza_ef_iud | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_istanza_emittente()` |
 | trg_emittenti_fiscali_billing_account_z95_istanza_ef_iud | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_istanza_emittente()` |
 | trg_emittenti_fiscali_billing_account_z95_istanza_ef_iud | AFTER | DELETE | `EXECUTE FUNCTION anagrafiche.trgfn_efba_guard_istanza_emittente()` |
+| trg_emittenti_fiscali_billing_account_z96_reseller_azienda_iu | AFTER | INSERT | `EXECUTE FUNCTION anagrafiche.trgfn_guard_ba_reseller_azienda('billing_account_id')` |
+| trg_emittenti_fiscali_billing_account_z96_reseller_azienda_iu | AFTER | UPDATE | `EXECUTE FUNCTION anagrafiche.trgfn_guard_ba_reseller_azienda('billing_account_id')` |
 
 ---
 {% include-markdown "signature-core.md" %}

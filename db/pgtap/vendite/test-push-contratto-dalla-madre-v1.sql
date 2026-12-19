@@ -7,6 +7,7 @@
 -- ChangeSet: 20261013-16 … -23
 -- Segnalazione: smoke BE su dbdev del 2026-10-13 (push batch CONTRATTO in
 --   ERRORE, «tipo_consumo non valido: UNA_TANTUM», commessa rimasta vuota).
+-- rev 2026-12-19 (brief-db-canone-due-pezzi-nello-stesso-mese §4): il pezzo del canone (test 12) si riconosce dalla chiave al giorno, :D:.
 -- rev 2026-10-30 (20261030-01, brief-db-contratto-righe-periodiche-in-commessa §6.12): la parte D prova il canone che parte a periodi (9, 10, 11, 12).
 -- rev 2026-10-26 (brief-modello-documento-vendita §11): i due contratti (della madre e quello aperto) si attivano con dbops.fn_pgtap_porta_a_stato, non piu' con l'UPDATE diretto dello stato che la porta del contratto ora rifiuta.
 -- ------------------------------------------------------------
@@ -393,7 +394,7 @@ SELECT ok(
      JOIN vendite.commesse_attivita ca
        ON vendite.fn_documento_uid_di_attivita(ca.sorgente_tipo_id, ca.segment_key) = c.uid::text
       AND ca.segment_key LIKE '%:R:' || (SELECT id FROM tmp_pc_aperto_righe
-                                          WHERE tipo_erogazione = 'CANONE') || ':M:%'
+                                          WHERE tipo_erogazione = 'CANONE') || ':D:%'
     GROUP BY c.id),
   '12) il pezzo del canone e'' in commessa, da oggi a fine mese per la frazione del mese, e un secondo giro non lo rimanda');
 

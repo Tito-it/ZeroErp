@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_soggetti_ruoli_stato`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -50,6 +50,11 @@ tabella».
 
 * **Le specializzazioni con una riga per ruolo**: fornitore, gestore, emittente, reseller, vettore, PSP, risorsa
   umana. La mappa sta nella vista, per `codice_interno`, che non cambia.
+* **Il reseller ha una riga per azienda** sullo stesso ruolo: il ruolo è acceso se una riga lo è, e ritirato
+  quando lo sono tutte le righe accese (`obsoleto_dal` è la data più lontana fra loro, vuota se una non ha
+  ritiro). La vista legge sotto la row level security di chi la interroga: l'operatore vede lo stato del ruolo
+  nella sua azienda, e il controllo che spegne il soggetto, che deve vederle tutte, la legge coi diritti del
+  proprietario.
 * **Un ruolo del tipo senza la sua riga** non è acceso: non si sceglie, e chi lo usa lo rifiuterebbe comunque.
 * **Il gestore** non ha interruttore: è acceso se la riga c'è.
 * **Il cliente e l'istituto di credito** hanno più righe per ruolo (una per billing account, una per filiale): lo

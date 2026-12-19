@@ -6,6 +6,8 @@
 --       in-commessa §7.7, lotti L11 … L16; decisioni di Tid del 2026-10-31:
 --       D-2 (c), D-2-bis (B), D-3 (b); difetti D-6, D-7).
 --       changeSet 20261031-29 … -43, seed tabelle_gestibili (riga 93).
+-- rev 2026-12-19 (brief-db-canone-due-pezzi-nello-stesso-mese §4): la chiave della
+--       quota fissa del kit finisce col giorno d'inizio del pezzo, :D:.
 --
 -- ⭐ TUTTO COSTRUITO. Un listino di quota fissa con una quota semplice (Q,
 --   mensile) e un kit (K = 2 x F1 + 1 x F2, prezzi 10 e 30: il kit vale 50,
@@ -310,7 +312,7 @@ SELECT ok(
   pg_temp.pezzi('C1', 'K') = '2026-02-15..2026-03-31:0.500000@50.00 2026-04-01..2026-06-30:1.000000@50.00 '
                           || '2026-07-01..2026-09-30:1.000000@50.00 2026-10-01..2026-12-31:1.000000@50.00'
   AND (SELECT bool_and(o.v ->> 'riga_id' IS NULL
-                       AND o.v ->> 'segment_key' LIKE '%:A:' || pg_temp.art('K')::text || ':M:%')
+                       AND o.v ->> 'segment_key' LIKE '%:A:' || pg_temp.art('K')::text || ':D:%')
          FROM tmp_lk_ott o WHERE o.k = 'C1' AND o.s = 'K'),
   '14) C1: la quota fissa del kit si addebita: 4 pezzi trimestrali a 50 (2 x 10 + 30), chiave sull''articolo');
 

@@ -1,0 +1,192 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL VERBO DEL RESELLER DELLA FAMIGLIA, SULLA RIGA DEL RESELLER
+#   Brief: brief-db-reseller §7.6.
+#
+# anagrafiche.fn_assegna_reseller_billing_account riceve la riga del reseller
+#   (p_reseller_id, anagrafiche.resellers.id) e la scrive in
+#   anagrafiche.billing_account.reseller_id (00_schema/20261219-02). Il parametro cambia
+#   nome: DROP + CREATE. La funzione e' plpgsql: nessuno ne dipende nel catalogo; la
+#   chiama il backend (la firma nuova e' nella richiesta al BE, brief §6.5).
+#   Base: 20261218-14, uguale al corpo vivo il 2026-12-19. I privilegi sono quelli di
+#   default della funzione nuova, come in 20261218-14.
+# Un reseller di un'altra azienda lo rifiuta al COMMIT il guard di 20261219-16
+#   (E_BA_RESELLER_ALTRA_AZIENDA); la policy del reseller non lo fa vedere a chi non e'
+#   della sua azienda.
+#
+# Rollback: la funzione di 20261218-14.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261219-12-recreate-fn-assegna-reseller-billing-account-reseller-id-mctit.yaml
+
+  - changeSet:
+      id: 20261219-12-recreate-fn-assegna-reseller-billing-account-reseller-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_assegna_reseller_billing_account(p_billing_account_id, p_reseller_id): il
+        reseller della famiglia sulla riga del reseller. Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION anagrafiche.fn_assegna_reseller_billing_account(
+                  anagrafiche.billing_account.id%TYPE,
+                  anagrafiche.billing_account.reseller_soggetto_ruolo_id%TYPE);
+
+              CREATE FUNCTION anagrafiche.fn_assegna_reseller_billing_account(
+                  p_billing_account_id         anagrafiche.billing_account.id%TYPE,
+                  p_reseller_id               anagrafiche.billing_account.reseller_id%TYPE)
+               -- quanti billing account ha scritto: un conteggio, nessuna colonna dietro
+               RETURNS integer
+               LANGUAGE plpgsql
+               VOLATILE
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_radice_id anagrafiche.billing_account.id%TYPE;
+                  -- quante righe ha scritto l'UPDATE: nessuna colonna dietro
+                  v_scritti   integer;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dare il reseller p_reseller_id (NULL:
+                  --   toglierlo) alla famiglia del billing account: il padre,
+                  --   o lui se non ne ha, e tutti i figli, in una sola
+                  --   istruzione. Ritorna quanti billing account ha scritto
+                  --   (0 se la famiglia ha gia' quel reseller).
+                  --
+                  -- Regole:
+                  --   - billing account mancante o non positivo:
+                  --     E_SCRIPT_CHIAMATA_NON_VALIDA; che non si vede:
+                  --     E_BILLING_ACCOUNT_NOT_FOUND;
+                  --   - il resto lo dicono i trigger di billing_account.
+                  -- =========================================================
+                  IF p_billing_account_id IS NULL OR p_billing_account_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_assegna_reseller_billing_account',
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('billing_account_id', p_billing_account_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_assegna_reseller_billing_account',
+                          'billing account mancante');
+                  END IF;
+
+                  SELECT COALESCE(ba.parent_account_id, ba.id)
+                    INTO v_radice_id
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = p_billing_account_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_assegna_reseller_billing_account',
+                          'E_BILLING_ACCOUNT_NOT_FOUND',
+                          jsonb_build_object('billing_account_id', p_billing_account_id),
+                          NULL::uuid,
+                          p_billing_account_id::text);
+                  END IF;
+
+                  -- Padre e figli insieme: il guard della famiglia, AFTER, li
+                  -- giudica a istruzione finita.
+                  UPDATE anagrafiche.billing_account ba
+                     SET reseller_id = p_reseller_id
+                   WHERE (ba.id = v_radice_id OR ba.parent_account_id = v_radice_id)
+                     AND ba.reseller_id IS DISTINCT FROM p_reseller_id;
+
+                  GET DIAGNOSTICS v_scritti = ROW_COUNT;
+                  RETURN v_scritti;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_assegna_reseller_billing_account(
+                  anagrafiche.billing_account.id%TYPE,
+                  anagrafiche.billing_account.reseller_id%TYPE) IS
+                'Madre: da'' il reseller p_reseller_id (NULL: lo toglie) alla famiglia del billing account p_billing_account_id, cioe'' al padre (o a lui, se non ne ha) e a tutti i figli, in una sola istruzione: il guard della famiglia (anagrafiche.fn_guard_albero_ba_reseller) li giudica insieme. Ritorna quanti billing account ha scritto (0 se avevano gia'' quel reseller). Un billing account con documenti non cambia reseller (E_BA_RESELLER_CON_STORIA); un reseller ritirato non si da'' (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA), uno spento nemmeno (E_ATTIVO_PADRE_NON_ATTIVO, al commit), uno di un''altra azienda nemmeno (E_BA_RESELLER_ALTRA_AZIENDA, al commit). Billing account mancante: E_SCRIPT_CHIAMATA_NON_VALIDA; che chi agisce non vede: E_BILLING_ACCOUNT_NOT_FOUND. Un membro della famiglia fuori dal perimetro di chi agisce non si scrive, e il guard della famiglia rifiuta. Non controlla il permesso (dominio anagrafiche). INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_assegna_reseller_billing_account(
+                  anagrafiche.billing_account.id%TYPE,
+                  anagrafiche.billing_account.reseller_id%TYPE);
+
+              CREATE FUNCTION anagrafiche.fn_assegna_reseller_billing_account(
+                  p_billing_account_id         anagrafiche.billing_account.id%TYPE,
+                  p_reseller_soggetto_ruolo_id anagrafiche.billing_account.reseller_soggetto_ruolo_id%TYPE)
+               -- quanti billing account ha scritto: un conteggio, nessuna colonna dietro
+               RETURNS integer
+               LANGUAGE plpgsql
+               VOLATILE
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_radice_id anagrafiche.billing_account.id%TYPE;
+                  -- quante righe ha scritto l'UPDATE: nessuna colonna dietro
+                  v_scritti   integer;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dare il reseller p_reseller_soggetto_ruolo_id (NULL:
+                  --   toglierlo) alla famiglia del billing account: il padre,
+                  --   o lui se non ne ha, e tutti i figli, in una sola
+                  --   istruzione. Ritorna quanti billing account ha scritto
+                  --   (0 se la famiglia ha gia' quel reseller).
+                  --
+                  -- Regole:
+                  --   - billing account mancante o non positivo:
+                  --     E_SCRIPT_CHIAMATA_NON_VALIDA; che non si vede:
+                  --     E_BILLING_ACCOUNT_NOT_FOUND;
+                  --   - il resto lo dicono i trigger di billing_account.
+                  -- =========================================================
+                  IF p_billing_account_id IS NULL OR p_billing_account_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_assegna_reseller_billing_account',
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('billing_account_id', p_billing_account_id),
+                          NULL::uuid,
+                          'anagrafiche.fn_assegna_reseller_billing_account',
+                          'billing account mancante');
+                  END IF;
+
+                  SELECT COALESCE(ba.parent_account_id, ba.id)
+                    INTO v_radice_id
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = p_billing_account_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_assegna_reseller_billing_account',
+                          'E_BILLING_ACCOUNT_NOT_FOUND',
+                          jsonb_build_object('billing_account_id', p_billing_account_id),
+                          NULL::uuid,
+                          p_billing_account_id::text);
+                  END IF;
+
+                  -- Padre e figli insieme: il guard della famiglia, AFTER, li
+                  -- giudica a istruzione finita.
+                  UPDATE anagrafiche.billing_account ba
+                     SET reseller_soggetto_ruolo_id = p_reseller_soggetto_ruolo_id
+                   WHERE (ba.id = v_radice_id OR ba.parent_account_id = v_radice_id)
+                     AND ba.reseller_soggetto_ruolo_id IS DISTINCT FROM p_reseller_soggetto_ruolo_id;
+
+                  GET DIAGNOSTICS v_scritti = ROW_COUNT;
+                  RETURN v_scritti;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_assegna_reseller_billing_account(
+                  anagrafiche.billing_account.id%TYPE,
+                  anagrafiche.billing_account.reseller_soggetto_ruolo_id%TYPE) IS
+                'Madre: da'' il reseller p_reseller_soggetto_ruolo_id (NULL: lo toglie) alla famiglia del billing account p_billing_account_id, cioe'' al padre (o a lui, se non ne ha) e a tutti i figli, in una sola istruzione: il guard della famiglia (anagrafiche.fn_guard_albero_ba_reseller) li giudica insieme. Ritorna quanti billing account ha scritto (0 se avevano gia'' quel reseller). Un billing account con documenti non cambia reseller (E_BA_RESELLER_CON_STORIA); un reseller ritirato non si da'' (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA), uno spento nemmeno (E_ATTIVO_PADRE_NON_ATTIVO, al commit). Billing account mancante: E_SCRIPT_CHIAMATA_NON_VALIDA; che chi agisce non vede: E_BILLING_ACCOUNT_NOT_FOUND. Un membro della famiglia fuori dal perimetro di chi agisce non si scrive, e il guard della famiglia rifiuta. Non controlla il permesso (dominio anagrafiche). INVOKER.';

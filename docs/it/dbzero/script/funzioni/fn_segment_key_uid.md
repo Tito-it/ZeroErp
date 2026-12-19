@@ -27,7 +27,7 @@ SELECT substring(p_segment_key
 $function$
 
 COMMENT ON FUNCTION script.fn_segment_key_uid(p_segment_key character varying)
-IS 'L''uid del documento da cui viene una riga di commessa, letto dalla chiave del push (<sorgente>:<uid>[:R:<riga>][:A:<articolo>][:M:<mese>][#...]): il secondo campo, se e'' un uuid in forma canonica; NULL altrimenti (le righe a mano MAN:<commessa>:<n>, una chiave fuori grammatica). La chiave la costruisce solo script.fn_segment_key, con l''uid del documento anche per i tipi a chiave id; le sorelle script.fn_segment_key_sorgente e script.fn_segment_key_riga ne leggono il codice e la riga. La usa vendite.fn_documento_uid_di_attivita, da cui la chiave del gruppo fatturabile. LANGUAGE sql IMMUTABLE senza SET: si espande in linea.';
+IS 'L''uid del documento da cui viene una riga di commessa, letto dalla chiave del push (<sorgente>:<uid>[:R:<riga>][:A:<articolo>][:D:<giorno>][#...]): il secondo campo, se e'' un uuid in forma canonica; NULL altrimenti (le righe a mano MAN:<commessa>:<n>, una chiave fuori grammatica). La chiave la costruisce solo script.fn_segment_key, con l''uid del documento anche per i tipi a chiave id; le sorelle script.fn_segment_key_sorgente e script.fn_segment_key_riga ne leggono il codice e la riga. La usa vendite.fn_documento_uid_di_attivita, da cui la chiave del gruppo fatturabile. LANGUAGE sql IMMUTABLE senza SET: si espande in linea.';
 ```
 
 </div>

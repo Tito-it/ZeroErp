@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -382,7 +382,14 @@ o quelle dell'azienda su cui sta lavorando) e la credenziale stessa. Le vesti de
 dei fornitori le vedono tutti. I legami di una veste a un profilo e a una regola di scope
 (`config.profili_accesso_bindings`, `config.identita_scope_bindings`) **seguono la veste**: si vedono e si
 scrivono se si vede la veste; un legame di reparto o di tipo di veste non appartiene a una veste e resta
-per tutti. Le regole che decidono su **tutte** le vesti di una credenziale (il flag di login del §9, la
+per tutti.
+
+**Anche il reseller è sotto la RLS.** La riga di `anagrafiche.resellers` è di un'azienda (lo stesso rivenditore ha
+una riga per ogni azienda con cui lavora): la vede e la scrive solo la veste `OPERATORE` che ha quell'azienda nel
+suo perimetro, nessun'altra veste. I controlli che devono vederle tutte (il soggetto che non si spegne sotto un
+reseller acceso, il reseller del billing account della sua azienda) girano coi diritti del proprietario.
+
+Le regole che decidono su **tutte** le vesti di una credenziale (il flag di login del §9, la
 natura persona o macchina, il conto del cliente) non dipendono da chi le fa scattare: girano coi diritti
 del proprietario, e vedono anche le vesti delle altre aziende.
 

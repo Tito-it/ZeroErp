@@ -110,7 +110,7 @@ BEGIN
            AND fs.valuta_id                   = g.valuta_id
            AND fs.emittente_soggetto_ruolo_id = g.emittente_soggetto_ruolo_id
            AND fs.registro_id                 = g.registro_id
-           AND fs.reseller_soggetto_ruolo_id  IS NOT DISTINCT FROM g.reseller_soggetto_ruolo_id
+           AND fs.reseller_id               IS NOT DISTINCT FROM g.reseller_id
            AND fs.utility_id                  IS NOT DISTINCT FROM g.utility_id
            AND fs.termine_pagamento_id        IS NOT DISTINCT FROM g.termine_pagamento_id
            AND fs.modalita_pagamento_id       IS NOT DISTINCT FROM g.modalita_pagamento_id

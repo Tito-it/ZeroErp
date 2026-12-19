@@ -152,7 +152,7 @@ SELECT ok(
 SELECT is(
   (SELECT array_agg(nome ORDER BY nome) FROM tmp_elementi_tsp),
   ARRAY['billing_account_id','emittente_soggetto_ruolo_id','modalita_pagamento_id',
-        'natura_doc_id','registro_id','reseller_soggetto_ruolo_id','serie',
+        'natura_doc_id','registro_id','reseller_id','serie',
         'termine_pagamento_id','tipo_doc_fiscale_id','utility_id','valuta_id']::text[],
   '2) La chiave ha esattamente gli 11 elementi attesi'
 );
@@ -220,7 +220,7 @@ SELECT ok(
       --    combacia mai e il test sarebbe rosso su ogni documento normale.
       AND f.serie                  IS NOT DISTINCT FROM NULLIF(k.chiave->>'serie','')::varchar
       AND f.utility_id             IS NOT DISTINCT FROM (k.chiave->>'utility_id')::int
-      AND f.reseller_soggetto_ruolo_id IS NOT DISTINCT FROM (k.chiave->>'reseller_soggetto_ruolo_id')::bigint
+      AND f.reseller_id            IS NOT DISTINCT FROM (k.chiave->>'reseller_id')::bigint
       AND f.termine_pagamento_id   IS NOT DISTINCT FROM (k.chiave->>'termine_pagamento_id')::bigint
       AND f.modalita_pagamento_id  IS NOT DISTINCT FROM (k.chiave->>'modalita_pagamento_id')::int
      FROM vendite.fatture f, tmp_chiave_tsp k
@@ -234,7 +234,7 @@ SELECT ok(
 -- L'ambito ha 7 colonne e non 9, e i due assenti NON sono una dimenticanza:
 --   · `registro_id` e' funzione pura di `tipo_doc_fiscale_id`
 --     (fn_get_registro_id), quindi non discrimina niente in piu';
---   · `reseller_soggetto_ruolo_id` e' determinato dal billing account, che
+--   · `reseller_id` e' determinato dal billing account, che
 --     nell'ambito c'e' gia'.
 -- Se un domani uno dei due smettesse di essere determinato, questo test
 -- resterebbe verde a torto: per questo l'elenco atteso e' scritto per esteso,

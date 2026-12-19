@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD CHE SPEGNE IL SOGGETTO VEDE I RESELLER DI TUTTE LE AZIENDE
+#   Brief: brief-db-reseller §7.6 (D-R-25 di Tid, 2026-12-19).
+#
+# anagrafiche.trgfn_soggetti_guard_ruoli_accesi legge anagrafiche.vw_soggetti_ruoli_stato,
+#   security_invoker. Con la row level security del reseller (00_schema/20261219-05)
+#   l'operatore dell'azienda A non vede il reseller acceso dell'azienda B sullo stesso
+#   soggetto: il ruolo gli risulterebbe spento, e il soggetto si spegnerebbe sotto il
+#   reseller di B. Il guard diventa SECURITY DEFINER, col search_path fissato (linee
+#   guida SQL §10.5): legge come il proprietario, che la policy non filtra. Il corpo
+#   nomina tutto per schema e non cambia: ALTER FUNCTION. Il COMMENT si riscrive.
+#
+# Rollback: torna INVOKER, col COMMENT di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261219-19-alter-trgfn-soggetti-guard-ruoli-accesi-definer-mctit.yaml
+
+  - changeSet:
+      id: 20261219-19-alter-trgfn-soggetti-guard-ruoli-accesi-definer
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_soggetti_guard_ruoli_accesi diventa SECURITY DEFINER: vede i reseller di
+        tutte le aziende. Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi()
+                  SECURITY DEFINER
+                  SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi() IS
+                'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con una riga della specializzazione accesa (il reseller ne ha una per azienda, e basta quella di un''azienda qualsiasi); il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO. SECURITY DEFINER: la vista e'' security_invoker, e sotto la row level security del reseller chi spegne il soggetto non vedrebbe il reseller acceso di un''altra azienda.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi()
+                  SECURITY INVOKER
+                  RESET search_path;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi() IS
+                'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con la specializzazione accesa; il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO.';

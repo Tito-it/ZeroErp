@@ -1,13 +1,13 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_resellers_guard_ruolo_reseller`
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
 > * [anagrafiche.resellers](/dbzero/anagrafiche/tabelle/resellers) — la specializzazione che presidia
-> * [anagrafiche.resellers_billing_account](/dbzero/anagrafiche/tabelle/resellers_billing_account) — il legame che nomina lo stesso ruolo, senza guard
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il billing account, che nomina la riga dei reseller
 > * [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli) — il ruolo `RE`
 >
 > Approfondimento funzioni:
@@ -27,9 +27,8 @@
 
 Il codice del ruolo è `RE`, lo stesso che il COMMENT della tabella nomina.
 
-Il guard presidia solo la tabella dei reseller. Il legame con i billing account,
-`anagrafiche.resellers_billing_account`, nomina il ruolo del reseller direttamente, e su quella tabella nessun
-guard di ruolo scatta: lì un ruolo di qualunque tipo è accettato.
+Il guard presidia solo la tabella dei reseller. Il billing account non ha bisogno di un guard suo: la sua
+chiave esterna punta alla riga di `anagrafiche.resellers`, che è sempre di un ruolo `RE`.
 
 ---
 
