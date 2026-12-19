@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_guard_ba_reseller_azienda.md" %}
 # ⚙️ Funzione `fn_guard_ba_reseller_azienda`
 
 ```sql

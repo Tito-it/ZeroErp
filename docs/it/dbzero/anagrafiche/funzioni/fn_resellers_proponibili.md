@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/anagrafiche/manual/fn_resellers_proponibili.md" %}
 # ⚙️ Funzione `fn_resellers_proponibili`
 
 ```sql

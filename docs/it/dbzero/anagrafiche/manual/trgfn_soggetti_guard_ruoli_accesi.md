@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_guard_ruoli_accesi`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,6 +8,7 @@
 >
 > * [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti) — la tabella su cui è montato, e il suo `attivo`
 > * [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli) — i nomi dei ruoli nella frase
+> * [anagrafiche.resellers](/dbzero/anagrafiche/tabelle/resellers) — il ruolo per azienda, sotto row level security
 >
 > Approfondimento viste:
 >
@@ -41,6 +42,16 @@ legge il soggetto: mentre il soggetto si spegne, la risposta sui ruoli non cambi
 
 ---
 
+### ⚠️ Vede i ruoli di tutte le aziende
+
+La funzione è `SECURITY DEFINER`. La vista dei ruoli gira coi permessi di chi la legge, e il reseller è una riga
+per azienda sotto row level security: l'operatore di un'azienda non vede il reseller acceso dell'altra sullo
+stesso soggetto. Con i permessi di chi spegne, il ruolo gli risulterebbe spento e il soggetto si spegnerebbe
+sotto il reseller dell'altra azienda. Il guard legge come il proprietario, che la policy non filtra: il soggetto
+è di tutte le aziende, e il suo spegnimento le guarda tutte.
+
+---
+
 ### La frase dice quanti e quali
 
 Il rifiuto porta il numero dei ruoli accesi e i loro nomi, in ordine e senza ripetizioni: chi spegne sa quale
@@ -63,6 +74,9 @@ spegnimento con i blocchi generati dall'automazione `ATTIVO`, con un loro codice
   di istanze, pratiche, risorse umane e titoli IVA; un vettore acceso ferma lo spegnimento, e la frase dice quanti
   e quali; spento il vettore, il soggetto si spegne coi suoi contatti, indirizzi e dati societari; un cliente, che
   non ha interruttore, lo ferma.
+* `db/pgtap/anagrafiche/test-reseller-per-azienda-v1.sql` (14, 16) — il soggetto non si spegne finché ha un
+  reseller acceso presso l'altra azienda, anche per l'operatore che quel reseller non lo vede; il guard è
+  `SECURITY DEFINER`.
 
 ---
 
@@ -70,6 +84,7 @@ spegnimento con i blocchi generati dall'automazione `ATTIVO`, con un loro codice
 
 * 2026-12-01 — nasce con le regole dello spegnimento del soggetto: prima lo fermavano anche le sue parti
   (contatti, dati societari, indirizzi, conti), che da allora restano col soggetto spento.
+* 2026-12-19 — diventa `SECURITY DEFINER` quando il reseller entra in row level security per azienda.
 
 ---
 
