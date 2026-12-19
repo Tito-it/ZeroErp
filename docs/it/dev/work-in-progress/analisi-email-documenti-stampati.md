@@ -1,24 +1,25 @@
 # Analisi del modello — La mail del documento stampato: alla controparte, dall'operatore, nell'azienda
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-01
+## ⏭️ Chi riparte — aggiornato al 2026-12-19
 
-**Riparte: la sessione DB**, col brief del giro 1 (§6.1). Le decisioni di modello sono tutte prese il 2026-12-01
-(D-0 … D-10, §8), e la fusione col brief degli endpoint senza porta è fatta (passo 3).
+**Riparte: Tid, col via allo sviluppo** di [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md),
+il brief DB del giro 1 scritto il 2026-12-19; le sue D-11 … D-14 sono accolte come proposte lo stesso giorno. Le decisioni di modello di questa analisi sono prese il 2026-12-01
+(D-0 … D-10, §8). ⚠️ Due punti dell'analisi sono superati da fatti successivi, e il brief li riapre: la funzione da
+estendere del §3.1 è ritirata dal 2026-12-03 (D-11), e l'evento del §3.3 nasce all'esito, non alla conferma (D-12).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ~~Tid~~ | ~~D-0 (tema su tutte le famiglie di documenti), D-1 … D-5~~: accolte il 2026-12-01 | §8 | — |
 | 2 | ~~Tid~~ | ~~D-6 … D-10~~: decise il 2026-12-01 (D-6 diversa dalla proposta: destinatari liberi) | §8 | — |
 | 3 | ~~Tid~~ | ~~La fusione con il §1 di [brief-be-endpoint-senza-porta](../work-done/2026/brief-be-endpoint-senza-porta.md)~~: decisa il 2026-12-01; quel brief è chiuso e archiviato, l'outbox aperto all'operatore e l'azione `invia_email` stanno qui | §1.3 | — |
-| 4 | sessione DB | Il brief DB del giro 1: colonne, allegato da documento, controparte, azioni, RLS, verbi, template, pgTAP | §6.1 | — |
+| 4 | sessione DB | ✅ Il brief DB del giro 1, [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) (2026-12-19); D-11 … D-14 accolte lo stesso giorno; il giro aspetta il via di Tid | §6.1 | — |
 | 5 | team BE/FE | Il giro BE: bozza dal documento, invio con gli allegati della stampa, filtri del registro, porta sull'azione | §6.2 | 4 |
 | 6 | team BE/FE | Il giro FE: la composizione dalla stampa, lo storico nel documento e nella scheda della controparte | §6.3 | 5 |
 | 7 | team BE/FE + doc | Le guide indietro (§7), nello stesso giro che costruisce | §7 | 4, 5, 6 |
 | 8 | Tid | Il collaudo a video | — | 6 |
 
-**Decisioni aperte di Tid:** nessuna.
-**Da committare:** questo documento (2026-12-01), con la chiusura di
-[brief-be-endpoint-senza-porta](../work-done/2026/brief-be-endpoint-senza-porta.md) dello stesso giorno.
+**Decisioni aperte di Tid:** nessuna (D-11 … D-14 del brief DB accolte il 2026-12-19).
+**Da committare:** questa testata e il brief DB (2026-12-19).
 
 > **Chi scrive:** sessione BE (`dev/backend-tid`), 2026-12-01, su richiesta di Tid. **A chi:** Tid, poi la
 > sessione DB e il team BE/FE.

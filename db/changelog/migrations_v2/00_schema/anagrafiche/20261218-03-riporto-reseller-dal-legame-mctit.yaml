@@ -27,7 +27,17 @@
 #   documenti, che invece il riporto deve poter fare (il reseller c'era gia', solo in
 #   un'altra tabella). Da zero 00_schema e 20_code girano per numero: -03 viene prima.
 #   La tabella si ritira dopo, in 80_data/20261218-05.
-# Da zero la tabella e' vuota e il blocco non scrive niente. Fatto datato: il
+# Da zero la tabella e' vuota e il blocco esce subito, prima di ogni controllo:
+#   non c'e' niente da riportare, e il punto 4 chiede la data operativa, cioe' il
+#   parametro SYSTEM_FUSO_ORARIO, che da zero nasce dopo (70_dati_sistema). Il
+#   planner valuta la funzione STABLE per stimare la selettivita' anche su una
+#   tabella vuota: senza l'uscita, il build da zero muore su E_CONFIG_MANCANTE
+#   (2026-12-19). Un database con righe nel legame e' un database gia' vissuto,
+#   dove il parametro c'e'.
+# ⚠️ validCheckSums: il checksum di prima (9:1bdbafa2…) e' quello applicato su
+#   dbdev e scratch il 2026-12-19; l'uscita anticipata non cambia niente dove la
+#   tabella aveva righe o era gia' passata.
+# Fatto datato: il
 #   2026-12-18 la tabella e' vuota anche su scratch e dbdev; il blocco resta scritto
 #   per tutte le righe che la tabella ammette.
 # L'UPDATE e' un dato di dominio e passa dai trigger della tabella (audit, storico).
@@ -43,6 +53,8 @@ databaseChangeLog:
       id: 20261218-03-riporto-reseller-dal-legame
       author: mctit
       runOnChange: false
+      validCheckSums:
+        - 9:1bdbafa2e3bc592a683d7a3796f5bc11
       failOnError: true
       comment: >
         Riporta il reseller da anagrafiche.resellers_billing_account alla colonna
@@ -59,6 +71,12 @@ databaseChangeLog:
                   -- l'elenco dei casi trovati, per il messaggio: nessuna colonna dietro
                   v_elenco text;
               BEGIN
+                  -- Niente legami, niente riporto: da zero si esce qui, prima del punto 4
+                  -- (la data operativa non c'e' ancora).
+                  IF NOT EXISTS (SELECT 1 FROM anagrafiche.resellers_billing_account) THEN
+                      RETURN;
+                  END IF;
+
                   -- 1. Piu' di un legame per billing account.
                   SELECT string_agg(x.billing_account_id::text, ', ' ORDER BY x.billing_account_id)
                     INTO v_elenco
