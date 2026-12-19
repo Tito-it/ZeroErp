@@ -49,6 +49,14 @@ Indice test eseguiti:
 32) test_crea_cliente_garanzia_importo_sbagliato_400_col_campo — idem in nascita, garanzia_tipo compreso (2026-12-01)
 33) test_garanzia_tipo_codice_qualunque_passa_com_e — il codice del catalogo passa senza maiuscolo né tetto a una lettera (2026-12-01)
 34) test_form_defaults_tipo_garanzia_proposto — i valori proposti al form vengono dal repository, cioè dal DB (2026-12-01)
+35) test_lookup_resellers_dal_billing_account_del_cliente — il picker legge il BA del cliente (brief-db-reseller §6.5, 2026-12-19)
+36) test_lookup_resellers_cliente_non_trovato — cliente inesistente → E_ANAG_NOT_FOUND, il picker non parte
+37) test_assegna_reseller_ok — il verbo sul BA del cliente, risponde quanti BA ha scritto
+38) test_assegna_reseller_null_lo_toglie — `reseller_id: null` arriva al verbo come None
+39) test_assegna_reseller_chiave_mancante — corpo senza `reseller_id` → 400, il verbo non parte
+40) test_assegna_reseller_chiave_estranea — chiave fuori contratto → 400, il verbo non parte
+41) test_assegna_reseller_id_non_valido — 0, negativo, testo, booleano → 400 col campo
+42) test_assegna_reseller_cliente_non_trovato — cliente inesistente → E_ANAG_NOT_FOUND
 """
 
 from unittest import TestCase
@@ -831,3 +839,95 @@ class TestCreaClienteGuardEmittente(TestCase):
         # L'eccezione DB sale invariata; il middleware/translator la
         # estrae come E_BA_ADMIN_GLOBALE_VIETATO via _APP_ERROR_CODE_RE.
         self.assertIn("E_BA_ADMIN_GLOBALE_VIETATO", str(ctx.exception))
+
+
+# =================================================================
+# Reseller del cliente (brief-db-reseller §6.5, 2026-12-19)
+# =================================================================
+# ⚠️ Qui si prova il TRASPORTO (quale BA, quale valore): i rifiuti del verbo
+#    (documenti, famiglia, altra azienda, ritirato) sono dei guard del DB, e li
+#    provano i pgTAP del reseller e `tests/db/test_cliente_reseller_db.py`.
+
+class TestResellerCliente(TestCase):
+
+    @patch(CLI_REPO, autospec=True)
+    def test_lookup_resellers_dal_billing_account_del_cliente(self, mock_repo):
+        repo = mock_repo.return_value
+        repo.get_cliente.return_value = {"id": 1, "billing_account_id": 77}
+        repo.list_resellers_proponibili.return_value = [{"id": 5, "codice": "RES-1", "descrizione": "R"}]
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        self.assertEqual(
+            ClientiService().lookup_resellers(1),
+            [{"id": 5, "codice": "RES-1", "descrizione": "R"}],
+        )
+        repo.list_resellers_proponibili.assert_called_once_with(77)
+
+    @patch(CLI_REPO, autospec=True)
+    def test_lookup_resellers_cliente_non_trovato(self, mock_repo):
+        repo = mock_repo.return_value
+        repo.get_cliente.return_value = None
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        with self.assertRaises(ServiceError) as ctx:
+            ClientiService().lookup_resellers(999)
+        self.assertEqual(ctx.exception.code, "E_ANAG_NOT_FOUND")
+        repo.list_resellers_proponibili.assert_not_called()
+
+    @patch(CLI_REPO, autospec=True)
+    def test_assegna_reseller_ok(self, mock_repo):
+        repo = mock_repo.return_value
+        repo.get_cliente.return_value = {"id": 1, "billing_account_id": 77}
+        repo.assegna_reseller.return_value = 3
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        esito = ClientiService().assegna_reseller(1, {"reseller_id": 5})
+        self.assertEqual(esito, {"billing_account_aggiornati": 3})
+        repo.assegna_reseller.assert_called_once_with(77, 5)
+
+    @patch(CLI_REPO, autospec=True)
+    def test_assegna_reseller_null_lo_toglie(self, mock_repo):
+        repo = mock_repo.return_value
+        repo.get_cliente.return_value = {"id": 1, "billing_account_id": 77}
+        repo.assegna_reseller.return_value = 1
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        ClientiService().assegna_reseller(1, {"reseller_id": None})
+        repo.assegna_reseller.assert_called_once_with(77, None)
+
+    @patch(CLI_REPO, autospec=True)
+    def test_assegna_reseller_chiave_mancante(self, mock_repo):
+        repo = mock_repo.return_value
+        repo.get_cliente.return_value = {"id": 1, "billing_account_id": 77}
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        with self.assertRaises(ServiceError) as ctx:
+            ClientiService().assegna_reseller(1, {})
+        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+        repo.assegna_reseller.assert_not_called()
+
+    @patch(CLI_REPO, autospec=True)
+    def test_assegna_reseller_chiave_estranea(self, mock_repo):
+        repo = mock_repo.return_value
+        repo.get_cliente.return_value = {"id": 1, "billing_account_id": 77}
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        with self.assertRaises(ServiceError) as ctx:
+            ClientiService().assegna_reseller(1, {"reseller_id": 5, "billing_account_id": 9})
+        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+        repo.assegna_reseller.assert_not_called()
+
+    @patch(CLI_REPO, autospec=True)
+    def test_assegna_reseller_id_non_valido(self, mock_repo):
+        repo = mock_repo.return_value
+        repo.get_cliente.return_value = {"id": 1, "billing_account_id": 77}
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        for valore in (0, -3, "abc", True, 1.5):
+            with self.subTest(valore=valore), self.assertRaises(ServiceError) as ctx:
+                ClientiService().assegna_reseller(1, {"reseller_id": valore})
+            self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+        repo.assegna_reseller.assert_not_called()
+
+    @patch(CLI_REPO, autospec=True)
+    def test_assegna_reseller_cliente_non_trovato(self, mock_repo):
+        repo = mock_repo.return_value
+        repo.get_cliente.return_value = None
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        with self.assertRaises(ServiceError) as ctx:
+            ClientiService().assegna_reseller(999, {"reseller_id": 5})
+        self.assertEqual(ctx.exception.code, "E_ANAG_NOT_FOUND")
+        repo.assegna_reseller.assert_not_called()

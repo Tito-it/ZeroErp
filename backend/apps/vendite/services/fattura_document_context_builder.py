@@ -290,9 +290,11 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
             },
             # Campi «ricchi» del template. Chiavi SEMPRE presenti (StrictUndefined
             # → chiave mancante = errore); il template le guarda con {% if %},
-            # quindi None = riga omessa. `agente` NON e' mantenuto come dato
-            # di testata di questa fattura (reseller a NULL) → resta None
-            # finché il flusso a monte non lo popola (documentato nel brief).
+            # quindi None = riga omessa. `agente_denominazione` non la proietta
+            # nessuna lettura della testata: resta None. ⚠️ Non e' il reseller:
+            # la fattura porta `reseller_id` (dal 2026-12-19, preso dal billing
+            # account di fatturazione, brief-db-reseller §7.6), e la stampa per
+            # ora non lo mostra (Tid, 2026-12-19, brief §6.6.4).
             # `pagamento` è sorgentato (JOIN sotto).
             "agente_denominazione": testata.get("agente_denominazione"),
             # Forma 6: la lista, `[]` se la fattura non cita niente.

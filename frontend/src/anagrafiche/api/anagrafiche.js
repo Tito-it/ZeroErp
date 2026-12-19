@@ -423,6 +423,19 @@ export function updateCliente(clienteId, payload) {
   return api.patch(`${BASE}/clienti/${clienteId}/`, payload)
 }
 
+// Scopo: il reseller del cliente (brief-db-reseller §6.5). Il picker: i
+// reseller dell'azienda del billing account del cliente, accesi e non
+// ritirati (`{results: [{id, codice, descrizione}]}`).
+export function lookupResellersCliente(clienteId) {
+  return api.get(`${BASE}/clienti/${clienteId}/reseller/lookup/`)
+}
+
+// Scopo: da' il reseller al cliente (`null` lo toglie): il DB scrive la
+// famiglia intera del billing account e risponde quanti ne ha cambiati.
+export function assegnaResellerCliente(clienteId, resellerId) {
+  return api.post(`${BASE}/clienti/${clienteId}/reseller/`, { reseller_id: resellerId })
+}
+
 // Lista utility "guidate da emittente" per un BA esistente.
 // Refactor operatore-emittenti, sez. 3 del WIP. Ritorna utility ammesse
 // per il ruolo del soggetto del BA filtrate sull'emittente associato +

@@ -18,6 +18,8 @@ from apps.anagrafiche.api.views_clienti import (
     ClientiDetailView,
     ClientiExportView,
     ClientiFormDefaultsView,
+    ClientiResellerLookupView,
+    ClientiResellerView,
     ClientiView,
 )
 from apps.anagrafiche.api.views_risorse_umane import RisorseUmaneLookupView
@@ -129,6 +131,13 @@ urlpatterns = [
     # I valori che il form di un cliente nuovo propone (il tipo di garanzia).
     path("clienti/form-defaults/", ClientiFormDefaultsView.as_view(), name="anagrafiche-clienti-form-defaults"),
     path("clienti/<int:cliente_id>/", ClientiDetailView.as_view(), name="anagrafiche-clienti-detail"),
+    # Il reseller del cliente (brief-db-reseller §6.5): il picker e il verbo.
+    path(
+        "clienti/<int:cliente_id>/reseller/lookup/",
+        ClientiResellerLookupView.as_view(),
+        name="anagrafiche-clienti-reseller-lookup",
+    ),
+    path("clienti/<int:cliente_id>/reseller/", ClientiResellerView.as_view(), name="anagrafiche-clienti-reseller"),
     path(
         "clienti/<int:cliente_id>/invita-portale/",
         ClientiInvitaPortaleView.as_view(),
