@@ -31,6 +31,10 @@
 //     si legge e il form lo mostra (prima restava il form della creazione)
 // 11. creato su un soggetto da verificare: il drawer propone la verifica (punto
 //     7 di brief-db-accessi-area-clienti); su un soggetto verificato no
+// 12. reseller (brief-db-reseller §6.5): in modifica la sezione mostra il
+//     reseller e il ritiro; «Cambia» apre il dialog; spento col motivo del DB
+//     quando il cliente ha documenti; in sola lettura non c'e'
+// 13. reseller salvato: si rilegge il dettaglio, il form non si ripopola
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -121,6 +125,7 @@ vi.mock('../composables/collegaIndirizzoSoggettoForm', () => ({ collegaIndirizzo
 vi.mock('../composables/raccogliFormInline', () => ({ raccogliFormInline: () => ({}) }))
 
 const { monta } = await import('../../../test/montaggio')
+const { READONLY_KEY } = await import('../../core/composables/useReadonlyMode')
 const { default: ClienteDrawer } = await import('./ClienteDrawer.vue')
 
 // Il guscio: il corpo com'e', e un Salva che fa cio' che fa quello vero.
@@ -365,5 +370,97 @@ describe('ClienteDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
       .find((s) => s.props('rel') === 'config.tipi_garanzia')
     expect(tendina.props('modelValue')).toBe('D')
     expect(tendina.props('voceCorrente')).toEqual({ codice_interno: 'D', codice: 'D', descrizione: 'Deposito' })
+  })
+})
+
+// === Reseller (brief-db-reseller §6.5) ===
+// Il dialog ha il suo spec: qui un finto che dice con che cosa e' aperto.
+const ResellerDialogFinto = defineComponent({
+  name: 'ResellerDialogFinto',
+  props: {
+    visible: { type: Boolean, default: false },
+    clienteId: { type: Number, default: null },
+    resellerAttualeId: { type: Number, default: null },
+  },
+  emits: ['update:visible', 'saved'],
+  render: () => null,
+})
+
+const DETTAGLIO = {
+  id: 7, garanzia_tipo: 'D', garanzia_importo: 0,
+  ba_reseller_id: 3, ba_reseller_codice: 'RES-000003', ba_reseller_descrizione: 'Alfa',
+  ba_reseller_obsoleto_dal: null,
+  can_cambia_reseller: true, can_cambia_reseller_reason: null,
+  can_cambia_reseller_reason_key: null, can_cambia_reseller_dettaglio: null,
+}
+
+async function apriInModifica(dettaglio, { readonly = false } = {}) {
+  fetchDetail.mockResolvedValue(dettaglio)
+  const w = monta(ClienteDrawer, { visible: false, mode: 'edit', clienteId: 7 }, {
+    messages: { anagrafiche: { clienti: {
+      reseller_cambia: 'Cambia reseller', reseller_nessuno: 'Nessun reseller',
+      reseller_ritirato_dal: 'Ritirato dal {data}',
+    } } },
+    global: {
+      provide: { [READONLY_KEY]: ref(readonly) },
+      stubs: {
+        AppDrawer: AppDrawerFinto,
+        SoggettoResolver: ResolverFinto,
+        LookupSelect: LookupSelectFinta,
+        SoggettoMessageBanner: Vuoto,
+        SoggettoPreviewBadges: Vuoto,
+        ContattoForm: Vuoto,
+        IndirizzoSoggettoForm: Vuoto,
+        ResellerClienteDialog: ResellerDialogFinto,
+      },
+    },
+  })
+  await w.setProps({ visible: true })
+  await flushPromises()
+  return w
+}
+
+const cambia = (w) => w.findAll('button').find((b) => b.text() === 'Cambia reseller')
+
+describe('ClienteDrawer — reseller del cliente', () => {
+  beforeEach(() => {
+    fetchDetail.mockReset()
+    lookupUtility.mockReset().mockResolvedValue({ data: { data: [] } })
+    formDefaults.mockReset().mockResolvedValue({ data: { data: {} } })
+  })
+
+  it('12. la sezione mostra il reseller; Cambia apre il dialog; spento col motivo; in lettura non c\'e\'', async () => {
+    const w = await apriInModifica({ ...DETTAGLIO, ba_reseller_obsoleto_dal: '2026-12-01' })
+    expect(w.find('#cliente-reseller').element.value).toBe('RES-000003 — Alfa')
+    expect(w.text()).toContain('Ritirato dal')
+    const dialog = w.findComponent(ResellerDialogFinto)
+    expect(dialog.props('resellerAttualeId')).toBe(3)
+    expect(dialog.props('visible')).toBe(false)
+    await cambia(w).trigger('click')
+    expect(dialog.props('visible')).toBe(true)
+
+    const spento = await apriInModifica({
+      ...DETTAGLIO, ba_reseller_id: null,
+      can_cambia_reseller: false, can_cambia_reseller_reason: 'BA_CON_STORIA',
+    })
+    expect(spento.find('#cliente-reseller').element.value).toBe('Nessun reseller')
+    expect(cambia(spento).attributes('disabled')).toBeDefined()
+
+    const lettura = await apriInModifica(DETTAGLIO, { readonly: true })
+    expect(cambia(lettura)).toBeUndefined()
+  })
+
+  it('13. reseller salvato: si rilegge il dettaglio, il form non si ripopola', async () => {
+    const w = await apriInModifica(DETTAGLIO)
+    const tipo = () => w.findAllComponents(LookupSelectFinta)
+      .find((s) => s.props('rel') === 'config.tipi_garanzia')
+    tipo().vm.$emit('update:modelValue', 'F')
+    await flushPromises()
+    fetchDetail.mockResolvedValue({ ...DETTAGLIO, ba_reseller_id: 4, ba_reseller_codice: 'RES-000004', ba_reseller_descrizione: 'Beta' })
+    w.findComponent(ResellerDialogFinto).vm.$emit('saved', { billing_account_aggiornati: 1 })
+    await flushPromises()
+    expect(fetchDetail).toHaveBeenCalledTimes(2)
+    expect(w.find('#cliente-reseller').element.value).toBe('RES-000004 — Beta')
+    expect(tipo().props('modelValue')).toBe('F')
   })
 })

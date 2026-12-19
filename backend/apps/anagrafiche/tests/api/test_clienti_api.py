@@ -13,6 +13,13 @@ Indice test eseguiti:
  3) test_get_clienti_propaga_scope_emittente — GET risolve scope via PermissionResolver
  4) test_form_defaults_tipo_garanzia_proposto — GET form-defaults: la rotta (prima del
     dettaglio per id) e l'envelope coi valori del service (2026-12-01)
+ 5) test_reseller_lookup_envelope_results — GET …/reseller/lookup/: l'envelope dei lookup
+    (`{"results": [...]}`), dal service col cliente del percorso (2026-12-19)
+ 6) test_reseller_post_passa_il_corpo_al_service — POST …/reseller/: corpo e cliente al
+    service, la risposta col numero dei billing account scritti
+ 7) test_reseller_post_errore_del_service — il rifiuto del verbo esce nell'envelope d'errore
+ 8) test_reseller_post_chiede_modifica — la POST del reseller chiede `change` sul cliente,
+    come il PATCH, non `add` (/verifica 2026-12-19); il picker chiede `view`
 """
 
 import json
@@ -98,3 +105,65 @@ class TestClientiPatchApi(JwtMockedApiTest):
         self.assertIn(resp.status_code, (400, 404, 422))
         body = resp.json()
         self.assertEqual(body["error"]["code"], "E_ANAG_NOT_FOUND")
+
+    @patch(_AUTH, return_value=(Mock(), None))
+    @patch(_SVC)
+    def test_reseller_lookup_envelope_results(self, mock_svc_cls, _auth):
+        """GET /anagrafiche/clienti/{id}/reseller/lookup/ — `{"results": [...]}`."""
+        righe = [{"id": 5, "codice": "RES-0000001", "descrizione": "Rivenditore"}]
+        mock_svc_cls.return_value.lookup_resellers.return_value = righe
+        resp = self.client.get("/api/v1/anagrafiche/clienti/7/reseller/lookup/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["data"], {"results": righe})
+        mock_svc_cls.return_value.lookup_resellers.assert_called_once_with(7)
+
+    @patch(_AUTH, return_value=(Mock(), None))
+    @patch(_SVC)
+    def test_reseller_post_passa_il_corpo_al_service(self, mock_svc_cls, _auth):
+        """POST /anagrafiche/clienti/{id}/reseller/ — il verbo dal service."""
+        mock_svc_cls.return_value.assegna_reseller.return_value = {"billing_account_aggiornati": 2}
+        resp = self.client.post(
+            "/api/v1/anagrafiche/clienti/7/reseller/",
+            data=json.dumps({"reseller_id": 5}),
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="reseller-test-1",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["data"], {"billing_account_aggiornati": 2})
+        mock_svc_cls.return_value.assegna_reseller.assert_called_once_with(7, {"reseller_id": 5})
+
+    @patch(_AUTH, return_value=(Mock(), None))
+    @patch(_SVC)
+    def test_reseller_post_errore_del_service(self, mock_svc_cls, _auth):
+        """Il rifiuto del verbo (qui il cliente con documenti) esce col suo codice."""
+        mock_svc_cls.return_value.assegna_reseller.side_effect = ServiceError(
+            code="E_BA_RESELLER_CON_STORIA", message="Il cliente ha gia' documenti.",
+        )
+        resp = self.client.post(
+            "/api/v1/anagrafiche/clienti/7/reseller/",
+            data=json.dumps({"reseller_id": 5}),
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="reseller-test-2",
+        )
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json()["error"]["code"], "E_BA_RESELLER_CON_STORIA")
+
+
+class TestClientiResellerPermesso(JwtMockedApiTest):
+    """Il permesso che il reseller del cliente chiede (senza richiesta HTTP)."""
+
+    def test_reseller_post_chiede_modifica(self):
+        from apps.anagrafiche.api.views_clienti import (
+            ClientiDetailView,
+            ClientiResellerLookupView,
+            ClientiResellerView,
+        )
+        from apps.core.api.permissions import ZeroERPPermission
+
+        self.assertEqual(ClientiResellerView.model_permission, ClientiDetailView.model_permission)
+        self.assertEqual(
+            ZeroERPPermission.tipo_accesso(ClientiResellerView, method="POST"),
+            ZeroERPPermission.tipo_accesso(ClientiDetailView, method="PATCH"),
+        )
+        self.assertEqual(ZeroERPPermission.tipo_accesso(ClientiResellerView, method="POST"), "change")
+        self.assertEqual(ZeroERPPermission.tipo_accesso(ClientiResellerLookupView, method="GET"), "view")

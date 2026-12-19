@@ -1,8 +1,9 @@
 # Brief DB — Il reseller: il codice, il legame col billing account nel tempo, il reseller della fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-19 (notte, dopo il commit del giro 2)
+## ⏭️ Chi riparte — aggiornato al 2026-12-19 (sera tardi, dopo il giro BE/FE)
 
-**Riparte: il team BE/FE** col §6.5, picker compreso, dopo la PR di Tid verso `Tito-dev`; il reseller si dà solo dopo la nascita del cliente (D-R-29, §7.7). Il giro 2 (§7.6, `20261219-01` … `-23`) è applicato da Tid il 2026-12-19, insieme al giro del canone e al suo script una tantum: pgTAP verdi, verifica eseguita, doc auto-generata rigenerata, committato su `dev/db-tid` lo stesso giorno. Il lato DB non ha altro da fare fino alle domande del BE; poi l'archiviazione (passo 8).
+**Riparte: il team DB** con la richiesta di §6.6.2: la vista, la lista e il modello di permesso dei reseller (il punto 4 di §6.5, che il BE non può cominciare), e la `reason_key` della check del reseller. Poi il team BE/FE riprende col punto 4. Il BE/FE ha fatto i punti 2, 3, 5 e 6 (§6.6.1, 2026-12-19): il reseller si dà e si toglie dal drawer del cliente, col picker e col motivo del DB sul pulsante. **Da committare**, su `dev/backend-tid`.
+*Prima, 2026-12-19 notte:* ripartiva il team BE/FE col §6.5, picker compreso, dopo la PR di Tid verso `Tito-dev`; il reseller si dà solo dopo la nascita del cliente (D-R-29, §7.7). Il giro 2 (§7.6, `20261219-01` … `-23`) è applicato da Tid il 2026-12-19, insieme al giro del canone e al suo script una tantum: pgTAP verdi, verifica eseguita, doc auto-generata rigenerata, committato su `dev/db-tid` lo stesso giorno. Il lato DB non ha altro da fare fino alle domande del BE; poi l'archiviazione (passo 8).
 Il giro 1 è chiuso lato DB il 2026-12-19: changeSet `20261218-01` … `-15`, `-17`, `-18` e `-19` (la verifica: `fn_codice_reseller_o_nessuno`
 torna INVOKER, §6.1) applicati da Tid su scratch e dbdev, pgTAP verdi, doc auto-generata rigenerata, committato. I numeri `-16` e `-20` sono liberi. D-R-0 è decisa il 2026-12-16: un billing
 account ha al massimo un reseller, e un reseller diverso vuole un billing account nuovo. Nasce dal T8c di [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) (§25.4), da
@@ -17,17 +18,19 @@ corretto sulla RLS.
 | 2-bis | ✅ Tid | D-R-8 (il padre unico per cliente e azienda resta) e D-R-9, che ne consegue (2026-12-16) | §4-ter | — |
 | 3 | ✅ sessione DB | Il giro: pgTAP rosso, changeSet, prova sullo scratch, doc e guide (2026-12-18) | §5, §6 | — |
 | 4 | ✅ Tid | Apply, `ci_apply` e pgTAP verdi, doc auto-generata, commit (2026-12-19) | §6.4 | 3 |
-| 5 | team BE/FE | La richiesta al BE: il reseller dopo la nascita del cliente, finché non ci sono documenti; la nascita dei reseller per azienda; il picker; i codici d'errore | §6.5 | 7-bis |
+| 5 | ✅ team BE/FE | La richiesta al BE, punti 2, 3, 5 e 6: il reseller dopo la nascita del cliente, finché non ci sono documenti; il picker; i codici d'errore; le colonne (2026-12-19, da committare) | §6.5, §6.6.1 | 7-bis |
+| 5-bis | sessione DB | La richiesta del BE: vista di dettaglio, lista e modello di permesso dei reseller; la `reason_key` di `fn_check_ba_reseller_modificabile` | §6.6.2 | 5 |
+| 5-ter | team BE/FE | Il punto 4 di §6.5: la lista, la nascita, il dettaglio e il ritiro dei reseller | §6.5, §6.6.3 | 5-bis |
 | 6 | ✅ Tid | D-R-16: fornitore, venditore e distributore per azienda; vettore, PSP e istituto di credito no (2026-12-19) | §7.1 | — |
 | 6-bis | ✅ Tid | D-R-17 … D-R-23: venditore e distributore, la vista, il ritiro per azienda, il fornitore, le vesti, le viste da proprietario (2026-12-19) | §7.3, §7.4 | — |
 | 6-ter | ✅ sessione DB | Il censimento prima del giro 2: guide, `FO`/`VE`/`DI`, lettori di `resellers.obsoleto_dal`, policy (2026-12-19) | §7.5 | — |
 | 6-quater | ✅ Tid | D-R-24 … D-R-28: un reseller per azienda; fornitore, venditore e distributore dopo (2026-12-19) | §7.5, §7.6 | 6-ter |
 | 7 | ✅ sessione DB | Il giro 2: il reseller per azienda, scritto e provato; rivisto da `/verifica-db` (2026-12-19) | §7.6, §7.7 | 6-quater |
 | 7-bis | Tid | ✅ Apply di `20261219-01` … `-23` (con i CSV del giro), pgTAP verdi, verifica, doc auto-generata, commit (2026-12-19) | §7.6, §7.7 | 7 |
-| 8 | sessione DB | Archiviazione in `work-done/` | — | 5, 7 |
+| 8 | sessione DB | Archiviazione in `work-done/` | — | 5-ter, 7 |
 
-**Decisioni aperte di Tid:** nessuna. Prese: D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
-**Da committare:** niente: il giro 2, i due brief e la doc sono committati il 2026-12-19; il giro 1 lo era già.
+**Decisioni aperte di Tid:** nessuna. Prese: D-R-31, la stampa della fattura per ora non mostra il reseller (2026-12-19, §6.6.4); D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
+**Da committare:** il giro BE/FE di §6.6.1 (`dev/backend-tid`) e questo brief. Il giro 2, i due brief e la doc sono committati il 2026-12-19; il giro 1 lo era già.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-27. **A chi:** Tid e team DB.
 > **Origine:** le segnalazioni S12 e S57d/S57e del censimento di `anagrafiche` (giro 0d, 2026-11-22), le voci S12a-S12d
@@ -406,6 +409,42 @@ solleva più.
 6. **Le colonne.** `anagrafiche.billing_account.reseller_soggetto_ruolo_id` e
    `vendite.fatture.reseller_soggetto_ruolo_id` non ci sono più: al loro posto `reseller_id`. La chiave della
    fattura (`vendite.fn_build_fattura_key`) porta `reseller_id`.
+
+### 6.6 Il giro BE/FE (sessione BE/FE, `dev/backend-tid`, 2026-12-19)
+
+> **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, sulle funzioni e le colonne che il giro legge, 2026-12-19): le dieci guide e la nota `_emittente-del-billing-account` del giro 2, nessun orfano. [generazione-cliente](../../guide/generazione-cliente.md) **coerente**: «si dà alla nascita, o dopo finché non ci sono documenti» resta vera con D-R-30; il form usa la seconda strada (D-R-29), e la guida non parla del form. Le altre parlano di tabelle che il giro non scrive: **coerenti** per assenza.
+
+#### 6.6.1 Che cosa è fatto
+
+| Punto | Che cosa | Dove |
+| --- | --- | --- |
+| 5 | Policy rigenerate (`genera_error_policies`: tre codici nuovi, il ritirato fra `CODICI_RITIRATI`); i tre ripieghi nuovi, tolto quello del ritirato | `backend/apps/core/services/error_policies_generated.py`, `error_messages_fallback.py` |
+| 6 | Nessuno leggeva le colonne vecchie. Il commento della fattura riscritto: `agente_denominazione` non è il reseller, e stamparlo è una scelta aperta (§6.6.4) | `backend/apps/vendite/services/fattura_document_context_builder.py` |
+| 2, 3 | Il dettaglio del cliente porta il reseller del billing account (`ba_reseller_id`, `_codice`, `_descrizione`, `_obsoleto_dal`) e la capability `can_cambia_reseller` (+ `_reason`, `_reason_key`, `_dettaglio`) dal BB `sql_lateral_primo_motivo` su `fn_check_ba_reseller_modificabile`. Due endpoint: `GET clienti/<id>/reseller/lookup/` (envelope `results`, da `fn_resellers_proponibili`) e `POST clienti/<id>/reseller/` (`{"reseller_id": n | null}`, `Idempotency-Key` obbligatoria, risponde `billing_account_aggiornati`) | `backend/apps/anagrafiche/db/clienti_repository.py`, `services/clienti_service.py`, `api/views_clienti.py`, `api/urls.py`; doc [api_clienti](../../backend/anagrafiche/manual/api_clienti.md) |
+| 2, 3 | Il drawer del cliente, in modifica: la sezione «Reseller» col reseller e il ritiro; «Cambia» nascosto in sola lettura, spento col motivo del DB; il dialog sceglie fra i proposti o toglie, e il drawer rilegge il dettaglio senza ripopolare il form | `frontend/src/anagrafiche/components/ClienteDrawer.vue`, `ResellerClienteDialog.vue` (nuovo), `api/anagrafiche.js`, locale `it`/`en` |
+
+Prove: `test_clienti_service` (8 casi del reseller) e `test_clienti_api` (4), 60 verdi; `tests/db/test_cliente_reseller_db.py` (nuovo, E2E sul DB, 2 verdi: il cliente nuovo senza reseller e col verbo acceso; proposti, assegna, riassegna a 0, togli); `test_error_policies_classi` e la divergenza col DB, 19 verdi; vitest `ResellerClienteDialog.spec` (6, nuovo) e `ClienteDrawer.spec` (14, due nuovi); `npm run guards`, eslint, ruff e baseline mypy puliti.
+
+**Dalla `/verifica` del 2026-12-19:** la POST del reseller chiedeva `add` sul cliente (il default del verbo HTTP): ora `post_accesso = "change"`, come il PATCH del dettaglio (`test_reseller_post_chiede_modifica`); il repository usa il BB `fetchone_scalar` al posto della sua copia; il dialog non dice più «l'azienda non ha reseller in uso» quando la lettura dei proposti fallisce (test 6 dello spec).
+
+#### 6.6.2 La richiesta al team DB
+
+1. **Il punto 4 non comincia senza il DB.** Il BE fa la lista, la nascita e il dettaglio dei reseller col BB delle specializzazioni (`SorgenteSpecializzazione`, come vettore e PSP), che vuole tre cose che oggi per il reseller non ci sono:
+   - **una vista di dettaglio**, `anagrafiche.vw_resellers_dettaglio` sul modello di `vw_vettori_dettaglio`: le colonne comuni delle specializzazioni (id, soggetto e sua denominazione, codice, descrizione, `attivo`), più `obsoleto_dal` e l'azienda della riga (`emittente_soggetto_ruolo_id` con la sua denominazione, display field), sotto la RLS della tabella;
+   - **la lista** `anagrafiche.resellers` nel seed `ui/lista_definizione.csv` e `ui/lista_colonna.csv`, come `anagrafiche.vettori`;
+   - **il modello di permesso** `anagrafiche,reseller` in `config/area_model_overrides.csv`, e le sue relazioni verso `contatto`, `conto_bancario` e `indirizzo` in `config/area_model_relations.csv`, come il vettore e il fornitore. Senza, le view del reseller non hanno un `model_permission` da dichiarare.
+2. **La `reason_key` della check del reseller.** `fn_check_ba_reseller_modificabile` emette `codice`, `reason`, `dettaglio` e `valori`, ma non `reason_key` (linee-guida-sql §12.5.1): il FE oggi mostra nel tooltip del pulsante spento il codice macchina `BA_CON_STORIA` (il ripiego di `componiBloccoMotivo` senza chiave). Proposta: `anagrafiche.clienti.reseller_blocco.ba_con_storia`, col `dettaglio` com'è (`codice`, `n_documenti`); la chiave è già nelle due lingue del FE, e il BE la passa così com'è (`can_cambia_reseller_reason_key`).
+
+Chi cambia per primo: il DB, in tutti e due i punti. Il BE oggi non legge niente di ciò che si aggiunge.
+
+#### 6.6.3 Per il punto 4, dopo il DB
+
+`SPECIALIZZAZIONE_UPDATE_ALLOWED` è una whitelist rigida (`descrizione`, `attivo`): il reseller si ritira scrivendo `obsoleto_dal`, che quella whitelist rifiuta. Il BB va esteso con le colonne in più **per sorgente** (come le colonne extra della vista del PSP): è una modifica del building block, da dichiarare a Tid prima di farla. La seconda riga per la stessa azienda (`uq_resellers_ruolo_emittente`) va tradotta per nome del vincolo.
+
+#### 6.6.4 Per Tid
+
+* **D-R-31: la stampa per ora non mostra il reseller** (Tid, 2026-12-19). La fattura porta `reseller_id` dal 2026-12-19, ma il modello di stampa non lo nomina, e non si aggiunge. `agente_denominazione` del contesto di stampa resta vuoto: è un'altra cosa (l'agente), e nessuno la proietta. Se un giorno servirà, è un lavoro del modello di stampa, fuori da questo brief.
+  La domanda com'era: la fattura stampata mostra il reseller?
 
 ## 7. Il giro 2 — il ruolo per azienda (decisioni di Tid, 2026-12-19)
 
