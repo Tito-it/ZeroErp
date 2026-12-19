@@ -1,0 +1,197 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_segment_key: LA CHIAVE DEL CONTRATTO NOMINA IL GIORNO, NON IL MESE
+#   Brief: brief-db-canone-due-pezzi-nello-stesso-mese §4 (D-1, Tid 2026-12-19).
+#
+# -- PERCHE' -----------------------------------------------------
+#   La chiave del pezzo di canone finiva con :M:<AAAA-MM>, il mese d'inizio del
+#   pezzo. Due pezzi che cominciano nello stesso mese (il contratto che si
+#   chiude a meta' mese, la periodicita' che cambia, la quota che rientra nel
+#   listino) avevano la stessa chiave: il secondo risultava gia' inviato e il
+#   lister lo scartava in silenzio. Ora :D:<AAAA-MM-DD>, il giorno d'inizio,
+#   per tutte le chiavi dei contratti (canone e una tantum).
+#
+# -- CHE COSA FA -------------------------------------------------
+#   1. script.fn_segment_key: DROP + CREATE (il parametro cambia nome, p_mese ->
+#      p_dal, e tipo ancorato: competenza_dal della riga che nasce). Nessun
+#      chiamante passa il parametro per nome (DB, pgTAP, backend: censimento
+#      del 2026-12-19). Le chiavi gia' scritte le converte lo script una tantum
+#      scripts/sql/una-tantum/2026/sql-una-tantum-chiavi-contratto-al-giorno.sql.
+#   2. COMMENT di script.fn_segment_key_uid: la grammatica con :D:.
+#   3. Ricrea script.fn_get_stato_push_segment e script.vw_lotto_documento_righe,
+#      tolte da 20261218-16: corpo vivo (search_path = pg_catalog, dbdev
+#      2026-12-19), testata ancorata dall'ultimo YAML della funzione, opzioni,
+#      COMMENT e GRANT dal vivo.
+#
+# comment-al-presente: ammesso — i COMMENT delle due ricreate si ripetono
+#   identici dal vivo (il giro ne cambia il tipo di una colonna letta, non il
+#   significato), e la rollback rimette quelli di prima. I COMMENT riscritti
+#   (fn_segment_key, fn_segment_key_uid) sono al presente.
+# La rollback toglie le due ricreate e rimette fn_segment_key con p_mese.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261218-20-recreate-fn-segment-key-chiave-al-giorno-mctit.yaml
+
+  - changeSet:
+      id: 20261218-20-recreate-fn-segment-key-chiave-al-giorno
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_segment_key: la chiave del contratto nomina il giorno d'inizio (:D:<AAAA-MM-DD>),
+        parametro p_dal. Ricrea fn_get_stato_push_segment e vw_lotto_documento_righe dopo 20261218-16.
+        Brief: brief-db-canone-due-pezzi-nello-stesso-mese §4, D-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, date);
+
+              CREATE FUNCTION script.fn_segment_key(
+                  p_sorgente config.sorgenti.codice_interno%TYPE,
+                  -- testo, non sorgente_uid%TYPE (uuid): l'uid del documento in testo, anche
+                  -- con il suffisso :A:<articolo> della quota fissa di un contratto
+                  p_uid      text,
+                  -- l'id della riga del documento: polimorfo (righe di tabelle diverse)
+                  p_riga     bigint DEFAULT NULL,
+                  -- il giorno d'inizio di cio' che la riga addebita (contratti: il pezzo di
+                  -- canone, l'addebito una tantum): competenza_dal della riga che nasce
+                  p_dal      vendite.commesse_attivita.competenza_dal%TYPE DEFAULT NULL)
+              RETURNS vendite.commesse_attivita.segment_key%TYPE
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: costruire la chiave d'idempotenza del push di un
+              --   documento verso la commessa: <sorgente>:<uid>[:R:<riga>]
+              --   [:D:<AAAA-MM-DD>]. Il SOLO costruttore (regola del 2).
+              -- Parametri: p_sorgente il codice della sorgente (ORDINE_VENDITA,
+              --   DDT_VENDITA, PREVENTIVO, CONTRATTO, ATTIVITA_CONSUMI); p_uid
+              --   l'uid della testata; p_riga e p_dal facoltativi. p_dal e' il
+              --   giorno, non il mese: due pezzi di canone che cominciano nello
+              --   stesso mese devono avere chiavi diverse.
+              -- ⚠️ STABLE e non IMMUTABLE: to_char lo e'. Nessun SET: il
+              --   planner la espande in linea.
+              -- ⚠️ I suffissi (#CMP:<componente> del kit, #RET:<...> della
+              --   rettifica, #STO[:<n>] dello storno) li aggiunge chi scrive quella riga, alla chiave
+              --   che riceve da qui.
+              -- =========================================================
+              SELECT p_sorgente || ':' || p_uid
+                     || COALESCE(':R:' || p_riga::text, '')
+                     || COALESCE(':D:' || to_char(p_dal, 'YYYY-MM-DD'), '');
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE) IS
+                'La chiave d''idempotenza del push verso la commessa: <sorgente>:<uid>[:R:<riga>][:D:<AAAA-MM-DD>], col codice della sorgente come prefisso. p_dal e'' il giorno d''inizio di cio'' che la riga addebita (il pezzo di canone, l''addebito una tantum di un contratto): due pezzi che cominciano nello stesso mese hanno chiavi diverse. E'' il solo costruttore della chiave; i suffissi (#CMP:<componente>, #RET:<...>, #STO[:<n>]) li aggiunge chi scrive la riga. LANGUAGE sql STABLE senza SET: si espande in linea.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE) TO zeroerp_app;
+
+              COMMENT ON FUNCTION script.fn_segment_key_uid(vendite.commesse_attivita.segment_key%TYPE) IS
+                'L''uid del documento da cui viene una riga di commessa, letto dalla chiave del push (<sorgente>:<uid>[:R:<riga>][:A:<articolo>][:D:<giorno>][#...]): il secondo campo, se e'' un uuid in forma canonica; NULL altrimenti (le righe a mano MAN:<commessa>:<n>, una chiave fuori grammatica). La chiave la costruisce solo script.fn_segment_key, con l''uid del documento anche per i tipi a chiave id; le sorelle script.fn_segment_key_sorgente e script.fn_segment_key_riga ne leggono il codice e la riga. La usa vendite.fn_documento_uid_di_attivita, da cui la chiave del gruppo fatturabile. LANGUAGE sql IMMUTABLE senza SET: si espande in linea.';
+        # ⛔ La CREATE ... BEGIN ATOMIC sta in un change suo: pgjdbc la esegue intera solo se e' sola nel testo.
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_get_stato_push_segment(
+                  p_segment_key vendite.commesse_attivita.segment_key%TYPE)
+              RETURNS text   -- vocabolario calcolato: LIBERA / ALLOCATA / EMESSA
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+               SELECT
+                       CASE
+                           WHEN (count(*) = 0) THEN 'LIBERA'::text
+                           WHEN bool_and(((ca.stato_emissione)::text = 'EMESSA'::text)) THEN 'EMESSA'::text
+                           ELSE 'ALLOCATA'::text
+                       END AS "case"
+                  FROM vendite.commesse_attivita ca
+                 WHERE (((ca.segment_base)::text = split_part((fn_get_stato_push_segment.p_segment_key)::text, '#'::text, 1)) AND (((ca.segment_key)::text = (fn_get_stato_push_segment.p_segment_key)::text) OR (((ca.segment_key)::text ~>=~ ((fn_get_stato_push_segment.p_segment_key)::text || '#CMP:'::text)) AND ((ca.segment_key)::text ~<~ ((fn_get_stato_push_segment.p_segment_key)::text || '#CMP;'::text))) OR (((ca.segment_key)::text ~>=~ ((fn_get_stato_push_segment.p_segment_key)::text || '#RET:'::text)) AND ((ca.segment_key)::text ~<~ ((fn_get_stato_push_segment.p_segment_key)::text || '#RET;'::text)))) AND ((ca.stato_emissione)::text <> 'ANNULLATA'::text));
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_stato_push_segment(vendite.commesse_attivita.segment_key%TYPE) IS
+                'Classifica lo stato-push di una segment_key rispetto a vendite.commesse_attivita: LIBERA (nessuna attivita'' viva: mai instradata, o instradata e ritirata) / ALLOCATA (attivita'' vive presenti, non tutte emesse) / EMESSA (attivita'' vive tutte fatturate). Fonte UNICA del predicato «gia'' inviato», consumata dalle fn_list_*_da_pushare (eleggibile <=> LIBERA), dalla diagnosi del DDT (colonna `segment`, da cui il lister deriva), dai rami reason delle capability e, dal 2026-10-12, da vendite.vw_preventivi_righe_smistabili_commessa, vendite.vw_preventivi_smistamento_righe e vendite.fn_list_consumi_da_pushare, che prima avevano un predicato proprio. Vede i suffissi dei componenti BoM (#CMP:) e, dal 2026-08-18, quelli delle RETTIFICHE (#RET:<n>, con o senza #CMP a seguire). ⚠️ Il suffisso di rettifica non e'' cosmesi: su una partita fatturata dalla corsia ORD il segmento DDT non ha attivita'' NORMALE e resterebbe LIBERA anche a nota di credito emessa — a impedire la ri-spinta ci sarebbe SOLO la cintura XOR sullo stato dell''ordine, e due cinture sono una mentre una e'' zero. brief-design-note-credito-resi N11. ⭐ rev 2026-09-21 (D14 giro 4, D8): il predicato e'' un RANGE sugli operatori del pattern (`~>=~`/`~<~`, a byte, leakproof) al posto dei due LIKE: commesse_attivita e'' sotto RLS e sotto una policy un LIKE non diventa mai Index Cond (textlike non e'' leakproof). Con l''indice varchar_pattern_ops (90_end/20260921-50) e'' un BitmapOr di tre Index Cond sopra la policy. BEGIN ATOMIC: dipendenze in pg_depend. ⛔ Niente LIKE nel corpo: pinnato da script/test-fn-get-stato-push-segment-v1. ⭐ rev 2026-10-10 (20261010-82): si entra in commesse_attivita dall''UGUAGLIANZA su segment_base = split_part(p_segment_key, ''#'', 1) (colonna generata di 20261010-80, indicizzata): texteq e'' leakproof e la stima viene dalle statistiche. brief-db-segment-base-commesse-attivita. ⭐ rev 2026-10-12 (20261012-08, brief-db-annullo-a-valle-riapre-a-monte D-5 di Tid): una riga ANNULLATA non occupa piu'' il segmento. Prima contava come allocata, e il ritiro delle righe all''annullo della commessa lasciava il documento a monte consumato per sempre. Sicuro sul modello: una riga ANNULLATA con sorgente nasce dal ritiro all''annullo del documento a monte (morto, escluso dai lister per stato) o della commessa (il documento a monte deve tornare spingibile); ANNULLATA e'' irreversibile. Scritto «<> ''ANNULLATA''» e non come elenco degli stati vivi: uno stato nuovo OCCUPA, solo il ritiro libera. Effetto (N11): un accredito annullato nella corsia ORD riporta il segmento della bolla a LIBERA, com''era prima dell''accredito.';
+              GRANT EXECUTE ON FUNCTION script.fn_get_stato_push_segment(vendite.commesse_attivita.segment_key%TYPE) TO zeroerp_app;
+
+              -- script.vw_lotto_documento_righe
+              CREATE VIEW script.vw_lotto_documento_righe WITH (security_invoker=true) AS
+               SELECT DISTINCT lf.lotto_id,
+                  fr.fattura_id,
+                  vendite.fn_gruppo_fatturabile_key_di_attivita(ca.sorgente_tipo_id, ca.segment_key, ca.commessa_id) AS gruppo_key
+                 FROM vendite.fatturazione_lotti_fatture lf
+                   JOIN vendite.fatture_righe fr ON fr.fattura_id = lf.fattura_id
+                   JOIN vendite.attivita_fatturabili af ON af.fattura_riga_id = fr.id
+                   JOIN vendite.commesse_attivita ca ON ca.id = af.commessa_attivita_id;
+
+              COMMENT ON VIEW script.vw_lotto_documento_righe IS
+                'Quale BOZZA di un lotto contiene righe di quale DOCUMENTO: la terna (lotto, fattura, gruppo_key), distinta. ⭐ Esiste perche'' la stessa relazione si legge nei DUE versi — la madre chiede «quali bozze tocca questo documento» per cancellarle, il conteggio chiede «quali documenti contiene questa bozza» per dire chi viene trascinato — e scritti separatamente sarebbero due catene da tenere allineate a mano. 🔴 La chiave si calcola su vendite.commesse_attivita, raggiunta da attivita_fatturabili.commessa_attivita_id: su attivita_fatturabili darebbe COMMESSA:<hash del segment_key>, che non combacia con nessuna riga di perimetro (misurato il 2026-09-08: zero corrispondenze). ⚠️ security_invoker: commesse_attivita ha la RLS e attivita_fatturabili no — il JOIN alla commessa E'' il perimetro. Brief: brief-db-uscita-documento-dal-giro §5.4-bis.';
+              GRANT SELECT ON script.vw_lotto_documento_righe TO zeroerp_app;
+              GRANT SELECT ON script.vw_lotto_documento_righe TO PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- livello 1
+              DROP VIEW script.vw_lotto_documento_righe;
+              DROP FUNCTION script.fn_get_stato_push_segment(vendite.commesse_attivita.segment_key%TYPE);
+
+              DROP FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE);
+
+              CREATE FUNCTION script.fn_segment_key(
+                  p_sorgente config.sorgenti.codice_interno%TYPE,
+                  -- testo, non sorgente_uid%TYPE (uuid): l'uid del documento in testo, anche
+                  -- con il suffisso :A:<articolo> della quota fissa di un contratto
+                  p_uid      text,
+                  -- l'id della riga del documento: polimorfo (righe di tabelle diverse)
+                  p_riga     bigint DEFAULT NULL,
+                  -- il mese di competenza (contratti): un giorno qualunque del mese
+                  p_mese     date DEFAULT NULL)
+              RETURNS vendite.commesse_attivita.segment_key%TYPE
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: costruire la chiave d'idempotenza del push di un
+              --   documento verso la commessa: <sorgente>:<uid>[:R:<riga>]
+              --   [:M:<AAAA-MM>]. Il SOLO costruttore (G-8, regola del 2).
+              -- Parametri: p_sorgente il codice della sorgente (ORDINE_VENDITA,
+              --   DDT_VENDITA, PREVENTIVO, CONTRATTO, ATTIVITA_CONSUMI); p_uid
+              --   l'uid della testata; p_riga e p_mese facoltativi.
+              -- ⚠️ STABLE e non IMMUTABLE: to_char lo e'. Nessun SET: il
+              --   planner la espande in linea.
+              -- ⚠️ I suffissi (#CMP:<componente> del kit, #RET:<...> della
+              --   rettifica) li aggiunge chi scrive quella riga, alla chiave
+              --   che riceve da qui.
+              -- Brief: brief-db-grammatica-unica-documenti §13.3 (2e).
+              -- =========================================================
+              SELECT p_sorgente || ':' || p_uid
+                     || COALESCE(':R:' || p_riga::text, '')
+                     || COALESCE(':M:' || to_char(p_mese, 'YYYY-MM'), '');
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, date) IS
+                'La chiave d''idempotenza del push verso la commessa: <sorgente>:<uid>[:R:<riga>][:M:<AAAA-MM>], col codice della sorgente come prefisso (G-8). Il SOLO costruttore; i suffissi #CMP:/#RET: li aggiunge chi scrive la riga. LANGUAGE sql STABLE senza SET: si espande in linea. Brief: brief-db-grammatica-unica-documenti §13.3.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, date) TO zeroerp_app;
+
+              COMMENT ON FUNCTION script.fn_segment_key_uid(vendite.commesse_attivita.segment_key%TYPE) IS
+                'L''uid del documento da cui viene una riga di commessa, letto dalla chiave del push (<sorgente>:<uid>[:R:<riga>][:A:<articolo>][:M:<mese>][#...]): il secondo campo, se e'' un uuid in forma canonica; NULL altrimenti (le righe a mano MAN:<commessa>:<n>, una chiave fuori grammatica). La chiave la costruisce solo script.fn_segment_key, con l''uid del documento anche per i tipi a chiave id; le sorelle script.fn_segment_key_sorgente e script.fn_segment_key_riga ne leggono il codice e la riga. La usa vendite.fn_documento_uid_di_attivita, da cui la chiave del gruppo fatturabile. LANGUAGE sql IMMUTABLE senza SET: si espande in linea.';
