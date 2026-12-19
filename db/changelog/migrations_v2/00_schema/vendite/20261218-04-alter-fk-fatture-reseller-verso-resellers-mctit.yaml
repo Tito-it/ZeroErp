@@ -1,0 +1,75 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RESELLER DELLA FATTURA PUNTA ALLA SPECIALIZZAZIONE, COL BLOCK
+#   Brief: brief-db-reseller (D-R-3 di Tid).
+#
+# vendite.fatture.reseller_soggetto_ruolo_id puntava ad anagrafiche.soggetti_ruoli:
+#   nessun controllo del tipo di ruolo. Ora punta ad anagrafiche.resellers
+#   (soggetto_ruolo_id), come l'emittente della fattura punta agli emittenti
+#   (20261128-12): il tipo lo garantisce la FK.
+#
+# ⚠️ Il guard che monta. La FK verso un padre con attivo fa generare all'automazione
+#   ATTIVO il block sul reseller (la fattura non ha attivo: conta ogni fattura) e il
+#   require sulla fattura. E' voluto (D-R-3): un reseller nominato da una fattura non
+#   si spegne, si ritira (E_ATTIVO_BLOCK_SI_RITIRA, col ritiro di 20261218-01). Non e'
+#   l'eccezione «e' storia» del vettore del DDT: quella serve a chi non ha un ritiro, e
+#   il reseller ce l'ha. Il require non rifiuta niente di vero: la fattura prende il
+#   reseller dal billing account, che non ne nomina uno spento.
+#   Nessun guard a mano sulla coppia da censire: il solo guard a mano del reseller
+#   (anagrafiche.trgfn_resellers_guard_attivo) guardava il legame, e si ritira in
+#   20_code/20261218-06.
+#
+# NOT VALID + VALIDATE, come 20261128-12: il vincolo nasce senza scansione sotto il
+#   lucchetto forte, e la verifica delle righe esistenti si fa a parte.
+#   Fatto datato: il 2026-12-18 le fatture col reseller sono zero su scratch e dbdev.
+#
+# Il COMMENT della colonna si riscrive: nominava la FK di prima.
+#
+# Rollback: la FK e il COMMENT di prima (letto dallo scratch il 2026-12-18).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261218-04-alter-fk-fatture-reseller-verso-resellers-mctit.yaml
+
+  - changeSet:
+      id: 20261218-04-alter-fk-fatture-reseller-verso-resellers
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        fk_fatture_reseller verso anagrafiche.resellers(soggetto_ruolo_id) al posto di
+        anagrafiche.soggetti_ruoli(id): il tipo di ruolo lo garantisce la FK, e un reseller nominato
+        da una fattura non si spegne. Brief: brief-db-reseller.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.fatture
+                DROP CONSTRAINT fk_fatture_reseller,
+                ADD CONSTRAINT fk_fatture_reseller FOREIGN KEY (reseller_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.resellers(soggetto_ruolo_id) ON UPDATE CASCADE NOT VALID;
+              ALTER TABLE vendite.fatture VALIDATE CONSTRAINT fk_fatture_reseller;
+
+              COMMENT ON COLUMN vendite.fatture.reseller_soggetto_ruolo_id IS
+                'Il reseller della fattura, se c''e'': quello del billing account di fatturazione (il padre, quando c''e''), letto da vendite.fn_build_fattura_key. E'' un elemento della chiave: due billing account con reseller diversi hanno fatture diverse. FK verso anagrafiche.resellers(soggetto_ruolo_id): un reseller nominato da una fattura non si spegne, si ritira.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.fatture
+                DROP CONSTRAINT fk_fatture_reseller,
+                ADD CONSTRAINT fk_fatture_reseller FOREIGN KEY (reseller_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.soggetti_ruoli(id) ON UPDATE CASCADE;
+
+              COMMENT ON COLUMN vendite.fatture.reseller_soggetto_ruolo_id IS
+                '(Opzionale) Reseller per branding/commissioni. FK anagrafiche.soggetti_ruoli(id).';

@@ -1,0 +1,107 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL FIGLIO NATO SENZA RESELLER PRENDE QUELLO DEL PADRE
+#   Brief: brief-db-reseller (D-R-8, D-R-9 di Tid; §4-ter, punto 4).
+#
+# Una famiglia padre-figli ha un reseller solo (D-R-8). Un figlio creato senza
+#   indicare il reseller lo prende dal padre: e' un default proposto all'INSERT, in
+#   a01 (linee-guida-trigger, «la forma del valore e i default proposti»), e non
+#   solleva. Il brief lo metteva nei verbi di creazione: sta qui perche' vale per ogni
+#   strada che crea un billing account (i verbi, e l'INSERT diretto che l'app ha
+#   ancora), con una regola sola.
+#   - Un reseller indicato non si tocca: se e' diverso da quello del padre lo
+#     rifiuta il guard della famiglia (20261218-10).
+#   - Il reseller del padre ritirato passa al figlio e lo rifiuta il guard del
+#     ritirato (20261218-12): il figlio nuovo non nasce sotto un reseller ritirato
+#     (D-R-9, senza esenzione).
+#   - Solo all'INSERT: in modifica un figlio senza reseller che prende un padre con
+#     un reseller lo rifiuta il guard della famiglia. Copiarlo in silenzio cambierebbe
+#     il reseller senza passare dal guard dei documenti (20261218-11), che e' UPDATE OF.
+#
+# Il reseller del padre si legge con anagrafiche.fn_reseller_del_billing_account,
+#   SECURITY DEFINER: billing_account ha la row level security, e un padre fuori dal
+#   perimetro di chi scrive risulterebbe senza reseller (linee-guida-trigger, «un
+#   guard che decide su una riga correlata non la legge sotto la RLS»). Risponde il
+#   minimo: il ruolo del reseller, o NULL (padre inesistente: lo dice la a09).
+#
+# Rollback: trigger e funzioni si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261218-09-create-trg-billing-account-reseller-dal-padre-mctit.yaml
+
+  - changeSet:
+      id: 20261218-09-create-trg-billing-account-reseller-dal-padre
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_reseller_del_billing_account e il trigger a01 che, alla nascita, da' al
+        figlio senza reseller quello del padre. Brief: brief-db-reseller.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_reseller_del_billing_account(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+               RETURNS anagrafiche.billing_account.reseller_soggetto_ruolo_id%TYPE
+               LANGUAGE sql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+                  SELECT ba.reseller_soggetto_ruolo_id
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = p_billing_account_id;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_reseller_del_billing_account(
+                  anagrafiche.billing_account.id%TYPE) IS
+                'Il reseller di un billing account (anagrafiche.billing_account.reseller_soggetto_ruolo_id), letto fuori dalla row level security: un padre fuori dal perimetro di chi scrive ha il suo reseller anche per lui. NULL se il billing account non ha reseller o non esiste. La legge il trigger che da'' al figlio il reseller del padre (anagrafiche.trgfn_billing_account_reseller_dal_padre). SECURITY DEFINER, STABLE.';
+
+              CREATE FUNCTION anagrafiche.trgfn_billing_account_reseller_dal_padre()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Alla nascita di un figlio senza reseller, proporgli
+                  --   quello del padre: una famiglia ha un reseller solo.
+                  --   Non solleva (a01): il reseller diverso, e quello
+                  --   ritirato, li giudicano i guard che vengono dopo.
+                  -- =========================================================
+                  IF NEW.reseller_soggetto_ruolo_id IS NULL
+                     AND NEW.parent_account_id IS NOT NULL THEN
+                      NEW.reseller_soggetto_ruolo_id :=
+                          anagrafiche.fn_reseller_del_billing_account(NEW.parent_account_id);
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_reseller_dal_padre() IS
+                'Trigger BEFORE INSERT su anagrafiche.billing_account (a01, default proposto): un figlio che nasce senza reseller prende quello del padre (anagrafiche.fn_reseller_del_billing_account). Un reseller indicato non si tocca. Non solleva: il reseller diverso da quello del padre lo rifiuta anagrafiche.fn_guard_albero_ba_reseller, quello ritirato il guard generico del ritirato. Solo alla nascita: in modifica il padre preso da un figlio senza reseller lo giudica il guard della famiglia.';
+
+              CREATE TRIGGER trg_billing_account_a01_reseller_dal_padre_ins
+                BEFORE INSERT ON anagrafiche.billing_account
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_billing_account_reseller_dal_padre();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_billing_account_a01_reseller_dal_padre_ins ON anagrafiche.billing_account;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_billing_account_reseller_dal_padre();
+              DROP FUNCTION IF EXISTS anagrafiche.fn_reseller_del_billing_account(
+                  anagrafiche.billing_account.id%TYPE);

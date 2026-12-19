@@ -38,6 +38,8 @@ AS $function$
 --         ⭐ E' questo che rende la «data prevista» delle viste una
 --         LETTURA e non una profezia: stessa funzione, non due
 --         implementazioni che oggi si comportano uguale.
+-- Il reseller si legge dalla colonna del billing account di
+--         fatturazione, non piu' da un legame nel tempo.
 DECLARE
     v_ba_id               anagrafiche.billing_account.id%TYPE;
     v_ba_fattura_id       anagrafiche.billing_account.id%TYPE;
@@ -46,7 +48,7 @@ DECLARE
     v_valuta_id           config.valute.id%TYPE;
     v_utility_id          config.utilities.id%TYPE;
     v_emittente_id        anagrafiche.soggetti_ruoli.id%TYPE;
-    v_reseller_id         anagrafiche.soggetti_ruoli.id%TYPE;
+    v_reseller_id         anagrafiche.billing_account.reseller_soggetto_ruolo_id%TYPE;
     v_registro_id         vendite.registri_fatturazione.id%TYPE;
     v_serie               vendite.fatture.serie%TYPE;
     v_termine_id          config.termini_pagamento.id%TYPE;
@@ -124,13 +126,14 @@ BEGIN
                    p_emittente_soggetto_ruolo_id => v_emittente_id) g;
     END IF;
 
-    -- Reseller dal mapping BA → reseller (opzionale)
-    SELECT rb.reseller_soggetto_ruolo_id
+    -- Il reseller e' un attributo del billing account di fatturazione
+    -- (il padre, quando c'e'): uno al piu', uguale in tutta la famiglia.
+    -- Due billing account con reseller diversi hanno fatture diverse
+    -- perche' sono due billing account, non per una data scelta qui.
+    SELECT ba.reseller_soggetto_ruolo_id
       INTO v_reseller_id
-      FROM anagrafiche.resellers_billing_account rb
-     WHERE rb.billing_account_id = v_ba_fattura_id
-     ORDER BY rb.id
-     LIMIT 1;
+      FROM anagrafiche.billing_account ba
+     WHERE ba.id = v_ba_fattura_id;
 
     -- Condizioni di pagamento: catena unica (3b.1).
     SELECT t.termine_pagamento_id, t.modalita_pagamento_id

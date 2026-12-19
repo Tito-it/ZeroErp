@@ -1,0 +1,78 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CODICE DEL RESELLER PER LA FRASE NON PASSA DAL PROPRIETARIO
+#   Brief: brief-db-reseller (verifica del 2026-12-19, decisione di Tid).
+#
+# anagrafiche.fn_codice_reseller_o_nessuno e' nata DEFINER (20261218-10) senza un
+#   motivo: legge anagrafiche.resellers, che non ha row level security, e la chiama
+#   solo anagrafiche.fn_guard_albero_ba_reseller, che e' gia' DEFINER (dentro di lei
+#   gira comunque coi diritti del proprietario). Una DEFINER in piu' e' una porta in
+#   piu' senza niente da proteggere: torna INVOKER, e il search_path fisso, che serve
+#   alle DEFINER, si toglie. Precedente: 20261203-62.
+#
+# Le INVOKER restano di PUBLIC (linee-guida-sql §11.8): il GRANT rimette cio' che il
+#   loop dei grant di ci_apply aveva tolto alla DEFINER.
+# Il COMMENT si riscrive per dire INVOKER e perche'.
+#
+# preCondition HALT: la funzione e' quella DEFINER di 20261218-10. Se non lo e', il
+#   database non e' nello stato atteso e non si tocca niente.
+#
+# Rollback: DEFINER col search_path fisso, PUBLIC tolto, il COMMENT di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261218-19-alter-fn-codice-reseller-o-nessuno-invoker-mctit.yaml
+
+  - changeSet:
+      id: 20261218-19-alter-fn-codice-reseller-o-nessuno-invoker
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_codice_reseller_o_nessuno torna SECURITY INVOKER: legge anagrafiche.resellers,
+        senza row level security, e la chiama solo un guard gia' DEFINER. Brief: brief-db-reseller.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_proc p
+               WHERE p.pronamespace = 'anagrafiche'::regnamespace
+                 AND p.proname = 'fn_codice_reseller_o_nessuno'
+                 AND p.prosecdef;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.soggetto_ruolo_id%TYPE) SECURITY INVOKER RESET search_path;
+              -- Le INVOKER restano di PUBLIC (linee-guida-sql §11.8): girano coi diritti di chi chiama.
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.soggetto_ruolo_id%TYPE) TO PUBLIC;
+
+              COMMENT ON FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.soggetto_ruolo_id%TYPE) IS
+                'Il codice del reseller per la frase di un rifiuto: «nessuno» se il ruolo e'' NULL, il codice di anagrafiche.resellers, o l''id del ruolo se la riga non c''e''. Non solleva. La usa anagrafiche.fn_guard_albero_ba_reseller. STABLE, INVOKER: anagrafiche.resellers non ha row level security.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.soggetto_ruolo_id%TYPE)
+                  SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              REVOKE EXECUTE ON FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.soggetto_ruolo_id%TYPE) FROM PUBLIC;
+
+              COMMENT ON FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.soggetto_ruolo_id%TYPE) IS
+                'Il codice del reseller per la frase di un rifiuto: «nessuno» se il ruolo e'' NULL, il codice di anagrafiche.resellers, o l''id del ruolo se la riga non c''e''. Non solleva. La usa anagrafiche.fn_guard_albero_ba_reseller.';

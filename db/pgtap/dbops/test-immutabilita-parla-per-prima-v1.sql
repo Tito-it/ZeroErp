@@ -17,6 +17,7 @@
 --            · 20261208-31 (il guard delle note di riga della fattura, in a05)
 --            · 20261213-06 (il guard della distinta contabile finale, in a05)
 --            · 20261214-46 (il guard di fornitura sullo stato del cliente, in a05)
+--            · 20261218-11 (il guard del reseller del billing account con storia, in a05)
 --
 -- Elenco test (plan 10):
 --  1) ⛔ di lucchetti vivi ce ne sono: il presidio non passa a vuoto
@@ -111,7 +112,8 @@ INSERT INTO _guard VALUES
     ('catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva()',        'a05'),
     ('script.trgfn_righe_guard_posizione()',                              'a05'),
     ('vendite.trgfn_note_fatture_guard_riga_dalla_generazione()',         'a05'),
-    ('config.trgfn_stati_cliente_guard_fornitura_in_uso()',               'a05');
+    ('config.trgfn_stati_cliente_guard_fornitura_in_uso()',               'a05'),
+    ('anagrafiche.trgfn_billing_account_guard_reseller_storia()',         'a05');
 
 -- I montaggi vivi dei guard, con la fase che il nome dice dopo trg_<tabella>_.
 CREATE TEMP TABLE _montaggi ON COMMIT DROP AS

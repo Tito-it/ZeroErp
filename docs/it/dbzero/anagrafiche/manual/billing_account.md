@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.billing_account`
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,6 +12,7 @@
 > * [anagrafiche.emittenti_fiscali_billing_account](/dbzero/anagrafiche/tabelle/emittenti_fiscali_billing_account) — il collegamento all'azienda che fattura
 > * [anagrafiche.categorie_clienti](/dbzero/anagrafiche/tabelle/categorie_clienti) — la categoria commerciale, chiave del prezzo di listino
 > * [config.valute](/dbzero/config/tabelle/valute) — la valuta propria del billing account
+> * [anagrafiche.resellers](/dbzero/anagrafiche/tabelle/resellers) — il reseller che ha portato il cliente
 >
 > Approfondimento funzioni:
 >
@@ -24,6 +25,9 @@
 > * [anagrafiche.trgfn_billing_account_guard_admin_globale](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_admin_globale) — serve un'azienda su cui scrivere
 > * [script.trgfn_prevent_modification_generic](/dbzero/script/funzioni/trgfn_prevent_modification_generic) — il rifiuto della cancellazione
 > * [anagrafiche.fn_guard_istanza_ha_ba](/dbzero/anagrafiche/funzioni/fn_guard_istanza_ha_ba) — un'istanza non nasce senza billing account
+> * [anagrafiche.fn_assegna_reseller_billing_account](/dbzero/anagrafiche/funzioni/fn_assegna_reseller_billing_account) — il reseller dato a una famiglia intera
+> * [anagrafiche.fn_guard_albero_ba_reseller](/dbzero/anagrafiche/funzioni/fn_guard_albero_ba_reseller) — padre e figli con lo stesso reseller
+> * [anagrafiche.fn_check_ba_reseller_modificabile](/dbzero/anagrafiche/funzioni/fn_check_ba_reseller_modificabile) — il reseller si cambia finché non ci sono documenti
 >
 > Guide:
 >
@@ -137,6 +141,27 @@ Il padre **non si toglie né si cambia** finché il figlio ha attività fatturab
 
 ---
 
+### Il reseller
+
+`reseller_soggetto_ruolo_id` nomina il reseller che ha portato il cliente, ed è facoltativo. È un attributo del
+billing account, come la valuta: un valore solo, senza periodi. Lo stesso cliente portato da due reseller ha due
+billing account.
+
+* ⭐ **Una famiglia ha un reseller solo.** Padre e figli hanno lo stesso reseller, o nessuno
+  (`E_ALBERO_RESELLER_MISTO`): la fattura va al padre, e la chiave della fattura porta il reseller del padre. Lo
+  giudica `anagrafiche.fn_guard_albero_ba_reseller` nei due versi, verso il padre e verso i figli.
+* **Il figlio nato senza reseller prende quello del padre**, prima di ogni giudizio.
+* **Si cambia finché non ci sono documenti.** Col primo documento del billing account (fattura, DDT, ordine,
+  commessa o reso, in qualunque stato, anche in bozza) il reseller non cambia più (`E_BA_RESELLER_CON_STORIA`): la
+  domanda è la stessa del cambio d'azienda. Preventivo, offerta e contratto non contano. La risposta per il
+  pulsante la dà `anagrafiche.fn_check_ba_reseller_modificabile`.
+* **Si dà a una famiglia intera** con `anagrafiche.fn_assegna_reseller_billing_account`: dal padre o da un figlio,
+  il reseller passa a tutta la famiglia in un'istruzione sola.
+* **Un reseller ritirato non entra in un billing account nuovo**, né in un figlio nuovo sotto un padre che lo ha
+  (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). Il billing account che lo aveva già si risalva.
+
+---
+
 ### Le altre colonne
 
 * **`categoria_cliente_id`** — obbligatoria, e la categoria deve essere attiva quando la si assegna (vincolo
@@ -169,6 +194,8 @@ Il padre **non si toglie né si cambia** finché il figlio ha attività fatturab
 * `E_ISTANZA_SENZA_BA` — al commit, un'istanza è nata senza billing account.
 * `E_PARENT_CON_PADRE`, `E_PARENT_HA_FIGLI`, `E_PARENT_SECONDO_PADRE`, `E_DISSOCIAZIONE_PARENT_CON_ATTIVITA` —
   il conto padre (dal guard del padre).
+* `E_ALBERO_RESELLER_MISTO`, `E_BA_RESELLER_CON_STORIA`, `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` — il reseller: una
+  famiglia con due reseller, il cambio dopo il primo documento, un reseller ritirato su un billing account nuovo.
 
 Gli altri li sollevano i trigger, nelle loro pagine.
 
@@ -186,6 +213,9 @@ Gli altri li sollevano i trigger, nelle loro pagine.
 * `db/pgtap/anagrafiche/test-billing-account-albero-un-livello-v1.sql` — l'albero a un livello, il ciclo, il
   secondo padre dello stesso cliente, il cambio di padre con attività non fatturate.
 * `db/pgtap/anagrafiche/test-valuta-fk-billing-account-emittente-v1.sql` — la valuta che non esiste è rifiutata.
+* `db/pgtap/anagrafiche/test-reseller-billing-account-v1.sql` — il reseller: la famiglia con un reseller solo nei
+  due versi, il figlio che eredita, il cambio prima e dopo il primo documento, il reseller ritirato, la chiave
+  della fattura.
 
 Il conto padre e la creazione hanno i test dei loro trigger.
 
@@ -203,6 +233,8 @@ Il conto padre e la creazione hanno i test dei loro trigger.
 * 2026-11-26 — il billing account non si cancella più (prima l'ultimo di un'istanza non si cancellava, gli
   altri sì) e ha sempre il suo collegamento; l'albero passa a un livello solo e il cambio di padre è giudicato
   come lo stacco; `valuta_id` prende la FK verso `config.valute`.
+* 2026-12-18 — nasce `reseller_soggetto_ruolo_id`: il reseller passa dal legame per periodo, ritirato, al billing
+  account. I legami presenti erano zero.
 
 ---
 

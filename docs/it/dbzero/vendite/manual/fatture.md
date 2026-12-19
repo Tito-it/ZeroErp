@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,8 @@
 > * [config.valute](/dbzero/config/tabelle/valute) — la valuta
 > * [config.sorgenti](/dbzero/config/tabelle/sorgenti) — il catalogo dei tipi di documento d'origine
 > * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il pagante
-> * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — emittente e reseller
+> * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — l'emittente
+> * [anagrafiche.resellers](/dbzero/anagrafiche/tabelle/resellers) — il reseller
 > * [anagrafiche.emittenti_fiscali_billing_account](/dbzero/anagrafiche/tabelle/emittenti_fiscali_billing_account) — l'azienda del billing account, che emette la fattura
 >
 > Approfondimento funzioni:
@@ -104,7 +105,8 @@ Colonna `canale_origine` di tipo `config.canale_origine` (ENUM
   id finché è in bozza) e le due aziende. Il guard parla prima di quelli che giudicano la stessa colonna da
   altri lati: il perimetro di chi scrive e il registro della numerazione.
 * **Billing Account**: `billing_account_id` (payer).
-* **Reseller** *(opzionale)*: `reseller_soggetto_ruolo_id` per branding e catene commerciali.
+* **Reseller** *(opzionale)*: `reseller_soggetto_ruolo_id`, il reseller del billing account di fatturazione,
+  che la chiave della fattura porta. Nomina una riga di `anagrafiche.resellers`.
 * **Flag criticita`**: `critical = true` indica errori bloccanti (numerazione/invio sospesi).
 
 ---

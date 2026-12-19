@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Building block: lo stato di ogni ruolo di anagrafiche.soggetti_ruoli, una riga per ruolo. Il ruolo non ha un suo attivo: l'acceso sta nella sua specializzazione, quella con una riga per ruolo (fornitori, gestori, emittenti_fiscali, resellers, vettori, psp, risorse_umane; la mappa per codice_interno sta nella vista). Il soggetto non entra: un ruolo nasce su un soggetto acceso e un soggetto con ruoli non si spegne. Colonne: specializzazione (schema.tabella attesa per il tipo, NULL se il tipo non ne ha: VE, DI, PROC_AUTO, e CL e BANK_B, che hanno piu' righe per ruolo e lo stato sulla riga), attivo (NULL se la riga della specializzazione manca; il gestore, che non ha interruttore, e' acceso se la riga c'e'), obsoleto_dal (il ritiro, dove la specializzazione lo ha: l'emittente). acceso = il tipo non ha specializzazione, oppure la sua riga c'e' ed e' accesa. ritirato = script.fn_e_obsoleto(obsoleto_dal). utilizzabile = acceso e non ritirato: il ruolo si sceglie per il nuovo. La leggono i picker dei ruoli e il guard anagrafiche.trgfn_conti_legami_guard_ruolo_acceso. security_invoker. Presidio: db/pgtap/anagrafiche/test-ruolo-acceso-v1.sql.
+> Building block: lo stato di ogni ruolo di anagrafiche.soggetti_ruoli, una riga per ruolo. Il ruolo non ha un suo attivo: l'acceso sta nella sua specializzazione, quella con una riga per ruolo (fornitori, gestori, emittenti_fiscali, resellers, vettori, psp, risorse_umane; la mappa per codice_interno sta nella vista). Il soggetto non entra: un ruolo nasce su un soggetto acceso e un soggetto con ruoli non si spegne. Colonne: specializzazione (schema.tabella attesa per il tipo, NULL se il tipo non ne ha: VE, DI, PROC_AUTO, e CL e BANK_B, che hanno piu' righe per ruolo e lo stato sulla riga), attivo (NULL se la riga della specializzazione manca; il gestore, che non ha interruttore, e' acceso se la riga c'e'), obsoleto_dal (il ritiro, dove la specializzazione lo ha: l'emittente e il reseller). acceso = il tipo non ha specializzazione, oppure la sua riga c'e' ed e' accesa. ritirato = script.fn_e_obsoleto(obsoleto_dal). utilizzabile = acceso e non ritirato: il ruolo si sceglie per il nuovo. La leggono i picker dei ruoli e il guard anagrafiche.trgfn_conti_legami_guard_ruolo_acceso. security_invoker. Presidio: db/pgtap/anagrafiche/test-ruolo-acceso-v1.sql.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -34,7 +34,7 @@ WITH specializzazioni(codice_interno, specializzazione) AS (
         UNION ALL
          SELECT r.soggetto_ruolo_id,
             r.attivo,
-            NULL::date AS date
+            r.obsoleto_dal
            FROM anagrafiche.resellers r
         UNION ALL
          SELECT v.soggetto_ruolo_id,

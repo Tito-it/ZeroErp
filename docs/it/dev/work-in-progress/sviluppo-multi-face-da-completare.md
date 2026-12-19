@@ -32,8 +32,8 @@
 >   *oggi* che cosa è scoperto e perché.
 >
 > I riferimenti `§x.y` puntano alle sezioni dei doc di origine. **Aggiornato:
-> 2026-09-12** (stato letto dal catalogo di PostgreSQL di `dbdev` e dal codice,
-> non a memoria).
+> 2026-12-18** (il debito RLS del reseller; lo stato del resto letto dal catalogo di
+> PostgreSQL di `dbdev` e dal codice il 2026-09-12, non a memoria).
 
 ---
 
@@ -160,7 +160,7 @@ cantiere:
 | --- | --- | --- | --- |
 | `shop.ricevute` | `POLICY_INERTE` + figlia di BA/ordine | Policy `SHOP_CUSTOMER FOR SELECT` c'è; accenderla costa **una riga** e non toglie niente a nessuno (`zeroerp_app` non ha GRANT sulla tabella). Ferma perché la decisione è del cantiere shop | **Stage D shop** (§3) |
 | `acquisti.ordini`, `acquisti.ddt` | `POLICY_INERTE` | Policy `FORNITORE_PORTALE FOR SELECT` sola: accesa oggi chiuderebbe le tabelle all'OPERATORE, che ci scrive (`SELECT/INSERT/UPDATE/DELETE`). **Manca la colonna emittente**, quindi manca la branch operatore, quindi manca il modello — non l'accensione | **Cantiere `acquisti`** — 🔵 il prossimo, per decisione di Tid del 2026-09-11 (`PROJECT_CONTEXT.md`). Le due si armano insieme |
-| `anagrafiche.emittenti_fiscali_billing_account`, `resellers_billing_account` | figlia di BA | Definiscono il legame da cui la whitelist si deriva: una policy si appoggerebbe a sé stessa. Domanda di modello (catalogo o dato di perimetro?) | decisione di Tid, fuori da questo cantiere |
+| `anagrafiche.emittenti_fiscali_billing_account` | figlia di BA | Definisce il legame da cui la whitelist si deriva: una policy si appoggerebbe a sé stessa. Domanda di modello (catalogo o dato di perimetro?) | decisione di Tid, fuori da questo cantiere |
 | `anagrafiche.pdp`, `magazzino.assets`, `pagamenti.sepa_mandati` | figlia di BA/clienti/contratto | FK **nullable**: una policy su chiave nullable ha un buco esatto dove passa il NULL. Prima si decide il verso del perimetro | cantieri magazzino / pagamenti |
 | `config.email_allegato` | figlia di `email_log`/`email_outbox` | Il perimetro lì è l'**ambito**, non l'emittente: policy a due rami | cantiere email |
 
@@ -171,6 +171,9 @@ cantiere:
 > più: la tabella qui sopra è quella dell'11-09. Per `shop.ricevute` va riletto anche il
 > COMMENT della tabella, che cita ancora «shop canale B2C autonomo» (decisione revocata da
 > M-3): è lavoro DB.
+>
+> Il 2026-12-18 la riga di `resellers_billing_account` esce col ritiro della tabella: il
+> reseller diventa una colonna del billing account (brief-db-reseller). Le righe sono quattro.
 
 E due lavori adiacenti, **non** di questo cantiere ma che lo toccano:
 

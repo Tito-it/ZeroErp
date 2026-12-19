@@ -365,7 +365,11 @@ SELECT set_eq(
              -- Dal 2026-12-04 (brief-db-accessi-area-clienti §5.13): la veste
              --   della sessione, letta dal backend prima delle GUC, vale solo
              --   se e' utilizzabile oggi.
-             ('script.fn_veste_della_sessione')$$,
+             ('script.fn_veste_della_sessione'),
+             -- Dal 2026-12-17 (20261217-29, brief-db-secondo-fattore-vesti-aziendali
+             --   §5): il motivo SOGGETTO dell'obbligo del secondo fattore vale
+             --   solo con una veste CLIENTE o FORNITORE_PORTALE utilizzabile oggi.
+             ('script.fn_totp_obbligatorio')$$,
     '26) le sedi del brief leggono script.fn_veste_utilizzabile (le check dell''anti-lockout attraverso fn_identita_super_admin_senza_scadenza)');
 
 SELECT * FROM finish();

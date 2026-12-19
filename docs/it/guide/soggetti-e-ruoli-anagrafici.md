@@ -435,10 +435,11 @@ specializzazione. Ogni specializzazione controlla che il ruolo a cui si aggancia
 giusto.
 
 **Il ruolo di una specializzazione non si sposta.** Cliente, emittente, fornitore, vettore, gestore,
-PSP e risorsa umana appartengono per sempre al ruolo, e quindi al soggetto, su cui sono nati: un
-fornitore creato sul soggetto sbagliato si spegne e se ne crea uno sul soggetto giusto. Spostarlo
-porterebbe sotto un altro soggetto la sua storia (bolle, canali d'incasso, ordini). Il cliente e
-l'emittente hanno il loro messaggio, le altre cinque uno comune.
+PSP, reseller e risorsa umana appartengono per sempre al ruolo, e quindi al soggetto, su cui sono
+nati: un fornitore creato sul soggetto sbagliato si spegne e se ne crea uno sul soggetto giusto.
+Spostarlo porterebbe sotto un altro soggetto la sua storia (bolle, canali d'incasso, ordini, i
+clienti portati da un reseller). Il cliente e l'emittente hanno il loro messaggio, le altre sei uno
+comune.
 
 **Dove un documento nomina un ruolo, nomina la specializzazione quando conta il tipo.** Il vettore
 di una bolla è un vettore vero, non un ruolo qualunque: la bolla punta ad `anagrafiche.vettori`.
@@ -471,9 +472,10 @@ interruttore: è acceso se la riga c'è. Il soggetto non conta: un ruolo acceso 
 acceso, perché il soggetto non si spegne coi ruoli accesi e una specializzazione non si accende su un
 soggetto spento.
 
-Il ruolo **si sceglie per il nuovo** quando è acceso e la sua specializzazione non è ritirata. Oggi
-il ritiro ce l'ha solo l'emittente: un'azienda ritirata resta accesa (incassa, rettifica), ma non si
-propone per un rapporto nuovo.
+Il ruolo **si sceglie per il nuovo** quando è acceso e la sua specializzazione non è ritirata. Il
+ritiro ce l'hanno l'emittente e il reseller: un'azienda ritirata resta accesa (incassa, rettifica), ma
+non si propone per un rapporto nuovo; un reseller ritirato resta sui billing account che lo hanno, ma
+non entra in uno nuovo (vedi [Generazione di un Cliente](/guide/generazione-cliente)).
 
 Il cliente e l'istituto di credito hanno più righe per ruolo: lo stato è del singolo cliente o della
 singola filiale, e il ruolo conta acceso come venditore, distributore e processo automatico, che
@@ -490,13 +492,14 @@ la leggono: lì il database non chiede un ruolo acceso.
 
 ### Come nasce una specializzazione
 
-Fornitore, vettore e PSP nascono allo stesso modo: si sceglie un soggetto **esistente** e gli si danno, in
+Fornitore, vettore, PSP e reseller nascono allo stesso modo: si sceglie un soggetto **esistente** e gli si danno, in
 un'operazione sola, il ruolo e la riga della specializzazione, col contatto e gli indirizzi del ruolo. Se il soggetto
 ha già il ruolo senza la riga, il ruolo si riusa. Il soggetto nuovo nasce prima, dalla sua schermata. Ogni
 specializzazione ha la sua madre
 ([anagrafiche.fn_crea_fornitore](/dbzero/anagrafiche/funzioni/fn_crea_fornitore),
 [anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore),
-[anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp)), che dice quali campi ammette e che cosa decide
+[anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp),
+[anagrafiche.fn_crea_reseller](/dbzero/anagrafiche/funzioni/fn_crea_reseller)), che dice quali campi ammette e che cosa decide
 lei (il fornitore nasce «in verifica»). I passi li fa un solo building block,
 [anagrafiche.fn_crea_specializzazione_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_specializzazione_ruolo).
 

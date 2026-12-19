@@ -10,3 +10,4 @@ id,codice_interno,descrizione,prefisso,separatore,lunghezza_numero,usa_sequenza,
 17,offerta_commerciale,Numero offerta commerciale,OFC,-,7,t,2026-05-24 00:00:00+02,SEED,2026-05-24 00:00:00+02,SEED,32eb7ad5-b1f3-48e4-88f2-32ae5dc7e887,vendite,offerte_commerciali,codice
 19,vettori,Codice vettore,VET,-,7,t,2026-08-21 00:00:00+02,SEED,2026-08-21 00:00:00+02,SEED,NULL,anagrafiche,vettori,codice
 20,psp,Codice PSP,PSP,-,7,t,2026-11-27 00:00:00+01,SEED,2026-11-27 00:00:00+01,SEED,NULL,anagrafiche,psp,codice
+21,resellers,Codice reseller,RES,-,7,t,2026-12-18 00:00:00+01,SEED,2026-12-18 00:00:00+01,SEED,NULL,anagrafiche,resellers,codice
