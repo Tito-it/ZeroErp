@@ -1,0 +1,175 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RESELLER DEL BILLING ACCOUNT E' DELLA SUA AZIENDA
+#   Brief: brief-db-reseller §7.6 (D-R-15 e D-R-25 di Tid, 2026-12-19).
+#
+# anagrafiche.fn_guard_ba_reseller_azienda confronta l'azienda del reseller
+#   (anagrafiche.resellers.emittente_soggetto_ruolo_id) con quella del billing account
+#   (il suo collegamento in anagrafiche.emittenti_fiscali_billing_account) e rifiuta
+#   con E_BA_RESELLER_ALTRA_AZIENDA. Due strade portano lo stesso controllo, in un
+#   trigger solo con l'argomento della colonna:
+#   - il reseller dato o cambiato: AFTER INSERT OR UPDATE OF reseller_id su
+#     anagrafiche.billing_account;
+#   - il billing account che cambia azienda: AFTER INSERT OR UPDATE OF
+#     emittente_soggetto_ruolo_id, billing_account_id sul collegamento.
+#
+# ⚠️ DIFFERITO. Il billing account nasce collegato a un'azienda da un trigger AFTER
+#   (anagrafiche.trgfn_billing_account_link_ef), e anagrafiche.fn_crea_billing_account
+#   senza sessione la cambia dopo l'INSERT: l'azienda vera si conosce al COMMIT
+#   (brief §7.3, buco 2). Nome z96: dopo z95 della famiglia, a parita' di momento.
+# ⚠️ DEFINER. Sotto la row level security del reseller (00_schema/20261219-05) chi
+#   scrive non vede il reseller dell'altra azienda, e un processo senza veste non ne
+#   vede nessuno: il guard leggerebbe «niente» e tacerebbe. Il reseller dell'altra
+#   azienda non entra nella frase.
+# Nessun codice SQLSTATE di FK: la FK e' monocolonna (fk_billing_account_reseller),
+#   perche' l'automazione ATTIVO generi il block sul reseller; l'azienda la tiene
+#   questo guard.
+#
+# Rollback: i due trigger e le due funzioni si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261219-16-create-guard-ba-reseller-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261219-16-create-guard-ba-reseller-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_guard_ba_reseller_azienda e il trigger differito sul billing account e sul suo
+        collegamento d'azienda: il reseller e' dell'azienda del billing account (E_BA_RESELLER_ALTRA_AZIENDA).
+        Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_guard_ba_reseller_azienda(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_ba_codice          anagrafiche.billing_account.codice%TYPE;
+                  v_reseller_id        anagrafiche.billing_account.reseller_id%TYPE;
+                  v_reseller_azienda   anagrafiche.resellers.emittente_soggetto_ruolo_id%TYPE;
+                  v_ba_azienda         anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il reseller di un billing account e' della sua azienda
+                  --   (D-R-15). E_BA_RESELLER_ALTRA_AZIENDA col codice del
+                  --   billing account; il reseller dell'altra azienda non si
+                  --   nomina, perche' chi scrive non lo vede.
+                  --
+                  -- Regole:
+                  --   - billing account inesistente o senza reseller: niente;
+                  --   - l'azienda del billing account e' quella del suo
+                  --     collegamento, per l'installazione
+                  --     (script.fn_get_ba_emittente_sr_id_installazione): la
+                  --     risposta non dipende da chi agisce;
+                  --   - SECURITY DEFINER: il reseller e il collegamento si
+                  --     leggono fuori dalla row level security.
+                  -- =========================================================
+                  SELECT ba.codice, ba.reseller_id, r.emittente_soggetto_ruolo_id
+                    INTO v_ba_codice, v_reseller_id, v_reseller_azienda
+                    FROM anagrafiche.billing_account ba
+                    JOIN anagrafiche.resellers r ON r.id = ba.reseller_id
+                   WHERE ba.id = p_billing_account_id;
+
+                  IF NOT FOUND THEN
+                      RETURN;
+                  END IF;
+
+                  v_ba_azienda := script.fn_get_ba_emittente_sr_id_installazione(p_billing_account_id);
+
+                  IF v_ba_azienda IS DISTINCT FROM v_reseller_azienda THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_guard_ba_reseller_azienda',
+                          'E_BA_RESELLER_ALTRA_AZIENDA',
+                          jsonb_build_object(
+                              'billing_account_id', p_billing_account_id,
+                              'reseller_id',        v_reseller_id,
+                              'campo',              'reseller_id'),
+                          NULL::uuid,
+                          v_ba_codice::text);
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_ba_reseller_azienda(
+                  anagrafiche.billing_account.id%TYPE) IS
+                'Guard: il reseller di un billing account (anagrafiche.billing_account.reseller_id) e'' della sua azienda, cioe'' la riga di anagrafiche.resellers ha emittente_soggetto_ruolo_id uguale all''azienda del collegamento del billing account (script.fn_get_ba_emittente_sr_id_installazione, che non guarda chi agisce). Rifiuto: E_BA_RESELLER_ALTRA_AZIENDA, campo reseller_id, col codice del billing account; il reseller dell''altra azienda non entra nella frase. Billing account inesistente o senza reseller: niente. Lo chiama il trigger differito anagrafiche.trgfn_guard_ba_reseller_azienda, montato sul billing account (il reseller dato o cambiato) e sul suo collegamento d''azienda (il billing account che cambia azienda): l''azienda di un billing account nuovo si conosce al COMMIT. SECURITY DEFINER: legge il reseller e il collegamento fuori dalla row level security.';
+
+              CREATE FUNCTION anagrafiche.trgfn_guard_ba_reseller_azienda()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il quando del guard dell'azienda del reseller: il lavoro
+                  --   sta in anagrafiche.fn_guard_ba_reseller_azienda.
+                  --   TG_ARGV[0] = la colonna di NEW che porta l'id del
+                  --   billing account: id su billing_account,
+                  --   billing_account_id sul collegamento d'azienda.
+                  -- =========================================================
+                  IF TG_NARGS <> 1 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          TG_TABLE_SCHEMA::text,
+                          'anagrafiche.trgfn_guard_ba_reseller_azienda',
+                          'E_TRIGGER_ARGOMENTI_INVALIDI',
+                          jsonb_build_object(
+                              'detail',    'atteso un argomento: la colonna dell''id del billing account',
+                              'tabella',   TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'trigger',   TG_NAME,
+                              'tg_op',     TG_OP,
+                              'argomenti', to_jsonb(TG_ARGV)),
+                          NULL::uuid,
+                          concat_ws(' ', TG_OP, coalesce(NULLIF(array_to_string(TG_ARGV, ', '), ''), '(nessun argomento)')));
+                  END IF;
+
+                  PERFORM anagrafiche.fn_guard_ba_reseller_azienda(
+                      (to_jsonb(NEW) ->> TG_ARGV[0])::bigint);
+                  RETURN NULL;   -- trigger AFTER: il valore di ritorno e' ignorato
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_guard_ba_reseller_azienda() IS
+                'Trigger AFTER differito (DEFERRABLE INITIALLY DEFERRED) del guard anagrafiche.fn_guard_ba_reseller_azienda: il reseller di un billing account e'' della sua azienda (E_BA_RESELLER_ALTRA_AZIENDA). TG_ARGV[0] e'' la colonna di NEW con l''id del billing account: id su anagrafiche.billing_account (INSERT o UPDATE OF reseller_id), billing_account_id su anagrafiche.emittenti_fiscali_billing_account (INSERT o UPDATE dell''azienda o del billing account). Differito perche'' il billing account nasce collegato a un''azienda da un trigger AFTER, e un verbo puo'' cambiarla nella stessa transazione. Argomenti sbagliati: E_TRIGGER_ARGOMENTI_INVALIDI.';
+
+              CREATE CONSTRAINT TRIGGER trg_billing_account_z96_guard_reseller_azienda_ins_upd
+                AFTER INSERT OR UPDATE OF reseller_id ON anagrafiche.billing_account
+                DEFERRABLE INITIALLY DEFERRED
+                FOR EACH ROW
+                WHEN (NEW.reseller_id IS NOT NULL)
+                EXECUTE FUNCTION anagrafiche.trgfn_guard_ba_reseller_azienda('id');
+
+              CREATE CONSTRAINT TRIGGER trg_emittenti_fiscali_billing_account_z96_reseller_azienda_iu
+                AFTER INSERT OR UPDATE OF emittente_soggetto_ruolo_id, billing_account_id
+                   ON anagrafiche.emittenti_fiscali_billing_account
+                DEFERRABLE INITIALLY DEFERRED
+                FOR EACH ROW
+                WHEN (NEW.billing_account_id IS NOT NULL)
+                EXECUTE FUNCTION anagrafiche.trgfn_guard_ba_reseller_azienda('billing_account_id');
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_billing_account_z96_reseller_azienda_iu
+                  ON anagrafiche.emittenti_fiscali_billing_account;
+              DROP TRIGGER IF EXISTS trg_billing_account_z96_guard_reseller_azienda_ins_upd ON anagrafiche.billing_account;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_guard_ba_reseller_azienda();
+              DROP FUNCTION IF EXISTS anagrafiche.fn_guard_ba_reseller_azienda(anagrafiche.billing_account.id%TYPE);

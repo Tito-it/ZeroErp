@@ -17,13 +17,13 @@ CREATE OR REPLACE FUNCTION anagrafiche.fn_reseller_del_billing_account(p_billing
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
-    SELECT ba.reseller_soggetto_ruolo_id
+    SELECT ba.reseller_id
       FROM anagrafiche.billing_account ba
      WHERE ba.id = p_billing_account_id;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_reseller_del_billing_account(p_billing_account_id bigint)
-IS 'Il reseller di un billing account (anagrafiche.billing_account.reseller_soggetto_ruolo_id), letto fuori dalla row level security: un padre fuori dal perimetro di chi scrive ha il suo reseller anche per lui. NULL se il billing account non ha reseller o non esiste. La legge il trigger che da'' al figlio il reseller del padre (anagrafiche.trgfn_billing_account_reseller_dal_padre). SECURITY DEFINER, STABLE.';
+IS 'Il reseller di un billing account (anagrafiche.billing_account.reseller_id), letto fuori dalla row level security: un padre fuori dal perimetro di chi scrive ha il suo reseller anche per lui. NULL se il billing account non ha reseller o non esiste. La legge il trigger che da'' al figlio il reseller del padre (anagrafiche.trgfn_billing_account_reseller_dal_padre). SECURITY DEFINER, STABLE.';
 ```
 
 </div>

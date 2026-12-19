@@ -23,9 +23,9 @@ BEGIN
     --   Non solleva (a01): il reseller diverso, e quello
     --   ritirato, li giudicano i guard che vengono dopo.
     -- =========================================================
-    IF NEW.reseller_soggetto_ruolo_id IS NULL
+    IF NEW.reseller_id IS NULL
        AND NEW.parent_account_id IS NOT NULL THEN
-        NEW.reseller_soggetto_ruolo_id :=
+        NEW.reseller_id :=
             anagrafiche.fn_reseller_del_billing_account(NEW.parent_account_id);
     END IF;
     RETURN NEW;

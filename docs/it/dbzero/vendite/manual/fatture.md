@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture`
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -105,8 +105,8 @@ Colonna `canale_origine` di tipo `config.canale_origine` (ENUM
   id finché è in bozza) e le due aziende. Il guard parla prima di quelli che giudicano la stessa colonna da
   altri lati: il perimetro di chi scrive e il registro della numerazione.
 * **Billing Account**: `billing_account_id` (payer).
-* **Reseller** *(opzionale)*: `reseller_soggetto_ruolo_id`, il reseller del billing account di fatturazione,
-  che la chiave della fattura porta. Nomina una riga di `anagrafiche.resellers`.
+* **Reseller** *(opzionale)*: `reseller_id`, il reseller del billing account di fatturazione, che la chiave della
+  fattura porta. Nomina una riga di `anagrafiche.resellers`, che è dell'azienda del billing account.
 * **Flag criticita`**: `critical = true` indica errori bloccanti (numerazione/invio sospesi).
 
 ---

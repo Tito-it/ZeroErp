@@ -1,6 +1,6 @@
 # Guida — Mandare in pensione una voce di catalogo (`obsoleto_dal`)
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori database e backend
 >
@@ -299,10 +299,10 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `config`    | `classi_errore`, `codici_errore`, `eventi_dominio`, `registri_giornale`, `tipi_entita`, `tipi_garanzia`, `stradario` (la via soppressa) |
 | `dbops`     | `processi`, `presidi`                                                                  |
 | `pagamenti` | `vendite_contabili_stati`, `vendite_contabili_righe_stati`; `enti_incasso`: entità, il canale che non si usa più |
-| `anagrafiche` | `conti_bancari`, `emittenti_fiscali`, `resellers`: non cataloghi ma entità, il conto che la banca ha chiuso, l'azienda che smette e il reseller che non porta più clienti |
+| `anagrafiche` | `conti_bancari`, `emittenti_fiscali`, `resellers`: non cataloghi ma entità, il conto che la banca ha chiuso, l'azienda che smette e il reseller che non porta più clienti a un'azienda (il ritiro è della riga del reseller presso quell'azienda) |
 | `magazzino` | `magazzini`, `ubicazioni`: entità, il posto che si svuota e chiude |
 
-**Il guard generico** è agganciato su quaranta relazioni:
+**Il guard generico** è agganciato su quarantuno relazioni:
 
 | Figlio (istanza)            | FK                    | Padre (catalogo)            | Esenzione                              |
 | --------------------------- | --------------------- | --------------------------- | -------------------------------------- |
@@ -314,10 +314,10 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `anagrafiche.soggetti_ruoli_conti_bancari` | `conto_bancario_id` | `anagrafiche.conti_bancari` | — |
 | `anagrafiche.emittenti_fiscali_billing_account`, `emittenti_fiscali_utilities`, `categorie_clienti_listini` | `emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali` (`soggetto_ruolo_id`) | — |
 | `vendite.preventivi`, `offerte_commerciali`, `contratti`, `ordini` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | — |
-| `vendite.listini` | `emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali` (`soggetto_ruolo_id`) | — |
+| `vendite.listini`, `anagrafiche.resellers` | `emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali` (`soggetto_ruolo_id`) | — |
 | `vendite.ddt` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | `sorgente_tipo_id`: la bolla derivata da un documento |
 | `magazzino.magazzini` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | — |
-| `anagrafiche.billing_account` | `reseller_soggetto_ruolo_id` | `anagrafiche.resellers` (`soggetto_ruolo_id`) | — |
+| `anagrafiche.billing_account` | `reseller_id` | `anagrafiche.resellers` | — |
 | `magazzino.ubicazioni`, `inventari`, `rettifiche`, `movimenti_attesi` | `magazzino_id` | `magazzino.magazzini` | — |
 | `magazzino.trasferimenti`, `eventi_assets` | `magazzino_id_from`, `magazzino_id_to` | `magazzino.magazzini` | — |
 | `vendite.ddt` | `magazzino_id`, `magazzino_arrivo_id` | `magazzino.magazzini` | — |

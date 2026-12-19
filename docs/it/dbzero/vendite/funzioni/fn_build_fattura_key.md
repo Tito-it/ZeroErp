@@ -48,7 +48,7 @@ DECLARE
     v_valuta_id           config.valute.id%TYPE;
     v_utility_id          config.utilities.id%TYPE;
     v_emittente_id        anagrafiche.soggetti_ruoli.id%TYPE;
-    v_reseller_id         anagrafiche.billing_account.reseller_soggetto_ruolo_id%TYPE;
+    v_reseller_id         anagrafiche.billing_account.reseller_id%TYPE;
     v_registro_id         vendite.registri_fatturazione.id%TYPE;
     v_serie               vendite.fatture.serie%TYPE;
     v_termine_id          config.termini_pagamento.id%TYPE;
@@ -130,7 +130,7 @@ BEGIN
     -- (il padre, quando c'e'): uno al piu', uguale in tutta la famiglia.
     -- Due billing account con reseller diversi hanno fatture diverse
     -- perche' sono due billing account, non per una data scelta qui.
-    SELECT ba.reseller_soggetto_ruolo_id
+    SELECT ba.reseller_id
       INTO v_reseller_id
       FROM anagrafiche.billing_account ba
      WHERE ba.id = v_ba_fattura_id;
@@ -146,7 +146,7 @@ BEGIN
         'natura_doc_id', v_natura_doc_id,
         'valuta_id', v_valuta_id,
         'emittente_soggetto_ruolo_id', v_emittente_id,
-        'reseller_soggetto_ruolo_id', v_reseller_id,
+        'reseller_id',                v_reseller_id,
         'utility_id', v_utility_id,
         'registro_id', v_registro_id,
         'serie', v_serie,

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_build_fattura_key`
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -28,7 +28,7 @@ di aggregazione documento a partire da una riga di `attivita_fatturabili`.
 * La fattura viene emessa sul **BA padre** se presente, altrimenti sul BA stesso.
 * L’utility e` risolta dal **billing_account**.
 * L’emittente fiscale e` risolto dal mapping BA → emittente.
-* Il reseller è quello del billing account di fatturazione (`reseller_soggetto_ruolo_id`), se c'è: due billing
+* Il reseller è quello del billing account di fatturazione (`reseller_id`, la riga del reseller, sotto la chiave `reseller_id`), se c'è: due billing
   account con reseller diversi hanno fatture diverse. Padre e figli hanno lo stesso reseller, quindi il reseller
   del padre è quello di ogni riga.
 * Il registro e` risolto dal tipo documento fiscale.

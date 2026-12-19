@@ -19,7 +19,6 @@
 | stato_doc_fiscale_id | bigint | NO |  |
 | emittente_soggetto_ruolo_id | bigint | NO |  |
 | billing_account_id | bigint | NO |  |
-| reseller_soggetto_ruolo_id | bigint | YES |  |
 | valuta_id | integer | YES |  |
 | tasso_cambio | numeric(18,8) | NO | 1 |
 | modalita_pagamento_id | integer | YES |  |
@@ -51,6 +50,7 @@
 | natura_doc_id | bigint | NO | config.fn_get_natura_doc_fiscale_id('FATTURA'::character varying) |
 | competenza_mese | date | YES |  |
 | sorgente_id | bigint | YES |  |
+| reseller_id | bigint | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -69,7 +69,7 @@
 | FOREIGN KEY | fk_fatture_modpag | modalita_pagamento_id |
 | FOREIGN KEY | fk_fatture_natura_doc | natura_doc_id |
 | FOREIGN KEY | fk_fatture_registro | registro_id |
-| FOREIGN KEY | fk_fatture_reseller | reseller_soggetto_ruolo_id |
+| FOREIGN KEY | fk_fatture_reseller | reseller_id |
 | FOREIGN KEY | fk_fatture_sorgente_tipo | sorgente_tipo_id |
 | FOREIGN KEY | fk_fatture_stato_doc_fiscale | stato_doc_fiscale_id |
 | FOREIGN KEY | fk_fatture_termini_pagamento | termine_pagamento_id |
@@ -87,7 +87,7 @@
 | ix_fatture_emitt_data | `CREATE INDEX ix_fatture_emitt_data ON vendite.fatture USING btree (emittente_soggetto_ruolo_id, data)` |
 | ix_fatture_modalita_pagamento_id | `CREATE INDEX ix_fatture_modalita_pagamento_id ON vendite.fatture USING btree (modalita_pagamento_id)` |
 | ix_fatture_registro_id | `CREATE INDEX ix_fatture_registro_id ON vendite.fatture USING btree (registro_id)` |
-| ix_fatture_reseller_soggetto_ruolo_id | `CREATE INDEX ix_fatture_reseller_soggetto_ruolo_id ON vendite.fatture USING btree (reseller_soggetto_ruolo_id)` |
+| ix_fatture_reseller_id | `CREATE INDEX ix_fatture_reseller_id ON vendite.fatture USING btree (reseller_id) WHERE (reseller_id IS NOT NULL)` |
 | ix_fatture_sorgente_tipo_id | `CREATE INDEX ix_fatture_sorgente_tipo_id ON vendite.fatture USING btree (sorgente_tipo_id)` |
 | ix_fatture_termine_pagamento_id | `CREATE INDEX ix_fatture_termine_pagamento_id ON vendite.fatture USING btree (termine_pagamento_id)` |
 | ix_fatture_tipo_doc_fiscale_id | `CREATE INDEX ix_fatture_tipo_doc_fiscale_id ON vendite.fatture USING btree (tipo_doc_fiscale_id)` |
@@ -128,8 +128,8 @@
 | trg_fatture_a10_nature_doc_fiscale_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'nature_doc_fiscale', 'attivo', 'natura_doc_id', 'id')` |
 | trg_fatture_a10_registri_fatturazione_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('vendite', 'registri_fatturazione', 'attivo', 'registro_id', 'id')` |
 | trg_fatture_a10_registri_fatturazione_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('vendite', 'registri_fatturazione', 'attivo', 'registro_id', 'id')` |
-| trg_fatture_a10_resellers_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'resellers', 'attivo', 'reseller_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
-| trg_fatture_a10_resellers_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'resellers', 'attivo', 'reseller_soggetto_ruolo_id', 'soggetto_ruolo_id')` |
+| trg_fatture_a10_resellers_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'resellers', 'attivo', 'reseller_id', 'id')` |
+| trg_fatture_a10_resellers_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('anagrafiche', 'resellers', 'attivo', 'reseller_id', 'id')` |
 | trg_fatture_a10_sorgenti_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'sorgenti', 'attivo', 'sorgente_tipo_id', 'id')` |
 | trg_fatture_a10_sorgenti_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'sorgenti', 'attivo', 'sorgente_tipo_id', 'id')` |
 | trg_fatture_a10_stati_doc_fiscale_require_attivo_ins_upd | AFTER | UPDATE | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'stati_doc_fiscale', 'attivo', 'stato_doc_fiscale_id', 'id')` |

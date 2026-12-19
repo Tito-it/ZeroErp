@@ -1,8 +1,8 @@
 # Brief DB — Il reseller: il codice, il legame col billing account nel tempo, il reseller della fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-19
+## ⏭️ Chi riparte — aggiornato al 2026-12-19 (notte, dopo il commit del giro 2)
 
-**Riparte: il team BE/FE** con la richiesta del §6.5; poi la sessione DB col giro 2 (§7), al via di Tid e col suo range.
+**Riparte: il team BE/FE** col §6.5, picker compreso, dopo la PR di Tid verso `Tito-dev`; il reseller si dà solo dopo la nascita del cliente (D-R-29, §7.7). Il giro 2 (§7.6, `20261219-01` … `-23`) è applicato da Tid il 2026-12-19, insieme al giro del canone e al suo script una tantum: pgTAP verdi, verifica eseguita, doc auto-generata rigenerata, committato su `dev/db-tid` lo stesso giorno. Il lato DB non ha altro da fare fino alle domande del BE; poi l'archiviazione (passo 8).
 Il giro 1 è chiuso lato DB il 2026-12-19: changeSet `20261218-01` … `-15`, `-17`, `-18` e `-19` (la verifica: `fn_codice_reseller_o_nessuno`
 torna INVOKER, §6.1) applicati da Tid su scratch e dbdev, pgTAP verdi, doc auto-generata rigenerata, committato. I numeri `-16` e `-20` sono liberi. D-R-0 è decisa il 2026-12-16: un billing
 account ha al massimo un reseller, e un reseller diverso vuole un billing account nuovo. Nasce dal T8c di [brief-db-revisione-anagrafiche](../work-done/2026/brief-db-revisione-anagrafiche.md) (§25.4), da
@@ -17,13 +17,17 @@ corretto sulla RLS.
 | 2-bis | ✅ Tid | D-R-8 (il padre unico per cliente e azienda resta) e D-R-9, che ne consegue (2026-12-16) | §4-ter | — |
 | 3 | ✅ sessione DB | Il giro: pgTAP rosso, changeSet, prova sullo scratch, doc e guide (2026-12-18) | §5, §6 | — |
 | 4 | ✅ Tid | Apply, `ci_apply` e pgTAP verdi, doc auto-generata, commit (2026-12-19) | §6.4 | 3 |
-| 5 | team BE/FE | La richiesta al BE: il reseller alla creazione del cliente e dopo, finché non ci sono documenti; la gestione dei reseller e il loro ritiro; i codici d'errore | §6.5 | 4 |
+| 5 | team BE/FE | La richiesta al BE: il reseller dopo la nascita del cliente, finché non ci sono documenti; la nascita dei reseller per azienda; il picker; i codici d'errore | §6.5 | 7-bis |
 | 6 | ✅ Tid | D-R-16: fornitore, venditore e distributore per azienda; vettore, PSP e istituto di credito no (2026-12-19) | §7.1 | — |
-| 7 | sessione DB | Il giro 2: il collegamento ruolo–azienda (D-R-10 … D-R-15), in una sessione nuova | §7 | 4, 6 |
+| 6-bis | ✅ Tid | D-R-17 … D-R-23: venditore e distributore, la vista, il ritiro per azienda, il fornitore, le vesti, le viste da proprietario (2026-12-19) | §7.3, §7.4 | — |
+| 6-ter | ✅ sessione DB | Il censimento prima del giro 2: guide, `FO`/`VE`/`DI`, lettori di `resellers.obsoleto_dal`, policy (2026-12-19) | §7.5 | — |
+| 6-quater | ✅ Tid | D-R-24 … D-R-28: un reseller per azienda; fornitore, venditore e distributore dopo (2026-12-19) | §7.5, §7.6 | 6-ter |
+| 7 | ✅ sessione DB | Il giro 2: il reseller per azienda, scritto e provato; rivisto da `/verifica-db` (2026-12-19) | §7.6, §7.7 | 6-quater |
+| 7-bis | Tid | ✅ Apply di `20261219-01` … `-23` (con i CSV del giro), pgTAP verdi, verifica, doc auto-generata, commit (2026-12-19) | §7.6, §7.7 | 7 |
 | 8 | sessione DB | Archiviazione in `work-done/` | — | 5, 7 |
 
-**Decisioni aperte di Tid:** nessuna. Prese: D-R-10 … D-R-16 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
-**Da committare:** niente; il giro 1 è committato il 2026-12-19.
+**Decisioni aperte di Tid:** nessuna. Prese: D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
+**Da committare:** niente: il giro 2, i due brief e la doc sono committati il 2026-12-19; il giro 1 lo era già.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-27. **A chi:** Tid e team DB.
 > **Origine:** le segnalazioni S12 e S57d/S57e del censimento di `anagrafiche` (giro 0d, 2026-11-22), le voci S12a-S12d
@@ -51,8 +55,25 @@ corretto sulla RLS.
 > | nota [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md) | **coerente** (2026-12-18): è il precedente del guard dell'albero e della storia; la storia vale ora per due regole, e lo dice la pagina della funzione |
 > | [automazione-db](../../guide/automazione-db.md), note [_guard-di-ruolo](../../dbzero/anagrafiche/_guard-di-ruolo.md) e [_soggetto-acceso](../../dbzero/anagrafiche/_soggetto-acceso.md) | trovate il 2026-12-18 per `vw_soggetti_ruoli_stato`: **coerenti**. Il block generato dalla FK verso `resellers` è quello di §4.2 (`E_ATTIVO_BLOCK_SI_RITIRA` col ritiro); il lucchetto di S56a è il §4.1. La vista prende `obsoleto_dal` del reseller, e la nota `_soggetto-acceso` non lo nomina: resta vera |
 >
+> **Guide verificate — giro 2** (`scripts/guide_coinvolte.py --oggetti`, 11 oggetti, 2026-12-19; §7.5):
+>
+> | Guida | Esito |
+> | --- | --- |
+> | [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | **contraddetta, cambio di modello già deciso** (D-R-10, D-R-17; la decisione del 2026-08-17 resta per il soggetto): §«Il soggetto non ha un emittente fiscale» dice che l'emittente non sta su `soggetti_ruoli`; §«Il ruolo acceso…» dà il ritiro al reseller intero. Si aggiorna nel giro: i ruoli per azienda, il collegamento, il ritiro per azienda, chi vede che cosa |
+> | [uso-di-obsoleto](../../guide/uso-di-obsoleto.md) | **indietro** col giro: `resellers` esce dalle tabelle con la colonna, entra il collegamento; la relazione del guard del billing account cambia (D-R-14, D-R-15) |
+> | [generazione-cliente](../../guide/generazione-cliente.md) | **indietro** col giro: «Il reseller ritirato» diventa per azienda, e il reseller del billing account vuole il collegamento con la sua azienda, giudicato al COMMIT (D-R-15) |
+> | [emittenti-fiscali](../../guide/emittenti-fiscali.md) | **indietro per assenza**: l'azienda prende i suoi ruoli col collegamento (D-R-10), e il cambio d'azienda del billing account ha un cancello in più (D-R-15) |
+> | [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) | **indietro per assenza**: le vesti e i ruoli col flag (D-R-22) nella tabella delle policy; la frase «il fornitore non ha ancora un'azienda sulla veste» resta vera (D-R-21) |
+> | [automazione-db](../../guide/automazione-db.md) | **coerente**: il collegamento ha le sue FK e il suo `attivo`, e l'automazione genera ciò che genera per ogni tabella; il block sul collegamento usato è a mano perché nessuna FK lega il billing account al collegamento (§7.3, buco 3) |
+> | [gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md), [gestione-commesse](../../guide/gestione-commesse.md) | **coerenti**: parlano del billing account e del suo emittente, che non cambiano; il cancello nuovo del cambio d'azienda lo dice `emittenti-fiscali` |
+> | [gestione-conti-bancari](../../guide/gestione-conti-bancari.md), [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md) | **indietro** col giro, una frase ciascuna: `vw_conti_bancari_per_ruolo` e `vw_indirizzi_resolved_base` leggono col perimetro di chi chiama (D-R-23) |
+> | [gestione-dei-contatti](../../guide/gestione-dei-contatti.md), [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) | **coerenti**: i contatti seguono il ruolo, la risorsa umana non ha il flag |
+> | nota [_guard-di-ruolo](../../dbzero/anagrafiche/_guard-di-ruolo.md) | **contraddetta, già decisa** (D-R-17): «`soggetti_ruoli` non ha visibilità per azienda: ogni ruolo esistente si vede» diventa falsa per i tipi col flag. Si aggiorna nel giro |
+> | note [_soggetto-acceso](../../dbzero/anagrafiche/_soggetto-acceso.md), [_emittente-del-billing-account](../../dbzero/anagrafiche/_emittente-del-billing-account.md), [_chiave-unica-cliente](../../dbzero/anagrafiche/_chiave-unica-cliente.md), [_contatto-predefinito](../../dbzero/anagrafiche/_contatto-predefinito.md) | **coerenti**; `_soggetto-acceso` resta vera se il guard dei ruoli accesi vede tutti i ruoli (§7.5, buco 5); `_emittente-del-billing-account` prende una riga sul guard differito di D-R-15 |
+>
 > **Orfani** dello script: `resellers_billing_account`, `trgfn_resellers_guard_attivo`, `fn_build_fattura_key`.
 > I primi due si ritirano con D-R-3: nella guida dei ruoli va il reseller del billing account, non la tabella. `trgfn_resellers_normalize` non esiste più (`20261203-01`).
+> Giro 2: orfana `anagrafiche.vw_fornitori_dettaglio`, la lista dei fornitori: un dettaglio della lista, non un concetto; la guida dei ruoli la nomina accanto a vettori e PSP quando prende il perimetro.
 
 ## 1. La decisione di modello che esiste
 
@@ -348,24 +369,43 @@ dal vivo, che li scioglie), ri-ancorati. Poi tutti verdi: `comment_al_presente`,
    requisito degli indirizzi del reseller, come `test-crea-vettore-psp-v1` fa col vettore: 20/20 sul runner.
 6. ✅ (2026-12-19) Tid: `-19` applicato su dbdev, pgTAP verdi, doc auto-generata rigenerata; il commit del giro.
 
-### 6.5 La richiesta al BE (dopo l'apply)
+### 6.5 La richiesta al BE (dopo l'apply del giro 2)
 
-Il DB cambia per primo: il BE non legge la tabella ritirata (censito il 2026-12-16, riletto il 2026-12-18), e il
-codice ritirato il DB non lo solleva più.
+Riscritta il 2026-12-19 col giro 2 (§7.6): vale per lo stato dopo i due giri, e sostituisce la versione del giro 1,
+che nominava `reseller_soggetto_ruolo_id`. Il DB cambia per primo: il BE non legge il reseller da nessuna parte
+(censito in lettura il 2026-12-19: `backend/` e `frontend/` nominano il reseller solo nei due file dei codici e in un
+commento di `backend/apps/vendite/services/fattura_document_context_builder.py`), e i codici ritirati il DB non li
+solleva più.
 
-1. **Il reseller alla creazione.** `fn_crea_cliente` accetta `reseller_soggetto_ruolo_id` nel billing account
-   (`p_billing_account`), facoltativo. Sotto un padre, assente, è quello del padre; diverso, è rifiutato.
-2. **Il reseller dopo.** `anagrafiche.fn_assegna_reseller_billing_account(billing_account, reseller)`, `NULL` lo toglie:
-   cambia la famiglia intera e restituisce quanti billing account ha cambiato (0 se avevano già quel reseller). Il pulsante legge
-   `anagrafiche.fn_check_ba_reseller_modificabile(billing_account)`: motivi vuoti, si può.
-3. **I reseller.** La nascita da `anagrafiche.fn_crea_reseller(soggetto, campi, contatto, indirizzi)` (campi:
-   `descrizione`, `codice` facoltativo); il ritiro scrivendo `resellers.obsoleto_dal`; lo spegnimento di un reseller
-   nominato è rifiutato (`E_ATTIVO_BLOCK_SI_RITIRA`). Il picker del reseller propone i ruoli `utilizzabile` di
-   `anagrafiche.vw_soggetti_ruoli_stato`.
-4. **I codici d'errore.** Nuovi `E_ALBERO_RESELLER_MISTO` (`DATO_ERRATO`, campo `reseller_soggetto_ruolo_id`) ed
-   `E_BA_RESELLER_CON_STORIA` (`CONFLITTO_STATO`, motivo `BA_CON_STORIA`); ritirato
-   `E_RESELLER_DISATTIVAZIONE_BLOCCATA`. File da riallineare: `backend/apps/core/services/error_messages_fallback.py`
-   e `backend/apps/core/services/error_policies_generated.py`.
+1. ⚠️ *Uscito dalla richiesta con D-R-29 (Tid, 2026-12-19): il reseller si dà solo dopo la nascita, col punto 2.*
+   ~~**Il reseller alla creazione.** `fn_crea_cliente` accetta `reseller_id` nel billing account
+   (`p_billing_account`), facoltativo: l'id della riga di `anagrafiche.resellers`. Sotto un padre, assente, è
+   quello del padre; diverso, è rifiutato. Dev'essere un reseller dell'azienda del billing account
+   (`E_BA_RESELLER_ALTRA_AZIENDA`, al COMMIT).~~ Il form di creazione del cliente non chiede il reseller. Il DB
+   lo accetta ancora (D-R-30): il BE semplicemente non lo manda. Un figlio
+   nato sotto un padre col reseller lo prende da sé (il trigger del DB): non serve niente dal BE.
+2. **Il reseller dopo.** `anagrafiche.fn_assegna_reseller_billing_account(p_billing_account_id, p_reseller_id)`,
+   `NULL` lo toglie: cambia la famiglia intera e restituisce quanti billing account ha cambiato (0 se avevano già
+   quel reseller). Il pulsante legge `anagrafiche.fn_check_ba_reseller_modificabile(billing_account)`: motivi
+   vuoti, si può.
+3. **Il picker del reseller.** `anagrafiche.fn_resellers_proponibili(p_billing_account_id)` → `(reseller_id,
+   codice, descrizione)`: i reseller dell'azienda del billing account, accesi e non ritirati. Non più i ruoli di
+   `vw_soggetti_ruoli_stato`: il ruolo RE ha una riga per azienda.
+4. **I reseller.** Una riga per azienda: lo stesso soggetto, creato reseller dall'operatore di A e da quello di B,
+   ha due righe con due codici. La nascita da `anagrafiche.fn_crea_reseller(soggetto, campi, contatto,
+   indirizzi)` (campi: `descrizione`, `codice` facoltativo), per l'azienda di lavoro di chi agisce: senza,
+   `E_EMITTENTE_NON_RISOLTO`; la seconda riga per la stessa azienda esce dal vincolo
+   `uq_resellers_ruolo_emittente` (al posto di `uq_resellers_ruolo`), da tradurre per nome. Il ritiro scrivendo
+   `resellers.obsoleto_dal`; lo spegnimento di un reseller nominato è rifiutato (`E_ATTIVO_BLOCK_SI_RITIRA`).
+   `anagrafiche.resellers` è sotto RLS: la lista dei reseller mostra quelli delle aziende del perimetro; l'azienda
+   della riga (`emittente_soggetto_ruolo_id`) è in sola lettura (`E_COLONNA_NON_MODIFICABILE`).
+5. **I codici d'errore.** Nuovi `E_ALBERO_RESELLER_MISTO` (`DATO_ERRATO`, campo `reseller_id`),
+   `E_BA_RESELLER_CON_STORIA` (`CONFLITTO_STATO`, motivo `BA_CON_STORIA`) ed `E_BA_RESELLER_ALTRA_AZIENDA`
+   (`DATO_ERRATO`, campo `reseller_id`); ritirato `E_RESELLER_DISATTIVAZIONE_BLOCCATA`. File da riallineare:
+   `backend/apps/core/services/error_messages_fallback.py` e `backend/apps/core/services/error_policies_generated.py`.
+6. **Le colonne.** `anagrafiche.billing_account.reseller_soggetto_ruolo_id` e
+   `vendite.fatture.reseller_soggetto_ruolo_id` non ci sono più: al loro posto `reseller_id`. La chiave della
+   fattura (`vendite.fn_build_fattura_key`) porta `reseller_id`.
 
 ## 7. Il giro 2 — il ruolo per azienda (decisioni di Tid, 2026-12-19)
 
@@ -402,6 +442,7 @@ al soggetto, qui la domanda è a chi appartiene il ruolo).
 * **D-R-14 — il ritiro sta sul collegamento.** Il reseller smette con A e continua con B. `resellers.obsoleto_dal`
   (nato nel giro 1, `20261218-01`) si ritira: il guard del billing account (`20261218-12`) e
   `vw_soggetti_ruoli_stato` (`20261218-08`) leggono il ritiro del collegamento verso l'azienda del billing account.
+* ⚠️ **D-R-10, D-R-14, D-R-15** sono da rileggere dopo D-R-25 (2026-12-19, §7.5): il reseller è una riga per azienda.
 * **D-R-15 — il reseller del billing account è collegato all'azienda del billing account.** Il guard scatta quando
   si assegna il reseller, quando il billing account cambia azienda e quando nasce il figlio sotto un padre; la
   fattura lo eredita dal billing account. `fn_crea_reseller` crea il collegamento con l'azienda di chi lo crea
@@ -418,15 +459,419 @@ al soggetto, qui la domanda è a chi appartiene il ruolo).
 
 * [x] Le decisioni D-R-10 … D-R-15 (Tid, 2026-12-19)
 * [x] D-R-16: `RE`, `FO`, `VE`, `DI` per azienda; `VT`, `PSP` e `BANK_B` no (Tid, 2026-12-19)
-* [ ] Censimento per `FO`, `VE`, `DI`: le tabelle di specializzazione, le loro policy, i documenti che li nominano e la regola dell'azienda del documento
-* [ ] Prima del giro: `scripts/guide_coinvolte.py` su `soggetti_ruoli`, `tipi_ruoli`, `resellers`, `billing_account`,
+* [x] Verifica critica sul catalogo (sessione DB, 2026-12-19; §7.3)
+* [x] Le vesti (D-R-22) e il censimento dei lettori di `soggetti_ruoli`, con le 4 viste da proprietario (D-R-23) (2026-12-19; §7.4)
+* [x] D-R-17 (a), D-R-18 di conseguenza, D-R-19 (a), D-R-20 (attivo e ritiro), D-R-21 come proposta (Tid, 2026-12-19)
+* [x] (2026-12-19; §7.5) Censimento per `FO`, `VE`, `DI`: le tabelle di specializzazione, le loro policy, i documenti che li nominano e la regola dell'azienda del documento
+* [x] (2026-12-19; §7.5) Prima del giro: `scripts/guide_coinvolte.py` su `soggetti_ruoli`, `tipi_ruoli`, `resellers`, `billing_account`,
   `vw_soggetti_ruoli_stato`, con l'esito in testata. La guida `soggetti-e-ruoli-anagrafici` §«Il soggetto non ha un
   emittente fiscale» va completata (D-R-10), e `emittenti-fiscali` prende il collegamento
-* [ ] Censimento: i lettori di `resellers.obsoleto_dal` (giro 1) e le policy di `anagrafiche` da raccordare al predicato
-* [ ] pgTAP rosso, costruito: il reseller di B invisibile all'operatore di A; il billing account di A rifiutato col
+* [x] (2026-12-19; §7.5) Censimento: i lettori di `resellers.obsoleto_dal` (giro 1) e le policy di `anagrafiche` da raccordare al predicato
+* [x] D-R-24 (a); D-R-25: un reseller per azienda; D-R-26 cade (Tid, 2026-12-19, notte; §7.5)
+* [x] (2026-12-19) D-R-27 e D-R-28 (Tid; §7.5); il giro riscritto sul modello nuovo è il §7.6
+* [x] (superata dal §7.6, 2026-12-19) pgTAP rosso, costruito: il reseller di B invisibile all'operatore di A; il billing account di A rifiutato col
   reseller di B; il cambio d'azienda del billing account rifiutato se il reseller non è collegato alla nuova; il
   ritiro presso A che non tocca B; il collegamento di un tipo senza flag rifiutato; il cliente senza collegamento
-* [ ] Via di Tid e range dei changeSet
-* [ ] La richiesta al BE: il picker del reseller (§6.5 punto 3) mostra solo i reseller dell'azienda del billing account;
+* [x] (2026-12-19) Via di Tid e range dei changeSet: §7.6
+* [x] (2026-12-19, §6.5 riscritto) La richiesta al BE: il picker del reseller (§6.5 punto 3) mostra solo i reseller dell'azienda del billing account;
   la gestione dei collegamenti di un ruolo; il ritiro per azienda al posto di `resellers.obsoleto_dal`
 * [ ] [sviluppare-privacy-gdpr](sviluppare-privacy-gdpr.md) P-14: la premessa «i ruoli sono per emittente» diventa vera solo per i tipi col flag
+
+### 7.3 La verifica critica (sessione DB, 2026-12-19)
+
+Riletto il §7 contro il catalogo dello scratch (`zeroerp_ruoli`) e contro le guide di `scripts/guide_coinvolte.py` (sette
+oggetti, dieci guide e quattro note; gli esiti per guida si scrivono in testata all'avvio del giro). Il modello di
+D-R-10 … D-R-16 regge sul reseller; cinque punti sono domande per Tid, quattro sono buchi del piano.
+
+**Le domande (D-R-17 … D-R-21)** — ✅ decise da Tid il 2026-12-19:
+
+* **D-R-17: (a).** Il predicato sta su `anagrafiche.soggetti_ruoli`, per i tipi col flag. Le specializzazioni per
+  azienda (`resellers`, `fornitori`) prendono **lo stesso** predicato, la stessa funzione: senza, una lettura diretta di
+  `resellers` mostrerebbe ancora codice e descrizione di tutti. Nel giro si decide, veste per veste, che cosa vedono
+  `CLIENTE`, `FORNITORE_PORTALE` e `API_CLIENT`, e si censiscono i lettori di `soggetti_ruoli` (le FK non ne sono toccate:
+  il controllo di una FK non passa dalla RLS; le DEFINER leggono da proprietario).
+* **D-R-18: chiusa da D-R-17.** La vista parte da `soggetti_ruoli`: la riga nascosta lì non arriva alla vista, e la
+  specializzazione, con lo stesso predicato, è visibile ogni volta che il ruolo lo è. Un ruolo visibile con
+  `acceso = false` torna a voler dire «spento».
+* **D-R-19: (a).** La funzione `(ruolo, azienda)` per il picker.
+* **D-R-20: il collegamento ha i due stati della guida «uso di obsoleto».** `attivo = false` (spento) si può solo se
+  nessun billing account dell'azienda ha quel ruolo: il block del buco 3, a mano. `obsoleto_dal` (ritirato) lascia i
+  billing account che ci sono e toglie il ruolo dal nuovo. Il predicato di visibilità conta i collegamenti **accesi**,
+  ritirati compresi; il ritiro lo legge solo il picker (D-R-19).
+* **D-R-21: come proposta.** `FO` prende flag, collegamento e policy; il guard sul documento d'acquisto è un requisito
+  del cantiere acquisti. La veste `FORNITORE_PORTALE` resta com'è.
+
+Le domande com'erano:
+
+* **D-R-17 — dove si nasconde il ruolo di venditore e distributore.** D-R-12 mette il predicato nelle policy delle
+  specializzazioni, ma `VE` e `DI` una specializzazione non ce l'hanno (`config.tipi_ruoli.entita_tabella` vuota; la
+  guida dei ruoli: «nessun interruttore li spegne»). Col solo D-R-16 il loro collegamento esiste e non nasconde niente.
+  Strade: (a) la policy su `anagrafiche.soggetti_ruoli`, per i tipi col flag: una sede per tutti i ruoli per azienda,
+  e chiude anche D-R-18; ma `soggetti_ruoli` oggi non ha RLS, è il padre di una trentina di FK e lo leggono tutte le
+  liste dei documenti, e i ruoli applicativi diversi da `OPERATORE` (`CLIENTE`, `FORNITORE_PORTALE`, `API_CLIENT`) vanno
+  decisi uno per uno; (b) `VE` e `DI` prendono flag e collegamento, e la visibilità arriva con la loro
+  specializzazione, dichiarandolo; (c) escono da D-R-16 finché non hanno una specializzazione.
+* **D-R-18 — il ruolo nascosto non deve sembrare spento.** `vw_soggetti_ruoli_stato` è `security_invoker` e parte da
+  `soggetti_ruoli` con una `LEFT JOIN` sulle specializzazioni: con la RLS sulla sola `resellers`, il reseller di B,
+  per l'operatore di A, resta nella vista con `acceso = false` (il `COALESCE` della riga mancante). Il picker non lo
+  propone, ma ogni altro lettore legge «spento» un ruolo che è acceso, e `soggetti_ruoli` continua a dire che il
+  soggetto ha il ruolo `RE`. «Si nasconde il ruolo» (D-R-12) vuol dire anche la riga della vista: con (a) di D-R-17 viene
+  da sé, con (b) o (c) la vista filtra i tipi col flag sul predicato.
+* **D-R-19 — «si sceglie per il nuovo» diventa una risposta per azienda.** D-R-14 fa leggere alla vista il ritiro del
+  collegamento «verso l'azienda del billing account», ma la vista ha una riga per ruolo e nessun billing account;
+  `utilizzabile` per un tipo col flag dipende dall'azienda. Strade: (a) una funzione `(ruolo, azienda)` che il picker
+  chiama con l'azienda del billing account, e la vista dice `ritirato` quando il ruolo è ritirato presso tutte le aziende
+  dove è collegato; (b) una riga per ruolo e azienda nella vista, per i tipi col flag: cambia la grana di una vista che
+  leggono il picker del vettore, quello del PSP e il guard del conto bancario. Proposta: (a).
+* **D-R-20 — che cosa vuol dire «collegamento valido» nel predicato.** D-R-12 dice «almeno un collegamento valido». Se
+  il ritirato non conta, il reseller ritirato presso A sparisce agli operatori di A mentre i billing account di A
+  continuano a portarlo e le loro fatture a stamparlo. La guida «uso di obsoleto» dice che il ritiro toglie dal nuovo,
+  non dall'esistenza. Proposta: il predicato conta i collegamenti **accesi**, ritirati compresi; il ritiro decide solo
+  il picker (D-R-19).
+* **D-R-21 — il fornitore e i documenti d'acquisto, che un'azienda non ce l'hanno.** `acquisti.ordini` e `acquisti.ddt`
+  non hanno una colonna dell'azienda, e la loro RLS è solo quella del portale fornitore. Il guard di D-R-16 «sul
+  documento che nomina il ruolo» per il fornitore non ha con che cosa confrontarsi. Proposta: `FO` prende flag,
+  collegamento e policy in questo giro; il guard sul documento d'acquisto si scrive come requisito del cantiere
+  acquisti, che deve dare l'azienda ai suoi documenti. A margine, la veste `FORNITORE_PORTALE` non è per azienda (il
+  `CHECK` di `identita_digitali` dà l'azienda alla sola veste `CLIENTE`): il fornitore collegato alla sola A, dal
+  portale, vede gli ordini di tutte le aziende. Da dire se va bene.
+
+**I buchi del piano** (non chiedono decisioni, entrano nel giro)
+
+1. **L'ordine con la richiesta al BE.** La testata fa partire il BE col §6.5 prima del giro 2, ma il giro 2 ritira
+   `resellers.obsoleto_dal` e restringe il picker: il punto 3 del §6.5 (il ritiro scrivendo la data, il picker sulla
+   vista) costruirebbe due pezzi destinati a sparire. I punti 1, 2 e 4 restano validi; il punto 3 aspetta il giro 2,
+   tranne la nascita con `fn_crea_reseller`, che non cambia firma.
+2. **Il guard di D-R-15 si giudica al COMMIT.** L'azienda del billing account sta nel collegamento
+   `emittenti_fiscali_billing_account`, che nasce dopo il billing account, prima sulla predefinita, e che
+   `fn_crea_billing_account`, senza sessione, sposta poi sull'azienda chiesta (nota `_emittente-del-billing-account`:
+   è il limite dichiarato dei guard immediati di albero e istanza). Un guard immediato rifiuterebbe il billing account
+   creato da un batch per l'azienda B col reseller di B. Il guard è un constraint trigger `DEFERRABLE INITIALLY
+   DEFERRED`, su `billing_account` (reseller, padre) e su `emittenti_fiscali_billing_account` (cambio d'azienda).
+3. **Il collegamento che un billing account usa non si spegne e non si cancella.** Nessuna FK lega il billing account
+   al collegamento (l'azienda sta in un'altra tabella): l'automazione non genera il block, e spegnere o cancellare il
+   collegamento A lascerebbe i billing account di A con un reseller non collegato. Serve un guard a mano sul
+   collegamento, che conti tutti i billing account dell'azienda con quel reseller, come D-R-4 (il ritiro si fa con la
+   data).
+4. **La RLS di `resellers` per chi scrive.** La policy di scrittura non può pretendere un collegamento che nasce dopo
+   la riga: `fn_crea_reseller` scrive il collegamento **prima** della specializzazione (la FK del collegamento va a
+   `soggetti_ruoli`, non a `resellers`), e la policy d'inserimento è separata, come `rls_billing_account_ef_whitelist_ins`.
+   I lettori di oggi, censiti sul catalogo: `fn_codice_reseller_o_nessuno` (INVOKER dal `-19`, chiamata da un guard
+   DEFINER: legge da proprietario e regge, ma il suo COMMENT «`resellers`, senza RLS» diventa falso e si riscrive),
+   `vw_soggetti_ruoli_stato` (D-R-18), `trgfn_resellers_gen_codice` e `trgfn_resellers_guard_ruolo_reseller` (sulla
+   tabella stessa). Nessuna vista né funzione `BEGIN ATOMIC` in `pg_depend`. Lato BE, chi legge `resellers` con una
+   veste diversa da `OPERATORE` non vedrà più niente: va nella richiesta («censisci i lettori di `resellers`»).
+
+**Il resto.** D-R-14 revoca in parte D-R-3 (2026-12-16, il ritiro con la data su `resellers`): D-R-3 si marca. Il nome:
+le tabelle di collegamento con l'azienda sono `emittenti_fiscali_billing_account`, `_utilities` e `_porte`, quindi
+`anagrafiche.emittenti_fiscali_soggetti_ruoli`. Nessun argomento del §7 poggia su una misura.
+
+### 7.4 Le vesti e i lettori di `soggetti_ruoli` (sessione DB e Tid, 2026-12-19)
+
+Il seguito di D-R-17: la policy sta su `soggetti_ruoli` e sulle specializzazioni per azienda, e qui si dice chi vede che
+cosa e chi ne è toccato. Letto sul catalogo dello scratch.
+
+**Il filtro tocca solo i tipi col flag** (`RE`, `FO`, `VE`, `DI`, D-R-16). Gli altri ruoli (cliente, vettore, azienda,
+istituto di credito, PSP, gestore, risorsa umana, processo automatico) restano visibili a tutti come oggi. Il precedente
+è `anagrafiche.identita_digitali`: `rls_identita_digitali_ef_whitelist` filtra le vesti `CLIENTE` per azienda,
+`rls_identita_digitali_non_cliente` lascia vedere a tutti le altre.
+
+**D-R-22 — che cosa vede ogni veste dei ruoli col flag.** ✅ (Tid, 2026-12-19)
+
+| Veste | Vede | Perché |
+| --- | --- | --- |
+| `OPERATORE` | i ruoli con almeno un collegamento acceso verso un'azienda del suo perimetro (D-R-12, D-R-20) | il perimetro dell'operatore, come sul billing account |
+| `CLIENTE` | nessuno | il cliente non legge l'elenco dei fornitori o dei reseller della sua azienda; le liste uniscono `soggetti_ruoli` in `LEFT JOIN` e non perdono righe, resta vuoto il nome (l'agente dell'ordine). ⚠️ Se l'area clienti mostra l'agente o il reseller, il BE lo dice, e la veste vede i soli ruoli nominati dai suoi documenti |
+| `FORNITORE_PORTALE` | il proprio ruolo | il portale deve trovare il fornitore stesso; il perimetro è quello delle policy di `acquisti.ordini` e `acquisti.ddt` (`script.fn_get_identita_sr_perimetro`, `script.fn_scope_sr_perimetro`) |
+| `API_CLIENT` | nessuno | non compare oggi in nessuna policy: sulle tabelle con RLS non vede già niente, come sul billing account |
+| nessuna veste (job, batch, manutenzione) | nessuno | come sul billing account oggi: i processi leggono da funzioni DEFINER |
+
+La policy d'inserimento è separata (buco 4 del §7.3); il predicato è uno, e lo chiamano `soggetti_ruoli`, `resellers` e
+`fornitori`.
+
+**Il censimento dei lettori di `soggetti_ruoli`** (catalogo dello scratch, 2026-12-19: `pg_depend` sulle viste, `prosrc`
+e `pg_depend` sulle funzioni)
+
+| Lettore | Esito |
+| --- | --- |
+| Le FK verso `soggetti_ruoli` (una trentina) | non ne dipendono: il controllo di una FK non passa dalla RLS |
+| 16 funzioni DEFINER | non ne dipendono: leggono da proprietario, senza `FORCE` |
+| 29 viste `security_invoker` (le liste e i cruscotti di `vendite`, `vw_soggetti_ruoli_stato`, `vw_psp_dettaglio`, `vw_vettori_dettaglio`, `vw_accessi_*`, `vw_iscrizioni_lista`, `dbops.vw_operatori_senza_emittente`, `dbops.vw_diag_v_clienti_links`) | quelle che uniscono agente, reseller, fornitore, mittente o destinatario lo fanno in `LEFT JOIN`, sul ruolo del cliente, dell'azienda, del vettore o del mittente, tipi senza flag: non ne dipendono. L'unico tipo col flag è l'agente di `vendite.vw_ordini_lista` (`VE`): l'operatore lo vede, perché l'agente è collegato all'azienda dell'ordine (D-R-16), il cliente no (D-R-22). ⚠️ Il controllo è stato fatto sulle viste che nominano quelle colonne: nel giro si rileggono tutte e 29 |
+| ⚠️ 4 viste **senza** `security_invoker`: `anagrafiche.vw_fornitori_dettaglio`, `vw_soggetti_ruoli_dettaglio`, `vw_conti_bancari_per_ruolo`, `vw_indirizzi_resolved_base` | **si adeguano**: leggono da proprietario e scavalcherebbero il filtro (i fornitori di B all'operatore di A). **D-R-23** ✅ (Tid, 2026-12-19): passano a `security_invoker` nel giro, con il censimento dei loro lettori, che da quel momento vedono le righe col perimetro di chi chiama |
+| 90 funzioni INVOKER | cambia qualcosa solo quando un operatore di A usa un ruolo di B: il controllo legge «non esiste» invece del suo errore. Nel giro si passano una per una, e si decide dove serve l'errore proprio (`D-R-15`, `E_…` del collegamento) |
+| Backend: 37 file nominano `soggetti_ruoli` | va nella richiesta al BE: «censisci i lettori di `soggetti_ruoli`, `resellers` e `fornitori` che contano di vedere tutti i ruoli», e la risposta sull'area clienti (D-R-22) |
+
+### 7.5 Il censimento prima del giro (sessione DB, 2026-12-19, sera)
+
+Fatto all'avvio del giro 2, sul catalogo dello scratch (`zeroerp_ruoli`). Chiude le tre voci di censimento del §7.2;
+porta tre domande per Tid (D-R-24 … D-R-26) e cinque buchi del piano. Il giro non parte finché D-R-24 non è decisa:
+cambia la forma della policy.
+
+**Le guide** (`scripts/guide_coinvolte.py --oggetti`, undici oggetti: `soggetti_ruoli`, `tipi_ruoli`, `resellers`,
+`fornitori`, `billing_account`, `emittenti_fiscali_billing_account`, `vw_soggetti_ruoli_stato` e le quattro viste di
+D-R-23). Dodici guide e cinque note; gli esiti sono nella testata, sotto «Giro 2».
+
+**`FO`, `VE`, `DI`: chi li nomina** (FK verso `soggetti_ruoli` e `fornitori`, `prosrc` delle funzioni)
+
+| Tipo | Specializzazione | Chi lo nomina | Nel giro |
+| --- | --- | --- | --- |
+| `FO` | `fornitori` (nessuna RLS) | `acquisti.ordini.soggetto_ruolo_id`, `acquisti.ddt.mittente_soggetto_ruolo_id`; il conto del ruolo; la veste `FORNITORE_PORTALE`; `fn_check_fornitore_attivo`, `fn_guard_fornitore_attivo` | flag, collegamento, policy su `fornitori`; il guard sul documento è del cantiere acquisti (D-R-21) |
+| `VE` | nessuna | il solo `vendite.ordini.agente_soggetto_ruolo_id` (l'agente), e `vendite.vw_ordini_lista` | flag, collegamento; il guard sull'ordine (buco 6) |
+| `DI` | nessuna | nessuno: nessuna FK, nessuna funzione | flag e collegamento, niente altro |
+
+`VE` e `DI` non hanno una madre: nascono da `script.fn_get_or_create_soggetto_ruolo`, chiamata dal BE o da un verbo.
+
+**I lettori di `resellers.obsoleto_dal`** (D-R-14): la vista `vw_soggetti_ruoli_stato` (`20261218-08`), il trigger
+`trg_billing_account_a10_reseller_non_ritirato_ins_upd` (`20261218-12`, il generico
+`dbops.trgfn_child_requires_non_obsolete_parent`), il pgTAP `anagrafiche/test-reseller-billing-account-v1.sql` (casi
+del ritiro). Nessuna funzione. Il trigger si ritira: lo sostituisce il guard differito di D-R-15, che legge il ritiro
+sul collegamento. La colonna si toglie **dopo** i suoi lettori, e la guida «uso di obsoleto» la toglie dall'elenco.
+
+**Le policy da raccordare al predicato.** Oggi `soggetti_ruoli`, `resellers` e `fornitori` hanno la RLS spenta e
+nessuna policy: nascono tutte nel giro. Nessuna policy esistente nomina i ruoli col flag.
+
+**Un fatto tecnico che decide D-R-24** (provato sullo scratch in transazione annullata, 2026-12-19): sotto RLS, un
+`INSERT … RETURNING` controlla la riga nuova con la policy di **lettura**, **prima** dei trigger `AFTER`. Un ruolo
+che si vede solo col suo collegamento non si può creare con `RETURNING` nemmeno se un trigger crea il collegamento
+nella stessa istruzione: «la nuova riga viola la politica di sicurezza». `script.fn_get_or_create_soggetto_ruolo`, da
+cui nascono tutti i ruoli, è INVOKER e usa `RETURNING`.
+
+**Le decisioni** (Tid, 2026-12-19, notte)
+
+* **D-R-24: (a).** Un ruolo dei tipi col flag che nessuna azienda ha preso lo vedono tutti. Il collegamento con
+  l'azienda di chi crea lo scrive un trigger sul ruolo, per ogni strada di nascita; il riporto riguarda i soli
+  reseller dei billing account.
+* ⚠️ ~~**D-R-25: (b)**~~ (registrata e corretta da Tid la stessa notte). **D-R-25, la decisione: né (a) né (b).** L'operatore
+  di A che dà il ruolo di reseller a un soggetto che è reseller per B fa **nascere un reseller nuovo, per A**: la
+  specializzazione è **una riga per azienda**, sullo stesso ruolo, come la veste `CLIENTE` di `identita_digitali`
+  (una per azienda, `emittente_soggetto_ruolo_id`). Due reseller dello stesso soggetto hanno due codici, due
+  descrizioni, due ritiri. **È un cambio di modello** rispetto a D-R-10 (2026-12-19: il collegamento generico, e i dati
+  per azienda in una figlia della specializzazione) e a D-R-3 (2026-12-16: la FK del billing account e della fattura
+  verso `resellers(soggetto_ruolo_id)`, che non è più unica). Le conseguenze sono nella sezione sotto.
+* **D-R-26: cade con D-R-25.** La riga del reseller ha la sua azienda, e lo storico la congela col modo `EF` che
+  esiste già: nessun modo nuovo (Tid, 2026-12-19).
+
+**Le conseguenze di D-R-25 sul reseller** (sessione DB, 2026-12-19, da confermare con D-R-27 e D-R-28)
+
+* `resellers` prende `emittente_soggetto_ruolo_id` (FK verso `emittenti_fiscali(soggetto_ruolo_id)`), e l'unicità
+  passa da `soggetto_ruolo_id` a `(soggetto_ruolo_id, emittente_soggetto_ruolo_id)`.
+* Il billing account e la fattura non possono più puntare a `resellers(soggetto_ruolo_id)`: puntano alla riga del
+  reseller (`resellers.id`), e la colonna, per la regola dei nomi, diventa `reseller_id`. Si rivedono i lettori del
+  giro 1: `fn_build_fattura_key`, la testata della fattura, i guard dell'albero e del primo documento, il verbo
+  `fn_assegna_reseller_billing_account`, la vista dello stato.
+* D-R-15 diventa un confronto sulla riga: l'azienda del reseller è l'azienda del billing account, al COMMIT.
+* D-R-14 si risolve da sé: `resellers.obsoleto_dal` **resta**, ed è già il ritiro presso un'azienda.
+* La RLS di `resellers` è la forma standard `ef_whitelist` sulla sua colonna: non serve il predicato sui collegamenti.
+* Il reseller conta nel ruolo come il cliente: più righe per ruolo, lo stato è della singola riga
+  (`vw_soggetti_ruoli_stato`, la guida dei ruoli).
+
+**Le decisioni che ne nascono** (Tid, 2026-12-19, notte)
+
+* **D-R-27: (a).** Anche il fornitore sarà una riga per azienda.
+* **D-R-28: (c).** Venditore e distributore come il reseller: una specializzazione per azienda.
+* **Il perimetro del giro 2: il solo reseller.** Fornitore, venditore e distributore «al momento opportuno»: sono uno
+  sviluppo futuro, non questo giro. Alla chiusura del brief passano a un brief nuovo, «aperto, non iniziato».
+
+Le domande com'erano:
+
+* **D-R-27 — il fornitore segue il reseller?** Con D-R-16 e D-R-21 il fornitore è per azienda. Strade: (a) anche lui
+  una riga per azienda: codice, condizioni di pagamento, rating, stato e qualifica sono di quell'azienda; (b) resta
+  una riga per ruolo, e l'azienda gliela dà il collegamento generico di D-R-10.
+* **D-R-28 — venditore e distributore**, che una specializzazione non ce l'hanno. Se reseller e fornitore portano
+  l'azienda sulla loro riga, il collegamento generico di D-R-10 e la policy su `soggetti_ruoli` di D-R-17 resterebbero
+  per loro soli. Strade: (a) restano così, per `VE` e `DI`; (b) escono da D-R-16 finché non hanno una specializzazione,
+  e il collegamento generico non nasce; (c) nasce per loro una specializzazione per azienda, come il reseller.
+
+* **Il range:** dal primo numero libero del `20261219`, dopo D-R-26 (Tid, 2026-12-19).
+
+Le domande com'erano:
+
+* **D-R-24 — il ruolo col flag che non ha ancora un collegamento.** Strade:
+  * (a) **lo vedono tutti**: un ruolo che nessuna azienda ha preso è comune, come i ruoli senza flag. La nascita
+    resta com'è (anche dall'app, con `RETURNING`), e il collegamento con l'azienda di chi crea lo scrive un trigger
+    sul ruolo, come `trg_billing_account_z90_link_ef` per il billing account: D-R-15 vale per ogni strada, non per le
+    sole madri. Un tipo che prende il flag dopo non nasconde i ruoli che ha già. Il riporto serve solo dove una regola
+    lo chiede: i reseller dei billing account, collegati alle aziende di quei billing account (D-R-15), con
+    `obsoleto_dal` copiato. Conseguenza da accettare: togliere l'ultimo collegamento, se nessun billing account lo
+    usa, rende il ruolo di nuovo comune;
+  * (b) **non lo vede nessuno**: la nascita passa da un verbo DEFINER (`fn_get_or_create_soggetto_ruolo` lo diventa,
+    e scrive ruolo e collegamento), un `INSERT … RETURNING` diretto dell'app su un tipo col flag si rompe, e il
+    riporto collega ogni ruolo esistente dei quattro tipi a tutte le aziende accese, per non nasconderlo a chi lo vede
+    oggi.
+
+  Proposta: (a). Non tocca la nascita, e il perimetro riguarda solo i ruoli che un'azienda ha preso.
+* **D-R-25 — il ruolo che il soggetto ha già, presso un'altra azienda.** L'operatore di A crea il fornitore, o dà il
+  ruolo di venditore, a un soggetto che quel ruolo ce l'ha solo con B. Oggi `fn_get_or_create_soggetto_ruolo` non lo
+  vede, prova a crearlo, e la seconda lettura dopo l'`unique_violation` non lo trova: `E_SOGGETTI_RUOLI_RACE`, una
+  frase sbagliata. D-R-15 dice che le altre aziende le aggiunge il super admin. Strade: (a) un errore proprio («il
+  soggetto ha già questo ruolo con un'altra azienda: lo collega chi gestisce gli accessi»), con la ricerca da DEFINER;
+  (b) il verbo lo collega anche ad A da solo, e ogni operatore estende un ruolo alla sua azienda: revoca in parte
+  D-R-15. Proposta: (a), la conseguenza di D-R-15. Il messaggio non nomina l'altra azienda.
+* **D-R-26 — lo storico di `resellers` e `fornitori`.** La mappa `dbops.storico_scope_policy` dà a ogni versione
+  **un** perimetro congelato (`EF`, `SR`, `BA`, `PADRE`, `COPPIA`) o nessuno (`NESSUNO`, con la ragione). Un ruolo per
+  azienda ne ha più d'uno, e cambia nel tempo. Strade: (a) `NESSUNO`, dichiarato: la storia di codice, descrizione,
+  rating e stato la vede ogni operatore, anche quella dei ruoli che non vede; (b) un modo nuovo, `RUOLO`, che in
+  lettura chiede al predicato i collegamenti di **oggi** (non congelati): «la storia di una riga protetta è la stessa
+  informazione della riga» (linee guida SQL §10.1). Proposta: (b); costa un modo nel generatore di
+  `dbops.fn_storico_arma_scope`.
+
+**I buchi del piano** (seguono il §7.3; non chiedono decisioni)
+
+* **5. I guard del soggetto che leggono i suoi ruoli devono vederli tutti.** Il soggetto non ha perimetro, e un guard
+  INVOKER, con la policy accesa, salterebbe i ruoli di un'altra azienda: è la regola delle linee guida SQL §10.5
+  («un guard su una tabella senza perimetro che legge tabelle sotto policy non può essere INVOKER»). Censiti:
+  `fn_check_cambio_natura_soggetto` (la natura nuova non ammessa dal fornitore di B passerebbe),
+  `trgfn_soggetti_guard_ruoli_accesi` (si spegnerebbe il soggetto col fornitore di B acceso; legge
+  `vw_soggetti_ruoli_stato`), `trgfn_soggetti_guard_obbligatori_ruoli` e
+  `fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli` (gli indirizzi obbligatori del ruolo di B non si
+  controllerebbero). Diventano DEFINER, o leggono da un building block DEFINER. Gli altri INVOKER si passano uno per
+  uno nel giro (§7.4).
+* **6. L'agente dell'ordine non è controllato.** Nessun guard dice che `vendite.ordini.agente_soggetto_ruolo_id` è un
+  ruolo `VE`: oggi passa qualunque ruolo. Il guard di D-R-16 sull'ordine controlla il tipo e il collegamento acceso
+  con l'azienda dell'ordine. È un difetto di oggi, chiuso nello stesso guard.
+* **7. Il collegamento stesso ha un perimetro.** Nomina un'azienda: la policy `ef_whitelist` sulla sua colonna. Il
+  predicato non lo legge sotto quella policy: lo chiede a un risolutore DEFINER per chiave, come
+  `script.fn_resolve_emittente_fiscale_id` (§10.3), così la policy di `soggetti_ruoli` non ne esegue un'altra per riga.
+* **8. Il flag non si spegne su un tipo che ha collegamenti**: un guard su `config.tipi_ruoli`, altrimenti i
+  collegamenti restano su un tipo che non li ammette.
+* **9. Le quattro viste di D-R-23, i lettori**: `script.fn_get_conto_bancario_predefinito`,
+  `script.fn_get_indirizzi_by_ruolo`, `script.fn_get_soggetto_dati_by_ruolo`, `vendite.fn_snapshot_intestazione_fattura`
+  (la fattura legge cliente ed emittente, tipi senza flag: non ne dipende), e le tre viste
+  `vw_indirizzi_resolved_all`, `_ruolo`, `_soggetto` sopra `vw_indirizzi_resolved_base`.
+
+Fatto datato (2026-12-19), che non decide niente: sullo scratch nessun ruolo dei quattro tipi; su dbdev tre ruoli `FO`,
+nessun billing account con un reseller, nessun ordine con l'agente, quattro aziende.
+
+⚠️ **Superato dal §7.6** (D-R-25, 2026-12-19). **Il giro, a grandi linee** (dopo D-R-24 … D-R-26): il flag e il suo seed; la tabella del collegamento con la sua
+policy; il predicato (un risolutore DEFINER e una funzione di scope pura, perimetro e tipi col flag in sottoquery); le
+policy su `soggetti_ruoli`, `resellers`, `fornitori`, separate per l'inserimento; la nascita del collegamento; i guard
+(tipo col flag, flag spento, collegamento usato, D-R-15 differito, agente dell'ordine); il riporto; `vw_soggetti_ruoli_stato`
+e la funzione del picker; le quattro viste; i guard del soggetto DEFINER; `fn_get_or_create_soggetto_ruolo` (D-R-25); i
+verbi del collegamento; lo storico (D-R-26); il ritiro di `resellers.obsoleto_dal` e del trigger `-12`. Stima: una
+quarantina di changeSet.
+
+### 7.6 Il giro 2 sul modello nuovo: un reseller per azienda (sessione DB, 2026-12-19, notte)
+
+**Che cosa resta delle decisioni del §7.** D-R-10 (il collegamento generico), D-R-11 (il flag), D-R-12, D-R-17,
+D-R-18, D-R-20 e D-R-24 (il perimetro sui collegamenti e su `soggetti_ruoli`) **cadono** con D-R-25: l'azienda sta sulla
+riga del reseller, e `soggetti_ruoli` resta senza RLS. D-R-13 (il cliente fuori) resta. D-R-14 (il ritiro per azienda)
+si fa con `resellers.obsoleto_dal`, che resta. D-R-15 resta: il reseller del billing account è della sua azienda, e
+`fn_crea_reseller` lo crea per l'azienda di chi lo crea. D-R-16, D-R-21, D-R-23 passano allo sviluppo del fornitore,
+del venditore e del distributore (D-R-27, D-R-28). D-R-19: il picker propone i reseller dell'azienda del billing
+account, accesi e non ritirati. D-R-22, per il reseller: lo vede l'operatore della sua azienda, nessun'altra veste.
+
+**Range:** `20261219-01` … `-25`, occupato coi segnaposto in `20_code/anagrafiche` (2026-12-19).
+
+**Le scelte del giro** (senza cambio di modello)
+
+* ✅ (Tid, 2026-12-19) Il billing account e la fattura puntano alla **riga** del reseller: `reseller_id` → `resellers(id)`, al posto di
+  `reseller_soggetto_ruolo_id` → `resellers(soggetto_ruolo_id)`, che non è più unico. Sulla fattura una FK a due
+  colonne (reseller e azienda) avrebbe controllato D-R-15 da sola, ma l'automazione `ATTIVO` non genera il block da una
+  FK composta (nessuna delle sei FK composte verso `emittenti_fiscali_utilities` ne ha uno, 2026-12-19): un reseller
+  nominato da una fattura si spegnerebbe.
+* Il guard di D-R-15 è differito e DEFINER: l'azienda del billing account si conosce al COMMIT (§7.3, buco 2), e un
+  batch senza veste non vede i reseller.
+* `vw_soggetti_ruoli_stato` ha una riga per ruolo: per il reseller il ruolo è acceso se una sua riga lo è, ritirato se lo
+  sono tutte. `trgfn_soggetti_guard_ruoli_accesi`, che la legge, diventa DEFINER: sotto RLS l'operatore di A non
+  vedrebbe il reseller acceso di B e spegnerebbe il soggetto (linee guida SQL §10.5).
+* Il riporto dà a ogni reseller esistente l'azienda dei billing account che lo nominano; senza billing account,
+  l'azienda predefinita; si ferma, con l'elenco, se i billing account sono di due aziende.
+  ✅ Tid, 2026-12-19: va bene, e il reseller che resta senza azienda va sul gestore di test pgTAP. Su dbdev è già
+  l'azienda predefinita (`PGTAPEF202`): la regola ci arriva da sola, e la migrazione non ne scrive il codice, che in
+  CI e nelle altre installazioni non esiste. Un reseller con billing account di due aziende resta il solo caso che
+  ferma la migrazione.
+
+**Le scelte fatte scrivendo il giro** (sessione DB, 2026-12-19, notte; nessun cambio di modello)
+
+* **L'azienda alla nascita non ha ripiego.** `fn_crea_reseller` scrive l'azienda di lavoro di chi agisce
+  (`script.fn_resolve_emittente_for_user`); chi non ne ha una è rifiutato con `E_EMITTENTE_NON_RISOLTO`, il codice
+  del default dell'emittente. La colonna non ha DEFAULT: la predefinita dell'installazione «non è l'azienda di
+  nessuno che agisca» (guida `architettura-permessi-e-autorizzazioni`). Il ripiego sulla predefinita resta solo nel
+  riporto della migrazione, come deciso da Tid.
+* **Lo storico è in modo `SR`, non `EF`.** La colonna è un soggetto_ruolo: il modo per le colonne SR è `SR`, come per
+  `identita_digitali`. Il §7.5 diceva `EF`.
+* **Il perimetro ha anche il guard di scrittura**, come `vendite.listini`: `script.trgfn_guard_emittente_scope`
+  (modo `soggetto_ruolo`) rifiuta e spiega (`E_SCOPE_EMITTENTE`) prima della policy. Col guard del ritiro
+  dell'azienda.
+* **I trigger generati si rimontano subito.** `80_data/20261219-21` toglie i quattro trigger `ATTIVO` delle FK di
+  prima con le colonne (§11.5: solo `DROP TRIGGER IF EXISTS`); `90_end/20261219-23` chiama il runner `ATTIVO` su
+  `anagrafiche` e `vendite`, e `90_end/20261219-22` quello dei lucchetti, come `20261121-15` e `20261121-09`: su
+  dbdev non si aspetta il `ci_apply`.
+* **Il guard di D-R-15 confronta con l'azienda per l'installazione** (`script.fn_get_ba_emittente_sr_id_installazione`),
+  che non guarda chi agisce; il reseller dell'altra azienda non entra nella frase.
+* **Il picker** (`anagrafiche.fn_resellers_proponibili`) è SQL e INVOKER: la RLS del reseller vale anche lì.
+
+**Il piano**
+
+* [x] Decisioni D-R-24 … D-R-28 e il perimetro (Tid, 2026-12-19, notte)
+* [x] Range `20261219-01` … `-25` occupato (2026-12-19); usati `-01` … `-23`, i segnaposto tolti
+* [x] (2026-12-19) pgTAP rosso, costruito: due reseller dello stesso soggetto per A e per B, con due codici; il secondo per la stessa
+  azienda rifiutato; il reseller di B invisibile all'operatore di A, e a una veste `CLIENTE`; il billing account di A
+  col reseller di B rifiutato al COMMIT; il cambio d'azienda del billing account col reseller dell'altra rifiutato; il
+  ritiro presso A che non tocca B; la fattura che porta la riga del reseller; il soggetto che non si spegne col
+  reseller acceso di un'altra azienda; i casi del giro 1 riportati sulla colonna nuova
+* [x] (2026-12-19) `resellers`: l'azienda, l'unicità per ruolo e azienda, il lucchetto dell'azienda, la RLS `ef_whitelist`, lo
+  storico in modo `SR` (`00_schema/20261219-01`, `-04`, `-05`; `20_code/20261219-06`; `90_end/20261219-22`)
+* [x] (2026-12-19) `billing_account.reseller_id` e `vendite.fatture.reseller_id`, col riporto; via le colonne di prima
+  (`00_schema/20261219-02`, `-03`; `80_data/20261219-21`; `90_end/20261219-23`)
+* [x] (2026-12-19) I lettori del giro 1 sulla colonna nuova: `fn_build_fattura_key`, la testata e i fondi della fattura,
+  `fn_reseller_del_billing_account`, i guard dell'albero, della storia e del ritirato, `fn_crea_billing_account`,
+  `fn_assegna_reseller_billing_account`, `fn_check_ba_reseller_modificabile`
+* [x] (2026-12-19) Il guard di D-R-15, differito, su billing account e cambio d'azienda
+* [x] (2026-12-19) `fn_crea_reseller` per l'azienda di chi crea (D-R-15, D-R-25); `fn_codice_reseller_o_nessuno` e il suo COMMENT
+* [x] (2026-12-19) `vw_soggetti_ruoli_stato` e `trgfn_soggetti_guard_ruoli_accesi` DEFINER; il picker
+* [x] (2026-12-19) Prova sullo scratch, guardrail: i 23 changeSet con il mirror dei CSV e la passata `ci_apply` simulati,
+  su 95 pgTAP vicini; nessun rosso nuovo, quelli già presenti identici senza e con l'estratto. Due correzioni nate qui:
+  * il 10 di `test-reseller-per-azienda` confrontava liste di lunghezze diverse come array di array: ora come testo;
+  * il 14 cadeva sotto il `FORCE ROW LEVEL SECURITY` del test, che vale anche per il proprietario e acceca il guard
+    DEFINER. In esercizio nessuna delle tabelle con RLS ha il FORCE (fatto del 2026-12-19, sullo scratch), quindi il
+    14 gira col FORCE spento. Il nuovo 16 fissa che il guard è DEFINER, perché col runner proprietario il 14 sarebbe
+    verde anche con un guard INVOKER.
+  * La shadow di `resellers` si arma alla rete `runAlways` `20260911-29`; nella prova serve la sua chiamata in coda
+    alla simulazione.
+* [x] (2026-12-19) Doc: pagine `manual/`, le guide della testata (giro 2), la richiesta al BE del §6.5 riscritta (colonna, firma
+  del verbo, picker)
+* [x] (2026-12-19) Apply e pgTAP verdi (Tid), verifica, doc auto-generata rigenerata
+* [x] (2026-12-19) Commit su `dev/db-tid`
+* [ ] PR verso `Tito-dev` (Tid), poi il §6.5 al team BE/FE
+
+### 7.7 La verifica (`/verifica-db`, sessione nuova, 2026-12-19)
+
+Rivisti i 23 changeSet, i CSV, i pgTAP, le pagine e le guide, insieme al giro del canone che va nello stesso apply.
+
+* **I corpi**: confrontati col catalogo vivo, le funzioni riscritte cambiano solo nella colonna (`reseller_id` al posto
+  di `reseller_soggetto_ruolo_id`), più l'azienda in `fn_crea_reseller`. Dopo i changeSet nessuna funzione né vista nomina
+  la colonna di prima (cercato in `pg_get_functiondef` e nei viewdef: i nove lettori sono tutti riscritti). L'impronta del
+  catalogo prima e dopo, sullo scratch in ROLLBACK, non mostra altro.
+* **Il guard di D-R-15** copre le due strade: il collegamento d'azienda non si toglie (`E_BA_COLLEGAMENTO_NON_SI_TOGLIE`)
+  né si sposta, e ogni billing account nasce collegato: il ripiego sulla predefinita non lo raggiunge.
+* **Corretto, il picker**: `fn_resellers_proponibili` per un billing account che non c'è proponeva i reseller
+  dell'azienda **predefinita**, perché `script.fn_get_ba_emittente_sr_id_installazione` ripiega su di lei per ogni id
+  non nullo; il COMMENT prometteva «nessuna riga». Ora c'è l'`EXISTS` sul billing account, e il caso 17 di
+  `test-reseller-per-azienda-v1` lo costruisce: rosso col corpo di prima, verde con quello nuovo (scratch, ROLLBACK).
+* **Corretto**: il commento di testa di `80_data/20261219-21` diceva che i trigger generati rinascono «al giro successivo
+  dell'automazione»; li rimonta `90_end/20261219-23` nello stesso migrate.
+* **Prova** (scratch, ROLLBACK, i 28 changeSet dei due brief, coi CSV del giro simulati prima di `90_end`):
+  `test-reseller-per-azienda-v1` 17/17, `test-reseller-billing-account-v1` 20/20; le guardie DB della CI verdi. Senza la
+  simulazione dei CSV il 3 è rosso: il lucchetto nasce dal registro.
+* **D-R-29, il picker alla nascita del cliente: (b)** (Tid, 2026-12-19). Il reseller si dà solo dopo la nascita, col
+  verbo del punto 2 del §6.5; il punto 1 esce dalla richiesta al BE. La domanda com'era: Il §6.5 dà al BE
+  il reseller alla creazione (`fn_crea_cliente`, punto 1) ma il picker (punto 3) vuole un billing account che ancora
+  non esiste. L'azienda del billing account nuovo la decide `script.fn_get_ba_nuovo_emittente_sr_id`; letta la tabella
+  sotto RLS, un operatore con più aziende nel perimetro vedrebbe anche i reseller che il COMMIT rifiuta
+  (`E_BA_RESELLER_ALTRA_AZIENDA`). Strade: (a) un secondo picker per l'azienda di chi crea, sulla stessa regola (un
+  building block nuovo, o una firma in più di quello che c'è); (b) il reseller si dà solo dopo la nascita, col verbo del
+  punto 2, e il punto 1 esce dalla richiesta al BE.
+* **D-R-30: (a), il DB resta com'è** (Tid, 2026-12-19). D-R-29 riguarda solo il form: è un limite dell'interfaccia (il
+  picker vuole un billing account che esiste), non una regola del cliente. Nel modello la nascita è il primo istante del
+  «prima dei documenti», e le regole del reseller lì valgono già coi guard; il figlio sotto un padre col reseller lo
+  riceve proprio alla nascita. `fn_crea_billing_account` continua ad accettare `reseller_id`, per le strade che non
+  passano dal form (importazioni, API, fixture pgTAP), e la guida `generazione-cliente` resta vera. Nessun changeSet.
+  La domanda com'era: il DB rifiuta anche lui il reseller alla nascita? Oggi `fn_crea_billing_account` accetta
+  `reseller_id` fra le chiavi del billing account, e la guida `generazione-cliente` §«Si dà alla nascita, o dopo finché
+  non ci sono documenti» lo descrive (D-R-7, 2026-12-16). Strade: (a) **il DB resta com'è**: D-R-29 decide l'interfaccia,
+  la porta del DB è protetta dai guard (azienda al COMMIT, albero, ritirato) e la guida resta vera; (b) **il DB la
+  chiude**: `reseller_id` esce dalle chiavi ammesse di `fn_crea_billing_account` (resta il riporto dal padre, che è un
+  trigger), la guida e D-R-7 si correggono. È un cambio di firma di un verbo: un changeSet nuovo, in una sessione di
+  lavoro. Proposta: (a), perché la nascita nel modello non è diversa dagli altri momenti prima dei documenti.
+

@@ -25,7 +25,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_reseller_storia()
-IS 'Trigger BEFORE UPDATE OF reseller_soggetto_ruolo_id su anagrafiche.billing_account (a05), quando il valore cambia: un billing account con documenti non cambia reseller (E_BA_RESELLER_CON_STORIA, da anagrafiche.fn_check_ba_reseller_modificabile). Per un altro reseller si apre un billing account nuovo.';
+IS 'Trigger BEFORE UPDATE OF reseller_id su anagrafiche.billing_account (a05), quando il valore cambia: un billing account con documenti non cambia reseller (E_BA_RESELLER_CON_STORIA, da anagrafiche.fn_check_ba_reseller_modificabile). Per un altro reseller si apre un billing account nuovo.';
 ```
 
 </div>

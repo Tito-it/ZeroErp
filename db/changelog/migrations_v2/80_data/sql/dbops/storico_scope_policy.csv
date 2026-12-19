@@ -18,7 +18,7 @@ id,schema_tabella,nome_tabella,modo,colonna,padre_schema,padre_tabella,ragione,d
 19,anagrafiche,istanze_dati_precontrattuali,COPPIA,"istanza_utility_id,utility_id",NULL,NULL,NULL,2026-10-09
 20,anagrafiche,pdp,NESSUNO,NULL,NULL,NULL,La madre non ha la row level security accesa (letto il 2026-09-11): nessun perimetro da congelare. Quando entrerà in RLS il presidio segnalerà questa riga e il modo andrà dichiarato.,2026-09-11
 21,anagrafiche,psp,NESSUNO,NULL,NULL,NULL,La madre non ha la row level security accesa (letto il 2026-09-11): nessun perimetro da congelare. Quando entrerà in RLS il presidio segnalerà questa riga e il modo andrà dichiarato.,2026-09-11
-22,anagrafiche,resellers,NESSUNO,NULL,NULL,NULL,La madre non ha la row level security accesa (letto il 2026-09-11): nessun perimetro da congelare. Quando entrerà in RLS il presidio segnalerà questa riga e il modo andrà dichiarato.,2026-09-11
+22,anagrafiche,resellers,SR,emittente_soggetto_ruolo_id,NULL,NULL,NULL,2026-12-19
 23,anagrafiche,risorse_umane,NESSUNO,NULL,NULL,NULL,La madre non ha la row level security accesa (letto il 2026-09-11): nessun perimetro da congelare. Quando entrerà in RLS il presidio segnalerà questa riga e il modo andrà dichiarato.,2026-09-11
 24,anagrafiche,soggetti,NESSUNO,NULL,NULL,NULL,La madre non ha la row level security accesa (letto il 2026-09-11): nessun perimetro da congelare. Quando entrerà in RLS il presidio segnalerà questa riga e il modo andrà dichiarato.,2026-09-11
 25,anagrafiche,soggetti_conti_bancari,NESSUNO,NULL,NULL,NULL,La madre non ha la row level security accesa (letto il 2026-09-11): nessun perimetro da congelare. Quando entrerà in RLS il presidio segnalerà questa riga e il modo andrà dichiarato.,2026-09-11

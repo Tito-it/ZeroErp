@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_assegna_reseller_billing_account`
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -43,6 +43,9 @@ Le righe che hanno già quel reseller non si toccano: riassegnare lo stesso rese
   (`E_BA_RESELLER_CON_STORIA`): lo dice il suo guard, a ogni riga.
 * **Il reseller ritirato.** Su una famiglia che esiste un reseller ritirato non è rifiutato: il ritiro ferma solo
   le nascite.
+* **L'azienda del reseller.** Il reseller (`p_reseller_id`, la riga di `anagrafiche.resellers`) dev'essere
+  dell'azienda della famiglia: alla conferma lo giudica `anagrafiche.fn_guard_ba_reseller_azienda`
+  (`E_BA_RESELLER_ALTRA_AZIENDA`). Quelli che si possono dare li propone `anagrafiche.fn_resellers_proponibili`.
 * **Il permesso.** La funzione gira coi permessi di chi la chiama, e sotto la sua RLS: un billing account che
   non vede non esiste.
 

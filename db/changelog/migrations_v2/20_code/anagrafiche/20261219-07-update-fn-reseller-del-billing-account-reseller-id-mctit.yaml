@@ -1,0 +1,110 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RESELLER DEL PADRE, SULLA COLONNA NUOVA
+#   Brief: brief-db-reseller §7.6.
+#
+# anagrafiche.fn_reseller_del_billing_account e il trigger a01 che da' al figlio il
+#   reseller del padre leggono e scrivono anagrafiche.billing_account.reseller_id
+#   (00_schema/20261219-02) al posto della colonna di prima. Base: i corpi vivi di
+#   20261218-09, letti dal catalogo il 2026-12-19. Stessa firma, stesso tipo di
+#   ritorno (bigint): CREATE OR REPLACE.
+#
+# Rollback: i corpi di 20261218-09.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261219-07-update-fn-reseller-del-billing-account-reseller-id-mctit.yaml
+
+  - changeSet:
+      id: 20261219-07-update-fn-reseller-del-billing-account-reseller-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_reseller_del_billing_account e anagrafiche.trgfn_billing_account_reseller_dal_padre
+        su anagrafiche.billing_account.reseller_id. Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_reseller_del_billing_account(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+               RETURNS anagrafiche.billing_account.reseller_id%TYPE
+               LANGUAGE sql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+                  SELECT ba.reseller_id
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = p_billing_account_id;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_reseller_del_billing_account(
+                  anagrafiche.billing_account.id%TYPE) IS
+                'Il reseller di un billing account (anagrafiche.billing_account.reseller_id), letto fuori dalla row level security: un padre fuori dal perimetro di chi scrive ha il suo reseller anche per lui. NULL se il billing account non ha reseller o non esiste. La legge il trigger che da'' al figlio il reseller del padre (anagrafiche.trgfn_billing_account_reseller_dal_padre). SECURITY DEFINER, STABLE.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_billing_account_reseller_dal_padre()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Alla nascita di un figlio senza reseller, proporgli
+                  --   quello del padre: una famiglia ha un reseller solo.
+                  --   Non solleva (a01): il reseller diverso, e quello
+                  --   ritirato, li giudicano i guard che vengono dopo.
+                  -- =========================================================
+                  IF NEW.reseller_id IS NULL
+                     AND NEW.parent_account_id IS NOT NULL THEN
+                      NEW.reseller_id :=
+                          anagrafiche.fn_reseller_del_billing_account(NEW.parent_account_id);
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_reseller_del_billing_account(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE)
+               RETURNS anagrafiche.billing_account.reseller_soggetto_ruolo_id%TYPE
+               LANGUAGE sql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+                  SELECT ba.reseller_soggetto_ruolo_id
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = p_billing_account_id;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_reseller_del_billing_account(
+                  anagrafiche.billing_account.id%TYPE) IS
+                'Il reseller di un billing account (anagrafiche.billing_account.reseller_soggetto_ruolo_id), letto fuori dalla row level security: un padre fuori dal perimetro di chi scrive ha il suo reseller anche per lui. NULL se il billing account non ha reseller o non esiste. La legge il trigger che da'' al figlio il reseller del padre (anagrafiche.trgfn_billing_account_reseller_dal_padre). SECURITY DEFINER, STABLE.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_billing_account_reseller_dal_padre()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  IF NEW.reseller_soggetto_ruolo_id IS NULL
+                     AND NEW.parent_account_id IS NOT NULL THEN
+                      NEW.reseller_soggetto_ruolo_id :=
+                          anagrafiche.fn_reseller_del_billing_account(NEW.parent_account_id);
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;

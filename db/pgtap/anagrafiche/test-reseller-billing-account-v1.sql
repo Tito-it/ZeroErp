@@ -3,15 +3,16 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: il reseller e' un attributo del billing account
---   (anagrafiche.billing_account.reseller_soggetto_ruolo_id) e si ritira con
---   una data (anagrafiche.resellers.obsoleto_dal).
+--   (anagrafiche.billing_account.reseller_id, la riga del reseller) e si ritira
+--   con una data (anagrafiche.resellers.obsoleto_dal). Il reseller e' una riga
+--   per azienda: i casi per azienda stanno in test-reseller-per-azienda-v1.
 -- Oggetti: anagrafiche.fn_crea_reseller, anagrafiche.fn_assegna_reseller_billing_account,
 --   anagrafiche.fn_check_ba_reseller_modificabile, i trigger del billing account
 --   (a01 reseller dal padre, a05 reseller con storia, a10 reseller non ritirato,
 --   z95 albero col reseller), vendite.fn_build_fattura_key,
 --   anagrafiche.vw_soggetti_ruoli_stato.
--- ChangeSet: 20261218-01 … -18.
--- Brief: brief-db-reseller (D-R-0 … D-R-9).
+-- ChangeSet: 20261218-01 … -18; la colonna della riga, 20261219-01 … -23.
+-- Brief: brief-db-reseller (D-R-0 … D-R-9; D-R-25, §7.6).
 --
 -- Elenco test (plan 20):
 --   1) fn_crea_reseller: il codice lo genera il trigger (RES-), sul ruolo RE del soggetto
@@ -101,6 +102,11 @@ SET CONSTRAINTS ALL IMMEDIATE;
 
 -- p_etichetta: il nome del caso nel test, nessuna colonna dietro.
 CREATE OR REPLACE FUNCTION pg_temp.r(p_etichetta text)
+RETURNS anagrafiche.resellers.id%TYPE
+LANGUAGE sql AS $f$ SELECT reseller_id FROM _res WHERE etichetta = p_etichetta $f$;
+
+-- Il ruolo RE del reseller, per la vista dello stato.
+CREATE OR REPLACE FUNCTION pg_temp.sr(p_etichetta text)
 RETURNS anagrafiche.resellers.soggetto_ruolo_id%TYPE
 LANGUAGE sql AS $f$ SELECT sr_id FROM _res WHERE etichetta = p_etichetta $f$;
 
@@ -116,7 +122,7 @@ CREATE OR REPLACE FUNCTION pg_temp.nuovo_ba(
     p_etichetta text,
     p_come_ba   anagrafiche.billing_account.id%TYPE,
     p_parent    anagrafiche.billing_account.parent_account_id%TYPE,
-    p_reseller  anagrafiche.billing_account.reseller_soggetto_ruolo_id%TYPE)
+    p_reseller  anagrafiche.billing_account.reseller_id%TYPE)
 RETURNS anagrafiche.billing_account.id%TYPE
 LANGUAGE plpgsql AS $f$
 DECLARE
@@ -134,7 +140,7 @@ BEGIN
     VALUES (r.soggetto_id, true, 'TST-RES-' || p_etichetta) RETURNING id INTO v_iu;
     INSERT INTO anagrafiche.billing_account
            (istanza_utility_id, soggetto_ruolo_id, utility_id, categoria_cliente_id,
-            valido_dal, parent_account_id, reseller_soggetto_ruolo_id)
+            valido_dal, parent_account_id, reseller_id)
     VALUES (v_iu, r.soggetto_ruolo_id, r.utility_id, r.categoria_cliente_id,
             script.fn_data_operativa(), p_parent, p_reseller)
     RETURNING id INTO v_ba;
@@ -154,19 +160,19 @@ SELECT ok(
        FROM anagrafiche.resellers r
        JOIN anagrafiche.soggetti_ruoli sr ON sr.id = r.soggetto_ruolo_id
        JOIN config.tipi_ruoli tr ON tr.id = sr.tipo_ruolo_id
-      WHERE r.soggetto_ruolo_id = pg_temp.r('R1')),
+      WHERE r.id = pg_temp.r('R1')),
     '1) fn_crea_reseller: il codice lo genera il trigger (RES-), sul ruolo RE del soggetto');
 
 SELECT ok(
     (SELECT v.acceso AND NOT v.ritirato AND v.utilizzabile
        FROM anagrafiche.vw_soggetti_ruoli_stato v
-      WHERE v.soggetto_ruolo_id = pg_temp.r('R1')),
+      WHERE v.soggetto_ruolo_id = pg_temp.sr('R1')),
     '2) il reseller nuovo e'' acceso e utilizzabile');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$UPDATE anagrafiche.resellers
-                                      SET soggetto_ruolo_id = pg_temp.r('R2')
-                                    WHERE soggetto_ruolo_id = pg_temp.r('R1')$$),
+                                      SET soggetto_ruolo_id = pg_temp.sr('R2')
+                                    WHERE id = pg_temp.r('R1')$$),
     'E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE',
     '3) il soggetto del reseller non cambia');
 
@@ -177,12 +183,12 @@ SELECT pg_temp.nuovo_ba('P', (SELECT billing_account_id FROM _mondo), NULL, pg_t
 SELECT pg_temp.nuovo_ba('F', pg_temp.ba('P'), pg_temp.ba('P'), NULL);
 
 SELECT is(
-    (SELECT reseller_soggetto_ruolo_id FROM anagrafiche.billing_account WHERE id = pg_temp.ba('P')),
+    (SELECT reseller_id FROM anagrafiche.billing_account WHERE id = pg_temp.ba('P')),
     pg_temp.r('R1'),
     '4) un billing account nasce col suo reseller');
 
 SELECT is(
-    (SELECT reseller_soggetto_ruolo_id FROM anagrafiche.billing_account WHERE id = pg_temp.ba('F')),
+    (SELECT reseller_id FROM anagrafiche.billing_account WHERE id = pg_temp.ba('F')),
     pg_temp.r('R1'),
     '5) il figlio nato senza reseller prende quello del padre');
 
@@ -197,14 +203,14 @@ SELECT lives_ok(
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$UPDATE anagrafiche.billing_account
-                                      SET reseller_soggetto_ruolo_id = pg_temp.r('R2')
+                                      SET reseller_id = pg_temp.r('R2')
                                     WHERE id = pg_temp.ba('F')$$),
     'E_ALBERO_RESELLER_MISTO',
     '8) il figlio cambia reseller da solo: rifiutato (verso il padre)');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$UPDATE anagrafiche.billing_account
-                                      SET reseller_soggetto_ruolo_id = pg_temp.r('R2')
+                                      SET reseller_id = pg_temp.r('R2')
                                     WHERE id = pg_temp.ba('P')$$),
     'E_ALBERO_RESELLER_MISTO',
     '9) il padre cambia reseller da solo: rifiutato (verso i figli)');
@@ -218,7 +224,7 @@ SELECT is(
     '10) fn_assegna_reseller_billing_account dal figlio cambia la famiglia intera');
 
 SELECT is(
-    (SELECT array_agg(reseller_soggetto_ruolo_id ORDER BY id)
+    (SELECT array_agg(reseller_id ORDER BY id)
        FROM anagrafiche.billing_account WHERE id IN (pg_temp.ba('P'), pg_temp.ba('F'))),
     ARRAY[pg_temp.r('R2'), pg_temp.r('R2')],
     '11) padre e figlio hanno il reseller nuovo');
@@ -252,7 +258,7 @@ SELECT * FROM vendite.fn_emit_attivita_fatturabili_da_commessa(
                               WHERE fl.id = (SELECT lotto_id FROM _lotto)));
 
 SELECT is(
-    (SELECT (vendite.fn_build_fattura_key(af.id) ->> 'reseller_soggetto_ruolo_id')::bigint
+    (SELECT (vendite.fn_build_fattura_key(af.id) ->> 'reseller_id')::bigint
        FROM vendite.attivita_fatturabili af
       WHERE af.commessa_attivita_id = (SELECT attivita_id FROM _comm)),
     pg_temp.r('R2'),
@@ -276,7 +282,7 @@ SELECT is(
 SELECT pg_temp.nuovo_ba('V', (SELECT billing_account_id FROM _cli2), NULL, pg_temp.r('R3'));
 
 UPDATE anagrafiche.resellers SET obsoleto_dal = script.fn_data_operativa()
- WHERE soggetto_ruolo_id = pg_temp.r('R3');
+ WHERE id = pg_temp.r('R3');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$SELECT pg_temp.nuovo_ba('N', pg_temp.ba('V'), NULL, pg_temp.r('R3'))$$),
@@ -285,7 +291,7 @@ SELECT is(
 
 SELECT lives_ok(
     $$UPDATE anagrafiche.billing_account
-         SET reseller_soggetto_ruolo_id = reseller_soggetto_ruolo_id
+         SET reseller_id = reseller_id
        WHERE id = pg_temp.ba('V')$$,
     '17) il billing account che c''era si risalva col reseller ritirato');
 
@@ -297,12 +303,12 @@ SELECT is(
 SELECT ok(
     (SELECT v.ritirato AND NOT v.utilizzabile
        FROM anagrafiche.vw_soggetti_ruoli_stato v
-      WHERE v.soggetto_ruolo_id = pg_temp.r('R3')),
+      WHERE v.soggetto_ruolo_id = pg_temp.sr('R3')),
     '19) il reseller ritirato non e'' utilizzabile');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$UPDATE anagrafiche.resellers SET attivo = false
-                                    WHERE soggetto_ruolo_id = pg_temp.r('R2')$$),
+                                    WHERE id = pg_temp.r('R2')$$),
     'E_ATTIVO_BLOCK_SI_RITIRA',
     '20) il reseller nominato da un billing account non si spegne: si ritira');
 

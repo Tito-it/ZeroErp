@@ -1,0 +1,82 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL BILLING ACCOUNT PUNTA ALLA RIGA DEL RESELLER
+#   Brief: brief-db-reseller §7.6 (D-R-25; la colonna, Tid 2026-12-19).
+#
+# Con un reseller per azienda il ruolo RE non e' piu' unico in anagrafiche.resellers:
+#   la FK verso resellers(soggetto_ruolo_id) non regge. Il billing account nomina la
+#   riga, reseller_id -> resellers(id). La FK resta monocolonna perche' l'automazione
+#   ATTIVO generi il require sul billing account e il block sul reseller (una FK
+#   composta non li avrebbe); l'azienda la controlla il guard differito di
+#   20_code/20261219-16.
+#
+# Il riporto copia la colonna di prima per il ruolo, che fino a 20261219-04 e'
+#   ancora unico. L'UPDATE nomina solo la colonna nuova: i guard di prima scattano
+#   sulla colonna di prima (UPDATE OF), e quelli nuovi nascono in 20_code dopo.
+#   Fatto datato: il 2026-12-19 i billing account col reseller sono zero su scratch e
+#   dbdev.
+# La FK di prima si toglie qui, perche' 20261219-04 toglie l'unicita' a cui
+#   punta; la colonna di prima si toglie in 80_data/20261219-21, dopo
+#   80_data/20261218-05 che la nomina.
+# Il nome della FK resta fk_billing_account_reseller: la politica degli indici
+#   (fk_index_policy.csv) la governa per nome.
+#
+# Rollback: la FK torna sulla colonna di prima, e la colonna nuova si toglie.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261219-02-alter-billing-account-add-reseller-id-mctit.yaml
+
+  - changeSet:
+      id: 20261219-02-alter-billing-account-add-reseller-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.billing_account.reseller_id, nullable, con la FK fk_billing_account_reseller verso
+        anagrafiche.resellers(id), riportata dalla colonna di prima. Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.billing_account
+                ADD COLUMN reseller_id bigint NULL;
+
+              UPDATE anagrafiche.billing_account ba
+                 SET reseller_id = r.id
+                FROM anagrafiche.resellers r
+               WHERE r.soggetto_ruolo_id = ba.reseller_soggetto_ruolo_id
+                 AND ba.reseller_id IS DISTINCT FROM r.id;
+
+              ALTER TABLE anagrafiche.billing_account
+                DROP CONSTRAINT fk_billing_account_reseller;
+
+              ALTER TABLE anagrafiche.billing_account
+                ADD CONSTRAINT fk_billing_account_reseller
+                    FOREIGN KEY (reseller_id)
+                    REFERENCES anagrafiche.resellers(id);
+
+              COMMENT ON COLUMN anagrafiche.billing_account.reseller_id IS
+                'Il reseller del billing account (la riga di anagrafiche.resellers), se c''e'': uno al piu'', per tutta la vita del billing account; un altro reseller vuole un billing account nuovo. E'' un reseller della sua azienda (E_BA_RESELLER_ALTRA_AZIENDA, al COMMIT). Padre e figli hanno lo stesso reseller (anagrafiche.fn_guard_albero_ba_reseller), e un figlio nato senza lo prende dal padre. Si da'' alla nascita o dopo, finche'' il billing account non ha documenti (E_BA_RESELLER_CON_STORIA); un reseller ritirato non si da'' (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA), uno spento nemmeno. Lo legge la chiave della fattura dal billing account di fatturazione (vendite.fn_build_fattura_key).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.billing_account
+                DROP CONSTRAINT IF EXISTS fk_billing_account_reseller;
+              ALTER TABLE anagrafiche.billing_account
+                ADD CONSTRAINT fk_billing_account_reseller
+                    FOREIGN KEY (reseller_soggetto_ruolo_id)
+                    REFERENCES anagrafiche.resellers(soggetto_ruolo_id) ON UPDATE CASCADE;
+              ALTER TABLE anagrafiche.billing_account
+                DROP COLUMN IF EXISTS reseller_id;

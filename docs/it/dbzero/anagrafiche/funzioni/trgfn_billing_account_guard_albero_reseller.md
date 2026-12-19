@@ -23,7 +23,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_albero_reseller()
-IS 'Trigger AFTER INSERT OR UPDATE OF parent_account_id, reseller_soggetto_ruolo_id su anagrafiche.billing_account: chiama anagrafiche.fn_guard_albero_ba_reseller sulla riga. Scatta a istruzione finita, quindi padre e figli aggiornati in una sola istruzione si giudicano allineati.';
+IS 'Trigger AFTER INSERT OR UPDATE OF parent_account_id, reseller_id su anagrafiche.billing_account: chiama anagrafiche.fn_guard_albero_ba_reseller sulla riga. Scatta a istruzione finita, quindi padre e figli aggiornati in una sola istruzione si giudicano allineati.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.billing_account`
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -143,9 +143,15 @@ Il padre **non si toglie né si cambia** finché il figlio ha attività fatturab
 
 ### Il reseller
 
-`reseller_soggetto_ruolo_id` nomina il reseller che ha portato il cliente, ed è facoltativo. È un attributo del
-billing account, come la valuta: un valore solo, senza periodi. Lo stesso cliente portato da due reseller ha due
-billing account.
+`reseller_id` nomina il reseller che ha portato il cliente (la riga di `anagrafiche.resellers`), ed è facoltativo.
+È un attributo del billing account, come la valuta: un valore solo, senza periodi. Lo stesso cliente portato da due
+reseller ha due billing account.
+
+* ⭐ **Il reseller è della sua azienda.** Il reseller è una riga per azienda, e il billing account prende solo un
+  reseller dell'azienda del suo collegamento (`E_BA_RESELLER_ALTRA_AZIENDA`). Lo giudica alla conferma
+  `anagrafiche.fn_guard_ba_reseller_azienda`, quando il reseller si dà e quando il billing account cambia azienda:
+  l'azienda di un billing account nuovo si conosce solo a transazione finita. I reseller che si possono dare li
+  propone `anagrafiche.fn_resellers_proponibili`.
 
 * ⭐ **Una famiglia ha un reseller solo.** Padre e figli hanno lo stesso reseller, o nessuno
   (`E_ALBERO_RESELLER_MISTO`): la fattura va al padre, e la chiave della fattura porta il reseller del padre. Lo
@@ -235,6 +241,8 @@ Il conto padre e la creazione hanno i test dei loro trigger.
   come lo stacco; `valuta_id` prende la FK verso `config.valute`.
 * 2026-12-18 — nasce `reseller_soggetto_ruolo_id`: il reseller passa dal legame per periodo, ritirato, al billing
   account. I legami presenti erano zero.
+* 2026-12-19 — `reseller_soggetto_ruolo_id` diventa `reseller_id`, verso la riga del reseller: il reseller è una
+  riga per azienda, e il ruolo non basta più a dire quale. Nasce il controllo dell'azienda del reseller.
 
 ---
 

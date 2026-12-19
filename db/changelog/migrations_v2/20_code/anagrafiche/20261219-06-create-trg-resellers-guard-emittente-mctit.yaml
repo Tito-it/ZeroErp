@@ -1,0 +1,64 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AZIENDA DEL RESELLER: IL PERIMETRO E IL RITIRO
+#   Brief: brief-db-reseller §7.6 (D-R-25 di Tid, 2026-12-19).
+#
+# Due trigger sull'azienda della riga (00_schema/20261219-01), coi building block
+#   delle tabelle per azienda, come vendite.listini:
+#   - trg_resellers_a10_guard_emittente_scope_ins_upd: script.trgfn_guard_emittente_scope
+#     nel modo soggetto_ruolo. La policy (00_schema/20261219-05) nasconde, il guard
+#     rifiuta e spiega (E_SCOPE_EMITTENTE): un operatore non crea un reseller per
+#     un'azienda che non e' la sua;
+#   - trg_resellers_a10_emittente_non_ritirato_ins_upd: un reseller non nasce per
+#     un'azienda ritirata (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA).
+#   L'azienda spenta la rifiuta il require generato dall'automazione ATTIVO sulla
+#   FK fk_resellers_emittente; il cambio d'azienda il lucchetto della colonna.
+#
+# Rollback: i due trigger si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261219-06-create-trg-resellers-guard-emittente-mctit.yaml
+
+  - changeSet:
+      id: 20261219-06-create-trg-resellers-guard-emittente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard del perimetro (script.trgfn_guard_emittente_scope) e quello dell'azienda ritirata
+        (dbops.trgfn_child_requires_non_obsolete_parent) su anagrafiche.resellers.
+        Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_resellers_a10_guard_emittente_scope_ins_upd ON anagrafiche.resellers;
+              CREATE TRIGGER trg_resellers_a10_guard_emittente_scope_ins_upd
+                  BEFORE INSERT OR UPDATE ON anagrafiche.resellers
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_guard_emittente_scope('soggetto_ruolo', 'emittente_soggetto_ruolo_id');
+
+              DROP TRIGGER IF EXISTS trg_resellers_a10_emittente_non_ritirato_ins_upd ON anagrafiche.resellers;
+              CREATE TRIGGER trg_resellers_a10_emittente_non_ritirato_ins_upd
+                  AFTER INSERT OR UPDATE OF emittente_soggetto_ruolo_id ON anagrafiche.resellers
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_child_requires_non_obsolete_parent(
+                      'anagrafiche', 'emittenti_fiscali', 'obsoleto_dal',
+                      'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id');
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_resellers_a10_guard_emittente_scope_ins_upd ON anagrafiche.resellers;
+              DROP TRIGGER IF EXISTS trg_resellers_a10_emittente_non_ritirato_ins_upd ON anagrafiche.resellers;
