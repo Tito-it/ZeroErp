@@ -5,6 +5,7 @@
 >
 > Ultima revisione: 2026-12-19, notte, dopo il commit (reseller: il giro 2 è applicato da Tid, pgTAP verdi, verifica fatta, doc rigenerata, committato; riparte il team BE/FE col §6.5).
 > Ultima revisione: 2026-12-19, notte (reseller: giro 2, il censimento prima del giro è fatto; un reseller per azienda, D-R-24 … D-R-28 decise, range occupato).
+> Ultima revisione: 2026-12-19 (canone: due pezzi nello stesso mese; la chiave del contratto passa al giorno, `segment_key` a 256, il test BE allineato; il brief è chiuso e archiviato in `work-done/2026/brief-db-canone-due-pezzi-nello-stesso-mese.md`).
 > Ultima revisione: 2026-12-19 (reseller: il giro 1 è applicato, verde e committato; decise D-R-10 … D-R-16, il collegamento ruolo–azienda del giro 2).
 > Ultima revisione: 2026-12-18 (il giro DB del reseller è scritto e provato sullo scratch, da applicare; prima, lo stesso giorno: il privato non ammette titoli IVA, brief chiuso e archiviato in `work-done/2026/brief-db-titoli-iva-privato-senza-104.md`).
 > Ultima revisione: 2026-12-18 (listino: il brief della versione chiusa dalle date è chiuso e archiviato da Tid; il giro a video passa al §8 del collaudo dei listini, il limite del §17.8 a un brief nuovo, `brief-db-canone-due-pezzi-nello-stesso-mese`).

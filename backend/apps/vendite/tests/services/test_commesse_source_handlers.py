@@ -447,9 +447,9 @@ class CommesseSourceHandlersTests(TestCase):
     def test_contratto_apre_la_commessa_senza_periodo(self):
         repo = _mock_repo()
         repo.fetch_pushable_rows.return_value = [
-            _make_row(segment_key="CONTRATTO:uid-1:R:1:M:2026-06", sorgente_chiave="uid-1",
+            _make_row(segment_key="CONTRATTO:uid-1:R:1:D:2026-06-01", sorgente_chiave="uid-1",
                       competenza_dal=date(2026, 6, 1), competenza_al=date(2026, 6, 30)),
-            _make_row(segment_key="CONTRATTO:uid-1:R:1:M:2026-07", sorgente_chiave="uid-1",
+            _make_row(segment_key="CONTRATTO:uid-1:R:1:D:2026-07-01", sorgente_chiave="uid-1",
                       competenza_dal=date(2026, 7, 1), competenza_al=date(2026, 7, 31)),
         ]
         HandlerContratti(repo).run()

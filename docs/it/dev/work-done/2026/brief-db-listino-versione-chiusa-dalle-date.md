@@ -4,7 +4,7 @@
 
 **✅ Chiuso e archiviato il 2026-12-18 (Tid). Non riparte nessuno.** Il giro a video (7g) e la stampa delle tre offerte del §17.14 sono passati al copione
 [collaudo-in-app-listini-e-prezzi](../../work-in-progress/collaudo-in-app-listini-e-prezzi.md) §8, che non tiene aperto il brief: un difetto trovato lì apre un brief
-nuovo. Il limite del §17.8 è in [brief-db-canone-due-pezzi-nello-stesso-mese](../../work-in-progress/brief-db-canone-due-pezzi-nello-stesso-mese.md)
+nuovo. Il limite del §17.8 è in [brief-db-canone-due-pezzi-nello-stesso-mese](brief-db-canone-due-pezzi-nello-stesso-mese.md)
 (aperto, non iniziato). Il censimento delle righe di commessa nate prima del giro 0 non si fa: dati di sviluppo (Tid, 2026-12-18). Il team BE/FE ha fatto R-G2-2-BE il 2026-12-18 (§17.15): il builder dell'offerta è in forma 4 e il backend su dbdev è ricaricato, l'offerta si stampa di nuovo. Tid ha applicato `20261217-32` e i due CSV della colonna «Prezzi bloccati» il 2026-12-18, i pgTAP sono verdi, la doc è rigenerata, e ha lanciato l'SQL delle copie (§17.13). La metà BE/FE del giro 2 è fatta e rivista il 2026-12-17 (§17.9). A Tid resta il giro a video (§14.3 e §17.11). D-10 è decisa il 2026-12-17: resta com'è oggi (§17.6). Il giro 2 (il contratto segue il listino, D-9, salvo i
 prezzi bloccati, P-2: `20261217-01` … `-26` e due CSV, §17) è applicato su dbdev il 2026-12-17, la doc è rigenerata e i pgTAP sono verdi. Le ricadute BE/FE del giro 1b sono fatte il
 2026-12-17 (§16.6); a Tid resta anche il giro a video (§14.3). Il giro 1b, che ritira CHIUSA (`20261216-48` … `-57` e
@@ -1349,7 +1349,7 @@ BE/FE non c'è, nessuno può scegliere i prezzi bloccati e tutti i contratti seg
 
 La chiave di un pezzo è a mese. Se un contratto finisce a metà mese, quel mezzo mese è addebitato, e poi la fine si sposta in avanti, il resto del mese avrebbe la
 stessa chiave e non esce. Letto dal corpo, non provato. Non nasce da questo giro.
-➡️ Alla chiusura (2026-12-18) passa a [brief-db-canone-due-pezzi-nello-stesso-mese](../../work-in-progress/brief-db-canone-due-pezzi-nello-stesso-mese.md),
+➡️ Alla chiusura (2026-12-18) passa a [brief-db-canone-due-pezzi-nello-stesso-mese](brief-db-canone-due-pezzi-nello-stesso-mese.md),
 per decisione di Tid. Rilette lì le funzioni: l'upsert su una chiave che c'è già fa `DO UPDATE`, quindi il secondo pezzo sovrascrive il primo, o
 il giro si ferma se il primo è emesso.
 
