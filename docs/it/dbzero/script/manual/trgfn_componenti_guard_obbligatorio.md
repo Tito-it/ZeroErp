@@ -1,92 +1,70 @@
-# trgfn_componenti_guard_obbligatorio
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_componenti_guard_obbligatorio`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> - [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — lookup flag `obbligatorio`
-> - [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — lookup `codice` del componente
-> - [script.trgfn_componenti_check_prezzo_obbligatorio](/dbzero/script/manual/trgfn_componenti_check_prezzo_obbligatorio) — guard complementare su prezzo zero
-> - [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — gestione errori strutturata
-
-## Scopo
-
-Blocca la disattivazione (`attivo: TRUE → FALSE`) di componenti BoM marcati `obbligatorio = TRUE` nelle tabelle `*_righe_componenti`. Un componente obbligatorio fa sempre parte del documento e non può essere escluso dall'operatore: per rimuoverlo è necessario modificare la BoM stessa in `catalogo.articoli_componenti`. I componenti opzionali (`obbligatorio = FALSE`) possono invece essere attivati e disattivati liberamente dall'operatore nel contesto del singolo documento.
-
----
-
-## Schema DB
-
-`script` (funzione generica riusata da più tabelle)
-
-## Firma
-
-```sql
-CREATE OR REPLACE FUNCTION script.trgfn_componenti_guard_obbligatorio()
-RETURNS trigger
-LANGUAGE plpgsql
-```
-
-## Trigger registrati
-
-La stessa funzione è registrata su 4 tabelle:
-
-| Trigger | Tabella | Evento |
-|---|---|---|
-| `trg_prevrighe_comp_a10_guard_obbligatorio_upd` | `vendite.preventivi_righe_componenti` | `BEFORE UPDATE OF attivo` |
-| `trg_ordrighe_comp_a10_guard_obbligatorio_upd` | `vendite.ordini_righe_componenti` | `BEFORE UPDATE OF attivo` |
-| `trg_ddtrighe_comp_a10_guard_obbligatorio_upd` | `vendite.ddt_righe_componenti` | `BEFORE UPDATE OF attivo` |
-| `trg_contrighe_comp_a10_guard_obbligatorio_upd` | `vendite.contratti_righe_componenti` | `BEFORE UPDATE OF attivo` |
-
-Tutti con fase `_a10_` (guard), scope `FOR EACH ROW`.
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — il legame di distinta, col flag `obbligatorio`
+> * [vendite.preventivi_righe_componenti](/dbzero/vendite/tabelle/preventivi_righe_componenti) — una delle cinque tabelle di componenti su cui è montata
+>
+> Approfondimento funzioni:
+>
+> * [script.trgfn_componenti_check_prezzo_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_check_prezzo_obbligatorio) — l'altra regola del componente obbligatorio: non costa zero
+>
+> Guide:
+>
+> * [La distinta dei kit](/guide/distinta-dei-kit) — che cosa dice un legame, e come si cambia
 
 ---
 
-## Logica
+### 🎯 Scopo Principale
 
-```
-1. IF OLD.attivo = TRUE AND NEW.attivo = FALSE THEN
-
-2.     SELECT ac.obbligatorio, a.codice
-       FROM catalogo.articoli_componenti ac
-       JOIN catalogo.articoli a ON a.id = ac.componente_id
-       WHERE ac.id = OLD.articolo_componente_id
-
-3.     IF COALESCE(v_obbligatorio, TRUE)
-           → raise E_DOC_COMPONENTE_OBBLIGATORIO (443)
-```
-
-Il trigger si attiva solo sulla transizione `TRUE → FALSE` del flag `attivo`. Attivazioni (`FALSE → TRUE`) non sono verificate. Il `COALESCE(v_obbligatorio, TRUE)` è conservativo: se il record BoM non viene trovato, il componente viene trattato come obbligatorio.
+Rifiuta lo spegnimento di un componente di kit che la distinta dice obbligatorio. Un componente obbligatorio fa
+sempre parte del documento; un facoltativo si accende e si spegne nel singolo documento.
 
 ---
 
-## Ottimizzazione
+### Si guarda solo lo spegnimento
 
-L'uso di `BEFORE UPDATE OF attivo` garantisce che il trigger venga invocato esclusivamente quando la colonna `attivo` viene modificata, senza aggiungere overhead su update di altri campi delle righe componente (es. aggiornamento prezzo, quantità, note).
+La funzione interviene solo quando il componente passa da acceso a spento: legge dal legame di distinta se è
+obbligatorio, e in quel caso rifiuta. Accendere un componente non si controlla. Un legame che non si trova non
+rifiuta.
 
----
-
-## Codici errore
-
-| Codice | ID | Quando |
-|---|---|---|
-| `E_DOC_COMPONENTE_OBBLIGATORIO` | 443 | Si tenta di disattivare un componente con `obbligatorio = TRUE` |
-
-Contesto JSON: `articolo_componente_id`, `componente_id`.
+È montata `BEFORE UPDATE` della colonna `attivo`, nella fase dei guard, sui componenti di preventivi, ordini, DDT,
+contratti ed eccezioni d'offerta. La cancellazione di una riga componente non passa da qui.
 
 ---
 
-## Dipendenze
+### ⭐ L'obbligo si cambia sulla distinta, non sul documento
 
-| Oggetto | Tipo | Motivo |
-|---|---|---|
-| `catalogo.articoli_componenti` | Tabella | Lookup flag `obbligatorio` |
-| `catalogo.articoli` | Tabella | Lookup `codice` del componente per il messaggio di errore |
-| `script.fn_log_and_raise_error` | Funzione | Registrazione e raise strutturato dell'errore |
+Il flag `obbligatorio` sta sul legame di distinta, e il documento non lo può contraddire. Per togliere un componente
+obbligatorio dai documenti nuovi si cambia la distinta: si chiude il legame e, se il componente deve restare
+facoltativo, se ne apre uno nuovo. Il meccanismo è descritto nella guida della distinta dei kit.
 
 ---
 
-## Note operative
+### Codici errore
 
-- La distinzione obbligatorio/opzionale è definita a livello di BoM catalogo (`catalogo.articoli_componenti.obbligatorio`) e non può essere sovrascritta nel documento.
-- Per escludere un componente obbligatorio dai nuovi documenti si cambia la distinta, non il documento: si chiude il legame (`valido_al`, al più presto ieri) e, se il componente deve restare come opzionale, si inserisce un legame nuovo con `obbligatorio = FALSE` che parte dal giorno dopo. `obbligatorio` è un campo di struttura e non si modifica sul legame esistente, e un legame citato da un documento non si spegne (`attivo`): li rifiutano i trigger della distinta.
-- I componenti opzionali (`obbligatorio = FALSE`) non sono soggetti a questo guard e possono essere attivati/disattivati liberamente.
-- Migration di riferimento: `20260513-17`.
+* `E_DOC_COMPONENTE_OBBLIGATORIO` — si spegne un componente obbligatorio; il messaggio nomina il codice del
+  componente.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-preventivi-righe-componenti-v1.sql` — il montaggio sui componenti del preventivo.
+* `db/pgtap/vendite/test-righe-e-componenti-le-altre-famiglie-v1.sql` — fuori dalla bozza, spegnere un obbligatorio
+  è rifiutato prima dal lucchetto del documento.
+
+---
+
+### Note di migrazione
+
+* 2026-05-13 — nasce col modello unificato della distinta, in cui ogni componente attivo diventa una riga del
+  documento.
+
+---
+
+{% include-markdown "signature-core.md" %}

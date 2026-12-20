@@ -1,246 +1,129 @@
-## Documentazione Concettuale – Trigger Function `script.trgfn_guard_emittente_scope`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_guard_emittente_scope`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-**Tabelle protette:**
+> 👀 **Vedi anche**
 >
-[vendite.fatture](/dbzero/vendite/tabelle/fatture)
-> [pagamenti.vendite_movimenti](/dbzero/pagamenti/tabelle/vendite_movimenti)
+> Approfondimento tabelle:
 >
-**Funzioni correlate:**
+> * [dbops.emittente_modi](/dbzero/dbops/tabelle/emittente_modi) — il registro dei modi con cui si monta il guard
 >
-[script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope)
+> Approfondimento funzioni:
+>
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — trova l'azienda della riga, fuori dalla row security
+> * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la domanda «l'utente può scrivere per quest'azienda?»
+> * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — l'utente della sessione
+> * [script.trgfn_guard_riferimento_stesso_emittente](/dbzero/script/funzioni/trgfn_guard_riferimento_stesso_emittente) — il guard gemello: il riferimento è dell'azienda della riga
+>
+> Guide:
+>
+> * [Architettura permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — §7, il perimetro dell'emittente
+> * [Processi pgAgent funzionali](/guide/processi-pgagent-funzionali) — chi scrive senza un utente in sessione
 
 ---
-
-> **Ultimo aggiornamento**: 12 novembre 2026
 
 ### 🎯 Scopo Principale
-(rev 2026-09-04 — chiuso il ramo «nessun utente in sessione → passa»: il
-criterio è `row_security_active()`. Prima: rev 2026-08-22, la **risoluzione**
-esce dal guard e passa a una `SECURITY DEFINER`, chiudendo un fail-open, e
-arrivano le modalità `ente_incasso` e `contabile`; rev 2026-06-01, modalità
-`fiscale` PK e delega alla canonica `fn_check_user_emittente_scope`)
-La trigger function **`script.trgfn_guard_emittente_scope`** implementa il
-defense-in-depth: blocca INSERT/UPDATE se l'utente corrente non ha visibilità
-sull'emittente fiscale della riga.
+
+Guard di scrittura del perimetro emittente: una riga entra o cambia solo se l'utente in sessione può lavorare per
+l'azienda a cui la riga appartiene. È un building block, montato prima dell'inserimento e della modifica di ogni
+tabella che ha un padrone fra le aziende.
+
+Il montaggio dice due cose: il **modo** con cui si risale all'azienda (una riga del registro
+`dbops.emittente_modi`: la colonna è già l'azienda, o è un soggetto_ruolo, una fattura, un listino, un magazzino, un
+asset…) e la **colonna** della riga da cui partire.
 
 ---
 
-### Parametri trigger (TG_ARGV)
+### ⭐ La policy nasconde, il guard rifiuta e spiega
 
-| Indice | Valore | Descrizione |
-| ------ | ------ | ----------- |
-| `TG_ARGV[0]` | `'soggetto_ruolo'` \| `'fattura'` \| `'fiscale'` \| `'ente_incasso'` \| `'contabile'` | Modalita di risoluzione emittente. |
-| `TG_ARGV[1]` | nome colonna | Colonna della riga che contiene l'ID da risolvere. |
-
----
-
-### Modalita di risoluzione
-
-* **`soggetto_ruolo`**: la colonna contiene un `soggetto_ruolo_id`;
-  l'emittente si risolve via `anagrafiche.emittenti_fiscali.soggetto_ruolo_id`.
-  Usato su `vendite.fatture` (colonna `emittente_soggetto_ruolo_id`).
-
-* **`fattura`**: la colonna contiene un `fattura_id`;
-  l'emittente si risolve via `vendite.fatture → emittenti_fiscali`.
-  Usato su `pagamenti.vendite_movimenti` e `vendite.fatture_scadenze`
-  (colonna `fattura_id`).
-
-* **`fiscale`** *(dal 2026-06-01)*: la colonna contiene **già**
-  `emittente_fiscale_id` (convenzione PK); **nessuna risoluzione**.
-  Usato sulle tabelle documentali PK: `vendite.preventivi`, `contratti`,
-  `offerte_commerciali`, `documenti.documenti_generati`, `pratiche.pratiche`,
-  `vendite.ordini` (colonna `emittente_fiscale_id`).
-
-* **`ente_incasso`** *(dal 2026-08-22)*: la colonna contiene un
-  `ente_incasso_id`; l'emittente si risolve via il **conto di incasso** del
-  canale (`enti_incasso → soggetti_ruoli_conti_bancari → emittenti_fiscali`).
-  Usato su `pagamenti.vendite_contabili` (colonna `ente_incasso_id`) **fino al
-  2026-09-15**: da quel giorno la distinta porta il suo emittente in colonna e
-  il guard è montato in modo `soggetto_ruolo` su `emittente_soggetto_ruolo_id`
-  (`20260915-31`) — la coerenza canale↔emittente la garantisce prima
-  `pagamenti.fn_get_emittente_distinta`, quindi il canale è in perimetro per
-  costruzione, e due guard sulla stessa domanda sarebbero due frasi per lo
-  stesso rifiuto. Oggi il modo non ha montaggi.
-
-* **`contabile`** *(dal 2026-08-22)*: la colonna contiene un `contabile_id`; si
-  passa dalla testata — *dal 2026-09-15 dalla sua colonna emittente, prima dal
-  suo canale*. Usato su `pagamenti.vendite_contabili_righe` (colonna
-  `contabile_id`).
-
-  ⭐ Gli ultimi due sono **D5**: quando il denaro arriva in banca non ha ancora
-  una fattura, e il suo padrone lo dice il **conto** su cui il cliente ha scelto
-  di pagare. Sono due e non uno perché i due presidi partono da due colonne
-  diverse — la testata conosce il proprio canale, la riga conosce solo la testata.
+Le stesse tabelle hanno una policy di row security sul perimetro. Il guard non è un suo doppione: un controllo della
+policy in scrittura direbbe solo «la riga viola la policy», vero e inservibile. Il guard rifiuta con
+`E_SCOPE_EMITTENTE`, che dice quale utente, quale azienda e quale tabella.
 
 ---
 
-### 🔴 Il fail-open chiuso il 2026-08-22
+### Come decide
 
-La risoluzione dell'emittente **stava qui dentro**, e questo guard è
-`SECURITY INVOKER`: nel modo `fattura` leggeva `vendite.fatture`, che **ha la row
-security accesa**. Per un utente fuori perimetro quella lettura restituisce **zero
-righe**, l'emittente resta `NULL`, e il passo 4 qui sotto **lascia passare**.
+1. Legge l'utente di sessione. Senza utente vale la regola della sezione qui sotto.
+2. Legge dalla riga il valore della colonna del montaggio. Vuoto: passa, perché la riga non è ancora collegata a
+   un'azienda.
+3. In una modifica che non cambia quella colonna: passa, perché il padrone non è cambiato.
+4. Trova l'azienda col risolutore `fn_resolve_emittente_fiscale_id`, che è `SECURITY DEFINER` e legge tutto. Nessuna
+   azienda: passa, è un dato senza padrone (per esempio una distinta interna, che non è il canale di nessuno).
+5. Chiede a `fn_check_user_emittente_scope` se l'utente può lavorare per quell'azienda. No: `E_SCOPE_EMITTENTE`.
 
-> 🔴 Il guard che deve impedire di scrivere sui documenti di un altro emittente
-> **si spegneva esattamente quando il documento era di un altro emittente**.
-
-⚠️ E la chiave esterna non si opponeva: i controlli di integrità referenziale
-girano **già** fuori dalla row security, quindi la riga entrava — e la vedeva poi
-il proprietario del documento, come sua.
-
-⭐ **Il rimedio**: la risoluzione è passata a
-[fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id),
-che è `SECURITY DEFINER` e legge tutto. Qui resta solo l'**applicazione** della
-decisione. Il ramo «non risolvibile» **rimane e serve** per i dati non ancora
-collegati (una riga senza fattura né canale) — ma adesso raccoglie solo ciò che
-davvero non ha padrone, non i documenti altrui. ⚠️ *Fino al 2026-09-15 vi
-cadeva anche la distinta interna («non è il canale di nessuno»): oggi la
-distinta sa di chi è, e non ci passa più.*
+⭐ **La risoluzione sta fuori dal guard, ed è voluto.** Il guard gira coi diritti di chi scrive, sotto la row
+security. Se leggesse da sé la fattura di un'altra azienda, la lettura darebbe zero righe, l'azienda resterebbe
+vuota e la riga passerebbe proprio nel caso che il guard deve fermare. Il risolutore legge fuori dalla row security,
+e al guard resta solo la decisione.
 
 ---
 
-### ⛔ La porta chiusa il 2026-09-04
+### ⛔ Senza utente in sessione passa solo chi la row security non filtra
 
-Fino a questa data il primo passo diceva: *«nessun utente in sessione? è un job
-batch, passa»*. Era l'**ultima via** per cui un processo automatico scriveva su
-un documento senza dire per conto di chi: bastava **non impostare una GUC**.
+Una sessione dell'applicazione che scrive senza dire chi agisce si ferma con `E_SCOPE_SENZA_UTENTE`: non è un
+permesso negato a qualcuno, è un processo configurato senza identità.
 
-> ⛔ Un cartello, non un cancello. Chiunque poteva non impostarla.
+Passa solo chi passerebbe comunque dalle policy: il proprietario delle tabelle (le migrazioni), un superuser, un
+ruolo con `BYPASSRLS`. Il guard non li elenca a mano: chiede a PostgreSQL, con `row_security_active` sulla tabella in
+gioco, la decisione che il motore sta già applicando alla stessa riga. Una lista scritta qui sarebbe una seconda
+scrittura della regola. È una deroga dichiarata al principio che le funzioni di scope non guardano il ruolo del
+database: qui il ruolo non identifica l'utente, si rispecchia una decisione del motore.
 
-⭐ **Il criterio nuovo è uno solo, e non è nostro**: `row_security_active()`
-sulla tabella in gioco.
-
-| Chi | Esito |
-| --- | --- |
-| il **proprietario** delle tabelle (le migrazioni Liquibase) | ✅ passa — la row level security non lo filtra |
-| un **superuser** (lo scheduler pgAgent) | ✅ passa |
-| un ruolo con **BYPASSRLS** (oggi il batch fatturazione) | ✅ passa |
-| una **sessione applicativa senza utente** | ⛔ **si ferma** |
-
-⇒ Chi passa dalle policy passa anche di qui; chi le subisce deve dichiarare chi
-agisce. ⛔ Non si riscrive la regola elencando a mano *«proprietario o superuser
-o bypassrls»*: sarebbe una **seconda scrittura** dello stesso fatto, e due
-scritture prima o poi dissentono. Si chiede a PostgreSQL quella che sta già
-applicando alla stessa riga, nello stesso istante.
-
-⚠️ **Deroga dichiarata** alle linee guida §10.4 (le funzioni di scope non
-guardano il ruolo DB): qui non si identifica l'utente dal ruolo, si
-**rispecchia** una decisione che il motore ha già preso. L'alternativa — una GUC
-che una migrazione imposta per dire «sono io» — sarebbe di nuovo un cartello.
-
-⚠️ **E non ferma il batch fatturazione**, che è il contrario di come lo si
-racconta di solito: quel ruolo ha `BYPASSRLS`, quindi è proprio ciò che continua
-a passare. Sarà il **ritiro del ruolo** (nel provisioning) a rendere questo
-cancello efficace anche su di lui.
-
-### ⛔ Dentro una `SECURITY DEFINER` il criterio risponde per la persona sbagliata (rev 2026-09-18)
-
-`row_security_active()` risponde per il `current_user`, e dentro una funzione `SECURITY
-DEFINER` il `current_user` è il **proprietario** della funzione — che qui possiede anche le
-tabelle, con la row level security abilitata ma non forzata: la risposta è **false**, sempre,
-chiunque abbia chiamato. Provato il 18-09 su dbdev, stessa sessione applicativa senza GUC, in
-una transazione annullata: la stessa riga era rifiutata scritta direttamente e **passava** via
-`config.fn_accoda_email_sistema` (DEFINER del proprietario). Per la primitiva di magazzino
-(`fn_scrivi_movimento`, DEFINER per costruzione della porta) sarebbe stata la porta aperta a
-ogni processo senza identità.
-
-⭐ **La rev**: se non c'è utente in sessione, la RLS «non è attiva» **ma** si sta dentro una
-DEFINER, il guard risolve comunque l'emittente della riga e, se la riga **ha
-un padrone**, si ferma con `E_SCOPE_SENZA_UTENTE`; una riga **senza padrone** passa come prima —
-è il caso delle email di sistema (emittente `NULL`), da cui dipende il reset password senza
-sessione. Non è una seconda scrittura della regola di esenzione: il criterio resta
-`row_security_active`, si aggiunge il solo caso in cui quella funzione guarda l'altro.
-Consumatori DEFINER censiti al 18-09: `fn_accoda_email_sistema`, `fn_chiudi_email_sistema`
-(entrambe a emittente `NULL`, invariate). Presidi: `test-guard-emittente-senza-utente.sql`
-(7-8) e `magazzino/test-porta-ledger-v1.sql` (13-14: la primitiva senza identità si ferma).
-
-⭐ **Come si riconosce «dentro una DEFINER» (rev 2026-10-15).** Il guard confronta il
-`current_user` con il **ruolo di sessione**, cioè il parametro `role`, e solo se `role` non è
-impostato con il `session_user`. Il confronto col solo `session_user` sbagliava per chi lavora
-come proprietario con `SET role`: un utente personale che fa `SET role zeroerp_owner` ha
-`current_user <> session_user` anche fuori da una DEFINER, e il guard lo trattava come una
-DEFINER. Una DEFINER cambia il `current_user` ma non il parametro `role`, quindi la differenza
-fra i due resta il segnale giusto.
-
-⭐ **Gli altri sette trigger che leggono `app.current_user_id` non sono stati
-toccati**, ed è una scelta: i cinque `*_default_emittente` non *concedono*
-niente — riempiono un valore di comodo, e poi è questo guard a decidere se la
-riga entra.
+⚠️ **Dentro una funzione `SECURITY DEFINER` quella risposta riguarda il proprietario, non chi ha chiamato.** Lì
+`row_security_active` dice sempre «non attiva». Il guard riconosce il caso confrontando l'utente corrente col ruolo
+della sessione (il parametro `role`, o l'utente di login se non è impostato): così chi lavora come proprietario con
+`SET role` non viene scambiato per una funzione `SECURITY DEFINER`. Dentro una `SECURITY DEFINER`, senza utente, il
+guard risolve comunque l'azienda della riga: se la riga ha un padrone si ferma con `E_SCOPE_SENZA_UTENTE`, se non ce
+l'ha passa. È il caso delle email di sistema, che non hanno un'azienda e partono anche senza sessione (il reset della
+password); una primitiva di magazzino chiamata senza identità invece si ferma.
 
 ---
 
-### Logica di controllo
+### ⚠️ Che cosa oggi non copre
 
-1. Legge `app.current_user_id` dalla sessione PostgreSQL (`current_setting`).
-   Se `NULL`, **non passa più in automatico** (vedi la sezione qui sotto):
-   passa solo chi bypasserebbe comunque la row level security, altrimenti
-   errore `E_SCOPE_SENZA_UTENTE`.
-2. Legge il valore della colonna da `NEW` (via `to_jsonb`).
-   Se `NULL` → **skip**.
-3. Su `UPDATE`, se il valore colonna non e cambiato → **skip**.
-4. Risolve `emittente_fiscale_id` chiamando
-   `script.fn_resolve_emittente_fiscale_id(modo, valore)` — **fuori** dalla row
-   security. Se non risolvibile → **skip** (nessun padrone: dati non ancora
-   collegati; *dal 2026-09-15 non più la distinta interna, che sa di chi è*).
-5. Chiama `script.fn_check_user_emittente_scope()`.
-   Se `false` → errore via `script.fn_log_and_raise_error` con codice `E_SCOPE_EMITTENTE`.
+* **Il montaggio non si verifica.** Il guard non controlla di essere montato prima della riga, in inserimento o
+  modifica, con due argomenti, né che la colonna indicata esista nella tabella. Con un nome di colonna sbagliato il
+  valore letto è sempre vuoto, e ogni riga passa senza nessun controllo del perimetro, senza un errore. Il guard
+  gemello `trgfn_guard_riferimento_stesso_emittente` invece verifica il montaggio e si ferma con
+  `E_TRIGGER_ARGOMENTI_INVALIDI`. Il presidio del registro dei modi controlla che ogni **modo** usato nei montaggi
+  esista, non la **colonna**. I montaggi di oggi sono giusti: la fragilità è per il prossimo.
+* **Il ruolo con `BYPASSRLS` passa.** Il criterio non lo ferma, per costruzione: un ruolo che salta le policy salta
+  anche questo guard.
 
 ---
 
-### Trigger associati
+### Codici errore
 
-```sql
--- Su vendite.fatture
-CREATE TRIGGER trg_fatture_a10_guard_emittente_scope_ins_upd
-  BEFORE INSERT OR UPDATE ON vendite.fatture
-  FOR EACH ROW
-  EXECUTE FUNCTION script.trgfn_guard_emittente_scope('soggetto_ruolo', 'emittente_soggetto_ruolo_id');
-
--- Su pagamenti.vendite_movimenti
-CREATE TRIGGER trg_vendite_movimenti_a10_guard_emittente_scope_ins_upd
-  BEFORE INSERT OR UPDATE ON pagamenti.vendite_movimenti
-  FOR EACH ROW
-  EXECUTE FUNCTION script.trgfn_guard_emittente_scope('fattura', 'fattura_id');
-
--- Su pagamenti.vendite_contabili — il canale su cui la distinta si apre
-CREATE TRIGGER trg_vendite_contabili_a10_guard_emittente_scope_ins_upd
-  BEFORE INSERT OR UPDATE ON pagamenti.vendite_contabili
-  FOR EACH ROW
-  EXECUTE FUNCTION script.trgfn_guard_emittente_scope('ente_incasso', 'ente_incasso_id');
-
--- Su pagamenti.vendite_contabili_righe — DUE trigger, perche' nessuno dei due
--- copre l'altro: col solo primo si proteggerebbero le sole righe gia' abbinate
--- (cioe' non la coda da abbinare), col solo secondo si potrebbe abbinare denaro
--- proprio alla fattura di un altro.
-CREATE TRIGGER trg_vendite_contabili_righe_a10_guard_emittente_scope_ins_upd
-  BEFORE INSERT OR UPDATE ON pagamenti.vendite_contabili_righe
-  FOR EACH ROW
-  EXECUTE FUNCTION script.trgfn_guard_emittente_scope('fattura', 'fattura_id');
-
-CREATE TRIGGER trg_vendite_contabili_righe_a10_guard_scope_conto_ins_upd
-  BEFORE INSERT OR UPDATE ON pagamenti.vendite_contabili_righe
-  FOR EACH ROW
-  EXECUTE FUNCTION script.trgfn_guard_emittente_scope('contabile', 'contabile_id');
-```
+* `E_SCOPE_EMITTENTE` — l'utente in sessione non può lavorare per l'azienda della riga.
+* `E_SCOPE_SENZA_UTENTE` — una sessione filtrata dalla row security scrive senza utente, o una funzione
+  `SECURITY DEFINER` senza utente scrive una riga che ha un padrone.
 
 ---
 
-### Regole principali
+### Test
 
-* Trigger **BEFORE INSERT OR UPDATE**, fase `_a10_` (guard).
-* Generica e riusabile: basta un nuovo trigger con i parametri `TG_ARGV` appropriati.
-* Errori segnalati con `script.fn_log_and_raise_error` per logging + RAISE coerente.
-* ⭐ **Rifiuta e spiega**, ed è per questo che non è un doppione delle policy RLS
-  che presidiano le stesse tabelle: *la policy nasconde, il trigger rifiuta*. Un
-  `WITH CHECK` da solo direbbe «new row violates row-level security policy», che
-  è vero e inservibile.
-* ⚠️ **Presidia quindici tabelle**: rendendolo più restrittivo si tocca tutto
-  quel perimetro in una volta. Le due revisioni sono state misurate con la
-  baseline pgTAP completa (`vendite`, `pratiche`, `documenti`, `anagrafiche`,
-  `pagamenti`, `dbops`, `maintenance`, `script`): nessuna regressione — 491 file
-  il 2026-09-04.
+* `db/pgtap/script/test-guard-emittente-senza-utente.sql` — la scrittura senza utente: si ferma per la sessione
+  dell'applicazione, passa per il proprietario, e dentro una `SECURITY DEFINER` si ferma se la riga ha un padrone.
+* `db/pgtap/script/test-permessi-trigger-guard-emittente.sql` — la funzione e i montaggi sulle fatture e sui
+  movimenti di incasso.
+* `db/pgtap/dbops/test-emittente-modi-registro-v1.sql` — ogni modo letterale dei montaggi è nel registro.
+* `db/pgtap/magazzino/test-porta-ledger-v1.sql` — il guard è montato col modo del magazzino sulle tabelle del
+  ledger.
+* `db/pgtap/rls/test-rls-pagamenti-perimetro.sql` — un canale di incasso sul conto di un'altra azienda si rifiuta con
+  `E_SCOPE_EMITTENTE`.
+
+---
+
+### Note di migrazione
+
+* 2026-06-01 — il modo in cui la colonna è già l'azienda, e la domanda delegata a `fn_check_user_emittente_scope`.
+* 2026-08-22 — la risoluzione dell'azienda esce dal guard e passa a una `SECURITY DEFINER`: prima un utente fuori
+  perimetro non vedeva la fattura, l'azienda risultava vuota e la riga entrava.
+* 2026-09-04 — chiuso il ramo «nessun utente in sessione: passa»; il criterio diventa `row_security_active`.
+* 2026-09-15 — la distinta porta la sua azienda in colonna, e il modo dal canale di incasso non ha più montaggi.
+* 2026-09-18 — dentro una `SECURITY DEFINER`, senza utente, si guarda il padrone della riga.
+* 2026-10-15 — «dentro una `SECURITY DEFINER`» si riconosce col ruolo di sessione, non col solo utente di login.
 
 ---
 

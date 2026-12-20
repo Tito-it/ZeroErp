@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_canale_log_stringa`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,7 +10,7 @@
 > * [dbops.fn_get_or_create_session_tx_id](/dbzero/dbops/funzioni/fn_get_or_create_session_tx_id) — genera il `tx_id` sul canale, o ripiega sulla sentinella
 > * [script.fn_log_error_only](/dbzero/script/funzioni/fn_log_error_only) — registra un errore fuori transazione
 > * [maintenance.fn_job_run_log_failure](/dbzero/maintenance/funzioni/fn_job_run_log_failure) — scrive il verbale di un job fallito fuori transazione
-> * [dbops.fn_audit_log_once](/dbzero/dbops/funzioni/fn_audit_log_once) — l'audit, che per ora legge l'interruttore a modo suo
+> * [dbops.fn_audit_log_once](/dbzero/dbops/funzioni/fn_audit_log_once) — l'audit, che scrive nella transazione del chiamante e il canale non lo usa
 >
 > Guide:
 >
@@ -74,10 +74,8 @@ Che cosa fa ciascuno quando il canale è spento:
 tracciate prendono quindi la sentinella come `tx_id`, e i due registri fuori transazione non
 scrivono. È l'effetto voluto: spento vuol dire spento per tutti.
 
-⚠️ **L'eccezione, per ora: `dbops.fn_audit_log_once`.** L'audit non passa da qui e legge ancora
-l'interruttore a modo suo: per lui il parametro assente vale **spento**, e solo il valore esatto `on`
-accende il ramo fuori transazione. Resta così finché non si decide che cosa fare di quel ramo: il
-dettaglio è nella sua scheda.
+L'audit delle funzioni, `dbops.fn_audit_log_once`, non sta fra i lettori: scrive nella transazione di
+chi lo chiama e non ha un ramo fuori transazione, quindi il canale non lo riguarda.
 
 ---
 
@@ -88,18 +86,19 @@ dettaglio è nella sua scheda.
   Test 7-12: con un canale irraggiungibile nessuno dei quattro lettori solleva, e una scrittura su
   una tabella tracciata riesce con la sentinella. Test 13-15: con `off` e un canale che funziona il
   `tx_id` è la sentinella e i due registri non scrivono (si saltano dove il canale non c'è). Test 16,
-  il presidio sul testo: nessuna funzione legge da sé i parametri del canale, tranne questa e
-  `fn_audit_log_once`.
+  il presidio sul testo: nessuna funzione legge da sé i parametri del canale, tranne questa. Il
+  test esenta ancora `fn_audit_log_once`, che oggi non ne avrebbe bisogno.
 
 ---
 
 ### Note di migrazione
 
-* 2026-11-04 — nasce per D26 di `brief-db-revisione-dbops`: l'interruttore si leggeva in quattro
+* 2026-11-04 — nasce: l'interruttore si leggeva in quattro
   modi (assente = acceso in `fn_ensure_logconn`, ma il vuoto = spento; aggirato da
   `fn_get_or_create_session_tx_id`, che bastava la stringa; ignorato da `fn_log_error_only` e
   `fn_job_run_log_failure`), e la stringa in due (la precedenza di `myapp.logconn` la rispettavano
-  solo due lettori su quattro).
+  solo due lettori su quattro). L'audit, che allora aveva un suo ramo fuori transazione con una sua
+lettura dell'interruttore, restava fuori; oggi quel ramo non c'è più.
 
 ---
 

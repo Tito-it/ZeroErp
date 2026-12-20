@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_fuso_operativo.md" %}
 # ⚙️ Funzione `fn_fuso_operativo`
 
 ```sql

@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_pgtap_emittente_operatore()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_pgtap_emittente_operatore`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -41,9 +41,8 @@ un'identità operatore attiva, **solleva**, nominando questa funzione. Un emitte
 posto di chi agisce sarebbe un'azienda su cui chi agisce non può né leggere né scrivere: il
 test fallirebbe più avanti, per un motivo che non è il suo.
 
-⚠️ Scriverlo con `SELECT id FROM emittenti_fiscali ORDER BY id LIMIT 1` funziona **finché c'è
-un solo emittente con documenti**, e smette di funzionare senza preavviso quando ne nasce un
-secondo.
+⚠️ Pescare il primo emittente per id funziona **finché c'è un solo emittente con documenti**,
+e smette di funzionare senza preavviso quando ne nasce un secondo.
 
 ---
 

@@ -1,31 +1,62 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_imposta_deve_cambiare_password()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_imposta_deve_cambiare_password`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **Chi lo legge:** [fn_get_deve_cambiare_password](/dbzero/script/funzioni/fn_get_deve_cambiare_password)
+> Approfondimento tabelle:
 >
-> **Dove sta:** [config.credenziali](/dbzero/config/tabelle/credenziali)
+> * [config.credenziali](/dbzero/config/tabelle/credenziali) — dove sta l'obbligo
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_get_deve_cambiare_password](/dbzero/script/funzioni/fn_get_deve_cambiare_password) — chi lo legge
+> * [anagrafiche.fn_conferma_reset_password](/dbzero/anagrafiche/funzioni/fn_conferma_reset_password) — lo spegne dopo un reset riuscito
 
 ---
 
 ### 🎯 Scopo Principale
-(scritta il 25-09-2026)
 
-Imposta (o toglie) l'obbligo di **cambiare la password** al prossimo accesso di
-una credenziale. Se la credenziale non ha ancora una riga in `config.credenziali`,
-la crea.
-
-La chiamano l'invito di un operatore (che imposta l'obbligo) e il cambio
-password, il reset e l'attivazione (che lo tolgono). Per questo non chiede un
-permesso: alcuni di quei passi avvengono prima che la persona abbia fatto
-l'accesso.
-
-Utente inesistente → `E_CREDENZIALE_NON_TROVATA`.
+Accende o spegne l'obbligo di cambiare la password al prossimo accesso di una credenziale; se la credenziale non ha ancora una riga in `config.credenziali`, la crea.
 
 ---
 
-### Storia
+### Chi la chiama
 
-* 2026-09-25 — nasce (`20260925-08`).
+* il **reset della password** riuscito, dentro `anagrafiche.fn_conferma_reset_password`, che spegne l'obbligo;
+* il backend, quando la persona cambia la password o la sceglie accettando l'invito di una veste: anche lì l'obbligo si
+  spegne.
+
+Oggi nessun chiamante la usa per accendere l'obbligo.
+
+---
+
+### Nessun guard di permesso
+
+L'applicazione su `config.credenziali` ha solo la lettura: la scrittura passa da qui, coi diritti del proprietario.
+La funzione non chiede un permesso, perché i suoi chiamanti girano come amministratore, come la persona stessa o prima
+che abbia fatto l'accesso. Scrivere lo stesso valore che c'è già non tocca la riga.
+
+---
+
+### Codici errore
+
+* `E_AUTH_CHIAMATA_NON_VALIDA` — credenziale o valore mancanti, credenziale non positiva.
+* `E_CREDENZIALE_NON_TROVATA` — l'utente Django non esiste.
+
+---
+
+### Test
+
+* `test-credenziale-login-v1.sql` — il cambio password obbligatorio.
+* `test-token-verbi-v1.sql` — il reset della password lo spegne.
+
+---
+
+### Note di migrazione
+
+* 2026-09-25 — nasce, con l'obbligo spostato dalle vesti alla credenziale.
+
+---
 
 {% include-markdown "signature-core.md" %}

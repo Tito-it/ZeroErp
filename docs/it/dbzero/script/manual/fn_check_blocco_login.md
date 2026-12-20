@@ -1,64 +1,84 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_check_blocco_login()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_blocco_login`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **Il modello (tre regole):** [config.credenziali](/dbzero/config/tabelle/credenziali)
+> Approfondimento tabelle:
 >
-> **La gemella, dopo la password:** [fn_registra_tentativo_login](/dbzero/script/funzioni/fn_registra_tentativo_login)
+> * [config.credenziali](/dbzero/config/tabelle/credenziali) — blocco dell'amministratore e fallimenti di fila della credenziale
+> * [config.credenziali_provenienze](/dbzero/config/tabelle/credenziali_provenienze) — il freno della credenziale per macchina
+> * [config.nomi_tentati](/dbzero/config/tabelle/nomi_tentati) — lo stesso conto per un nome che non esiste
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_registra_tentativo_login](/dbzero/script/funzioni/fn_registra_tentativo_login) — la gemella, dopo la password
+> * [script.fn_login_parametri](/dbzero/script/funzioni/fn_login_parametri) — tetto e attese
+> * [script.fn_login_attesa_secondi](/dbzero/script/funzioni/fn_login_attesa_secondi) — quanto aspettare dopo N errori di fila
+>
+> Guide:
+>
+> * [Risorse umane e accessi](/guide/risorse-umane-e-accessi) — il login e la credenziale
 
 ---
 
 ### 🎯 Scopo Principale
-(riscritta il 25-09-2026)
 
-Dice se una credenziale **può provare ad entrare** da una certa macchina. Il
-backend la chiama **prima** di verificare la password: se risponde con un
-errore, la password non viene nemmeno guardata e il tentativo non conta.
+Dice se un nome può provare ad entrare da una certa macchina. Il backend la chiama prima di verificare la password: se risponde con un errore, la password non viene guardata e il tentativo non conta.
 
-Riceve la credenziale (`auth_user.id`, vuota se il nome non ne trova nessuna),
-l'**impronta del nome tentato** e la **provenienza** (l'indirizzo IP di chi
-chiama). Non guarda da quale porta si entra — gestionale, portale, shop: la
-password è una sola.
-
-⭐ **Vale anche per un nome che non esiste** (dal 2026-09-25, R-7): allora i
-controlli 2 e 3 si fanno sul nome tentato
-([config.nomi_tentati](/dbzero/config/tabelle/nomi_tentati)), con gli stessi numeri
-e le stesse frasi. Chi prova non capisce se il nome esiste. Il controllo 1 esiste
-solo per le credenziali: la sua frase rivela che il nome c'è, ed è accettato
-perché al titolare serve sapere a chi rivolgersi.
+Riceve la credenziale (vuota se il nome non ne trova nessuna), l'**impronta del nome tentato** e la **provenienza**
+(l'indirizzo IP di chi chiama). Non guarda da quale porta si entra (gestionale, portale, shop): la password è una sola.
+L'impronta la calcola il backend: il nome in chiaro non arriva mai al database.
 
 ---
 
-### Cosa controlla, in quest'ordine
+### ⭐ Vale anche per un nome che non esiste
+
+Quando la credenziale è vuota, il freno e l'attesa si contano sul nome tentato (`config.nomi_tentati`), con gli stessi
+codici e le stesse frasi: chi prova non capisce se il nome esiste. Il blocco dell'amministratore esiste solo per le
+credenziali: la sua frase rivela che il nome c'è, ed è accettato perché al titolare serve sapere a chi rivolgersi.
+
+---
+
+### Che cosa controlla, in quest'ordine
 
 Il primo che scatta vince:
 
 | # | Controllo | Esito |
 | --- | --- | --- |
-| 1 | la credenziale è **bloccata dall'amministratore** | `E_CREDENZIALE_BLOCCATA` — «Accesso bloccato dall'amministratore.» |
-| 2 | **questa macchina** è frenata per troppi errori | `E_UTENTE_BLOCCATO`: il messaggio dice fra quanti minuti riprovare (i minuti sono anche nel contesto). Se il freno è già scaduto, la macchina riparte da zero e il controllo passa |
-| 3 | la credenziale ha sbagliato troppe volte di fila e l'**attesa** non è finita | `E_LOGIN_ATTESA` — «riprovare fra N secondi» |
+| 1 | la credenziale è **bloccata dall'amministratore** | `E_CREDENZIALE_BLOCCATA`; il blocco non scade |
+| 2 | **questa macchina** è frenata per troppi errori | `E_UTENTE_BLOCCATO`, con i minuti che restano nel messaggio. Se il freno è già scaduto, la macchina riparte da zero e il controllo passa |
+| 3 | troppi errori di fila e l'**attesa** non è finita, da qualunque macchina | `E_LOGIN_ATTESA`, con i secondi che restano |
 
-Una credenziale che non ha mai sbagliato non ha una riga in `config.credenziali`:
-passa subito.
-
-Provenienza mancante, impronta mancante o non di 32 byte, credenziale non
-positiva → `E_AUTH_CHIAMATA_NON_VALIDA`: è un errore di chi chiama.
+Un nome che non ha mai sbagliato non ha una riga: passa subito.
 
 ---
 
-### Storia
+### Codici errore
 
-* 2026-09-25 — riscritta (`20260925-10`): lo stato è della credenziale, non della
-  riga `OPERATORE` di `identita_digitali`; arriva la provenienza (la firma a un
-  solo argomento non esiste più), il blocco dell'amministratore e l'attesa
-  crescente. Prima, chi aveva solo il portale o lo shop non veniva mai frenato.
-* 2026-09-25 — `20260925-52`: il messaggio del freno porta i minuti rimanenti,
-  come quello dell'attesa porta i secondi. Prima diceva «Account temporaneamente
-  bloccato», ma il freno riguarda la sola postazione, e i minuti non arrivavano a
-  chi stava provando.
-* 2026-09-25 — `20260925-60` (R-7): vale anche per un nome che non esiste, per
-  impronta; la firma prende l'impronta del nome (quella a due argomenti non esiste
-  più).
+* `E_AUTH_CHIAMATA_NON_VALIDA` — provenienza mancante, impronta mancante o non di 32 byte, credenziale non positiva: è
+  un errore di chi chiama.
+* `E_CREDENZIALE_BLOCCATA`, `E_UTENTE_BLOCCATO`, `E_LOGIN_ATTESA` — i tre controlli qui sopra.
+
+---
+
+### Test
+
+* `test-credenziale-login-v1.sql` — freno sulla coppia, attesa crescente, azzeramento.
+* `test-credenziale-login-tempo-v1.sql` — freno scaduto e attesa trascorsa.
+* `test-login-nome-inesistente-v1.sql` — la risposta non dice se il nome esiste.
+* `test-credenziale-blocco-admin-v1.sql` — il blocco dell'amministratore.
+
+---
+
+### Note di migrazione
+
+* 2026-09-25 — lo stato passa dalla veste `OPERATORE` di `identita_digitali` alla credenziale: prima chi aveva solo il
+  portale o lo shop non veniva mai frenato. Arrivano la provenienza, il blocco dell'amministratore e l'attesa crescente.
+* 2026-09-25 — il messaggio del freno porta i minuti che restano: prima diceva «Account temporaneamente bloccato», ma il
+  freno riguarda la sola postazione.
+* 2026-09-25 — vale anche per un nome che non esiste, per impronta.
+
+---
 
 {% include-markdown "signature-core.md" %}

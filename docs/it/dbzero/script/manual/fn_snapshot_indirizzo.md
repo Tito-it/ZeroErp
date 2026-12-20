@@ -1,50 +1,94 @@
-## 📘 Documentazione Concettuale – `script.fn_snapshot_indirizzo`
+## 📘 Documentazione Concettuale – Funzione `script.fn_snapshot_indirizzo`
 
-Fonte **unica lato server** dello snapshot indirizzo (decisione D-5 del brief
-indirizzi-documenti, 2026-07-11). Dato `p_indirizzo_id`
-(`anagrafiche.indirizzi.id`), compone il JSONB canonico leggendo il resolver
-`anagrafiche.vw_indirizzi_resolved_ruolo`.
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [anagrafiche.indirizzi](/dbzero/anagrafiche/tabelle/indirizzi) — gli indirizzi del layer ruolo, di cui compone lo snapshot
+> * [vendite.fatture_indirizzi](/dbzero/vendite/tabelle/fatture_indirizzi) — uno dei satelliti dei documenti in cui lo snapshot si congela
+>
+> Approfondimento viste:
+>
+> * [anagrafiche.vw_indirizzi_resolved_ruolo](/dbzero/anagrafiche/views/vw_indirizzi_resolved_ruolo) — la sorgente dei componenti
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_snapshot_indirizzo_soggetto](/dbzero/script/funzioni/fn_snapshot_indirizzo_soggetto) — la gemella sul layer soggetto
+> * [script.fn_resolve_indirizzo_documento](/dbzero/script/funzioni/fn_resolve_indirizzo_documento) — la catena dei documenti, che la chiama per il layer ruolo
+>
+> Guide:
+>
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — gli indirizzi congelati sui documenti
 
-### Firma
+---
 
-```sql
-script.fn_snapshot_indirizzo(p_indirizzo_id bigint)
-RETURNS TABLE (snapshot jsonb, origine_soggetto_ruolo_id bigint)  -- STABLE
-```
+### 🎯 Scopo Principale
 
-- `snapshot`: il JSONB canonico (sotto).
-- `origine_soggetto_ruolo_id`: il ruolo di provenienza, così l'endpoint BE
-  valorizza `origine_*` senza una seconda query.
+Dato l'id di un indirizzo del layer ruolo, compone lo snapshot che un documento congela: intestazione, via, CAP, città,
+provincia, stato e indirizzo leggibile, e dice da quale soggetto-ruolo viene. È la sede unica lato server della forma di
+uno snapshot preso dall'anagrafica.
+
+---
 
 ### Chi la usa
 
-- **Endpoint BE upsert indirizzi** (flusso *picker*): il client manda solo
-  `{tipo_indirizzo_id, origine_indirizzo_id}`, il BE chiama questa funzione e
-  congela `snapshot` + `origine_*`.
-- **NON** la usano le funzioni di push/cascata: quelle copiano lo snapshot
-  **1:1 già congelato** (freeze semantico + supporto indirizzo una-tantum).
+* `script.fn_resolve_indirizzo_documento`, la catena che sceglie l'indirizzo di un documento, per il layer ruolo: da lì
+  passano il congelamento degli indirizzi della fattura e lo slot di default degli altri documenti.
+* Il backend, quando l'operatore sceglie un indirizzo dell'anagrafica per un documento: il client manda solo il tipo e
+  l'indirizzo d'origine, lo snapshot lo compone questa funzione.
 
-### Shape canonico
+Le funzioni che **copiano** gli indirizzi da un documento padre a un derivato non la chiamano: copiano lo snapshot già
+congelato, così com'è.
 
-Etichette umane + `display`. Le chiavi nulle vengono omesse
-(`jsonb_strip_nulls`).
+---
 
-```json
-{
-  "intestazione": "ragione sociale completa del soggetto",
-  "via":          "via + civico (normalizzato) oppure indirizzo libero",
-  "cap":          "…",
-  "citta":        "descrizione comune",
-  "prov":         "sigla provincia",
-  "stato":        "ISO2",
-  "display":      "stringa human-readable pronta per la UI/PDF"
-}
-```
+### La forma dello snapshot
 
-I campi di contatto (`email`, `telefono`, `note`) **non** sono prodotti dalla
-funzione: li aggiunge il BE oppure il form indirizzo *una-tantum* (D-4).
+Sette chiavi con etichette umane: `intestazione` (la ragione sociale completa del soggetto), `via` (via e civico se
+l'indirizzo è normalizzato, altrimenti il testo libero), `cap`, `citta`, `prov`, `stato` (il codice ISO a due lettere),
+`display` (l'indirizzo leggibile pronto per la stampa). Una chiave senza valore non compare.
 
-### Errori
+Ogni valore è ripulito dagli spazi in testa e in coda, e un valore vuoto diventa assente. Non è cosmesi: la sigla della
+provincia e il codice dello stato vengono da colonne a larghezza fissa, e senza la pulizia lo snapshot congelerebbe gli
+spazi di riempimento per sempre, mentre la provincia della fattura elettronica è di due caratteri.
 
-- `E_VALIDAZIONE` — `p_indirizzo_id` nullo o `<= 0`.
-- `E_INDIRIZZO_SNAPSHOT_NOT_FOUND` — indirizzo inesistente o non risolvibile.
+I contatti (email, telefono, note) non sono nello snapshot che compone la funzione: li aggiunge il backend o il form
+dell'indirizzo digitato a mano.
+
+`origine_soggetto_ruolo_id` è il ruolo di provenienza, così chi congela valorizza la provenienza senza una seconda
+lettura.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+La stessa forma dello snapshot, con la stessa pulizia dei valori, è scritta anche nella gemella
+`script.fn_snapshot_indirizzo_soggetto`: le due devono restare identiche a mano.
+
+---
+
+### Codici errore
+
+* `E_VALIDAZIONE` — l'id dell'indirizzo manca o non è positivo.
+* `E_INDIRIZZO_SNAPSHOT_NOT_FOUND` — l'indirizzo non esiste nel layer ruolo, o non è visibile a chi chiama.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-indirizzi-documenti-simmetria-v1.sql` — l'id inesistente solleva, la forma su un indirizzo
+  reale, il ruolo di provenienza.
+* `db/pgtap/vendite/test-snapshot-indirizzi-fattura-v1.sql` — lo snapshot del layer ruolo dentro la catena della fattura.
+
+---
+
+### Note di migrazione
+
+* 2026-07-11 — nasce come sede unica lato server dello snapshot, al posto degli snapshot composti dal client.
+* 2026-07-31 — ogni valore passa dalla pulizia degli spazi, dopo una provincia congelata con gli spazi di riempimento.
+
+---
+
+{% include-markdown "signature-core.md" %}

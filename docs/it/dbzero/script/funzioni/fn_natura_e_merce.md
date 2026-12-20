@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_natura_e_merce.md" %}
 # ⚙️ Funzione `fn_natura_e_merce`
 
 ```sql

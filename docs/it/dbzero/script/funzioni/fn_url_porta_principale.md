@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_url_porta_principale.md" %}
 # ⚙️ Funzione `fn_url_porta_principale`
 
 ```sql

@@ -1,12 +1,12 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_codice_normalizzato`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento funzioni:
 >
-> * [script.trgfn_codice_maiuscolo](/dbzero/script/manual/trgfn_codice_maiuscolo) — il trigger che salva il codice in questa forma
+> * [script.trgfn_codice_maiuscolo](/dbzero/script/funzioni/trgfn_codice_maiuscolo) — il trigger che salva il codice in questa forma
 > * [dbops.fn_codice_maiuscolo_perimetro](/dbzero/dbops/funzioni/fn_codice_maiuscolo_perimetro) — le tabelle dove il codice è normalizzato
 >
 > Guide:

@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -1037,15 +1037,21 @@ Lo calcola il **database**, con un trigger, a ogni scrittura:
 imponibile_riga = arrotonda(qta × prezzo × (1 − sconto/100), decimali, metodo)
 ```
 
-dove decimali e metodo vengono da `vendite.articolo_regole_fatturazione`
-**dell'articolo** (default 2 / HALF_UP), applicati da
-`script.fn_arrotonda_importo` — unico punto in cui vive la regola.
+dove decimali e metodo vengono dalle regole **dell'articolo**
+(`vendite.articolo_regole_fatturazione`) se l'articolo ne ha; altrimenti dai parametri
+dell'azienda per l'utility della fattura, con i valori di sistema dell'utility dove l'azienda
+non li personalizza. Senza regole dell'articolo e senza utility la riga è rifiutata
+(`E_CONFIG_MANCANTE`): non c'è un valore di riserva fisso. La scelta sta in un posto solo,
+[vendite.fn_parametri_importo_riga](/dbzero/vendite/funzioni/fn_parametri_importo_riga);
+l'arrotondamento lo applica `script.fn_arrotonda_importo`, unico punto in cui vive la regola
+(i metodi sono `UP`, `DOWN`, `HALF_UP`, `HALF_DOWN`; un metodo sconosciuto è un errore). Una
+regola d'articolo nuova nasce con 2 decimali e `HALF_UP`, se non si dice altro.
 
 **Due arrotondamenti diversi, da non confondere**:
 
 | Cosa                | Configurazione                                        | Chi lo applica                                                   |
 | ------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
-| Importo di **riga** | `articolo_regole_fatturazione` (per articolo)         | trigger sulla riga                                               |
+| Importo di **riga** | `articolo_regole_fatturazione` (per articolo), altrimenti i parametri dell'azienda per l'utility | trigger sulla riga                                               |
 | **Totale a pagare** | `emittenti_fiscali_utilities` (per emittente-utility) | `fn_ricalcola_totali_fattura`, con saldo riportato fra documenti |
 
 ⚠️ `arrotondamento_quantita_dec` si applica alla quantità della **singola

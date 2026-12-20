@@ -1,96 +1,107 @@
-## ⚙️ Documentazione Concettuale – Funzione `script.fn_arrotonda_importo`
+## 📘 Documentazione Concettuale – Funzione `script.fn_arrotonda_importo`
 
-> **Versione**: 2026-07-28 (brief-fix-importi-riga-fattura-zero §4.1 ·
-> migration `20260728-08`, vocabolario unificato dal `20260728-07`)
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-[vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — l'importo di riga
-> [vendite.articolo_regole_fatturazione](/dbzero/vendite/tabelle/articolo_regole_fatturazione) — decimali e metodo per articolo
-> [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — decimali e metodo del totale a pagare
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.articolo_regole_fatturazione](/dbzero/vendite/tabelle/articolo_regole_fatturazione) — decimali e metodo per articolo
+> * [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — decimali e metodo dell'emittente per utility
+> * [config.utilities](/dbzero/config/tabelle/utilities) — il valore di sistema dell'utility
+>
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_fatture_righe_importo](/dbzero/vendite/funzioni/trgfn_fatture_righe_importo) — l'importo della riga di fattura
+> * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — il totale a pagare
+> * [vendite.fn_genera_scadenze_fattura](/dbzero/vendite/funzioni/fn_genera_scadenze_fattura) — la quota delle rate
+> * [vendite.fn_parametri_importo_riga](/dbzero/vendite/funzioni/fn_parametri_importo_riga) — decimali e metodo della riga
+> * [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility) — decimali e metodo del totale
+> * [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) — l'imponibile pieno, che si arrotonda qui
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — l'importo di riga e il totale a pagare
 
 ---
 
 ### 🎯 Scopo Principale
 
-Arrotondare un importo secondo i **decimali** e il **metodo** configurati, in
-**un punto solo** per tutto il database.
+Arrotonda un importo secondo i decimali e il metodo configurati, in un punto solo per tutto il
+database. È il meccanismo: la politica, cioè quali decimali e quale metodo, è di chi la chiama.
 
-Nasce quando il secondo consumatore si affaccia: il `CASE` con i metodi viveva
-inline dentro `vendite.fn_ricalcola_totali_fattura`, e il trigger sull'importo di
-riga avrebbe dovuto o richiamarlo o riscriverlo — e riscriverlo significa due
-copie della stessa regola fiscale destinate a divergere.
+La usano l'importo della riga di fattura, il totale a pagare della fattura e la quota delle rate
+delle scadenze.
 
 ---
 
-### Il vocabolario, che prima era tre
+### Quattro metodi, un vocabolario
 
-Estraendo la funzione è emerso che il metodo di arrotondamento era configurabile
-in **quattro punti** del modello, e ogni punto ammetteva un insieme **diverso** di
-valori. In comune ce n'era **uno solo** (`HALF_UP`).
+| Metodo | Comportamento | A due decimali |
+| --- | --- | --- |
+| `UP` | allontana da zero | 2,001 diventa 2,01; −2,001 diventa −2,01 |
+| `DOWN` | avvicina a zero | 2,009 diventa 2,00; −2,009 diventa −2,00 |
+| `HALF_UP` | sul mezzo allontana da zero | 2,005 diventa 2,01; −2,005 diventa −2,01 |
+| `HALF_DOWN` | sul mezzo avvicina a zero | 2,005 diventa 2,00; −2,005 diventa −2,00 |
 
-Il `20260728-07` ha unificato tutto sul vocabolario di
-`emittenti_fiscali_utilities`, che è quello che questa funzione implementa:
-
-| Metodo | Comportamento | Esempio a 2 decimali |
-|---|---|---|
-| `UP` | allontana da zero | `2.001 → 2.01` · `-2.001 → -2.01` |
-| `DOWN` | avvicina a zero | `2.009 → 2.00` · `-2.009 → -2.00` |
-| `HALF_UP` | sul mezzo allontana da zero | `2.005 → 2.01` · `-2.005 → -2.01` |
-| `HALF_DOWN` | sul mezzo avvicina a zero | `2.005 → 2.00` · `-2.005 → -2.00` |
-
-Sono spariti `CEIL`/`FLOOR` — sui valori non negativi, cioè la totalità dei casi
-di fatturazione, coincidono con `UP`/`DOWN` — e `HALF_EVEN`, che era **ammesso in
-due tabelle ma non implementato da alcuna funzione**: una promessa scritta nel
-CHECK e mai mantenuta.
-
-Il comportamento sui **negativi** è quello del `CASE` inline che la funzione
-sostituisce (`ceil`/`floor` sull'assoluto col segno riapplicato): nessun risultato
-preesistente è cambiato.
+È lo stesso vocabolario che i vincoli ammettono su ogni colonna che configura un metodo
+d'arrotondamento (regole dell'articolo, emittente, emittente per utility, utility, termini di
+pagamento). Il metodo si legge senza badare a maiuscole e spazi.
 
 ---
 
-### ⚠️ Nessun default silenzioso
+### ⛔ Nessun default silenzioso
 
-Un metodo non riconosciuto **solleva** `E_PARAMETRO_INVALIDO`.
+Un metodo non riconosciuto, o un numero di decimali negativo, si ferma con un errore: un helper
+fiscale non indovina. Un ripiego muto su `HALF_UP` farebbe uscire con un refuso di configurazione un
+importo «giusto» che nessuno nota.
 
-Il `CASE` inline aveva invece un `ELSE` che assorbiva qualunque valore ignoto in
-`HALF_UP`: con un refuso in configurazione l'importo sarebbe risultato comunque
-«giusto», e nessuno se ne sarebbe accorto. Un helper fiscale non deve indovinare.
+Un valore nullo in ingresso dà un risultato nullo: guardare i parametri spetta ai chiamanti, che si
+fermano da sé quando la configurazione manca.
 
----
-
-### Contratto
-
-* **`STRICT`**: `NULL` in ingresso → `NULL` in uscita. Guardare i parametri spetta
-  ai chiamanti, che già lo fanno — `fn_ricalcola_totali_fattura` solleva
-  `E_CONFIG_MANCANTE` se mancano i decimali dell'emittente, il trigger di riga
-  applica i default `2 / HALF_UP` delle regole articolo.
-* **`VOLATILE`** (non `IMMUTABLE`): l'errore passa dal canale di log. Non serve
-  immutabile — il consumatore è un trigger, non un indice né una colonna generata.
-* `p_decimali` negativo → solleva.
+La funzione non è immutabile perché l'errore passa dal canale di log; non serve che lo sia, nessun
+indice né colonna generata la usa.
 
 ---
 
 ### ⚠️ Due arrotondamenti diversi, da non confondere
 
-Questa funzione è il **meccanismo**; la **politica** è di chi la chiama, e sono
-due politiche distinte:
+| Che cosa si arrotonda | Da dove vengono decimali e metodo |
+| --- | --- |
+| Importo di **riga** di fattura | le regole dell'articolo; senza, i parametri effettivi dell'emittente per l'utility della fattura |
+| **Totale a pagare** | i parametri effettivi dell'emittente per l'utility (la riga dell'emittente se c'è, altrimenti il valore di sistema dell'utility), con il saldo riportato fra documenti |
 
-| Cosa si arrotonda | Configurazione | Chi decide |
-|---|---|---|
-| Importo di **riga** | `vendite.articolo_regole_fatturazione` (per **articolo**) | trigger sulla riga di fattura |
-| **Totale a pagare** | `anagrafiche.emittenti_fiscali_utilities` (per **emittente-utility**) | `fn_ricalcola_totali_fattura`, con saldo riportato fra documenti |
-
-Unificarle sarebbe un errore: la prima riguarda quanto vale una riga, la seconda
-quanto il cliente deve pagare.
+La prima politica riguarda quanto vale una riga, la seconda quanto il cliente deve pagare:
+unificarle sarebbe un errore.
 
 ---
 
-### Nota di adozione
+### Codici errore
 
-`vendite.fn_ricalcola_totali_fattura` **non è ancora stata allineata** a questa
-funzione: continua a usare il proprio `CASE` inline. È una scelta — sostituire un
-blocco funzionante dentro una funzione fiscale già testata sarebbe rischio senza
-guadagno. L'allineamento va fatto quando quella funzione verrà toccata per motivi
-suoi.
+* `E_PARAMETRO_INVALIDO` — decimali negativi, o metodo fuori dal vocabolario.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-fatture-righe-importo-e-kit-v1.sql` — l'importo di riga e il metodo
+  sconosciuto che si ferma.
+* `db/pgtap/vendite/test-parametri-importo-utility-v1.sql` — il totale arrotondato coi parametri
+  effettivi.
+
+---
+
+### Note di migrazione
+
+* 2026-07-28 — nasce estraendo il calcolo che viveva dentro il ricalcolo dei totali della fattura.
+  Il metodo era configurabile in quattro punti, ognuno con un insieme diverso di valori: il
+  vocabolario si unifica sui quattro metodi di oggi. Spariscono `CEIL`/`FLOOR`, che sui valori non
+  negativi coincidevano con `UP`/`DOWN`, e `HALF_EVEN`, ammesso da due vincoli ma mai implementato.
+  Sui negativi il comportamento resta quello di prima.
+* 2026-10-21 — anche il ricalcolo dei totali la usa al posto della sua copia, e l'importo di riga
+  senza regole dell'articolo non prende più il letterale «due decimali, `HALF_UP`» ma i parametri
+  effettivi dell'emittente.
+
+---
+
+{% include-markdown "signature-core.md" %}

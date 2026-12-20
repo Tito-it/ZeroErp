@@ -1,271 +1,139 @@
-## 📘 Documentazione Concettuale – Function `script.fn_log_and_raise_error`
+## 📘 Documentazione Concettuale – Funzione `script.fn_log_and_raise_error`
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
-
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:    
-> [config.messaggi_errore](/dbzero/config/tabelle/messaggi_errore)    
-> [dbops.error_log](/dbzero/dbops/tabelle/error_log)    
+> Approfondimento tabelle:
 >
-Approfondimenti funzioni:   
-> [script.fn_log_error_only](/dbzero/script/funzioni/fn_log_error_only) *(solo log non solleva eccezioni)*  
-> [script.fn_get_messaggio](/dbzero/script/funzioni/fn_get_messaggio)     
-> [script.fn_ensure_logconn](/dbzero/script/funzioni/fn_ensure_logconn)     
-
-
-La funzione **`script.fn_log_and_raise_error`** unifica logging ed escalation di errori in PL/pgSQL, utilizzando l’estensione **dblink** per inserire record di log in una sessione separata e garantire commit immediato, quindi solleva un’eccezione con messaggio, dettaglio e hint.
+> * [config.messaggi_errore](/dbzero/config/tabelle/messaggi_errore) — il catalogo: frase, causa e soluzione per codice e lingua
+> * [dbops.error_log](/dbzero/dbops/tabelle/error_log) — il registro in cui finisce ogni errore sollevato
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_log_error_only](/dbzero/script/funzioni/fn_log_error_only) — registra senza sollevare: la prima cosa che questa fa
+> * [script.fn_get_messaggio](/dbzero/script/funzioni/fn_get_messaggio) — il testo del codice nella lingua di sessione
+> * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — l'altra porta: solleva il primo motivo di una check
+> * [script.fn_codice_dominio](/dbzero/script/funzioni/fn_codice_dominio) — legge il contratto quando l'errore si cattura nel database
+>
+> Guide:
+>
+> * [Messaggi di Errore e Generazione Log](/guide/Messaggi-di-Errore-e-Generazione-Log) — il modello di errore, i canali, i valori della frase
+> * [Linee guida SQL](/linee-guida-sql) — §5: il `tx_id` di un errore, il bersaglio
 
 ---
-
-```sql
-CREATE OR REPLACE FUNCTION script.fn_log_and_raise_error(
-  p_area           TEXT,                       -- 'database' / 'backend' / 'frontend' / 'job'
-  p_function_name  TEXT,                       -- nome di trigger o funzione chiamante
-  p_error_code     TEXT,                       -- codice testuale di messaggio (config.messaggi_errore.codice)
-  p_context        JSONB,                      -- payload di contesto (parametri, variabili, metadata)
-  p_tx_id          UUID,                       -- transaction id per correlazione audit (ammesso NULL)
-  VARIADIC p_valori TEXT[]                     -- valori da sostituire a '%s' nel template messaggio
-)
-RETURNS VOID
-LANGUAGE plpgsql
-VOLATILE
-AS $$
-...implementazione con fn_log_error_only + fn_get_messaggio + RAISE...
-$$;
-```
-
-> ⚠️ **Breaking change 23-04-2026**: la firma ha acquisito il parametro
-> fisso `p_tx_id UUID` al 5° posto (prima del `VARIADIC`). Ogni caller
-> che passava direttamente i valori dopo `p_context` va aggiornato:
-> inserire `NULL::uuid` come 5° argomento (nota 2). Migrazione che ha
-> introdotto il cambio:
-> `20260423-02-update-fn-get-messaggio-e-log-raise-fallback-lingua`.
 
 ### 🎯 Scopo Principale
 
-(last review 24-04-2026)
-
-* **Entrypoint unificato** per error handling: evita duplicazioni di log e raise in trigger, procedure e funzioni.
-* **Logging delegato a `fn_log_error_only`** (post 23-04-2026): la fn non scrive direttamente via `dblink_exec`, ma invoca `script.fn_log_error_only(...)` che a sua volta scrive via `dblink` su una connessione separata (prima con la stringa di connessione del canale, poi con la connessione permanente `logconn`) per isolare il log dall'eventuale rollback della sessione principale.
-* **Escalation immediata**: rialza l'eccezione con `DETAIL` e `HINT` recuperati dalla tabella dei messaggi con fallback lingua.
+Registra un errore di dominio e lo solleva: la frase per l'operatore nella sua lingua, con causa e
+soluzione, e il codice, il campo da correggere e il bersaglio sui canali strutturati dell'eccezione. È
+la porta unica da cui il database solleva un errore che il backend deve capire.
 
 ---
 
-### Parametri
+### Che cosa fa, in ordine
 
-| Parametro         | Tipo     | Descrizione                                                                        |
-| ----------------- | -------- | ---------------------------------------------------------------------------------- |
-| `p_area`          | `TEXT`   | Ambito di origine (`database`, `backend`, `frontend`, `job`, etc.)                 |
-| `p_function_name` | `TEXT`   | Nome del trigger/funzione o componente chiamante *(vedi nota 1)*                   |
-| `p_error_code`    | `TEXT`   | Codice del messaggio da cercare in `config.messaggi_errore.codice`                 |
-| `p_context`       | `JSONB`  | Contesto in formato JSONB (es. parametri, utente, stack trace)                     |
-| `p_tx_id`         | `UUID`   | Transaction id per correlazione audit *(post 23-04-2026, vedi nota 2)*             |
-| `p_valori`        | `TEXT[]` | Array variadico di valori per sostituire i placeholder `%s` nel template messaggio |
+```text
+1. registra       script.fn_log_error_only, con gli stessi argomenti
+2. la frase       il testo del codice nella lingua di sessione, o in italiano
+3. causa e        dalla stessa riga di catalogo: la riga della lingua vince
+   soluzione      intera, anche se ha campi vuoti (niente mescolanze di lingue)
+4. i valori       riempiono i segnaposto della frase
+5. il campo       dal contesto: 'campo', o in mancanza 'parametro' senza 'p_'
+6. il bersaglio   dal contesto: 'bersaglio', un array di {tipo, id}
+7. solleva        P0001, con causa in DETAIL, soluzione in HINT,
+                  codice in CONSTRAINT, campo in COLUMN, bersaglio in DATATYPE
+```
 
-**Note**:
-
-1. **Cast `TG_NAME::text` nei trigger**: la variabile speciale `TG_NAME` e' di tipo `name` (non `text`). Senza cast esplicito la function resolution di PostgreSQL fallisce con `la funzione script.fn_log_and_raise_error(..., name, ...) non esiste`. Anche se in alcuni contesti l'assignment cast implicito salva, nei chiamanti con molti parametri (specialmente con variadic) **il cast e' obbligatorio**.
-2. **`p_tx_id`: si passa `NULL::uuid`, anche nei trigger**, e il log prende la transazione in corso. Il `tx_id` di un errore è la transazione in cui l'errore succede: `NEW.tx_id`, `OLD.tx_id` o il `tx_id` letto da una riga sono la scrittura **precedente** di quella riga, perché un guard che scatta prima del trigger del `tx_id` vede ancora il valore vecchio. Un involucro che riceve un `p_tx_id` lo inoltra. La regola e il presidio: [Linee guida SQL §5](/linee-guida-sql) e [Messaggi di errore](/guide/Messaggi-di-Errore-e-Generazione-Log).
-
----
-
-### Flusso di Esecuzione (post 23-04-2026)
-
-1. **Delega del logging a `fn_log_error_only`**
-
-   Il logging via dblink e' delegato a `script.fn_log_error_only`,
-   che internamente usa `dblink_exec` (prima sulla stringa del canale, poi su `logconn`).
-
-   ```plpgsql
-   PERFORM script.fn_log_error_only(
-       p_area, p_function_name, p_error_code,
-       p_context, p_tx_id, VARIADIC p_valori
-   );
-   ```
-
-2. **Risoluzione lingua di sessione**
-
-   ```plpgsql
-   v_lang := coalesce(current_setting('myapp.user_language', true), 'it');
-   ```
-
-3. **Recupero messaggio con fallback lingua**
-
-   Il **messaggio testuale** e' delegato a `script.fn_get_messaggio`,
-   che applica il fallback lingua IT internamente (migration
-   `20260423-02-01`).
-
-   ```plpgsql
-   v_msg := script.fn_get_messaggio(p_error_code, NULL, v_lang);
-   ```
-
-4. **Recupero causa/soluzione con fallback IT inline**
-
-   Single-query: preferisci `v_lang`, ricadi su `'it'` se manca.
-
-   ```plpgsql
-   SELECT causa, soluzione
-     INTO v_detail, v_hint
-     FROM config.messaggi_errore
-    WHERE codice = p_error_code
-      AND lingua IN (v_lang, 'it')
-    ORDER BY (lingua = v_lang) DESC
-    LIMIT 1;
-   ```
-
-   **Semantica row-atomic**: se la riga EN esiste ma ha `causa=NULL`
-   e/o `soluzione=NULL`, la fn **mantiene i NULL della riga EN** senza
-   mescolarli con i valori IT. E' intenzionale: chi legge gli errori
-   non deve vedere `DETAIL` in IT e `HINT` in EN per lo stesso
-   errore. La traduzione si considera "completa" solo quando tutti i
-   campi sono popolati.
-
-   Se non c'e' riga ne' in `v_lang` ne' in `'it'`, `v_detail` e
-   `v_hint` restano NULL e il RAISE usa stringa vuota (coalesce).
-
-5. **Formattazione del messaggio con VARIADIC**
-
-   ```plpgsql
-   IF array_length(p_valori, 1) IS NOT NULL THEN
-       v_msg := format(v_msg, VARIADIC p_valori);
-   END IF;
-   ```
-
-6. **Sollevamento dell'eccezione con DETAIL/HINT localizzati e CODICE strutturato**
-
-   ```plpgsql
-   RAISE EXCEPTION '%', v_msg
-       USING ERRCODE    = 'P0001',
-             DETAIL     = coalesce(v_detail, ''),
-             HINT       = coalesce(v_hint,   ''),
-             CONSTRAINT = p_error_code;      -- post 05-08-2026
-   ```
+Il registro viene **prima** dell'eccezione e sta fuori transazione: l'errore resta registrato anche
+quando l'annullamento della transazione cancella tutto il resto.
 
 ---
 
-### 🔑 Il contratto del codice errore (post 05-08-2026)
+### 🔑 Il contratto col backend: tre canali
 
-Migration `20260805-05`. È la parte della funzione che il **backend** guarda.
+> **SQLSTATE `P0001` con `CONSTRAINT` valorizzato = errore di dominio**, e `CONSTRAINT` è il codice
+> del catalogo dei messaggi.
 
-> **SQLSTATE `P0001` + campo `CONSTRAINT` valorizzato = errore di dominio**,
-> e il contenuto di `CONSTRAINT` è il codice di `config.messaggi_errore`.
+| Canale | Porta | Da dove |
+| --- | --- | --- |
+| `CONSTRAINT` | il **codice** di dominio | il codice passato |
+| `COLUMN` | il **nome del campo** che l'operatore deve correggere | la chiave `campo` del contesto; in mancanza `parametro`, senza il prefisso `p_` |
+| `DATATYPE` | il **bersaglio**: su quali righe è successo, nella forma `TIPO:id`, al più cinque, separati da virgola | la chiave `bersaglio` del contesto, sempre un array |
 
-**Cosa risolve.** Prima di questa modifica il codice non partiva in nessun campo
-dell'eccezione: né nel messaggio (0 messaggi su 637 contengono il proprio
-codice), né in `causa`, né in `soluzione`. Arrivava lo stesso al backend nel 91%
-dei casi, ma per una ragione che non era una difesa: il driver allega al testo
-dell'eccezione anche lo **statement chiamante**, e lì il codice c'è — scritto a
-mano nella chiamata. Il backend lo pescava con una regex dal **sorgente della
-chiamata**, non dal dato.
+Il codice **non** compare nella frase: la frase è per la persona, i canali per il programma. Su una
+violazione di vincolo vera (classe `23`) `CONSTRAINT` porta il nome del vincolo, per questo il
+contratto vale solo con `P0001`. Un canale senza valore esce come stringa vuota, non come assente: il
+backend lo tratta come assente.
 
-Funzionava finché il codice era un letterale. Per i nove call site che lo passano
-da espressione — le guard di cambio stato, `v_motivi -> 0 ->> 'codice'` — nel
-testo compariva il **nome della variabile**, e il backend ripiegava su
-`E_DATABASE`, classificato *tecnico*: messaggio localizzato scartato, dettaglio
-soppresso. Chi tentava una transizione non ammessa non leggeva perché.
-
-**Perché `CONSTRAINT` e non altro.** `RAISE ... USING` espone cinque campi
-strutturati oltre a `DETAIL`/`HINT`, e questo è il meno improprio: il codice
-errore *è* il nome della regola violata. Uno SQLSTATE custom sarebbe stato più
-pulito ma richiede una mappa `codice → sqlstate` da tenere allineata al seed,
-cioè un secondo posto da tenere in bolla. `COLUMN` funziona identico ma dice una
-cosa falsa; lo stesso vale per `SCHEMA`/`TABLE`, che pure sarebbero comodi per
-far viaggiare `p_area`: psycopg e Django li leggono per comporre i messaggi di
-`IntegrityError`.
-
-**Tre cose da sapere se ci si lavora sopra:**
-
-| Fatto | Conseguenza pratica |
-| --- | --- |
-| **Non cambia `str(exc)`** | il testo dell'eccezione è identico a prima, e il codice **non** vi compare. Per questo il DB ha potuto andare per primo, senza finestra di rottura |
-| **`CONSTRAINT = NULL` non solleva** | produce **stringa vuota**. Succede nelle guard che passano un'espressione che vale NULL: lato Python va trattata come assente (`... or None`) |
-| **Il campo sopravvive** | annidato in più livelli PL/pgSQL (trigger → guard → helper) e attraverso un `EXCEPTION ... RAISE;` che ri-solleva. Asserito in pgTAP, non dedotto |
-
-⚠️ **Questa è l'unica sede autorizzata a scrivere `CONSTRAINT` in un `RAISE`.**
-`P0001` è anche il default di qualunque `RAISE EXCEPTION` scritto a mano, e nel
-DB ce ne sono 135 in 46 funzioni: se uno di quelli usasse lo stesso campo per
-dire altro, il backend non fallirebbe — **risponderebbe sbagliato**, che è
-peggio. Presidiato in CI da `scripts/sql/guardrail_codice_errore_strutturato.sql`.
-
-**Test**: `db/pgtap/script/test-fn-log-and-raise-error-constraint-codice.sql`
-(il campo, il contratto negativo «il codice non sta nel messaggio», la
-sopravvivenza all'annidamento) e
-`db/pgtap/vendite/test-ordini-guard-transizione-v1.sql` test 8 (il percorso
-vero: `UPDATE` → trigger → guard → funzione pura → helper, con il codice deciso
-dal DB e non scritto nella chiamata).
+⛔ **È l'unica sede autorizzata a scrivere i tre canali in un `RAISE`.** Un secondo mittente non farebbe
+fallire niente: farebbe rispondere il backend con un codice, un campo o un bersaglio scritti da altri.
+Lo presidia in CI `scripts/sql/guardrail_codice_errore_strutturato.sql`.
 
 ---
 
-### Comportamenti e Side Effects
+### ⭐ Chi riporta un errore non può distruggerlo
 
-* **Volatile**: invoca `dblink_exec`, quindi non idempotente.
-* **Connessione permanente**: `logconn` gestita da `script.fn_ensure_logconn()` per evitare overhead di connessioni multiple.
-* **Separazione transazionale**: l’INSERT remoto non viene rollbackato insieme alla sessione principale.
+Due ripieghi tengono in piedi l'eccezione di dominio quando ciò che la accompagna è sbagliato:
 
----
+* **Meno valori che segnaposto.** La composizione della frase fallirebbe con un errore tecnico, prima
+  del `RAISE`: il codice si perderebbe. Invece la frase resta con i segnaposto non sostituiti,
+  l'eccezione parte col suo codice, e nel registro si scrive l'avviso `W_MESSAGGIO_ARITA`.
+* **Un bersaglio malformato** — un oggetto al posto dell'array, un tipo che non è un nome in
+  maiuscolo, un id che non è fatto di cifre esadecimali e trattini (un numero o un uuid). L'elemento storto si scarta, il canale resta vuoto se
+  non ne avanza nessuno, e nel registro si scrive `W_BERSAGLIO_MALFORMATO`.
 
-### Esempi di Utilizzo (post 23-04-2026)
+Tutti e due gli avvisi sono `W_`: si registrano, non si sollevano mai. Il presidio vero sui valori è
+statico, nel test del catalogo dei messaggi, che vede il disallineamento prima che scatti.
 
-1. **Trigger PL/pgSQL con placeholder VARIADIC**
-
-   ```plpgsql
-   IF NEW.status = 'ERROR' THEN
-       PERFORM script.fn_log_and_raise_error(
-           'database',
-           TG_NAME::text,                              -- cast obbligatorio
-           'ERR_INVALID_STATUS',
-           jsonb_build_object('id', NEW.id),
-           NULL::uuid,                                 -- p_tx_id: lo prende il log
-           OLD.status::text, NEW.status::text          -- VARIADIC %s
-       );
-   END IF;
-   ```
-
-2. **Funzione o procedura**
-
-   ```plpgsql
-   BEGIN
-       -- operazioni...
-   EXCEPTION WHEN OTHERS THEN
-       PERFORM script.fn_log_and_raise_error(
-           'backend',
-           'sync_data',
-           'ERR_TIMEOUT',
-           jsonb_build_object('user', current_user),
-           NULL::uuid,                                 -- p_tx_id: lo prende il log
-           now()::text                                 -- VARIADIC %s
-       );
-   END;
-   ```
-
-3. **Caller senza placeholder VARIADIC (solo messaggio statico)**
-
-   ```plpgsql
-   PERFORM script.fn_log_and_raise_error(
-       'database',
-       TG_NAME::text,
-       'E_OPERAZIONE_NON_AMMESSA',
-       jsonb_build_object('versione_id', NEW.id),
-       NULL::uuid
-       -- p_valori VARIADIC omesso: il messaggio non ha %s
-   );
-   ```
+Il campo, invece, deve **sembrare un identificatore** (minuscole, cifre, trattino basso): altrimenti si
+scarta e `COLUMN` resta vuoto. Dal contesto esce solo il nome, mai il valore che l'operatore ha scritto.
 
 ---
 
-### Vantaggi Operativi
+### ⛔ Come si chiama
 
-* **Resilienza dei log**: l'uso di dblink isola il logging dall'eventuale rollback.
-* **Flessibilità**: placeholder `%s` e `p_valori` rendono i messaggi dinamici e contestuali.
-* **Manutenibilità**: modifiche ai messaggi avvengono solo in `config.messaggi_errore`.
-* **Tracciabilità completa**: contesto, transazione e multilingua integrate nel flusso.
-* **Rollout incrementale traduzioni** (post 23-04-2026): il fallback
-  lingua IT su messaggio, causa e soluzione permette di aggiungere
-  traduzioni EN (o altre lingue) un codice alla volta, senza dover
-  tradurre tutti i ~390 codici errore in un solo commit. La semantica
-  row-atomic evita mix di lingue nello stesso errore.
+* **Sempre sei argomenti.** L'ultimo è l'elenco variadico dei valori: un messaggio senza segnaposto si
+  chiama con un elenco vuoto esplicito. Con cinque argomenti la chiamata non si risolve («la funzione
+  non esiste») e il guard che la contiene si annulla da solo. Lo presidia
+  `scripts/guardrail_forme_changeset.py`, regola `log-cinque-argomenti`.
+* **Il `tx_id` si passa vuoto**, anche nei trigger: lo prende il registro dalla transazione in corso. Un
+  `tx_id` letto dalla riga è quello della scrittura precedente.
+* **Nei trigger il nome del trigger si converte in testo**: è di tipo `name`, e con l'argomento
+  variadico la chiamata altrimenti non si risolve.
+* **I valori sono per una persona**: il dato che l'operatore riconosce, non il nome di un parametro.
+  La regola è nella guida dei messaggi.
+
+Quando la regola da sollevare è il primo motivo di una `fn_check_*`, non si chiama questa funzione: si
+passa da `script.fn_raise_primo_motivo_se_presente`.
 
 ---
 
-> **“Una funzione centralizzata che combina dblink per log persistente e raise exception con template dinamici semplifica error handling, migliorando la robustezza del sistema.”**
+### Test
+
+* `db/pgtap/script/test-fn-log-and-raise-error-constraint-codice.sql` — il codice in `CONSTRAINT` con
+  `P0001`, causa e soluzione in `DETAIL` e `HINT`, il codice assente dalla frase, il canale che
+  sopravvive all'annidamento e a un rilancio, il codice non a catalogo.
+* `db/pgtap/script/test-fn-log-and-raise-error-fallback-lingua.sql` — il ripiego sull'italiano.
+* `db/pgtap/script/test-bersaglio-canale-strutturato.sql` — la forma del bersaglio, i casi malformati
+  che lasciano intatto l'errore, il tetto di cinque.
+* `db/pgtap/script/test-catalogo-messaggi-errore-completo.sql` — nessun codice sollevato manca dal
+  catalogo, nessun punto passa meno valori dei segnaposto.
+* `db/pgtap/vendite/test-ordini-guard-transizione-v1.sql`, test 8 — il percorso intero da una modifica
+  fino al codice deciso dal database.
+
+---
+
+### Note di migrazione
+
+* 2026-04-23 — la firma prende il `tx_id` al quinto posto, prima dei valori; causa e soluzione
+  ricadono sull'italiano quando la lingua di sessione non ha la riga.
+* 2026-08-05 — il codice esce sul canale `CONSTRAINT`: prima il backend lo cercava nel testo della
+  chiamata, e lo perdeva quando il codice era un'espressione.
+* 2026-08-08 — esce anche il campo, sul canale `COLUMN`, col ripiego su `parametro`.
+* 2026-08-18 — il ripiego sulla frase con meno valori che segnaposto.
+* 2026-08-23 — esce il bersaglio, sul canale `DATATYPE`.
+
+---
+
+{% include-markdown "signature-core.md" %}

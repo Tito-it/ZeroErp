@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_porta_manutenzione_aperta`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,6 +17,7 @@
 > * [vendite.trgfn_event_log_append_only](/dbzero/vendite/funzioni/trgfn_event_log_append_only) — chiamante: lo stream degli eventi
 > * [vendite.trgfn_logs_guard_delete](/dbzero/vendite/funzioni/trgfn_logs_guard_delete) — chiamante: i log dei processi
 > * [vendite.trgfn_attivita_fatturabili_guard_commessa](/dbzero/vendite/funzioni/trgfn_attivita_fatturabili_guard_commessa) — chiamante: le attività fatturabili
+> * [anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update](/dbzero/anagrafiche/funzioni/trgfn_istanze_dati_precontrattuali_protect_update) — chiamante: i dati precontrattuali di un'istanza
 >
 > Guide:
 >
@@ -74,6 +75,14 @@ Chiuderla al migratore spegnerebbe una funzione dell'app.
 Scrive il diario, che l'applicazione legge soltanto. La domanda su chi scrive resta corretta lo
 stesso: si legge `session_user`, che una `SECURITY DEFINER` non cambia. `search_path` è bloccato su
 `pg_catalog, pg_temp`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* Una chiamata senza chiave, tabella o operazione si ferma col codice generico `E_GENERICO`, e col nome della
+  funzione senza lo schema: le altre funzioni della famiglia, nello stesso caso, usano il codice della chiamata non
+  valida.
 
 ---
 

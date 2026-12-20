@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_articolo_riga`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,24 +11,31 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.trgfn_righe_guard_articolo_ammesso](/dbzero/script/funzioni/trgfn_righe_guard_articolo_ammesso) — il guard di tabella che la chiama
+> * [script.trgfn_righe_guard_articolo_ammesso](/dbzero/script/funzioni/trgfn_righe_guard_articolo_ammesso) — il guard delle righe che la chiama
 > * [catalogo.trgfn_articoli_componenti_guard_componente](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_guard_componente) — il guard della distinta che la chiama
 > * [script.trgfn_righe_natura_vendita](/dbzero/script/funzioni/trgfn_righe_natura_vendita) — la natura della riga, che questa check giudica
 > * [script.fn_articolo_riga_contesto](/dbzero/script/funzioni/fn_articolo_riga_contesto) — la metà documento che compone
 > * [script.fn_check_articolo_riga_su_contesto](/dbzero/script/funzioni/fn_check_articolo_riga_su_contesto) — la metà dei motivi che compone
+> * [script.fn_check_riga_documento_su_contesto](/dbzero/script/funzioni/fn_check_riga_documento_su_contesto) — la riga intera, per chi rilegge le righe già scritte
 > * [catalogo.fn_articoli_ammessi](/dbzero/catalogo/funzioni/fn_articoli_ammessi) — il picker, che chiama le due metà
+>
+> Guide:
+>
+> * [Uso di obsoleto](/guide/uso-di-obsoleto) — l'articolo ritirato
+> * [Distinta dei kit](/guide/distinta-dei-kit) — il kit e i suoi componenti
 
 ---
 
 ### 🎯 Scopo Principale
 
-Dice **perché un articolo non può stare in una riga** di un documento. `[]` vuol dire ammesso; altrimenti un array **ordinato** di motivi `{codice, reason, reason_key, dettaglio, valori}`.
+Dice perché un articolo non può stare in una riga di un documento: `[]` vuol dire ammesso,
+altrimenti l'elenco ordinato dei motivi.
 
-È la **sede unica** della regola: la chiama il guard di tabella, che solleva il primo motivo, e
-il picker degli articoli (`catalogo.fn_articoli_ammessi`) mostra lo stesso motivo prima della
-scelta. Picker e guard non possono dissentire, perché leggono la stessa regola. Il primo motivo è
-lo stesso per tutti perché **l'ordine dell'array è il contratto**, ed è scritto qui, non deciso
-dai nomi dei trigger.
+È la **sede unica** della regola: la chiamano i guard di tabella, che sollevano il primo motivo, e
+il picker degli articoli mostra lo stesso motivo prima della scelta. Picker e guard non possono
+dissentire, perché leggono la stessa regola. Il primo motivo è lo stesso per tutti perché
+**l'ordine dell'elenco è il contratto**, ed è scritto qui, non deciso dai nomi dei trigger. Ogni
+motivo porta `codice`, `reason`, `reason_key`, `dettaglio` e `valori`.
 
 ---
 
@@ -49,19 +56,22 @@ tabelle qui sotto elencano i motivi che seguono.
 | 1 | l'articolo vive solo dentro un kit | tutti | `E_ARTICOLO_SOLO_COMPONENTE` |
 | 2 | il kit non ha una distinta da oggi in poi | tutti | `E_ARTICOLO_KIT_SENZA_COMPONENTI` |
 | 3 | la ricorrenza va in offerta | `PREVENTIVO` | `E_VENDITA_RIGA_RICORRENTE_USA_OFFERTA` |
-| 3 | solo merce (destinazione `ORDINE_VENDITA`) | `ORDINE_VENDITA`, `DDT_VENDITA` | `E_RIGA_NATURA_NON_AMMESSA` |
+| 3 | solo merce oppure un articolo-onere | `ORDINE_VENDITA`, `DDT_VENDITA` | `E_RIGA_NATURA_NON_AMMESSA` |
 
 Prima il solo componente: «usa il kit» viene prima di «va altrove». Il kit senza distinta viene subito
-dopo: non si vende in nessun documento. «Senza distinta» vuol dire senza un legame attivo in vigore
-oggi o in futuro ([catalogo.fn_articolo_padre_di_distinta_da_oggi](/dbzero/catalogo/funzioni/fn_articolo_padre_di_distinta_da_oggi),
-la finestra dei guard della distinta): un kit con la sola distinta passata è fuori, uno con la sola
-distinta futura no. La distinta alla data del documento la giudica l'init dei componenti
-(`E_DOC_COMPOSITO_BOM_VUOTA`).
+dopo: non si vende in nessun documento.
 
-**Il kit senza componenti**: «vuoto» vuol dire nessun legame attivo nella distinta, a qualunque
-data. L'inizializzazione dei componenti giudica invece i componenti validi **alla data del
-documento** (`E_DOC_COMPOSITO_BOM_VUOTA`): la check rifiuta solo ciò che l'init rifiuterebbe
-sempre, e il caso «componenti che ci sono ma non a quella data» resta all'init.
+**Il kit senza distinta.** «Senza distinta» vuol dire senza un legame attivo in vigore oggi o in
+futuro ([catalogo.fn_articolo_padre_di_distinta_da_oggi](/dbzero/catalogo/funzioni/fn_articolo_padre_di_distinta_da_oggi),
+la stessa finestra dei guard della distinta): un kit con la sola distinta passata è fuori, uno con
+la sola distinta futura no. La distinta **alla data del documento** la giudica l'inizializzazione
+dei componenti (`E_DOC_COMPOSITO_BOM_VUOTA`): la check rifiuta solo ciò che l'init rifiuterebbe a
+ogni data da oggi, e il caso «componenti che ci sono, ma non a quella data» resta all'init.
+
+**Ordine e bolla** ammettono la merce (la natura va all'ordine, secondo
+[script.fn_natura_e_merce](/dbzero/script/funzioni/fn_natura_e_merce)) e l'articolo-onere, cioè
+quello con una causale d'onere: un addebito come il trasporto, la cui natura non è mai merce. Un
+servizio che non è un onere resta fuori.
 
 La natura giudicata è **quella della riga** (`p_natura_vendita_id`, la natura congelata con cui
 la riga è stata venduta), se il chiamante la passa; altrimenti quella dell'articolo, come per
@@ -77,28 +87,31 @@ altri campi della riga. È ciò che permette al picker di usarli prima che la ri
 La riga è un'**eccezione al listino** del documento, e il tipo d'eccezione (un valore della
 riga, `p_tipo_eccezione`, obbligatorio qui) decide le regole.
 
-| # | AGGIUNTA e OVERRIDE (la riga vende) | Codice |
+| # | AGGIUNTA, OVERRIDE e ADESIONE (la riga vende) | Codice |
 | --- | --- | --- |
 | 1 | l'articolo vive solo dentro un kit | `E_ARTICOLO_SOLO_COMPONENTE` |
 | 2 | il kit non ha una distinta da oggi in poi | `E_ARTICOLO_KIT_SENZA_COMPONENTI` |
 | 3 | la tipologia dell'articolo non è della utility del documento | `E_RIGA_TIPOLOGIA_FUORI_UTILITY` (composta da `script.fn_check_riga_erogazione`) |
 | 4 | l'articolo non ha nessuna erogazione ammessa | `E_ARTICOLO_SENZA_EROGAZIONE` |
 | 5 | AGGIUNTA di un articolo già nel listino | `E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO` |
-| 5 | OVERRIDE: documento senza listino / articolo fuori listino | `E_RIGA_ECCEZIONE_SENZA_LISTINO` / `_FUORI_LISTINO` |
+| 5 | ogni tipo che non è AGGIUNTA: documento senza listino / articolo fuori listino | `E_RIGA_ECCEZIONE_SENZA_LISTINO` / `_FUORI_LISTINO` |
 
 | # | ESCLUSIONE (la riga toglie un articolo dal listino) | Codice |
 | --- | --- | --- |
-| 1 | l'articolo è il componente di un bundle: si esclude il bundle | `E_CONTRATTO_ESCLUSIONE_FIGLIO_BUNDLE_VIETATA` (composta da `script.fn_check_esclusione_articolo_documento`) |
+| 1 | l'articolo è il componente di un kit del listino: si esclude il kit | `E_CONTRATTO_ESCLUSIONE_FIGLIO_BUNDLE_VIETATA` (composta da `script.fn_check_esclusione_articolo_documento`) |
 | 2 | documento senza listino / articolo fuori listino | `E_RIGA_ECCEZIONE_SENZA_LISTINO` / `_FUORI_LISTINO` |
 
 * **«Nel listino»** vuol dire una riga della versione operativa **espansa**
-  (`vendite.fn_espandi_listino_versione`): le righe standalone **e** i bundle, che stanno nel
-  listino coi loro componenti. È la stessa base su cui il drawer applica OVERRIDE ed ESCLUSIONE
-  (`vendite.fn_documento_righe_preview`): un'eccezione fuori da lì non comparirebbe.
+  ([vendite.fn_espandi_listino_versione](/dbzero/vendite/funzioni/fn_espandi_listino_versione)):
+  le righe standalone **e** i kit, che stanno nel listino coi loro componenti. È la stessa base su
+  cui il drawer applica le eccezioni
+  ([vendite.fn_documento_righe_preview](/dbzero/vendite/funzioni/fn_documento_righe_preview)):
+  un'eccezione fuori da lì non comparirebbe.
 * L'ESCLUSIONE non giudica solo componente e tipologia: escludere una riga non la vende, e
   togliere una riga sbagliata è un bene.
 * La **natura** non è una regola di offerta e contratto: il perimetro lo dicono tipologia ed
   erogazioni.
+* Il listino e la utility si leggono dalla testata **salvata** del documento, non dal form.
 
 ---
 
@@ -131,8 +144,8 @@ in tutti questi casi.
 | 3 | ha un'IVA diversa dal padre | `E_BOM_IVA_DISCORDANTE` |
 
 Nella distinta il «solo componente» è il caso normale, non un motivo. Un padre «solo componente»
-non è un caso a parte: il CHECK di `catalogo.articoli` gli impedisce di essere composito, e
-quindi è già un padre non composito.
+non è un caso a parte: l'anagrafica gli impedisce di essere composito, e quindi è già un padre non
+composito.
 
 ---
 
@@ -142,17 +155,17 @@ Una promo si crea solo se il calcolo del prezzo la può applicare.
 
 | # | Promo (`PROMO_ARTICOLO`, la riga di `vendite.promo_articoli`) | Codice |
 | --- | --- | --- |
-| 1 | l'articolo vive solo dentro un kit: non ha un prezzo suo, e dentro un kit il resolver non applica le promo | `E_PROMO_ARTICOLO_SOLO_COMPONENTE` |
+| 1 | l'articolo vive solo dentro un kit: non ha un prezzo suo, e dentro un kit il calcolo del prezzo non applica le promo | `E_PROMO_ARTICOLO_SOLO_COMPONENTE` |
 
-Il **composito** invece è ammesso: il resolver gli dà un prezzo suo quando il contratto ha
-un'eccezione su di lui (AGGIUNTA o OVERRIDE), e su quel prezzo la promo si applica.
-`p_documento_id` qui non si legge: la promo non ha una testata.
+Il **composito** invece è ammesso: riceve un prezzo suo quando il contratto ha un'eccezione su di
+lui (AGGIUNTA o OVERRIDE), e su quel prezzo la promo si applica. Il documento qui non si legge: la
+promo non ha una testata.
 
 ---
 
 ### Due metà: il documento e i motivi
 
-Il corpo è la composizione di due funzioni:
+La check è la composizione di due funzioni:
 
 * `script.fn_articolo_riga_contesto` valida i parametri e legge **il lato documento** (listino
   operativo, versione espansa, tipologia del listino, padre della distinta);
@@ -162,8 +175,8 @@ Il corpo è la composizione di due funzioni:
 Serve al picker: valuta molti articoli sullo stesso documento, e il documento lo legge una volta
 sola invece che per ogni articolo.
 
-⚠️ **La forma della delega conta.** L'involucro assegna a `v_motivi` il risultato di
-`script.fn_check_articolo_riga_su_contesto`:
+⚠️ **La forma della delega conta.** La check assegna il risultato di
+`script.fn_check_articolo_riga_su_contesto` al proprio elenco di motivi:
 [dbops.vw_funzioni_check_codici](/dbzero/dbops/views/vw_funzioni_check_codici) eredita i codici
 della funzione delegata solo da una delega scritta come assegnazione o come concatenazione verso
 una `fn_check_*`. Riscritta in un'altra forma, la funzione risulterebbe senza i suoi codici.
@@ -172,46 +185,55 @@ una `fn_check_*`. Riscritta in un'altra forma, la funzione risulterebbe senza i 
 
 ### Il significato dei parametri
 
-* `p_documento`: `PREVENTIVO`, `ORDINE_VENDITA`, `DDT_VENDITA`, `OFFERTA_COMMERCIALE` o
-  `CONTRATTO`, `LISTINO_VERSIONE` (`p_documento_id` = la versione), `ARTICOLO` (la distinta) o
-  `PROMO_ARTICOLO`; altro solleva `E_DOC_TIPO_NON_GESTITO`.
-* `p_documento_id`: per offerta e contratto il listino e la utility si leggono dalla testata
-  salvata, non dal form.
+* `p_documento`: il codice del tipo di documento (`PREVENTIVO`, `ORDINE_VENDITA`, `DDT_VENDITA`,
+  `OFFERTA_COMMERCIALE`, `CONTRATTO`, `LISTINO_VERSIONE`, `ARTICOLO` per la distinta,
+  `PROMO_ARTICOLO`); un altro valore solleva `E_DOC_TIPO_NON_GESTITO`.
+* `p_documento_id`: la testata; per la versione di listino è la versione.
 * `p_tipo_eccezione`: obbligatorio per offerta e contratto (`E_PARAMETRO_INVALIDO`), ignorato
   per gli altri documenti.
 * `p_articolo_padre_id`: il padre della distinta, obbligatorio per `ARTICOLO`
-  (`E_PARAMETRO_INVALIDO`); la testata della distinta è un articolo, con un id `uuid`.
+  (`E_PARAMETRO_INVALIDO`).
 * `p_scelta_nuova`: la riga è una scelta nuova, e un articolo ritirato è un motivo; falso per
   default, che è il caso di chi giudica righe esistenti.
-* Articolo `NULL` o inesistente: nessun motivo, parla la FK.
+* Articolo nullo o inesistente: nessun motivo, parla la FK.
 
 ---
 
-### Il ponte verso i lettori del listino
+### ⚠️ Che cosa oggi non copre
 
-⚠️ I lettori del listino (`fn_documento_listino_operativo`,
-`fn_check_esclusione_articolo_documento`, `fn_check_riga_erogazione`,
-`fn_get_stato_testata_documento`) parlano ancora `OFFERTA | CONTRATTO`, e il backend chiama il
-primo con quei valori. La traduzione da `OFFERTA_COMMERCIALE` sta in un punto solo, il contesto
-(`script.fn_articolo_riga_contesto`), e si ritira quando quei lettori passano a
-`config.tipi_entita`.
+* Su offerta e contratto il motivo della tipologia fuori dalla utility
+  (`E_RIGA_TIPOLOGIA_FUORI_UTILITY`), composto da `script.fn_check_riga_erogazione`, arriva
+  **senza `reason_key`**: l'elenco non rispetta per quel motivo la forma che promette, e
+  l'interfaccia riceve un motivo che non sa tradurre.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-righe-articolo-ammesso-v1.sql` — i motivi di preventivo, ordine e bolla,
+  dal guard.
+* `db/pgtap/vendite/test-righe-eccezioni-articolo-ammesso-v1.sql` — offerta e contratto.
+* `db/pgtap/catalogo/test-listino-distinta-articolo-ammesso-v1.sql` — versione di listino e
+  distinta.
+* `db/pgtap/catalogo/test-articoli-ammessi-picker-v1.sql` — il picker dice lo stesso motivo.
+* `db/pgtap/script/test-ammissione-articoli-onere-righe-v1.sql` — l'articolo-onere su ordine e
+  bolla.
+* `db/pgtap/catalogo/test-distinta-alla-data-v1.sql` — il kit senza una distinta da oggi in poi.
 
 ---
 
 ### Note di migrazione
 
-* 2026-10-13 — nasce la sede unica della regola; offerta e contratto, poi versione di listino e
-  distinta (brief-db-articoli-ammessi-per-documento, A-2, Lotti 3b e 3c; la distinta a un livello
-  è D-4, il solo componente nel listino D-3).
-* 2026-10-14 — il corpo si divide in due metà, e si aggiunge la promo; nasce il motivo del kit
-  senza componenti (brief-db-articoli-ammessi-per-documento, Lotto 4, D-6, D-7; il ponte è A-8,
-  l'obbligo di leggere la testata salvata A-1).
-* 2026-11-05 — il motivo comune dell'articolo ritirato, solo nelle scelte nuove
-  (brief-db-articoli-obsoleto-dal).
+* 2026-10-13 — nasce la sede unica della regola, per offerta e contratto, poi per versione di
+  listino e distinta.
+* 2026-10-14 — il corpo si divide in due metà, si aggiunge la promo e nasce il motivo del kit
+  senza componenti.
+* 2026-11-03 — ordine e bolla ammettono anche l'articolo-onere.
+* 2026-11-05 — il motivo comune dell'articolo ritirato, solo nelle scelte nuove.
 * 2026-11-09 — nella distinta il padre non composito lo rifiuta il lato documento: prima restava a
-  un guard sul legame, che la riattivazione non attraversava (brief-db-revisione-catalogo, giro 1).
-* 2026-11-09 — il kit senza componenti guarda la distinta da oggi in poi: prima bastava un legame
-  attivo in qualunque periodo, anche chiuso (brief-db-revisione-catalogo, giro 1-bis).
+  un guard sul legame, che la riattivazione non attraversava. Lo stesso giorno il kit senza
+  componenti passa a guardare la distinta da oggi in poi: prima bastava un legame attivo in
+  qualunque periodo, anche chiuso.
 
 ---
 

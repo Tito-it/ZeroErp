@@ -1,142 +1,122 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_annullo_movimento_titolo_iva`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **Consumatori:**
+> Approfondimento tabelle:
 >
-> • [anagrafiche.fn_annulla_movimento_titolo_iva](/dbzero/anagrafiche/funzioni/fn_annulla_movimento_titolo_iva) — la madre, che solleva il **primo** motivo
-> • [anagrafiche.trgfn_stiva_movimenti_guard_annullo](/dbzero/anagrafiche/funzioni/trgfn_stiva_movimenti_guard_annullo) — il guard, idem
-> • [anagrafiche.vw_stiva_movimenti_dettaglio](/dbzero/anagrafiche/views/vw_stiva_movimenti_dettaglio) — la superficie, che **spegne il pulsante**
+> * [anagrafiche.soggetti_titoli_iva_movimenti](/dbzero/anagrafiche/tabelle/soggetti_titoli_iva_movimenti) — il registro plafond, la riga che si vuole annullare
 >
-> **Sorgente:**
+> Approfondimento viste:
 >
-> • [anagrafiche.soggetti_titoli_iva_movimenti](/dbzero/anagrafiche/tabelle/soggetti_titoli_iva_movimenti)
+> * [anagrafiche.vw_stiva_movimenti_dettaglio](/dbzero/anagrafiche/views/vw_stiva_movimenti_dettaglio) — il dettaglio del registro, che spegne il pulsante col primo motivo
+>
+> Approfondimento funzioni:
+>
+> * [anagrafiche.fn_annulla_movimento_titolo_iva](/dbzero/anagrafiche/funzioni/fn_annulla_movimento_titolo_iva) — il verbo, che solleva il primo motivo
+> * [anagrafiche.trgfn_stiva_movimenti_guard_annullo](/dbzero/anagrafiche/funzioni/trgfn_stiva_movimenti_guard_annullo) — il guard della riga di annullo, idem
+> * [script.fn_check_accredito_annullabile](/dbzero/script/funzioni/fn_check_accredito_annullabile) — la stessa forma, per l'annullo di un accredito
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-08-31 — funzione nata il 2026-08-31)
+Elenca i motivi per cui un movimento del registro plafond IVA non si può annullare. Risponde `[]` se si può; non
+scrive e non solleva errori di dominio.
 
-**Sorgente unica dei motivi per cui l'annullo di un movimento di plafond non si può
-fare.** Ritorna `[]` se si può, altrimenti l'array **ordinato** dei motivi
-ostativi: `[{codice, reason, reason_key, dettaglio, valori}, …]`.
-
----
-
-### ⭐ Perché esiste come funzione a sé
-
-Decisione di Tid del 2026-08-30: quando l'annullo non si può fare, l'operatore
-deve trovare il pulsante **già spento, col motivo** — non scoprirlo premendo e
-prendendo un errore.
-
-Servono quindi **due lettori della stessa regola**: la superficie che spegne il
-pulsante, e la madre che rifiuta.
-
-> ⭐ **E la madre CHIAMA questa, non riscrive il predicato.** Un test che
-> confrontasse i due esiti proverebbe che **oggi** coincidono; così si prova che
-> **non possono divergere**, perché la regola sta scritta in un posto solo.
->
-> Il presidio da scrivere non è «gli esiti coincidono», è **«la madre non
-> contiene più il predicato»**.
+Quando l'annullo non si può fare, l'operatore deve trovare il pulsante già spento col motivo, non scoprirlo premendo.
+Servono quindi due lettori della stessa regola, il dettaglio che spegne il pulsante e il verbo che rifiuta, e tutti e
+due chiamano questa funzione: la regola sta scritta in un posto solo e non può divergere.
 
 ---
 
 ### I motivi, in ordine
 
-| # | `reason` | Quando |
-| --- | --- | --- |
-| 1 | `MOVIMENTO_NON_TROVATO` | il movimento indicato non esiste. ⭐ Qui «non esiste» è davvero «non esiste» — vedi il `SECURITY DEFINER` |
-| 2 | `NON_FORZATURA` | è un `FATTURA` o un `NOTA_CREDITO`: è il riflesso di un documento, e si corregge **dal documento** con una nota di credito (`I4`) |
-| 3 | `RIGA_DI_ANNULLO` | è esso stesso l'annullo di un'altra riga |
-| 4 | `GIA_ANNULLATO` | esiste già una riga che lo annulla |
-| 5 | `PLAFOND_NEGATIVO` | annullarlo porterebbe l'usato del titolo **sotto zero** |
+Tutti i motivi portano lo stesso codice, `E_TITOLO_IVA_ANNULLO_NON_AMMESSO`; li distingue la `reason`.
 
-⚠️ **Il terzo si chiamava `E_UN_ANNULLO` fino al 2026-08-31** (changeSet
-`20260831-35`). Non nasceva come *«E\_ di errore»* ma come **«è un annullo»**, e
-quel prefisso lo faceva leggere come un **codice errore** dal cancello che cerca
-i letterali `E_*` nei corpi delle funzioni — rosso su un valore che un codice
-non è. Regola e caso in [linee-guida-sql §12.5.1](/linee-guida-sql).
+| `reason` | Quando |
+| --- | --- |
+| `MOVIMENTO_NON_TROVATO` | il movimento indicato non esiste |
+| `NON_FORZATURA` | è il riflesso di una fattura o di una nota di credito: si corregge dal documento, con una nota di credito |
+| `RIGA_DI_ANNULLO` | è esso stesso l'annullo di un'altra riga: un annullo non si annulla, se la forzatura serve ancora se ne scrive una nuova |
+| `GIA_ANNULLATO` | esiste già una riga che lo annulla |
+| `PLAFOND_NEGATIVO` | annullarlo porterebbe l'usato del titolo sotto zero |
 
-⚠️ **L'ordine è il contratto**: la superficie mostra il **primo** motivo e la madre
-solleva il **primo** codice. Se divergesse, il tooltip direbbe una cosa e l'errore
-un'altra — cioè il difetto di partenza spostato di un passo.
+⚠️ L'ordine è il contratto: il dettaglio mostra il primo motivo e il verbo solleva il primo. Se divergesse, il tooltip
+direbbe una cosa e l'errore un'altra.
 
-⚠️ I motivi 1 e 2 **interrompono** l'elenco: i successivi leggono il movimento, e
-senza movimento (o su un tipo che non si annulla comunque) direbbero il falso.
+I primi due motivi chiudono la risposta: i successivi leggono il movimento, e senza movimento, o su un tipo che non si
+annulla comunque, direbbero il falso. Gli ultimi tre invece si sommano.
 
----
-
-### ⛔ `SECURITY DEFINER`, ed è la ragione per cui questo file esiste
-
-`anagrafiche.soggetti_titoli_iva_movimenti` ha la **RLS attiva** (perimetro
-emittente). Questa funzione deve **leggere il movimento indicato** per sapere che
-tipo è — cioè legge una riga di una tabella protetta.
-
-Da `SECURITY INVOKER` non distinguerebbe *«la riga non esiste»* da *«non la
-vedo»*, e dovrebbe scegliere fra rifiutare con un messaggio fuorviante e passare
-su una premessa non verificata.
-
-> ⛔ **E la FK non ha lo stesso problema, ed è questo che li fa divergere.** In
-> PostgreSQL i controlli di integrità referenziale **scavalcano sempre la RLS**.
-> Quindi la FK accetterebbe un riferimento a una riga che il chiamante non vede,
-> mentre una check `INVOKER` la tratterebbe come inesistente: i due
-> **divergerebbero in silenzio**.
-
-⚠️ **Il perimetro non si perde**: la **madre resta `INVOKER`**, quindi l'`INSERT`
-della riga di annullo passa comunque dalla policy. Qui si scavalca la RLS per una
-**lettura di coerenza**, non per una scrittura.
-
-⚠️ `search_path` fissato: una `SECURITY DEFINER` senza `search_path` esplicito
-esegue con quello del chiamante, che può anteporre uno schema.
+Ogni motivo porta i quattro campi della famiglia `fn_check_*` e `valori`, i pezzi della frase che il verbo passa al
+lanciatore d'errore (il tipo di titolo e la data del movimento): stanno accanto al motivo perché la frase non si
+ricomponga in due posti diversi. Le `reason_key` stanno sotto `anagrafiche.titoli_iva.annullo_blocco.*`.
 
 ---
 
-### ⭐ Il motivo `PLAFOND_NEGATIVO`, e perché è qui e non fra gli errori
+### ⭐ L'usato sotto zero è un motivo, non un errore che arriva dopo
 
-Annullare **riduce** l'usato, quindi di norma passa. Ma se nel frattempo le note di
-credito hanno superato le fatture, togliere la forzatura porterebbe la somma sotto
-zero — e l'accumulatore rifiuta.
+Annullare una forzatura riduce l'usato, quindi di norma passa. Ma se nel frattempo le note di credito hanno superato le
+fatture, togliere la forzatura porterebbe la somma sotto zero, e l'accumulatore rifiuterebbe con
+`E_TITOLO_IVA_UTILIZZATO_NEGATIVO`: vero, ma in quel momento non spiega né che cosa è successo né che cosa si può fare.
 
-Senza questo motivo l'operatore prenderebbe `E_TITOLO_IVA_UTILIZZATO_NEGATIVO`
-dall'accumulatore: **vero, ma in quel momento non spiega né cosa è successo né
-cosa può fare**.
-
-⭐ La somma si calcola **senza** quel movimento, che è esattamente ciò che
-l'accumulatore troverebbe dopo aver sommato il contro-movimento: `−x` annulla `+x`.
+La somma si calcola senza quel movimento, che è esattamente ciò che l'accumulatore troverebbe dopo aver sommato il
+contro-movimento.
 
 ---
 
-### ⚠️ `valori` viaggia col motivo
+### ⛔ `SECURITY DEFINER`: «non esiste» vuol dire davvero non esiste
 
-È il `VARIADIC` che la madre passa a `fn_log_and_raise_error`. Sta **qui**, accanto
-al motivo, perché la frase che l'operatore legge non si ricomponga in due posti
-diversi. È la stessa forma di `script.fn_check_accredito_annullabile`.
+Il registro ha la row security per emittente, e la funzione deve leggere il movimento per sapere di che tipo è. Girando
+come chi chiama non distinguerebbe «la riga non esiste» da «non la vedo», mentre la chiave esterna della riga di
+annullo, che scavalca sempre la row security, accetterebbe lo stesso riferimento: le due strade divergerebbero in
+silenzio.
+
+Il perimetro non si perde: il verbo resta `INVOKER`, e la scrittura della riga di annullo passa comunque dalla policy.
+Qui si scavalca la row security per una lettura di coerenza, non per una scrittura. Il `search_path` è fissato, come in
+ogni funzione `SECURITY DEFINER`.
 
 ---
 
-### Regole
+### ⛔ Non conia codici
 
-* **Pura** (convenzione `fn_check_*`): nessun raise di dominio, nessuna scrittura,
-  `STABLE`.
-* Il **guard di parametro** invece solleva, ed è `TECNICO`: un id assente o non
-  positivo non esce da nessuna interfaccia, lo produce un chiamante rotto.
-* ⛔ **Non conia codici**: i motivi nominano codici già a catalogo. Se per
-  scriverla servisse un codice nuovo, il difetto sarebbe a monte — la madre
-  starebbe rifiutando senza saper dire perché.
+I motivi nominano codici già a catalogo. Se per scriverla servisse un codice nuovo, il difetto sarebbe a monte: il verbo
+starebbe rifiutando senza saper dire perché.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+Un id del movimento mancante o non positivo è un chiamante rotto, e la funzione lo rifiuta sollevando
+`E_TITOLO_IVA_ANNULLO_INCOERENTE`. Quel codice però nel catalogo dei messaggi ha un'altra causa: una riga di annullo che
+non corrisponde al movimento che dichiara di annullare (altro titolo, importo non opposto). Lo stesso codice dice così
+due cose diverse, e chi lo legge in questo ramo riceve una spiegazione che non c'entra.
+
+---
+
+### Codici errore
+
+* `E_TITOLO_IVA_ANNULLO_INCOERENTE` — l'id del movimento manca o non è positivo (vedi sopra).
+
+I motivi non si sollevano: il codice `E_TITOLO_IVA_ANNULLO_NON_AMMESSO` lo solleva il verbo, col primo motivo.
 
 ---
 
 ### Test
 
-`db/pgtap/anagrafiche/test-stiva-movimenti-annullo-v1.sql`.
+* `db/pgtap/anagrafiche/test-stiva-movimenti-annullo-v1.sql` — i motivi e il loro ordine, e la lettura da proprietario:
+  la riga non si vede da un perimetro cieco e la funzione la vede lo stesso. Quel caso salta, e lo dichiara, quando il
+  test gira da un ruolo a cui la row security non si applica: lì asserire sarebbe verde per costruzione.
 
-⭐ L'asserzione **12** è quella che presidia il `SECURITY DEFINER`: la riga non si
-vede da un perimetro cieco, e la check la vede lo stesso. ⚠️ **Salta** quando gira
-da un ruolo a cui la RLS non si applica (owner, `BYPASSRLS`) — e lo **dichiara**,
-perché lì il soggetto del test non esiste e asserire sarebbe verde per costruzione.
+---
 
-Cantiere: `brief-db-titoli-iva-movimenti-annullo.md`, decisione `B-3`.
+### Note di migrazione
+
+* 2026-08-31 — nasce con l'annullo delle forzature del registro plafond, dalla decisione del 2026-08-30 che il pulsante
+  si spenga col motivo. Cantiere: `brief-db-titoli-iva-movimenti-annullo`.
+* 2026-08-31 — la `reason` `RIGA_DI_ANNULLO` si chiamava `E_UN_ANNULLO`: col prefisso `E_` il cancello dei codici
+  errore la leggeva come un codice. La regola è in [linee-guida-sql](/linee-guida-sql).
 
 ---
 

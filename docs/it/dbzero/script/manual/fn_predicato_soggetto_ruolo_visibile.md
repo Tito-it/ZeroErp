@@ -1,24 +1,27 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_predicato_soggetto_ruolo_visibile`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-Le due funzioni che la usano:
+> Approfondimento tabelle:
 >
-[script.fn_search_soggetti_universale](/dbzero/script/manual/fn_search_soggetti_universale) (la lista)
+> * [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli) — il catalogo che dice se un ruolo si cerca e quale tabella lo fa esistere
 >
-[script.fn_get_search_detail](/dbzero/script/manual/fn_get_search_detail) (il dettaglio)
+> Approfondimento funzioni:
 >
-Il catalogo che legge:
+> * [script.fn_search_soggetti_universale](/dbzero/script/funzioni/fn_search_soggetti_universale) — la lista della ricerca, che la usa
+> * [script.fn_get_search_detail](/dbzero/script/funzioni/fn_get_search_detail) — il dettaglio della ricerca, che la usa
 >
-[config.tipi_ruoli](/dbzero/config/manual/tipi_ruoli)
+> Guide:
+>
+> * [Soggetti e ruoli anagrafici](/guide/soggetti-e-ruoli-anagrafici) — i ruoli di un soggetto e le loro tabelle
 
 ---
-### 🎯 Scopo Principale
-(latest review 10-10-2026)
 
-È la regola che decide **chi si vede nella ricerca universale**, scritta una volta
-sola. La lista dei risultati e il dettaglio che si apre da una riga la usano
-entrambi, quindi non possono dare due risposte diverse sullo stesso soggetto.
+### 🎯 Scopo Principale
+
+Decide chi si vede nella ricerca universale per un tipo di ruolo, e lo scrive una volta sola per la lista e per il dettaglio, che così non possono dare due risposte diverse sullo stesso soggetto.
 
 Fa due cose:
 
@@ -38,12 +41,15 @@ Un soggetto-ruolo si mostra se:
   una riga di quella tabella** che chi guarda vede;
 * il suo ruolo non ce l'ha → esiste.
 
+La tabella del ruolo è un dato del catalogo; per esempio:
+
 | Ruolo | Tabella | Esempio di chi non si vede |
 | --- | --- | --- |
 | Cliente | `anagrafiche.clienti` | un soggetto col ruolo cliente ma nessun cliente, o con clienti tutti di un altro emittente |
 | Fornitore | `anagrafiche.fornitori` | un soggetto col ruolo fornitore senza la sua scheda fornitore |
 | Vettore | `anagrafiche.vettori` | un soggetto col ruolo vettore senza la sua scheda vettore |
 | Banca | `anagrafiche.bank_branches` | un soggetto col ruolo banca senza filiale |
+| Payment service provider | `anagrafiche.psp` | un soggetto col ruolo PSP senza la sua scheda |
 | Reseller, distributore, venditore | — | nessuno: basta il ruolo |
 
 **Chi guarda** conta per davvero: il perimetro lo fa la RLS della tabella. Per i
@@ -62,20 +68,6 @@ il perimetro: si limita a chiedere «ne resta almeno uno?».
 
 ---
 
-### Gli errori
-
-| Quando | Codice |
-| --- | --- |
-| tipo ruolo mancante o non positivo | `E_PARAMETRO_INVALIDO` |
-| tipo ruolo che non esiste | `E_TIPO_RUOLO_NON_TROVATO` |
-| tipo ruolo che esiste ma non si cerca (`ricerca_visibile = false`) | `E_TIPO_RUOLO_NON_RICERCABILE` |
-
-Il menu della ricerca offre solo i ruoli ricercabili. Gli ultimi due errori arrivano
-quindi da una richiesta costruita a mano: per la ricerca universale quel ruolo
-«non c'è», e il backend risponde 404.
-
----
-
 ### Perché rende una condizione e non un sì/no
 
 La tabella dell'entità è un dato del catalogo, quindi va letta a runtime. Una funzione
@@ -90,16 +82,35 @@ semplice; la funzione lo controlla e lo quota.
 
 ---
 
-### Com'era prima
+### Codici errore
 
-* fino al 2026-10-08 le due funzioni della ricerca filtravano i clienti a mano, con
-  una copia della regola della RLS;
-* dal 2026-10-08 al 2026-10-10 la regola stava in `script.fn_check_soggetto_ruolo_visibile`,
-  che nominava il ruolo cliente per nome: un cliente senza clienti spariva, un
-  fornitore senza scheda compariva. Due casi che il modello tratta allo stesso modo,
-  due risposte. Quella funzione è stata ritirata quando è nata questa;
-* la ricercabilità del ruolo la controllava solo il backend.
+| Quando | Codice |
+| --- | --- |
+| tipo ruolo mancante o non positivo | `E_PARAMETRO_INVALIDO` |
+| tipo ruolo che non esiste | `E_TIPO_RUOLO_NON_TROVATO` |
+| tipo ruolo che esiste ma non si cerca (`ricerca_visibile = false`) | `E_TIPO_RUOLO_NON_RICERCABILE` |
 
-Brief: `brief-db-codici-non-trovato-email-e-permessi` (R-6, decisioni di Tid del
-2026-10-09 e 2026-10-10).
+Il menu della ricerca offre solo i ruoli ricercabili. Gli ultimi due errori arrivano
+quindi da una richiesta costruita a mano: per la ricerca universale quel ruolo
+«non c'è», e il backend risponde 404.
 
+---
+
+### Test
+
+* `db/pgtap/script/test-search-soggetti-universale.sql` — la regola nella lista e nel dettaglio della ricerca.
+
+---
+
+### Note di migrazione
+
+* 2026-10-08 — le due funzioni della ricerca smettono di filtrare i clienti a mano, con una copia della regola della
+  RLS; la regola passa in `script.fn_check_soggetto_ruolo_visibile`, che nominava il ruolo cliente per nome: un
+  cliente senza clienti spariva, un fornitore senza scheda compariva.
+* 2026-10-10 — nasce questa funzione, che legge la tabella del ruolo dal catalogo, e quella di prima si ritira; la
+  ricercabilità del ruolo, prima controllata solo dal backend, diventa una regola del database
+  (`brief-db-codici-non-trovato-email-e-permessi`).
+
+---
+
+{% include-markdown "signature-core.md" %}

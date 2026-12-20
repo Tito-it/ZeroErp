@@ -1,26 +1,27 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_parametro_obbligatorio_di_sessione()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_parametro_obbligatorio_di_sessione`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-> * [script.fn_get_parameter_di_sessione](/dbzero/script/manual/fn_get_parameter_di_sessione) — la cascata degli override, col contesto della sessione, che questa funzione legge
-> * [script.fn_stato_proposto_id](/dbzero/script/manual/fn_stato_proposto_id) — lo stato proposto
-> * [script.fn_tipo_contatto_proposto_id](/dbzero/script/manual/fn_tipo_contatto_proposto_id) — il tipo di contatto proposto
-> * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/manual/fn_garanzia_tipo_proposto) — il tipo di garanzia proposto
+> Approfondimento funzioni:
+>
+> * [script.fn_get_parameter_di_sessione](/dbzero/script/funzioni/fn_get_parameter_di_sessione) — la cascata degli override col contesto della sessione, che questa funzione legge
+> * [script.fn_stato_proposto_id](/dbzero/script/funzioni/fn_stato_proposto_id) — lo stato proposto
+> * [script.fn_tipo_contatto_proposto_id](/dbzero/script/funzioni/fn_tipo_contatto_proposto_id) — il tipo di contatto proposto
+> * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/funzioni/fn_garanzia_tipo_proposto) — il tipo di garanzia proposto
+>
+> Guide:
+>
+> * [Configurazione e gestione parametri](/guide/configurazione-e-gestione-parametri) — il valore proposto da un parametro
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Il valore di un parametro di cui chi lo chiede non può fare a meno.** Legge il parametro `p_code`
-con la cascata degli override (utente, gruppi, azienda attiva, chi chiede, valore predefinito),
-col contesto preso dalla sessione, come
-[`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione).
-In più, non accetta un valore che manca.
+Restituisce il valore di un parametro di cui chi lo chiede non può fare a meno: la cascata degli override col contesto della sessione, e un valore assente o vuoto è un errore.
 
-`p_chi` è chi chiede: vale per gli override «per funzione» e finisce nel contesto del registro
-errori, dove serve a chi ripara la configurazione.
+Chi chiede si dichiara nel secondo argomento: vale per gli override «per funzione» e finisce nel contesto dell'errore, dove serve a chi ripara la configurazione.
 
 ---
 
@@ -28,28 +29,42 @@ errori, dove serve a chi ripara la configurazione.
 
 | Caso | Esito |
 | --- | --- |
-| il parametro non esiste | lo ferma la cascata (`E_ERRORE_PARAMETRI_TABELLA`) |
+| il parametro non esiste | lo ferma la cascata, con `E_ERRORE_PARAMETRI_TABELLA` |
 | il valore è vuoto o di soli spazi | `E_CONFIG_MANCANTE`, col codice del parametro |
 
-Che cosa il valore indica (uno stato, un tipo, un codice di catalogo) lo giudica chi la chiama.
+Non c'è un valore di ripiego. Che cosa il valore indica (uno stato, un tipo, un codice di catalogo) lo giudica chi la chiama.
 
 ---
 
-### Chi la chiama
+### Il valore proposto passa da qui
 
-Le tre funzioni del **valore proposto**, che leggono da un parametro il codice da scrivere quando
-chi crea non lo dice:
+Le funzioni del **valore proposto** leggono da un parametro il codice da scrivere quando chi crea non lo dice:
 
-* [`script.fn_stato_proposto_id`](/dbzero/script/manual/fn_stato_proposto_id) — `STATO_PROPOSTO_ISO2`;
-* [`script.fn_tipo_contatto_proposto_id`](/dbzero/script/manual/fn_tipo_contatto_proposto_id) — `TIPO_CONTATTO_PROPOSTO`;
-* [`anagrafiche.fn_garanzia_tipo_proposto`](/dbzero/anagrafiche/manual/fn_garanzia_tipo_proposto) — `GARANZIA_TIPO_PROPOSTO`.
+* `script.fn_stato_proposto_id` — `STATO_PROPOSTO_ISO2`;
+* `script.fn_tipo_contatto_proposto_id` — `TIPO_CONTATTO_PROPOSTO`;
+* `anagrafiche.fn_garanzia_tipo_proposto` — `GARANZIA_TIPO_PROPOSTO`.
 
 Una funzione nuova della stessa famiglia passa da qui, e non riscrive la lettura né il rifiuto.
 
 ---
 
+### Codici errore
+
+* `E_CONFIG_MANCANTE` — il valore risolto è assente, vuoto o di soli spazi.
+* `E_ERRORE_PARAMETRI_TABELLA` — il parametro non esiste (lo solleva la cascata).
+
+---
+
 ### Test
 
-* `db/pgtap/script/test-fn-parametro-obbligatorio-di-sessione-v1.sql` — il valore, l'override per
-  funzione, il vuoto e i soli spazi, il parametro che non esiste; le tre funzioni lo chiamano e
-  nessuna rilegge il parametro da sola.
+* `db/pgtap/script/test-fn-parametro-obbligatorio-di-sessione-v1.sql` — il valore, l'override per funzione, il vuoto e i soli spazi, il parametro che non esiste; le tre funzioni la chiamano e nessuna rilegge il parametro da sola.
+
+---
+
+### Note di migrazione
+
+* 2026-12-01 — nasce come lettura comune delle funzioni del valore proposto, quando arriva la terza (il tipo di garanzia).
+
+---
+
+{% include-markdown "signature-core.md" %}

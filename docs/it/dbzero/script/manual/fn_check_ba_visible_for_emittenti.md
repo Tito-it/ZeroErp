@@ -1,116 +1,86 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_ba_visible_for_emittenti`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-Approfondimenti funzioni:
+> Approfondimento tabelle:
 >
-[script.fn_get_ba_emittente_sr_id](/dbzero/script/manual/fn_get_ba_emittente_sr_id)
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — i conti di cui si chiede
 >
-[script.fn_scope_ef_whitelist_via_efba](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_efba)
+> Approfondimento funzioni:
 >
-[script.fn_search_soggetti_universale](/dbzero/script/manual/fn_search_soggetti_universale)
+> * [script.fn_get_ba_emittente_sr_id](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id) — quale azienda fattura il conto: la regola sta lì
+> * [script.fn_get_emittenti_scope_sr_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) — il perimetro in soggetto_ruolo, che il backend le passa
+> * [script.fn_scope_ef_whitelist_via_efba](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_efba) — la stessa domanda con la convenzione del perimetro
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto che usa la policy dei conti
+>
+> Guide:
+>
+> * [Emittenti fiscali](/guide/emittenti-fiscali) — quale azienda fattura un conto
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 18-08-26)
 
-Risponde sì o no a:
-
-> **Questo billing account è visibile per questo insieme di emittenti
-> autorizzati?**
-
-È un `fn_check_*`: booleano puro, nessun errore sollevato. Chi la chiama decide
-cosa farne.
+Dice se un conto di fatturazione è visibile per un insieme di aziende autorizzate, espresse coi loro soggetto_ruolo. Restituisce sempre vero o falso, senza sollevare errori.
 
 ---
 
-### Logica Operativa
+### La regola del conto non è scritta qui
 
-Dal 18-08-2026 la funzione è diventata **due righe di senso**:
+Quale azienda fattura un conto lo decide `fn_get_ba_emittente_sr_id`: il legame specifico del conto; senza legame, in
+una sessione, l'azienda dell'operatore che sta agendo; altrimenti l'azienda di default. Questa funzione chiede quella
+risposta e guarda se sta fra le aziende autorizzate. Un conto mancante, o senza un'azienda risolta, non è visibile.
 
-1. se l'insieme degli emittenti autorizzati è vuoto o `NULL`, la risposta è
-   **no**, e arriva subito;
-2. altrimenti si chiede a
-   [`fn_get_ba_emittente_sr_id`](/dbzero/script/manual/fn_get_ba_emittente_sr_id)
-   *quale* emittente fattura quel billing account, e si guarda se sta fra gli
-   autorizzati.
-
-La regola a due livelli (mapping specifico → fallback sul default) **non è più
-scritta qui**: vive nella funzione delegata, in un posto solo.
+Così il filtro e l'etichetta dell'azienda mostrata accanto a un conto non possono dare due risposte diverse, e una
+regola nuova del conto arriva qui senza modifiche.
 
 ---
 
-### ⚠️ `NULL` qui significa «nessuno», non «tutti»
+### ⚠️ Qui `NULL` vuol dire «nessuno», non «tutti»
 
-È l'unico punto in cui questa funzione si scosta dalla convenzione a tre stati
-usata altrove, e va saputo.
-
-Nel resto della famiglia dello scope, `NULL` significa *«nessuna
-restrizione»*. Qui no: `NULL` e `'{}'` danno entrambi **false**. Il motivo è che
-questa funzione risponde a una domanda *puntuale* — «è fra i miei?» — e senza un
-insieme di riferimento quella domanda non ha una risposta affermativa onesta.
-
-> **La convenzione a tre stati la legge il chiamante, prima di arrivare qui.**
-> È quello che fa l'adapter di policy `fn_scope_ef_whitelist_via_efba`: con lo
-> scope `NULL` (super admin) ammette tutto senza chiamare questo check, con
-> `'{}'` non ammette niente — fail-closed.
+Nel resto del perimetro emittente un insieme `NULL` vuol dire «tutte le aziende». Qui no: un insieme `NULL` o vuoto dà
+falso, e la risposta arriva prima di risolvere il conto. È chiuso in caso di errore, ma chi la chiama deve scrivere da
+sé il ramo «tutte le aziende», prima di arrivare qui.
 
 ---
 
-### ⚠️ Perché la delega, e perché adesso
+### Chi la usa
 
-La risposta non è cambiata di una virgola. È cambiato **da dove viene**.
+Nessun oggetto del database: la usano quattro repository del backend (conti di fatturazione, clienti, soggetti,
+istanze delle utility), che scrivono ciascuno il ramo «perimetro `NULL` = tutti» e poi chiamano questa funzione col
+perimetro di `fn_get_emittenti_scope_sr_ids`.
 
-Il motivo è che la stessa regola serviva anche per **mostrare** il nome
-dell'emittente nella riga della ricerca universale, non solo per filtrare. Con
-la sola forma booleana, l'unico modo di ottenere il nome sarebbe stato
-riscrivere la regola una seconda volta — e due copie della stessa regola non
-restano uguali. Alla prima modifica, il filtro e l'etichetta avrebbero iniziato
-a raccontare cose diverse sullo stesso billing account, in silenzio.
-
-**L'equivalenza fra la vecchia forma e la nuova è esatta**, e vale la pena
-vederla scritta perché non è ovvia a colpo d'occhio:
-
-| Vecchio | Perché equivale |
-| --- | --- |
-| «esiste una riga di mapping su questo BA verso uno degli autorizzati» | `uq_emittenti_fiscali_ba` rende la riga per BA **al massimo una**: «esiste una riga verso uno di essi» ⇔ «l'unica riga punta a uno di essi» |
-| «il BA non ha nessun mapping **e** uno degli autorizzati è `is_default`» | `uq_emittenti_fiscali_ba_default` rende il default **al massimo uno**: ⇔ «il default esiste ed è fra gli autorizzati» |
-
-In entrambi i casi: *«l'emittente risolto del BA sta fra gli autorizzati»*.
-
-⚠️ L'equivalenza poggia sui **due indici univoci**. È una dimostrazione, non un
-presidio: se domani uno dei due sparisse, la dimostrazione cadrebbe senza che
-nessuno se ne accorga. Per questo l'equivalenza è anche **esercitata su dati
-costruiti**, nei test `6` e `7` di
-`db/pgtap/script/test-ba-emittente-risoluzione-v1.sql`.
-
-⭐ **Dal 2026-09-13 la regola delegata ha un livello in più, e questo check lo
-ha ereditato senza una riga di modifica** (D13, changeSet `20260913-01`): per un
-BA senza legame, *in sessione*, l'emittente risolto è quello dell'operatore che
-sta agendo — la stessa risposta che il trigger `z90_link_ef` sta per scrivere;
-il default resta per chi una sessione non ce l'ha. È ciò che fa passare
-l'`INSERT … RETURNING` di un billing account a un operatore di un emittente
-non di default: la policy `via_efba` chiama questo check *prima* che il
-trigger AFTER abbia legato la riga. È esattamente il motivo per cui la regola
-sta in un posto solo: se fosse rimasta qui in forma booleana, il RETURNING
-sarebbe rimasto rotto o la si sarebbe corretta due volte.
+La policy dei conti non passa di qui: confronta lo stesso perimetro con l'azienda del conto usando
+`fn_scope_ef_perimetro`. La ricerca universale non la chiama: il perimetro dei clienti lo applica la RLS della loro
+tabella.
 
 ---
 
-### Impatto e Vantaggi
+### ⚠️ Che cosa oggi non copre
 
-* la chiama l'adapter di policy `fn_scope_ef_whitelist_via_efba`, cioè la RLS
-  del billing account e dei suoi satelliti, fra cui `anagrafiche.clienti`: è da
-  lì che il perimetro emittente entra nella ricerca universale. Fino al
-  2026-10-08 le due funzioni della ricerca la chiamavano anche direttamente, con
-  un filtro a mano che era una seconda copia della policy: è stato tolto
-  (brief-db-codici-non-trovato-email-e-permessi);
-* `STABLE`, e **non più `PARALLEL SAFE`** dal `20260913-02`: la delegata
-  `fn_get_ba_emittente_sr_id` legge la GUC di sessione e chiama
-  `fn_resolve_emittente_for_user`, che non è `SAFE` — tenere la marcatura qui
-  sarebbe stata una dichiarazione falsa al planner, la stessa già tolta il
-  18-08 su `fn_search_soggetti_universale`. Costo ~zero: la query dinamica
-  della ricerca è paginata e un piano parallelo non lo ha mai scelto;
-* il ramo «nessun autorizzato → false» resta **prima** di qualunque
-  risoluzione. Senza, si finirebbe su `x = ANY(NULL)`, che vale `NULL`: e un
-  `NULL` in un `WHERE` non nega — sparisce.
+* **È una seconda scrittura della regola della policy.** Il backend la applica sopra la RLS della stessa tabella, e
+  con una convenzione del `NULL` opposta a quella del perimetro: il ramo «tutte le aziende» è ricostruito a mano in
+  ogni repository. La stessa domanda, con la convenzione giusta, la fa la policy dei conti e l'adattatore
+  `fn_scope_ef_whitelist_via_efba`.
+
+---
+
+### Test
+
+* `db/pgtap/script/test-ba-emittente-risoluzione-v1.sql` — la risposta coincide con «l'azienda risolta del conto sta
+  fra le autorizzate», in un senso e nell'altro.
+
+---
+
+### Note di migrazione
+
+* 2026-08-18 — smette di scrivere da sé la regola del conto e la chiede a `fn_get_ba_emittente_sr_id`.
+* 2026-09-13 — eredita il terzo livello della regola (l'azienda dell'operatore in sessione) e non è più dichiarata
+  sicura per i piani paralleli, perché la regola delegata legge la sessione.
+* 2026-10-08 — la ricerca universale smette di chiamarla e si affida alla RLS dei clienti.
+
+---
+
+{% include-markdown "signature-core.md" %}

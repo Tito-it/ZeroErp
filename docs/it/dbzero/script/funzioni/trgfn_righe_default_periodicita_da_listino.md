@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/trgfn_righe_default_periodicita_da_listino.md" %}
 # ⚙️ Funzione `trgfn_righe_default_periodicita_da_listino`
 
 ```sql

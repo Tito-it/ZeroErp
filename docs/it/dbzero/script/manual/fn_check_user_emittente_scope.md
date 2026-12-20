@@ -1,108 +1,83 @@
-## Documentazione Concettuale – Funzione `script.fn_check_user_emittente_scope`
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_user_emittente_scope`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-**Tabelle correlate:**
+> 👀 **Vedi anche**
 >
-[config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali)
-> [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali)
+> Approfondimento tabelle:
 >
-**Funzioni correlate:**
+> * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — le aziende assegnate all'operatore
 >
-[script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin)
-> [script.fn_has_identita_attiva](/dbzero/script/funzioni/fn_has_identita_attiva)
-> [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope)
+> Approfondimento funzioni:
+>
+> * [script.fn_get_emittenti_scope_pk_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_pk_ids) — la sede delle regole del perimetro
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto col perimetro, lo stesso delle policy
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — l'azienda di una riga, per chi non ce l'ha in mano
+> * [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) — il guard di scrittura che la usa
+>
+> Guide:
+>
+> * [Architettura dei permessi e delle autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — il perimetro emittente nel quadro dei permessi
+> * [Emittenti fiscali](/guide/emittenti-fiscali) — l'assegnazione delle aziende e l'azienda di lavoro
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 08-03-2026)
-La funzione **`script.fn_check_user_emittente_scope`** verifica se un utente ha
-accesso a uno specifico emittente fiscale. Pensata per i trigger defense-in-depth
-su tabelle operative (fatture, pagamenti).
 
-Funzione `fn_check_*`: puro boolean, no RAISE.
-
-> **Canonica unica read+write (dal 2026-06-01).** Questa è la **sede unica**
-> della regola di scope emittente. La delegano sia il **write-guard**
-> ([`trgfn_guard_emittente_scope`](/dbzero/script/funzioni/trgfn_guard_emittente_scope))
-> sia la **RLS in lettura**, tramite gli adapter
-> [`fn_scope_ef_whitelist`](/dbzero/script/funzioni/fn_scope_ef_whitelist) (PK),
-> `…_via_sr` e `…_via_fattura`. Modificare la regola qui la propaga a entrambi
-> i lati: nessuna duplicazione. Il bypass SUPER_ADMIN vive qui (chiude il bug
-> "C7" della vecchia RLS-read che ne era priva).
+Dice se un utente vede una certa azienda: è la domanda sul perimetro emittente fatta su un'azienda sola, per i verbi, i guard di scrittura e il backend. Restituisce sempre vero o falso, senza sollevare errori.
 
 ---
 
-### Parametri di input
+### ⭐ Le regole non stanno qui
 
-| Parametro                | Tipo                                    | Descrizione                                |
-| ------------------------ | --------------------------------------- | ------------------------------------------ |
-| `p_auth_user_id`         | `integer`                               | ID utente Django (o `NULL` per job batch). |
-| `p_emittente_fiscale_id` | `anagrafiche.emittenti_fiscali.id%TYPE` | ID emittente fiscale da verificare.        |
+La funzione chiede il perimetro dell'utente a `fn_get_emittenti_scope_pk_ids`, che è la sede delle regole (super admin,
+veste operatore utilizzabile, aziende assegnate, azienda di lavoro), e lo confronta con l'azienda chiesta usando
+`fn_scope_ef_perimetro`, lo stesso confronto delle policy. Ne seguono le risposte:
 
----
+* **nessun utente** → falso: non c'è un ramo per i lavori senza utente;
+* **super admin** → vero per ogni azienda, anche un'azienda mancante;
+* **operatore senza veste utilizzabile, o senza aziende assegnate** → falso;
+* **operatore** → vero solo per le sue aziende; un'azienda mancante (un riferimento che il risolutore non ha trovato)
+  → falso;
+* **con un'azienda di lavoro in sessione** → falso per ogni altra azienda, anche per il super admin. In questo caso la
+  risposta arriva subito, senza calcolare il perimetro: non è una seconda regola, è la conseguenza della prima.
 
-### Output
-
-Ritorna `boolean`.
-
----
-
-### Regole di risoluzione
-
-1. **`p_auth_user_id` NULL** → `false` (dal 2026-10-04, Q-1: era `true`, «job batch»)
-2. **Emittente attivo di sessione** (`app.current_emittente_id`) diverso da quello chiesto → `false`, anche per il super admin
-3. **SUPER_ADMIN** → `true` (accesso completo a tutti gli emittenti)
-4. **Nessuna veste OPERATORE utilizzabile** → `false`
-5. **Whitelist vuota** (nessuna riga in `user_emittenti_fiscali`) → `false`: **fail-closed**, la riga mancante e' un errore di configurazione, non un permesso
-6. **Whitelist con righe** → `true` solo se l'emittente e presente nella whitelist
-
-### ⭐ rev 2026-10-18 — una regola, due forme
-
-ChangeSet `20261018-18`. Le regole qui sopra stavano scritte **due volte**:
-qui (la domanda su un emittente) e in
-[`fn_get_emittenti_scope_pk_ids`](fn_get_emittenti_scope_pk_ids.md) (l'insieme
-degli emittenti visibili, per il backend). Ora la canonica chiede l'insieme a
-`_pk_ids` e lo interroga con
-[`fn_scope_ef_perimetro`](fn_scope_ef_perimetro.md), la stessa funzione delle
-policy. Stesse risposte: lo provano i pgTAP della canonica e il test di parità
-`script/test-fn-get-emittenti-scope-pk-ids-and-parity`.
-
-⚠️ **Rev 2026-10-18 bis (`20261018-23`)**: con un emittente attivo di sessione,
-per un emittente diverso risponde `false` **senza** calcolare il perimetro (è
-al più `{attivo}`). La canonica si chiama per riga (adattatori, guard): senza
-l'uscita anticipata costava fino a 4 volte tanto a chiamata.
-
-⚠️ Le policy ef_whitelist dirette **non passano più di qui**: calcolano il
-perimetro una volta per istruzione (vedi `fn_scope_ef_perimetro`). Questa
-funzione resta la sede per chi chiede su **un** emittente: write-guard, verbi
-DEFINER, adattatori `via_*`.
+Chi deve cambiare una regola del perimetro la cambia in `fn_get_emittenti_scope_pk_ids`: da lì arriva sia alle policy
+sia a questa funzione. Cambiare questa funzione **non** cambia ciò che le policy lasciano leggere.
 
 ---
 
-### Regole principali
+### Chi la usa
 
-* Funzione **STABLE**.
-* Chiamata internamente da `trgfn_guard_emittente_scope` per i trigger defense-in-depth.
-* Puo essere chiamata direttamente dal backend per controlli preventivi.
+* il guard di scrittura `trgfn_guard_emittente_scope` e i guard di tabella che controllano l'azienda della riga;
+* i verbi che leggono la riga da modificare con il lucchetto e controllano l'azienda, scrivendo questa funzione
+  insieme al risolutore `fn_resolve_emittente_fiscale_id`, o passando da un adattatore `fn_scope_ef_whitelist_via_*`
+  che fa la stessa composizione;
+* il backend, per scegliere l'azienda di lavoro fra quelle dell'utente.
+
+Le policy **non** la chiamano: calcolano il perimetro una volta per istruzione e confrontano ogni riga con
+`fn_scope_ef_perimetro`.
 
 ---
 
-### Esempio d'uso
+### Test
 
-```sql
--- Job batch (nessun utente)
-SELECT script.fn_check_user_emittente_scope(NULL, 1);
--- Ritorna: true
+* `db/pgtap/script/test-permessi-fn-check-emittente-scope.sql` — le risposte, caso per caso.
+* `db/pgtap/script/test-fn-get-emittenti-scope-pk-ids-and-parity.sql` — la parità con il perimetro calcolato come
+  insieme.
+* `db/pgtap/script/test-scope-emittenti-fail-closed-v1.sql` — l'operatore senza righe e senza veste.
+* `db/pgtap/script/test-guard-emittente-senza-utente.sql` — senza utente, la risposta è no.
+* `db/pgtap/script/test-policy-funzioni-cost-v1.sql` — il costo dichiarato.
 
--- ADMIN
-SELECT script.fn_check_user_emittente_scope(42, 1);
--- Ritorna: true (se ruolo = ADMIN)
+---
 
--- OPERATIVO con whitelist
-SELECT script.fn_check_user_emittente_scope(42, 99);
--- Ritorna: false (se 99 non e nella whitelist)
-```
+### Note di migrazione
+
+* 2026-06-01 — diventa la funzione unica per la lettura e per la scrittura, con il super admin che vede tutto.
+* 2026-08-18 — l'operatore senza aziende assegnate non vede più niente.
+* 2026-10-04 — senza utente la risposta passa da vero a falso: non c'è più un «lavoro senza utente» che vede tutto.
+* 2026-10-18 — le regole si spostano in `fn_get_emittenti_scope_pk_ids`, dove erano scritte una seconda volta; le
+  policy smettono di chiamarla (`brief-db-plancache-funzioni-con-query-incorporate`).
 
 ---
 

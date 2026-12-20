@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_prevent_modification_generic`
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -64,14 +64,16 @@ regola è un'altra, e vuole un guard suo: `script.trgfn_delete_block_by_guc` per
 
 ### Dove è montato
 
-* `documenti.documenti_generati`, sul `DELETE` (`E_DOCUMENTI_GENERATO_DELETE_BLOCKED`);
-* `documenti.documenti_generati_eventi`, sull'`UPDATE` e sul `DELETE` (`E_EVENTO_DOCUMENTO_UPDATE_VIETATA`,
-  `E_EVENTO_DOCUMENTO_DELETE_VIETATA`);
-* `documenti.documenti_generati_file`, sul `DELETE` (`E_FILE_DOCUMENTO_DELETE_VIETATA`);
-* `documenti.template_asset`, sul `DELETE` (`E_DOCUMENTI_ASSET_DELETE_BLOCKED`);
-* `anagrafiche.soggetti_titoli_iva_movimenti`, sull'`UPDATE` e sul `DELETE` (`E_TITOLO_IVA_MOVIMENTO_IMMUTABILE`,
-  col tipo e la data del movimento nella frase);
-* `dbops.transaction_ids`, sull'`UPDATE` e sul `DELETE`, senza argomenti.
+L'elenco dei montaggi lo dà la scheda auto-generata. Sono tutti in fase `a03`, quella dell'immutabilità; i casi tipici:
+
+* le stampe e la loro storia (`documenti.documenti_generati`, i suoi eventi e i suoi file) e gli asset dei template,
+  sulla cancellazione, gli eventi anche sulla modifica;
+* il registro dei movimenti del plafond IVA (`anagrafiche.soggetti_titoli_iva_movimenti`), sulla modifica e sulla
+  cancellazione, col tipo e la data del movimento nella frase;
+* il billing account (`E_BA_NON_SI_CANCELLA`, col codice nella frase) e il suo collegamento all'emittente, che non si
+  toglie e non si sposta;
+* i componenti di una distinta (`catalogo.articoli_componenti`), sulla cancellazione;
+* `dbops.transaction_ids`, sulla modifica e sulla cancellazione, senza argomenti.
 
 Una tabella nuova che deve vietare sempre un'operazione monta questo building block col suo codice: non si scrive
 una funzione propria che faccia la stessa cosa.

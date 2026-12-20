@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_colonne_fuori_confronto.md" %}
 # ⚙️ Funzione `fn_colonne_fuori_confronto`
 
 ```sql

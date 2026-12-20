@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_qta_from_operativa`
 
-> **Ultimo aggiornamento**: 10 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -111,6 +111,20 @@ la data del documento è un errore di chi monta.
 
 Su un aggiornamento che non cambia quantità operativa, unità né fattore il trigger non fa
 niente.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un aggiornamento che cambia l'articolo e non la quantità.** Il trigger si ferma quando non
+  cambiano quantità operativa, unità e fattore: il cambio d'articolo non è fra questi. La riga
+  tiene così l'unità e il fattore dell'articolo di prima, e la quantità base calcolata con
+  quelli, anche se il fattore era una fotografia dell'articolo vecchio.
+* **Un aggiornamento che porta la fonte a quella fissa senza quantità operativa.** Su contratto
+  e offerta una riga che passa da una fonte a valle alla fonte fissa, senza scrivere la quantità
+  operativa, si ferma per la stessa ragione: la quantità resta vuota e `E_QTA_MISSING` non
+  scatta, mentre lo stesso caso in inserimento è rifiutato. Il vincolo della quantità per fonte
+  ammette la fonte fissa con la quantità vuota, e non lo ferma.
 
 ---
 

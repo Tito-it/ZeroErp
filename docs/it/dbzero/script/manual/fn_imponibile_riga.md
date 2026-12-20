@@ -1,87 +1,94 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_imponibile_riga`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **Consumatori (viste):**
+> Approfondimento viste:
 >
-> • [vendite.vw_preventivi_righe_dettaglio](/dbzero/vendite/views/vw_preventivi_righe_dettaglio) · [vendite.vw_ordini_righe_dettaglio](/dbzero/vendite/views/vw_ordini_righe_dettaglio) · [vendite.vw_ddt_righe_dettaglio](/dbzero/vendite/views/vw_ddt_righe_dettaglio) — le righe dei documenti
-> • [vendite.vw_ordini_righe_iva_base](/dbzero/vendite/views/vw_ordini_righe_iva_base) · [vendite.vw_ddt_righe_iva_base](/dbzero/vendite/views/vw_ddt_righe_iva_base) — le basi del riepilogo IVA
-> • [vendite.vw_dash_fatturazione_preventivi](/dbzero/vendite/views/vw_dash_fatturazione_preventivi) · [\_ordini](/dbzero/vendite/views/vw_dash_fatturazione_ordini) · [\_ddt](/dbzero/vendite/views/vw_dash_fatturazione_ddt) — i cruscotti
+> * [vendite.vw_preventivi_righe_dettaglio](/dbzero/vendite/views/vw_preventivi_righe_dettaglio) — le righe del preventivo
+> * [vendite.vw_ordini_righe_dettaglio](/dbzero/vendite/views/vw_ordini_righe_dettaglio) — le righe dell'ordine
+> * [vendite.vw_ddt_righe_dettaglio](/dbzero/vendite/views/vw_ddt_righe_dettaglio) — le righe del DDT
+> * [vendite.vw_ordini_righe_iva_base](/dbzero/vendite/views/vw_ordini_righe_iva_base) — la base del riepilogo IVA dell'ordine
+> * [vendite.vw_ddt_righe_iva_base](/dbzero/vendite/views/vw_ddt_righe_iva_base) — la base del riepilogo IVA del DDT
+> * [vendite.vw_dash_fatturazione_preventivi](/dbzero/vendite/views/vw_dash_fatturazione_preventivi) — il cruscotto dei preventivi
+> * [vendite.vw_dash_fatturazione_ordini](/dbzero/vendite/views/vw_dash_fatturazione_ordini) — il cruscotto degli ordini
+> * [vendite.vw_dash_fatturazione_ddt](/dbzero/vendite/views/vw_dash_fatturazione_ddt) — il cruscotto dei DDT
 >
-> **Consumatori (funzioni):**
+> Approfondimento funzioni:
 >
-> • [vendite.fn_ricalcola_riepilogo_iva_preventivo](/dbzero/vendite/funzioni/fn_ricalcola_riepilogo_iva_preventivo) — il riepilogo IVA del preventivo
-> • [vendite.trgfn_fatture_righe_importo](/dbzero/vendite/funzioni/trgfn_fatture_righe_importo) — l'imponibile della riga di fattura
+> * [vendite.fn_ricalcola_riepilogo_iva_preventivo](/dbzero/vendite/funzioni/fn_ricalcola_riepilogo_iva_preventivo) — il riepilogo IVA del preventivo
+> * [vendite.trgfn_fatture_righe_importo](/dbzero/vendite/funzioni/trgfn_fatture_righe_importo) — l'importo della riga di fattura
+> * [script.fn_arrotonda_importo](/dbzero/script/funzioni/fn_arrotonda_importo) — l'arrotondamento, che è di chi consuma
 >
-> **Verifica:** `db/pgtap/script/test-fn-imponibile-riga-v1.sql`
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — l'importo della riga di fattura
 
 ---
 
 ### 🎯 Scopo Principale
 
-(funzione nata il 2026-09-28, `20260928-16`)
+La sede unica dell'imponibile di una riga di documento: quantità per prezzo, meno lo sconto in
+percentuale, a precisione piena.
 
-**La sede unica dell'imponibile di una riga di documento**: quantità × prezzo ×
-(1 − sconto/100), a **precisione piena**.
-
----
-
-### ⭐ Perché esiste
-
-La stessa formula era scritta a mano in **otto** oggetti del database e in tre
-repository Python (censimento del 2026-09-28). Oggi davano tutte lo stesso
-risultato: il rischio era il giorno in cui la regola cambia e una copia resta
-indietro — una lista che mostra un importo mentre il riepilogo IVA ne somma un
-altro, senza nessun errore. Le otto copie sono state ritirate nello stesso giro
-(`20260928-17 → -26`, brief-db-liste-righe-documento §8.8).
+Le viste delle righe, i riepiloghi IVA, i cruscotti e la riga di fattura la chiamano tutti: una
+lista non può mostrare un importo mentre il riepilogo IVA ne somma un altro.
 
 ---
 
-### La semantica
+### ⛔ Senza prezzo o senza quantità, nessun valore
 
 | Caso | Risultato |
 | --- | --- |
-| quantità e prezzo valorizzati | `(q × p) × (1 − COALESCE(sconto, 0) / 100)` |
-| **prezzo NULL** o **quantità NULL** | **NULL**, mai zero |
-| sconto NULL | nessuno sconto |
-| sconto 100 | zero (un valore vero) |
+| quantità e prezzo presenti | quantità per prezzo, ridotto dello sconto |
+| prezzo o quantità mancanti | nessun valore (nullo), mai zero |
+| sconto mancante | nessuno sconto |
+| sconto 100 | zero, un valore vero |
 
-⛔ **NULL e non zero**, ed è la ragione per cui la sede dev'essere una: una riga
-senza prezzo (il DDT di solo trasporto) **non vale zero, non ha valore**. Uno
-zero sarebbe indistinguibile da una riga che vale davvero zero, e un totale lo
-sommerebbe «giusto» (regola V-2/DEC-6 del DDT).
+Una riga senza prezzo, come quella di un DDT di solo trasporto, non vale zero: non ha valore. Uno
+zero sarebbe indistinguibile da una riga che vale davvero zero, e un totale lo sommerebbe come se
+fosse giusto. È la ragione per cui la sede dev'essere una sola.
 
-⚠️ **Nessun arrotondamento qui**: è politica di chi consuma.
+---
 
-| Chi | Cosa fa col risultato |
+### ⚠️ Nessun arrotondamento qui
+
+L'arrotondamento è politica di chi consuma:
+
+| Chi | Che cosa fa col risultato |
 | --- | --- |
-| le viste righe | `round(…, 2)` per mostrare (`importo_riga`), il pieno per chi aggrega (`imponibile_riga_full`) |
-| il riepilogo IVA | somma il pieno, arrotonda la somma (mai per riga) |
-| la riga di fattura | `script.fn_arrotonda_importo` con decimali e metodo configurati per articolo |
+| le viste delle righe | arrotonda a due decimali per mostrare, e passa il pieno a chi aggrega |
+| il riepilogo IVA | somma il pieno e arrotonda la somma, mai la riga |
+| la riga di fattura | arrotonda con [fn_arrotonda_importo](/dbzero/script/funzioni/fn_arrotonda_importo) e i parametri configurati |
 
 ---
 
-### Forma
+### La forma serve le viste
 
-- **Pura** (`IMMUTABLE`, `LANGUAGE sql`, `PARALLEL SAFE`): il pianificatore la
-  **inlinea** nelle viste — nel piano non compare la chiamata ma l'espressione.
-- **Non `STRICT`**: lo sconto NULL è un caso normale che deve dare
-  l'imponibile pieno.
-- **Tipi espliciti `numeric`**, non `%TYPE`: serve righe di documenti diversi
-  con typmod diversi (prezzo `numeric(15,6)` sul preventivo, `numeric(18,6)`
-  sull'ordine, `numeric` sul DDT) e servirà gli acquisti. Ancorarla a una
-  tabella direbbe il falso sulla sua origine.
-- Sta in **`script`**, non in `vendite`: è la regola di una riga di documento,
-  e le righe di `acquisti` useranno questa.
+È pura e scritta in SQL semplice: nelle viste il pianificatore la sostituisce con l'espressione, e
+nel piano non compare la chiamata. Non rifiuta i valori nulli, perché lo sconto mancante è un caso
+normale che deve dare l'imponibile pieno. I parametri non sono ancorati alle colonne di una tabella:
+serve righe di documenti diversi, con precisioni diverse del prezzo.
+
+L'ordine delle operazioni (prima quantità per prezzo, poi lo sconto) è quello delle copie che ha
+sostituito: non cambia il valore, ma la scala del numero che esce, cioè come appare a video un valore
+non arrotondato.
 
 ---
 
-### Presidi
+### Test
 
-Il pgTAP prova la formula sui valori (nessuna fixture), e due presidi sui
-consumatori: le otto viste **dipendono** dalla funzione (`pg_depend`), e nessuna
-copia della formula scritta a mano è rimasta in `vendite`/`script` (presidio sul
-testo, provato per mutazione).
+* `db/pgtap/script/test-fn-imponibile-riga-v1.sql` — la formula sui valori, le viste che dipendono
+  dalla funzione, e nessuna copia della formula scritta a mano rimasta negli schemi `vendite` e
+  `script`.
+
+---
+
+### Note di migrazione
+
+* 2026-09-28 — nasce come sede unica di una formula scritta a mano in otto oggetti del database e
+  nel backend; le copie del database si ritirano nello stesso giro.
 
 ---
 

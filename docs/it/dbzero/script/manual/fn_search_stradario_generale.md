@@ -1,86 +1,70 @@
-# fn_search_stradario_generale
+## 📘 Documentazione Concettuale – Funzione `script.fn_search_stradario_generale`
+
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [config.stradario_generale](/dbzero/config/tabelle/stradario_generale) — le vie senza località: è ciò che restituisce
+> * [config.toponomastica](/dbzero/config/tabelle/toponomastica) — il toponimo, solo se attivo
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_search_stradario](/dbzero/script/funzioni/fn_search_stradario) — la ricerca delle vie di un comune, con CAP
+> * [script.fn_norm_via](/dbzero/script/funzioni/fn_norm_via) — la regola che scrive la colonna su cui si cerca
+>
+> Guide:
+>
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — stradario e stradario generale
+
+---
+
 ### 🎯 Scopo Principale
-Ricerca vie su `config.stradario_generale` (senza comune/CAP).
-Serve per autocomplete "via nuova": l'utente cerca una via in tutta Italia,
-poi sceglie comune e CAP separatamente.
 
-## Schema
+Cerca le vie di `config.stradario_generale`, senza comune né CAP, per l'autocompletamento di una
+via nuova: l'utente trova la via, poi sceglie comune e CAP a parte.
 
-`script` (funzione di lettura cross-dominio, come `fn_search_stradario`)
+---
 
-## Firma
+### Il percorso della via nuova
 
-```sql
-script.fn_search_stradario_generale(
-    p_search             text                             DEFAULT NULL,
-    p_toponomastica_id   config.toponomastica.id%TYPE     DEFAULT NULL,
-    p_limit              integer                          DEFAULT 30
-) RETURNS TABLE (
-    stradario_generale_id   config.stradario_generale.id%TYPE,
-    toponomastica_id        config.toponomastica.id%TYPE,
-    toponimo                config.toponomastica.descrizione%TYPE,
-    denominazione           config.stradario_generale.descrizione%TYPE,
-    indirizzo_normalizzato  config.stradario_generale.indirizzo_normalizzato%TYPE
-)
-```
+1. L'utente scrive nel campo di ricerca della via, e il backend chiama questa funzione.
+2. Sceglie una via: la maschera riceve la via generale e il suo toponimo.
+3. Sceglie comune e CAP, e il backend trova o crea la via del comune e poi il civico.
 
-## Parametri
+---
 
-| Parametro | Tipo | Default | Descrizione |
-|-----------|------|---------|-------------|
-| `p_search` | text | NULL | Testo di ricerca ILIKE (obbligatorio, min 2 char) |
-| `p_toponomastica_id` | integer | NULL | Filtro opzionale per tipo strada (VIA, PIAZZA...) |
-| `p_limit` | integer | 30 | Max righe ritornate |
+### Che cosa propone
 
-## Caratteristiche
+* Il testo è obbligatorio e lungo almeno due caratteri, tolti gli spazi in testa e in coda.
+* Si può restringere a un toponimo (solo le «Via», solo le «Piazza»).
+* Solo le vie di un toponimo **attivo**.
+* Il testo si cerca dentro la forma normalizzata della via (`indirizzo_normalizzato`), senza
+  distinguere maiuscole e minuscole; ordinate per forma normalizzata, al massimo il numero di righe
+  richiesto (30 se non si dice).
 
-- **STABLE**: solo lettura
-- **PARALLEL SAFE**: nessun side-effect
-- Guard: `p_search` obbligatorio e minimo 2 caratteri
-- Guard: `p_toponomastica_id` > 0 se fornito
-- Filtro: `toponomastica.attivo = TRUE`
+Rispetto a `script.fn_search_stradario` lavora un livello sopra: la via senza località, non la via
+di un comune.
 
-## Differenza con fn_search_stradario
+---
 
-| | fn_search_stradario | fn_search_stradario_generale |
-|---|---|---|
-| **Livello** | `stradario` (via + comune + CAP) | `stradario_generale` (via, senza localita') |
-| **Caso d'uso** | Autocomplete indirizzo (comune gia' scelto) | Autocomplete via nuova (cerca in tutta Italia) |
-| **JOIN** | stradario_generale + toponomastica + comuni + province + codici_postali | stradario_generale + toponomastica |
-| **Filtro principale** | `p_comune_id` | `p_search` (obbligatorio) |
-| **Ritorna** | stradario_id, toponimo, denominazione, comune, provincia, CAP | stradario_generale_id, toponomastica_id, toponimo, denominazione |
+### ⚠️ Che cosa oggi non copre
 
-## Logica
+* **Il testo cercato non passa dalla regola che ha scritto la colonna.** La colonna è senza accenti
+  e con la punteggiatura cambiata in spazio, il testo cercato no: una via con apostrofo o accento
+  non si trova scrivendola come si scrive («sant'angelo» non trova niente, «sant angelo» sì). La
+  stessa cosa vale per `script.fn_search_stradario`.
+* I caratteri `%` e `_` nel testo valgono come caratteri jolly.
+* Nessun pgTAP la prova.
 
-1. Normalizza `p_search`: BTRIM, NULLIF
-2. Guard: `p_search` obbligatorio e >= 2 char
-3. Guard: `p_toponomastica_id` > 0 se fornito
-4. Query: JOIN `stradario_generale` → `toponomastica`
-5. WHERE: `toponomastica.attivo = TRUE` AND ILIKE su `indirizzo_normalizzato`
-6. Filtro opzionale su `toponomastica_id`
-7. ORDER BY `indirizzo_normalizzato`, LIMIT
+---
 
-## Indici utilizzati
+### Codici errore
 
-- `ix_stradario_generale_norm_trgm` (GIN trigram) su `indirizzo_normalizzato`
-- `ix_config_stradario_generale_toponomastica_id` (btree) su `toponomastica_id`
+* `E_ADMIN_VALIDAZIONE` — testo assente o più corto di due caratteri, oppure un id di toponimo zero
+  o negativo.
 
-## Esempi
+---
 
-```sql
--- Cerca "roma" in tutte le vie
-SELECT * FROM script.fn_search_stradario_generale('roma');
-
--- Cerca "roma" solo tra le VIA (toponomastica_id = 1)
-SELECT * FROM script.fn_search_stradario_generale('roma', 1);
-
--- Cerca "garibaldi" con limite 10
-SELECT * FROM script.fn_search_stradario_generale('garibaldi', p_limit := 10);
-```
-
-## Flusso frontend (via nuova)
-
-1. Utente digita nel campo "cerca via" → autocomplete chiama `fn_search_stradario_generale`
-2. Risultati: "VIA ROMA", "PIAZZA ROMA", etc.
-3. Utente seleziona → form riceve `stradario_generale_id` e `toponomastica_id`
-4. Utente sceglie comune e CAP → backend crea/trova `stradario` e poi `indirizzi_dettaglio`
+{% include-markdown "signature-core.md" %}

@@ -1,141 +1,143 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_crea_utente_tecnico`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [dbops.processi](/dbzero/dbops/manual/processi)
-> • [dbops.processi_identita](/dbzero/dbops/manual/processi_identita)
-> • [anagrafiche.identita_digitali](/dbzero/anagrafiche/manual/identita_digitali)
+> * [dbops.processi](/dbzero/dbops/tabelle/processi) — il processo che riceve l'utente tecnico
+> * [dbops.processi_identita](/dbzero/dbops/tabelle/processi_identita) — il legame fra processo e utente
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste `OPERATORE` tecnica
+> * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — il perimetro: una sola azienda
 >
-**Approfondimento funzioni:**
+> Approfondimento viste:
 >
-• [script.fn_log_and_raise_error](/dbzero/script/manual/fn_log_and_raise_error)
+> * [dbops.vw_processi_dominio_senza_identita](/dbzero/dbops/views/vw_processi_dominio_senza_identita) — i processi che non hanno ancora un utente tecnico
+> * [dbops.vw_emittenti_non_serviti](/dbzero/dbops/views/vw_emittenti_non_serviti) — le aziende che un processo non serve
 >
+> Approfondimento funzioni:
+>
+> * [script.fn_applica_crea_utente_tecnico](/dbzero/script/funzioni/fn_applica_crea_utente_tecnico) — la primitiva che crea, senza permesso
+> * [script.fn_riattiva_utente_tecnico](/dbzero/script/funzioni/fn_riattiva_utente_tecnico) — la compagna: riaccende un utente che esiste
+> * [script.fn_guard_super_admin](/dbzero/script/funzioni/fn_guard_super_admin) — il permesso
+> * [dbops.fn_sessione_del_migratore](/dbzero/dbops/funzioni/fn_sessione_del_migratore) — l'eccezione dei seed
+>
+> Guide:
+>
+> * [I lavori automatici](/guide/processi-automatici-classe-e-identita) — il tesserino di un processo
+
+---
 
 ### 🎯 Scopo Principale
-(latest review 04-09-2026)
 
-Crea **l'utente con cui un processo automatico lavora i documenti di
-un'azienda**.
+Crea l'utente con cui un processo automatico lavora i documenti di un'azienda: un utente vero, con un perimetro
+vero, che non può fare login. È il verbo del super admin; la creazione la fa la primitiva
+`script.fn_applica_crea_utente_tecnico`.
 
-Un lavoro notturno che emette fatture deve poter rispondere a *«per conto di chi
-stai scrivendo?»* esattamente come una persona che usa l'applicazione. Questa
-funzione gli dà quella risposta: un utente vero, con un perimetro vero, che
-**non può fare login**.
-
-⛔ **Il permesso.** È `SECURITY DEFINER` col `search_path` fissato, e nella prima riga chiede il SUPER_ADMIN
-all'utente di sessione (`script.fn_guard_super_admin`): un altro operatore, o nessun utente, riceve
-`E_PERMESSO_NEGATO`. È lo stesso controllo dell'endpoint dei processi. Fa eccezione la **sessione del
-migratore** (`dbops.fn_sessione_del_migratore`): i seed degli utenti tecnici li crea il software, senza un
-utente. Le regole che seguono le tiene la primitiva
-[fn_applica_crea_utente_tecnico](/dbzero/script/manual/fn_applica_crea_utente_tecnico), che l'applicazione non
-esegue.
+Un lavoro notturno che emette fatture deve poter rispondere a «per conto di chi stai scrivendo?» come una persona
+che usa l'applicazione. Questa funzione gli dà quella risposta.
 
 ---
 
-### Firma
+### ⛔ Il permesso sta in prima riga
 
-```sql
-script.fn_crea_utente_tecnico(
-    p_processo_codice text,                        -- il processo in dbops.processi
-    p_emittente_codice varchar,                    -- ⛔ OBBLIGATORIO: quale azienda
-    p_profilo_codice   varchar DEFAULT NULL        -- di norma NON si passa
-) RETURNS integer  -- l'auth_user_id creato
-```
+È `SECURITY DEFINER` col `search_path` fissato, e prima di ogni altra cosa chiede il `SUPER_ADMIN` all'utente di
+sessione (`script.fn_guard_super_admin`): un altro operatore, o nessun utente, riceve `E_PERMESSO_NEGATO`. È lo
+stesso controllo dell'endpoint dei processi.
+
+Fa eccezione la **sessione del migratore** (`dbops.fn_sessione_del_migratore`): gli utenti tecnici di seed li crea
+il software, senza un utente, e non passano dal guard.
+
+Le regole della creazione le tiene la primitiva, che l'applicazione non esegue: chiamare lei direttamente
+aggirerebbe il permesso.
 
 ---
 
-### ⭐⭐ L'azienda è OBBLIGATORIA, ed è costitutiva — non un parametro in più
+### ⭐ L'azienda è obbligatoria, ed è costitutiva
 
-È la cosa da capire prima di usare la funzione.
+Un utente ha **una sola** azienda; più aziende le vede solo il super admin. Non esiste quindi «l'utente tecnico
+della fatturazione», ma «l'utente tecnico della fatturazione per l'azienda Rossi»: se le aziende sono tre, gli
+utenti sono tre, e la funzione si chiama una volta per coppia (processo, azienda).
 
-> **In questo sistema un utente ha UNA sola azienda.** Multi-azienda è **solo**
-> il super admin.
-
-⇒ Non esiste «l'utente tecnico della fatturazione». Esiste *«l'utente tecnico
-della fatturazione **per l'azienda Rossi**»*, e se le aziende sono tre gli
-utenti sono tre. La funzione si chiama una volta per coppia.
-
-⚠️ **Non era l'idea di partenza.** La parola «whitelist» faceva pensare a una
-lista di aziende per utente, e il piano diceva «tutte le aziende all'utente
-tecnico». Il modello dice il contrario, e il piano è stato riscritto.
+Lo username è `processo@azienda`, col codice dell'azienda come è salvato: il codice ricevuto si cerca nella sua
+forma normalizzata, e due grafie dello stesso codice danno lo stesso utente.
 
 ---
 
 ### Che cosa costruisce, in un colpo solo
 
-| | |
+| Pezzo | Che cosa è |
 | --- | --- |
-| utente Django | password **inutilizzabile** (prefisso `!`): nessuno può fare login al posto del processo |
-| soggetto | un soggetto dedicato, col suo contatto: il tipo è quello proposto ([fn_tipo_contatto_proposto_id](/dbzero/script/manual/fn_tipo_contatto_proposto_id)), lo stato quello proposto ([fn_stato_proposto_id](/dbzero/script/manual/fn_stato_proposto_id)) |
-| soggetto-ruolo | di tipo `PROC_AUTO` — il tipo riservato ai processi |
-| identità digitale | ruolo `OPERATORE`, con il flag `tecnica` |
-| perimetro | la riga in `config.user_emittenti_fiscali`: **quell'azienda e basta** |
-| legame | la riga in [processi_identita](/dbzero/dbops/manual/processi_identita) |
+| utente Django | password **inutilizzabile**: nessuno può entrare al posto del processo |
+| soggetto | un soggetto dedicato, col suo contatto di riferimento; tipo di contatto e stato sono quelli proposti dalla configurazione |
+| ruolo del soggetto | di tipo `PROC_AUTO`, il tipo riservato ai processi |
+| veste | `OPERATORE` col flag `tecnica`, accesa da subito |
+| perimetro | la riga in `config.user_emittenti_fiscali`: quell'azienda e basta |
+| legame | la riga in `dbops.processi_identita` |
 
-⭐ È **una unità sola**: o esistono tutti i pezzi, o non ne esiste nessuno. Un
-utente creato a metà — con l'identità ma senza perimetro, o viceversa — sarebbe
-peggio di nessun utente: girerebbe, e vedrebbe le cose sbagliate.
-
----
-
-### ⭐ Il profilo di norma NON si passa
-
-Un profilo di accesso porta **capability**, cioè permessi applicativi. Un
-processo automatico non deve premere pulsanti: fa una cosa sola, e la fa
-attraverso il proprio codice.
-
-⇒ Il default è **zero capability**, che è il minimo privilegio. Se serve un
-profilo, dev'essere di tipo `AD_HOC`. ⛔ Mai `SUPER_ADMIN`: darebbe al processo
-il bypass su ogni perimetro, cioè esattamente ciò che questo cantiere toglie.
+⭐ È **un'unità sola**: o esistono tutti i pezzi, o nessuno. Un utente creato a metà (con la veste ma senza
+perimetro, o il contrario) sarebbe peggio di nessun utente: girerebbe, e vedrebbe le cose sbagliate.
 
 ---
 
-### I guard, e perché ci sono
+### ⭐ Il profilo, di norma, non si passa
 
-* **Il processo deve volerlo davvero**: vivo (ritiro non raggiunto, con la
-  regola di `script.fn_e_obsoleto`: un ritiro programmato è ancora vivo fino al
-  suo giorno), di classe `DOMINIO`, su canale `PGAGENT`, `COMMAND` o
-  `CODA_AUTOMATICA`. ⛔ Un processo di **coda** viene
-  rifiutato: gira con l'identità dell'operatore che lo accoda, e dargli un
-  utente tecnico cancellerebbe il nome di quella persona.
-* **L'azienda deve esistere ed essere attiva.**
-* **Il profilo, se passato, dev'essere `AD_HOC`** e mai super admin.
-
-Ogni rifiuto passa da `fn_log_and_raise_error` con un codice registrato: chi
-legge l'errore sa quale invariante ha toccato, non solo che «non ha funzionato».
+Un profilo porta permessi applicativi, e un processo automatico non preme pulsanti: fa una cosa sola, col proprio
+codice. Il default è quindi **nessun profilo**, il minimo privilegio. Se serve, dev'essere un profilo `AD_HOC`
+acceso; ⛔ mai `SUPER_ADMIN`, che darebbe al processo il passaggio su ogni perimetro.
 
 ---
 
-### ⚠️ È DATO DI MACCHINA, non catalogo
+### Quali processi possono avere un utente tecnico
 
-Le chiamate a questa funzione vivono in changeSet nel contesto
-`dati_macchina`, che la **CI non esegue**: dipendono da quali aziende esistono
-su quella installazione, e creano righe che puntano a `django.auth_user`.
+Un processo vivo (il ritiro, se programmato, non ancora raggiunto), di classe `DOMINIO`, su canale `PGAGENT`,
+`COMMAND` o `CODA_AUTOMATICA`. ⛔ Un processo sul canale `CODA` si rifiuta: gira con l'identità dell'operatore che
+lo accoda, e un utente tecnico cancellerebbe il nome di quella persona.
 
-⇒ Un ambiente nuovo nasce **senza** utenti tecnici. Non è una dimenticanza: è
-il motivo per cui esistono i presidi
-[vw_processi_dominio_senza_identita](/dbzero/dbops/manual/vw_processi_dominio_senza_identita)
-e [vw_emittenti_non_serviti](/dbzero/dbops/manual/vw_emittenti_non_serviti),
-che lo dicono subito invece di lasciarlo scoprire alla prima fatturazione muta.
+Un processo ha al più un utente tecnico acceso per azienda. Se lo username esiste già ma l'utente è spento, la
+creazione si ferma e indica il verbo giusto: l'utente non si rifà, si riaccende con
+`script.fn_riattiva_utente_tecnico`.
 
 ---
 
-### Esempio d'uso
+### ⚠️ Gli utenti tecnici sono dati della macchina, non catalogo
 
-```sql
--- Un utente tecnico per la fatturazione batch dell'azienda ACME
-SELECT script.fn_crea_utente_tecnico('run_fatturazione_batch', 'ACME');
+Le chiamate che li creano stanno nei changeSet del contesto `dati_macchina`, che la CI non esegue: dipendono dalle
+aziende di quell'installazione e scrivono righe in `django.auth_user`. Un ambiente nuovo nasce quindi **senza**
+utenti tecnici, e i presidi `dbops.vw_processi_dominio_senza_identita` e `dbops.vw_emittenti_non_serviti` lo dicono
+subito, invece di lasciarlo scoprire alla prima fatturazione muta.
 
--- Verifica: i due presidi devono tornare vuoti
-SELECT * FROM dbops.vw_processi_dominio_senza_identita;
-SELECT * FROM dbops.vw_emittenti_non_serviti;
-```
+---
 
-Origine: `docs/it/dev/work-done/2026/brief-db-processi-automatici-identita-e-perimetro.md` §4.
+### Codici errore
+
+* `E_PERMESSO_NEGATO` — l'utente di sessione non è `SUPER_ADMIN`, o non c'è.
+* `E_PROCESSO_NON_TROVATO` — il processo non esiste.
+* `E_PROCESSO_NON_ELEGGIBILE_UTENTE_TECNICO` — il processo esiste ma è ritirato, non è di classe `DOMINIO` o non è
+  su un canale ammesso.
+* `E_UTENTE_TECNICO_EMITTENTE_NON_VALIDO` — l'azienda non esiste o è spenta.
+* `E_UTENTE_TECNICO_PROFILO_VIETATO` — il profilo indicato non esiste, è spento o non è `AD_HOC`.
+* `E_UTENTE_TECNICO_GIA_ESISTE` — il processo ha già un utente tecnico acceso per quell'azienda.
+* `E_UTENTE_TECNICO_DA_RIATTIVARE` — lo username esiste già, spento: va riattivato, non rifatto.
+
+---
+
+### Test
+
+* `db/pgtap/script/test-fn-crea-utente-tecnico.sql` — la fabbrica non è di `PUBLIC`; la password inutilizzabile;
+  la veste `OPERATORE` tecnica senza profilo; un'azienda sola; il contatto di riferimento; i rifiuti del profilo
+  non `AD_HOC`, del processo di coda e del doppione; il codice dell'azienda in un'altra grafia.
+* `db/pgtap/script/test-fn-riattiva-utente-tecnico.sql` — la creazione che trova lo username spento si ferma
+  indicando la riattivazione.
+
+---
+
+### Note di migrazione
+
+* 2026-09-04 — nasce col cantiere dell'identità e del perimetro dei processi automatici; l'azienda diventa
+  obbligatoria e gli utenti tecnici di seed si rifanno uno per azienda.
+* 2026-11-25 — il permesso passa a DB: prima lo chiedeva solo l'endpoint.
 
 ---
 

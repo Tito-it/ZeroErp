@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_conti_soggetto_ruolo_azienda.md" %}
 # ⚙️ Funzione `fn_conti_soggetto_ruolo_azienda`
 
 ```sql

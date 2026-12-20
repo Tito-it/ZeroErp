@@ -1,121 +1,51 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_listino`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.listini](/dbzero/vendite/manual/listini)
-> • [vendite.listini_versioni](/dbzero/vendite/manual/listini_versioni)
+> * [vendite.listini](/dbzero/vendite/tabelle/listini) — la riga da cui si risale all'emittente
+> * [dbops.emittente_modi](/dbzero/dbops/tabelle/emittente_modi) — il registro dei modi, fra cui `listino`
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [script.fn_scope_ef_whitelist_via_sr](/dbzero/script/manual/fn_scope_ef_whitelist_via_sr)
-> • [script.fn_resolve_emittente_fiscale_id](/dbzero/script/manual/fn_resolve_emittente_fiscale_id)
+> * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la regola del perimetro su un emittente
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — la strada dalla riga all'emittente, modo `listino`
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto che usano le policy
 >
+> Guide:
+>
+> * [Emittenti fiscali](/guide/emittenti-fiscali)
+> * [Linee guida SQL — §10.3 la logica di scope](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_)
+
+---
 
 ### 🎯 Scopo Principale
-(latest review 05-09-2026)
 
-Risponde a una domanda sola: **questo operatore può vedere le versioni di questo
-listino?**
-
-`vendite.listini_versioni` non porta l'emittente — lo porta il listino padre. Questa
-funzione fa quel salto, e poi **passa la palla** alla canonica.
+Dice se l'utente ha nel proprio perimetro l'azienda emittente di un **listino**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
 
 ---
 
-### Firma
+### La strada fino all'emittente
 
-```sql
-script.fn_scope_ef_whitelist_via_listino(
-    p_auth_user_id anagrafiche.risorse_umane_auth_user.auth_user_id%TYPE,
-    p_listino_id   vendite.listini.id%TYPE
-) RETURNS boolean
-```
+L'emittente lo dà `script.fn_resolve_emittente_fiscale_id` col modo `listino`, che legge da proprietario e quindi non dipende dalla RLS della riga di partenza. Il listino porta l'emittente come soggetto-ruolo: il risolutore lo traduce nell'azienda.
 
-⚠️ **`%TYPE` in firma è una fotografia**, risolta al `CREATE`: la firma reale resta
-`(integer, bigint)`, ed è quella che il `GRANT` e la policy agganciano. Serve a dire
-**da dove viene** il tipo, non a inseguirlo.
+La risposta è quella di `script.fn_check_user_emittente_scope`, che ha le sue regole nella propria scheda: in breve, sì se l'azienda è nel perimetro dell'utente, no per un utente senza perimetro, e solo l'azienda attiva quando la sessione ne ha fissata una. Una riga che non esiste non ha emittente: la risposta è no per chi ha un perimetro, sì per chi le vede tutte (il super admin, quando la sessione non ha un'azienda attiva).
 
 ---
 
-### ⭐ Fa un salto e delega — non riscrive la regola
+### ⚠️ Che cosa oggi non copre
 
-È l'unica cosa da capire:
-
-| | |
-| --- | --- |
-| **questa funzione** | «quale emittente?» — un salto, dal listino |
-| `fn_scope_ef_whitelist_via_sr` | «e questo utente ce l'ha in whitelist?» |
-
-⛔ Copiare la seconda metà qui dentro avrebbe prodotto una **seconda scrittura della
-stessa regola**, e due scritture prima o poi dissentono. È la stessa forma di
-`fn_scope_ef_whitelist_via_fattura`, che serve le figlie della fattura.
+Nessun oggetto del database la usa, né il backend: nessuna policy, nessun verbo, nessun guard. Le policy della tabella e delle sue figlie confrontano il perimetro con `script.fn_scope_ef_perimetro`, che riceve l'emittente dallo stesso risolutore; chi deve chiedere il perimetro su una riga sola scrive la stessa composizione (risolutore più regola del perimetro) per conto suo.
 
 ---
 
-### ⚠️ Fail-closed, e per costruzione
+### Note di migrazione
 
-Un listino inesistente — o non visibile — risolve a soggetto-ruolo `NULL`, e la
-canonica risponde `false` quando la whitelist è valorizzata.
-
-⭐ E questo è **corretto, non fortunato**: se il padre non è visibile, la figlia non
-deve esserlo. La domanda che la funzione pone in lettura è esattamente quella a cui
-sta rispondendo.
+* 2026-10-18 — l'emittente si chiede al risolutore invece di leggerlo sotto la RLS della riga di partenza; nello stesso giro le policy smettono di chiamarla e passano a `script.fn_scope_ef_perimetro`.
 
 ---
-
-### ⛔ Non è `SECURITY DEFINER`, e non deve esserlo
-
-Gira dentro una **policy**, cioè in lettura, dove leggere filtrato è il comportamento
-giusto.
-
-⚠️ Il caso opposto — il **guard di scrittura**, che deve sapere di chi è una riga anche
-quando non la vede — è coperto da
-[fn_resolve_emittente_fiscale_id](/dbzero/script/manual/fn_resolve_emittente_fiscale_id)
-col modo `listino`, che è `SECURITY DEFINER` apposta. Confonderli riaprirebbe il
-fail-open chiuso il 2026-08-22 sul modo `fattura`: un guard che non trova l'emittente
-lascia passare, cioè si spegne esattamente nel caso che esiste per coprire.
-
----
-
-### `STABLE` e `LANGUAGE sql`, come le sorelle
-
-È **inlineabile**, e una policy RLS la esegue una volta per riga: una `plpgsql` qui
-costerebbe a ogni `SELECT`.
-
----
-
-### ⚠️ La trappola che la accompagna: padre e figlia nella stessa istruzione
-
-```sql
--- ⛔ Non funziona
-WITH lst AS (INSERT INTO vendite.listini (...) RETURNING id),
-     v   AS (INSERT INTO vendite.listini_versioni (listino_id, ...)
-             SELECT id FROM lst RETURNING id)
-SELECT ...;
-```
-
-La policy legge il listino con **lo snapshot dell'istruzione**, che non contiene la
-riga appena scritta dalla CTE sorella. ⇒ Padre invisibile, perimetro `NULL`, scrittura
-rifiutata.
-
-**Due istruzioni separate**: il padre prima, la figlia poi.
-
-Origine: `docs/it/dev/work-done/2026/brief-db-processi-automatici-residui-be.md`, DB-4.
-
----
-
-### ⭐ rev 2026-10-18 — chiede l'emittente al risolutore, e non sta più nelle policy
-
-ChangeSet `20261018-32`: l'emittente lo chiede a
-[`fn_resolve_emittente_fiscale_id`](fn_resolve_emittente_fiscale_id.md) (modo
-`listino`, `SECURITY DEFINER`) invece di leggere il padre sotto la sua RLS: la
-strada documento → emittente è scritta una volta, e una chiamata non riesegue la
-policy del padre. Stesse risposte. Resta per la domanda su **un** emittente
-(verbi, guard, backend); le policy non la chiamano più (`20261018-33`): calcolano
-il perimetro una volta per istruzione con
-[`fn_scope_ef_perimetro`](fn_scope_ef_perimetro.md). Brief
-`brief-db-plancache-funzioni-con-query-incorporate` §5quinquies (giro 1b).
 
 {% include-markdown "signature-core.md" %}

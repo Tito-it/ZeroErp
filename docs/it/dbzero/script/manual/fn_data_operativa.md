@@ -1,121 +1,67 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_data_operativa`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [vendite.fn_calcola_data_documento](/dbzero/vendite/funzioni/fn_calcola_data_documento)
-> [vendite.fn_get_or_create_fattura_header](/dbzero/vendite/funzioni/fn_get_or_create_fattura_header)
-> [vendite.fatture](/dbzero/vendite/tabelle/fatture)
-> [config.parameters](/dbzero/config/tabelle/parameters)
+> Approfondimento funzioni:
+>
+> * [script.fn_fuso_operativo](/dbzero/script/funzioni/fn_fuso_operativo) — il fuso dell'azienda, letto e validato in un posto solo
+> * [script.fn_giorno_operativo](/dbzero/script/funzioni/fn_giorno_operativo) — il giorno aziendale di un istante qualunque
+> * [script.fn_inizio_giorno_operativo](/dbzero/script/funzioni/fn_inizio_giorno_operativo) — l'istante in cui comincia un giorno, per filtrare
+>
+> Guide:
+>
+> * [Linee guida SQL, §11.10](/linee-guida-sql#1110-timestamp-nudo-e-senza-fuso-si-scrive-timestamptz-sempre) — il fuso della sessione e il giorno di un istante
 
 ---
 
 ### 🎯 Scopo Principale
 
-Risponde a una domanda sola: **che giorno è, per l'azienda?**
-
-Non «che giorno è per chi sta chiamando». È la differenza che questa funzione
-esiste per rendere impossibile.
-
-```sql
-SELECT script.fn_data_operativa();   -- → 2026-08-25
-```
+Restituisce la data di oggi nel fuso dell'azienda, non in quello della sessione che chiama: è l'«oggi» del codice del database, al posto di `current_date`.
 
 ---
 
-### Il problema che risolve
+### ⛔ `current_date` dipende da chi chiama
 
-`current_date` non è una costante: è **il giorno secondo il fuso orario della
-sessione**. E le sessioni che scrivono su questo database non hanno tutte lo
-stesso fuso:
+`current_date` è il giorno nel fuso della **sessione**, e le sessioni che scrivono su questo database non hanno tutte lo stesso fuso: il backend si collega in UTC, una console o un processo pianificato nel fuso del server. Fra la mezzanotte dell'azienda e quella di UTC lo stesso documento, creato nello stesso istante, prendeva un giorno diverso secondo il canale da cui passava. Il danno è insidioso perché la data sbagliata è plausibile: è ieri.
 
-| chi scrive | fuso della sessione |
-|---|---|
-| l'applicazione (Django) | **UTC** |
-| una console `psql` | `Europe/Rome` |
-| i job schedulati (pgAgent) | `Europe/Rome` |
-
-Fra la mezzanotte e le due del mattino ora italiana, UTC è **ancora il giorno
-prima**. Lo stesso documento, creato nello stesso istante, prendeva una data
-diversa a seconda del canale da cui passava.
-
-⚠️ **Non è un'ipotesi: è stato misurato.** Il 2026-08-25, su 18 fatture in
-archivio, **7 portavano la data del giorno precedente**.
-
-⭐ E il danno è particolarmente insidioso perché la data sbagliata è
-**plausibile**: è ieri, non il 1970. Su un documento fiscale nessuno la nota — e
-quando la si nota, il numero è già stato consumato.
+Per questo nel codice del database «oggi» si scrive solo con questa funzione: nessuna funzione, vista o valore di default usa `current_date` o le sue varianti, e un presidio sul catalogo lo verifica.
 
 ---
 
-### Come decide
+### Il fuso lo chiede a `fn_fuso_operativo`
 
-Il fuso è **un dato di configurazione**, non una costante nel codice:
-`config.parameters`, chiave **`SYSTEM_FUSO_ORARIO`**. La funzione lo legge e
-restituisce `now()` convertito in quel fuso, troncato a data.
+La funzione non legge il parametro del fuso: lo chiede a `script.fn_fuso_operativo`, la sede unica della lettura e della validazione. Ne eredita il comportamento: il fuso è il valore di default, uguale per tutti, senza override; un fuso assente, vuoto o non riconosciuto ferma la chiamata con `E_CONFIG_MANCANTE`, e non c'è mai un ripiego a UTC o a `current_date`. Qui resta solo la domanda «che giorno è oggi».
 
----
-
-### ⛔ Fail-loud: tre guasti, nessun ripiego
-
-La funzione **si ferma e lo dice** in tre casi, tutti con `E_CONFIG_MANCANTE`:
-
-1. il parametro **non c'è**;
-2. il parametro c'è ma è **vuoto** — caso reale, non teorico:
-   `config.parameters.default_value` è `NOT NULL` ma non ha nessun vincolo di
-   non-vuoto, e a catalogo ci sono già parametri a stringa vuota;
-3. il valore c'è ma **il sistema non lo riconosce come fuso orario** — senza
-   questo controllo `AT TIME ZONE` alzerebbe un errore grezzo `22023`, e il
-   guasto arriverebbe al backend come 500 non tradotto invece che come errore
-   di dominio.
-
-⭐ **Il fuso si valida quando lo si scrive, non a ogni lettura** (dal
-2026-10-08, changeSet `20261008-20`). Il registro
-`config.parameter_fk_surrogate` vuole il valore di `SYSTEM_FUSO_ORARIO` in
-`pg_timezone_names` e rifiuta un fuso sbagliato già quando qualcuno lo scrive
-(`E_PARAMETER_DEFAULT_VALUE_INVALID`). Prima la funzione lo cercava in
-`pg_timezone_names` a ogni chiamata: quella vista rilegge dal disco l'intero
-archivio dei fusi (~8 ms), e la funzione sta dentro le viste della dashboard di
-competenza, cioè si pagava per ogni riga mostrata.
-
-Il caso 3 resta come **rete di sicurezza**: scatta solo per un nome sparito
-dall'archivio dei fusi del sistema operativo, o scritto mentre la riga del
-registro era spenta.
-
-⛔ La validazione **non** può stare solo nella rete di sicurezza: `AT TIME
-ZONE` accetta anche forme che non sono fusi IANA, come `UTC+1` (stringa POSIX
-col segno rovesciato: significa UTC−1). Passerebbe, e darebbe una data
-plausibile e sbagliata. Lo ferma il registro, alla scrittura.
-
-⛔ **Non esiste un ripiego a UTC o a `current_date`.** Sarebbe la scelta
-apparentemente prudente, ed è invece esattamente il difetto di partenza: darebbe
-una data plausibile e sbagliata, cioè lo stesso guasto in una forma più difficile
-da vedere.
+È lo stesso calcolo di `script.fn_giorno_operativo` applicato all'istante di adesso.
 
 ---
 
-### ⛔ Perché NON usa `fn_get_parameter_full`
+### Dentro una transazione la risposta non cambia
 
-Il lettore canonico dei parametri esiste (`script.fn_get_parameter_full`) e
-questa funzione **non lo usa**. È una scelta, non una dimenticanza.
-
-Quel lettore applica una **cascata di override** — utente, gruppo, sessione,
-emittente. Applicata qui, farebbe portare **alla stessa fattura date diverse a
-seconda di chi la genera**: cioè ricreerebbe, per un'altra strada, il problema
-che la funzione chiude. Si legge il `default_value` **nudo**, apposta.
+L'istante di adesso è quello d'inizio della transazione: dentro la stessa transazione la risposta è per costruzione sempre la stessa, ed è per questo che la funzione è `STABLE`. Un lavoro che attraversa la mezzanotte dentro una transazione sola porta il giorno in cui è cominciato.
 
 ---
 
-### Note operative
+### Codici errore
 
-* **`STABLE`**, e il motivo è preciso: `now()` è l'istante di *inizio
-  transazione*, quindi dentro la stessa transazione la risposta è per costruzione
-  identica.
-* ⚠️ **Il perimetro è volutamente stretto.** La usano solo
-  `fn_calcola_data_documento`, `fn_get_or_create_fattura_header` e il `DEFAULT`
-  della colonna `vendite.fatture.data`. `CURRENT_DATE` resta in **25 tabelle e 67
-  funzioni**: sostituirlo ovunque è un cantiere a sé, non un effetto collaterale
-  di questo.
-* Brief: `docs/it/dev/work-done/2026/brief-db-numerazione-data-documento-e-sequenza.md` §4 DB-2.
+* `E_CONFIG_MANCANTE` — il fuso dell'azienda è assente, vuoto o non riconosciuto (lo solleva `script.fn_fuso_operativo`).
+
+---
+
+### Test
+
+* `db/pgtap/script/test-fuso-operativo-v1.sql` — l'oggi dell'azienda coincide col giorno aziendale di adesso, e non dipende dal fuso della sessione; il fuso vuoto o assente ferma la chiamata.
+* `db/pgtap/dbops/test-oggi-dal-fuso-aziendale-v1.sql` — il presidio sul catalogo: nessuna funzione, vista o default prende l'oggi dalla sessione.
+
+---
+
+### Note di migrazione
+
+* 2026-08-25 — nasce per la data dei documenti, quando si scopre che le fatture create fra la mezzanotte e le due di notte portavano la data del giorno prima.
+* 2026-10-08 — il fuso si valida quando lo si scrive, col registro dei parametri che puntano a una riga, e non più a ogni lettura.
+* 2026-10-09 — la lettura e la validazione del fuso passano a `script.fn_fuso_operativo`; l'oggi dell'azienda diventa la regola per tutto il codice del database.
 
 ---
 

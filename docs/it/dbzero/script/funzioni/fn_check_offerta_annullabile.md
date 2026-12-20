@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_offerta_annullabile.md" %}
 # ⚙️ Funzione `fn_check_offerta_annullabile`
 
 ```sql

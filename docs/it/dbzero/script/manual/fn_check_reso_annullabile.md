@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_reso_annullabile`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,16 +17,21 @@
 > * [script.fn_available_actions_reso](/dbzero/script/funzioni/fn_available_actions_reso) — la capability che **spegne** «Annulla» con lo stesso motivo
 > * [script.fn_check_disponibilita_uscita](/dbzero/script/funzioni/fn_check_disponibilita_uscita) — la domanda sulla merce, la stessa che la primitiva fa a uno storno
 > * [magazzino.fn_storna_movimenti_sorgente](/dbzero/magazzino/funzioni/fn_storna_movimenti_sorgente) — lo storno che il verbo scrive
-> * le gemelle: [script.fn_check_ordine_annullabile](/dbzero/script/funzioni/fn_check_ordine_annullabile), [script.fn_check_preventivo_annullabile](/dbzero/script/funzioni/fn_check_preventivo_annullabile)
+> * [script.fn_check_ordine_annullabile](/dbzero/script/funzioni/fn_check_ordine_annullabile) — la gemella sull'ordine
+> * [script.fn_check_preventivo_annullabile](/dbzero/script/funzioni/fn_check_preventivo_annullabile) — la gemella sul preventivo
+>
+> Guide:
+>
+> * [Gestione del magazzino](/guide/gestione-magazzino) — i carichi del reso e il loro storno
 
 ---
 
 ### 🎯 Scopo Principale
 
-Elenca i motivi, **ordinati**, che impediscono di **annullare** un reso. Risponde `[]` quando
-si può. Il verbo e il pulsante la leggono tutti e due: il pulsante «Annulla» si spegne col primo
-motivo, il verbo lo solleva. Prima di questa funzione il pulsante guardava solo gli accrediti, e
-il reso ri-spedito o con la merce già ripartita veniva rifiutato al clic, col pulsante acceso.
+Elenca, in ordine, i motivi che impediscono di annullare un reso; se si può, risponde con un elenco vuoto.
+
+Il verbo e il pulsante la leggono tutti e due: il pulsante «Annulla» si spegne col primo motivo, il verbo lo solleva.
+Così un reso ri-spedito o con la merce già ripartita non viene rifiutato al clic col pulsante acceso.
 
 ---
 
@@ -43,6 +48,15 @@ Le `reason_key` sono `vendite.reso.annulla_reason.{rispedito, con_accrediti, mer
 Tutti e tre sono stati che **cambiano** (si annulla l'accredito, si riporta la merce): il
 pulsante resta a video, grigio, col motivo, e l'array intero va in `reasons`. Lo stato e il
 permesso non sono qui: li dicono la matrice dei passaggi e il verbo.
+
+---
+
+### ⚠️ L'accredito si guarda per esistenza
+
+Il secondo motivo guarda se la riga del reso ha ancora un legame con un accredito, non lo stato delle rettifiche. Si
+scioglie da solo perché l'annullo dell'accredito cancella quel legame: se diventasse uno spegnimento, il reso non si
+potrebbe più annullare, in silenzio. La stessa regola vive nella check della rinuncia reversibile e nell'annullo
+dell'accredito della riga di reso: i tre posti si cambiano insieme.
 
 ---
 
@@ -94,8 +108,8 @@ cosa che non si vede sarebbe falso.
 
 ### Note di migrazione
 
-* 2026-12-12 — nasce con `brief-db-revisione-magazzino` (Q25 (c)): i due `EXISTS` del verbo e
-  quello della capability si ritirano, e entra il motivo della merce.
+* 2026-12-12 — nasce per riunire i motivi dell'annullo: prima il verbo controllava da sé ri-spedizioni e accrediti, e
+  il pulsante guardava solo gli accrediti. Entra il motivo della merce.
 
 ---
 

@@ -1,6 +1,6 @@
 # Guida — Gestione Preventivi vendita
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -617,8 +617,10 @@ l'attesa. Gli stessi motivi spengono i pulsanti **Emetti** e **Accetta** con il
 loro tooltip, perché bottone e database leggono la stessa funzione:
 [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati),
 chiamata da [script.fn_check_preventivo_emettibile](/dbzero/script/funzioni/fn_check_preventivo_emettibile)
-per l'emissione e da [vendite.trgfn_preventivi_guard_transizione](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione)
-per l'accettazione.
+per l'emissione e da [script.fn_check_preventivo_accettabile](/dbzero/script/funzioni/fn_check_preventivo_accettabile)
+per l'accettazione; il guard di transizione del preventivo
+([vendite.trgfn_preventivi_guard_transizione](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione))
+le chiama tutte e due e rifiuta col primo motivo.
 
 Per rimediare, l'operatore attende l'esito della pratica oppure corregge o
 toglie la riga: riportando il prezzo a un valore accettabile lo stato di

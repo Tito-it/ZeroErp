@@ -1,97 +1,70 @@
-## Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_efba`
+## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_efba`
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> **Vedi anche**
+> 👀 **Vedi anche**
 >
-[Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls)
+> Approfondimento tabelle:
 >
-**Funzioni correlate:**
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il conto di cui si chiede l'emittente
+> * [anagrafiche.emittenti_fiscali_billing_account](/dbzero/anagrafiche/tabelle/emittenti_fiscali_billing_account) — il legame esplicito fra un conto e un'azienda
 >
-[script.fn_get_emittenti_scope_sr_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) (scope SR canonico)
-> [script.fn_check_ba_visible_for_emittenti](/dbzero/script/funzioni/fn_check_ba_visible_for_emittenti) (visibilità BA via efba)
-> [script.fn_scope_ef_whitelist](/dbzero/script/funzioni/fn_scope_ef_whitelist) (adapter PK / entry-point)
+> Approfondimento funzioni:
 >
-**Tabelle correlate:**
+> * [script.fn_get_ba_emittente_sr_id](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id) — l'azienda di un conto
+> * [script.fn_get_emittenti_scope_sr_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) — il perimetro dell'utente, in soggetti-ruolo
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto, lo stesso delle policy
+> * [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — il guard che la usa
 >
-[anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account)
-> [anagrafiche.emittenti_fiscali_billing_account](/dbzero/anagrafiche/tabelle/emittenti_fiscali_billing_account)
+> Guide:
+>
+> * [Emittenti fiscali](/guide/emittenti-fiscali)
+> * [Linee guida SQL — §10.3 la logica di scope](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_)
 
 ---
+
 ### 🎯 Scopo Principale
-(rev 2026-06-01 — Ondata 2)
 
-Adapter **via_efba** dello scope `EF_WHITELIST` per `anagrafiche.billing_account`,
-che **non ha colonna emittente propria**. La visibilità operatore di un BA si
-ricava dalla mappatura `emittenti_fiscali_billing_account` (efba,
-specifico-o-default): un operatore vede il BA se è raggiungibile da **almeno uno
-degli emittenti nel proprio scope**.
-
-Riusa due canonici, **nessuna logica duplicata**:
-`script.fn_get_emittenti_scope_sr_ids` (scope dell'operatore) **∩**
-`script.fn_check_ba_visible_for_emittenti` (raggiungibilità del BA).
-Allinea la RLS al filtro già attivo lato ricerca (`fn_search_soggetti_universale`).
+Dice se un **billing account** è nel perimetro dell'utente, cioè se l'azienda del conto è fra quelle che l'utente vede. È la stessa composizione delle policy del conto, scritta per la domanda su un conto solo.
 
 ---
 
-### Parametri di input
+### L'azienda di un conto non è un fatto della riga
 
-| Parametro | Tipo | Descrizione |
-|-----------|------|-------------|
-| `p_auth_user_id` | `integer` | Utente applicativo (dal GUC `app.current_user_id`). |
-| `p_billing_account_id` | `anagrafiche.billing_account.id%TYPE` | BA target (la propria `id` della riga, nella policy). |
+Un conto non ha una colonna emittente: la sua azienda la dice `script.fn_get_ba_emittente_sr_id`, cioè il legame esplicito in `emittenti_fiscali_billing_account` se c'è, altrimenti l'azienda a cui un conto nuovo nascerebbe legato (quella di chi agisce, poi la predefinita). Per questo non è un modo di `script.fn_resolve_emittente_fiscale_id`, che risponde solo con fatti della riga.
 
----
-
-### Output / Semantica
-
-| Stato attore / scope | Risultato |
-|----------------------|-----------|
-| `auth_user_id` **NULL** (batch) | `true` (nessun filtro) |
-| Scope `NULL` (super_admin / whitelist vuota) | `true` (accesso globale) |
-| Scope `'{}'` (no identità OPERATORE attiva) | `false` (**fail-closed**) |
-| Scope whitelist | `true` solo se il BA è visibile via efba per almeno un emittente in scope |
+La funzione confronta quell'azienda col perimetro dell'utente (`script.fn_get_emittenti_scope_sr_ids`) con `script.fn_scope_ef_perimetro`, tutto in soggetti-ruolo: perimetro `NULL` = tutte le aziende, perimetro senza aziende = nessuna, conto senza azienda = no, utente assente = no.
 
 ---
 
-### Regole implementative
+### Chi la usa
 
-* `LANGUAGE plpgsql`, `STABLE`. Lo **scope** è query-constant (dipende solo
-  da `auth_user_id`): valutato una volta. Il costo **per-riga** è il lookup
-  `efba` dentro `fn_check_ba_visible_for_emittenti`, con indice su `efba`.
-  *(Il «benchmark pre-`ENABLE` §12» che questa riga citava è stato ritirato
-  il 2026-09-11 — vedi `analisi-attivazione-rls-db.md` §12.)*
-* `billing_account` ha già le policy portale/shop: la policy operatore è
-  **additiva** (OR), gated su `ruolo_applicativo = 'OPERATORE'`.
+`script.trgfn_doc_guard_emittente_ba`, il guard che controlla che l'emittente di un documento di vendita sia l'azienda che il suo conto risolve. Il guard è `SECURITY DEFINER` e la RLS non lo filtra: usa la funzione per decidere se il codice del conto può comparire nel messaggio d'errore, così chi non vede il conto non ne legge il codice.
 
 ---
 
-### Esempio d'uso
+### ⛔ Non sta nelle policy
 
-**Sul conto di una domanda sola**, da un verbo, un guard o il backend; chi legge
-l'utente di sessione si nomina come funzione (linee guida SQL §10.4):
-
-```sql
-SELECT script.fn_scope_ef_whitelist_via_efba(
-           script.fn_utente_di_sessione('<schema>.<funzione>'),
-           p_billing_account_id);
-```
-
-⛔ **Non da una policy.** In una policy la funzione girerebbe a ogni riga, e con lei
-il perimetro dell'utente. Le policy chiamano `script.fn_scope_ef_perimetro`, con la
-veste e il perimetro in sottoquery calcolate una volta per istruzione
-([linee guida SQL §10.3](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_)),
-e il presidio `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1` non ammette
-questa funzione in nessuna policy.
+Nessuna policy la chiama: le policy confrontano il perimetro con `script.fn_scope_ef_perimetro`, che riceve il perimetro calcolato una volta per istruzione, mentre questa funzione lo ricalcolerebbe a ogni riga. Il presidio `test-scope-ef-perimetro-una-volta-per-istruzione-v1` rifiuta ogni adattatore `fn_scope_ef_whitelist_via_*` in una policy. Le policy del conto scrivono la stessa composizione con le loro sottoquery.
 
 ---
 
-### ⭐ rev 2026-10-18 — non sta più nelle policy
+### ⚠️ Che cosa oggi non copre
 
-ChangeSet `20261018-49`: da plpgsql a sql, la stessa composizione delle sue policy: `fn_scope_ef_perimetro(fn_get_emittenti_scope_sr_ids(utente), fn_get_ba_emittente_sr_id(ba))`, in convenzione soggetto_ruolo. Stesse risposte. Le policy non la chiamano più (`20261018-50`):
-calcolano il perimetro una volta per istruzione con
-[`fn_scope_ef_perimetro`](fn_scope_ef_perimetro.md). Resta per la domanda su **un**
-emittente. Brief `brief-db-plancache-funzioni-con-query-incorporate` §5quinquies
-(ondata 2).
+La domanda «il conto è nel perimetro?» è scritta in tre modi: questa funzione, le policy del conto, e `script.fn_check_ba_visible_for_emittenti`, che il backend usa sopra la RLS e dove un perimetro vuoto vuol dire «nessuno» invece di «tutte».
+
+---
+
+### Test
+
+* `db/pgtap/script/test-scope-emittenti-fail-closed-v1.sql` — utente assente: no; perimetro ereditato: la stessa risposta delle policy.
+
+---
+
+### Note di migrazione
+
+* 2026-10-18 — da plpgsql a sql: prima scriveva a mano la stessa logica (perimetro vuoto = tutti, perimetro senza aziende = nessuno, conto senza azienda = no), ora compone le funzioni delle policy. L'utente assente, che prima dava sì, dà no. Nello stesso giro le policy smettono di chiamarla.
+
+---
 
 {% include-markdown "signature-core.md" %}

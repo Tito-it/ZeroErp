@@ -1,28 +1,47 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_vie_discendenti`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> • [dbops.fn_admin_merge_stradario](/dbzero/dbops/funzioni/fn_admin_merge_stradario)
-> • [storico.stradario_trasformazioni](/dbzero/storico/tabelle/stradario_trasformazioni)
+> Approfondimento tabelle:
+>
+> * [storico.stradario_trasformazioni](/dbzero/storico/tabelle/stradario_trasformazioni) — le trasformazioni delle vie, che la funzione percorre
+>
+> Approfondimento funzioni:
+>
+> * [dbops.fn_admin_merge_stradario](/dbzero/dbops/funzioni/fn_admin_merge_stradario) — chi scrive le trasformazioni
+>
+> Guide:
+>
+> * [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle) — i registri delle trasformazioni
 
 ---
+
 ### 🎯 Scopo Principale
 
-(rev 2026-08-21)
+Data una via, restituisce tutte quelle che ne sono derivate per trasformazione amministrativa, ciascuna col livello di
+profondità a cui si trova nella catena.
 
-Data una via, restituisce **tutte quelle che ne sono derivate** per trasformazione
-amministrativa, con il livello di profondità.
+---
 
-È una `WITH RECURSIVE` su `storico.stradario_trasformazioni`: risale la catena
-`via_id_orig → via_id_nuovo` fino a esaurirla.
+### Le trasformazioni si incatenano
 
-⭐ Serve perché le trasformazioni si **incatenano**: una via fusa in un'altra che a sua volta
-viene rinominata. Cercare un solo passo restituirebbe una risposta parziale — e parziale in
-modo silenzioso.
+Una via fusa in un'altra può essere a sua volta rinominata. Cercare un solo passo darebbe una risposta parziale, e
+parziale in modo silenzioso: per questo la funzione segue la catena da una via alla successiva, in
+`storico.stradario_trasformazioni`, finché ce ne sono, e restituisce ogni via trovata con il suo livello (1 per quelle
+derivate direttamente, 2 per le derivate di quelle, e così via).
 
-⚠️ Legge da `storico.stradario_trasformazioni`, che è uno dei quattro storici **la cui tabella
-viva non esiste più** ed è **vuoto**. Oggi questa funzione restituisce sempre zero righe: non è
-rotta, è senza dati.
+Le trasformazioni le registra `dbops.fn_admin_merge_stradario`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Nessuno la usa**: nessun oggetto del database, né il backend, né il frontend, né un test pgTAP la chiama.
+* **Una catena che torna su se stessa non finisce.** La ricerca segue i passaggi senza ricordare le vie già viste: se le
+  trasformazioni registrate formassero un giro (una via A diventa B, e B torna A), la funzione girerebbe senza fine.
+  Nessun vincolo della tabella impedisce un giro.
 
 ---
 

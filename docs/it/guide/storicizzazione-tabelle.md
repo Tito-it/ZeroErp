@@ -1,6 +1,6 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -234,7 +234,8 @@ operatore, privilegi, proprietario delle shadow).
   riga di mappa senza più madre. Deve restare vuota.
 * **Non tutto ciò che sta in `storico` è una shadow.** `comune_trasformazioni` e
   `stradario_trasformazioni` sono i **registri delle fusioni** di comuni e vie
-  (scritti da `fn_admin_merge_*`, letti da `fn_get_vie_discendenti`): non hanno una
+  (scritti da `fn_admin_merge_*`; li legge solo `fn_get_vie_discendenti`, che oggi nessuno
+  chiama): non hanno una
   madre, non hanno il trigger e non entrano nella mappa. Una shadow orfana — una
   tabella di storico la cui madre non esiste più — non è ammessa: va cancellata, e
   con lei i suoi resti (trigger rimasti sul nome vecchio, righe di mappa,
@@ -496,7 +497,7 @@ Da un punto di vista tecnico:
 | `p_table`  | TEXT      | Nome della tabella (uguale in operativo e storico)     |
 | `p_id`     | TEXT      | PK del record originario (passato come TEXT)           |
 | `p_fk_col` | TEXT      | Nome della colonna FK in storico (es. `'soggetto_id'`) |
-| `p_as_of`  | TIMESTAMP | Data/ora di validita desiderata                        |
+| `p_as_of`  | TIMESTAMPTZ | Istante di validita desiderato                       |
 
 **Restituisce:** `JSONB` — lo snapshot del record, o NULL se non trovato.
 
@@ -512,6 +513,14 @@ la risposta è NULL. Una data prima dell'emissione, o nel tempo passato in bozza
 che a quella data non era un fatto, e la riga di oggi sarebbe una risposta falsa. Un documento emesso ha
 sempre una versione dall'emissione in poi, per la testata e per le righe.
 
+⚠️ **Oggi non distingue le madri omonime.** La ricerca della versione filtra l'id della riga e la
+validità, non `origine_schema`: su una tabella di storico condivisa (`storico.ddt`, `storico.ordini` e le
+loro righe, che `acquisti` e `vendite` scrivono insieme, vedi
+[Di chi è una versione](#di-chi-e-una-versione-lo-scope-congelato)) può restituire la versione dell'altra
+madre con lo stesso id. Lo schema passato serve solo al ripiego sulla riga corrente. Il filtro su
+`origine_schema`, lo stesso che usa il trigger quando chiude la versione aperta, è deciso e non ancora
+fatto; vale anche per `fn_get_record_id_as_of`. Oggi nessun lettore di produzione chiama le due funzioni.
+
 **Esempio:** una riga sola, con lo snapshot risultante. Vedi
 [Area tecnica](#area-tecnica-esempi).
 
@@ -521,7 +530,7 @@ sempre una versione dall'emissione in poi, per la testata e per le righe.
 
 ### `fn_get_record_id_as_of` — ID record storico a una data
 
-Restituisce solo l'ID (come TEXT) del record di storico valido a un dato istante. A differenza di `fn_get_snapshot_as_of`, non ha fallback sulla tabella operativa: cerca esclusivamente nello storico.
+Restituisce solo l'ID (come TEXT) della versione valida a un dato istante: l'`id` della riga nella tabella di storico, non quello della riga originaria. A differenza di `fn_get_snapshot_as_of`, non ha fallback sulla tabella operativa: cerca esclusivamente nello storico, con lo stesso limite sulle madri omonime.
 
 Da un punto di vista tecnico:
 
@@ -531,7 +540,7 @@ Da un punto di vista tecnico:
 | `p_table`  | TEXT      | Nome della tabella               |
 | `p_id`     | TEXT      | PK del record originario         |
 | `p_fk_col` | TEXT      | Nome della colonna FK in storico |
-| `p_as_of`  | TIMESTAMP | Data/ora di validita desiderata  |
+| `p_as_of`  | TIMESTAMPTZ | Istante di validita desiderato |
 
 **Restituisce:** `TEXT` — l'ID del record storico, o NULL se nessuno snapshot valido.
 
@@ -680,7 +689,7 @@ flowchart TD
 
 * **Usare il provisioning automatico** — non creare tabelle di storico e trigger manualmente. Le regole `STORICO_PROVISION` e `STORICO` in `automation_rules_tbl` garantiscono struttura e naming coerenti
 * **Una tabella nuova di dati decisi entra nel registro** dal suo CSV, con la classe, e con la riga dello scope in `dbops.storico_scope_policy`
-* **Usare `fn_get_snapshot_as_of` per le query storiche** — non interrogare direttamente le tabelle di storico salvo per analisi massive
+* **Usare `fn_get_snapshot_as_of` per le query storiche** — non interrogare direttamente le tabelle di storico salvo per analisi massive. Sulle tabelle di storico condivise (DDT e ordini, d'acquisto e di vendita) oggi la funzione non distingue le due madri: vedi [`fn_get_snapshot_as_of`](#fn_get_snapshot_as_of-snapshot-a-una-data)
 * **Valutare l'indice GIN** per tabelle con molti record storici e necessita di query su campi specifici dello snapshot (`snapshot->>'campo'`)
 * **Non creare FK tra storico e tabella operativa** — la scelta e deliberata e non deve essere aggirata
 * **Verificare con dry-run** prima di applicare il provisioning in produzione: `SELECT dbops.fn_run_automations_storico_provision('CI', NULL, true);`
@@ -761,7 +770,7 @@ Una riga sola: l'oggetto JSONB del soggetto 123 come era il 15 giugno 2025.
 
 ```sql
 SELECT script.fn_get_snapshot_as_of(
-  'anagrafiche', 'soggetti', '123', 'soggetto_id', '2025-06-15'::timestamp
+  'anagrafiche', 'soggetti', '123', 'soggetto_id', '2025-06-15 00:00+02'::timestamptz
 );
 ```
 

@@ -1,6 +1,6 @@
 # Guida — Gestione dei Conti Bancari
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -238,8 +238,12 @@ l'uso e, se c'è, l'istanza, e restituisce il conto che vince la cascata, o nien
 3. il legame del soggetto;
 4. gli stessi tre gradini sull'uso `GENERICO`, se l'uso chiesto era un altro.
 
-Dentro un gradino vince il predefinito, poi il legame modificato più di recente. È la funzione che si interroga
-quando serve «il» conto; la vista serve a vedere il ventaglio e a capire perché ha vinto quello.
+Dentro un gradino vince il predefinito, poi il legame modificato più di recente. La vista serve a vedere il ventaglio
+e a capire perché ha vinto quello; la funzione è la risposta per quando serve «il» conto.
+
+⚠️ Oggi nessun verbo del database né il backend la chiamano: la scelta del conto in maschera legge la vista e la
+lascia all'operatore. La funzione aspetta il primo consumatore che deve decidere il conto da solo (per esempio
+l'incasso di una rata), che la userà invece di rifare la cascata sui legami.
 
 ---
 
@@ -268,7 +272,8 @@ attivo ha la sua data di attivazione, e c'è al più un mandato attivo per perim
 * Tenere **un solo conto in uso per ogni uso**: gli altri legami sono storici (`valido_al` passato), programmati
   (`valido_dal` futuro) o bloccati.
 * Per cambiare conto, uso o possessore di un legame, chiuderlo e aprirne uno nuovo: non si modifica.
-* Leggere il conto con `fn_get_conto_bancario_predefinito`, non con query sui legami.
+* Quando serve il conto da usare, chiederlo a `fn_get_conto_bancario_predefinito`, non ricostruire la cascata con
+  query sui legami.
 * Per gli incassi, legare il conto al **ruolo**: è il legame che i canali di incasso leggono.
 * Non cancellare un legame scaduto: resta con la sua data di fine, e lo storico lo conserva.
 * Un conto che la banca ha chiuso si ritira con `obsoleto_dal`, non si spegne. Se un suo legame è il predefinito, si

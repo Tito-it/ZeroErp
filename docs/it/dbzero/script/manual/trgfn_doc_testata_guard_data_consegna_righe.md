@@ -1,36 +1,62 @@
-## 📘 Documentazione Concettuale – Funzione `script.trgfn_doc_testata_guard_data_consegna_righe()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_doc_testata_guard_data_consegna_righe`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> • [script.fn_data_consegna_ammessa](/dbzero/script/manual/fn_data_consegna_ammessa) — la regola, e perché esiste
-> • [script.fn_doc_date_consegna_anteriori](/dbzero/script/manual/fn_doc_date_consegna_anteriori) — il lettore che conta le righe
-> • [script.trgfn_doc_righe_guard_data_consegna](/dbzero/script/manual/trgfn_doc_righe_guard_data_consegna) — il lato della riga
+> Approfondimento tabelle:
+>
+> * [vendite.ordini](/dbzero/vendite/tabelle/ordini) — montata con il documento `ORDINE_VENDITA`
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — montata con il documento `PREVENTIVO`
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_data_consegna_ammessa](/dbzero/script/funzioni/fn_data_consegna_ammessa) — la regola, e perché esiste
+> * [script.fn_doc_date_consegna_anteriori](/dbzero/script/funzioni/fn_doc_date_consegna_anteriori) — il lettore che trova le righe fuori regola
+> * [script.trgfn_doc_righe_guard_data_consegna](/dbzero/script/funzioni/trgfn_doc_righe_guard_data_consegna) — il lato della riga
+>
+> Guide:
+>
+> * [Gestione degli ordini](/guide/gestione-ordini) — le date di consegna dell'ordine
 
 ---
 
 ### 🎯 Scopo Principale
 
-(nato il 2026-10-13, dal collaudo)
+La data del documento non si sposta oltre le date di consegna già scritte sulle sue righe attive. È il lato opposto
+del guard di riga: senza, la regola si aggirerebbe dalla testata.
 
-**La data del documento non si sposta oltre le date di consegna già scritte
-sulle sue righe attive.** È il lato opposto del guard di riga: senza, la regola
-si aggirerebbe dalla testata (righe con la consegna il 20, poi la data
-dell'ordine spostata al 25).
+---
 
-| Montaggio | Argomenti |
-| --- | --- |
-| `trg_ordini_a10_guard_data_vs_consegne_righe_upd` | `('ORDINE')` |
-| `trg_preventivi_a10_guard_data_vs_consegne_righe_upd` | `('PREVENTIVO')` |
+### Il lato della testata
 
-`BEFORE UPDATE FOR EACH ROW WHEN (OLD.data IS DISTINCT FROM NEW.data)`, fascia
-`_a10_`. La data della testata la riscrive solo normalize, e solo in INSERT: il
-`WHEN` vede il valore vero. Fuori bozza la data del documento non cambia già
-(il lock della testata, `_a05_`, parla per primo): in pratica il guard lavora
-sulle bozze.
+Un esempio: righe con la consegna il 20, poi la data dell'ordine spostata al 25. Il guard di riga non vede niente,
+perché le righe non cambiano; questo guard sì. Le righe e le colonne da guardare le dice
+[fn_doc_date_consegna_anteriori](/dbzero/script/funzioni/fn_doc_date_consegna_anteriori); le righe spente non
+contano. Retrodatare il documento passa sempre.
 
-### 🚨 Il rifiuto
+Il guard è `BEFORE UPDATE` e scatta solo quando la data della testata cambia, nella fascia `_a10_`. Fuori bozza la
+data del documento è già ferma per il lock della testata, che parla prima: in pratica il guard lavora sulle bozze.
 
-`E_DOC_DATA_OLTRE_CONSEGNA_RIGHE` (`DATO_ERRATO`), campo `data`. La frase dice la
-data chiesta e la **consegna più bassa** fra quelle che resterebbero prima, cioè
-il limite oltre cui la data del documento non va. Le righe spente non contano.
-Retrodatare il documento passa sempre.
+---
+
+### Codici errore
+
+* `E_DOC_DATA_OLTRE_CONSEGNA_RIGHE` (`DATO_ERRATO`), campo `data` — la frase dice la data chiesta e la consegna più
+  bassa fra quelle che resterebbero prima, cioè il limite oltre cui la data del documento non va.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-data-consegna-vs-data-documento-v1.sql` — riga e testata, nei due versi.
+
+---
+
+### Note di migrazione
+
+* 2026-10-13 — nasce dal collaudo delle date di consegna, insieme al guard di riga.
+
+---
+
+{% include-markdown "signature-core.md" %}

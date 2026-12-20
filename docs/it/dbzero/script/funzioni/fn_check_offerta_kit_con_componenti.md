@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_offerta_kit_con_componenti.md" %}
 # ⚙️ Funzione `fn_check_offerta_kit_con_componenti`
 
 ```sql

@@ -1,119 +1,79 @@
-## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_canale_origine_immutable()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_canale_origine_immutable`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
-
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — una delle tre tabelle su cui è montata
+> * [vendite.ordini](/dbzero/vendite/tabelle/ordini) — idem
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — idem
 >
 > Approfondimento funzioni:
 >
-> [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)
+> * [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) — il lucchetto di colonna generico dell'automazione, con la porta del migratore
 >
 > Guide:
 >
-> [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) §6.4 — Tracciabilita' canale
-> [Linee Guida Trigger](/linee-guida-trigger) — convenzioni naming e fasi
-
-La trigger function **`script.trgfn_canale_origine_immutable()`** garantisce
-che la colonna `canale_origine` di una tabella transazionale non possa essere
-modificata dopo l'INSERT. E' una funzione generica (non hardcoded su una
-tabella specifica): viene riusata da piu' tabelle (`anagrafiche.billing_account`,
-`vendite.ordini`, `vendite.fatture`) tramite `CREATE TRIGGER ... UPDATE OF
-canale_origine ... EXECUTE FUNCTION script.trgfn_canale_origine_immutable()`.
+> * [Architettura multi-face auth](/guide/architettura-multi-face-auth) — §6.4, il canale di origine sui dati transazionali
+> * [Linee guida trigger](/linee-guida-trigger) — le fasi, e perché l'immutabilità parla in `a03`
 
 ---
 
 ### 🎯 Scopo Principale
 
-(latest review 20-04-2026)
+`script.trgfn_canale_origine_immutable` rifiuta la modifica di `canale_origine` dopo l'inserimento: il canale da cui una
+riga è nata (amministrazione, portale, shop) resta quello per sempre.
 
-* **Immutabilita' semantica del canale** — il `canale_origine` traccia l'origine
-  del record (ADMIN / PORTALE / SHOP). Una modifica retroattiva sarebbe una
-  riscrittura della storia del dato e invaliderebbe decisioni RLS gia' prese
-  sul record (es. shop customer che "all'improvviso" vede un ordine
-  originariamente portale).
-* **Difesa al livello giusto** — applicare la regola nel DB (trigger) garantisce
-  che sia rispettata anche da script di manutenzione, migrazioni ad-hoc,
-  accessi diretti via psql. Il service layer non e' unica linea di difesa.
-* **Genericita'** — unica funzione riusata su N tabelle, invece di N funzioni
-  duplicate. Il trigger viene applicato con `UPDATE OF canale_origine`:
-  scatta **solo se** la colonna e' esplicitamente nel SET dell'UPDATE,
-  evitando overhead su UPDATE che toccano altre colonne.
+È una funzione sola, montata su più tabelle: oggi il billing account, gli ordini di vendita e le fatture di vendita.
 
 ---
 
-### Logica
+### Perché il canale non cambia
 
-1. Confronta `NEW.canale_origine` con `OLD.canale_origine` usando
-   `IS DISTINCT FROM` (gestione NULL-safe).
-2. Se uguali (no-op o UPDATE con stesso valore): `RETURN NEW`, operazione
-   accettata senza errore.
-3. Se diversi: chiama `script.fn_log_and_raise_error` con codice
-   `E_CANALE_ORIGINE_IMMUTABILE` (id 385). Il raise interrompe la transazione.
+Il canale dice da dove è nato il dato, e su di esso si sono prese decisioni di visibilità: cambiarlo dopo riscriverebbe
+la storia della riga, e un cliente dello shop potrebbe vedere all'improvviso un ordine nato dal portale. Se il canale è
+sbagliato, la riga si annulla e se ne crea una nuova.
 
-Context di errore riportato nel payload JSONB:
-
-* `op` — operazione (`TG_OP`, normalmente `UPDATE`)
-* `schema` — `TG_TABLE_SCHEMA` (es. `anagrafiche`, `vendite`)
-* `tabella` — `TG_TABLE_NAME` (es. `billing_account`, `ordini`, `fatture`)
-* `old_canale` — valore precedente
-* `new_canale` — valore tentato
-
-Il messaggio descrittivo include schema/tabella/old/new per debug.
+La regola sta nel database, e vale anche per script di manutenzione e accessi diretti. A differenza del lucchetto di
+colonna generico (`script.trgfn_lock_columns`), non ha la porta del migratore: la colonna non cambia per nessuno.
 
 ---
 
-### Applicazione
+### Come è montata
 
-Trigger creati dalla migration `20260420-04`:
+Ogni tabella ha il suo trigger `trg_<tabella>_a03_canale_origine_immutable_upd`, `BEFORE UPDATE OF canale_origine`, per
+riga. La fase è `a03`, quella dell'immutabilità, che parla prima di chi legge i padri o giudica la riga.
 
-* `trg_billing_account_a03_canale_origine_immutable_upd` su
-  `anagrafiche.billing_account`
-* `trg_ordini_a03_canale_origine_immutable_upd` su
-  `vendite.ordini` (schema prefisso per evitare collisione con
-  `acquisti.ordini`)
-* `trg_fatture_a03_canale_origine_immutable_upd` su
-  `vendite.fatture`
-
-Tutti:
-
-* Timing: **BEFORE UPDATE OF canale_origine**
-* Fase: **_a10_** (guard/block)
-* Scope: **FOR EACH ROW**
+* Un aggiornamento che non nomina la colonna non fa scattare il trigger.
+* Un aggiornamento che la riscrive col valore che ha già passa: si rifiuta solo un cambio vero.
+* L'inserimento non è toccato: il canale si sceglie lì.
 
 ---
 
-### Codice errore sollevato
+### Codici errore
 
-**`E_CANALE_ORIGINE_IMMUTABILE`** (id 385) — `config.messaggi_errore` CSV.
-
-Messaggio: "Canale origine su `<schema>.<tabella>`: la colonna
-canale_origine e' immutabile post-INSERT."
-
-Causa: un UPDATE ha cercato di modificare `canale_origine` su un record
-esistente. Soluzione documentata: non modificare la colonna; se serve
-cambiare canale, annullare il record e crearne uno nuovo.
+* `E_CANALE_ORIGINE_IMMUTABILE` — un aggiornamento cambia `canale_origine`. Il messaggio nomina lo schema e la tabella;
+  il canale di prima e quello tentato stanno nel contesto del registro errori.
 
 ---
 
-### Quando NON si applica
+### Test
 
-* INSERT: il trigger non scatta (solo UPDATE). Il valore di
-  `canale_origine` viene settato all'INSERT e resta valido.
-* UPDATE che non tocca `canale_origine`: `UPDATE OF canale_origine` non
-  scatena il trigger. Performance OK per UPDATE frequenti su altre
-  colonne.
-* UPDATE con stesso valore (`canale_origine = canale_origine`): il trigger
-  scatta ma `IS DISTINCT FROM` ritorna false → `RETURN NEW` senza errore.
-  Idempotenza.
-* DELETE: non scatta.
+* `db/pgtap/shop/test-canale-origine-immutable.sql` — riscrivere lo stesso canale passa (2); cambiarlo su billing
+  account, ordine e fattura è rifiutato (3-5).
+* `db/pgtap/dbops/test-immutabilita-parla-per-prima-v1.sql` — la funzione è fra quelle dell'immutabilità, montate in
+  fase `a03`.
 
 ---
 
-### Note implementative
+### Note di migrazione
 
-* `LANGUAGE plpgsql` — necessario per il RAISE tramite
-  `fn_log_and_raise_error`.
-* Non `STABLE` / `IMMUTABLE` — non ha senso etichettare una trigger function.
-* Riutilizzata via `EXECUTE FUNCTION`: non e' una "trigger-generator", e'
-  la stessa fn su N tabelle. Il context (schema/tabella) e' sempre
-  disponibile via `TG_TABLE_*`.
+* 2026-04-20 — nasce con i tre trigger.
+* 2026-08-18 — il messaggio riceve schema e tabella come due valori, uno per segnaposto: prima riceveva una frase già
+  composta, e la composizione falliva con un errore tecnico al posto di quello di dominio.
+
+---
+
+{% include-markdown "signature-core.md" %}

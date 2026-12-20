@@ -1,49 +1,44 @@
-## 📘 Documentazione Concettuale – Funzione `script.log()`
+## 📘 Documentazione Concettuale – Funzione `script.log`
 
-> 📄 **È una façade: non fa il lavoro, lo delega.**
-> Il motore è [script.fn_log_error_only](/dbzero/script/funzioni/fn_log_error_only), dove sta
-> la documentazione del meccanismo di log.
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_log_error_only](/dbzero/script/funzioni/fn_log_error_only) — il motore a cui gira la chiamata
+> * [script.fn_log](/dbzero/script/funzioni/fn_log) — la façade gemella, senza i valori del messaggio
+> * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — l'altra strada: registra e solleva
+>
+> Guide:
+>
+> * [Messaggi di Errore e Generazione Log](/guide/Messaggi-di-Errore-e-Generazione-Log) — il modello di errore e le funzioni di supporto
 
 ---
+
 ### 🎯 Scopo Principale
 
-(rev 2026-08-21)
-
-Una **façade** è una funzione che offre una firma più comoda davanti a un'altra: riempie i
-parametri che al chiamante non interessano e gira la chiamata. Qui il corpo è una riga sola,
-e il `COMMENT` della funzione usa esattamente questa parola.
-
-
-`script.log` è la **forma completa a 6 argomenti**, con il `VARIADIC` per i valori che
-`format()` sostituirà nei segnaposto del messaggio:
-
-```sql
-SELECT script.fn_log_error_only($1,$2,$3,$4,$5, VARIADIC $6);
-```
+Façade di `script.fn_log_error_only` con la firma completa: registra un errore nel registro fuori
+transazione senza sollevare, e gira al motore tutti gli argomenti, compresi i valori per i segnaposto
+del messaggio.
 
 ---
 
-### 🔴 Nessuno la chiama
+### È una façade: il lavoro lo fa il motore
 
-Misurato il 2026-08-21 sui corpi PL/pgSQL del database vivo:
+Una façade offre una firma diversa davanti a un'altra funzione e gira la chiamata. Questa non riempie
+niente: inoltra i sei argomenti di `script.fn_log_error_only` così come li riceve, e ne ha solo un nome
+più corto. Il comportamento — il canale di log, il ripiego sul codice non a catalogo, il fatto che non
+solleva mai — è quello del motore, descritto nella sua scheda.
 
-| Forma | Chiamanti |
-|---|---:|
-| `script.fn_log_error_only` (il motore) | **5** |
-| `script.fn_log` (4 argomenti) | **0** |
-| `script.log` (6 argomenti) | **0** |
+---
 
-Chi logga chiama **direttamente il motore**, oppure passa da
-[script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — che è
-l'altra strada, quella che logga *e* solleva.
+### ⚠️ Che cosa oggi non copre
 
-Sono quindi comodità costruite e mai adottate. Non fanno danno: costano una riga di SQL e
-nessuna esecuzione. Ma **documentarle come «il modo per loggare» sarebbe fuorviante**, perché
-il modo reale è un altro — ed è la ragione per cui questa pagina rimanda al motore invece di
-descrivere il meccanismo una seconda volta.
-
-⚠️ Prima di eliminarle: non essendo chiamate da nessun corpo PL/pgSQL, resta da verificare che
-non le usi il backend o uno script.
+* Nessun oggetto del database né il backend la usa: chi registra senza sollevare chiama direttamente
+  `script.fn_log_error_only`, chi registra e solleva passa da `script.fn_log_and_raise_error`. Non la
+  chiamano nemmeno i test pgTAP; la nomina solo il controllo delle forme dei changeSet, fra le funzioni
+  di log che inoltrano il `tx_id`.
 
 ---
 

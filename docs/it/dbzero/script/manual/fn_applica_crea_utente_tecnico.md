@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_applica_crea_utente_tecnico`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -41,4 +41,12 @@ SQL §11.8, `v_fn_riservate`).
 
 La chiamano il verbo, dopo il permesso, e la fixture dei pgTAP, solo dove sono ammessi i dati di sviluppo.
 
-Test: `db/pgtap/script/test-fn-crea-utente-tecnico.sql`.
+---
+
+### Test
+
+* `db/pgtap/script/test-fn-crea-utente-tecnico.sql` — le regole della creazione, passando dal verbo.
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,49 +1,68 @@
-## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_componenti_ricalcola_padre()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_componenti_ricalcola_padre`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [script.fn_ricalcola_prezzo_padre_da_componenti](/dbzero/script/funzioni/fn_ricalcola_prezzo_padre_da_componenti) — funzione pura chiamata internamente
-> [vendite.preventivi_righe_componenti](/dbzero/vendite/tabelle/preventivi_righe_componenti) — prima tabella che la usa
-
-Trigger function **AFTER INSERT OR UPDATE OR DELETE** generica del pattern BoM CASO A. Dopo ogni modifica a un componente, ricalcola `prezzo_unitario` della riga padre come `SUM(figli.prezzo_unitario × coeff_qta_snapshot)` sui figli attivi.
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi_righe_componenti](/dbzero/vendite/tabelle/preventivi_righe_componenti) — una delle cinque tabelle di componenti su cui è montata
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_ricalcola_prezzo_padre_da_componenti](/dbzero/script/funzioni/fn_ricalcola_prezzo_padre_da_componenti) — il ricalcolo, con i suoi tre casi e la provenienza
+> * [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — il guard della riga in attesa di approvazione, che vede anche questa scrittura
+>
+> Guide:
+>
+> * [Gestione Listini e Pricing](/guide/gestione-listini) — il prezzo di un kit dai suoi componenti
 
 ---
 
 ### 🎯 Scopo Principale
 
-Mantiene il prezzo della riga padre composita CASO A sempre coerente con i prezzi dei suoi componenti. Il prezzo padre è **derivato, non inserito direttamente**: qualsiasi modifica (INSERT, UPDATE, DELETE) a un componente propaga automaticamente il ricalcolo.
+Dopo ogni inserimento, modifica o cancellazione di un componente di kit, ricalcola il prezzo della riga del kit
+attraverso `script.fn_ricalcola_prezzo_padre_da_componenti`. Il prezzo della riga del kit è derivato dai componenti,
+e nessuna modifica di un componente lo lascia indietro.
 
 ---
 
-### TG_ARGV layout
+### Il trigger trova la riga, il ricalcolo lo fa la funzione
 
-```
-TG_ARGV[0]  schema          (es. 'vendite')
-TG_ARGV[1]  tab_padre       (es. 'preventivi_righe')
-TG_ARGV[2]  tab_figli       (es. 'preventivi_righe_componenti')
-TG_ARGV[3]  col FK figli->padre (es. 'riga_preventivo_id')
-```
+Il trigger legge dalla riga coinvolta (quella vecchia sulla cancellazione, la nuova negli altri casi) l'id della riga
+del kit e passa alla funzione lo schema, le due tabelle e la colonna che le lega, ricevuti dal montaggio. Il prezzo
+che ne esce segue i tre casi della funzione: zero senza componenti attivi, vuoto se un componente non ha prezzo,
+altrimenti la somma di prezzo per coefficiente; con il prezzo, la funzione scrive la provenienza `COMPONENTI`.
 
----
-
-### Logica
-
-Legge l'id della riga padre dalla riga coinvolta (`OLD` per DELETE, `NEW` per INSERT/UPDATE) tramite SQL dinamico su `TG_ARGV[3]`, poi chiama `script.fn_ricalcola_prezzo_padre_da_componenti(...)`.
-
-Ritorna `NULL` (AFTER trigger, valore di ritorno ignorato da PostgreSQL).
+È montato `AFTER INSERT OR UPDATE OR DELETE`, nella fase `_z90_`, sui componenti di preventivi, ordini, DDT,
+contratti ed eccezioni d'offerta.
 
 ---
 
-### Applicazione
+### La scrittura sulla riga del kit passa dai suoi trigger
 
-- Timing: **AFTER INSERT OR UPDATE OR DELETE**
-- Fase: **`_z90_`** (effetto finale)
-- Scope: **FOR EACH ROW**
-- Trigger name: `trg_<tabella>_z90_ricalcola_padre_ins_upd_dlt`
+L'aggiornamento della riga del kit attraversa i trigger di quella tabella: il ricalcolo dei totali del documento,
+dove la tabella lo monta, e, su preventivi, contratti ed eccezioni d'offerta, il guard
+`script.trgfn_righe_guard_pending`, che rifiuta un prezzo cambiato quando la riga è in attesa di approvazione.
 
 ---
 
-### Note operative
+### ⚠️ Che cosa oggi non copre
 
-- Il ricalcolo aggiorna `preventivi_righe.prezzo_unitario`, che a sua volta attiva il trigger `_z90_ricalcola_totali` sulla testata preventivo — la catena è intenzionale.
-- L'UPDATE sul padre ha un guard (`trgfn_preventivi_righe_guard_pending`) che blocca modifiche struttura se la riga padre è PENDING. Questo caso non dovrebbe mai verificarsi su righe padre CASO A (il prezzo padre non è soggetto a workflow L3 diretto).
+* **I componenti sotto una riga che non porta un prezzo proprio.** Su contratti ed eccezioni d'offerta una riga di
+  adesione o di esclusione deve avere il prezzo vuoto. Nessun trigger dei componenti impedisce un componente sotto
+  una riga così: il ricalcolo che questo trigger lancia ci scrive un prezzo, e l'operazione finisce nel rifiuto grezzo
+  del vincolo della tabella.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-preventivi-righe-componenti-v1.sql` — il montaggio e il prezzo del kit che segue i
+  componenti.
+* `db/pgtap/vendite/test-righe-e-componenti-le-altre-famiglie-v1.sql` — i montaggi sulle altre famiglie di documenti.
+* `db/pgtap/vendite/test-righe-gemelle-secondo-giro-v1.sql` — le tabelle gemelle montano gli stessi trigger.
+
+---
+
+{% include-markdown "signature-core.md" %}

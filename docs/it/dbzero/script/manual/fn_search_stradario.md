@@ -1,143 +1,85 @@
-## Documentazione Concettuale -- Funzione `script.fn_search_stradario()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_search_stradario`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> **Vedi anche**
+> 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-[config.stradario](/dbzero/config/tabelle/stradario)
-> [config.stradario_generale](/dbzero/config/tabelle/stradario_generale)
-> [config.toponomastica](/dbzero/config/tabelle/toponomastica)
-> [config.comuni](/dbzero/config/tabelle/comuni)
-> [config.codici_postali](/dbzero/config/tabelle/codici_postali)
+> * [config.stradario](/dbzero/config/tabelle/stradario) — la via di un comune, col suo CAP: è ciò che restituisce
+> * [config.stradario_generale](/dbzero/config/tabelle/stradario_generale) — il nome della via e la sua forma normalizzata
+> * [config.toponomastica](/dbzero/config/tabelle/toponomastica) — il toponimo, solo se attivo
+> * [config.comuni](/dbzero/config/tabelle/comuni) — il filtro principale
+> * [config.codici_postali](/dbzero/config/tabelle/codici_postali) — il CAP della via
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-[anagrafiche.fn_get_or_create_indirizzo_dettaglio](/dbzero/anagrafiche/manual/fn_get_or_create_indirizzo_dettaglio)
+> * [script.fn_search_stradario_generale](/dbzero/script/funzioni/fn_search_stradario_generale) — la ricerca delle vie senza comune
+> * [script.fn_norm_via](/dbzero/script/funzioni/fn_norm_via) — la regola che scrive la colonna su cui si cerca
+> * [anagrafiche.fn_get_or_create_indirizzo_dettaglio](/dbzero/anagrafiche/funzioni/fn_get_or_create_indirizzo_dettaglio) — il civico sulla via scelta
 >
-**Guide:**
+> Guide:
 >
-[Gestione degli indirizzi](/guide/gestione-degli-indirizzi)
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — stradario e inserimento di un indirizzo normalizzato
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 13-03-2026)
-Ricerca vie (stradario) per autocomplete frontend. L'utente seleziona
-un comune e cerca una via nel comune selezionato.
 
-Pattern coerente con `fn_search_soggetti_universale` — funzione STABLE in `script`,
-usata dal backend come entry point di ricerca. La ricerca dei civici, invece, non è
-una funzione del database: la fa il backend leggendo `anagrafiche.vw_indirizzi_dettaglio`.
-
-**Flusso utente tipico:**
-
-1. Seleziona un comune (autocomplete comuni)
-2. Cerca una via nel comune selezionato (questa funzione)
-3. Inserisce il civico manualmente
-4. Il backend chiama `fn_get_or_create_indirizzo_dettaglio` per ottenere/creare il civico
+Cerca le vie di `config.stradario` per l'autocompletamento dell'indirizzo: per comune, per testo
+o per tutte e due le cose, e restituisce ogni via con comune, provincia e CAP.
 
 ---
 
-⭐ Restituisce solo le vie **vive**: una via soppressa (`obsoleto_dal` valorizzata, fusa in
-un'altra) non si propone più.
+### Il percorso dell'utente
 
-### Parametri
+1. L'utente sceglie un comune.
+2. Cerca la via in quel comune: è questa funzione, chiamata dal backend.
+3. Scrive il civico, e il backend trova o crea il civico sulla via scelta con
+   `anagrafiche.fn_get_or_create_indirizzo_dettaglio`.
 
-| Parametro     | Tipo                      | Obbligatorio | Default | Note                                                     |
-| ------------- | ------------------------- | :----------: | ------- | -------------------------------------------------------- |
-| `p_comune_id` | `config.comuni.id%TYPE`   |    No*       | `NULL`  | Filtra per comune (caso principale). Guard: se fornito, > 0. |
-| `p_search`    | `text`                    |    No*       | `NULL`  | Testo ILIKE su `indirizzo_normalizzato`. Normalizzato con BTRIM. |
-| `p_limit`     | `integer`                 |    No        | `30`    | Max righe restituite.                                    |
-
-> Almeno uno tra `p_comune_id` e `p_search` deve essere valorizzato.
-> Errore `E_ADMIN_VALIDAZIONE` se entrambi NULL/vuoti.
+La ricerca dei civici non è una funzione del database: il backend legge
+`anagrafiche.vw_indirizzi_dettaglio`.
 
 ---
 
-### Valore di ritorno
+### Che cosa propone
 
-RETURNS TABLE con le seguenti colonne:
-
-| Colonna                  | Tipo                                          | Fonte                            |
-| ------------------------ | --------------------------------------------- | -------------------------------- |
-| `stradario_id`           | `config.stradario.id%TYPE`                    | PK stradario                     |
-| `toponimo`               | `config.toponomastica.descrizione%TYPE`       | Es. "Via", "Piazza"             |
-| `denominazione`          | `config.stradario_generale.descrizione%TYPE`  | Es. "Roma", "Garibaldi"         |
-| `indirizzo_normalizzato` | `config.stradario_generale.indirizzo_normalizzato%TYPE` | Es. "VIA ROMA"      |
-| `comune_id`              | `config.comuni.id%TYPE`                       | ID comune                        |
-| `comune_descrizione`     | `config.comuni.descrizione%TYPE`              | Es. "ROMA"                      |
-| `provincia_sigla`        | `config.province.sigla%TYPE`                  | Es. "RM"                        |
-| `codice_postale_id`      | `config.codici_postali.id%TYPE`               | ID codice postale                |
-| `cap`                    | `config.codici_postali.codice%TYPE`           | Es. "00100"                     |
+* Almeno un criterio: il comune o un testo non vuoto (gli spazi in testa e in coda non contano).
+  Senza il comune il testo cerca in tutti i comuni.
+* Solo le vie **vive**: una via soppressa (fusa in un'altra, con `obsoleto_dal` valorizzata) non si
+  propone più.
+* Solo le vie di un toponimo **attivo**.
+* Il testo si cerca dentro la forma normalizzata della via (`indirizzo_normalizzato`: toponimo e
+  nome in minuscolo, senza accenti né punteggiatura, per esempio «via roma»), senza distinguere
+  maiuscole e minuscole.
+* Ordinate per forma normalizzata, al massimo il numero di righe richiesto (30 se non si dice).
 
 ---
 
-### Logica di funzionamento
+### ⚠️ Che cosa oggi non copre
 
-1. **Normalizzazione** `p_search`: `NULLIF(BTRIM(...), '')`.
-2. **Guard**: almeno un criterio (p_comune_id o p_search). `p_comune_id > 0` se fornito.
-3. **JOIN**:
-   `stradario` → `stradario_generale` → `toponomastica`
-   `stradario` → `comuni` → `province` (LEFT JOIN)
-   `stradario` → `codici_postali`
-4. **Filtri**:
-   - `toponomastica.attivo = TRUE` (esclude toponimi disattivati)
-   - `comune_id = p_comune_id` (se fornito)
-   - `indirizzo_normalizzato ILIKE '%' || v_search || '%'` (se fornito)
-5. **ORDER BY** `indirizzo_normalizzato`, `stradario.id`
-6. **LIMIT** `p_limit`
+* **Il testo cercato non passa dalla regola che ha scritto la colonna.** La colonna è senza accenti
+  e con la punteggiatura cambiata in spazio, il testo cercato no: una via con apostrofo o accento
+  non si trova scrivendola come si scrive («sant'angelo» non trova niente, «sant angelo» sì).
+  La stessa cosa vale per `script.fn_search_stradario_generale`.
+* I caratteri `%` e `_` nel testo valgono come caratteri jolly.
 
 ---
 
-### Indici utilizzati
+### Codici errore
 
-| Indice                                | Tabella                    | Tipo     | Scopo                          |
-| ------------------------------------- | -------------------------- | -------- | ------------------------------ |
-| `ix_stradario_generale_norm_trgm`     | `config.stradario_generale`| GIN trgm | ILIKE su indirizzo_normalizzato|
-| `ix_config_stradario_comune_id`       | `config.stradario`         | B-Tree   | Filtro per comune              |
-| `ix_config_stradario_codice_postale_id` | `config.stradario`       | B-Tree   | JOIN codici_postali            |
+* `E_ADMIN_VALIDAZIONE` — né comune né testo, oppure un id di comune zero o negativo.
 
 ---
 
-### Esempi di utilizzo
+### Test
 
-```sql
--- 1) Ricerca vie in un comune specifico
-SELECT * FROM script.fn_search_stradario(
-    p_comune_id := 4517,
-    p_limit := 20
-);
-
--- 2) Ricerca fuzzy per nome via in un comune
-SELECT * FROM script.fn_search_stradario(
-    p_comune_id := 4517,
-    p_search := 'ROMA',
-    p_limit := 10
-);
-
--- 3) Ricerca solo per nome via (tutti i comuni)
-SELECT * FROM script.fn_search_stradario(
-    p_search := 'GARIBALDI',
-    p_limit := 30
-);
-
--- 4) Errore: nessun criterio
-SELECT * FROM script.fn_search_stradario();
--- → E_ADMIN_VALIDAZIONE
-```
-
----
-
-### Caratteristiche tecniche
-
-* **Volatilita'**: `STABLE` + `PARALLEL SAFE` — non modifica dati
-* **Linguaggio**: PL/pgSQL
-* **Tipi colonne**: `%TYPE` per allineamento automatico
-* **Error handling**: `script.fn_log_and_raise_error` (log persistente + raise)
-* **Performance**: con `p_comune_id` il numero di vie e' contenuto
-  (un comune ha mediamente poche centinaia di vie). L'indice trigram su
-  `stradario_generale.indirizzo_normalizzato` supporta la ricerca fuzzy.
+* `db/pgtap/script/test-fn-search-stradario.sql` — ricerca per comune, per testo e combinata, il
+  limite di righe, i due errori. Il testo usato è preso dalla colonna normalizzata, quindi non
+  prova un testo con accenti o apostrofi.
+* `db/pgtap/dbops/test-fusioni-comune-stradario-v1.sql` (test 31) — la via soppressa da una fusione
+  non si propone.
 
 ---
 

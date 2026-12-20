@@ -1,83 +1,85 @@
-## 📘 Documentazione Concettuale – Funzione `script.trgfn_config_sistema_codici_sync_gen_codice()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_config_sistema_codici_sync_gen_codice`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Guide generali:**    
+> Approfondimento tabelle:
 >
-• [Automazione DB](/guide/automazione-db)    
+> * [config.sistema_codici](/dbzero/config/tabelle/sistema_codici) — la tabella su cui è montato: una riga per tipo di codice
 >
-**Approfondimento tabelle:**    
+> Approfondimento funzioni:
 >
-• [config.sistema_codici](/dbzero/config/manual/sistema_codici)    
+> * [script.fn_generate_codice](/dbzero/script/funzioni/fn_generate_codice) — compone il codice, chiamata dai trigger generati
 >
-**Approfondimento funzioni:**    
+> Guide:
 >
-• [script.fn_generate_codice](/dbzero/script/manual/fn_generate_codice)    
-> • [script.fn_log_and_raise_error](/dbzero/script/manual/fn_log_and_raise_error)    
+> * [Automazione DB](/guide/automazione-db) — §7, la generazione automatica di codici e numeri
 
 ---
+
 ### 🎯 Scopo Principale
-La funzione `script.trgfn_config_sistema_codici_sync_gen_codice()` mantiene **sincronizzati**
-trigger e trigger function per la **generazione automatica dei codici/numero** in base a
-`config.sistema_codici`.
 
-Viene eseguita **AFTER INSERT/UPDATE/DELETE** su `config.sistema_codici` e:
+`script.trgfn_config_sistema_codici_sync_gen_codice` tiene allineata la generazione dei codici con `config.sistema_codici`:
+per ogni riga con la generazione accesa crea la sequenza della colonna da numerare, una funzione e un trigger sulla
+tabella che la porta; li toglie quando la riga si spegne, si cancella o cambia bersaglio.
 
-* crea o aggiorna la trigger function `trgfn_<tabella>_gen_codice`;
-* crea o aggiorna il trigger `trg_<tabella>_a10_gen_codice_ins_upd`;
-* rimuove entrambi se `usa_sequenza = false` o se la configurazione viene eliminata.
+È montata `AFTER INSERT, UPDATE, DELETE` su `config.sistema_codici`. Funzioni e trigger generati non si scrivono a mano:
+su un database costruito da zero nascono quando il seed scrive la configurazione.
 
 ---
 
-### Logica principale
+### Che cosa genera
 
-1. **DELETE** su `config.sistema_codici`  
-   Rimuove trigger e trigger function associate alla tabella target.
+Per una riga con `usa_sequenza` acceso, nella tabella e nello schema che la riga indica:
 
-2. **UPDATE** con cambio target (schema/tabella/colonna)  
-   Rimuove trigger/function precedenti e rigenera quelle nuove.
+* la **sequenza** `<tabella>_<colonna>_seq`, se non c'è ancora: la crea questo trigger, non `script.fn_generate_codice`,
+  che la richiede già presente;
+* la **funzione** `trgfn_<tabella>_gen_codice`, col suo COMMENT: quando la colonna arriva vuota (NULL o zero per una
+  colonna numerica, NULL o solo spazi per una di testo) ci scrive `script.fn_generate_codice` del tipo; un valore dato da
+  chi scrive resta il suo;
+* il **trigger** `trg_<tabella>_a10_gen_codice_ins_upd`, `BEFORE INSERT OR UPDATE` della sola colonna numerata.
 
-3. **INSERT/UPDATE con `usa_sequenza = true`**  
-   Genera la trigger function e il trigger, con condizione coerente al tipo colonna:
-
-   * **numerica**: `NEW.<colonna> IS NULL OR NEW.<colonna> = 0`
-   * **testuale**: `NEW.<colonna> IS NULL OR btrim(NEW.<colonna>::text) = ''`
-
-4. **INSERT/UPDATE con `usa_sequenza = false`**  
-   Rimuove trigger/function e non applica automazioni.
+Una riga accesa senza schema, tabella o colonna, o con una colonna che non esiste, è rifiutata.
 
 ---
 
-### Effetto sul runtime
+### Che cosa toglie
 
-Quando la colonna target e` NULL/vuota, il trigger invoca:
-
-```sql
-NEW.<colonna> := script.fn_generate_codice('<codice_interno>');
-```
-
-Questo genera il valore secondo la configurazione e crea la sequenza automatica
-`<schema>.<tabella>_<colonna>_seq` se assente.
+Quando la riga si cancella, spegne la generazione o cambia schema, tabella o colonna, il trigger e la funzione del
+bersaglio vecchio si tolgono. La **sequenza resta**: la numerazione non riparte da capo se la generazione si riaccende.
 
 ---
 
-### Naming generato
+### ⚠️ Che cosa oggi non copre
 
-* **Trigger function**: `trgfn_<tabella>_gen_codice`
-* **Trigger**: `trg_<tabella>_a10_gen_codice_ins_upd`
+* **Due righe sulla stessa tabella si sovrascrivono.** Funzione e trigger generati portano nel nome la sola tabella, non
+  la colonna, e `config.sistema_codici` è unica solo sul `codice_interno` e sul prefisso. Una seconda riga sulla stessa
+  tabella, per un'altra colonna, riscrive la funzione e il trigger della prima; cancellarne una toglie il generatore
+  anche all'altra. La regola «un generatore per tabella», col vincolo di unicità, è decisa e non ancora fatta.
+* **Un bersaglio ritirato scritto nel corpo.** Ogni ramo che toglie un generatore prova anche a togliere il trigger del
+  generatore di `vendite.attivita_fatturabili_lotti`, una tabella che non esiste più, qualunque sia la riga toccata.
+  Oggi il tentativo fallisce in silenzio; se una tabella con quel nome rinascesse, qualunque riga spenta le toglierebbe
+  il generatore.
+* **Nomi solo minuscoli.** La sequenza si nomina quotando a parte schema, tabella e colonna: regge solo con nomi in
+  minuscolo.
 
 ---
 
-### ⚠️ Errori gestiti
+### Codici errore
 
-La funzione usa `script.fn_log_and_raise_error` se:
+* `E_SEQUENZA_NON_CONFIGURATA` — la riga ha la generazione accesa ma le manca lo schema, la tabella o la colonna.
+* `E_QUERY_FAILED_SCHEMA_TABLE` — la colonna indicata non esiste nella tabella.
 
-* mancano `schema_tabella`, `nome_tabella` o `nome_colonna`;
-* la tabella/colonna target non esiste;
-* la configurazione non e` coerente.
+---
+
+### Test
+
+* `db/pgtap/config/test-sistema-codici-gen-codice.sql` — per i tipi con la generazione accesa esistono la funzione e il
+  trigger generati, e la funzione chiama `script.fn_generate_codice`.
+* `db/pgtap/anagrafiche/test-vettori-gen-codice.sql` — collaudo dell'automazione su un tipo: sequenza, funzione e
+  trigger creati dalla riga di configurazione, codice generato all'inserimento.
 
 ---
 
 {% include-markdown "signature-core.md" %}
-
----

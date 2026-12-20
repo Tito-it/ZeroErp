@@ -1,106 +1,77 @@
-## Documentazione Concettuale – Funzione `script.fn_scope_fornitore_ownership`
+## 📘 Documentazione Concettuale – Funzione `script.fn_scope_fornitore_ownership`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-Architettura di riferimento:
+> 👀 **Vedi anche**
 >
-[Architettura Multi-Face Auth](/guide/architettura-multi-face-auth)
-> [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls)
+> Approfondimento tabelle:
 >
-**Tabelle correlate:**
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste del fornitore
+> * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — il fornitore di cui si chiede
+> * [config.scope_policy](/dbzero/config/tabelle/scope_policy) — il registro che la nomina come funzione della regola `FORNITORE_OWNERSHIP`
 >
-[anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali)
-> [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli)
-> [config.scope_policy](/dbzero/config/tabelle/scope_policy)
+> Approfondimento funzioni:
+>
+> * [script.fn_get_identita_sr_perimetro](/dbzero/script/funzioni/fn_get_identita_sr_perimetro) — il soggetto della veste, che le policy usano direttamente
+> * [script.fn_scope_sr_perimetro](/dbzero/script/funzioni/fn_scope_sr_perimetro) — il confronto del fornitore col soggetto della veste
+> * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — quando una veste è utilizzabile oggi
+>
+> Guide:
+>
+> * [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) — le vesti e il registro delle regole di scope
+> * [Linee guida SQL — §10 RLS](/linee-guida-sql#10-row-level-security-rls)
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 18-04-2026)
 
-La funzione **`script.fn_scope_fornitore_ownership`** implementa la policy
-di scope `FORNITORE_OWNERSHIP`: verifica che un'identità `FORNITORE_PORTALE`
-possa vedere dati riferiti a un `soggetto_ruolo` di tipo fornitore.
-
-Regola: il fornitore target coincide con il `soggetto_ruolo` dell'identità,
-e l'identità stessa è in veste `FORNITORE_PORTALE` utilizzabile oggi.
+Dice se una veste di fornitore è il fornitore indicato: è la funzione della regola `FORNITORE_OWNERSHIP` nel registro `config.scope_policy`, e compone i due building block che le policy del fornitore usano direttamente.
 
 ---
 
-### Parametri di input
+### Il fornitore vede solo i dati che lo riguardano
 
-| Parametro | Tipo | Descrizione |
-|-----------|------|-------------|
-| `p_identita_id` | `anagrafiche.identita_digitali.id%TYPE` | Identità corrente. |
-| `p_fornitore_sr_id` | `anagrafiche.soggetti_ruoli.id%TYPE` | `soggetto_ruolo_id` del fornitore target. |
+La risposta è sì solo se la veste è `FORNITORE_PORTALE`, è utilizzabile oggi (accesa, nelle sue date, soggetto
+attivo), e il fornitore indicato è il soggetto_ruolo della veste. In ogni altro caso la risposta è no: veste mancante,
+inesistente o non utilizzabile, veste di un altro tipo, fornitore diverso.
 
----
-
-### Output
-
-`BOOLEAN` — `true` se il fornitore target è quello dell'identità, `false` altrimenti.
+Il controllo sul tipo di veste è della funzione, non della policy: la regola regge anche chiamata da sola, senza
+contare su come è nata la veste.
 
 ---
 
-### Semantica (fail-closed)
+### Una regola, scritta nei building block
 
-| Caso | Risultato |
-|------|-----------|
-| Identità inesistente / non utilizzabile oggi | `false` |
-| Identità con `ruolo_applicativo ≠ FORNITORE_PORTALE` | `false` |
-| Target `soggetto_ruolo_id` diverso da quello dell'identità | `false` |
-| Tutte le condizioni soddisfatte | `true` |
+La regola sta in due funzioni, che le policy di controparte chiamano direttamente (per esempio quelle di
+`acquisti.ordini` e `acquisti.ddt`):
 
-⭐ **Dal 07-10-2026** (brief `brief-db-veste-utilizzabile`): l'identità deve essere
-**utilizzabile oggi** secondo
-[script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile)
-(accesa, nelle sue date, soggetto attivo), non solo accesa. Prima una veste
-scaduta, ma ancora accesa, continuava a vedere i suoi dati.
+* `fn_get_identita_sr_perimetro` nella veste `FORNITORE_PORTALE`, il soggetto della veste, calcolato una volta per
+  istruzione;
+* `fn_scope_sr_perimetro`, il confronto del fornitore della riga con quel soggetto.
 
+Questa funzione li compone per la domanda su una riga sola.
 
 ---
 
-### Come è fatta (dal 21-10-2026)
+### ⚠️ Che cosa oggi non copre
 
-La regola è scritta **una volta**, nei building block delle policy di controparte, e
-questa funzione li compone per la domanda su **una** riga:
-[`fn_get_identita_sr_perimetro`](fn_get_identita_sr_perimetro.md) nella veste
-`FORNITORE_PORTALE` (il soggetto dell'identità, se utilizzabile oggi) confrontato con
-`p_fornitore_sr_id` da `fn_scope_sr_perimetro`.
-
-⭐ **Le policy di `acquisti.ordini` e `acquisti.ddt` non passano più di qui**
-(`20261021-43`): chiamano i building block direttamente, col perimetro calcolato una
-volta per istruzione (linee-guida-sql §10.3). Questa funzione resta come funzione della
-regola `FORNITORE_OWNERSHIP` nel catalogo `config.scope_policy`.
+* **Nessuno la chiama.** Nessuna policy, nessuna funzione e nessun file del backend la usa: la nominano solo la riga
+  `FORNITORE_OWNERSHIP` di `config.scope_policy` e i pgTAP. Quel registro, a sua volta, non lo legge nessun oggetto
+  del database: non governa le policy.
 
 ---
 
-### Check `ruolo_applicativo = 'FORNITORE_PORTALE'` — ridondanza difensiva
+### Test
 
-Il filtro sul ruolo applicativo è **tecnicamente ridondante** se il binding
-`FORNITORE_OWNERSHIP` viene creato solo per identità `FORNITORE_PORTALE`
-(come prescrive il workflow). Tuttavia è mantenuto come **defense-in-depth**:
-
-* Se per errore amministrativo un binding `FORNITORE_OWNERSHIP` fosse creato
-  su un'identità di altro ruolo, la policy non aprirebbe dati sbagliati.
-* Rende la funzione self-contained: leggibile e verificabile senza conoscere
-  il workflow di assegnazione dei binding.
+* `db/pgtap/script/test-fn-scope-fornitore-ownership.sql` — le risposte, caso per caso.
 
 ---
 
-### Uso tipico
+### Note di migrazione
 
-Policy RLS su tabelle acquisti (ordini ricevuti, pagamenti verso fornitore):
-
-```sql
-CREATE POLICY rls_acquisti_ordini_fornitore_ownership ON acquisti.ordini
-    FOR SELECT
-    USING (
-        script.fn_scope_fornitore_ownership(
-            NULLIF(current_setting('app.current_identita_id', true), '')::bigint,
-            fornitore_soggetto_ruolo_id
-        )
-    );
-```
+* 2026-10-07 — la veste deve essere utilizzabile oggi, non solo accesa (`brief-db-veste-utilizzabile`).
+* 2026-10-21 — diventa la composizione dei building block delle policy di controparte, e le policy degli acquisti
+  smettono di chiamarla (`brief-db-perimetro-una-volta-famiglie-residue`).
 
 ---
 

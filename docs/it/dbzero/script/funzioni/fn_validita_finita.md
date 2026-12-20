@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_validita_finita.md" %}
 # ⚙️ Funzione `fn_validita_finita`
 
 ```sql

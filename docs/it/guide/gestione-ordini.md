@@ -1,6 +1,6 @@
 # Guida — Gestione Ordini di vendita
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori
 > backend/frontend, DBA.
@@ -483,9 +483,12 @@ stato. Le righe di commessa **già emesse** non si riaprono: bloccano l'annullo.
 Le regole di transizione valgono a **due livelli**:
 
 1. **In interfaccia**: la funzione `fn_available_actions_ordine` legge la matrice e
-   restituisce solo le azioni davvero disponibili — così i pulsanti che non hanno
-   senso semplicemente non compaiono, e chi non ha `emetti_ordine` non vede
-   «Conferma» né l'annullo di un ordine confermato.
+   restituisce i passaggi manuali che partono dallo stato dell'ordine. Chi non ha
+   `emetti_ordine` non vede «Conferma» né l'annullo di un ordine confermato: il
+   pulsante si nasconde. Un passaggio permesso che oggi non si può fare (la
+   conferma di un ordine senza righe, l'annullo di un ordine con bolle
+   collegate) resta invece fra le azioni, spento, col suo motivo: il pulsante grigio
+   dice perché.
 2. **Nel database**: il trigger `trgfn_ordini_guard_transizione` rifiuta qualsiasi
    cambio di stato non previsto (`E_ORDINE_TRANSIZIONE_NON_AMMESSA`) e blocca la
    conferma di un ordine senza righe (`E_ORDINE_CONFERMA_SENZA_RIGHE`).

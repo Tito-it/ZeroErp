@@ -1,73 +1,68 @@
-## ⚙️ Documentazione Concettuale – Funzione `script.fn_get_auth_user_stato`
+## 📘 Documentazione Concettuale – Funzione `script.fn_get_auth_user_stato`
 
-> **Versione**: 2026-09-05 (brief-db-processi-automatici-identità-e-perimetro ·
-> migration `20260905-30`, prima stesura nel `20260905-23`)
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-[dbops.vw_processi_roster](/dbzero/dbops/manual/vw_processi_roster) — il primo, e
-> per ora unico, consumatore
+> 👀 **Vedi anche**
+>
+> Approfondimento viste:
+>
+> * [dbops.vw_processi_roster](/dbzero/dbops/views/vw_processi_roster) — l'elenco delle identità dei processi, che la usa per sapere se l'utente è attivo
+> * [dbops.vw_credenziali_da_sanare](/dbzero/dbops/views/vw_credenziali_da_sanare) — il controllo delle credenziali, che la usa per lo stesso motivo
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_scope_identita_processo](/dbzero/script/funzioni/fn_scope_identita_processo) — il perimetro dell'identità di un processo
+>
+> Guide:
+>
+> * [Processi automatici: classe e identità](/guide/processi-automatici-classe-e-identita) — l'utente tecnico e il suo stato
 
 ---
 
 ### 🎯 Scopo Principale
 
-Dire, per un utente dell'anagrafica di Django, **come si chiama** e **se è
-attivo**. Nient'altro.
-
-Preso un identificativo, restituisce una riga sola. Se quell'utente non c'è,
-restituisce **zero righe**.
+Dice, per un utente di Django, come si chiama e se è attivo. Se l'utente non c'è, restituisce zero righe.
 
 ---
 
-### ⭐ Perché esiste, ed è l'unica cosa importante da sapere
+### ⭐ Il database chiama Django, non ci si appoggia
 
-Il database non possiede le tabelle di Django: le crea Django stesso, al suo
-avvio, **dopo** che le migrazioni del database sono passate.
+Le tabelle dello schema `django` le crea Django al suo avvio, dopo le migrazioni del database. Una vista, una
+chiave esterna o una colonna calcolata che le nomina si controlla alla creazione, e su un database nuovo fallisce;
+una funzione si risolve alla prima esecuzione e si crea senza problemi.
 
-Questo produce una differenza che si vede solo su una macchina ricostruita da
-zero — cioè la build automatica, mai il database di sviluppo, dove quelle tabelle
-esistono da mesi:
-
-| Che cosa nomina `django.auth_user` | Quando viene controllato | Esito su un database nuovo |
-| --- | --- | --- |
-| Una **funzione** | alla prima esecuzione | ✅ si crea senza problemi |
-| Una **vista** | alla creazione | ⛔ la creazione fallisce |
-
-Il 5 settembre 2026 la migrazione si è fermata esattamente lì: una vista nuova
-nominava `django.auth_user`, e in quel momento la tabella non esisteva ancora.
-
-⇒ **La regola che ne esce:** il database può *chiedere* qualcosa a Django, ma non
-può *appoggiarsi strutturalmente* alle sue tabelle — niente viste, chiavi esterne
-o colonne calcolate che le nominino.
-
-⇒ Chi ha bisogno di un dato di `auth_user` **dentro una vista** passa da qui.
-
-⚠️ Non è una novità isolata: `anagrafiche.risorse_umane_auth_user` — una vista che
-si chiama proprio così — legge le identità applicative e non tocca Django. Era già
-la forma giusta, semplicemente non era scritta da nessuna parte.
+Ne esce la regola: il database può chiedere qualcosa a Django, non può dipendere strutturalmente dalle sue
+tabelle. Una vista o una funzione che ha bisogno dello stato di un utente Django passa da qui.
 
 ---
 
 ### ⚠️ Zero righe non è un errore
 
-Le funzioni del progetto che ricevono un identificativo di norma **si fermano** se
-è vuoto o assurdo. Qui no, ed è una scelta.
-
-Questa non è una funzione chiamata da una schermata: è la **chiave di un
-collegamento** dentro una vista. Un utente cancellato deve far sparire la riga —
-che è il comportamento prudente — non far fallire la lettura di tutto l'elenco per
-colpa di una riga sola.
+Non è una funzione chiamata da una schermata: è la chiave di un collegamento. Un utente cancellato deve far sparire
+la riga in cui la si usa (il comportamento prudente), non far fallire la lettura di tutto l'elenco: per questo non
+c'è un guard sul parametro.
 
 ---
 
-### Che cosa NON fa
+### Chi la usa
 
-* Non decide **se un'identità può lavorare**: quella è una domanda a cinque
-  condizioni e la risponde
-  [vw_processi_roster](/dbzero/dbops/manual/vw_processi_roster). Qui si legge una
-  delle cinque.
-* Non concede privilegi propri: chi la esegue legge `django.auth_user` **con i
-  propri permessi**. Il backend ce li ha, il lavoro notturno gira come
-  amministratore. Darle poteri suoi vorrebbe dire darli a chiunque possa
-  eseguirla.
+* `dbops.vw_processi_roster` e `dbops.vw_credenziali_da_sanare`;
+* `script.fn_scope_identita_processo`, che accetta l'identità di un processo solo se l'utente è attivo.
+
+---
+
+### Che cosa non fa
+
+* Non decide se un'identità può lavorare: quella domanda ha più condizioni, e questa ne è una.
+* Non ha privilegi propri (INVOKER): chi la esegue legge `django.auth_user` con i propri permessi.
+
+---
+
+### Note di migrazione
+
+* 2026-09-05 — nasce quando una vista nuova che nominava `django.auth_user` ha fermato la migrazione su un
+  database ricostruito da zero.
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,56 +1,82 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_get_permessi_effettivi_oggetti()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_get_permessi_effettivi_oggetti`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **La regola del tetto:** [script.fn_livello_con_tetto_area](/dbzero/script/funzioni/fn_livello_con_tetto_area) · **l'area di un oggetto:** [script.fn_area_di_oggetto](/dbzero/script/funzioni/fn_area_di_oggetto) · **il catalogo:** [config.area_model_overrides](/dbzero/config/tabelle/area_model_overrides)
+> Approfondimento tabelle:
 >
-> **Chi la legge:** [script.fn_resolve_livello_oggetto](/dbzero/script/funzioni/fn_resolve_livello_oggetto) · [script.fn_get_user_object_permissions_map](/dbzero/script/funzioni/fn_get_user_object_permissions_map) · il pannello permessi del backend
+> * [config.area_model_overrides](/dbzero/config/tabelle/area_model_overrides) — il catalogo degli oggetti su cui si può mettere un override
+> * [config.user_override_oggetti](/dbzero/config/tabelle/user_override_oggetti) — l'override individuale su un oggetto, nel suo periodo di validità
 >
-> **La gemella sulle azioni:** [script.fn_get_permessi_effettivi_azioni](/dbzero/script/funzioni/fn_get_permessi_effettivi_azioni)
+> Approfondimento funzioni:
+>
+> * [script.fn_area_di_oggetto](/dbzero/script/funzioni/fn_area_di_oggetto) — l'area a cui appartiene l'oggetto
+> * [script.fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) — il livello dell'operatore su quell'area
+> * [script.fn_livello_con_tetto_area](/dbzero/script/funzioni/fn_livello_con_tetto_area) — la regola del tetto: il più restrittivo fra override e area
+> * [script.fn_resolve_livello_oggetto](/dbzero/script/funzioni/fn_resolve_livello_oggetto) — il controllo puntuale, che legge da qui
+> * [script.fn_get_user_object_permissions_map](/dbzero/script/funzioni/fn_get_user_object_permissions_map) — la mappa degli oggetti di `/me/`, che legge da qui
+> * [script.fn_get_permessi_effettivi_azioni](/dbzero/script/funzioni/fn_get_permessi_effettivi_azioni) — la gemella sulle azioni
+>
+> Guide:
+>
+> * [Architettura dei permessi e delle autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — la catena, il tetto d'area e la sede unica
 
 ---
 
 ### 🎯 Scopo Principale
-(scritta il 04-10-2026)
 
-Risponde, per un operatore e per ogni oggetto (una tabella, un modello), a:
-**che livello ha davvero su questo oggetto?** E dice anche se un override
-sull'oggetto **è stato fermato dall'area**.
+Dice, per un operatore e per ogni oggetto (una tabella, un modello), che livello ha davvero su quell'oggetto, e se un override sull'oggetto è stato fermato dall'area.
 
-È l'unico posto in cui la catena degli oggetti è scritta: il controllo puntuale
-(backend e verbi di scrittura), la mappa di `/me/` e il pannello la leggono da
-qui.
+È la sede unica della catena degli oggetti: il controllo puntuale (`fn_resolve_livello_oggetto`, e con lui il guard dei verbi di scrittura), la mappa di `/me/`, il riepilogo per area e il pannello permessi del backend la leggono da qui.
 
 ---
 
-### La regola: l'area è un tetto
+### ⭐ L'area è un tetto
 
-Un override su un oggetto **può solo restringere** il livello della sua area,
-mai allargarlo. Il livello effettivo è il più restrittivo fra i due:
+Un override su un oggetto **può solo restringere** il livello della sua area, mai allargarlo: il livello effettivo è il più restrittivo fra i due. Senza override vale l'area.
 
-| Area | Override sull'oggetto | Effettivo | Limitato dall'area |
+| Area | Override sull'oggetto | Effettivo | Fermato dall'area |
 | --- | --- | --- | --- |
 | BLOCCATO | TUTTO | BLOCCATO | sì |
 | LETTURA | TUTTO | LETTURA | sì |
 | TUTTO | BLOCCATO | BLOCCATO | no |
-| TUTTO | (nessuno) | TUTTO | no |
+| TUTTO | nessuno | TUTTO | no |
 
-L'area è quella **dell'oggetto** (`fn_area_di_oggetto`), non quella che dice il
-chiamante. Contesto non OPERATORE e identità assente danno BLOCCATO; il super
-admin ha TUTTO, prima del tetto.
+L'area è quella **dell'oggetto**, ricavata da `fn_area_di_oggetto`, non quella che dice il chiamante: un'area sbagliata sarebbe un tetto sbagliato.
 
-Un override limitato resta scritto e **dormiente**: se l'area si riapre, torna a
-valere.
+Prima del tetto vengono i casi che lo scavalcano: una veste di contesto che non è OPERATORE e l'assenza di una veste OPERATORE attiva danno BLOCCATO; il super admin ha TUTTO.
 
 ---
 
-### Due modi di chiamarla
+### Una restrizione fermata dall'area resta dormiente
 
-| Chiamata | Cosa restituisce |
-| --- | --- |
-| `(utente)` | una riga per ogni oggetto del catalogo `area_model_overrides` (un override esiste solo per un oggetto a catalogo) |
-| `(utente, app_label, model_name)` | una riga sola, per quell'oggetto, a catalogo o no |
+`limitato_da_area` è vero quando l'override chiedeva più dell'area e il tetto lo ha fermato. L'override resta scritto: se l'area si riapre, torna a valere. Le colonne `livello_override`, `livello_area` e `livello_specifico` (la catena senza tetto) servono al pannello per mostrare da dove viene il livello.
 
-Presidio: `db/pgtap/script/test-permessi-tetto-area-v1.sql` (casi d-g e test 16-17).
+---
+
+### Tutto il catalogo o un oggetto solo
+
+Senza oggetto restituisce una riga per ogni oggetto del catalogo degli override: un override esiste solo per un oggetto a catalogo. Con un oggetto restituisce una riga sola, che l'oggetto sia a catalogo o no; fuori catalogo vale il livello della sua area.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+**Una veste di contesto con un valore che non è un ruolo applicativo** non è rifiutata come le altre vesti non OPERATORE: la lettura del contesto si interrompe con un errore grezzo di conversione invece di dare BLOCCATO.
+
+---
+
+### Test
+
+`db/pgtap/script/test-permessi-tetto-area-v1.sql`: il tetto sugli oggetti, l'area ricavata dall'oggetto, l'override dormiente, e che i lettori leggano da questa sede.
+
+---
+
+### Note di migrazione
+
+* 2026-10-04 — nasce come sede unica della catena degli oggetti, quando entra il tetto d'area: fino ad allora l'override sull'oggetto prevaleva sull'area anche allargandola.
+
+---
 
 {% include-markdown "signature-core.md" %}

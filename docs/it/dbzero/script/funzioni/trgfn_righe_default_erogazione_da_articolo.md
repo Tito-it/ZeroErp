@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/trgfn_righe_default_erogazione_da_articolo.md" %}
 # ⚙️ Funzione `trgfn_righe_default_erogazione_da_articolo`
 
 ```sql

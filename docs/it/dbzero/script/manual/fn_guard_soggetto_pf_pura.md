@@ -1,106 +1,72 @@
-## Documentazione Concettuale – Funzione `script.fn_guard_soggetto_pf_pura`
+## 📘 Documentazione Concettuale – Funzione `script.fn_guard_soggetto_pf_pura`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-**Tabelle correlate:**
+> 👀 **Vedi anche**
 >
-[anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti)
-> [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali)
+> Approfondimento tabelle:
 >
-**Funzioni correlate:**
+> * [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti) — i dati fiscali che il guard guarda
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste operatore, che chiede una persona fisica pura
 >
-[script.fn_guard_soggetto_ruolo](/dbzero/script/funzioni/fn_guard_soggetto_ruolo)
-> [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)
+> Approfondimento funzioni:
 >
-**Trigger chiamanti:**
+> * [anagrafiche.trgfn_identita_digitali_guard_coerenza](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_coerenza) — il guard della veste che lo chiama
+> * [script.fn_guard_soggetto_ruolo](/dbzero/script/funzioni/fn_guard_soggetto_ruolo) — il controllo del ruolo che la veste chiede prima di questo
+> * [anagrafiche.fn_natura_e_privato](/dbzero/anagrafiche/funzioni/fn_natura_e_privato) — la natura «privato» del soggetto, giudicata sul tipo e non sui dati
 >
-[anagrafiche.trgfn_identita_digitali_guard_coerenza](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_coerenza)
+> Guide:
+>
+> * [Risorse umane e accessi — R4](/guide/risorse-umane-e-accessi#r4--collegamento-a-django-solo-persona-fisica-pura) — la veste operatore di una persona solo per una persona fisica pura
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 18-04-2026)
 
-La funzione **`script.fn_guard_soggetto_pf_pura`** verifica che un soggetto
-sia una **persona fisica "pura"**, cioè idoneo ad essere collegato ad un
-`auth_user` nella veste di operatore interno (ruolo applicativo `OPERATORE`).
-
-Funzione `fn_guard_*`: fail-fast, solleva eccezione via `fn_log_and_raise_error`
-se la condizione non è soddisfatta. Altrimenti restituisce l'id passato
-(pattern "pass-through" che permette la chain in query).
+Verifica che un soggetto sia una persona fisica pura, cioè che possa avere la veste di operatore interno: deve avere il codice fiscale e non deve avere la partita IVA.
 
 ---
 
-### Parametri di input
+### La regola
 
-| Parametro       | Tipo                                  | Descrizione                              |
-| --------------- | ------------------------------------- | ---------------------------------------- |
-| `p_soggetto_id` | `anagrafiche.soggetti.id%TYPE` (uuid) | ID del soggetto da verificare. NOT NULL. |
+* Un soggetto con la partita IVA è un professionista o una ditta individuale: non diventa operatore, entra in un'altra veste.
+* Un soggetto senza codice fiscale non è identificato come persona: non diventa operatore.
+* Il controllo della partita IVA viene prima: al primo difetto il guard si ferma.
 
----
-
-### Output
-
-Ritorna `anagrafiche.soggetti.id%TYPE`: lo stesso `p_soggetto_id` se il
-soggetto supera tutti i guard. In caso contrario, solleva eccezione (non
-ritorna).
+Se il soggetto passa, il guard restituisce l'id che ha ricevuto.
 
 ---
 
-### Regole di dominio verificate
+### Chi lo chiama
 
-1. **`p_soggetto_id` NOT NULL** — altrimenti `E_PARAMETRO_INVALIDO`.
-2. **Soggetto esistente** in `anagrafiche.soggetti` — altrimenti `E_SOGGETTO_NOT_FOUND`.
-3. **Partita IVA NULL** — un soggetto con partita_iva è un professionista o
-   una ditta individuale, non una persona fisica pura. Se presente:
-   `E_AUTH_USER_SOGGETTO_CON_PIVA`.
-4. **Codice fiscale NOT NULL** — indispensabile per identificare univocamente
-   la persona fisica. Se assente: `E_AUTH_USER_SOGGETTO_SENZA_CF`.
-
-I guard 3 e 4 sono in sequenza (IF/ELSIF), quindi al primo fallimento la
-funzione solleva e termina (fail-fast).
+Il guard di coerenza della veste, quando una persona riceve la veste operatore, dopo aver verificato che il legame sia di risorsa umana. Non lo chiama per l'utente tecnico: un processo non è una persona, e la sua veste chiede il ruolo del processo.
 
 ---
 
-### Origine e razionale
+### ⚠️ Che cosa oggi non copre
 
-La funzione estrae e generalizza la logica inline precedentemente presente
-in `anagrafiche.trgfn_risorse_umane_auth_user_guard_persona_fisica`.
-Motivazione (§4.2 WIP multi-face-auth):
-
-* Il vincolo "solo PF pura" si applica a due bridge distinti:
-  `risorse_umane_auth_user` (storico, per operatori) e `identita_digitali`
-  con `ruolo_applicativo = OPERATORE`.
-* Evitare duplicazione di logica (rischio di divergenza tra i due guard).
-* Favorire la testabilità in isolamento (pgTAP) passando un `soggetto_id`
-  noto piuttosto che simulare un intero INSERT sul bridge.
+**La regola guarda i dati del soggetto, non la sua natura.** Per il guard «persona fisica pura» vuol dire «partita IVA vuota e codice fiscale presente». La natura del soggetto ha invece una sua regola di «privato», sul tipo di soggetto. Un soggetto persona fisica di una natura con partita IVA, che la partita IVA non l'ha ancora compilata, passa il guard dell'operatore.
 
 ---
 
-### Regole implementative
+### Codici errore
 
-* Linguaggio `plpgsql`, volatile (fa side effect tramite
-  `fn_log_and_raise_error` che scrive nel log errori).
-* Uso di `%TYPE` su firma, RETURN e variabili locali per coerenza automatica
-  con le colonne sorgente.
-* Codici errore riusati dal modello legacy (`E_AUTH_USER_SOGGETTO_CON_PIVA`,
-  `E_AUTH_USER_SOGGETTO_SENZA_CF`) per compatibilità di messaggistica con
-  gli utenti che già conoscevano questi errori.
+* `E_PARAMETRO_INVALIDO` — il soggetto non è stato passato.
+* `E_SOGGETTO_NOT_FOUND` — il soggetto non esiste.
+* `E_AUTH_USER_SOGGETTO_CON_PIVA` — il soggetto ha la partita IVA.
+* `E_AUTH_USER_SOGGETTO_SENZA_CF` — il soggetto non ha il codice fiscale.
 
 ---
 
-### Esempio d'uso
+### Test
 
-```sql
--- Dentro un trigger BEFORE INSERT di un bridge auth_user:
-DECLARE
-    v_soggetto_id anagrafiche.soggetti.id%TYPE;
-BEGIN
-    -- (risolvi v_soggetto_id dal NEW del trigger)
-    PERFORM script.fn_guard_soggetto_pf_pura(v_soggetto_id);
-    -- se il guard passa, prosegui; altrimenti exception dal guard.
-    RETURN NEW;
-END;
-```
+`db/pgtap/script/test-fn-guard-soggetto-pf-pura.sql` — il soggetto mancante o inesistente, la persona fisica pura che passa, la partita IVA che la ferma. Il caso «senza codice fiscale» non si prova: per una persona privata il codice fiscale è già obbligatorio a monte.
+
+---
+
+### Note di migrazione
+
+* 2026-04 — nasce dalla regola scritta nel guard del vecchio collegamento fra risorsa umana e utente, ritirato: da allora la chiede la veste operatore.
 
 ---
 

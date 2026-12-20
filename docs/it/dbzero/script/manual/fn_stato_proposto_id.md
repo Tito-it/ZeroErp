@@ -1,91 +1,85 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_stato_proposto_id()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_stato_proposto_id`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-[config.stati](/dbzero/config/manual/stati)
-> [script.fn_stato_id_da_iso2](/dbzero/script/manual/fn_stato_id_da_iso2) — la ricerca per codice ISO2
-> [script.fn_tipo_contatto_proposto_id](/dbzero/script/manual/fn_tipo_contatto_proposto_id) — il gemello, per il tipo di contatto
-> [script.fn_get_parameter_di_sessione](/dbzero/script/manual/fn_get_parameter_di_sessione) — la cascata degli override, col contesto della sessione
+> Approfondimento tabelle:
 >
-**Guide:**
+> * [config.stati](/dbzero/config/tabelle/stati) — le nazioni: qui «stato» è il paese, non lo stato di un documento
+> * [config.parameters](/dbzero/config/tabelle/parameters) — il parametro `STATO_PROPOSTO_ISO2`
 >
-[Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — R8
+> Approfondimento funzioni:
+>
+> * [script.fn_stato_id_da_iso2](/dbzero/script/funzioni/fn_stato_id_da_iso2) — la ricerca per codice ISO2
+> * [script.fn_stato_id_dichiarato](/dbzero/script/funzioni/fn_stato_id_dichiarato) — lo stato detto da chi scrive, o questo proposto
+> * [script.fn_tipo_contatto_proposto_id](/dbzero/script/funzioni/fn_tipo_contatto_proposto_id) — il gemello, per il tipo di contatto
+> * [script.fn_parametro_obbligatorio_di_sessione](/dbzero/script/funzioni/fn_parametro_obbligatorio_di_sessione) — la lettura del parametro, obbligatorio e col contesto della sessione
+>
+> Guide:
+>
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi#r8-normalizzazione-automatica) — R8, lo stato non detto diventa lo stato proposto
 
 ---
+
 ### 🎯 Scopo Principale
-(18-10-2026 — decisione D-1 di Tid, richiesta del backend in `brief-db-processi-accensione-per-ambiente` §6.11)
 
-**Lo stato che si propone quando chi scrive non lo dice.** Ritorna l'id di `config.stati`
-indicato dal parametro `STATO_PROPOSTO_ISO2` (un codice ISO2, oggi `IT`).
+Restituisce l'id della nazione (`config.stati`) che si propone quando chi scrive non la dice, letta dal parametro `STATO_PROPOSTO_ISO2`.
 
-È una **proposta**, non «lo stato dell'installazione»: il parametro passa per la cascata
-degli override, quindi un utente che lavora con clienti tedeschi può avere `DE`.
-
-Il parametro si legge con
-[`script.fn_parametro_obbligatorio_di_sessione`](/dbzero/script/manual/fn_parametro_obbligatorio_di_sessione),
-che applica la cascata di
-[`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione)
-col contesto preso dalla sessione: valgono gli override per utente, per gruppo, per
-azienda attiva e per chi chiede (il nome del trigger o della funzione che la
-chiama). Fino al 18-10-2026 (R-BE-13) utente, gruppi e azienda arrivavano vuoti, e i loro
-override non scattavano.
+Qui «stato» vuol dire paese: la funzione non ha a che fare con gli stati dei documenti, e sta nel nome della famiglia solo per la parola.
 
 ---
 
-### Chi la chiama
+### È una proposta, letta col contesto della sessione
 
-* i trigger normalize che riempiono uno `stato_id` non detto: indirizzi (ruolo e soggetto),
-  soggetti, regioni, IVA per stato, toponomastica;
-* `anagrafiche.fn_crea_soggetto_pf` e `fn_crea_soggetto_pg`, quando il chiamante non passa lo
-  stato;
-* `script.fn_crea_utente_tecnico`, per il soggetto dell'utente tecnico.
+Il parametro passa per la cascata degli override: vale l'override per utente, per gruppo, per azienda attiva e per chi chiede (il nome del trigger o della funzione che la chiama, che è l'argomento), poi il default. Il contesto lo prende dalla sessione, perché chi la chiama è un trigger o una funzione che non lo riceve. Così un utente che lavora con clienti di un altro paese può avere una proposta diversa.
 
-Il form del backend la usa (attraverso il parametro) per preselezionare la tendina dello stato.
+Non è «il paese dell'installazione»: è un valore di partenza che chi scrive può sempre cambiare.
 
 ---
 
 ### Valida e non ripiega
 
-| Caso | Esito |
-| --- | --- |
-| parametro assente o vuoto | `E_CONFIG_MANCANTE`, da [script.fn_parametro_obbligatorio_di_sessione](/dbzero/script/manual/fn_parametro_obbligatorio_di_sessione) |
-| il codice non indica nessuno stato | `E_DEFAULT_ERRATO` |
-| il codice indica più stati (righe storiche ISTAT) | `E_STATO_ISO2_AMBIGUO` (da `fn_stato_id_da_iso2`) |
+* Parametro assente o vuoto: `E_CONFIG_MANCANTE`, dalla lettura del parametro obbligatorio.
+* Codice che indica più nazioni: `E_STATO_ISO2_AMBIGUO`, dalla ricerca per codice ISO2.
+* Codice che non indica nessuna nazione: `E_DEFAULT_ERRATO`. L'esistenza del codice la controlla già il registro delle chiavi surrogate dei parametri quando il parametro si scrive; qui resta come rete, per un codice scritto col registro spento o una nazione tolta dopo.
 
-Mai un ripiego su `'IT'` o su uno stato «a caso». L'esistenza del codice la controlla anche
-il registro `config.parameter_fk_surrogate` quando si scrive il parametro; qui resta come rete.
+Mai un ripiego su un paese scritto nel codice.
 
 ---
 
-### Quello che non fa
+### Chi la legge
 
-Non decide le **regole di un paese**. Il controllo di codice fiscale e partita IVA, la forma
-della sigla di provincia e il motore IVA restano scritti per `'IT'` dove la legge è italiana:
-lì `'IT'` vuol dire «la legge italiana», non «lo stato di default».
+I trigger di normalizzazione che riempiono una nazione non detta (indirizzi, soggetti, regioni, IVA per nazione, toponomastica), la lettura della nazione dichiarata usata dalle porte di creazione dei soggetti, e la creazione dell'utente tecnico.
 
 ---
 
-### Note di migrazione
+### ⛔ Non decide le regole di un paese
 
-Prende il posto di due parametri che dicevano la stessa cosa in due modi, ritirati lo stesso
-giorno:
+Il controllo di codice fiscale e partita IVA, la forma della sigla di provincia e il motore IVA restano scritti per l'Italia dove la legge è italiana: lì il codice del paese vuol dire «la legge italiana», non «il paese proposto».
 
-* `state_code_iso3` (codice ISO3), letto dai cinque trigger normalize con
-  `script.fn_get_default_by_param`. Quella funzione non aveva altri chiamanti ed è stata
-  ritirata: cercava con un `LIMIT 1` senza ordine, cioè una riga a caso quando il codice ne
-  indica più d'una;
-* `soggetto_default_stato_iso2` (codice ISO2), letto a mano da `fn_crea_soggetto_pf/pg` con
-  un ripiego silenzioso a `'IT'` se il parametro mancava.
+---
+
+### Codici errore
+
+* `E_CONFIG_MANCANTE` — parametro assente o vuoto.
+* `E_STATO_ISO2_AMBIGUO` — il codice indica più nazioni.
+* `E_DEFAULT_ERRATO` — il codice non indica nessuna nazione.
 
 ---
 
 ### Test
 
-`db/pgtap/anagrafiche/test-indirizzo-libero-due-forme-v1.sql` (test 16, 23, 26);
-`db/pgtap/script/test-fn-get-parameter-di-sessione-v1.sql` (test 5 e 6: l'override per
-utente arriva allo stato proposto e al trigger di un indirizzo).
+* `db/pgtap/anagrafiche/test-indirizzo-libero-due-forme-v1.sql` — la nazione non detta di un indirizzo libero diventa quella proposta.
+* `db/pgtap/script/test-fn-get-parameter-di-sessione-v1.sql` — l'override per utente arriva allo stato proposto e al trigger di un indirizzo.
+* `db/pgtap/script/test-fn-parametro-obbligatorio-di-sessione-v1.sql` e `db/pgtap/config/test-toponomastica-stradario-generale.sql` — la lettura obbligatoria e un normalize che la usa.
+
+---
+
+### Note di migrazione
+
+* 2026-10-18 — prende il posto di due parametri che dicevano la stessa cosa in due modi: un codice ISO3 letto dai trigger di normalizzazione con una ricerca senza ordine (una riga a caso quando il codice ne indicava più d'una), e un codice ISO2 letto a mano dalle creazioni dei soggetti con un ripiego silenzioso sull'Italia.
+* 2026-10-18 — utente, gruppi e azienda della cascata arrivano dalla sessione; prima arrivavano vuoti, e i loro override non scattavano.
 
 ---
 

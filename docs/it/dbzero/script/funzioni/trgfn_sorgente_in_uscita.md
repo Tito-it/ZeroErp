@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/trgfn_sorgente_in_uscita.md" %}
 # ⚙️ Funzione `trgfn_sorgente_in_uscita`
 
 ```sql

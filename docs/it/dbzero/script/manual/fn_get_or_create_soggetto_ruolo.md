@@ -1,195 +1,88 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_or_create_soggetto_ruolo`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**  
+> Approfondimento tabelle:
 >
-• [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti)   
-> • [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli)  
-> • [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli)   
+> * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — il legame soggetto ↔ ruolo che la funzione trova o crea
+> * [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli) — il catalogo dei ruoli, cercato per codice interno
 >
-**Approfondimento funzioni / log & sicurezza:**
+> Approfondimento funzioni:
 >
-• [`script.fn_log_and_raise_error`](/dbzero/script/funzioni/fn_log_and_raise_error)    
-> • [`script.fn_guard_soggetto_ruolo`](/dbzero/script/funzioni/fn_guard_soggetto_ruolo)    
+> * [anagrafiche.fn_crea_specializzazione_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_specializzazione_ruolo) — la madre delle specializzazioni, che passa da qui per il ruolo
+> * [anagrafiche.fn_crea_cliente](/dbzero/anagrafiche/funzioni/fn_crea_cliente) — la madre del cliente
+> * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — il canale dei suoi errori
+>
+> Guide:
+>
+> * [Soggetti e ruoli anagrafici](/guide/soggetti-e-ruoli-anagrafici) — il collegamento soggetto ↔ ruolo e come nasce una specializzazione
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 09-12-25)
-La funzione **`script.fn_get_or_create_soggetto_ruolo`** è una **factory di dominio** per garantire l’esistenza di un legame tra:
 
-* un **soggetto** (`anagrafiche.soggetti.id`) e
-* un **ruolo** (`config.tipi_ruoli.codice_interno` → `config.tipi_ruoli.id`),
+Garantisce che un soggetto abbia un ruolo: dato il soggetto e il codice interno del ruolo, restituisce l'id del legame in `anagrafiche.soggetti_ruoli`, creandolo se non c'è.
 
-all’interno della tabella **`anagrafiche.soggetti_ruoli`**.
-
-Comportamento:
-
-1. **Valida** i parametri in ingresso (soggetto e codice interno del ruolo).
-2. **Risolive** l’ID del ruolo partendo da `config.tipi_ruoli.codice_interno`.
-3. **Ricerca** un legame esistente in `anagrafiche.soggetti_ruoli`.
-4. Se il legame **esiste già**, restituisce l’`id`.
-5. Se il legame **non esiste**, lo **crea** in modo **concorrenza-safe** (gestendo `unique_violation`) e restituisce l’`id` definitivo.
-
-In questo modo, qualunque processo (es. creazione cliente, fornitore, gestore, ecc.) può chiamare una sola funzione per assicurarsi che il soggetto abbia il ruolo necessario, senza duplicare logica né gestire manualmente le race condition.
+È la porta con cui i verbi danno un ruolo a un soggetto esistente: chi ha bisogno del legame lo chiede qui, e non scrive da sé in `soggetti_ruoli`. Fa eccezione la fabbrica degli utenti tecnici, che inserisce il legame direttamente perché il soggetto è appena nato e non c'è niente da trovare.
 
 ---
 
-### Firma
+### Un soggetto ha un ruolo al più una volta
 
-```sql
-CREATE OR REPLACE FUNCTION script.fn_get_or_create_soggetto_ruolo(
-    p_soggetto_id   uuid,
-    p_cd_int_ruolo  varchar
-)
-RETURNS integer
-LANGUAGE plpgsql;
-```
+La coppia (soggetto, tipo di ruolo) è unica nella tabella. La funzione cerca prima il legame; se c'è, ne
+restituisce l'id e non tocca niente, quindi chiamarla due volte dà lo stesso risultato. Se non c'è, lo
+inserisce con i metadati vuoti.
 
-> Ritorna sempre l’**`id` del record in `anagrafiche.soggetti_ruoli`** che rappresenta la coppia `(soggetto, ruolo)`.
+Due sessioni che creano lo stesso legame nello stesso momento non producono due righe: quella che arriva
+seconda trova il vincolo di unicità, rilegge il legame nato dall'altra e ne restituisce l'id. Se dopo il
+conflitto il legame non si trova, è un'anomalia e la funzione solleva `E_SOGGETTI_RUOLI_RACE`.
 
----
-
-### Parametri di input
-
-| Nome             | Tipo      | Obbl. | Descrizione                                                                                                    |
-| ---------------- | --------- | :---: | -------------------------------------------------------------------------------------------------------------- |
-| `p_soggetto_id`  | `uuid`    |  Sì   | Identificativo del soggetto in `anagrafiche.soggetti`. Non può essere `NULL`.                                  |
-| `p_cd_int_ruolo` | `varchar` |  Sì   | **Codice interno del ruolo** (campo `config.tipi_ruoli.codice_interno`, es. `CL`, `FO`, `GE`, `BANK_B`, ecc.). |
+Il nuovo legame passa dai guard della tabella come ogni altra scrittura: un soggetto spento, un ruolo
+che la natura del soggetto non ammette o gli indirizzi che il ruolo richiede li controllano loro, non
+questa funzione.
 
 ---
 
-### Valore restituito
+### Chi la chiama
 
-La funzione restituisce:
+* Le madri che creano un ruolo su un soggetto esistente: `anagrafiche.fn_crea_cliente`,
+  `anagrafiche.fn_crea_emittente_fiscale`, `anagrafiche.fn_crea_risorsa_umana` e
+  `anagrafiche.fn_crea_specializzazione_ruolo`, da cui passano le specializzazioni (il reseller,
+  per esempio, con `anagrafiche.fn_crea_reseller`).
+* `anagrafiche.fn_applica_conferma_iscrizione`, quando un'iscrizione confermata dà il ruolo a chi si è
+  iscritto.
+* Il backend, per assegnare un ruolo a un soggetto dalla scheda anagrafica.
+* La fixture pgTAP `dbops.fn_pgtap_crea_soggetto_ruolo`.
 
-| Tipo      | Descrizione                                                                                                                                 |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `integer` | L’`id` del record in `anagrafiche.soggetti_ruoli` che rappresenta la coppia `(p_soggetto_id, ruolo)` risolta a partire da `p_cd_int_ruolo`. |
-
-* Se il legame **esiste già**, viene restituito l’`id` esistente.
-* Se il legame **non esiste**, viene **inserito** un nuovo record e viene restituito il nuovo `id`.
-* In caso di problemi di validazione o race condition anomale, la funzione **logga** tramite `script.fn_log_and_raise_error` e solleva eccezione.
-
----
-
-
-### 🚨 Gestione errori & codici logici
-
-La funzione **non usa `RAISE EXCEPTION` diretto**, ma delega a `script.fn_log_and_raise_error` la gestione centralizzata di log ed eccezioni.
-
-Sono previsti almeno i seguenti codici logici:
-
-* `E_SOGGETTO_NULL`
-  ➜ `p_soggetto_id` non valorizzato. La funzione non può procedere.
-
-* `E_COD_INT_RUOLO`
-  ➜ il codice interno di ruolo `p_cd_int_ruolo` **non esiste** in `config.tipi_ruoli`.
-
-* `E_SOGGETTI_RUOLI_RACE`
-  ➜ situazione anomala: si è verificata una `unique_violation` in inserimento, ma il successivo `SELECT` non trova il record. Indica un potenziale problema di concorrenza/consistenza più profondo.
-
-Questi codici possono essere mappati su messaggi utente più leggibili tramite il framework di messaggistica centralizzata (`config.messaggi_errore`, `fn_get_messaggio`, ecc.).
+Non la chiamano i trigger delle tabelle di ruolo: il legame si crea nel verbo, prima della riga di
+specializzazione.
 
 ---
 
-### Dipendenze
+### ⚠️ Che cosa oggi non copre
 
-**Tabelle:**
-
-* `config.tipi_ruoli`
-
-  * usata per risolvere `v_tipo_ruolo_id` a partire da `p_cd_int_ruolo`.
-
-* `anagrafiche.soggetti_ruoli`
-
-  * tabella di relazione che contiene i legami soggetto ↔ ruolo.
-  * la funzione presuppone l’esistenza di un vincolo univoco logico tra `(soggetto_id, tipo_ruolo_id)` (es. indice/constraint `UNIQUE`).
-
-**Funzioni:**
-
-* `script.fn_log_and_raise_error(...)`
-
-  * per log applicativo e sollevamento eccezioni standardizzato.
-
-Eventuali altre funzioni di dominio (es. check sui ruoli) possono essere costruite **a valle**, riutilizzando l’ID restituito.
+* **Restituisce un intero a 32 bit, ma l'id del legame è un intero a 64 bit.** Finché gli id restano sotto
+  i due miliardi circa la differenza non si vede; oltre, la funzione non riesce più a restituire l'id
+  e fallisce in ogni chiamante.
+* Il nome della funzione che passa al canale degli errori è senza schema, diversamente dalle altre.
 
 ---
 
-### Esempi d’uso
+### Codici errore
 
-#### 1) Assicurare che un soggetto diventi Cliente (`CL`)
-
-```sql
-SELECT script.fn_get_or_create_soggetto_ruolo(
-    p_soggetto_id  => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'::uuid,
-    p_cd_int_ruolo => 'CL'
-);
-```
-
-* Se il soggetto ha già il ruolo **Cliente**, viene restituito l’`id` esistente.
-* Se non ce l’ha, viene creato un nuovo record in `anagrafiche.soggetti_ruoli`.
+* `E_SOGGETTO_NULL` — il soggetto non è indicato.
+* `E_COD_INT_RUOLO` — il codice interno non indica nessun ruolo del catalogo (anche quando manca).
+* `E_SOGGETTI_RUOLI_RACE` — dopo un conflitto sul vincolo di unicità il legame non si trova.
 
 ---
 
-#### 2) Ottenere/creare il ruolo Gestore (`GE`) per un soggetto
+### Test
 
-```sql
-SELECT sr_id := script.fn_get_or_create_soggetto_ruolo(
-    p_soggetto_id  => 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff'::uuid,
-    p_cd_int_ruolo => 'GE'
-);
-```
-
-L’`sr_id` restituito può essere usato immediatamente per creare record in tabelle dipendenti, ad esempio:
-
-```sql
-INSERT INTO anagrafiche.gestori (soggetto_ruolo_id, ...)
-VALUES (sr_id, ...);
-```
-
----
-
-#### 3) Uso in procedure più complesse (pseudo-codice)
-
-```plpgsql
-DECLARE
-    v_sr_cliente_id integer;
-BEGIN
-    v_sr_cliente_id := script.fn_get_or_create_soggetto_ruolo(
-        p_soggetto_id  => v_soggetto_id,
-        p_cd_int_ruolo => 'CL'
-    );
-
-    -- A valle posso creare un cliente, contatti, indirizzi, ecc.
-    PERFORM anagrafiche.fn_create_cliente_from_soggetto_ruolo(v_sr_cliente_id, ...);
-END;
-```
-
----
-
-### Best practice e note
-
-* **Single source of truth per i legami soggetto ↔ ruolo**:
-  usare sempre questa funzione nei flussi di creazione ruoli (Cliente, Fornitore, Gestore, ecc.) per evitare duplicazioni di logica e problemi di concorrenza.
-
-* **Concorrenza**:
-  la gestione di `unique_violation` con rilettura del record rende la funzione **safe in scenari multi-sessione**, a patto che esista un vincolo univoco coerente su `(soggetto_id, tipo_ruolo_id)`.
-
-* **Validazione del dominio dei ruoli**:
-  l’utilizzo di `config.tipi_ruoli.codice_interno` come ingresso rende più leggibile il codice applicativo, ma richiede che i codici interni siano **stabili e ben documentati**.
-
-* **Log centralizzato**:
-  tutte le anomalie sono convogliate in `script.fn_log_and_raise_error`, semplificando debug, auditing e generazione di messaggi utente.
-
----
-
-### 💬 Commento catalogo suggerito
-
-```sql
-COMMENT ON FUNCTION script.fn_get_or_create_soggetto_ruolo(uuid, varchar) IS
-  'Factory di dominio per ottenere o creare il legame soggetto↔ruolo in anagrafiche.soggetti_ruoli a partire da config.tipi_ruoli.codice_interno. Gestisce validazione parametri, risoluzione ruolo, concorrenza (unique_violation) e logging centralizzato tramite script.fn_log_and_raise_error.';
-```
+Nessun pgTAP la prova da sola: la esercitano i test delle madri che la chiamano (per esempio
+`test-emittenti-fiscali.sql`, `test-risorse-umane.sql`, `test-reseller-per-azienda-v1.sql`,
+`test-iscrizione-percorsi-v1.sql`) e i builder pgTAP che creano soggetti con un ruolo.
 
 ---
 

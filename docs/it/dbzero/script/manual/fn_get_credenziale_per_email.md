@@ -1,73 +1,83 @@
-# fn_get_credenziale_per_email
+## 📘 Documentazione Concettuale – Funzione `script.fn_get_credenziale_per_email`
 
-### Scopo
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — le vesti della credenziale
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_get_auth_user_id_for_email](/dbzero/script/funzioni/fn_get_auth_user_id_for_email) — trova la credenziale dell'email
+> * [anagrafiche.fn_guard_riuso_credenziale_confermato](/dbzero/anagrafiche/funzioni/fn_guard_riuso_credenziale_confermato) — il rifiuto del riuso non confermato, che la legge
+>
+> Guide:
+>
+> * [Risorse umane e accessi](/guide/risorse-umane-e-accessi) — la credenziale e le sue vesti
 
-Dice **quale credenziale porta un'email, con il suo username e le sue vesti**.
-Serve all'amministratore che sta creando un operatore, o invitando una persona
-sul portale, e deve decidere se **riusare** l'accesso che quella persona ha già,
-per esempio come cliente del portale o dello shop.
+---
 
-È la sede unica di questa lettura (regola del 2, dal 2026-09-27,
-brief-db-blocco-login-per-credenziale §17). La leggono:
+### 🎯 Scopo Principale
 
-- il guard del consenso
-  [`fn_guard_riuso_credenziale_confermato`](/dbzero/anagrafiche/funzioni/fn_guard_riuso_credenziale_confermato),
-  quando rifiuta il riuso non confermato (`E_CREDENZIALE_DA_CONFERMARE`): lo
-  chiamano la creazione dell'operatore
-  ([`fn_crea_operatore`](/dbzero/anagrafiche/manual/fn_crea_operatore)) e
-  l'invito di una veste con l'email (`anagrafiche.fn_invita_veste`);
-- il backend, per il dialog di conferma che mostra all'amministratore la
-  credenziale trovata.
+Dice quale credenziale porta un'email, con il suo username e le sue vesti. Serve all'amministratore che crea un
+operatore o invita una persona e deve decidere se riusare l'accesso che quella persona ha già.
 
-Dialog e rifiuto mostrano così **la stessa cosa**. Prima i dati del dialog
-stavano solo nel contesto dell'errore, che finisce nel log e al client non
-arriva.
+---
 
-## Cosa restituisce
+### Il dialog e il rifiuto mostrano la stessa cosa
 
-`TABLE(auth_user_id, username, vesti)`:
+È la sede unica di questa lettura. La leggono:
+
+* il guard del consenso `anagrafiche.fn_guard_riuso_credenziale_confermato`, quando rifiuta un riuso non
+  confermato con `E_CREDENZIALE_DA_CONFERMARE`; lo chiamano la creazione dell'operatore
+  (`anagrafiche.fn_applica_crea_operatore`) e l'invito di una veste con l'email (`anagrafiche.fn_invita_veste`);
+* il backend, per il dialog di conferma che mostra all'amministratore la credenziale trovata (creazione
+  dell'operatore, invito al portale, primo amministratore).
+
+---
+
+### Che cosa risponde
 
 | L'email… | Risposta |
 | --- | --- |
-| non ha una credenziale (anche `NULL`, vuota o di soli spazi) | **zero righe** |
-| ha una credenziale senza vesti | una riga, con `vesti = []` |
+| non ha una credenziale (anche NULL, vuota o di soli spazi) | nessuna riga |
+| ha una credenziale senza vesti | una riga, con l'elenco delle vesti vuoto |
 | ha una credenziale con delle vesti | una riga, con le vesti |
 
-`vesti` è un array, in ordine di id, di oggetti con `ruolo_applicativo`,
-`attivo` e `soggetto` (la denominazione del soggetto della veste).
+Ogni veste porta il ruolo applicativo, se è accesa e la denominazione del soggetto, in ordine di id. La credenziale
+la trova `script.fn_get_auth_user_id_for_email`, con le sue regole: senza maiuscole, e con
+`E_CREDENZIALE_EMAIL_AMBIGUA` se due credenziali portano la stessa email.
 
-La credenziale la trova
-[`fn_get_auth_user_id_for_email`](/dbzero/script/manual/fn_get_auth_user_id_for_email):
-senza distinguere maiuscole e minuscole, e con `E_CREDENZIALE_EMAIL_AMBIGUA`
-se due credenziali hanno la stessa email.
+---
 
-## Chi può chiamarla
+### ⭐ Nessun guard di permesso
 
-**Nessun guard di permesso a DB** (decisione di Tid, 2026-09-27). Dice se
-un'email ha un accesso e con quali vesti, quindi è un'informazione da
-amministratore: la protegge la porta del backend (`AdminAPIView`, cioè solo i
-SUPER_ADMIN). Un guard qui:
+Dire se un'email ha un accesso è un'informazione da amministratore, e la protegge la porta del backend riservata ai
+super admin. Un guard qui cambierebbe il rifiuto del guard del consenso: chi non è super admin leggerebbe
+`E_PERMESSO_NEGATO` al posto di `E_CREDENZIALE_DA_CONFERMARE`. La funzione è INVOKER: le vesti si leggono con la
+visibilità di chi chiama.
 
-- cambierebbe il rifiuto della madre: chi non è SUPER_ADMIN leggerebbe
-  `E_PERMESSO_NEGATO` invece di `E_CREDENZIALE_DA_CONFERMARE`;
-- non chiuderebbe niente, perché l'applicazione legge già le tabelle da cui
-  la funzione prende i dati. Il modello «una scrittura = un verbo» chiude le
-  scritture, non le letture.
+---
 
-plpgsql e tipi espliciti perché nomina `django.*`; `STABLE`, `INVOKER`: le
-vesti si leggono con la visibilità di chi chiama.
+### Codici errore
 
-Presidio: `db/pgtap/script/test-fn-get-credenziale-per-email-v1.sql`.
+* `E_CREDENZIALE_EMAIL_AMBIGUA` — da `script.fn_get_auth_user_id_for_email`.
 
-## Esempio
+---
 
-```sql
-SELECT * FROM script.fn_get_credenziale_per_email('Mario.Rossi@example.com');
--- → (42, 'mario.rossi@example.com',
---    [{"ruolo_applicativo": "CLIENTE_PORTALE", "attivo": true, "soggetto": "Rossi Srl"}])
-```
+### Test
 
-## Storia
+* `db/pgtap/script/test-fn-get-credenziale-per-email-v1.sql` — le tre risposte della tabella e l'ambiguità.
 
-- 2026-09-27 (`20260927-40`): nasce per il dialog di conferma del riuso (§17
-  del brief); la madre la legge dal `20260927-41`.
+---
+
+### Note di migrazione
+
+* 2026-09-27 — nasce per il dialog di conferma del riuso: prima i dati del dialog stavano solo nel contesto
+  dell'errore, che finisce nel log e al client non arriva.
+
+---
+
+{% include-markdown "signature-core.md" %}

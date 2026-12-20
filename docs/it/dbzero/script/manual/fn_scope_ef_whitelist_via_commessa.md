@@ -1,106 +1,63 @@
-## Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_commessa`
+## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_commessa`
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> **Vedi anche**
+> 👀 **Vedi anche**
 >
-[Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls)
+> Approfondimento tabelle:
 >
-**Funzioni correlate:**
+> * [vendite.commesse](/dbzero/vendite/tabelle/commesse) — la commessa di cui si chiede l'emittente
 >
-[script.fn_scope_ef_whitelist_via_sr](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_sr) (adapter SR a cui delega)
-> [script.fn_scope_ef_whitelist_via_fattura](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_fattura) (adapter satellite gemello, via fattura)
-> [script.fn_scope_ef_whitelist](/dbzero/script/funzioni/fn_scope_ef_whitelist) (adapter PK / entry-point)
+> Approfondimento funzioni:
 >
-**Tabelle correlate:**
+> * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la regola del perimetro su un emittente
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — la strada dalla riga all'emittente, modo `commessa`
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto che usano le policy
+> * [vendite.fn_annulla_commessa](/dbzero/vendite/funzioni/fn_annulla_commessa) — un verbo che la usa
+> * [vendite.fn_cambia_stato_commessa](/dbzero/vendite/funzioni/fn_cambia_stato_commessa) — l'altro verbo che la usa
 >
-[vendite.commesse](/dbzero/vendite/tabelle/commesse)
-> [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita)
+> Guide:
+>
+> * [Linee guida SQL — §10.3 la logica di scope](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_)
 
 ---
+
 ### 🎯 Scopo Principale
-(rev 2026-07-20)
 
-Adapter **via commessa** dello scope `EF_WHITELIST`: per le tabelle **figlie**
-di `vendite.commesse` che non hanno una colonna emittente propria (es.
-`vendite.commesse_attivita`, con `commessa_id` NOT NULL), risolve l'emittente
-**attraverso la commessa collegata** e delega all'adapter SR.
-
-È il gemello di `fn_scope_ef_whitelist_via_fattura` (stesso pattern satellite
-usato dalla famiglia fatture).
+Dice se l'utente ha nel proprio perimetro l'azienda emittente di una **commessa**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
 
 ---
 
-### Parametri di input
+### La strada fino all'emittente
 
-| Parametro | Tipo | Descrizione |
-|-----------|------|-------------|
-| `p_auth_user_id` | `integer` | Utente applicativo (dal GUC `app.current_user_id`). Resta `integer` (riferimento a `django.auth_user`: `%TYPE` non ammesso). |
-| `p_commessa_id` | `vendite.commesse.id%TYPE` | Commessa collegata alla riga figlia (colonna `commessa_id`). |
+L'emittente lo dà `script.fn_resolve_emittente_fiscale_id` col modo `commessa`, che legge da proprietario e quindi non dipende dalla RLS della commessa. La funzione non passa da altri adattatori.
 
----
-
-### Output
-
-`BOOLEAN` — esito della canonica. Vedi
-[`fn_scope_ef_whitelist`](/dbzero/script/funzioni/fn_scope_ef_whitelist) per la
-semantica completa.
+La risposta è quella di `script.fn_check_user_emittente_scope`, che ha le sue regole nella propria scheda: in breve, sì se l'azienda è nel perimetro dell'utente, no per un utente senza perimetro, e solo l'azienda attiva quando la sessione ne ha fissata una. Una riga che non esiste non ha emittente: la risposta è no per chi ha un perimetro, sì per chi le vede tutte (il super admin, quando la sessione non ha un'azienda attiva).
 
 ---
 
-### Catena di risoluzione
+### Chi la usa
 
-```
-commessa_id (= p_commessa_id)
-    → vendite.commesse.emittente_soggetto_ruolo_id
-    → fn_scope_ef_whitelist_via_sr(auth_user_id, emittente_sr_id)
-    → fn_check_user_emittente_scope(auth_user_id, emittente_fiscale_id)
-```
-
-Commessa inesistente / emittente `NULL` → SR `NULL` → `false` se whitelist
-valorizzata (fail-closed). Semantica: una commessa senza emittente (legacy) è
-visibile/scrivibile solo ad admin globale.
+I verbi della commessa, `vendite.fn_annulla_commessa` e `vendite.fn_cambia_stato_commessa`. Sono `SECURITY DEFINER` e la RLS non li filtra: rimettono il perimetro scrivendo la funzione nella condizione con cui prendono la commessa `FOR UPDATE`. Una commessa fuori perimetro risulta così inesistente, e non viene bloccata.
 
 ---
 
-### Regole implementative
+### ⛔ Non sta nelle policy
 
-* `LANGUAGE sql`, `STABLE`: inlineable nei predicati `USING`/`WITH CHECK`.
-* Evita subquery inline nelle policy RLS (§10.3 linee-guida-sql).
-* Nessuna logica whitelist duplicata: delega interamente all'adapter SR.
+Nessuna policy la chiama: le policy confrontano il perimetro con `script.fn_scope_ef_perimetro`, che riceve il perimetro calcolato una volta per istruzione, mentre questa funzione lo ricalcolerebbe a ogni riga. Il presidio `test-scope-ef-perimetro-una-volta-per-istruzione-v1` rifiuta ogni adattatore `fn_scope_ef_whitelist_via_*` in una policy.
 
 ---
 
-### Esempio d'uso
+### ⚠️ Che cosa oggi non copre
 
-**Sulla commessa di una domanda sola**, da un verbo, un guard o il backend; chi legge
-l'utente di sessione si nomina come funzione (linee guida SQL §10.4):
-
-```sql
-SELECT script.fn_scope_ef_whitelist_via_commessa(
-           script.fn_utente_di_sessione('<schema>.<funzione>'),
-           p_commessa_id);
-```
-
-⛔ **Non da una policy.** In una policy la funzione girerebbe a ogni riga, e con lei
-il perimetro dell'utente. Le policy chiamano `script.fn_scope_ef_perimetro`, con la
-veste e il perimetro in sottoquery calcolate una volta per istruzione
-([linee guida SQL §10.3](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_)),
-e il presidio `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1` non ammette
-questa funzione in nessuna policy.
+La stessa domanda, risolutore più regola del perimetro, è scritta anche direttamente nei corpi di altre funzioni, con il modo scritto a mano: ci sono quindi due scritture della stessa composizione, e i commenti delle copie si sono già allontanati dal codice.
 
 ---
 
-### ⭐ rev 2026-10-18 — chiede l'emittente al risolutore, e non sta più nelle policy
+### Note di migrazione
 
-ChangeSet `20261018-32`: l'emittente lo chiede a
-[`fn_resolve_emittente_fiscale_id`](fn_resolve_emittente_fiscale_id.md) (modo
-`commessa`, `SECURITY DEFINER`) invece di leggere il padre sotto la sua RLS: la
-strada documento → emittente è scritta una volta, e una chiamata non riesegue la
-policy del padre. Stesse risposte. Resta per la domanda su **un** emittente
-(verbi, guard, backend); le policy non la chiamano più (`20261018-33`): calcolano
-il perimetro una volta per istruzione con
-[`fn_scope_ef_perimetro`](fn_scope_ef_perimetro.md). Brief
-`brief-db-plancache-funzioni-con-query-incorporate` §5quinquies (giro 1b).
+* 2026-10-18 — l'emittente si chiede al risolutore invece di leggerlo sotto la RLS della riga di partenza, con le stesse risposte; nello stesso giro le policy smettono di chiamarla e passano a `script.fn_scope_ef_perimetro`.
+
+---
 
 {% include-markdown "signature-core.md" %}

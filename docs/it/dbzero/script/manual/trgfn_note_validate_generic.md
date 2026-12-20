@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_note_validate_generic`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,7 +46,7 @@ Il validatore vive in `script` perché non appartiene a un dominio solo: non sa 
 che controlla. Il montaggio gli passa due soli argomenti, la tabella delle righe (qualificata con lo
 schema) e il nome della colonna che collega la riga alla sua testata.
 
-È montato come trigger `BEFORE INSERT OR UPDATE`, riga per riga, su **otto** partizioni di note,
+È montato come trigger `BEFORE INSERT OR UPDATE`, riga per riga, su **nove** partizioni di note,
 ognuna con la tabella righe del proprio documento:
 
 | Partizione | Tabella delle righe |
@@ -57,6 +57,7 @@ ognuna con la tabella righe del proprio documento:
 | `vendite.note_ordini` | `vendite.ordini_righe` |
 | `vendite.note_ddt` | `vendite.ddt_righe` |
 | `vendite.note_fatture` | `vendite.fatture_righe` |
+| `vendite.note_resi` | `vendite.resi_righe` |
 | `acquisti.note_ordini` | `acquisti.ordini_righe` |
 | `acquisti.note_ddt` | `acquisti.ddt_righe` |
 

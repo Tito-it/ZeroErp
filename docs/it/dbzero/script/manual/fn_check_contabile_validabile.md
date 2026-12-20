@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_contabile_validabile`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -41,8 +41,8 @@ finito, poi i conti.
 
 | # | `reason` | Quando | `codice` | `valori` |
 | --- | --- | --- | --- | --- |
-| 1 | `RIGHE_NON_LAVORATE` | righe **attive** in uno stato con `lavorata = false` (`IMPORTATA`, `DA_ABBINARE`) | `E_CONTABILE_VALIDAZIONE_RIGHE_NON_LAVORATE` (nuovo) | `(codice distinta, quante)` — il dettaglio porta anche gli id |
-| 2 | `TOTALE_NON_QUADRA` | `p_importo_dichiarato` non è `NULL` e la somma delle righe attive — **`SCARTATA` compresa** — non corrisponde | **riuso** `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` | `(codice distinta, dichiarato, somma)` — gli stessi tre di prima; il dettaglio porta `campo = importo_dichiarato` |
+| 1 | `RIGHE_NON_LAVORATE` | righe **attive** in uno stato con `lavorata = false` (`IMPORTATA`, `DA_ABBINARE`) | `E_CONTABILE_VALIDAZIONE_RIGHE_NON_LAVORATE` | `(codice distinta, quante)` — il dettaglio porta anche gli id |
+| 2 | `TOTALE_NON_QUADRA` | `p_importo_dichiarato` non è `NULL` e la somma delle righe attive — **`SCARTATA` compresa** — non corrisponde | `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` | `(codice distinta, dichiarato, somma)`; il dettaglio porta `campo = importo_dichiarato` |
 
 ⭐ **Quali stati siano «non lavorati» lo dice il catalogo**, non un elenco
 scritto qui: la bandiera `lavorata` di `vendite_contabili_righe_stati`.
@@ -51,33 +51,33 @@ registra anche in ritardo: passa. `IS NOT TRUE` e non `= false`: uno
 stato nuovo non classificato cade nel rifiuto, non nel silenzio.
 
 Le `reason_key` sono `pagamenti.distinte.validazione_reason.{righe_non_lavorate,
-totale_non_quadra}` — un **debito verso il frontend**: senza la voce nei
-locales il pulsante spento mostra il codice macchina.
+totale_non_quadra}`, e il frontend ha la frase di tutte e due: il pulsante spento
+mostra il motivo, non il codice macchina.
 
 ---
 
 ### ⭐ Perché il dichiarato è un parametro, e non si rilegge per id
 
-`fn_check_contabile_validabile(p_contabile_id, p_importo_dichiarato)`: due
-parametri, **nessun default**.
+La funzione riceve la distinta **e** il dichiarato, e il dichiarato non ha un
+valore predefinito.
 
 Il guard di validazione gira `BEFORE ROW`: quando chiama la check, il dichiarato
-che sta **entrando** nella riga non è ancora nella tabella. Con
-`UPDATE … SET importo_dichiarato = 199, stato_id = VALIDATA` in un'istruzione sola
-— ed è così che il collaudo e i pgTAP la scrivono — una check che rileggesse il
+che sta **entrando** nella riga non è ancora nella tabella. Quando
+il dichiarato e lo stato `VALIDATA` si scrivono nella stessa istruzione — ed è così
+che il collaudo e i pgTAP la scrivono — una check che rileggesse il
 dichiarato per id verificherebbe il totale di **ieri**: passerebbe un dichiarato
 sbagliato scritto nello stesso gesto, senza nessun errore.
 
-⇒ Chi chiama passa il dichiarato che **vede**: il guard `NEW.importo_dichiarato`,
-il backend `c.importo_dichiarato`. `NULL` è un valore legittimo (*«questa
+⇒ Chi chiama passa il dichiarato che **vede**: il guard quello che sta entrando
+nella riga, il backend quello della distinta che mostra. `NULL` è un valore legittimo (*«questa
 distinta non dichiara niente»*: sulla `MANUALE` il dichiarato è facoltativo)
 e per questo il parametro non ha un default — dimenticarlo deve **non compilare**,
 non voler dire «nessun totale». È la forma di `fn_check_scadenza_di_fattura` e di
 `fn_check_riga_magazzino`: una check si scrive sui **valori** che le interessano e
 legge dalla tabella il resto.
 
-Presidio: `test-contabile-validabile-v1` test 11 — e una mutazione (`OLD` al
-posto di `NEW` nel guard) lo fa cadere da solo.
+Il pgTAP lo presidia: se il guard passasse il valore vecchio invece di quello
+che entra, il test cadrebbe.
 
 ---
 
@@ -90,7 +90,7 @@ stato* nel dialog di validazione. Tooltip e rifiuto non «coincidono oggi»: **n
 possono divergere**.
 
 ⚠️ La madre del posting **ripete** la quadratura al momento di registrare
-(passo 4 di `fn_posta_contabile`): fra la validazione e la registrazione le righe
+(`fn_posta_contabile`): fra la validazione e la registrazione le righe
 possono essere cambiate. Non è una seconda sede della regola di validazione — è
 la stessa domanda fatta in un altro momento, ed era già così.
 
@@ -107,8 +107,8 @@ Rispondere `[]` sarebbe *«si può validare»* detto di una cosa che non si vede
 
 ### Il pattern `fn_check_*`
 
-**Funzione pura**: `STABLE`, nessuna scrittura, nessun raise di dominio (salvo i
-due guard di chiamata). Ritorna `[]` se l'azione è permessa, altrimenti un array
+**Funzione pura**: `STABLE`, nessuna scrittura, nessun raise di dominio (salvo il
+guard di chiamata e la distinta che non si legge). Ritorna `[]` se l'azione è permessa, altrimenti un array
 JSONB **ordinato** di `{codice, reason, reason_key, dettaglio, valori}` — chi
 solleva prende il **primo**. ⛔ Il `reason` non porta il prefisso `E_`.
 
@@ -119,7 +119,7 @@ solleva prende il **primo**. ⛔ Il `reason` non porta il prefisso `E_`.
 | Codice | Classe | Quando |
 | --- | --- | --- |
 | `E_CONTABILE_VALIDAZIONE_RIGHE_NON_LAVORATE` | `CONFLITTO_STATO` | motivo 1 |
-| `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` | `DATO_ERRATO` | motivo 2 — riusato, stessi valori del guard che lo sollevava prima |
+| `E_CONTABILE_TOTALE_DICHIARATO_NON_QUADRA` | `DATO_ERRATO` | motivo 2 |
 | `E_CONTABILE_NON_TROVATA` | `NON_TROVATO` | la distinta non si legge |
 | `E_PAGAMENTI_CHIAMATA_NON_VALIDA` | `TECNICO` | `p_contabile_id` nullo o `<= 0`: un chiamante rotto |
 

@@ -1,95 +1,79 @@
-## Documentazione Concettuale – Funzione `script.fn_scope_ba_ownership`
+## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ba_ownership`
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> **Vedi anche**
+> 👀 **Vedi anche**
 >
-Architettura di riferimento:
+> Approfondimento tabelle:
 >
-[Architettura Multi-Face Auth](/guide/architettura-multi-face-auth)
-> [Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls)
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — i conti di cui si chiede
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste del cliente
+> * [config.scope_policy](/dbzero/config/tabelle/scope_policy) — il registro che la nomina come funzione della regola `BA_OWNERSHIP`
 >
-**Tabelle correlate:**
+> Approfondimento funzioni:
 >
-[anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account)
-> [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali)
-> [config.scope_policy](/dbzero/config/tabelle/scope_policy)
+> * [script.fn_get_identita_ba_perimetro](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) — i conti della veste, che le policy usano direttamente
+> * [script.fn_scope_ba_perimetro](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il confronto del conto coi conti della veste
+> * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — quando una veste è utilizzabile oggi
+>
+> Guide:
+>
+> * [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) — le vesti e il registro delle regole di scope
+> * [Linee guida SQL — §10 RLS](/linee-guida-sql#10-row-level-security-rls)
 
 ---
+
 ### 🎯 Scopo Principale
 
-La funzione **`script.fn_scope_ba_ownership`** implementa la policy di scope
-`BA_OWNERSHIP` del catalogo `config.scope_policy`: dice se una veste di cliente può
-vedere uno specifico conto (`billing_account`).
-
-Regola (dal 2026-12-04, `20261203-33`): il conto appartiene alla veste se e solo se
-(1) la veste è `CLIENTE` e utilizzabile oggi, e (2) il conto è fra i **conti del suo
-cliente con l'azienda della veste**. La veste del cliente è per azienda: lo stesso
-cliente con un conto su A e uno su B ha una veste per ciascuna azienda, e da quella su
-A il conto su B non si vede. Il filtro sulla veste fa parte del contratto della
-funzione di scope, non è delegato alle policy (difesa in profondità).
+Dice se una veste di cliente vede un certo conto di fatturazione: è la funzione della regola `BA_OWNERSHIP` nel registro `config.scope_policy`, e compone i due building block che le policy del cliente usano direttamente.
 
 ---
 
-### Parametri di input
+### Il conto è della veste se è del suo cliente con la sua azienda
 
-| Parametro | Tipo | Descrizione |
-|-----------|------|-------------|
-| `p_identita_id` | `anagrafiche.identita_digitali.id%TYPE` | Identità corrente. |
-| `p_billing_account_id` | `anagrafiche.billing_account.id%TYPE` | Conto da verificare. |
+La risposta è sì solo se la veste è `CLIENTE`, è utilizzabile oggi (accesa, nelle sue date, soggetto attivo), e il
+conto è fra i conti del suo cliente con l'azienda della veste. La veste del cliente è per azienda: lo stesso cliente
+con un conto sull'azienda A e uno sulla B ha una veste per ciascuna, e da quella su A il conto su B non si vede.
 
----
+In ogni altro caso la risposta è no: veste mancante, inesistente o non utilizzabile, veste di un altro tipo, conto
+mancante o inesistente, conto di un altro cliente o di un'altra azienda.
 
-### Output
-
-`BOOLEAN` — `true` se il conto appartiene alla veste, `false` altrimenti.
+Il controllo sul tipo di veste è della funzione, non della policy: la regola regge anche chiamata da sola.
 
 ---
 
-### Semantica (fail-closed)
+### Una regola, scritta nei building block
 
-| Caso | Risultato |
-|------|-----------|
-| Identità `NULL`, inesistente o non utilizzabile oggi | `false` |
-| Identità in una veste diversa da `CLIENTE` (OPERATORE, FORNITORE_PORTALE, API_CLIENT) | `false` |
-| Conto `NULL` o inesistente | `false` |
-| Conto di un altro cliente, o dello stesso cliente con un'altra azienda | `false` |
-| Veste `CLIENTE` utilizzabile oggi e conto del suo cliente con la sua azienda | `true` |
+La regola sta in due funzioni, che le policy del cliente chiamano direttamente:
 
-⭐ **Dal 07-10-2026**: la veste deve essere **utilizzabile oggi** secondo
-[script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile)
-(accesa, nelle sue date, soggetto attivo), non solo accesa.
+* `fn_get_identita_ba_perimetro`, i conti della veste, calcolati una volta per istruzione;
+* `fn_scope_ba_perimetro`, il confronto del conto della riga con quei conti.
+
+Questa funzione li compone per la domanda su un conto solo. Portale e shop sono una porta sola, l'area clienti: non
+serve una regola a parte per i dati nati da un canale.
 
 ---
 
-### Come è fatta
+### ⚠️ Che cosa oggi non copre
 
-La regola `BA_OWNERSHIP` è scritta **una volta**, nei building block delle policy del
-cliente, e questa funzione li compone per la domanda su **un** conto:
-
-* [`fn_get_identita_ba_perimetro`](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) —
-  i conti della veste: quelli del suo cliente con la sua azienda, se la veste è
-  `CLIENTE` e utilizzabile oggi;
-* [`fn_scope_ba_perimetro`](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il
-  confronto, puro.
-
-⭐ **Le policy non passano di qui**: chiamano i building block direttamente, con il
-perimetro calcolato **una volta per istruzione** invece che a ogni riga
-(linee-guida-sql §10.3). Il conto di una riga che non lo porta in colonna lo dà
-[`fn_resolve_controparte_ba_id`](/dbzero/script/funzioni/fn_resolve_controparte_ba_id).
-Questa funzione resta per chi chiede di un conto solo: è la funzione della regola nel
-catalogo `config.scope_policy`.
-
-Fino al 2026-12-04 la regola guardava il **soggetto** del cliente, per le vesti
-`CLIENTE_PORTALE` e `SHOP_CUSTOMER`; dal giro della veste cliente per azienda le due
-vesti sono una (`CLIENTE`) e il perimetro sono i conti.
+* **Nessuno la chiama.** Nessuna policy, nessuna funzione e nessun file del backend la usa: la nominano solo la riga
+  `BA_OWNERSHIP` di `config.scope_policy` e i pgTAP. Quel registro, a sua volta, non lo legge nessun oggetto del
+  database: non governa le policy.
 
 ---
 
-### Perché non serve una policy `SELF_OWNERSHIP` separata
+### Test
 
-Portale e shop sono una porta sola, l'area clienti: lo scope dei dati è lo stesso
-(«vedi solo i tuoi conti»), e il canale da cui è nato un dato non cambia chi lo vede.
+* `db/pgtap/script/test-fn-scope-ba-ownership.sql` — le risposte, caso per caso.
+* `db/pgtap/rls/test-fn-scope-ba-ownership-ruolo-aware.sql` — la veste di un altro tipo non vede i conti.
+
+---
+
+### Note di migrazione
+
+* 2026-10-07 — la veste deve essere utilizzabile oggi, non solo accesa.
+* 2026-12-04 — la regola passa dal soggetto del cliente ai conti del cliente con l'azienda della veste; le vesti
+  `CLIENTE_PORTALE` e `SHOP_CUSTOMER` diventano una, `CLIENTE`.
 
 ---
 

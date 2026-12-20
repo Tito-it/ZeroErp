@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_storia_datata_chiusura`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,9 +30,11 @@
 
 ### 🎯 Scopo Principale
 
-È **la regola della chiusura** di una riga che vale per i suoi giorni (un legame di distinta, una conversione di
-unità), in una sede sola. Una riga così non si corregge: si chiude spostando la fine (`valido_al`), e se ne apre
-un'altra. Dalle date della riga e dal giorno rende tre cose:
+È la regola della chiusura di una riga che vale per i suoi giorni, come un legame di distinta o una conversione di
+unità, in una sede sola.
+
+Una riga così non si corregge: si chiude spostando la fine (`valido_al`), e se ne apre un'altra. Dalle date della riga
+e dal giorno rende tre cose:
 
 | Colonna | Che cosa dice |
 | --- | --- |
@@ -48,8 +50,7 @@ comprende i due estremi. Una riga senza inizio vale «da sempre», e si chiude d
 
 ### ⭐ Chi la legge
 
-La regola era scritta tre volte, e una copia divergeva: la vista di dettaglio della distinta diceva chiudibile solo un
-legame senza fine, e il form rifiutava una fine futura che il guard accettava. Ora la leggono tutti:
+La leggono tutti quelli che rifiutano e tutti quelli che propongono, così il form propone ciò che il guard accetta:
 
 * i **guard** che rifiutano: il legame già finito (`a03`), la chiusura del legame e quella delle conversioni
   (`a10`);
@@ -83,8 +84,9 @@ stessa cosa. Una fine prima dell'inizio non la giudica: è la regola del periodo
 
 ### Note di migrazione
 
-* 2026-12-08 — nasce (brief-db-immutabilita-parla-per-prima, giro 4b): la regola, scritta nel guard della
-  distinta, nella capability delle conversioni e nella vista della distinta, passa in una sede sola.
+* 2026-12-08 — nasce: la regola, scritta nel guard della distinta, nella capability delle conversioni e nella vista
+  della distinta, passa in una sede sola. Una delle tre copie divergeva: la vista diceva chiudibile solo un legame
+  senza fine, e il form rifiutava una fine futura che il guard accettava.
 
 ---
 

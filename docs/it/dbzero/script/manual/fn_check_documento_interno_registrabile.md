@@ -1,17 +1,21 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_documento_interno_registrabile`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
-> * [magazzino.inventari](/dbzero/magazzino/tabelle/inventari), [magazzino.rettifiche](/dbzero/magazzino/tabelle/rettifiche), [magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) — le testate delle tre famiglie
+> * [magazzino.inventari](/dbzero/magazzino/tabelle/inventari) — la testata dell'inventario
+> * [magazzino.rettifiche](/dbzero/magazzino/tabelle/rettifiche) — la testata della rettifica
+> * [magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) — la testata del trasferimento
 >
 > Approfondimento funzioni:
 >
-> * [magazzino.fn_posta_inventario](/dbzero/magazzino/funzioni/fn_posta_inventario), [magazzino.fn_posta_rettifica](/dbzero/magazzino/funzioni/fn_posta_rettifica), [magazzino.fn_posta_trasferimento](/dbzero/magazzino/funzioni/fn_posta_trasferimento) — **sollevano** il codice del primo motivo
-> * [script.fn_available_actions_documento_interno](/dbzero/script/funzioni/fn_available_actions_documento_interno) — **spegne** il pulsante «Registra» con lo stesso motivo
+> * [magazzino.fn_posta_inventario](/dbzero/magazzino/funzioni/fn_posta_inventario) — registra l'inventario e solleva il primo motivo
+> * [magazzino.fn_posta_rettifica](/dbzero/magazzino/funzioni/fn_posta_rettifica) — registra la rettifica e solleva il primo motivo
+> * [magazzino.fn_posta_trasferimento](/dbzero/magazzino/funzioni/fn_posta_trasferimento) — registra il trasferimento e solleva il primo motivo
+> * [script.fn_available_actions_documento_interno](/dbzero/script/funzioni/fn_available_actions_documento_interno) — spegne il pulsante «Registra» con lo stesso motivo
 > * [script.fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) — la stessa check che la primitiva chiama, per i motivi di riga
 > * [magazzino.fn_inventario_piano](/dbzero/magazzino/funzioni/fn_inventario_piano) — per l'inventario, la sede che dice quali righe sono postabili
 > * [script.fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso) — il giorno già contato da un inventario
@@ -21,13 +25,14 @@
 > Guide:
 >
 > * [Linee guida SQL](/linee-guida-sql) — §12.1 e §12.5: la capability e la madre leggono la stessa check
+> * [Gestione del magazzino](/guide/gestione-magazzino) — i documenti interni e la loro registrazione
 
 ---
 
 ### 🎯 Scopo Principale
 
-Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di
-magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
+Elenca, in ordine, i motivi che impediscono di registrare un documento interno di magazzino: un inventario, una
+rettifica o un trasferimento. Se si può, risponde con un elenco vuoto.
 
 «Registrare» è il verbo irreversibile del magazzino: scrive i movimenti sul registro. Per
 questo la domanda *«si può?»* serve in due momenti diversi: prima, per accendere o spegnere il
@@ -66,8 +71,7 @@ serve al pulsante: `reason` e `reason_key` sono del **documento**, perché il su
 
 Le `reason_key` sono `magazzino.documenti_interni.registra_reason.{non_confermato,
 gia_registrato, annullato, senza_righe, giorno_non_finito, righe_non_postabili, registro_chiuso,
-merce_gia_uscita, merce_non_disponibile, seriale_fuori_posto}`: senza le voci nei locales del
-frontend il pulsante spento mostra un suggerimento vuoto.
+merce_gia_uscita, merce_non_disponibile, seriale_fuori_posto}`.
 
 ---
 
@@ -126,13 +130,6 @@ I `valori` sono quelli della frase della primitiva: per la merce la giacenza al 
 movimento e la quantità della riga. Il `dettaglio` aggiunge la famiglia, il documento, la riga,
 la causale e quanto i movimenti precedenti avevano già spostato.
 
-### ⚠️ Che cosa oggi non copre
-
-**Un seriale in un magazzino che l'operatore non vede.** Letta dall'applicazione, la check sta
-sotto la sicurezza di riga, come la disponibilità: un seriale dentro un magazzino di un'altra
-azienda non si vede, e il pulsante resta acceso. La registrazione gira da proprietario, lo vede, e
-rifiuta col codice della primitiva.
-
 ---
 
 ### ⚠️ Gira con i permessi di chi la chiama, e non risponde «si può» su ciò che non vede
@@ -159,6 +156,15 @@ Il `reason` non porta il prefisso `E_`.
 
 La famiglia e le sue tabelle le legge dal registro delle famiglie: `p_documento_id` è un
 `bigint` e non un `%TYPE`, ed è voluto, perché la funzione serve tre tabelle.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+**Un seriale in un magazzino che l'operatore non vede.** Letta dall'applicazione, la check sta
+sotto la sicurezza di riga, come la disponibilità: un seriale dentro un magazzino di un'altra
+azienda non si vede, e il pulsante resta acceso. La registrazione gira da proprietario, lo vede, e
+rifiuta col codice della primitiva.
 
 ---
 
@@ -201,15 +207,13 @@ I motivi non si sollevano qui: li solleva la registrazione che legge il primo.
 
 ### Note di migrazione
 
-* 2026-09-22 — nasce (`brief-db-magazzino-lotto-2-bis-be-fe`, R-1) per inventario e
-  rettifica: le condizioni per registrare escono dalle due registrazioni e passano in una sede
+* 2026-09-22 — nasce per inventario e rettifica: le condizioni per registrare escono dalle due registrazioni e passano in una sede
   sola, letta anche dalla capability. La prima stesura rispondeva `DOCUMENTO_NON_CONFERMATO`
   anche su un documento registrato.
-* 2026-09-28 — entra la terza famiglia, il trasferimento interno, con le tre domande per riga
-  (`brief-db-magazzino-lotto-3-scarico-da-ddt`).
-* 2026-12-10 — `brief-db-revisione-magazzino`: entrano il giorno non finito, il giorno chiuso e la merce
+* 2026-09-28 — entra la terza famiglia, il trasferimento interno, con le tre domande per riga.
+* 2026-12-10 — entrano il giorno non finito, il giorno chiuso e la merce
   già uscita.
-* 2026-12-12 — `brief-db-revisione-magazzino`: la merce di rettifica e trasferimento, movimento per
+* 2026-12-12 — la merce di rettifica e trasferimento, movimento per
   movimento; prima il rifiuto arrivava solo dalla primitiva, alla scrittura.
 
 ---

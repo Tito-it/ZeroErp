@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `script.trgfn_delete_block_by_guc()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_delete_block_by_guc`
 
-> **Ultimo aggiornamento**: 18 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >

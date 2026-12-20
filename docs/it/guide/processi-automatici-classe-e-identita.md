@@ -1,6 +1,6 @@
 # Guida — I lavori automatici: che natura hanno e per conto di chi girano
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > Destinatari: chiunque debba capire, aggiungere o controllare un lavoro che il
 > sistema fa da solo — sviluppatori, analisti, e chi guarda se stanotte è andato
@@ -258,8 +258,8 @@ L'elenco di chi lavora per chi si legge in un posto solo:
 [vw_processi_roster](/dbzero/dbops/views/vw_processi_roster) — per ogni lavoro,
 tutte le aziende che serve e con quale tesserino.
 
-⚠️ **Un tesserino si spegne a quattro livelli diversi** (il legame, l'identità,
-il ruolo, l'utente). Basta che se ne spenga uno perché il lavoro si fermi —
+⚠️ **Un tesserino si spegne a tre livelli diversi** (il legame col lavoro, la
+veste, l'utente). Basta che se ne spenga uno perché il lavoro si fermi —
 quindi guardarne uno solo basta a sbagliare diagnosi. Per questo esiste
 [fn_riattiva_utente_tecnico](/dbzero/script/funzioni/fn_riattiva_utente_tecnico),
 che li riaccende **tutti insieme**. È un gesto dell'amministratore: la chiede

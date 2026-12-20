@@ -1,88 +1,83 @@
-# fn_check_operatore_invitabile
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_operatore_invitabile`
 
-### Scopo
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — le vesti OPERATORE della credenziale, che l'invito riaccende
+>
+> Approfondimento funzioni:
+>
+> * [anagrafiche.fn_emetti_invito_veste](/dbzero/anagrafiche/funzioni/fn_emetti_invito_veste) — il verbo dell'invito, che la chiede prima di emetterlo
+> * [script.fn_get_operatore_detail](/dbzero/script/funzioni/fn_get_operatore_detail) — il dettaglio dell'operatore, che ne fa la capability dell'invito
+> * [anagrafiche.fn_crea_operatore](/dbzero/anagrafiche/funzioni/fn_crea_operatore) — crea l'operatore con la veste spenta
+>
+> Guide:
+>
+> * [Risorse umane e accessi — lo stato della veste](/guide/risorse-umane-e-accessi#lo-stato-della-veste) — la veste che nasce spenta e l'invito che la accende
+> * [Linee guida SQL](/linee-guida-sql) §12, le capability — il motivo come codice con la sua chiave di traduzione
 
-Dice se un operatore puo' ricevere l'**invito che accende la sua veste
-OPERATORE**. Ritorna un JSONB con esito, motivo (codice macchina e chiave
-i18n) e indirizzo email, e non solleva mai.
+---
 
-⭐ **La regola unica dell'invito** (dal 2026-09-25, `20260925-43`;
-brief-db-blocco-login-per-credenziale §12, D-8 dell'analisi accessi): la veste
-OPERATORE **nasce spenta** ([`fn_crea_operatore`](/dbzero/anagrafiche/manual/fn_crea_operatore))
-e la accende l'attivazione dell'invito; il reinvito riapre una veste spenta.
-Quindi si invita chi ha una veste **spenta**, e una veste gia' attiva si
-rifiuta: l'accesso c'e' gia', e per una password dimenticata c'e' il reset.
+### 🎯 Scopo Principale
 
-Fino a quel giorno la regola era il contrario — veste attiva, `is_active`
-vero, `last_login` vuoto — e con la veste che nasce spenta un operatore appena
-creato non sarebbe mai stato invitabile.
+Dice se un operatore può ricevere l'invito che accende la sua veste OPERATORE, e se no perché: restituisce l'esito, il motivo come codice con la sua chiave di traduzione e l'indirizzo email, e non solleva mai.
 
-La chiamano il backend prima di preparare l'invito, e
-`script.fn_get_operatore_detail` per la capability `can_invite` (`reason` e
-`reason_key` diventano `invite_reason` e `invite_reason_key`).
+---
 
-## Condizioni di invitabilita'
+### ⭐ Si invita chi ha la veste spenta
 
-Tutte devono essere soddisfatte, in quest'ordine (il primo motivo vince):
+La veste OPERATORE nasce spenta e la accende l'attivazione dell'invito; il reinvito riapre una veste spenta. Quindi si invita chi ha una veste **spenta**, e una veste già accesa si rifiuta: l'accesso c'è già, e per una password dimenticata c'è il reset.
 
-| # | Condizione | `reason` se non soddisfatta | `reason_key` |
-|---|-----------|-----------------------------|--------------|
-| 1 | `auth_user` esiste (id non `NULL`, > 0) | `UTENTE_NON_TROVATO` | `amministrazione.operatori.invito_reason.utente_non_trovato` |
-| 2 | almeno una veste OPERATORE | `SENZA_VESTE_OPERATORE` | `amministrazione.operatori.invito_reason.senza_veste_operatore` |
-| 3 | **nessuna** veste OPERATORE attiva | `VESTE_GIA_ATTIVA` | `amministrazione.operatori.invito_reason.veste_gia_attiva` |
-| 3-bis | **una sola** veste OPERATORE | `PIU_VESTI_SPENTE` | `amministrazione.operatori.invito_reason.piu_vesti_spente` |
-| 4 | la veste nella sua finestra (`valido_dal`/`valido_al`) | `VESTE_FUORI_FINESTRA` | `amministrazione.operatori.invito_reason.veste_fuori_finestra` |
-| 5 | `auth_user.email` valorizzata | `SENZA_EMAIL` | `amministrazione.operatori.invito_reason.senza_email` |
+La leggono il backend prima di preparare l'invito, il verbo dell'invito e il dettaglio dell'operatore, che ne fa la capability del pulsante.
 
-⭐ **Il motivo è un codice, non una frase** (dal 2026-09-27, `20260927-01`;
-brief-db-blocco-login-per-credenziale §16). Il testo vive nei `locales` del
-frontend, sotto la `reason_key`: è la regola del trasporto delle capability
-([linee-guida-sql §12](/linee-guida-sql)). Fino a quel giorno la funzione
-restituiva `motivo`, una frase italiana che arrivava tale e quale al drawer e al
-messaggio d'errore dell'invito; quella chiave non c'è più. I codici non hanno il
-prefisso `E_`: sono motivi, non codici a catalogo.
+---
 
-⛔ **Non contano piu'**:
+### Le condizioni, in ordine
 
-- `last_login` (D-8): l'ultimo accesso non decide chi si invita;
-- `auth_user.is_active`: e' **derivato** dalle vesti
-  (`fn_sync_auth_user_is_active`), quindi con la sola veste spenta e' `false`
-  per costruzione.
+Il primo motivo che si incontra vince.
 
-⚠️ Il modello ammette piu' vesti OPERATORE spente sulla stessa credenziale
-(l'unicita' e' solo fra le attive; la madre dal 2026-09-25 non ne crea piu'):
-la funzione le **aggrega** invece di prenderne una a caso. E con piu' di una
-(nessuna attiva) **non invita** (condizione 3-bis, dal 2026-09-25,
-`20260925-53`): l'invito riaccende **una** veste, e niente dice quale. Fino a
-quel giorno la funzione rispondeva «invitabile», e l'invito del backend poi
-rifiutava: il pulsante c'era e l'azione falliva.
+| Condizione | Motivo, se manca |
+| --- | --- |
+| la credenziale esiste | `UTENTE_NON_TROVATO` |
+| la credenziale ha almeno una veste OPERATORE | `SENZA_VESTE_OPERATORE` |
+| nessuna veste OPERATORE è già accesa | `VESTE_GIA_ATTIVA` |
+| la veste OPERATORE è una sola | `PIU_VESTI_SPENTE` |
+| la veste è nelle sue date di validità | `VESTE_FUORI_FINESTRA` |
+| la credenziale ha un indirizzo email | `SENZA_EMAIL` |
 
-## Caratteristiche
+Ogni motivo porta la sua chiave di traduzione: il testo vive nel frontend, non nella risposta. I motivi non hanno il prefisso degli errori a catalogo: sono motivi, non errori.
 
-- **STABLE**, plpgsql (nomina `django.auth_user`: niente `%TYPE` su Django)
-- **Non solleva**: `p_auth_user_id` NULL o <= 0 → `{invitabile: false, reason: UTENTE_NON_TROVATO}`
+---
 
-## Risultato
+### ⚠️ Più vesti spente: non si invita
 
-| Chiave | Tipo | Descrizione |
-|--------|------|-------------|
-| `invitabile` | boolean | `true` se tutte le condizioni sono soddisfatte |
-| `reason` | text | Codice del primo motivo di rifiuto (NULL se invitabile) |
-| `reason_key` | text | Chiave i18n del motivo (NULL se invitabile) |
-| `email` | text | Indirizzo email della credenziale |
+Il modello ammette più vesti OPERATORE spente sulla stessa credenziale (l'unicità vale solo fra le accese). La funzione le guarda tutte insieme invece di prenderne una a caso, e con più di una non invita: l'invito riaccende **una** veste, e niente dice quale. Il verbo dell'invito la rifiuta allo stesso modo, così il pulsante non si offre per un'azione che poi fallisce.
 
-## Esempio
+---
 
-```sql
--- Operatore appena creato: veste spenta
-SELECT script.fn_check_operatore_invitabile(42);
--- {"invitabile": true, "reason": null, "reason_key": null, "email": "mario.rossi@azienda.it"}
+### ⛔ Che cosa non conta
 
--- Operatore con la veste gia' accesa
-SELECT script.fn_check_operatore_invitabile(10);
--- {"invitabile": false, "reason": "VESTE_GIA_ATTIVA",
---  "reason_key": "amministrazione.operatori.invito_reason.veste_gia_attiva",
---  "email": "luca@azienda.it"}
-```
+* **L'ultimo accesso**: non decide chi si invita.
+* **L'utente attivo della credenziale**: è derivato dalle vesti, e con la sola veste spenta è spento per costruzione.
 
-Presidio: `db/pgtap/script/test-fn-check-operatore-invitabile.sql`.
+La finestra delle date si guarda da sé, e non col building block della veste utilizzabile: quello chiede anche la veste accesa, e l'invito è proprio per una veste spenta.
+
+---
+
+### Test
+
+`db/pgtap/script/test-fn-check-operatore-invitabile.sql` — ogni motivo, nell'ordine, e l'operatore invitabile.
+
+---
+
+### Note di migrazione
+
+* 2026-09-25 — la regola si rovescia: prima si invitava chi aveva la veste accesa e non era mai entrato; con la veste che nasce spenta, si invita chi ha la veste spenta. Lo stesso giorno nasce il rifiuto delle più vesti spente.
+* 2026-09-27 — il motivo diventa un codice con la sua chiave di traduzione; la frase italiana che arrivava tale e quale al frontend si ritira.
+
+---
+
+{% include-markdown "signature-core.md" %}

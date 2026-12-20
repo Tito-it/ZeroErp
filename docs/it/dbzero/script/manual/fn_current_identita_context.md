@@ -1,162 +1,78 @@
-## Documentazione Concettuale – Funzione `script.fn_current_identita_context`
+## 📘 Documentazione Concettuale – Funzione `script.fn_current_identita_context`
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> **Vedi anche**
+> 👀 **Vedi anche**
 >
-Architettura di riferimento:
+> Approfondimento tabelle:
 >
-[Architettura Multi-Face Auth](/guide/architettura-multi-face-auth)
-> [Parametri personalizzati (GUC)](/postgresql/parametri-personalizzati-(GUC)) — con l'[elenco dei GUC](/postgresql/parametri-personalizzati-(GUC)#elenco-dei-guc)
-> [Contratto GUC `app.*`](/guide/contratto-guc-app)
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste a cui punta `app.current_identita_id`
+> * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — il ruolo a cui punta `app.soggetto_ruolo_id`
 >
-**Tabelle correlate:**
+> Approfondimento funzioni:
 >
-[anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali)
-> [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli)
+> * [script.fn_get_user_profile](/dbzero/script/funzioni/fn_get_user_profile) — l'unico chiamante di oggi
+> * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — la sede di `app.current_user_id`, l'altra GUC della richiesta
 >
-**Funzioni correlate:**
+> Guide:
 >
-[script.fn_scope_ba_ownership](/dbzero/script/funzioni/fn_scope_ba_ownership)
-> [script.fn_scope_ef_whitelist](/dbzero/script/funzioni/fn_scope_ef_whitelist)
-> [script.fn_scope_fornitore_ownership](/dbzero/script/funzioni/fn_scope_fornitore_ownership)
+> * [Contratto GUC `app.*`](/guide/contratto-guc-app) — chi scrive le GUC della richiesta e con che significato
+> * [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) — vesti, porte e tripla d'identità
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 19-04-2026)
 
-La funzione **`script.fn_current_identita_context()`** è un **helper di
-convenienza** che legge in un unico SELECT i tre GUC di sessione del
-contesto identità popolati dal middleware `JwtAuditAuthentication` e li
-restituisce come record tipato.
+Legge in una volta le tre GUC della veste di sessione (`app.current_identita_id`, `app.ruolo_applicativo`,
+`app.soggetto_ruolo_id`) e le restituisce come una riga tipata, con NULL dove una GUC manca.
 
-Introdotta in §4.7.2 WIP multi-face-auth per centralizzare il pattern di
-lettura dei GUC (con missing_ok=true + NULLIF + cast) usato dalle policy
-RLS, dalle funzioni `fn_scope_*` e da ogni futura logica DB che necessita
-di sapere "chi sta operando in questa sessione" al di là del semplice
-`auth_user.id`.
+La tripla la scrive il backend all'inizio di ogni richiesta autenticata, insieme a `app.current_user_id`: il
+significato di ciascuna GUC è nella guida del contratto GUC.
 
 ---
 
-### Output
+### Legge, non giudica
 
-`TABLE` a singola riga con tre colonne:
+Ogni campo è indipendente: una GUC assente o vuota diventa NULL, e gli altri campi restano col loro valore. La
+funzione non controlla che la tripla sia completa né coerente con l'utente di sessione, e non solleva errori per
+una GUC mancante: chi la chiama guarda il campo che gli serve e decide che cosa significa la sua assenza.
 
-| Colonna | Tipo | Sorgente GUC | Descrizione |
-|---------|------|--------------|-------------|
-| `current_identita_id` | `bigint` | `app.current_identita_id` | `anagrafiche.identita_digitali.id` della veste attiva per la richiesta corrente. |
-| `ruolo_applicativo` | `config.ruolo_applicativo` | `app.ruolo_applicativo` | Ruolo applicativo dell'identità (`OPERATORE`, `CLIENTE`, …). |
-| `soggetto_ruolo_id` | `bigint` | `app.soggetto_ruolo_id` | `anagrafiche.soggetti_ruoli.id` del soggetto proprietario dell'identità. Usato dalle policy di ownership. |
-
-Fail-soft: se uno o più GUC non sono settati (o sono stringhe vuote), la
-colonna corrispondente ritorna `NULL`, e le altre restano col loro valore: la funzione
-legge, non giudica se la tripla è completa. Chi la usa controlla il campo che gli serve.
-Nessun errore sollevato.
+Un valore presente ma non convertibile (un id non numerico, un ruolo applicativo fuori dal tipo) fa fallire la
+chiamata col normale errore di conversione: la correttezza dei valori è responsabilità di chi scrive le GUC.
 
 ---
 
-### Pattern di lettura applicato
+### Chi la usa oggi
 
-Per ciascun GUC:
+L'unico chiamante è `script.fn_get_user_profile`, che ne prende la veste e il ruolo applicativo per costruire il
+profilo dell'utente, e li usa solo se l'utente di sessione è quello di cui chiede il profilo.
 
-```sql
-NULLIF(current_setting('app.<nome>', true), '')::<tipo>
-```
-
-* `current_setting(..., true)` con `missing_ok = true`: restituisce
-  stringa vuota se il GUC non è stato mai impostato (niente exception).
-* `NULLIF('', '')` → `NULL`: coerenza semantica tra "non settato" e
-  "settato a vuoto".
-* Cast al tipo target (bigint / enum): tipizzazione sicura, validazione
-  automatica se il valore non è parseable.
+Non è la strada comune per leggere la veste di sessione: le policy RLS leggono `app.ruolo_applicativo` e
+`app.current_identita_id` direttamente nella propria espressione, e lo stesso fanno diverse funzioni (fra cui
+`fn_is_super_admin`, `fn_resolve_livello_area`, le mappe dei permessi effettivi e `dbops.fn_accoda_lavoro`). Il
+backend non la chiama.
 
 ---
 
-### Invariante "tutto o niente"
+### ⚠️ Che cosa oggi non copre
 
-Il middleware `JwtAuditAuthentication` **deve popolare tutti e tre i GUC
-contemporaneamente** (oppure nessuno, per i percorsi non autenticati).
-
-* Dati parziali producono stati incoerenti nelle policy RLS.
-* Se una delle tre colonne ritorna `NULL` in una chiamata autenticata, è
-  un **bug del middleware** — le policy `fn_scope_*` devono trattarlo come
-  **fail-closed**.
+* La veste di sessione non ha una sede unica: la lettura delle tre GUC è ripetuta nelle policy e nelle funzioni
+  che le usano, e non tutte danno lo stesso significato a una GUC assente (per alcune vuol dire «non operatore»,
+  per altre «nessun vincolo di veste»). Questa funzione non lo uniforma, perché quasi nessuno la chiama.
 
 ---
 
-### Regole implementative
+### Test
 
-* `LANGUAGE sql`, `STABLE`: inlineable dal planner, nessun side effect,
-  cacheable nella stessa statement.
-* Nessun parametro di input: usa solo stato di sessione via
-  `current_setting`.
-* Ritorno come `TABLE` (set di record): permette sia la forma
-  `SELECT * FROM script.fn_current_identita_context()` sia
-  `SELECT (script.fn_current_identita_context()).current_identita_id`.
+* `db/pgtap/script/test-fn-current-identita-context.sql` — nessuna GUC: tre NULL; tutte e tre: valori tipati;
+  una sola GUC: solo quel campo valorizzato; stringa vuota: NULL.
 
 ---
 
-### Esempi d'uso
+### Note di migrazione
 
-**Diagnostica** (chi sono, in quale veste?):
-
-```sql
-SELECT * FROM script.fn_current_identita_context();
---  current_identita_id | ruolo_applicativo | soggetto_ruolo_id
--- ---------------------+-------------------+-------------------
---                   42 | OPERATORE         |               123
-```
-
-**Dentro una policy RLS** (§4.9 WIP):
-
-```sql
-CREATE POLICY rls_fatture_ba_ownership ON vendite.fatture
-    FOR SELECT
-    USING (
-        script.fn_scope_ba_ownership(
-            (SELECT current_identita_id FROM script.fn_current_identita_context()),
-            billing_account_id
-        )
-    );
-```
-
-**Dentro una funzione scope** (recupera solo il campo necessario):
-
-```sql
-DECLARE
-    v_identita_id bigint;
-BEGIN
-    SELECT current_identita_id
-      INTO v_identita_id
-      FROM script.fn_current_identita_context();
-
-    IF v_identita_id IS NULL THEN
-        RETURN false;  -- fail-closed: sessione senza identita
-    END IF;
-
-    -- ... logica di scope ...
-END;
-```
-
-**Debug via `SET` locale** (test pgTAP / psql):
-
-```sql
-SET LOCAL app.current_identita_id = '42';
-SET LOCAL app.ruolo_applicativo   = 'OPERATORE';
-SET LOCAL app.soggetto_ruolo_id   = '123';
-
-SELECT * FROM script.fn_current_identita_context();
-```
-
----
-
-### Quando NON usarla
-
-* Non chiamarla in hot loop riga-per-riga su grandi result set: usa un
-  CTE o una variabile PL/pgSQL per cache del risultato.
-* Non è un "validator": se il GUC è settato a un valore non parseable
-  (es. `'foo'::bigint`), la chiamata fallisce con un cast error. Il
-  middleware è responsabile di passare valori validi.
+* 2026-04-19 — nata per raccogliere in un punto la lettura della tripla, con l'idea che la usassero policy e
+  funzioni di perimetro; le policy e le funzioni scritte dopo hanno continuato a leggere le GUC direttamente.
 
 ---
 
