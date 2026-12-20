@@ -1,8 +1,9 @@
 # Brief DB — Il reseller: il codice, il legame col billing account nel tempo, il reseller della fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-20 (il giro DB della richiesta del BE è applicato e committato, §6.6.5)
+## ⏭️ Chi riparte — aggiornato al 2026-12-20 sera (punto 4 del BE/FE fatto e committato, §6.6.6; D-R-32, §6.6.7)
 
-**Riparte: il team BE/FE**, dopo la PR di Tid verso `Tito-dev`: il giro DB di §6.6.5 (`20261219-24`, `-25` e i CSV) è applicato da Tid il 2026-12-20, pgTAP verdi (i tre rossi della corsa corretti, §6.6.5, «La corsa»), doc auto-generata rigenerata, committato su `dev/db-tid`. Il team BE/FE riparte col punto 4 di §6.5 (§6.6.3) e le 9 chiavi delle intestazioni della lista (§6.6.5): fino a quelle il presidio i18n è rosso, ed è atteso; col punto 4 tornano verdi anche tre test del BE che leggono i CSV del seed (§6.6.5, «La verifica»).
+**Riparte: il team DB**, dopo la PR di Tid verso `Tito-dev` del giro BE/FE di §6.6.6 (lista, nascita, dettaglio e ritiro dei reseller, le 9 chiavi delle intestazioni; test del blocco verdi, committato il 2026-12-20 su `dev/backend-tid`), con due richieste: `config.tipi_ruoli.entita_tabella` per `RE` (§6.6.6), perché la ricerca universale apra il drawer del reseller, fino ad allora `RE` dalla ricerca apre la lista filtrata; e D-R-32 (§6.6.7), un privato non può essere reseller. Poi il team BE/FE con la sua metà di D-R-32, e l'archiviazione (passo 8).
+*Prima, 2026-12-20:* **ripartiva il team BE/FE**, dopo la PR di Tid verso `Tito-dev`: il giro DB di §6.6.5 (`20261219-24`, `-25` e i CSV) è applicato da Tid il 2026-12-20, pgTAP verdi (i tre rossi della corsa corretti, §6.6.5, «La corsa»), doc auto-generata rigenerata, committato su `dev/db-tid`. Il team BE/FE riparte col punto 4 di §6.5 (§6.6.3) e le 9 chiavi delle intestazioni della lista (§6.6.5): fino a quelle il presidio i18n è rosso, ed è atteso; col punto 4 tornano verdi anche tre test del BE che leggono i CSV del seed (§6.6.5, «La verifica»).
 *Prima, 2026-12-19 sera tardi:* ripartiva il team DB con la richiesta di §6.6.2 (la vista, la lista e il modello di permesso dei reseller, la `reason_key` della check). Il BE/FE aveva fatto i punti 2, 3, 5 e 6 (§6.6.1): il reseller si dà e si toglie dal drawer del cliente, col picker e col motivo del DB sul pulsante; committato e mergiato (`b17fee632`, PR #513).
 *Prima, 2026-12-19 notte:* ripartiva il team BE/FE col §6.5, picker compreso, dopo la PR di Tid verso `Tito-dev`; il reseller si dà solo dopo la nascita del cliente (D-R-29, §7.7). Il giro 2 (§7.6, `20261219-01` … `-23`) è applicato da Tid il 2026-12-19, insieme al giro del canone e al suo script una tantum: pgTAP verdi, verifica eseguita, doc auto-generata rigenerata, committato su `dev/db-tid` lo stesso giorno. Il lato DB non ha altro da fare fino alle domande del BE; poi l'archiviazione (passo 8).
 Il giro 1 è chiuso lato DB il 2026-12-19: changeSet `20261218-01` … `-15`, `-17`, `-18` e `-19` (la verifica: `fn_codice_reseller_o_nessuno`
@@ -22,17 +23,20 @@ corretto sulla RLS.
 | 5 | ✅ team BE/FE | La richiesta al BE, punti 2, 3, 5 e 6: il reseller dopo la nascita del cliente, finché non ci sono documenti; il picker; i codici d'errore; le colonne (2026-12-19, da committare) | §6.5, §6.6.1 | 7-bis |
 | 5-bis | ✅ sessione DB | La richiesta del BE: vista di dettaglio, lista e modello di permesso dei reseller; la `reason_key` di `fn_check_ba_reseller_modificabile` (2026-12-20, scritto e provato) | §6.6.5 | 5 |
 | 5-bis-2 | ✅ Tid | Apply di `20261219-24` e `-25` coi CSV del giro, `ci_apply`, pgTAP, doc auto-generata, commit (2026-12-20) | §6.6.5 | 5-bis |
-| 5-ter | team BE/FE | Il punto 4 di §6.5: la lista, la nascita, il dettaglio e il ritiro dei reseller; le 9 chiavi delle intestazioni | §6.5, §6.6.3, §6.6.5 | 5-bis-2 |
+| 5-ter | ✅ team BE/FE | Il punto 4 di §6.5: la lista, la nascita, il dettaglio e il ritiro dei reseller; le 9 chiavi delle intestazioni (2026-12-20, committato) | §6.5, §6.6.3, §6.6.5, §6.6.6 | 5-bis-2 |
+| 5-quater | sessione DB | `entita_tabella` per `RE` (§6.6.6); D-R-32, un privato non è reseller: nascita, cambio di natura, la sede letta dal form, i reseller già nati da un privato (§6.6.7) | §6.6.6, §6.6.7 | 5-ter |
+| 5-quinquies | team BE/FE | La metà BE/FE di D-R-32: il codice nuovo, il resolver della nascita sulle nature di dettaglio | §6.6.7 | 5-quater |
 | 6 | ✅ Tid | D-R-16: fornitore, venditore e distributore per azienda; vettore, PSP e istituto di credito no (2026-12-19) | §7.1 | — |
 | 6-bis | ✅ Tid | D-R-17 … D-R-23: venditore e distributore, la vista, il ritiro per azienda, il fornitore, le vesti, le viste da proprietario (2026-12-19) | §7.3, §7.4 | — |
 | 6-ter | ✅ sessione DB | Il censimento prima del giro 2: guide, `FO`/`VE`/`DI`, lettori di `resellers.obsoleto_dal`, policy (2026-12-19) | §7.5 | — |
 | 6-quater | ✅ Tid | D-R-24 … D-R-28: un reseller per azienda; fornitore, venditore e distributore dopo (2026-12-19) | §7.5, §7.6 | 6-ter |
 | 7 | ✅ sessione DB | Il giro 2: il reseller per azienda, scritto e provato; rivisto da `/verifica-db` (2026-12-19) | §7.6, §7.7 | 6-quater |
 | 7-bis | Tid | ✅ Apply di `20261219-01` … `-23` (con i CSV del giro), pgTAP verdi, verifica, doc auto-generata, commit (2026-12-19) | §7.6, §7.7 | 7 |
-| 8 | sessione DB | Archiviazione in `work-done/` | — | 5-ter, 7 |
+| 8 | sessione DB | Archiviazione in `work-done/` | — | 5-quinquies, 7 |
 
-**Decisioni aperte di Tid:** nessuna. Prese: D-R-31, la stampa della fattura per ora non mostra il reseller (2026-12-19, §6.6.4); D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
-**Da committare:** niente. Il giro DB di §6.6.5 e questo brief sono committati il 2026-12-20 su `dev/db-tid`, da portare in PR. Il giro BE/FE di §6.6.1 è mergiato (PR #513); il giro 2, i due brief e la doc sono committati il 2026-12-19; il giro 1 lo era già.
+**Decisioni aperte di Tid:** nessuna; arriveranno dalla sessione DB la forma della sede di D-R-32 (se tocca altri ruoli) e i reseller già nati da un privato (§6.6.7, punti 3 e 4). Prese: D-R-32, un privato (`fn_natura_e_privato`) non può essere reseller, la ditta individuale sì (2026-12-20 sera, §6.6.7); D-R-31, la stampa della fattura per ora non mostra il reseller (2026-12-19, §6.6.4); D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
+**Da committare:** niente. Il giro BE/FE di §6.6.6, D-R-32 (§6.6.7) e questo brief sono committati il 2026-12-20 sera su `dev/backend-tid`, da portare in PR.
+*Prima:* niente da committare. Il giro DB di §6.6.5 e questo brief sono committati il 2026-12-20 su `dev/db-tid`, da portare in PR. Il giro BE/FE di §6.6.1 è mergiato (PR #513); il giro 2, i due brief e la doc sono committati il 2026-12-19; il giro 1 lo era già.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-27. **A chi:** Tid e team DB.
 > **Origine:** le segnalazioni S12 e S57d/S57e del censimento di `anagrafiche` (giro 0d, 2026-11-22), le voci S12a-S12d
@@ -578,6 +582,88 @@ fermate dal ritiro senza il reseller (**guida indietro**, ✅ aggiornata il 2026
 * **La guida** [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) §«Nasce con un verbo» elenca le liste
   col «Nuovo» spento senza scrittura su contatto o indirizzo (soggetti, clienti, fornitori, vettori, PSP): quando la
   schermata dei reseller c'è e si comporta così, il team BE/FE aggiunge i reseller a quell'elenco.
+
+#### 6.6.6 Il punto 4: la lista, la nascita, il dettaglio e il ritiro (sessione BE/FE, `dev/backend-tid`, 2026-12-20)
+
+**Che cosa è fatto.** Il reseller è la quarta sorgente del building block delle specializzazioni (Tid, 2026-12-20: il
+blocco cresce invece di una schermata a parte, e `RE` entra nella ricerca universale):
+
+* **BE.** `SorgenteSpecializzazione` impara `con_ritiro`: proietta `obsoleto_dal` e `script.fn_e_obsoleto(obsoleto_dal) AS
+  ritirato` (il giudizio è del DB, come per magazzini ed emittenti), lo mette fra le colonne ordinabili e fra quelle
+  scrivibili. `SORGENTE_RESELLER` legge `vw_resellers_dettaglio` con l'azienda (`emittente_ragione_sociale`) come colonna
+  in più, nasce con `fn_crea_reseller`; `SPEC_RESELLER` traduce `uq_resellers_ruolo_emittente` e `uq_resellers_codice`.
+  Rotte `api/v1/anagrafiche/resellers/` (lista, export, dettaglio), modello di permesso `anagrafiche.reseller`, registrate
+  nei presidi del catalogo oggetti, della ricerca e delle liste configurabili. `emittente_soggetto_ruolo_id` non si
+  proietta: la lista non lo dichiara, e il presidio whitelist ↔ catalogo lo vuole uguale nei due versi.
+* **FE.** `ResellersView` sulla `SpecializzazionePagina` con `per-azienda`; voce di menu, rotta, store, chiavi i18n (le 9
+  intestazioni comprese). `SpecializzazioneDrawer` mostra l'azienda (in nascita quella su cui si lavora, col «Salva» spento
+  se non ce n'è una; in modifica in sola lettura) e, quando il dettaglio porta `obsoleto_dal`, il ritiro con la data
+  (`AttivoRitiroCampi` + `deltaAttivoRitiro`) al posto dell'interruttore. `RE` entra in `ROTTA_LISTA_PER_TIPO_RUOLO`.
+* **Doc.** Cataloghi BB backend e frontend e indici rigenerati; `docs/it/backend/anagrafiche/manual/api_resellers.md`
+  (nuovo) e il rimando in `api.md`; indice auto-generato dell'area anagrafiche.
+
+**Le guide** (`scripts/guide_coinvolte.py`): [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) era
+indietro, ed è aggiornata nello stesso giro (il reseller nell'elenco del «Nuovo» di §«Nasce con un verbo», la nascita per
+l'azienda su cui si lavora, il ritiro con la data); architettura-multi-face-auth e uso-di-obsoleto coerenti.
+
+**La prova.** BE: i moduli del blocco (service, API, catalogo oggetti/rotte, ricerca, liste configurabili) verdi, 59
+test; E2E sul DB (`ZEROERP_TEST_DB_E2E=1`) `test_reseller_db` (nuovo: nascita col codice `RES-`, l'azienda, ritiro e
+rimessa in uso; il doppione per la stessa azienda → `E_ANAG_DUPLICATO`), `test_specializzazioni_db`,
+`test_cliente_reseller_db`: 8 verdi. FE: vitest di `SpecializzazioneDrawer`, `navigation`, `SpecializzazioniSearchTable`
+verdi (26); `check_i18n_keys` pulito, eslint e `npm run guards` verdi. Il ripiego della `reason_key` del pulsante non va
+tolto: la chiave è nei locali, e ora la manda il DB.
+
+**La richiesta al team DB.** In `config.tipi_ruoli` (`80_data/sql/config/tipi_ruoli.csv`) la riga `RE` ha `entita_tabella`
+vuota, mentre il vettore porta `anagrafiche.vettori`: `fn_get_entita_ruolo_detail` non restituisce `entita_id` e la
+ricerca universale non può aprire il drawer del reseller. Va valorizzata con `anagrafiche.resellers` (e `entita_esistenza`,
+se il modello la vuole come per le altre specializzazioni). Il reseller è una riga per soggetto **e** azienda (D-R-25): il
+FE apre il drawer quando l'operatore vede una sola riga, altrimenti la lista filtrata; il DB dica se `entita_id` va
+restituito solo con una riga visibile o se serve altro. Il BE/FE non cambia nulla: `SearchDrawer` legge già `entita_id`
+per `RE`.
+
+**Per Tid.** Il commit su `dev/backend-tid` dei file di questo giro: `backend/apps/anagrafiche/db/specializzazioni_repository.py`,
+`services/specializzazioni_service.py`, `api/views_resellers.py` (nuovo), `api/urls.py`, `api/views_specializzazioni.py`,
+i test (`tests/services/test_specializzazioni_service.py`, `tests/api/test_specializzazioni_api.py`,
+`tests/db/test_reseller_db.py` nuovo, `apps/core/tests/test_catalogo_oggetti_rotte.py`, `test_ricerca_full_seed.py`,
+`test_liste_configurabili_seed.py`); il FE (`anagrafiche/api/anagrafiche.js`, `core/constants.js`, `core/navigation.js`,
+`router/index.js`, `core/components/SearchDrawer.vue`, `anagrafiche/stores/resellers.js` e `views/ResellersView.vue`
+nuovi, `SpecializzazioneDrawer.vue`, `SpecializzazionePagina.vue`, `SpecializzazioniSearchTable.vue`, i locali e gli
+spec); la doc (cataloghi e indici BB, `api_resellers.md`, `api.md`, indici anagrafiche, la guida) e questo brief.
+
+#### 6.6.7 D-R-32: il reseller non è un privato (Tid, 2026-12-20 sera)
+
+**La decisione.** ✅ **Un privato non può essere reseller** (Tid, 2026-12-20). «Privato» è il concetto che il DB ha già, il
+building block `anagrafiche.fn_natura_e_privato`: una persona fisica la cui natura di dettaglio non ammette la partita
+IVA (oggi `PR`). La ditta individuale (`DI`) resta ammessa: è una persona fisica, ma con la partita IVA. Conta la
+**natura**, non la partita IVA scritta sul soggetto, come per il secondo fattore e per l'iscrizione da sé. È una regola
+nuova: nel brief non c'era una decisione sulla natura del reseller.
+
+**Perché non basta la matrice.** `config.tipi_ruoli_nature_ammesse` lavora sulle macro-tipologie (`PF`, `PG`, `ENC`),
+e il reseller (`RE`, id 8) oggi ammette `PF` e `PG`. Togliere `PF` escluderebbe anche la ditta individuale. Il privato si
+distingue solo sulla natura di dettaglio.
+
+**La richiesta al team DB** (il come lo propone la sessione DB; i punti che la regola deve coprire):
+
+1. **La nascita del ruolo `RE` su un privato è rifiutata**, con un codice e una frase che dicano «un privato non può
+   essere reseller». Il rifiuto vale per ogni strada che fa nascere il ruolo, non solo per `fn_crea_reseller`.
+2. **Il cambio di natura**: un soggetto che ha il ruolo `RE` non diventa privato (`fn_check_cambio_natura_soggetto`,
+   come per la matrice). Altrimenti la regola si aggira dopo la nascita.
+3. **Una sede sola, letta anche da chi propone.** Il form della nascita propone le nature dal BB
+   `anagrafiche.fn_nature_ammesse_per_ruolo` (BE: `SoggettiRepository.get_config_resolver`, che ne ricava anche le nature
+   di dettaglio del «Crea nuovo»). Se il rifiuto del privato sta solo nel guard, il form propone `PR` e il DB lo
+   rifiuta al salvataggio: è il difetto corretto il 2026-12-09 sulla matrice (commento in `get_config_resolver`). Serve
+   che lo stesso BB, o uno accanto, dica **quali nature di dettaglio** il ruolo ammette, e che il guard legga quello.
+   La forma (una colonna sulla matrice, un flag su `config.tipi_ruoli` che esclude i privati, la matrice per natura di
+   dettaglio) la propone la sessione DB: decide Tid se tocca più ruoli del reseller.
+4. **I reseller già nati da un privato.** Il modello oggi li ammette: la sessione DB dica come si trattano (restano, si
+   ritirano, bloccano il giro) e lo porti a Tid. Il loro numero entra come fatto datato, non come motivo.
+5. **Le guide**: [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) §«La compatibilità natura ↔
+   ruolo» e la pagina manual di `fn_natura_e_privato` (il terzo lettore).
+
+**Il lato BE/FE, dopo il DB.** Il rifiuto alla nascita arriva già tradotto dal BB delle specializzazioni (il codice nuovo
+vuole la sua policy generata e il ripiego in `error_messages_fallback.py`). Con il punto 3, `get_config_resolver` legge le
+nature di dettaglio dal BB del DB invece di filtrarle per macro-tipologia; la ricerca del soggetto esistente nel
+resolver mostra i privati, e va deciso col DB se escluderli dall'elenco o lasciarli col rifiuto del DB al salvataggio.
 
 ## 7. Il giro 2 — il ruolo per azienda (decisioni di Tid, 2026-12-19)
 

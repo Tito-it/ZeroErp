@@ -150,7 +150,7 @@ altrimenti è la ragione sociale.
 Chi crea un soggetto scrive anche il suo contatto e i suoi indirizzi: gli serve `TUTTO` sul soggetto,
 sul contatto e sull'indirizzo ([Permessi §4.3](/guide/architettura-permessi-e-autorizzazioni)).
 A video la regola vale prima di cominciare: senza la scrittura su contatto o indirizzo il «Nuovo»
-delle liste (soggetti, clienti, fornitori, vettori, PSP) e il «Crea nuovo» della ricerca del soggetto
+delle liste (soggetti, clienti, fornitori, vettori, PSP, reseller) e il «Crea nuovo» della ricerca del soggetto
 sono spenti, e dicono quale manca. Il «Salva» della nascita è spento allo stesso modo.
 
 Anche il soggetto che nasce da un'iscrizione da sé passa da questi due verbi: la domanda non ha una
@@ -523,7 +523,9 @@ Vettori e PSP hanno ciascuno la sua lista: i vettori fra le anagrafiche, accanto
 ([anagrafiche.vw_vettori_dettaglio](/dbzero/anagrafiche/views/vw_vettori_dettaglio)), i PSP fra i pagamenti, accanto
 ai canali d'incasso che li usano ([anagrafiche.vw_psp_dettaglio](/dbzero/anagrafiche/views/vw_psp_dettaglio)).
 Anche i reseller hanno la loro lista fra le anagrafiche, con una riga per azienda e la colonna dell'azienda che le
-distingue ([anagrafiche.vw_resellers_dettaglio](/dbzero/anagrafiche/views/vw_resellers_dettaglio)).
+distingue ([anagrafiche.vw_resellers_dettaglio](/dbzero/anagrafiche/views/vw_resellers_dettaglio)). Il nuovo
+reseller nasce per l'azienda su cui si lavora, che il drawer mostra: chi non ne ha scelta una non lo crea. In
+modifica si ritira con una data accanto all'interruttore «Attivo», come le altre anagrafiche che si ritirano.
 
 Specializzazioni, contatti, indirizzi, conti bancari e identità digitali si agganciano a
 `soggetti_ruoli.id`: da qualunque dato di ruolo si risale al soggetto con un passaggio. Il

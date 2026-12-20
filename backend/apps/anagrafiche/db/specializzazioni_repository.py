@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Repository delle SPECIALIZZAZIONI DI RUOLO (fornitore, vettore, PSP):
-#        la nascita dalla madre del DB, e per le specializzazioni «semplici»
-#        (codice, descrizione, attivo) la lista e il dettaglio sulla vista di
-#        dettaglio e la PATCH di `descrizione` e `attivo`.
+# Scopo: Repository delle SPECIALIZZAZIONI DI RUOLO (fornitore, vettore, PSP,
+#        reseller): la nascita dalla madre del DB, e per le specializzazioni
+#        «semplici» (codice, descrizione, attivo) la lista e il dettaglio sulla
+#        vista di dettaglio e la PATCH di `descrizione` e `attivo`, piu'
+#        `obsoleto_dal` per quelle che si ritirano (il reseller).
 # Note: ⭐ Regola del 2 (D-BE-T13-1 (a), ok Tid 2026-11-30): il gemello lato
 #       applicativo di `anagrafiche.fn_crea_specializzazione_ruolo` (D-T13-5).
 #       Una configurazione per specializzazione (`SorgenteSpecializzazione`),
@@ -33,15 +34,24 @@ from apps.core.db._helpers import (
 from apps.core.db.sql_write_helpers import execute_dynamic_update
 
 
-# Le colonne di una specializzazione semplice che si scrivono dopo la nascita.
-# ⚠️ Whitelist RIGIDA del BB `execute_dynamic_update`: e' anche la base del
-#    contratto PATCH che il service valida (400). Il codice e il ruolo non ci
+# Le colonne di OGNI specializzazione semplice che si scrivono dopo la nascita.
+# ⚠️ Base della whitelist RIGIDA del BB `execute_dynamic_update` e del
+#    contratto PATCH che il service valida (400): quella di una sorgente e'
+#    `SorgenteSpecializzazione.colonne_scrivibili()`, che aggiunge
+#    `obsoleto_dal` a chi si ritira. Il codice, il ruolo e l'azienda non ci
 #    sono: li blocca il DB (`E_CODICE_NON_MODIFICABILE`,
-#    `E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE`).
+#    `E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE`, `E_COLONNA_NON_MODIFICABILE`).
 SPECIALIZZAZIONE_UPDATE_ALLOWED: frozenset[str] = frozenset({"descrizione", "attivo"})
 
+# La data del ritiro, per le sorgenti `con_ritiro` (il reseller, D-R-3 di
+# brief-db-reseller): si scrive, si ordina (il vuoto in fondo lo dichiara il
+# catalogo, BB `applica_vuoti_come_massimo` della base view) e si proietta col
+# suo giudizio alla data operativa, che e' del DB (`script.fn_e_obsoleto`).
+_COLONNA_RITIRO = "obsoleto_dal"
+
 # Le colonne che la vista di dettaglio di una specializzazione semplice
-# proietta tutte (`vw_vettori_dettaglio`, `vw_psp_dettaglio`): le extra di
+# proietta tutte (`vw_vettori_dettaglio`, `vw_psp_dettaglio`,
+# `vw_resellers_dettaglio`): le extra di
 # ciascuna le dichiara la sua sorgente.
 _COLONNE_VISTA: tuple[str, ...] = (
     "id", "uid", "codice", "descrizione", "attivo", "soggetto_ruolo_id",
@@ -50,7 +60,7 @@ _COLONNE_VISTA: tuple[str, ...] = (
 )
 
 # Chiave = `campo_sorgente` del catalogo, valore = colonna della vista (alias
-# `v`). Le colonne ordinabili delle liste 114 e 115 (presidio
+# `v`). Le colonne ordinabili delle liste 114, 115 e 128 (presidio
 # `test_liste_configurabili_seed`).
 _ORDINE_BASE: dict[str, str] = {
     "codice": "v.codice",
@@ -79,7 +89,11 @@ class SorgenteSpecializzazione:
     - `vista`, `lista_codice`: la vista di dettaglio e la sua lista a catalogo
       (`None` per chi non passa di qui per la lista, il fornitore);
     - `colonne_extra`: le colonne che la vista aggiunge alle comuni, proiettate
-      e ordinabili (`canali_attivi` del PSP).
+      e ordinabili (`canali_attivi` del PSP, l'azienda della riga del
+      reseller `emittente_ragione_sociale`);
+    - `con_ritiro`: la specializzazione si ritira con una data (il reseller):
+      `obsoleto_dal` proiettata, ordinabile e scrivibile, e `ritirato` (il
+      giudizio del DB alla data operativa) proiettato.
     """
 
     tabella: str
@@ -88,15 +102,36 @@ class SorgenteSpecializzazione:
     vista: str | None = None
     lista_codice: str | None = None
     colonne_extra: tuple[str, ...] = ()
+    con_ritiro: bool = False
 
-    # Scopo: le colonne proiettate dalla vista, comuni piu' extra.
+    # Scopo: le colonne della vista che si proiettano e si ordinano oltre alle
+    #        comuni: le extra, e la data del ritiro per chi si ritira.
+    def _colonne_aggiunte(self) -> tuple[str, ...]:
+        return self.colonne_extra + ((_COLONNA_RITIRO,) if self.con_ritiro else ())
+
+    # Scopo: le colonne proiettate dalla vista, comuni piu' aggiunte.
     def colonne_vista(self) -> tuple[str, ...]:
-        return _COLONNE_VISTA + self.colonne_extra
+        return _COLONNE_VISTA + self._colonne_aggiunte()
+
+    # Scopo: la proiezione SQL della riga (alias `v`): le colonne della vista
+    #        e, per chi si ritira, il giudizio del DB alla data operativa.
+    def proiezione(self, separatore: str = ", ") -> str:
+        colonne = [f"v.{c}" for c in self.colonne_vista()]
+        if self.con_ritiro:
+            colonne.append(f"script.fn_e_obsoleto(v.{_COLONNA_RITIRO}) AS ritirato")
+        return separatore.join(colonne)
 
     # Scopo: la whitelist di ordinamento della lista (`campo_sorgente` →
     #        colonna della vista).
     def colonne_ordine(self) -> dict[str, str]:
-        return {**_ORDINE_BASE, **{c: f"v.{c}" for c in self.colonne_extra}}
+        return {**_ORDINE_BASE, **{c: f"v.{c}" for c in self._colonne_aggiunte()}}
+
+    # Scopo: le colonne che la PATCH scrive (whitelist rigida del BB
+    #        `execute_dynamic_update`, e contratto del service).
+    def colonne_scrivibili(self) -> frozenset[str]:
+        if self.con_ritiro:
+            return SPECIALIZZAZIONE_UPDATE_ALLOWED | {_COLONNA_RITIRO}
+        return SPECIALIZZAZIONE_UPDATE_ALLOWED
 
     # Scopo: la dichiarazione della ricerca libera della lista.
     def ricerca(self) -> RicercaFull:
@@ -123,6 +158,17 @@ SORGENTE_PSP = SorgenteSpecializzazione(
     vista="anagrafiche.vw_psp_dettaglio",
     lista_codice="pagamenti.psp",
     colonne_extra=("canali_attivi",),
+)
+# Il reseller (punto 4 di brief-db-reseller §6.5): una riga per soggetto e
+# azienda (D-R-25), che si ritira con una data (D-R-3).
+SORGENTE_RESELLER = SorgenteSpecializzazione(
+    tabella="anagrafiche.resellers",
+    madre="anagrafiche.fn_crea_reseller",
+    colonna_id="reseller_id",
+    vista="anagrafiche.vw_resellers_dettaglio",
+    lista_codice="anagrafiche.resellers",
+    colonne_extra=("emittente_ragione_sociale",),
+    con_ritiro=True,
 )
 
 
@@ -182,7 +228,7 @@ class SpecializzazioniRepository:
         conditions: list[str] = ["(%s::boolean IS NULL OR v.attivo = %s)"]
         params: list[Any] = [attivo, attivo]
         add_ricerca_full_condition(conditions, params, search, s.ricerca(), alias="v")
-        proiezione = ",\n                   ".join(f"v.{c}" for c in s.colonne_vista())
+        proiezione = s.proiezione(",\n                   ")
         sql = f"""
             SELECT {proiezione},
                    COUNT(*) OVER () AS total_count
@@ -199,7 +245,7 @@ class SpecializzazioniRepository:
     def dettaglio(self, specializzazione_id: int) -> dict[str, Any] | None:
         s = self.sorgente
         assert s.vista is not None, f"{s.tabella}: nessuna vista di dettaglio"
-        proiezione = ", ".join(f"v.{c}" for c in s.colonne_vista())
+        proiezione = s.proiezione()
         with connection.cursor() as cursor:
             cursor.execute(
                 f"SELECT {proiezione} FROM {s.vista} v WHERE v.id = %s",  # noqa: S608
@@ -207,11 +253,13 @@ class SpecializzazioniRepository:
             )
             return row_to_dict(cursor)
 
-    # Scopo: la PATCH di `descrizione` e `attivo` (BB `execute_dynamic_update`,
-    #        whitelist rigida). I rifiuti sono del DB: il PSP con canali accesi
-    #        non si spegne, la descrizione vuota cade sul NOT NULL.
+    # Scopo: la PATCH di `descrizione`, `attivo` e, per chi si ritira,
+    #        `obsoleto_dal` (BB `execute_dynamic_update`, whitelist rigida della
+    #        sorgente). I rifiuti sono del DB: il PSP con canali accesi e il
+    #        reseller nominato non si spengono, la descrizione vuota cade sul
+    #        NOT NULL.
     def aggiorna(self, specializzazione_id: int, valori: dict[str, Any]) -> bool:
         return execute_dynamic_update(
             self.sorgente.tabella, specializzazione_id, valori,
-            allowed=SPECIALIZZAZIONE_UPDATE_ALLOWED,
+            allowed=self.sorgente.colonne_scrivibili(),
         )

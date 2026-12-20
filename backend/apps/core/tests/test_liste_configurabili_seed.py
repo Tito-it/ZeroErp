@@ -277,7 +277,8 @@ def _whitelist_di_classe(attributo: str):
 #        modulo con nome proprio (la maggioranza). Evita nove funzioni identiche
 #        a meno del nome — le uniche scritte a mano sopra sono quelle con una
 #        forma diversa (attributo di classe, `_ORDER_COLS` senza suffisso).
-# Scopo: la whitelist di una specializzazione semplice (vettore, PSP), dalla sua
+# Scopo: la whitelist di una specializzazione semplice (vettore, PSP, reseller),
+#        dalla sua
 #        sorgente nel BB `specializzazioni_repository` (D-BE-T13-1, 2026-11-30).
 def _da_specializzazione(sorgente: str):
     def risolvi() -> set[str]:
@@ -476,6 +477,8 @@ _LISTE: tuple[tuple[str, object], ...] = (
     # T13 (2026-11-30): le due specializzazioni semplici, dal BB.
     ("anagrafiche.vettori", _da_specializzazione("SORGENTE_VETTORE")),
     ("pagamenti.psp", _da_specializzazione("SORGENTE_PSP")),
+    # Il reseller (brief-db-reseller §6.5 punto 4): col ritiro e l'azienda.
+    ("anagrafiche.resellers", _da_specializzazione("SORGENTE_RESELLER")),
     ("anagrafiche.soggetti", _da_costante("apps.anagrafiche.db.soggetti_repository", "_SOGGETTI_ORDER_COLS")),
     # La coda delle domande d'iscrizione (R-B6-1, 2026-12-08).
     ("anagrafiche.iscrizioni",

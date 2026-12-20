@@ -17,6 +17,11 @@ export const ROTTA_LISTA_PER_TIPO_RUOLO = Object.freeze({
   // apre il drawer dalla ricerca universale come quella dei fornitori.
   [TIPO_RUOLO.VETTORE]: 'anagrafiche-vettori',
   [TIPO_RUOLO.PSP]: 'pagamenti-psp',
+  // Il reseller ha la sua gestione (brief-db-reseller §6.5 punto 4). La scheda
+  // si apre quando il ramo generico del DB porta l'id della riga (una sola
+  // visibile: il reseller e' una riga per azienda); altrimenti la lista
+  // filtrata.
+  [TIPO_RUOLO.RESELLER]: 'anagrafiche-resellers',
 })
 
 // Scopo: il nome della rotta della lista che apre la scheda di quel tipo
@@ -186,6 +191,9 @@ export const NAV_ICONS = Object.freeze({
   // Chi trasporta: il camion (T13). Lo ripetono `TIPO_RUOLO_ICONS.VETTORE` e
   // `MANAGE_ICONS.SPEDISCI` (chi spedisce consegna al vettore).
   VETTORI: 'pi pi-truck',
+  // Chi rivende e promuove (T8, Tid 2026-09-27). ⛔ Non `pi-shop`, che e'
+  // `MANAGE_ICONS.ACCESSO_SHOP`. Lo ripete `TIPO_RUOLO_ICONS.RESELLER`.
+  RESELLER: 'pi pi-megaphone',
   // Amministrazione operatori (singolo utente tecnico, distinto da
   // ANAGRAFICHE che usa pi-users per la rubrica multi-soggetto). E' anche la
   // voce di menu «Operatori» (C10: prima portava `pi-key`, che e'
@@ -245,9 +253,8 @@ export const TIPO_RUOLO_ICONS = Object.freeze({
   // (P8).
   [TIPO_RUOLO.VENDITORE]: 'pi pi-comments',
   [TIPO_RUOLO.DISTRIBUTORE]: 'pi pi-share-alt',
-  // Chi rivende e promuove (T8, Tid 2026-09-27). ⛔ Non `pi-shop`, che e'
-  // `MANAGE_ICONS.ACCESSO_SHOP`.
-  [TIPO_RUOLO.RESELLER]: 'pi pi-megaphone',
+  // Chi rivende e promuove: ripete la voce di menu dei reseller.
+  [TIPO_RUOLO.RESELLER]: NAV_ICONS.RESELLER,
   // Chi trasporta: il camion, liberato dal fornitore (C16). Ripete la voce di
   // menu dei vettori (T13).
   [TIPO_RUOLO.VETTORE]: NAV_ICONS.VETTORI,
@@ -364,6 +371,7 @@ export const DOMAIN_MENUS = {
     { key: 'clienti', icon: NAV_ICONS.CLIENTI, to: '/anagrafiche/clienti' },
     { key: 'fornitori', icon: NAV_ICONS.FORNITORI, to: '/anagrafiche/fornitori' },
     { key: 'vettori', icon: NAV_ICONS.VETTORI, to: '/anagrafiche/vettori' },
+    { key: 'resellers', icon: NAV_ICONS.RESELLER, to: '/anagrafiche/resellers' },
     { key: 'indirizzi', icon: NAV_ICONS.INDIRIZZO, to: '/anagrafiche/indirizzi' },
     // Presidio dei titoli IVA sfondati (I7/Q4): l'altra meta' della decisione
     // del team DB di NON bloccare il superamento sulle forzature.
