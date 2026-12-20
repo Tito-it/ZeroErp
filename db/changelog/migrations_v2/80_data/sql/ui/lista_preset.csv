@@ -126,3 +126,4 @@ id,lista_id,codice,descrizione,ambito,profilo_accesso_id,emittente_fiscale_id,pa
 125,125,definizione_formule_tempo_default,Vista standard formule tempo di una definizione di workflow,sistema,,,,"[{""col"":""da"",""dir"":""asc""}]",t,2026-12-13 00:00:00,SEED
 126,126,definizione_regole_generazione_default,Vista standard regole di generazione di una definizione di workflow,sistema,,,,"[{""col"":""origine"",""dir"":""asc""}]",t,2026-12-13 00:00:00,SEED
 127,127,incassi_da_risolvere_default,Vista standard incassi da risolvere,sistema,,,,"[{""col"":""data_contabile"",""dir"":""desc""}]",t,2026-12-14 00:00:00,SEED
+128,128,resellers_default,Vista standard reseller,sistema,,,,"[{""col"":""ragione_sociale_completa"",""dir"":""asc""}]",t,2026-12-20 00:00:00,SEED

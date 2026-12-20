@@ -11,3 +11,6 @@ anagrafiche,cliente,anagrafiche,indirizzo,1
 anagrafiche,fornitore,anagrafiche,indirizzo,1
 anagrafiche,soggetto,anagrafiche,indirizzo,1
 anagrafiche,vettore,anagrafiche,indirizzo,1
+anagrafiche,reseller,anagrafiche,contatto,1
+anagrafiche,reseller,anagrafiche,conto_bancario,1
+anagrafiche,reseller,anagrafiche,indirizzo,1

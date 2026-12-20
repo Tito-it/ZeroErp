@@ -28,6 +28,10 @@
 --   6)  Attivazione rifiutata con solo BOZZA → il contratto resta DRAFT, versione NULL
 --       (la BOZZA non e' mai congelata)
 --   7)  Attivazione con BOZZA+ATTIVA → listino_versione_id = id versione ATTIVA
+--   ⚠️ Rev 2026-12-20: 4 e 7 su un contratto a PREZZI BLOCCATI. Dal 2026-12-17
+--       (20261217-08, D-9 di brief-db-listino-versione-chiusa-dalle-date) il contratto
+--       segue il listino e la versione resta vuota; la fissa solo chi blocca i prezzi.
+--       Il caso del test (la BOZZA non e' operativa: si fissa la ATTIVA) c'e' solo li'.
 --
 --   Bug B — preview:
 --   8)  fn_contratto_righe_preview con listino → almeno 1 riga restituita (COND)
@@ -196,10 +200,13 @@ SELECT 'PGTAP_BO_CNT', c.ba_id, c.istanza_utility_id, c.utility_id,
 -- -------------------------------------------------------
 INSERT INTO vendite.contratti(
     numero, billing_account_id, istanza_utility_id, utility_id,
-    stato_doc_contratto_id, listino_id, valido_dal, valido_al)
+    stato_doc_contratto_id, listino_id, valido_dal, valido_al,
+    -- rev 2026-12-20: a prezzi bloccati, l'unico contratto che fissa la versione
+    --   all'attivazione (20261217-08). Senza, 4 e 7 trovano NULL per costruzione.
+    listino_versione_bloccata)
 SELECT 'PGTAP_MX_CNT', c.ba_id, c.istanza_utility_id, c.utility_id,
        c.id_draft, (SELECT id FROM tmp_lst_mixed LIMIT 1),
-       '2071-01-01'::date, '2071-12-31'::date
+       '2071-01-01'::date, '2071-12-31'::date, true
   FROM tmp_bozza_ctx c
  -- rev 2026-10-07 (giro B3): il cliente ora si costruisce, quindi il contratto nascerebbe
  --   anche dove il listino da copiare non c'e' (CI): senza listino non e' il caso del test.

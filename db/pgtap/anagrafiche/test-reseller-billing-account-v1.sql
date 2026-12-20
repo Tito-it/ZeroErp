@@ -28,7 +28,8 @@
 --  11) ... padre e figlio hanno il reseller nuovo
 --  12) ... riassegnare lo stesso reseller non tocca nessuna riga
 --  13) la chiave di fattura porta il reseller del billing account
---  14) la check: col primo documento il reseller non si cambia (BA_CON_STORIA); senza, si'
+--  14) la check: col primo documento il reseller non si cambia (BA_CON_STORIA, con la
+--      reason_key del pulsante); senza, si'
 --  15) dopo il primo documento -> E_BA_RESELLER_CON_STORIA
 --  16) un billing account nuovo su un reseller ritirato oggi -> E_CATALOGO_OBSOLETO_NUOVA_ISTANZA
 --  17) il billing account che c'era si risalva col reseller ritirato
@@ -266,9 +267,10 @@ SELECT is(
 
 SELECT is(
     ARRAY[jsonb_path_query_array(anagrafiche.fn_check_ba_reseller_modificabile(pg_temp.ba('Q')), '$[*].reason'),
+          jsonb_path_query_array(anagrafiche.fn_check_ba_reseller_modificabile(pg_temp.ba('Q')), '$[*].reason_key'),
           jsonb_path_query_array(anagrafiche.fn_check_ba_reseller_modificabile(pg_temp.ba('P')), '$[*].reason')],
-    ARRAY['["BA_CON_STORIA"]'::jsonb, '[]'::jsonb],
-    '14) la check: col primo documento il reseller non si cambia; senza, si''');
+    ARRAY['["BA_CON_STORIA"]'::jsonb, '["anagrafiche.clienti.reseller_blocco.ba_con_storia"]'::jsonb, '[]'::jsonb],
+    '14) la check: col primo documento il reseller non si cambia, con la reason_key del pulsante; senza, si''');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$SELECT anagrafiche.fn_assegna_reseller_billing_account(pg_temp.ba('Q'), pg_temp.r('R1'))$$),

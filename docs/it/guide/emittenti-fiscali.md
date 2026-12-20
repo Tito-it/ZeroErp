@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -575,7 +575,7 @@ operatrice di BETA.
 | Una chiave che la creazione non conosce | `E_CAMPO_NON_AMMESSO` |
 | Cancellazione dell'emittente | `E_DELETE_NOT_ALLOWED` |
 | Spegnimento di un'azienda che ha qualcosa collegato | `E_ATTIVO_BLOCK_SI_RITIRA` |
-| Una radice nuova (billing account, cliente, utility, preventivo, offerta, contratto, ordine, listino, categoria–listino, magazzino, bolla senza origine) su un'azienda ritirata | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` |
+| Una radice nuova (billing account, cliente, utility, preventivo, offerta, contratto, ordine, listino, categoria–listino, magazzino, bolla senza origine, reseller) su un'azienda ritirata | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` |
 | La scadenza di un contratto di un'azienda ritirata allungata o tolta | `E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA` |
 | La data di ritiro sull'azienda del gestore globale, o il gestore spostato su un'azienda con la data | `E_EMITTENTE_RITIRO_GESTORE_GLOBALE` |
 | Una riga nuova sotto un emittente spento | `E_ATTIVO_PADRE_NON_ATTIVO` |

@@ -184,7 +184,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    79,
+    80,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -455,7 +455,12 @@ SELECT is(
     --   pagamenti.trgfn_enti_incasso_guard_ritiro (20261216-35), che solleva il
     --   primo motivo della check del ritiro. Il numero era rimasto a 78: rosso
     --   nella corsa del 2026-12-17.
-    'le settantanove funzioni bonificate chiamano l''helper');
+    -- ⭐ 2026-12-20: da 79 a 80. Un sito NUOVO sull'helper col giro 1 di
+    --   brief-db-reseller: il guard anagrafiche.trgfn_billing_account_guard_reseller_storia
+    --   (20261218-11, rifatto da 20261219-10), che solleva il primo motivo di
+    --   anagrafiche.fn_check_ba_reseller_modificabile, la stessa check del pulsante.
+    --   Il numero era rimasto a 79: rosso nella corsa del 2026-12-20.
+    'le ottanta funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. vendite.fn_cleanup_fatture_by_ids
 --    solleva un codice LETTERALE e dal primo motivo legge solo un valore per la

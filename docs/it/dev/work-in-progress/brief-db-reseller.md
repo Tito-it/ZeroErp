@@ -1,8 +1,9 @@
 # Brief DB — Il reseller: il codice, il legame col billing account nel tempo, il reseller della fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-19 (sera tardi, dopo il giro BE/FE)
+## ⏭️ Chi riparte — aggiornato al 2026-12-20 (il giro DB della richiesta del BE è applicato e committato, §6.6.5)
 
-**Riparte: il team DB** con la richiesta di §6.6.2: la vista, la lista e il modello di permesso dei reseller (il punto 4 di §6.5, che il BE non può cominciare), e la `reason_key` della check del reseller. Poi il team BE/FE riprende col punto 4. Il BE/FE ha fatto i punti 2, 3, 5 e 6 (§6.6.1, 2026-12-19): il reseller si dà e si toglie dal drawer del cliente, col picker e col motivo del DB sul pulsante. **Da committare**, su `dev/backend-tid`.
+**Riparte: il team BE/FE**, dopo la PR di Tid verso `Tito-dev`: il giro DB di §6.6.5 (`20261219-24`, `-25` e i CSV) è applicato da Tid il 2026-12-20, pgTAP verdi (i tre rossi della corsa corretti, §6.6.5, «La corsa»), doc auto-generata rigenerata, committato su `dev/db-tid`. Il team BE/FE riparte col punto 4 di §6.5 (§6.6.3) e le 9 chiavi delle intestazioni della lista (§6.6.5): fino a quelle il presidio i18n è rosso, ed è atteso; col punto 4 tornano verdi anche tre test del BE che leggono i CSV del seed (§6.6.5, «La verifica»).
+*Prima, 2026-12-19 sera tardi:* ripartiva il team DB con la richiesta di §6.6.2 (la vista, la lista e il modello di permesso dei reseller, la `reason_key` della check). Il BE/FE aveva fatto i punti 2, 3, 5 e 6 (§6.6.1): il reseller si dà e si toglie dal drawer del cliente, col picker e col motivo del DB sul pulsante; committato e mergiato (`b17fee632`, PR #513).
 *Prima, 2026-12-19 notte:* ripartiva il team BE/FE col §6.5, picker compreso, dopo la PR di Tid verso `Tito-dev`; il reseller si dà solo dopo la nascita del cliente (D-R-29, §7.7). Il giro 2 (§7.6, `20261219-01` … `-23`) è applicato da Tid il 2026-12-19, insieme al giro del canone e al suo script una tantum: pgTAP verdi, verifica eseguita, doc auto-generata rigenerata, committato su `dev/db-tid` lo stesso giorno. Il lato DB non ha altro da fare fino alle domande del BE; poi l'archiviazione (passo 8).
 Il giro 1 è chiuso lato DB il 2026-12-19: changeSet `20261218-01` … `-15`, `-17`, `-18` e `-19` (la verifica: `fn_codice_reseller_o_nessuno`
 torna INVOKER, §6.1) applicati da Tid su scratch e dbdev, pgTAP verdi, doc auto-generata rigenerata, committato. I numeri `-16` e `-20` sono liberi. D-R-0 è decisa il 2026-12-16: un billing
@@ -19,8 +20,9 @@ corretto sulla RLS.
 | 3 | ✅ sessione DB | Il giro: pgTAP rosso, changeSet, prova sullo scratch, doc e guide (2026-12-18) | §5, §6 | — |
 | 4 | ✅ Tid | Apply, `ci_apply` e pgTAP verdi, doc auto-generata, commit (2026-12-19) | §6.4 | 3 |
 | 5 | ✅ team BE/FE | La richiesta al BE, punti 2, 3, 5 e 6: il reseller dopo la nascita del cliente, finché non ci sono documenti; il picker; i codici d'errore; le colonne (2026-12-19, da committare) | §6.5, §6.6.1 | 7-bis |
-| 5-bis | sessione DB | La richiesta del BE: vista di dettaglio, lista e modello di permesso dei reseller; la `reason_key` di `fn_check_ba_reseller_modificabile` | §6.6.2 | 5 |
-| 5-ter | team BE/FE | Il punto 4 di §6.5: la lista, la nascita, il dettaglio e il ritiro dei reseller | §6.5, §6.6.3 | 5-bis |
+| 5-bis | ✅ sessione DB | La richiesta del BE: vista di dettaglio, lista e modello di permesso dei reseller; la `reason_key` di `fn_check_ba_reseller_modificabile` (2026-12-20, scritto e provato) | §6.6.5 | 5 |
+| 5-bis-2 | ✅ Tid | Apply di `20261219-24` e `-25` coi CSV del giro, `ci_apply`, pgTAP, doc auto-generata, commit (2026-12-20) | §6.6.5 | 5-bis |
+| 5-ter | team BE/FE | Il punto 4 di §6.5: la lista, la nascita, il dettaglio e il ritiro dei reseller; le 9 chiavi delle intestazioni | §6.5, §6.6.3, §6.6.5 | 5-bis-2 |
 | 6 | ✅ Tid | D-R-16: fornitore, venditore e distributore per azienda; vettore, PSP e istituto di credito no (2026-12-19) | §7.1 | — |
 | 6-bis | ✅ Tid | D-R-17 … D-R-23: venditore e distributore, la vista, il ritiro per azienda, il fornitore, le vesti, le viste da proprietario (2026-12-19) | §7.3, §7.4 | — |
 | 6-ter | ✅ sessione DB | Il censimento prima del giro 2: guide, `FO`/`VE`/`DI`, lettori di `resellers.obsoleto_dal`, policy (2026-12-19) | §7.5 | — |
@@ -30,7 +32,7 @@ corretto sulla RLS.
 | 8 | sessione DB | Archiviazione in `work-done/` | — | 5-ter, 7 |
 
 **Decisioni aperte di Tid:** nessuna. Prese: D-R-31, la stampa della fattura per ora non mostra il reseller (2026-12-19, §6.6.4); D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
-**Da committare:** il giro BE/FE di §6.6.1 (`dev/backend-tid`) e questo brief. Il giro 2, i due brief e la doc sono committati il 2026-12-19; il giro 1 lo era già.
+**Da committare:** niente. Il giro DB di §6.6.5 e questo brief sono committati il 2026-12-20 su `dev/db-tid`, da portare in PR. Il giro BE/FE di §6.6.1 è mergiato (PR #513); il giro 2, i due brief e la doc sono committati il 2026-12-19; il giro 1 lo era già.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-27. **A chi:** Tid e team DB.
 > **Origine:** le segnalazioni S12 e S57d/S57e del censimento di `anagrafiche` (giro 0d, 2026-11-22), le voci S12a-S12d
@@ -77,6 +79,16 @@ corretto sulla RLS.
 > **Orfani** dello script: `resellers_billing_account`, `trgfn_resellers_guard_attivo`, `fn_build_fattura_key`.
 > I primi due si ritirano con D-R-3: nella guida dei ruoli va il reseller del billing account, non la tabella. `trgfn_resellers_normalize` non esiste più (`20261203-01`).
 > Giro 2: orfana `anagrafiche.vw_fornitori_dettaglio`, la lista dei fornitori: un dettaglio della lista, non un concetto; la guida dei ruoli la nomina accanto a vettori e PSP quando prende il perimetro.
+>
+> **Guide verificate — la richiesta del BE** (`scripts/guide_coinvolte.py --oggetti` su `resellers`, `vw_vettori_dettaglio`, `fn_check_ba_reseller_modificabile`, `lista_definizione`, `lista_colonna`, `area_model_overrides`, `area_model_relations`, 2026-12-20; nessun orfano):
+>
+> | Guida | Esito |
+> | --- | --- |
+> | [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md) | **indietro**, ✅ **aggiornata il 2026-12-20**: §4.3 elencava i padri di indirizzi, contatti e conti bancari senza il reseller |
+> | [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | **indietro per assenza**, ✅ **aggiornata il 2026-12-20**: la lista dei reseller accanto a quelle di vettori e PSP. Resta da aggiornare, quando c'è la schermata, il «Nuovo» delle liste (§«Nasce con un verbo»): è comportamento del FE, nella richiesta |
+> | [configurazione-liste](../../guide/configurazione-liste.md) | **coerente**: la lista nasce col perimetro e senza bollino, come la guida chiede (§11.6) |
+> | [generazione-cliente](../../guide/generazione-cliente.md) | **coerente**: la regola della check non cambia, si aggiunge l'indirizzo della frase |
+> | [uso-di-obsoleto](../../guide/uso-di-obsoleto.md), [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md), [gestione-commesse](../../guide/gestione-commesse.md) | **coerenti** per assenza: la vista legge il ritiro e il perimetro che descrivono, senza cambiarli |
 
 ## 1. La decisione di modello che esiste
 
@@ -445,6 +457,127 @@ Chi cambia per primo: il DB, in tutti e due i punti. Il BE oggi non legge niente
 
 * **D-R-31: la stampa per ora non mostra il reseller** (Tid, 2026-12-19). La fattura porta `reseller_id` dal 2026-12-19, ma il modello di stampa non lo nomina, e non si aggiunge. `agente_denominazione` del contesto di stampa resta vuoto: è un'altra cosa (l'agente), e nessuno la proietta. Se un giorno servirà, è un lavoro del modello di stampa, fuori da questo brief.
   La domanda com'era: la fattura stampata mostra il reseller?
+
+#### 6.6.5 Il giro DB della richiesta (sessione DB, 2026-12-20)
+
+Risponde ai due punti di §6.6.2, con la stessa forma di vettore e PSP. Numeri `20261219-24` e `-25`, gli ultimi due
+del range di §7.6.
+
+| Pezzo | Che cosa | Dove |
+| --- | --- | --- |
+| La vista | `anagrafiche.vw_resellers_dettaglio`, `security_invoker`, solo `SELECT` all'app: le colonne di `vw_vettori_dettaglio`, più `obsoleto_dal`, `emittente_soggetto_ruolo_id` ed `emittente_ragione_sociale` | `20_code/anagrafiche/20261219-24` |
+| La `reason_key` | `fn_check_ba_reseller_modificabile`: il motivo `BA_CON_STORIA` porta `anagrafiche.clienti.reseller_blocco.ba_con_storia`, la chiave che il FE ha già; il `dettaglio` dà `codice` e `n_documenti`, i suoi segnaposto. Corpo e attributi dal vivo (uguali su scratch e dbdev), testata ri-ancorata con `%TYPE` | `20_code/anagrafiche/20261219-25` |
+| La lista | `ui.lista_definizione` 128 `anagrafiche.resellers` sulla vista, col perimetro e **senza** il bollino «multi-emittente»; `ui.lista_colonna` 1285 … 1296 (codice, ragione sociale, id fiscale, descrizione, azienda, attivo, ritirato dal, creazione, azioni; in «extra» codice fiscale, partita IVA, aggiornamento); `ui.lista_preset` 128 `resellers_default`, per ragione sociale, con la sua composizione in `ui.lista_preset_colonna` (le nove colonne a video, il codice fissato; `data_update` dichiarata spenta) | `80_data/sql/ui/` |
+| Il modello di permesso | `anagrafiche,reseller` in `config/area_model_overrides.csv` (Anagrafiche, non riservato), e le tre relazioni verso `contatto`, `conto_bancario`, `indirizzo` | `80_data/sql/config/` |
+
+Le scelte, senza cambio di modello:
+
+* **Il bollino «multi-emittente» resta spento.** La guida delle liste (§11.6) lo accende quando la colonna dell'azienda
+  è collaudata a video: fino ad allora chi vede più aziende sceglie quella su cui lavorare. La colonna c'è già
+  (`emittente_ragione_sociale`, il campo che `dbops.vw_liste_multi_emittente_non_certificate` cerca): accenderlo è
+  una riga del CSV, dopo il giro a video.
+* **Il catalogo prende il reseller prima delle porte del BE.** Per una finestra il modello è a catalogo e nessuna rotta
+  lo chiede ancora (guida dei permessi §4.3, «un override che mente»). La chiude il punto 4 del BE; il DB va per
+  primo, come il §6.6.2 chiede.
+* **Le intestazioni hanno le loro chiavi.** `anagrafiche.resellers.col_*` per nove colonne; `common.col_azioni`,
+  `common.codice_fiscale`, `common.partita_iva` per le tre comuni.
+
+**La prova** (scratch `zeroerp_ruoli`, ROLLBACK, 2026-12-20): i due changeSet, i CSV simulati (le righe nuove, uno YAML
+nello scratchpad) e il riallineamento delle identity `90_end/20260818-72`, che il migrate fa girare dopo i seed.
+
+* rosso senza, verde con: `test-reseller-per-azienda-v1` interrotto senza la vista, 18/18 con (caso 18 nuovo: la vista
+  per l'operatore di A, col soggetto e l'azienda, senza la riga di B); `test-reseller-billing-account-v1` 19/20 → 20/20
+  (il 14 chiede anche la `reason_key`); `config/test-area-model-relations-v1` 21/22 → 22/22 (il 22 vuole il reseller fra i
+  padri);
+* 40 pgTAP vicini (le liste di `ui`, le viste dell'app, i motivi, il catalogo dei permessi, il COMMENT al presente):
+  nessun rosso nuovo. `dbops/test-viste-app-solo-select-v1` 1 è rosso nella sola prova: la vista nuova riceve dai
+  privilegi di default più del `SELECT`, e il loop dei grant di `ci_apply` (`20260205-41`) lo toglie; in coda è uguale a
+  prima. È la stessa finestra della vista del vettore;
+* rossi preesistenti, uguali senza e con: `test-porta-override-permessi-v1` (4, interrotto), `test-viste-app-solo-select-v1`
+  (2), `test-lista-definizione-multi-emittente-v1` (5), `test-ui-catalogo-liste-v1` (8),
+  `test-seed-primo-impianto-ui-installazione-v1` (6), e uno ciascuno in `test-lista-colonna-vuoto-ordinato-come-massimo-v1`,
+  `test-lista-competenza-gruppi-colonna-emittente-v1`, `test-misure-pagina-v1`: da proprietario e senza dati di dominio;
+* guardrail verdi: `forme_changeset`, `comment_al_presente`, `sql_letterali`, `timestamp_senza_fuso`,
+  `ddl_su_trigger_automazione`, `precondition_seed`, `run_on_change`, `grant_ruolo_batch`, `v1_congelato`,
+  `pgtap_preambolo`, `pgtap_testo_catalogo`. `check_i18n_keys` rosso sulle 9 intestazioni nuove: atteso, le aggiunge il FE.
+
+Fatto datato (2026-12-20): sullo scratch e su dbdev gli id massimi di `lista_definizione`, `lista_colonna` e `lista_preset`
+sono quelli del CSV (127, 1284, 127); nessun modello `reseller` a catalogo.
+
+**La documentazione.** Pagina `manual/` nuova `vw_resellers_dettaglio`; aggiornate `fn_check_ba_reseller_modificabile`
+(la `reason_key`) e `resellers` (il rimando alla vista); le due guide della testata.
+
+**La verifica** (`/verifica-db`, sessione nuova, 2026-12-20)
+
+* **Corretto: il preset nasceva senza colonne.** `resellers_default` (128) era l'unico preset del seed senza righe in
+  `ui/lista_preset_colonna.csv`: la lista sarebbe partita senza una composizione dichiarata, col banner delle colonne
+  nuove su tutte. Aggiunte dieci righe, nella forma di vettori e PSP: le nove colonne a video nell'ordine del
+  catalogo (il codice fissato, l'azienda a 45), e `data_update` dichiarata spenta, perché una colonna accesa omessa dal
+  preset è «nuova» per il banner. Le due spente a catalogo (codice fiscale, partita IVA) restano fuori.
+* **Presidio nuovo.** `ui/test-liste-preset-default-v1` passa a 6 casi: il preset di sistema di ogni lista attiva ha
+  almeno una colonna visibile. Nessun test lo chiedeva (il 2 vuole solo che il preset ci sia). Rosso col preset vuoto
+  (seed simulato senza le righe nuove: 5/6), verde col giro intero (6/6). Fatto datato (2026-12-20): zero preset di
+  sistema senza colonne visibili sullo scratch e su dbdev, il caso nasce verde.
+* **Riprovato** dopo la correzione, coi seed simulati rigenerati dal CSV: `test-reseller-per-azienda-v1` 18/18,
+  `test-reseller-billing-account-v1` 20/20, `test-area-model-relations-v1` 22/22, e invariati `test-ui-legami-preset-v1`,
+  `test-fn-resolve-lista-config`, `…-contatore-colonne-nuove-v1`, `test-ui-forma-configurazione-v1`,
+  `test-fn-preset-di-base-v1`, `test-ui-liste-casi-del-modello-v1`, `config/test-catalogo-oggetti-override-v1`.
+  `pre-commit` sui file del giro: rosso il solo `check-i18n-keys`, sulle nove intestazioni.
+* **Tre test del BE vanno rossi col seed nuovo**, finché il BE/FE non fa il punto 4. Leggono i CSV del seed, senza
+  database, e girano in CI su ogni push: il rosso arriva con la PR del DB, non all'apply. Letti sul codice, non
+  lanciati: su questa macchina il backend non ha il suo ambiente. L'elenco è nella richiesta qui sotto. Sono rossi
+  dell'altro lato, come le chiavi delle intestazioni: il giro DB non li aspetta.
+* Il resto è coerente: corpo e attributi della check uguali alla doc auto-generata più la sola `reason_key`; la vista
+  legge colonne obbligatorie con FK da tabelle senza row security; i due changeSet non sono applicati né sullo
+  scratch né su dbdev (2026-12-20); nessun numero doppio, nessun changelog pushato modificato.
+
+**Per Tid**
+
+1. Migrate (i due changeSet e i CSV), poi `ci_apply`: il loop dei grant porta la vista al solo `SELECT`.
+2. pgTAP: `anagrafiche/test-reseller-per-azienda-v1.sql`, `anagrafiche/test-reseller-billing-account-v1.sql`,
+   `config/test-area-model-relations-v1.sql`, `dbops/test-viste-app-solo-select-v1.sql`,
+   `ui/test-liste-preset-default-v1.sql`.
+3. La doc auto-generata, poi il commit.
+
+**La corsa** (Tid, dopo l'apply su dbdev, 2026-12-20): tre rossi di asserzione, nessuno dai changeSet di oggi. Tutti e tre
+sono test rimasti indietro rispetto a codice già applicato; corretti e rilanciati col runner (`scripts/testpgtap.sh`,
+uno alla volta), verdi. Poi Tid ha rilanciato i pgTAP (verdi) e rigenerato la doc auto-generata, lo stesso giorno:
+
+| Test | Il rosso | Chi lo ha causato | La correzione |
+| --- | --- | --- | --- |
+| `anagrafiche/test-emittente-ritirato-v1` 5 | un guard del ritiro in più, su `anagrafiche.resellers` | `20261219-06` (giro 2): il reseller per azienda è una radice del ritiro, e l'elenco del test non lo nominava | la riga del reseller nell'elenco delle radici; 27/27 |
+| `script/test-rubinetto-primo-motivo-v1` 5 | 80 funzioni chiamano l'helper, il test ne aspettava 79 | `20261218-11` (giro 1): `trgfn_billing_account_guard_reseller_storia` nasce sull'helper, col primo motivo della check del pulsante | il conteggio a 80, con la sua voce nel registro del file; 7/7 |
+| `vendite/test-bozza-non-operativa-e-preview-contratto-v1` 4 e 7 | la versione del contratto attivato è `NULL` | `20261217-08` del listino (D-9, brief archiviato): il contratto fissa la versione solo a prezzi bloccati | il contratto della fixture nasce a prezzi bloccati, l'unico caso in cui la regola del test (la BOZZA non è operativa, si fissa la ATTIVA) si vede; 8/8, senza skip |
+
+Dello stesso censimento saltato del giro 2: [emittenti-fiscali](../../guide/emittenti-fiscali.md) elencava le radici
+fermate dal ritiro senza il reseller (**guida indietro**, ✅ aggiornata il 2026-12-20).
+
+**Per il team BE/FE** (si aggiunge al §6.6.3)
+
+* **Il FE**: le chiavi delle nove intestazioni, in `it.json` ed `en.json`: `anagrafiche.resellers.col_codice`,
+  `col_ragione_sociale`, `col_id_fiscale`, `col_descrizione`, `col_emittente_fiscale`, `col_attivo`, `col_obsoleto_dal`,
+  `col_data_insert`, `col_data_update`. Fino ad allora `check_i18n_keys` è rosso.
+* **I tre test rossi fino al punto 4** (in `backend/apps/core/tests/`), e che cosa li chiude:
+    * `test_catalogo_oggetti_rotte.test_ogni_oggetto_a_catalogo_ha_un_perimetro`: `anagrafiche.reseller` è a catalogo
+      e non ha un `Perimetro`. Lo chiudono le rotte dei reseller col loro `model_permission` e la riga in `_PERIMETRI`
+      (e in `_NASCITE`, se la nascita scrive contatto e indirizzi come quella del vettore);
+    * `test_catalogo_oggetti_rotte.test_il_fe_chiede_gli_stessi_oggetti_del_catalogo`: `reseller` manca in
+      `READONLY_MODELS` (`frontend/src/core/constants.js`); il commento lì accanto elenca i padri di contatto,
+      indirizzo e conto bancario, e prende anche il reseller;
+    * `test_ricerca_full_seed.test_ogni_lista_ricercabile_e_registrata_o_in_debito`: la lista `anagrafiche.resellers`
+      ha quattro colonne `ricercabile_full` (codice, ragione sociale, id fiscale, descrizione) e nessuna `RicercaFull`
+      in `_RICERCHE`. La chiude la dichiarazione della sorgente del reseller, come `SORGENTE_VETTORE`; la stessa
+      sorgente va in `_LISTE` di `test_liste_configurabili_seed`, che oggi resta verde solo perché nessuna view
+      dichiara ancora la lista.
+
+  Se il BE preferisce non avere la finestra rossa, l'ordine inverso esiste già per il solo catalogo
+  (`_IN_ATTESA_DI_CATALOGO`: le rotte prima, la riga del CSV dopo); per la lista non c'è un registro d'attesa.
+* **Il BE**: la sorgente del reseller per `SorgenteSpecializzazione` è `anagrafiche.vw_resellers_dettaglio`; il
+  `model_permission` è `anagrafiche.reseller`. La `reason_key` arriva già dalla check: `can_cambia_reseller_reason_key`
+  non ha più bisogno del ripiego.
+* **La guida** [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) §«Nasce con un verbo» elenca le liste
+  col «Nuovo» spento senza scrittura su contatto o indirizzo (soggetti, clienti, fornitori, vettori, PSP): quando la
+  schermata dei reseller c'è e si comporta così, il team BE/FE aggiunge i reseller a quell'elenco.
 
 ## 7. Il giro 2 — il ruolo per azienda (decisioni di Tid, 2026-12-19)
 

@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -333,7 +333,7 @@ mostrare il figlio accanto ai suoi padri nella matrice dei permessi.
 * Un figlio puo' avere piu' padri, tutti della **stessa area**. I livelli sono due:
   un figlio non e' mai padre.
 * Indirizzi, contatti e conti bancari stanno sotto il soggetto, il cliente, il
-  fornitore e il vettore. Il PSP e' un ruolo come gli altri, ma sta nell'area
+  fornitore, il reseller e il vettore. Il PSP e' un ruolo come gli altri, ma sta nell'area
   Pagamenti, quindi non e' un loro padre. Un ruolo nuovo che entra a catalogo in
   Anagrafiche porta con se' le sue relazioni.
 * La possiede il CSV, come il catalogo.
