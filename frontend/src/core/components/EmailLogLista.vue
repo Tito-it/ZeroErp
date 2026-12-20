@@ -17,11 +17,20 @@
 //    non questo componente.
 // ⛔ Qui non c'e' `useReadonlyMode`: la modalita' e' della SCHERMATA (l'admin
 //    la dichiara per Amm. Software, il dominio Personale non ha un'area).
+// ⭐ Tre cose della sola porta dell'OPERATORE (2026-12-20,
+//    brief-db-email-documenti-stampati giro FE), accese da chi la usa:
+//    - «Solo le mie»: compare se lo store dichiara il filtro `solo_mie` (un
+//      filtro, l'autore: le mail del reparto restano visibili senza);
+//    - `conDettaglio`: il click sulla riga apre la mail (`GET
+//      /core/email/log/{id}/`, la porta dell'operatore: sull'admin la riga
+//      puo' non essere nel suo perimetro RLS, e non lo si accende);
+//    - `avvisoAzienda`: il super admin senza azienda scelta vede solo le mail
+//      di sistema (D-15), e glielo si dice invece di un elenco muto.
 //
 // Uso (lo store lo chiama la vista, di casa: e' uno store per scheda):
 //   const store = useEmailLogsStore({ diCasa: true })
 //   <EmailLogLista :store="store" />
-import { onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'
 import InputText from 'primevue/inputtext'
@@ -31,6 +40,10 @@ import PageActionsBar from './PageActionsBar.vue'
 import FiltroPeriodo from './FiltroPeriodo.vue'
 import FiltriLista from './FiltriLista.vue'
 import EmailLogStatoSelect from './EmailLogStatoSelect.vue'
+import EmailLogDettaglioDialog from './EmailLogDettaglioDialog.vue'
+import FiltroToggle from './FiltroToggle.vue'
+import Message from 'primevue/message'
+import { usePostaSenzaAzienda } from '../composables/usePostaSenzaAzienda'
 import { useListaConfigurabilePage } from '../composables/useListaConfigurabilePage'
 import { useStoreFilterBindings } from '../composables/useStoreFilterBindings'
 import { statoEmailLogSeverity } from '../utils/severity'
@@ -39,6 +52,8 @@ const props = defineProps({
   // Uno store `createListaStore` sulla lista `config.email_log`, con i filtri
   // `stato`, `data_da`, `data_a`.
   store: { type: Object, required: true },
+  conDettaglio: { type: Boolean, default: false },
+  avvisoAzienda: { type: Boolean, default: false },
 })
 
 const { t } = useI18n()
@@ -50,8 +65,23 @@ const {
 
 // Il periodo e' UN filtro con due estremi: un binding, un componente, con
 // l'invariante `da <= a`.
-const { bindPeriodo } = useStoreFilterBindings(store, applyFilters)
+const { bindPeriodo, bindToggle } = useStoreFilterBindings(store, applyFilters)
 const periodo = bindPeriodo()
+
+const haSoloMie = computed(() => store.chiaviFiltro?.includes('solo_mie'))
+const { value: soloMie, onChange: onSoloMieChange } = bindToggle('solo_mie')
+
+const postaSenzaAzienda = usePostaSenzaAzienda()
+const senzaAzienda = computed(() => props.avvisoAzienda && postaSenzaAzienda.value)
+
+const dettaglioId = ref(null)
+const dettaglioVisibile = ref(false)
+
+function onRigaClick(riga) {
+  if (!props.conDettaglio) return
+  dettaglioId.value = riga.id
+  dettaglioVisibile.value = true
+}
 
 // Scopo: applica il filtro stato e riparte dalla prima pagina.
 function onStatoChange(val) {
@@ -67,6 +97,9 @@ onMounted(() => {
 
 <template>
   <div class="app-page">
+    <Message v-if="senzaAzienda" severity="info" :closable="false" size="small">
+      {{ t('core.email_storico.scegli_azienda') }}
+    </Message>
     <div class="app-page-toolbar">
       <FiltriLista :store="store" :inert="perimetroBloccato">
         <template #sempre>
@@ -79,6 +112,12 @@ onMounted(() => {
           @update:modelValue="onStatoChange"
         />
         <FiltroPeriodo :periodo="periodo" />
+        <FiltroToggle
+          v-if="haSoloMie"
+          v-model="soloMie"
+          :label="t('core.email_log.solo_mie')"
+          @change="onSoloMieChange"
+        />
       </FiltriLista>
       <PageActionsBar :actions="pageActions">
         <template #suffix>
@@ -99,7 +138,9 @@ onMounted(() => {
       :sort-order="paginatorProps.sortOrder"
       @page="onPage"
       @sort="onSort"
+      :righe-cliccabili="conDettaglio"
       @config-loaded="onConfigLoaded"
+      @row-click="onRigaClick"
     >
       <!-- La data non ha slot: il seed dichiara `datetime_short` e il formatter
            di serie la rende gia' cosi'. -->
@@ -110,5 +151,7 @@ onMounted(() => {
         <Tag :value="data.stato" :severity="statoEmailLogSeverity(data.stato)" />
       </template>
     </ListaConfigurabile>
+
+    <EmailLogDettaglioDialog v-if="conDettaglio" v-model:visible="dettaglioVisibile" :log-id="dettaglioId" />
   </div>
 </template>

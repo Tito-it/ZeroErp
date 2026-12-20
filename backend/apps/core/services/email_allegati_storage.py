@@ -5,7 +5,7 @@
 # Scopo: Dove stanno su disco i file degli allegati email: la radice e la
 #        risoluzione di un `file_path` relativo, col guard contro il path
 #        traversal.
-# Note: ⭐ Sede unica per i due lettori del file — il download
+# Note: ⭐ Sede unica per i lettori del file — il download
 #       (`EmailAllegatoDownloadView`) e l'invio SMTP (`EmailDispatchService`),
 #       che fino al 2026-09-25 non allegava i file affatto. Sta in un modulo
 #       suo perche' `email_outbox_service` importa `email_service`: la
@@ -52,3 +52,35 @@ def percorso_allegato(rel_path: str) -> str:
         detail=f"file_path={rel_path!r}",
     )
     return abs_path
+
+
+# Scopo: Il contenuto (bytes) di un allegato email, da qualunque origine: il
+#        file della mail (`file_path`, origini `UPLOAD` e `TEMPLATE`, sotto la
+#        radice col guard `percorso_allegato`) o il file della stampa
+#        (`storage_key`, origine `DOCUMENTO`, letto dallo storage dei
+#        documenti col BB `leggi_da_storage`). L'allegato e' una riga come la
+#        leggono `EmailRepository.list_allegati_*` / `get_allegato`.
+# ⭐ Sede unica per i tre lettori del file (regola del 2, 2026-12-20,
+#    brief-db-email-documenti-stampati §7): l'invio SMTP dalla bozza, il
+#    rilancio del job e il download. Fino a quel giorno ognuno apriva
+#    `percorso_allegato(file_path)` da se', e un allegato `DOCUMENTO`
+#    (`file_path` NULL) sarebbe stato un `TypeError` in tre posti.
+# ⚠️ Il file mancante: `OSError` dal disco delle mail (l'invio lo registra
+#    FAILED, il download lo dice col suo codice), `E_DOCUMENTI_STORAGE_FAILED`
+#    dallo storage dei documenti. Chi chiama sa quale dei due gli serve.
+# ⚠️ L'import dello storage e' nel corpo: `core` non dipende da `documenti` al
+#    caricamento (come `coda_lavori.gestione_service` con `vendite`).
+def contenuto_allegato(allegato: dict) -> bytes:
+    if allegato.get("documento_generato_file_id") is not None:
+        from apps.documenti.services.storage import get_storage, leggi_da_storage
+
+        return leggi_da_storage(
+            get_storage(), allegato["storage_key"],
+            message="Il file del documento allegato non si legge dallo storage.",
+            detail=(
+                f"email_allegato_id={allegato.get('id')} "
+                f"documento_generato_file_id={allegato['documento_generato_file_id']}"
+            ),
+        )
+    with open(percorso_allegato(allegato["file_path"]), "rb") as f:
+        return f.read()

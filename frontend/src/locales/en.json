@@ -6178,7 +6178,9 @@
       "ristampa_fedele_hint": "Reproduces the document as it was: template and data of that time.",
       "ristampa_fedele_ok": "Faithful reprint completed: identical to the original.",
       "ristampa_fedele_contenuto": "Reprint faithful in content: the file differs from the original in bytes only (different print engine).",
-      "ristampa_fedele_error": "Faithful reprint failed."
+      "ristampa_fedele_error": "Faithful reprint failed.",
+      "tab_stampe": "Prints",
+      "tab_email": "Email"
     },
     "emissione": {
       "titolo": "Document issuance",
@@ -6240,6 +6242,48 @@
     },
     "render_engine_documento": {
       "weasyprint": "WeasyPrint"
+    },
+    "email": {
+      "azione": "Send by email",
+      "titolo": "Send by email",
+      "invia": "Send",
+      "destinatario": "To",
+      "destinatario_vuoto": "Pick a recipient from the suggested ones, or type an address.",
+      "destinatario_non_valido": "The address is not valid.",
+      "proposti": "Suggested recipients",
+      "predefinito": "Default",
+      "altra_parte": "Other party of the document",
+      "usa_come_a": "To",
+      "usa_come_cc": "CC",
+      "cc": "Carbon copy (CC)",
+      "cc_placeholder": "Type an address and press Enter",
+      "cc_non_valido": "The CC address is not valid.",
+      "aggiungi_cc": "Add to CC",
+      "togli_cc": "Remove from CC",
+      "oggetto": "Subject",
+      "testo": "Text",
+      "testo_incompleto": "The text has unfilled fields, written between double braces (for example the document date): fill them in before sending.",
+      "allegati": "Attachments",
+      "allega_file": "Attach file",
+      "allega_da_stampe": "From the document's prints",
+      "allega": "Attach",
+      "origine_stampa": "Print",
+      "origine_file": "File",
+      "togli_allegato": "Remove the attachment",
+      "nessun_allegato": "No attachments.",
+      "esito_inviata": "Email sent.",
+      "esito_simulata": "Email recorded and not sent: this environment simulates sending.",
+      "esito_in_invio": "The email did not go out on the first attempt: the system retries on its own, and the outcome shows in the sent emails.",
+      "esito_fallita": "The email was not sent and the system will not retry: check the recipient and send again, or cancel it.",
+      "abbandona_titolo": "Discard the email",
+      "abbandona_messaggio": "The email has not been sent. Leaving discards the draft, with the attachments added.",
+      "abbandona_conferma": "Discard the email"
+    },
+    "generati": {
+      "invia_email_reason": {
+        "azienda_non_scelta": "Choose a company: a document's email is sent from the company that issued it.",
+        "senza_file": "The print has no file: generate a new document to send it."
+      }
     }
   },
   "config": {
@@ -6498,7 +6542,13 @@
       "webp": "WebP",
       "gif": "GIF",
       "pdf": "PDF",
-      "css": "CSS"
+      "css": "CSS",
+      "docx": "Word (DOCX)",
+      "doc": "Word (DOC)",
+      "xlsx": "Excel (XLSX)",
+      "xls": "Excel (XLS)",
+      "txt": "Text (TXT)",
+      "csv": "CSV"
     }
   },
   "lista_config": {
@@ -7179,7 +7229,24 @@
     },
     "email_log": {
       "stato": "Status",
-      "stato_tutti": "All statuses"
+      "stato_tutti": "All statuses",
+      "solo_mie": "Only mine"
+    },
+    "email_storico": {
+      "azione": "Sent emails",
+      "titolo": "Sent emails",
+      "titolo_di": "Emails sent to {nome}",
+      "dettaglio_titolo": "Email",
+      "inviata_il": "Date",
+      "destinatario": "To",
+      "cc": "CC",
+      "tentativi": "Attempts",
+      "errore": "Error",
+      "allegati": "Attachments",
+      "scarica": "Download",
+      "nessun_allegato": "No attachments.",
+      "vuoto": "No emails.",
+      "scegli_azienda": "Choose a company at the top to see the company's mail: without one, only system emails are shown."
     }
   },
   "fattura_lookup": {

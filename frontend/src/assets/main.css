@@ -3401,3 +3401,41 @@ a {
   border-radius: 0 4px 4px 0;
   background: var(--app-voce-registro-bg);
 }
+
+/* Elenco di voci su una riga ciascuna, col bordo: i file di una stampa, gli
+ * allegati di una mail, i contatti proposti. Un `<ul class="app-elenco-voci">`
+ * di `<li class="app-elenco-voce">`; dentro, l'elemento col nome prende
+ * `app-elenco-voce__nome`, e tag e pulsanti gli stanno accanto.
+ * Era scritto identico in tre `<style scoped>` (DocumentoFileElenco,
+ * EmailDocumentoDrawer, EmailLogDettaglioDialog): regola del 2, 2026-12-20.
+ * ⛔ Il nome ha `width: 0` + `flex: 1 1 0`, non `flex: 1 1 auto` (rilievo di
+ *    Tid sul telefono, 2026-12-18). L'elenco puo' stare nella riga di
+ *    espansione di una tabella, e una cella si allarga fino al contenuto MINIMO
+ *    dei figli: con `auto` il nome intero del file (senza a capo) era quel
+ *    minimo, la tabella usciva dallo schermo e le azioni di riga finivano
+ *    dietro la scrollbar orizzontale. Larghezza zero e poi crescita: il nome
+ *    prende lo spazio che resta, e cio' che non ci sta va in ellissi. */
+.app-elenco-voci {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.app-elenco-voce {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--app-border-color);
+  border-radius: var(--app-border-radius);
+}
+.app-elenco-voce__nome {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

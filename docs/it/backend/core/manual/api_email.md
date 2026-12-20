@@ -12,6 +12,7 @@ Il sistema email e' un building block trasversale (Anello 0) usato da:
 
 - Autenticazione: invito operatore, reset password, conferma cambio password
 - Pratiche: comunicazioni ad-hoc dalla scheda pratica
+- Documenti: la mail di una stampa alla controparte («Invia per email», dal 2026-12-20)
 - Notifiche: SLA in allarme, lotto completato, ecc.
 
 Due modalita' di invio:
@@ -54,7 +55,12 @@ PostgreSQL                 — email_account, email_template, email_log, email_o
 | Funzione | Scopo |
 | --- | --- |
 | `config.fn_resolve_email_account(uo_id)` | Fallback: reparto → SISTEMA |
-| `config.fn_resolve_email_template(codice, uo_id, tipo_prest_id, lingua)` | Fallback 5 livelli |
+| `config.fn_resolve_email_template(codice, uo_id, tipo_prest_id, lingua, sorgente_tipo_id)` | Fallback 5 livelli; la sorgente (facoltativa) sceglie l'override per tipo di documento |
+| `config.fn_email_bozza_crea` / `_modifica` / `_conferma` / `_annulla` / `_allega_file` / `_allega_documento` / `_togli_allegato` / `_da_documento` | I verbi della bozza: l'unica via di scrittura di bozze e allegati (permesso `invia_email` in prima riga) |
+| `config.fn_email_chiudi_esito` | L'esito di una mail d'azienda (dalla conferma o dal job); a esito finale porta la bozza e l'evento sul documento |
+| `config.fn_accoda_email_sistema` / `config.fn_chiudi_email_sistema` | Le porte delle mail di SISTEMA (anche senza sessione) |
+| `config.fn_email_destinatari_proposti` | I contatti proposti per la mail di una stampa |
+| `documenti.vw_documenti_generati_azioni` | La capability «Invia per email» di una stampa (`invia_email_blocco_reason` / `_key`) |
 
 ---
 
@@ -363,11 +369,18 @@ come inviato, anche se la bozza e' stata modificata prima dell'invio).
 ## Endpoint Operatore — Outbox (Bozze Email)
 
 Base path: `/api/v1/core/`
-Autenticazione: JWT (`DomainAPIView`), area funzionale **`config`**: livello `LETTURA`
-per le letture, `TUTTO` per preparare, modificare, spedire e gestire allegati. Le view
-di bozze e allegati non dichiarano `skip_area_check`: non e' un'API aperta a ogni
-operatore. Fanno eccezione solo le due letture del log (lista e lookup stati, §Endpoint
-Operatore — Log Email), che dichiarano `skip_area_check`.
+Autenticazione: JWT (`DomainAPIView`). **Porta: l'azione di processo `invia_email`**, su
+ogni view della bozza e degli allegati, in lettura e in scrittura (`<metodo>_permission`;
+D-30 di [brief-db-email-documenti-stampati](../../../dev/work-in-progress/brief-db-email-documenti-stampati.md),
+2026-12-20). Nessun livello d'area: un operatore di vendita spedisce la sua fattura senza
+vedere la configurazione, e `invia_email` non ha tetto d'area (D-33). ⚠️ Fino al 2026-12-20
+le view stavano sotto l'area `config` (`LETTURA` / `TUTTO`, Tid 2026-09-12), in attesa di
+questa azione. Le letture del registro (§Endpoint Operatore — Log Email) e il download di un
+allegato dichiarano invece `skip_area_check`.
+
+⭐ **Ogni scrittura passa da un verbo del database** (`config.fn_email_bozza_*`), che chiede
+di nuovo `invia_email` in prima riga e giudica stato, perimetro, formato e limiti. La view non
+rilegge la bozza prima del verbo: i codici d'errore li dà il verbo (§Codici d'errore).
 
 ### Prepara bozza
 
@@ -375,7 +388,8 @@ Operatore — Log Email), che dichiarano `skip_area_check`.
 POST /api/v1/core/email/prepare/
 ```
 
-Risolve template e account, renderizza variabili, crea bozza DRAFT editabile.
+Risolve template e account, renderizza variabili, fa nascere la bozza `DRAFT` con
+`config.fn_email_bozza_crea` (stato e autore li scrive il verbo).
 
 | Campo | Tipo | Obbligatorio | Note |
 | --- | --- | :---: | --- |
@@ -396,11 +410,53 @@ Regole sull'`ambito` (`E_EMAIL_OP`, 400):
 - diverso da `SISTEMA` → serve un'azienda attiva nel token: la bozza prende
   l'emittente **attivo** di chi la crea (per `SISTEMA` resta vuoto). Senza
   (modalita' «Tutti gli emittenti», di sola lettura) il rifiuto e'
-  `E_EMITTENTE_NON_RISOLTO` (400), lo stesso di ordini e contratti: il rimedio
-  e' scegliere l'azienda in alto;
+  `E_EMITTENTE_NON_RISOLTO` (400): il rimedio e' scegliere l'azienda in alto;
 - `REPARTO` → `unita_organizzativa_id` obbligatorio.
 
 Risposta: bozza completa con oggetto/corpo pre-compilati (editabili dal frontend).
+
+### Bozza dalla stampa di un documento
+
+```http
+POST /api/v1/core/email/bozze/da-documento/
+```
+
+«Invia per email» da una stampa (`documenti.documenti_generati`).
+
+| Campo | Tipo | Obbligatorio | Note |
+| --- | --- | :---: | --- |
+| `documento_generato_id` | int | Si | La stampa |
+| `ambito` | string | No | `REPARTO` (default, D-2: la vedono i colleghi del reparto; chi non ha un reparto la riceve `OPERATORE` dal verbo) o `OPERATORE`; una mail di un documento non e' mai di sistema |
+
+Il backend **rende il testo** (D-32): risolve il template `INVIO_DOCUMENTO` con la sorgente
+del documento (override per tipo di documento, D-10) e le sei variabili `documento_tipo`
+(`config.sorgenti.etichetta`), `documento_numero` (`script.fn_sorgente_documento`),
+`documento_data`, `controparte` e `azienda` (ragione sociale) e `operatore` (il nome di chi
+chiede). Il verbo `config.fn_email_bozza_da_documento` decide tutto il resto: azienda e
+controparte dal documento, reparto (`REPARTO` senza reparto diventa `OPERATORE`), il
+destinatario predefinito della controparte e **tutti i file della stampa** come allegati
+`DOCUMENTO` (citati, non copiati).
+
+⚠️ `documento_data` aspetta il DB: il catalogo delle sorgenti non dichiara la data del
+documento (richiesta al team DB, brief §7-bis). Finche' non arriva, `{{documento_data}}`
+resta scritto nella bozza e l'operatore lo corregge prima di confermare.
+
+Risposta: `{"bozza": {...}, "destinatari_proposti": [...]}` (vedi sotto). Rifiuti del DB:
+`E_EMAIL_DOCUMENTO_NON_TROVATO` (404), `E_EMAIL_DOCUMENTO_SENZA_FILE` (409),
+`E_EMAIL_AZIENDA_NON_SCELTA` (409: il super admin senza azienda scelta, D-31).
+
+### Destinatari proposti
+
+```http
+GET /api/v1/core/email/destinatari-proposti/?documento_generato_id={id}
+```
+
+I contatti a cui si propone di scrivere la mail di una stampa
+(`config.fn_email_destinatari_proposti`): una riga per contatto con la posta ordinaria
+(`parte`, `soggetto_ruolo_id`, `contatto_id`, `nominativo`, `email`, `predefinito`), prima la
+controparte col predefinito in testa, poi le altre parti che il catalogo dichiara (il vettore
+di una bolla). La PEC non si propone. Risposta `{"results": [...]}`, vuota se la stampa non
+si vede.
 
 ### Lista bozze
 
@@ -410,10 +466,9 @@ GET /api/v1/core/email/outbox/
 
 Il perimetro **non** e' un filtro della view: lo applica la RLS (§Ambito e
 visibilita'). Una bozza `REPARTO` la vedono i colleghi del reparto, una
-`OPERATORE` solo il suo autore. ⚠️ Fino al 2026-09-25 la view filtrava per
-`creato_da_user_id` = chi chiede: era una seconda sede della regola, e
-nascondeva ai colleghi le bozze di reparto.
-Filtri: `stato`, `pratica_id`, `limit`, `offset`.
+`OPERATORE` solo il suo autore.
+Filtri: `stato`, `pratica_id`, `solo_mie` (le bozze di cui sono l'autore: un filtro, non
+un permesso), `limit`, `offset`.
 
 ### Dettaglio / Modifica bozza
 
@@ -422,69 +477,51 @@ GET   /api/v1/core/email/outbox/{id}/
 PATCH /api/v1/core/email/outbox/{id}/
 ```
 
-GET include lista allegati. PATCH accetta: `oggetto`, `corpo_html`, `corpo_testo`,
-`destinatari_cc`, `destinatario`. Solo bozze DRAFT sono modificabili.
+GET include lista allegati. PATCH (`config.fn_email_bozza_modifica`) accetta: `oggetto`,
+`corpo_html`, `corpo_testo`, `destinatari_cc`, `destinatario` (vuoto = NULL: una bozza puo'
+non averlo ancora); un campo fuori elenco e' `E_CAMPO_NON_AMMESSO` dal verbo. Restano del
+backend due regole della rotta: `destinatari_cc` e' una lista di stringhe, e un PATCH senza
+campi e' un 400 (`E_OUTBOX`).
 
-**Chi puo' accedere** lo decide la RLS, in lettura e in scrittura (§Ambito e
-visibilita'): una bozza fuori perimetro non si legge, quindi esce come
-inesistente. Dal 2026-09-25 non c'e' piu' un controllo di proprieta' nella view.
 Bozza inesistente (o fuori perimetro) esce con `E_EMAIL_BOZZA_NOT_FOUND`, HTTP
-**404**: le due cose escono uguali, di proposito, per non rivelare le bozze degli
-altri. Una bozza che non e' piu' `DRAFT` (gia' partita, in partenza o annullata)
-rifiuta modifica, invio e annullo con `E_EMAIL_NON_BOZZA` (409). Tutti i codici
-in §«Codici d'errore».
+**404**: le due cose escono uguali, di proposito. Una bozza che non e' piu' `DRAFT`
+rifiuta modifica, invio e annullo con `E_EMAIL_NON_BOZZA` (409).
+
 ### Conferma e invia
 
 ```http
 POST /api/v1/core/email/outbox/{id}/send/
 ```
 
-Transizione: DRAFT → READY → **SENT** (SMTP riuscito), → **DRAFT** (SMTP fallito,
-l'operatore puo' riprovare) oppure → **SIMULATA** (console mode: la mail e' stata
-mostrata, non spedita — dal 2026-09-11). Crea record in `email_log` con corpo dalla
-bozza (non dal template originale). Copia allegati su `email_log_id`.
+Due passi, in quest'ordine:
 
-La riga di `email_log` porta l'**azienda** (`emittente_fiscale_id`) e l'**autore**
-(`creato_da_user_id`) **della bozza**, non di chi preme «invia»: un super admin
-che spedisce la bozza di un altro non ne diventa l'autore (D-5 di
-brief-db-email-visibilita-per-ambito). Sono le due colonne su cui la RLS del log
-decide chi rivede la mail. ⚠️ Fino al 2026-09-25 l'`INSERT` del log non scriveva
-nessuna delle due: ogni invio di una bozza non di sistema veniva rifiutato dal
-database.
+1. **La conferma** (`config.fn_email_bozza_conferma`), in un passo solo: nasce la riga del
+   registro `PENDING` col testo, i destinatari, l'ambito, l'azienda, l'**autore della bozza**
+   (non chi preme «invia», D-5) e la controparte; gli allegati della bozza si **copiano** sulla
+   riga (D-29); la bozza passa `READY` e punta alla riga. L'account si risolve **adesso** per il
+   reparto della mail, non e' quello della preparazione. La riga nasce col prossimo tentativo
+   spostato di `email_invio_attesa_minuti` (10): il tempo in cui la spedisce l'applicazione e
+   non il job. La conferma e' **committata prima dello SMTP**.
+2. **La spedizione** della riga, con la sede unica condivisa col job
+   (`EmailDispatchService.spedisci_riga_registro`): canale dell'account, allegati riletti dal
+   registro (un allegato `DOCUMENTO` dallo storage dei documenti), esito chiuso con
+   `config.fn_email_chiudi_esito`.
 
-L'**account** del log invece e' quello **con cui la mail parte**, risolto al
-momento dell'invio, non quello fissato nella bozza alla preparazione: fra i due
-l'account della bozza puo' essere stato spento (dal 2026-11-20, R1-BE-ter di
-brief-db-seed-primo-impianto-non-si-riscrive).
+Esiti della bozza, scritti dal **DB** a esito finale (D-28): `SENT`, `SIMULATA` (console:
+mostrata, non spedita), oppure **`READY` finche' il job riprova** dopo un fallimento con
+tentativi residui (la schermata dice «in invio»: nessun secondo «invia» possibile nel mezzo),
+e `DRAFT` a tentativi esauriti, quando riprova l'operatore. Un file che non si legge fa
+fallire l'invio (`FAILED`): una mail non parte senza l'allegato promesso.
 
-La mail parte **con i suoi allegati** (messaggio `multipart/mixed`). Un file che
-non si legge dallo storage fa fallire l'invio (`FAILED`, col motivo nel log):
-una mail non parte senza l'allegato promesso. ⚠️ Fino al 2026-09-25 gli allegati
-si salvavano e si agganciavano al log, ma la mail partiva senza. Il rilancio di
-una mail fallita (`send_pending_emails`) rilegge gli allegati dal log.
+Se l'applicazione cade fra conferma e spedizione, scaduto il tempo riservato la riga la prende
+il job: una mail confermata non resta ferma (D-21).
 
-Lo stato dell'invio e' nel log (`SENT`, `FAILED`, `SIMULATA`); lo stato outbox dice
-se l'operatore deve agire (DRAFT = da riprovare, SENT = completato).
-⛔ **La bozza segue l'esito della MAIL, non il valore di ritorno**: in console mode
-`send_raw` torna `True` pur non avendo spedito niente, e scrivere `SENT` sarebbe la
-stessa bugia una tabella piu' in la' — con le due righe legate da `email_log_id`.
+Rifiuti della conferma: `E_EMAIL_BOZZA_SENZA_DESTINATARIO` (400),
+`E_EMAIL_ACCOUNT_NON_CONFIGURATO` (500, la bozza resta `DRAFT`), `E_EMAIL_NON_BOZZA` (409).
 
-**Semantica saga/outbox (fix analisi-fix-transazioni #16, 2026-07-08).** Lo stato
-`READY` e' committato **prima** dell'invio SMTP (l'invio esterno sta fuori da ogni
-transazione DB). I **tre write post-invio** (link outbox↔log + copia allegati + stato
-finale `SENT`/`DRAFT`) sono ora fusi in **un solo** `transaction.atomic()`: o tutti o
-nessuno. Se quel blocco fallisce, l'outbox resta `READY` **coerente** (non parziale):
-nessun stato ibrido con log linkato e allegati mancanti. Un outbox rimasto `READY`
-(bozza fantasma) e' recuperabile da un job di riconciliazione — **follow-up** da
-progettare per NON ri-inviare (lo SMTP e' gia' partito): recupero idempotente, non
-re-send.
-
-L'account di invio si risolve **prima** di portare la bozza a `READY`: se nessun
-account si risolve la chiamata fallisce con `E_EMAIL_ACCOUNT_NON_CONFIGURATO`
-(500: manca la configurazione, chi invia non puo' rimediare) e la bozza **resta `DRAFT`**,
-quindi si puo' riprovare o annullare. Fino al 2026-09-28 l'ordine era inverso e la
-bozza restava `READY`, ne' rinviabile ne' annullabile (F-1 dell'
-[analisi difetti](../../../dev/work-done/2026/analisi-be-difetti-emersi-verifica-doc-api-core.md)).
+⚠️ Fino al 2026-12-20 il backend scriveva da se' la riga del registro (`send_raw`), poi
+legava log e bozza, copiava gli allegati e riportava la bozza a `DRAFT` al primo fallimento:
+la mail poteva partire due volte (W1 del brief).
 
 ### Annulla bozza
 
@@ -492,11 +529,9 @@ bozza restava `READY`, ne' rinviabile ne' annullabile (F-1 dell'
 POST /api/v1/core/email/outbox/{id}/cancel/
 ```
 
-Transizione: DRAFT → CANCELLED. Toglie gli allegati: le righe di
-`config.email_allegato` **prima** di scrivere `CANCELLED`, nella stessa
-transazione (dopo, il database non le lascia piu' toccare), e i file dallo
-storage **dopo** il commit. ⚠️ Fino al 2026-09-25 si cancellavano i soli file, e
-le righe restavano a puntare a file inesistenti.
+Transizione: DRAFT → CANCELLED (`config.fn_email_bozza_annulla`): il verbo toglie le righe
+degli allegati e rende i percorsi dei file che nessun'altra riga cita piu'; il backend
+cancella **quei** file dallo storage **dopo** il commit.
 
 ---
 
@@ -509,19 +544,31 @@ POST /api/v1/core/email/outbox/{id}/allegati/
 Content-Type: multipart/form-data
 ```
 
-Campo: `file` (multipart). Validazioni:
+Campo: `file` (multipart). Il backend scrive il file in
+`{EMAIL_ATTACHMENTS_ROOT}/{anno}/{mese}/{uuid}.{ext}`, poi la riga col verbo
+`config.fn_email_bozza_allega_file`; se il verbo rifiuta, il file si toglie.
 
-| Regola | Valore |
-| --- | --- |
-| MIME types ammessi | pdf, docx, xlsx, xls, doc, jpeg, png, gif, txt, csv |
-| Dimensione massima | 10 MB (configurabile: `EMAIL_ATTACHMENT_MAX_SIZE_MB`) |
-| Numero massimo per email | 10 (configurabile: `EMAIL_ATTACHMENT_MAX_COUNT`) |
+**Formato, peso e numero li giudica il DB** (D-14, D-26):
 
-Storage: `{EMAIL_ATTACHMENTS_ROOT}/{anno}/{mese}/{uuid}.{ext}`
+| Regola | Sede | Codice |
+| --- | --- | --- |
+| Formati ammessi | `config.email_formati_ammessi` (uguali per tutte le mail) | `E_EMAIL_FORMATO_NON_AMMESSO` (400) |
+| Peso massimo di un allegato | parametro `email_allegato_max_mb` (per azienda) | `E_EMAIL_ALLEGATO_TROPPO_GRANDE` (400) |
+| Numero massimo per mail | parametro `email_allegati_max_numero` (per azienda) | `E_EMAIL_ALLEGATI_LIMITE` (409) |
 
-Solo su una bozza `DRAFT`: altrimenti `E_EMAIL_ALLEGATO_NON_BOZZA` (409), il
-codice con cui la stessa regola la rifiuta il database — il controllo sta anche
-qui perche' il file si scrive su disco **prima** dell'`INSERT`.
+⚠️ Fino al 2026-12-20 il backend ne teneva una copia (`ALLOWED_MIME_TYPES`, settings
+`EMAIL_ATTACHMENT_MAX_SIZE_MB` / `EMAIL_ATTACHMENT_MAX_COUNT`): ritirata.
+
+### Allega il file di una stampa
+
+```http
+POST /api/v1/core/email/outbox/{id}/allegati/documento/
+```
+
+Corpo `{"documento_generato_file_id": <id>}`. Il picker «allega documento»
+(`config.fn_email_bozza_allega_documento`): la riga **cita** il file della stampa, non lo
+copia; idempotente. Rifiuti del DB: `E_EMAIL_FILE_STAMPA_NON_TROVATO` (404),
+`E_EMAIL_ALLEGATO_ALTRA_AZIENDA` e `E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE` (400).
 
 ### Lista allegati
 
@@ -535,12 +582,11 @@ GET /api/v1/core/email/outbox/{id}/allegati/list/
 DELETE /api/v1/core/email/allegati/{allegato_id}/
 ```
 
-Elimina file fisico + record DB. Solo su una bozza `DRAFT`: lo applica il
-**database** (`config.trgfn_email_allegato_guard_solo_bozza`), che su una mail
-spedita, in partenza o annullata — o su un allegato che sta solo nel log —
-risponde `E_EMAIL_ALLEGATO_NON_BOZZA` (409) prima che il file venga toccato.
-✅ Chiude il difetto F-2 (2026-09-25): all'invio la **stessa** riga viene legata
-al log, e toglierla da una mail spedita la cancellava dalla sua storia.
+Il verbo `config.fn_email_bozza_togli_allegato` toglie la riga e rende il percorso del file
+solo se nessun'altra riga lo cita; il backend lo cancella dopo il commit. Il file di una stampa
+resta dov'e'. Rifiuti: `E_EMAIL_ALLEGATO_NOT_FOUND` (404), `E_EMAIL_NON_BOZZA` (409),
+`E_EMAIL_ALLEGATO_DI_UN_TENTATIVO` (409: l'allegato e' legato a una riga del registro, e'
+storia).
 
 ### Download allegato
 
@@ -548,8 +594,11 @@ al log, e toglierla da una mail spedita la cancellava dalla sua storia.
 GET /api/v1/core/email/allegati/{allegato_id}/download/
 ```
 
-Ritorna `FileResponse` con `Content-Disposition: attachment`. Guard anti-path-traversal
-su `file_path` (BB `percorso_allegato`, lo stesso dell'invio SMTP).
+Una lettura: `skip_area_check`, l'allegato lo decide la RLS (quella della bozza o della riga
+del registro a cui e' legato), cosi' lo scarica anche chi consulta lo storico. Un allegato
+`DOCUMENTO` si legge dallo storage dei documenti, gli altri dal disco delle mail col guard
+anti-path-traversal (BB `contenuto_allegato` / `percorso_allegato`, gli stessi dell'invio).
+Risposta con `Content-Disposition: attachment`.
 
 ---
 
@@ -557,23 +606,37 @@ su `file_path` (BB `percorso_allegato`, lo stesso dell'invio SMTP).
 
 ```http
 GET /api/v1/core/email/log/
+GET /api/v1/core/email/log/{id}/
 ```
 
-Il perimetro **non** e' un filtro della view: lo applica la RLS su
-`config.email_log` per **ambito** ed **emittente** (§Ambito e visibilita'); in piu'
-il processo `send_pending_emails` vede le mail del suo perimetro, per poterle
-ritentare.
-Filtri: `search`, `stato`, `pratica_id`, `data_da`/`data_a` (`YYYY-MM-DD`, giorni dell'azienda come sopra), `limit`
-(default 25, max 200), `offset`, `order_by` (default `data_insert`), `order_dir` (assente: `desc`
-sulle colonne data, `asc` sulle altre). Risposta `{"count", "results"}`. `search` e' la ricerca della lista `config.email_log` (stessa query): le
-colonne le decide il suo catalogo, e sotto 3 caratteri il termine non filtra.
+Il perimetro **non** e' un filtro della view: lo applica la RLS su `config.email_log` per
+**ambito** ed **emittente** (§Ambito e visibilita'); in piu' il processo
+`send_pending_emails` vede le mail del suo perimetro, per poterle ritentare. Dal 2026-12-20
+(D-15) la posta d'azienda si vede dentro **un'azienda scelta**, anche dal super admin: senza,
+la lista da' le sole mail `SISTEMA`.
+
+Filtri della lista: `search`, `stato`, `pratica_id`, `data_da`/`data_a` (`YYYY-MM-DD`,
+giorni dell'azienda), e i **filtri dello storico** (2026-12-20):
+
+| Filtro | Che cosa trova |
+| --- | --- |
+| `soggetto_ruolo_id` | lo storico di una controparte |
+| `documento_generato_id` | le mail che allegano un file di quella stampa |
+| `sorgente_codice` + `sorgente_id` | le mail di **tutte** le stampe di un documento: il tipo col suo codice interno (`config.sorgenti.codice_interno`, per esempio `PREVENTIVO`), la chiave (id o uid) la risolve il DB (`script.fn_sorgente_chiave`). I due vanno insieme, e un codice sconosciuto **o di una sorgente spenta** è un 400 sul campo, non una lista vuota (`E_EMAIL_OP` in tutti e due i casi; il codice lo traduce `SorgentiRepository.get_sorgente_attiva`) |
+| `solo_mie` | le mail di cui sono l'autore |
+
+Sono filtri, non permessi: vedere il documento non da' la sua mail (D-4). Poi `limit`
+(default 25, max 200), `offset`, `order_by` (default `data_insert`), `order_dir`. Risposta
+`{"count", "results"}`; ogni riga porta anche `creato_da_user_id`, `soggetto_ruolo_id`,
+`email_outbox_id`. `search` e' la ricerca della lista `config.email_log` (stessa query).
+
+Il **dettaglio** (`/log/{id}/`) da' la riga intera (testo inviato, esito, tentativi,
+account, template) e i suoi **allegati**, che sono storia (D-20). Fuori perimetro:
+`E_EMAIL_LOG_NOT_FOUND` (404).
 
 **Chi entra** (dal 2026-09-26, decisione di Tid): **ogni operatore** —
 `skip_area_check`, nessuna `area_funzionale`. Chi vede quale mail lo decide la
-RLS per ambito (sopra), e un livello d'area in piu' sarebbe una seconda regola
-accanto a quella del modello. ⛔ Vale per questa sola lettura: le bozze e
-l'invio restano sotto `config` finche' non esiste l'azione di processo
-`invia_email`.
+RLS per ambito (sopra), e un livello d'area in piu' sarebbe una seconda regola.
 
 ### Stati del log (lookup)
 
@@ -585,46 +648,56 @@ Il vocabolario del filtro `stato`, stessa porta della lista. Risposta
 `{"data": {"results": [{codice, descrizione, ordering}, ...]}}`, nell'ordine
 dichiarato (`SENT` per primo). Sede: `email_constants.STATI_EMAIL_LOG_DESCRIZIONI`,
 confrontata col `CHECK` `chk_email_log_stato` da
-`core/tests/db/test_email_log_stati_guardrail.py`. ⚠️ Fino al 2026-09-26 stava
-in `/amm-software/lookup/email-log-stati/` (solo super admin).
+`core/tests/db/test_email_log_stati_guardrail.py`.
 
 ---
 
 ## Codici d'errore
 
-Dal 2026-10-09 (brief-db-codici-non-trovato-email-e-permessi): i «non trovato»
-e le condizioni di stato hanno un codice proprio; dal 2026-10-10 (R-7) anche il
-template mancante, il percorso d'allegato fuori archivio e la mail piena.
-`E_EMAIL_OP`, `E_OUTBOX` ed `E_EMAIL_ADMIN` restano per i soli **dati errati**
-della richiesta (campo obbligatorio, chiave fuori contratto, tipo o dimensione
-del file), HTTP 400. Vale anche per un campo di testo che non e' testo, col campo
-in `error.fields` (dal 2026-12-10: prima era un 500).
+`E_EMAIL_OP`, `E_OUTBOX` ed `E_EMAIL_ADMIN` restano per i soli **dati errati** della
+richiesta che il backend controlla da se' (campo obbligatorio, forma dei CC, PATCH vuoto),
+HTTP 400. Dal 2026-12-20 quasi tutti gli altri li solleva il **database** dai verbi della
+bozza e dai guard del registro; arrivano all'envelope con la classe del catalogo.
 
 | Codice | HTTP | Quando |
 | --- | --- | --- |
-| `E_EMAIL_BOZZA_NOT_FOUND` | 404 | bozza inesistente o fuori perimetro (dettaglio, modifica, invio, annullo, allegati) |
-| `E_EMAIL_NON_BOZZA` | 409 | la mail non e' piu' in bozza: modifica, invio, annullo |
-| `E_EMAIL_ALLEGATO_NON_BOZZA` | 409 | allegato aggiunto o tolto fuori bozza (codice del database) |
-| `E_EMAIL_ALLEGATO_NOT_FOUND` | 404 | allegato inesistente o fuori perimetro (download, rimozione) |
-| `E_EMAIL_ALLEGATO_FILE_MANCANTE` | 500 | la riga dell'allegato c'e', il file sullo storage no: guasto, non un «non trovato» |
-| `E_EMAIL_ACCOUNT_NON_CONFIGURATO` | 500 | nessun account email da cui spedire |
-| `E_EMAIL_TEMPLATE_NON_CONFIGURATO` | 500 | nessun template per l'invio, dopo il ripiego (mail di sistema e preparazione della bozza). Non e' `E_EMAIL_TEMPLATE_NOT_FOUND`: il codice del template lo sceglie il programma |
-| `E_EMAIL_ALLEGATO_PERCORSO_NON_VALIDO` | 500 | il `file_path` dell'allegato (dal database) esce dall'archivio: dato alterato, caso da guardare anche per la sicurezza. Download e invio si fermano; la cancellazione lo scrive nel log e prosegue |
+| `E_EMAIL_BOZZA_NOT_FOUND` | 404 | bozza inesistente o fuori perimetro |
+| `E_EMAIL_NON_BOZZA` | 409 | la mail non e' piu' in bozza: modifica, invio, annullo, allegati |
+| `E_CAMPO_NON_AMMESSO` | 400 | un campo fuori elenco nella creazione o nella modifica della bozza |
+| `E_EMAIL_BOZZA_SENZA_DESTINATARIO` | 400 | conferma di una bozza senza destinatario |
+| `E_EMAIL_ACCOUNT_NON_CONFIGURATO` | 500 | nessun account email acceso da cui spedire |
+| `E_EMAIL_TEMPLATE_NON_CONFIGURATO` | 500 | nessun template per l'invio, dopo il ripiego (codice del backend) |
+| `E_EMAIL_FORMATO_NON_AMMESSO` | 400 | formato del file fuori da `config.email_formati_ammessi` |
+| `E_EMAIL_ALLEGATO_TROPPO_GRANDE` | 400 | il file supera `email_allegato_max_mb` |
 | `E_EMAIL_ALLEGATI_LIMITE` | 409 | la mail ha gia' il numero massimo di allegati |
+| `E_EMAIL_ALLEGATO_NOT_FOUND` | 404 | allegato inesistente o fuori perimetro (download, rimozione) |
+| `E_EMAIL_ALLEGATO_DI_UN_TENTATIVO` | 409 | l'allegato e' legato a una riga del registro: non si tocca |
+| `E_EMAIL_ALLEGATO_NON_BOZZA` | 409 | il guard della tabella degli allegati (`config.trgfn_email_allegato_guard_solo_bozza`): una scrittura su un allegato fuori da una bozza `DRAFT` che non passa da un verbo. Dai verbi arriva prima `E_EMAIL_NON_BOZZA` |
+| `E_EMAIL_ALLEGATO_ALTRA_AZIENDA` / `…_ALTRA_CONTROPARTE` | 400 | il documento allegato non e' dell'azienda o della controparte della mail |
+| `E_EMAIL_FILE_STAMPA_NON_TROVATO` | 404 | il file della stampa da allegare non c'e' o non si vede |
+| `E_EMAIL_DOCUMENTO_NON_TROVATO` | 404 | la stampa della rotta `da-documento` non c'e' o non si vede (anche pre-check del backend, stesso codice) |
+| `E_EMAIL_DOCUMENTO_SENZA_FILE` | 409 | la stampa non ha un file da spedire |
+| `E_EMAIL_AZIENDA_NON_SCELTA` | 409 | il super admin senza azienda scelta davanti a un documento (D-31) |
+| `E_EMAIL_ALLEGATO_FILE_MANCANTE` | 500 | la riga dell'allegato c'e', il file sullo storage no |
+| `E_EMAIL_ALLEGATO_PERCORSO_NON_VALIDO` | 500 | il `file_path` (dal database) esce dall'archivio |
+| `E_EMAIL_LOG_NOT_FOUND` | 404 | riga del registro inesistente o fuori perimetro (dettaglio operatore e admin) |
+| `E_EMAIL_LOG_IMMUTABILE` / `E_EMAIL_LOG_DELETE_VIETATA` | 409 | una riga del registro non si modifica (salvo l'esito) e non si elimina |
+| `E_EMAIL_LOG_ESITO_CHIUSO` | 409 | l'esito di una riga e' gia' definitivo |
+| `E_EMAIL_LOG_DI_SISTEMA` | 500 | l'esito di una mail di sistema chiesto dalla porta delle aziende (guasto del codice) |
+| `E_EMAIL_LOG_NON_DI_SISTEMA` | 500 | il rovescio: l'esito di una mail d'azienda chiesto dalla porta di sistema (`config.fn_chiudi_email_sistema`, guasto del codice) |
+| `E_DELETE_EMAIL_CON_TENTATIVI` | 409 | una bozza con tentativi di invio non si elimina |
 | `E_EMITTENTE_NON_RISOLTO` | 400 | bozza non di sistema senza azienda attiva (modalita' «Tutti gli emittenti») |
 | `E_EMAIL_ACCOUNT_NOT_FOUND` | 404 | admin: account inesistente (dettaglio, modifica, test) |
 | `E_EMAIL_TEMPLATE_NOT_FOUND` | 404 | admin: template inesistente (dettaglio, modifica, anteprima) |
-| `E_SEED_COLONNA_DEL_SOFTWARE` | 409 | admin: su una riga nata dal seed si e' cambiato un campo di `campi_del_software` (codice del database) |
-| `E_EMAIL_LOG_NOT_FOUND` | 404 | admin: riga del log inesistente o fuori perimetro |
+| `E_SEED_COLONNA_DEL_SOFTWARE` | 409 | admin: su una riga nata dal seed si e' cambiato un campo di `campi_del_software` |
 
 ⚠️ `E_EMAIL_LOG_NOT_FOUND` non e' `E_EMAIL_LOG_INESISTENTE` (500): quello nasce
 nel database su un id che ha scritto il backend un istante prima; qui l'id lo
-sceglie l'amministratore.
+sceglie chi consulta il registro.
 
-⭐ Una sede per lettura: la bozza la legge `EmailOutboxService.get_bozza` (i
-verbi del service e le due letture senza verbo); le view che chiamano un verbo
-**non** la rileggono prima. L'allegato passa da `_allegato_o_404`, account e
-template da `_account_o_404` / `_template_o_404` della view admin.
+⭐ Una sede per lettura: la bozza la legge `EmailOutboxService.get_bozza` (le letture senza
+verbo e le risposte dopo un verbo); nessuna view rilegge la bozza o l'allegato **prima** di un
+verbo. Account e template admin passano da `_account_o_404` / `_template_o_404`.
 
 ---
 
@@ -699,19 +772,23 @@ python manage.py send_pending_emails --limit 10
 
 Che cosa sia «in coda» lo dice la vista `config.vw_email_in_coda`: le `PENDING`
 sempre, piu' le `RETRY`/`FAILED` che hanno ancora tentativi e il cui prossimo
-tentativo e' dovuto. Il command lo sveglia un timer systemd (`backend/deploy/sveglie.json`).
-Per ogni email in coda, usa l'`email_account_id` originale (non risolve da zero).
+tentativo e' dovuto. Una `PENDING` appena confermata dall'operatore entra in coda solo
+scaduto il tempo riservato (`email_invio_attesa_minuti`): fino ad allora la spedisce
+l'applicazione (D-21). Il command lo sveglia un timer systemd (`backend/deploy/sveglie.json`).
+Per ogni email in coda usa l'`email_account_id` della riga se e' acceso, altrimenti risolve
+sul reparto; spedisce con `EmailDispatchService.spedisci_riga_registro`, la stessa sede
+della conferma, e l'esito di una mail d'azienda lo chiude `config.fn_email_chiudi_esito`,
+che a esito finale porta con se' la bozza (D-28).
 
 ## Sicurezza
 
 - Password SMTP crittografata con Fernet (chiavi `DJANGO_FIELD_ENCRYPTION_KEYS`, separate dalla `SECRET_KEY`) — mai in chiaro in DB o API
 - Guard su password NULL: `decrypt()` e `test_connection` gestiscono account senza password configurata
-- Ownership check su tutte le operazioni outbox e allegati (fail-closed se nessun outbox padre)
-- Path traversal guard su download allegati (`normpath` + `startswith`)
-- Whitelist colonne aggiornabili nei metodi UPDATE del repository (previene SQL injection da kwargs)
-- MIME type whitelist per upload allegati
+- Perimetro di bozze, allegati e registro dalla RLS (`script.fn_scope_email_ambito`); ogni scrittura della bozza da un verbo del DB che chiede `invia_email` in prima riga
+- Path traversal guard su download e invio degli allegati (`normpath` + `startswith`, BB `percorso_allegato`)
+- Formati degli allegati dal DB (`config.email_formati_ammessi`), non da una whitelist del backend
 - Template rendering sicuro: solo sostituzione `{{chiave}}`, nessuna esecuzione codice; nel corpo HTML i valori passano dall'escape
-- Outbox: stato riflette esito reale (SENT su successo, SIMULATA in console mode, DRAFT su fallimento SMTP)
+- Outbox: lo stato lo scrive il DB dall'esito della riga del registro (SENT, SIMULATA in console mode, READY finche' il job riprova, DRAFT a tentativi esauriti)
 - SMTP catch specifico: `(SMTPException, OSError, ValueError)` — errori di programmazione non mascherati
 - Connessione SMTP chiusa in `finally` (no connection leak)
 
@@ -721,18 +798,20 @@ Per ogni email in coda, usa l'`email_account_id` originale (non risolve da zero)
 | --- | --- | --- |
 | `MAILERS['default']['BACKEND']` | `console` | Mailer Django (non usato dal service, che parla SMTP per-account). Sostituisce `EMAIL_BACKEND`, deprecato da Django 6.1 |
 | `EMAIL_ATTACHMENTS_ROOT` | `{BASE_DIR}/email_attachments` | Root storage allegati |
-| `EMAIL_ATTACHMENT_MAX_SIZE_MB` | 10 | Dimensione massima allegato in MB |
-| `EMAIL_ATTACHMENT_MAX_COUNT` | 10 | Numero massimo allegati per email |
+
+⛔ Ritirati il 2026-12-20 `EMAIL_ATTACHMENT_MAX_SIZE_MB` ed `EMAIL_ATTACHMENT_MAX_COUNT`: i
+limiti degli allegati sono parametri del DB (`email_allegato_max_mb`,
+`email_allegati_max_numero`, con override per azienda), giudicati dal verbo.
 
 ## File Python
 
 | File | Scopo |
 | --- | --- |
 | `apps/core/services/crypto_service.py` | Fernet encrypt/decrypt |
-| `apps/core/db/email_repository.py` | Repository: CRUD 5 tabelle + fn_resolve |
-| `apps/core/services/email_service.py` | EmailDispatchService: resolve, render, send |
-| `apps/core/services/email_outbox_service.py` | EmailOutboxService: bozze, allegati |
-| `apps/core/services/email_allegati_storage.py` | Radice e percorso degli allegati su disco (guard path traversal) |
+| `apps/core/db/email_repository.py` | Repository: verbi della bozza (`config.fn_email_bozza_*`), registro, account, template, fn_resolve |
+| `apps/core/services/email_service.py` | EmailDispatchService: resolve, render, `send_raw` (SISTEMA), `spedisci_riga_registro` |
+| `apps/core/services/email_outbox_service.py` | EmailOutboxService: bozze (anche da una stampa), conferma e invio, allegati |
+| `apps/core/services/email_allegati_storage.py` | Radice e percorso degli allegati su disco (guard path traversal); `contenuto_allegato`, il lettore del file (anche di una stampa) |
 | `apps/amm_software/api/email_views.py` | API admin (account, template, log) |
 | `apps/core/api/email_views.py` | API operatore (outbox, allegati, log) |
 | `apps/core/management/commands/send_pending_emails.py` | Command coda email |

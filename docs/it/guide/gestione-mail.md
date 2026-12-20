@@ -81,8 +81,12 @@ Funzioni:
 4. Renderizza oggetto e corpo sostituendo le variabili {{...}}
    |
 5. Crea record in email_log con stato PENDING
+   (invio diretto: solo mail di SISTEMA; una mail d'azienda nasce dalla
+   conferma della bozza, config.fn_email_bozza_conferma)
    |
-6. Invia via SMTP (o logga in console se in modalita' sviluppo)
+6. Invia via SMTP (o logga in console se in modalita' sviluppo):
+   EmailDispatchService.spedisci_riga_registro, la stessa sede per la
+   conferma dell'operatore e per il command della coda
    |
 7. Aggiorna stato: **SENT** (spedita), **FAILED** (non spedita) o **SIMULATA**
    (mostrata a video invece che spedita — modalita' console, dal 2026-09-11)
@@ -96,10 +100,12 @@ Il sistema supporta due modalita':
 
 * `EmailDispatchService.send_email()` → risolve, renderizza, invia in un passo
 * L'operatore non vede la bozza, l'email parte automaticamente
+* Sono tutte mail di sistema (`ambito` `SISTEMA`): una mail d'azienda passa sempre da una bozza
 
 **Bozza editabile** — usato per comunicazioni manuali (da pratica, da reparto):
 
-* `EmailOutboxService.prepare_draft()` → crea bozza con corpo pre-compilato
+* `EmailOutboxService.prepare_draft()` → crea bozza con corpo pre-compilato; dalla stampa di un
+  documento `EmailOutboxService.da_documento()` (vedi [La mail di un documento stampato](#la-mail-di-un-documento-stampato))
 * L'operatore puo' modificare oggetto, corpo, destinatari, allegati
 * Alla conferma nasce la riga del registro, e la mail parte
 * Se l'invio fallisce, il sistema riprova da solo e la bozza resta confermata. Finiti i tentativi,
@@ -164,7 +170,14 @@ Da un documento già stampato si apre una bozza pronta:
 5. la bozza nasce del reparto di chi la crea, oppure personale se lo si sceglie o se chi la
    crea non ha un reparto.
 
-Il testo della mail lo compone l'applicazione dal template `INVIO_DOCUMENTO`.
+Il testo della mail lo compone l'applicazione dal template `INVIO_DOCUMENTO`, risolto con la
+sorgente del documento (vedi [Creare un override per tipo di documento](#creare-un-override-per-tipo-di-documento)):
+tipo e numero del documento vengono dal catalogo delle sorgenti (`config.sorgenti.etichetta`,
+`script.fn_sorgente_documento`), controparte e azienda dalla loro ragione sociale, l'operatore è
+chi apre la bozza. ⚠️ La **data del documento** il catalogo non la dichiara ancora: finché non
+arriva (richiesta al team DB, [brief-db-email-documenti-stampati](/dev/work-in-progress/brief-db-email-documenti-stampati)
+§7-bis), `{{documento_data}}` resta scritto nella bozza: il drawer lo segnala, e l'operatore
+lo corregge prima di inviare.
 
 **Quando un documento non si può spedire.** La lista dei documenti stampati mostra l'azione
 «Invia per email» con il suo motivo di blocco, letto da `documenti.vw_documenti_generati_azioni`:
@@ -185,6 +198,42 @@ non si propone.
 documento stampato nasce un evento `INVIATO_EMAIL`: riuscito se la mail è partita, con un
 avviso se è stata solo simulata, fallito se i tentativi sono finiti senza riuscire. Un tentativo
 che verrà riprovato non lascia eventi.
+
+### A video
+
+**Il drawer di composizione** («Invia per email», dal menu di riga della lista delle stampe):
+
+* all'apertura **nasce la bozza**, di reparto (la vedono i colleghi del reparto; chi non ha un
+  reparto la riceve personale). La scelta «personale» in composizione aspetta il database: oggi
+  la bozza non cambia ambito dopo la nascita;
+* **destinatari**: il campo «A» parte dal contatto predefinito; i proposti si usano come «A» o
+  «CC» con un clic, e un indirizzo si può scrivere a mano (non entra nei contatti);
+* **oggetto e testo** dal modello. Il testo si modifica **semplice**: paragrafi separati da una
+  riga vuota, a capo dentro il paragrafo. All'invio partono le due forme, l'HTML riscritto dal
+  testo: grassetti e link del modello non sopravvivono a una modifica. Un campo del modello
+  rimasto `{{…}}` lo segnala un avviso;
+* **allegati**: quelli della stampa ci sono già; se ne aggiungono dal disco o **dalle altre
+  stampe dello stesso documento**, e si tolgono. Ogni aggiunta e rimozione è già scritta;
+  formato, peso e numero li giudica il database, col suo messaggio;
+* **Invia** scrive destinatari, oggetto e testo (se cambiati) e spedisce. L'esito si dice
+  subito: partita, registrata e non spedita (ambiente che simula), oppure **in invio** se il
+  primo tentativo non è riuscito e il sistema riprova da sé. Se invece i tentativi sono già
+  finiti la mail **non è partita**: lo dice un errore, e il drawer resta aperto sulla bozza, da
+  rimandare o da annullare;
+* **uscire senza inviare annulla la bozza**, con conferma: una bozza lasciata non ha una
+  schermata da cui riprenderla.
+
+**Lo storico** si apre da tre punti, tutti sulla stessa lista del registro:
+
+| Dove | Che cosa mostra |
+| --- | --- |
+| Dialog delle stampe di un documento, scheda «Email» | Le mail partite con una qualunque stampa di quel documento |
+| Lista clienti, menu di riga «Email inviate» | Le mail mandate a quel cliente (la sua controparte) |
+| Strumenti › Email | Le mail del proprio perimetro, con il filtro **«Solo le mie»** |
+
+Ogni riga apre il dettaglio della mail: destinatari, data, esito, tentativi, il testo partito e
+gli allegati scaricabili. Chi deve scegliere un'azienda e non l'ha scelta legge un avviso al posto
+di una lista muta (vedi [La posta si guarda dentro un'azienda scelta](#la-posta-si-guarda-dentro-unazienda-scelta)).
 
 ---
 
@@ -491,8 +540,9 @@ Le regole le applica il database:
 | Dimensione massima per allegato | Parametro `email_allegato_max_mb` (10 MB alla consegna), anche per azienda |
 | Numero massimo per email | Parametro `email_allegati_max_numero` (10 alla consegna), anche per azienda |
 
-I due limiti li controllano i verbi della bozza, per l'azienda della mail. Il backend li applica
-ancora anche dai suoi settings (`EMAIL_ATTACHMENT_MAX_SIZE_MB`, `EMAIL_ATTACHMENT_MAX_COUNT`).
+I due limiti li controllano i verbi della bozza, per l'azienda della mail: sono l'unica sede.
+L'applicazione non ne tiene una copia (i settings `EMAIL_ATTACHMENT_MAX_SIZE_MB` ed
+`EMAIL_ATTACHMENT_MAX_COUNT` sono ritirati dal 2026-12-20).
 
 I file caricati sono salvati su filesystem in `{EMAIL_ATTACHMENTS_ROOT}/{anno}/{mese}/{uuid}.{ext}`.
 Il file lo scrive e lo cancella l'applicazione; il database dice **quando** si può cancellare: i
@@ -555,9 +605,8 @@ mail resta `FAILED` col motivo.
 * **Permesso di spedire** (`invia_email`) controllato dai verbi della bozza, in prima riga
 * **Registro immutabile**: una mail spedita non si riscrive e non si cancella
 * **Password SMTP crittografata** con Fernet (chiavi `DJANGO_FIELD_ENCRYPTION_KEYS`, separate dalla `SECRET_KEY`) — mai in chiaro in DB o API
-* **Ownership check** su tutte le operazioni outbox e allegati — fail-closed se nessun outbox padre
-* **Path traversal guard** su download allegati
-* **Whitelist colonne** aggiornabili nei metodi UPDATE del repository
+* **Path traversal guard** su download e invio degli allegati (`percorso_allegato`)
+* **Nessuna scrittura diretta** su bozze e allegati dall'applicazione: solo i verbi del database
 * **Connessione SMTP** chiusa in `finally` (no connection leak)
 * **Catch specifico** `(SMTPException, OSError, ValueError)` — errori di programmazione non mascherati
 
@@ -602,8 +651,6 @@ pratiche ZeroErp via API bidirezionale.
 | --- | --- | --- |
 | `MAILERS['default']['BACKEND']` | `console` | Mailer Django (non usato dal service, che parla SMTP per-account). Sostituisce `EMAIL_BACKEND`, deprecato da Django 6.1 |
 | `EMAIL_ATTACHMENTS_ROOT` | `{BASE_DIR}/email_attachments` | Root storage allegati |
-| `EMAIL_ATTACHMENT_MAX_SIZE_MB` | `10` | Dimensione massima allegato in MB. La regola del database sta nel parametro `email_allegato_max_mb` |
-| `EMAIL_ATTACHMENT_MAX_COUNT` | `10` | Numero massimo allegati per email. La regola del database sta nel parametro `email_allegati_max_numero` |
 | `FRONTEND_URL` | obbligatoria, nessun default (l'ingresso Nginx, es. `https://backend-dev.tailXXXX.ts.net`) | Base URL per link nelle email (reset, invito, attivazione) |
 
 ---
@@ -628,15 +675,24 @@ pratiche ZeroErp via API bidirezionale.
 | Metodo | Endpoint | Scopo |
 | --- | --- | --- |
 | POST | `/api/v1/core/email/prepare/` | Prepara bozza da template |
-| GET | `/api/v1/core/email/outbox/` | Lista bozze |
+| POST | `/api/v1/core/email/bozze/da-documento/` | Bozza dalla stampa di un documento (risponde anche i destinatari proposti) |
+| GET | `/api/v1/core/email/destinatari-proposti/?documento_generato_id=` | Contatti proposti per la mail di una stampa |
+| GET | `/api/v1/core/email/outbox/` | Lista bozze (`solo_mie` per le proprie) |
 | GET/PATCH | `/api/v1/core/email/outbox/{id}/` | Dettaglio e modifica bozza |
 | POST | `/api/v1/core/email/outbox/{id}/send/` | Conferma e invia |
 | POST | `/api/v1/core/email/outbox/{id}/cancel/` | Annulla bozza |
 | POST | `/api/v1/core/email/outbox/{id}/allegati/` | Upload allegato |
+| POST | `/api/v1/core/email/outbox/{id}/allegati/documento/` | Allega il file di una stampa |
 | GET | `/api/v1/core/email/outbox/{id}/allegati/list/` | Lista allegati |
 | DELETE | `/api/v1/core/email/allegati/{id}/` | Elimina allegato |
 | GET | `/api/v1/core/email/allegati/{id}/download/` | Download allegato |
-| GET | `/api/v1/core/email/log/` | Consultazione log operatore |
+| GET | `/api/v1/core/email/log/` | Consultazione log operatore; filtri dello storico per controparte, stampa, documento, autore |
+| GET | `/api/v1/core/email/log/{id}/` | Dettaglio di una mail del registro, coi suoi allegati |
+
+Le rotte della bozza e degli allegati chiedono l'azione `invia_email`, senza livello d'area; le
+letture del registro e il download di un allegato sono aperte a ogni operatore, e le righe le
+decide il filtro del database. Il contratto completo sta in
+[API Email](/backend/core/manual/api_email).
 
 ---
 
@@ -645,9 +701,10 @@ pratiche ZeroErp via API bidirezionale.
 | File | Scopo |
 | --- | --- |
 | `apps/core/services/crypto_service.py` | Fernet encrypt/decrypt per password SMTP |
-| `apps/core/db/email_repository.py` | Repository: CRUD 5 tabelle + fn_resolve |
-| `apps/core/services/email_service.py` | EmailDispatchService: resolve, render, send |
-| `apps/core/services/email_outbox_service.py` | EmailOutboxService: bozze, allegati, conferma |
+| `apps/core/db/email_repository.py` | Repository: verbi della bozza, registro, account, template, fn_resolve |
+| `apps/core/services/email_service.py` | EmailDispatchService: resolve, render, `send_raw` (sistema), `spedisci_riga_registro` |
+| `apps/core/services/email_outbox_service.py` | EmailOutboxService: bozze (anche da una stampa), allegati, conferma |
+| `apps/core/services/email_allegati_storage.py` | Dove stanno gli allegati su disco; `contenuto_allegato`, il lettore del file (anche di una stampa) |
 | `apps/amm_software/api/email_views.py` | API admin (account, template, log) |
 | `apps/core/api/email_views.py` | API operatore (outbox, allegati, log) |
 | `apps/core/management/commands/send_pending_emails.py` | Command coda email |

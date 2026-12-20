@@ -59,7 +59,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from apps.anagrafiche.api.views_ruoli_config import RuoliConfigResolverView
-from apps.core.api.email_views import EmailOutboxSendView
+from apps.core.api.views_config_crud import ConfigTablesListView
 from apps.core.api.permissions import ZeroERPPermission, chiamata_in_scrittura
 from apps.core.api.rotte import classi_view
 
@@ -238,15 +238,18 @@ class SkipAreaCheckRegistroTests(SimpleTestCase):
     def test_la_scansione_vede_le_view_che_deve_vedere(self) -> None:
         """Un presidio che scansiona zero view passa a vuoto: qui non puo'.
 
-        ⚠️ Le due classi sono le stesse che `test_permissions_decisione_skip_area`
-        importa e prova: se la scansione non le vede con gli attributi che quel
-        test dimostra a runtime, sta guardando una cosa diversa dalla catena.
+        ⚠️ Il resolver e' la stessa classe che `test_permissions_decisione_skip_area`
+        prova a runtime: se la scansione non la vede con gli attributi che quel
+        test dimostra, sta guardando una cosa diversa dalla catena. L'elenco
+        delle tabelle di configurazione e' il campione «area dichiarata».
         """
         viste = _scansione()
         resolver = viste[_chiave(RuoliConfigResolverView)]
         self.assertTrue(resolver.skip and not resolver.area_dichiarata)
-        outbox = viste[_chiave(EmailOutboxSendView)]
-        self.assertTrue(outbox.area_dichiarata and not outbox.skip)
+        # ⚠️ Fino al 2026-12-20 il campione «area, niente skip» era l'invio
+        #    della bozza email: ora chiede l'azione `invia_email` (D-30).
+        tabelle = viste[_chiave(ConfigTablesListView)]
+        self.assertTrue(tabelle.area_dichiarata and not tabelle.skip)
 
     def test_lo_skip_non_convive_con_un_area_dichiarata(self) -> None:
         """Skip + area = due dichiarazioni opposte, e vince l'area in silenzio."""

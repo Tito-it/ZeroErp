@@ -20,5 +20,7 @@ const store = useEmailLogOperatoreStore({ diCasa: true })
 </script>
 
 <template>
-  <EmailLogLista :store="store" />
+  <!-- Il dettaglio della mail e l'avviso «scegli un'azienda» sono di questa
+       porta (`/core/email/log/`, RLS): v. `EmailLogLista`. -->
+  <EmailLogLista :store="store" con-dettaglio avviso-azienda />
 </template>

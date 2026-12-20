@@ -425,7 +425,7 @@ class SmtpNonConfiguratoTests(TestCase):
         repo = MockRepo.return_value
         service = EmailDispatchService()
         with patch.object(service, "_send_smtp") as smtp:
-            esito = service.retry_log_entry(
+            esito = service.spedisci_riga_registro(
                 99, _account(SMTP_PLACEHOLDER_HOST),
                 {"ambito": "SISTEMA", "destinatario": "d@x.it", "oggetto": "o"},
             )
@@ -524,7 +524,7 @@ class AutoreEAllegatiTests(TestCase):
         repo.list_allegati_by_log.return_value = allegati
         service = EmailDispatchService()
         with patch.object(service, "_send_smtp", return_value=True) as smtp:
-            service.retry_log_entry(
+            service.spedisci_riga_registro(
                 99, self._ACCOUNT_SMTP,
                 {"ambito": "OPERATORE", "destinatario": "d@x.it", "oggetto": "o"},
             )
@@ -653,7 +653,7 @@ class RilancioAccountTests(TestCase):
                 repo.reset_mock()
                 mock_settings.DEBUG = debug
                 account = {**_account(host), "id": 7, "smtp_password_encrypted": password}
-                EmailDispatchService().retry_log_entry(99, account, log)
+                EmailDispatchService().spedisci_riga_registro(99, account, log)
                 args, kwargs = repo.update_log_stato.call_args
                 self.assertEqual(args[1], stato)
                 self.assertEqual(kwargs["email_account_id"], 7)

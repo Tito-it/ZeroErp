@@ -34,7 +34,7 @@
      ⛔ la proprieta' di sicurezza: la porta sa scrivere una cosa sola.
 3. test_il_rilancio_riparte_da_un_account_acceso_e_il_log_lo_dice
      R5: account del log spento → account acceso risolto, scritto con l'esito
-     sulle due porte (SISTEMA e UPDATE diretto).
+     sulle due porte (SISTEMA e `config.fn_email_chiudi_esito`).
 4. test_un_esito_senza_account_lascia_l_account_com_e
      `email_account_id=None` non tocca la colonna, sulle due porte.
 """
@@ -188,20 +188,29 @@ class EmailPortaDiSistemaTests(TestCase):
         self.assertTrue(self.repo.update_account(spento, attivo=False))
 
         processo, emittente_id = self._contesto_del_processo(cur)
-        comuni = {
-            "email_account_id": spento, "email_template_id": None,
-            "oggetto": "Rilancio", "corpo_inviato_html": "<p>x</p>",
-            "stato": "PENDING",
-        }
+        # ⚠️ La mail d'azienda e' una FIXTURE scritta qui, come nel caso 2: dal
+        #    2026-12-20 il backend non la scrive piu' con `insert_log` (nasce
+        #    dalla conferma della bozza, `config.fn_email_bozza_conferma`, che
+        #    risolve un account ACCESO). Qui serve una riga in coda su un
+        #    account gia' spento, cioe' lo stato che il rilancio trova.
+        cur.execute(
+            """
+            INSERT INTO config.email_log
+                (email_account_id, destinatario, oggetto, corpo_inviato_html, stato,
+                 ambito, emittente_fiscale_id, creato_da_user_id)
+            VALUES (%s, 'azienda@esempio.test', 'Rilancio', '<p>x</p>', 'PENDING',
+                    %s, %s, %s)
+            RETURNING id
+            """,
+            [spento, AMBITO_OPERATORE, emittente_id, processo],
+        )
         mail = {
             AMBITO_SISTEMA: self.repo.insert_log(
-                destinatario="sistema@esempio.test", ambito=AMBITO_SISTEMA, **comuni,
+                email_account_id=spento, email_template_id=None,
+                destinatario="sistema@esempio.test", oggetto="Rilancio",
+                corpo_inviato_html="<p>x</p>", stato="PENDING", ambito=AMBITO_SISTEMA,
             ),
-            AMBITO_OPERATORE: self.repo.insert_log(
-                destinatario="azienda@esempio.test", ambito=AMBITO_OPERATORE,
-                emittente_fiscale_id=emittente_id, creato_da_user_id=processo,
-                **comuni,
-            ),
+            AMBITO_OPERATORE: cur.fetchone()[0],
         }
         return spento, mail
 
@@ -213,7 +222,8 @@ class EmailPortaDiSistemaTests(TestCase):
 
     # 3. ⭐ R5 (brief-db-seed-primo-impianto-non-si-riscrive §16.16): una mail
     #    in coda su un account spento riparte da un account ACCESO, e il log
-    #    dice quello — sulle due porte, la funzione di sistema e l'UPDATE diretto.
+    #    dice quello — sulle due porte, la funzione di sistema e il verbo
+    #    dell'esito delle mail d'azienda (dal 2026-12-20).
     # ⛔ Prima ripartiva dall'account spento, e il log continuava a nominarlo.
     def test_il_rilancio_riparte_da_un_account_acceso_e_il_log_lo_dice(self) -> None:
         from apps.core.management.commands.send_pending_emails import (

@@ -29,7 +29,7 @@ from apps.core.db._helpers import (
     rows_to_list,
     sql_order_clause,
 )
-from apps.core.db.sql_write_helpers import execute_dynamic_update, sql_set_clause
+from apps.core.db.sql_write_helpers import campi_jsonb, esegui_verbo, execute_dynamic_update
 from apps.core.services import crypto_service
 
 
@@ -85,6 +85,34 @@ EMAIL_LOG_ORDER_COLUMNS: dict[str, str] = {
 _RICERCA_EMAIL_ACCOUNT = RicercaFull("config.email_account", ("codice", "descrizione", "email_from"))
 _RICERCA_EMAIL_TEMPLATE = RicercaFull("config.email_template", ("codice", "oggetto"))
 _RICERCA_EMAIL_LOG = RicercaFull("config.email_log", ("destinatario", "oggetto"))
+
+
+# Il filtro dello storico «le mail che allegano una stampa di QUESTO documento»
+# (`list_logs`): un `EXISTS` sugli allegati `DOCUMENTO` della riga del registro
+# (alias `el`), col documento detto da tipo e chiave. Due letterali, uno per
+# colonna della chiave: l'uguaglianza passa dagli indici della sorgente.
+_STAMPE_DEL_DOCUMENTO_PER_ID = (
+    "EXISTS (SELECT 1"
+    "          FROM config.email_allegato a"
+    "          JOIN documenti.documenti_generati_file f"
+    "            ON f.id = a.documento_generato_file_id"
+    "          JOIN documenti.documenti_generati d"
+    "            ON d.id = f.documento_generato_id"
+    "         WHERE a.email_log_id = el.id"
+    "           AND d.sorgente_tipo_id = %s"
+    "           AND d.sorgente_id = %s)"
+)
+_STAMPE_DEL_DOCUMENTO_PER_UID = (
+    "EXISTS (SELECT 1"
+    "          FROM config.email_allegato a"
+    "          JOIN documenti.documenti_generati_file f"
+    "            ON f.id = a.documento_generato_file_id"
+    "          JOIN documenti.documenti_generati d"
+    "            ON d.id = f.documento_generato_id"
+    "         WHERE a.email_log_id = el.id"
+    "           AND d.sorgente_tipo_id = %s"
+    "           AND d.sorgente_uid = %s::uuid)"
+)
 
 
 # ⛔ Le tre liste ordinano col BB `sql_order_clause` (2026-09-26, regola del
@@ -437,17 +465,25 @@ class EmailRepository:
             allowed=self._TEMPLATE_UPDATE_COLS,
         )
 
-    # Scopo: Risolve template email per codice/reparto/tipo/lingua con fallback PG.
+    # Scopo: Risolve template email per codice/reparto/tipo/lingua/tipo di
+    #        documento con fallback PG. La precedenza fra le dimensioni la dice
+    #        la funzione (D-22: il tipo di documento prima del reparto).
+    # ⭐ `sorgente_tipo_id` e' la quinta dimensione (lotto F, 2026-12-20): il
+    #    testo dell'`INVIO_DOCUMENTO` per tipo di documento. Si passa sempre,
+    #    anche NULL: la firma e' una.
     def resolve_template(
         self,
         codice: str,
         unita_organizzativa_id: int | None = None,
         tipo_prestazione_id: int | None = None,
         lingua: str = "it",
+        sorgente_tipo_id: int | None = None,
     ) -> dict[str, Any] | None:
-        sql = "SELECT config.fn_resolve_email_template(%s, %s, %s, %s) AS result"
+        sql = "SELECT config.fn_resolve_email_template(%s, %s, %s, %s, %s::bigint) AS result"
         with connection.cursor() as cursor:
-            cursor.execute(sql, [codice, unita_organizzativa_id, tipo_prestazione_id, lingua])
+            cursor.execute(
+                sql, [codice, unita_organizzativa_id, tipo_prestazione_id, lingua, sorgente_tipo_id],
+            )
             row = cursor.fetchone()
             if row and row[0]:
                 return jsonb_out(row[0])
@@ -457,7 +493,8 @@ class EmailRepository:
     # Email Log — Insert + consultazione
     # -------------------------------------------------------
 
-    # Scopo: Inserisce un record nel log email.
+    # Scopo: Inserisce un record nel log email: dal 2026-12-20 le sole mail
+    #        di SISTEMA (`config.fn_accoda_email_sistema`).
     def insert_log(
         self,
         *,
@@ -510,7 +547,7 @@ class EmailRepository:
         #    l'ambito come parametro proprio per non essere una porta di
         #    servizio con cui scrivere qualunque riga aggirando la policy.
         # ⚠️ Il bivio guarda LA RIGA, non il chiamante: `_send_smtp` e
-        #    `retry_log_entry` arrivano qui sia dal percorso senza sessione sia
+        #    `spedisci_riga_registro` arrivano qui sia dal percorso senza sessione sia
         #    dal worker, che l'identita' ce l'ha. E' l'ambito a decidere.
         if ambito == AMBITO_SISTEMA:
             with connection.cursor() as cursor:
@@ -538,26 +575,16 @@ class EmailRepository:
                 )
                 return fetchone_scalar(cursor)
 
-        sql = """
-            INSERT INTO config.email_log
-                (email_account_id, email_template_id, destinatario, destinatari_cc,
-                 oggetto, corpo_inviato_html, corpo_inviato_testo,
-                 stato, ambito, unita_organizzativa_id, pratica_id,
-                 auth_user_id, contesto_json, emittente_fiscale_id,
-                 creato_da_user_id)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s)
-            RETURNING id
-        """
-        params = [
-            email_account_id, email_template_id, destinatario, destinatari_cc,
-            oggetto, corpo_inviato_html, corpo_inviato_testo,
-            stato, ambito, unita_organizzativa_id, pratica_id,
-            auth_user_id, json.dumps(contesto_json or {}), emittente_fiscale_id,
-            creato_da_user_id,
-        ]
-        with connection.cursor() as cursor:
-            cursor.execute(sql, params)
-            return fetchone_scalar(cursor)
+        # ⛔ LA MAIL D'AZIENDA NON NASCE QUI (2026-12-20, lotto G di
+        #    brief-db-email-documenti-stampati): la sua riga del registro la
+        #    scrive solo `config.fn_email_bozza_conferma`, insieme alla bozza
+        #    READY e alla copia degli allegati (`bozza_conferma`). Fuori dalla
+        #    bozza si spediscono solo mail di sistema (W18): una chiamata qui
+        #    con un altro ambito e' il patto rotto, non un input.
+        raise RuntimeError(
+            f"una mail d'azienda (ambito={ambito!r}) nasce dalla conferma della bozza, "
+            "non da insert_log"
+        )
 
     # Scopo: Aggiorna stato di un record log email (SENT, FAILED, RETRY,
     #        SIMULATA). ⚠️ L'elenco autorevole e' il `CHECK`
@@ -598,22 +625,38 @@ class EmailRepository:
                 )
                 return bool(fetchone_scalar(cursor))
 
-        sql = """
-            UPDATE config.email_log
-               SET stato = %s,
-                   errore = %s,
-                   inviato_at = CASE WHEN %s IS NOT NULL THEN %s::timestamptz ELSE inviato_at END,
-                   email_account_id = COALESCE(%s::integer, email_account_id),
-                   tentativi = tentativi + 1
-             WHERE id = %s
-        """
+        # ⭐ Dal 2026-12-20 (D-16 di brief-db-email-documenti-stampati) l'esito
+        #    di una mail d'azienda passa da `config.fn_email_chiudi_esito`: il
+        #    registro e' immutabile fuori dalle colonne dell'esito (R-6), una
+        #    riga arrivata a un esito finale non cambia piu'
+        #    (`E_EMAIL_LOG_ESITO_CHIUSO`), e il verbo porta con se' la bozza
+        #    (READY finche' il job ha tentativi, D-28) e l'evento
+        #    `INVIATO_EMAIL` sui documenti allegati (D-12, D-17, D-18). La
+        #    chiamano l'operatore che ha `invia_email` e il processo d'invio.
         with connection.cursor() as cursor:
             cursor.execute(
-                sql, [stato, errore, inviato_at, inviato_at, email_account_id, log_id],
+                "SELECT config.fn_email_chiudi_esito("
+                "%s::bigint, %s, %s, %s::timestamptz, %s::integer)",
+                [log_id, stato, errore, inviato_at, email_account_id],
             )
-            return cursor.rowcount > 0
+            return bool(fetchone_scalar(cursor))
 
     # Scopo: Lista log email con filtri, paginazione e conteggio.
+    # ⭐ I filtri dello storico (brief-db-email-documenti-stampati §7, analisi
+    #    §3.2, 2026-12-20) sono FILTRI, non permessi: le righe che si vedono le
+    #    decide la RLS (D-4: vedere il documento non da' la sua mail).
+    #    - `soggetto_ruolo_id`: lo storico della controparte (la colonna che il
+    #      verbo della conferma copia dalla bozza);
+    #    - `documento_generato_id`: le mail che allegano un file di quella stampa;
+    #    - `sorgente_tipo_id` + chiave della sorgente: le mail che allegano una
+    #      qualunque stampa di quel documento (tutte le stampe di un ordine). La
+    #      chiave e' il testo dell'id o dell'uid del documento, risolta con
+    #      `script.fn_sorgente_chiave` secondo il `key_selector` (BB
+    #      `DocumentiRepository.chiave_sorgente`);
+    #    - `creato_da_user_id`: «solo le mie» (l'autore, R-4).
+    # ⛔ I due filtri del documento passano da `EXISTS` sugli allegati
+    #    `DOCUMENTO` del registro: la riga del registro e' cio' che e' partito,
+    #    e i suoi allegati sono storia (D-20).
     def list_logs(
         self,
         *,
@@ -622,6 +665,11 @@ class EmailRepository:
         ambito: str | None = None,
         unita_organizzativa_id: int | None = None,
         pratica_id: int | None = None,
+        soggetto_ruolo_id: int | None = None,
+        documento_generato_id: int | None = None,
+        sorgente_tipo_id: int | None = None,
+        sorgente_chiave: str | None = None,
+        creato_da_user_id: int | None = None,
         data_da: date | None = None,
         data_a: date | None = None,
         limit: int = DEFAULT_LIMIT,
@@ -644,6 +692,53 @@ class EmailRepository:
         if pratica_id is not None:
             conditions.append("el.pratica_id = %s")
             params.append(pratica_id)
+        if soggetto_ruolo_id is not None:
+            conditions.append("el.soggetto_ruolo_id = %s")
+            params.append(soggetto_ruolo_id)
+        if creato_da_user_id is not None:
+            conditions.append("el.creato_da_user_id = %s")
+            params.append(creato_da_user_id)
+        if documento_generato_id is not None:
+            conditions.append(
+                "EXISTS (SELECT 1"
+                "          FROM config.email_allegato a"
+                "          JOIN documenti.documenti_generati_file f"
+                "            ON f.id = a.documento_generato_file_id"
+                "         WHERE a.email_log_id = el.id"
+                "           AND f.documento_generato_id = %s)"
+            )
+            params.append(documento_generato_id)
+        if sorgente_tipo_id is not None:
+            # ⚠️ La chiave e' obbligatoria col tipo: un tipo senza documento
+            #    sarebbe «tutte le mail di tutti gli ordini», che nessuno storico
+            #    chiede. Lo garantisce la view; qui e' il patto.
+            if sorgente_chiave is None:
+                raise RuntimeError("filtro per sorgente senza la chiave del documento")
+            # ⭐ La chiave del documento la risolve il DB PRIMA della query,
+            #    col BB `DocumentiRepository.chiave_sorgente`
+            #    (`script.fn_sorgente_chiave`: id o uid secondo il tipo), come
+            #    la scrive la stampa. Una chiave che il tipo non riconosce, o un
+            #    documento che non si vede, e' un errore del DB, non una lista
+            #    vuota.
+            # ⛔ Non dentro la query, con `IS NOT DISTINCT FROM` sulle due
+            #    colonne (com'era fino al 2026-12-20): quel confronto non usa
+            #    un indice, e l'`EXISTS` scorreva TUTTE le stampe del tipo. Con
+            #    l'uguaglianza sulla sola colonna valorizzata passa dagli
+            #    indici della sorgente (EXPLAIN come applicazione, stesso giorno).
+            # ⚠️ L'import e' nel corpo: `core` non dipende da `documenti` al
+            #    caricamento (come `contenuto_allegato`).
+            from apps.documenti.db.documenti_repository import DocumentiRepository
+
+            sorgente_id, sorgente_uid = DocumentiRepository().chiave_sorgente(
+                sorgente_tipo_id=sorgente_tipo_id, chiave=sorgente_chiave,
+            )
+            # Una sola delle due colonne e' valorizzata (`key_selector`).
+            if sorgente_id is not None:
+                conditions.append(_STAMPE_DEL_DOCUMENTO_PER_ID)
+                params.extend([sorgente_tipo_id, sorgente_id])
+            else:
+                conditions.append(_STAMPE_DEL_DOCUMENTO_PER_UID)
+                params.extend([sorgente_tipo_id, sorgente_uid])
         # Giorni dell'AZIENDA, `data_a` incluso (BB, brief un-solo-fuso-aziendale B-4).
         giorno_sql, giorno_params = predicato_giorno_operativo("el.data_insert", data_da, data_a)
         conditions.append(giorno_sql)
@@ -658,17 +753,17 @@ class EmailRepository:
         )
         # `emittente_ragione_sociale` e' la colonna 872 del catalogo (lista
         # `config.email_log`, D-4 del brief perimetro-emittente-cataloghi-
-        # globali, 2026-09-18): il super admin su «Tutti gli emittenti» vede le
-        # email di tutte le aziende con l'azienda accanto, ed e' cio' che rende
-        # la lista `multi_emittente` certificabile a DB. Ragione sociale del
-        # SOGGETTO dell'emittente, stessa catena di `_PRESET_SELECT_SQL`
-        # (`ui_admin_repository.py`); NULL sulle righe `SISTEMA`, che un
-        # emittente non ce l'hanno.
+        # globali, 2026-09-18). ⚠️ Dal 2026-12-20 (D-15 di
+        # brief-db-email-documenti-stampati) la posta d'azienda si vede dentro
+        # UN'azienda scelta, anche dal super admin: la lista resta certificata
+        # multi-emittente (scelta (a) di Tid, §7-bis), perche' senza azienda il
+        # DB le da' le sole righe `SISTEMA`, che un emittente non ce l'hanno.
         sql = f"""
             SELECT el.id, el.destinatario, el.destinatari_cc, el.oggetto,
                    el.stato, el.errore, el.tentativi, el.inviato_at,
                    el.ambito, el.unita_organizzativa_id, el.pratica_id,
-                   el.auth_user_id, el.data_insert,
+                   el.auth_user_id, el.creato_da_user_id, el.soggetto_ruolo_id,
+                   el.email_outbox_id, el.data_insert,
                    ea.codice AS account_codice,
                    et.codice AS template_codice,
                    el.emittente_fiscale_id,
@@ -690,13 +785,9 @@ class EmailRepository:
         params.extend([limit, offset])
         return fetch_paged_with_total(sql, params, offset=offset)
 
-    # Scopo: Aggiorna email_log_id dopo invio da outbox.
-    def update_log_outbox_link(self, log_id: int, email_outbox_id: int) -> None:
-        sql = "UPDATE config.email_log SET email_outbox_id = %s WHERE id = %s"
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [email_outbox_id, log_id])
-
     # Scopo: Dettaglio singolo log email per ID (con corpo inviato).
+    # ⭐ Dal 2026-12-20 porta anche autore, controparte, bozza d'origine e
+    #    azienda: il dettaglio dello storico (FE) e il job leggono la stessa riga.
     def get_log(self, log_id: int) -> dict[str, Any] | None:
         sql = """
             SELECT el.id, el.destinatario, el.destinatari_cc, el.oggetto,
@@ -704,7 +795,9 @@ class EmailRepository:
                    el.stato, el.errore, el.tentativi, el.max_tentativi,
                    el.inviato_at, el.ambito,
                    el.unita_organizzativa_id, el.pratica_id,
-                   el.auth_user_id, el.contesto_json, el.data_insert,
+                   el.auth_user_id, el.creato_da_user_id, el.soggetto_ruolo_id,
+                   el.email_outbox_id, el.emittente_fiscale_id, el.email_account_id,
+                   el.contesto_json, el.data_insert,
                    ea.codice AS account_codice, ea.email_from AS account_email_from,
                    et.codice AS template_codice
               FROM config.email_log el
@@ -717,51 +810,161 @@ class EmailRepository:
             return row_to_dict(cursor)
 
     # -------------------------------------------------------
-    # Email Outbox — CRUD bozze
+    # Email Outbox — la bozza passa dai VERBI del database
     # -------------------------------------------------------
+    # ⭐ Dal 2026-12-20 (brief-db-email-documenti-stampati lotto G, R-5 e D-9
+    #    dell'analisi) nessuna riga di `config.email_outbox`, di
+    #    `config.email_allegato` o del registro d'azienda si scrive da qui con
+    #    un INSERT/UPDATE/DELETE: ogni gesto e' un verbo, che nella prima riga
+    #    chiede `invia_email` e lavora sotto la RLS di chi chiama. Le colonne
+    #    ammesse, lo stato e l'autore li dice il verbo: un campo in piu' e' un
+    #    rifiuto del DB (`E_CAMPO_NON_AMMESSO`), non uno scarto silenzioso.
+    # ⛔ Ritirati lo stesso giorno: `create_outbox`, `update_outbox`,
+    #    `update_outbox_stato`, `create_allegato`, `delete_allegato`,
+    #    `delete_allegati_by_outbox`, `copy_allegati_to_log`,
+    #    `update_log_outbox_link`. Il registro di una mail d'azienda nasce solo
+    #    da `bozza_conferma`.
 
-    # Scopo: Crea una bozza email nell'outbox.
-    def create_outbox(
+    # Scopo: La nascita di una bozza dai campi (`config.fn_email_bozza_crea`).
+    #        Ritorna l'id. Stato `DRAFT` e autore li scrive il verbo.
+    def bozza_crea(self, campi: dict[str, Any]) -> int:
+        return int(esegui_verbo(
+            "SELECT config.fn_email_bozza_crea(%s::jsonb)", [campi_jsonb(campi)],
+        ))
+
+    # Scopo: La bozza di un documento stampato
+    #        (`config.fn_email_bozza_da_documento`): azienda, controparte,
+    #        ambito, destinatario proposto e file della stampa li decide il
+    #        verbo; oggetto e corpo li rende chi chiama (D-32). Ritorna l'id.
+    def bozza_da_documento(
         self,
         *,
-        destinatario: str,
+        documento_generato_id: int,
+        ambito: str,
         oggetto: str,
         corpo_html: str,
-        corpo_testo: str | None = None,
-        destinatari_cc: list[str] | None = None,
-        email_account_id: int | None = None,
-        email_template_id: int | None = None,
-        # ⛔ Nessun default: lo dichiara chi crea la bozza. Vedi `EmailPrepareView`.
-        ambito: str,
-        # ⭐ L'azienda a cui la bozza appartiene. Obbligatoria per il database su
-        #    tutto cio' che non e' `SISTEMA` (`chk_email_outbox_ambito_emittente`),
-        #    ed e' la colonna su cui la policy RLS filtra: senza, la riga non
-        #    sarebbe di nessuno e nessun operatore la vedrebbe.
-        emittente_fiscale_id: int | None = None,
-        unita_organizzativa_id: int | None = None,
-        pratica_id: int | None = None,
-        auth_user_id: int | None = None,
-        creato_da_user_id: int | None = None,
-        contesto_json: dict[str, Any] | None = None,
+        corpo_testo: str | None,
+        email_template_id: int | None,
+        contesto_json: dict[str, Any],
     ) -> int:
-        sql = """
-            INSERT INTO config.email_outbox
-                (email_account_id, email_template_id, ambito, emittente_fiscale_id,
-                 unita_organizzativa_id, pratica_id,
-                 destinatario, destinatari_cc, oggetto, corpo_html, corpo_testo,
-                 stato, contesto_json, auth_user_id, creato_da_user_id)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'DRAFT', %s::jsonb, %s, %s)
-            RETURNING id
-        """
-        params = [
-            email_account_id, email_template_id, ambito, emittente_fiscale_id,
-            unita_organizzativa_id, pratica_id,
-            destinatario, destinatari_cc, oggetto, corpo_html, corpo_testo,
-            json.dumps(contesto_json or {}), auth_user_id, creato_da_user_id,
-        ]
+        return int(esegui_verbo(
+            "SELECT config.fn_email_bozza_da_documento("
+            "%s::bigint, %s, %s, %s, %s, %s::integer, %s::jsonb)",
+            [documento_generato_id, ambito, oggetto, corpo_html, corpo_testo,
+             email_template_id, campi_jsonb(contesto_json)],
+        ))
+
+    # Scopo: Modifica i campi dell'operatore di una bozza DRAFT
+    #        (`config.fn_email_bozza_modifica`).
+    def bozza_modifica(self, outbox_id: int, campi: dict[str, Any]) -> None:
+        esegui_verbo(
+            "SELECT config.fn_email_bozza_modifica(%s::bigint, %s::jsonb)",
+            [outbox_id, campi_jsonb(campi)],
+        )
+
+    # Scopo: Il gesto «invia» (`config.fn_email_bozza_conferma`): la bozza
+    #        passa READY e nasce la riga del registro con la copia degli
+    #        allegati, tutto in un passo. Ritorna l'id della riga, che chi
+    #        chiama spedisce e chiude con `update_log_stato`.
+    def bozza_conferma(self, outbox_id: int) -> int:
+        return int(esegui_verbo(
+            "SELECT config.fn_email_bozza_conferma(%s::bigint)", [outbox_id],
+        ))
+
+    # Scopo: Annulla una bozza DRAFT (`config.fn_email_bozza_annulla`).
+    #        Ritorna i percorsi dei file che nessun'altra riga cita piu': solo
+    #        quelli si cancellano dal disco.
+    def bozza_annulla(self, outbox_id: int) -> list[str]:
+        percorsi = esegui_verbo(
+            "SELECT config.fn_email_bozza_annulla(%s::bigint)", [outbox_id],
+        )
+        return list(percorsi or [])
+
+    # Scopo: Aggiunge a una bozza DRAFT la riga di un file gia' scritto su
+    #        disco (`config.fn_email_bozza_allega_file`). Formato e limiti li
+    #        giudica il DB. Ritorna l'id dell'allegato.
+    def bozza_allega_file(
+        self,
+        outbox_id: int,
+        *,
+        nome_file: str,
+        mime_type: str,
+        dimensione_bytes: int,
+        file_path: str,
+        origine: str = "UPLOAD",
+    ) -> int:
+        return int(esegui_verbo(
+            "SELECT config.fn_email_bozza_allega_file("
+            "%s::bigint, %s, %s, %s::bigint, %s, %s)",
+            [outbox_id, nome_file, mime_type, dimensione_bytes, file_path, origine],
+        ))
+
+    # Scopo: Allega a una bozza DRAFT un file di una stampa
+    #        (`config.fn_email_bozza_allega_documento`): lo cita, non lo copia.
+    #        Idempotente. Ritorna l'id dell'allegato.
+    def bozza_allega_documento(self, outbox_id: int, documento_generato_file_id: int) -> int:
+        return int(esegui_verbo(
+            "SELECT config.fn_email_bozza_allega_documento(%s::bigint, %s::bigint)",
+            [outbox_id, documento_generato_file_id],
+        ))
+
+    # Scopo: Toglie un allegato da una bozza DRAFT
+    #        (`config.fn_email_bozza_togli_allegato`). Ritorna il percorso del
+    #        file da cancellare, o None se un'altra riga lo cita ancora (o
+    #        l'allegato e' una stampa, che non ha un file della mail).
+    def bozza_togli_allegato(self, allegato_id: int) -> str | None:
+        percorso = esegui_verbo(
+            "SELECT config.fn_email_bozza_togli_allegato(%s::bigint)", [allegato_id],
+        )
+        return str(percorso) if percorso else None
+
+    # Scopo: I contatti a cui si propone di scrivere la mail di un documento
+    #        (`config.fn_email_destinatari_proposti`): prima la controparte col
+    #        predefinito in testa, poi le altre parti; niente PEC (D-7).
+    def destinatari_proposti(self, documento_generato_id: int) -> list[dict[str, Any]]:
         with connection.cursor() as cursor:
-            cursor.execute(sql, params)
-            return fetchone_scalar(cursor)
+            cursor.execute(
+                "SELECT parte, soggetto_ruolo_id, contatto_id, nominativo, email, predefinito"
+                "  FROM config.fn_email_destinatari_proposti(%s::bigint)",
+                [documento_generato_id],
+            )
+            return rows_to_list(cursor)
+
+    # Scopo: I dati con cui si rende il template `INVIO_DOCUMENTO` di una
+    #        stampa (D-32): il tipo di sorgente (per la risoluzione del
+    #        template), il tipo di documento (`config.sorgenti.etichetta`), il
+    #        numero (`script.fn_sorgente_documento`, dalla colonna che il
+    #        catalogo dichiara), la controparte e l'azienda (ragione sociale).
+    #        None se la stampa non c'e' o chi chiede non la vede.
+    # ⭐ Le fonti sono quelle che il DB dichiara, non lo snapshot della stampa
+    #    (`context_json` non ha una forma comune ai tipi di documento).
+    # ⛔ Manca la DATA del documento: il catalogo non la dichiara. Richiesta al
+    #    team DB (brief-db-email-documenti-stampati §7-bis, 2026-12-20): quando
+    #    `fn_sorgente_documento` rendera' `documento_data` si aggiunge qui.
+    def dati_invio_documento(self, documento_generato_id: int) -> dict[str, Any] | None:
+        sql = """
+            SELECT d.id AS documento_generato_id,
+                   d.sorgente_tipo_id,
+                   s.etichetta AS documento_tipo,
+                   sd.documento_numero,
+                   so_c.ragione_sociale_completa AS controparte,
+                   so_e.ragione_sociale_completa AS azienda
+              FROM documenti.documenti_generati d
+              JOIN config.sorgenti s ON s.id = d.sorgente_tipo_id
+              LEFT JOIN LATERAL script.fn_sorgente_documento(
+                        d.sorgente_tipo_id, d.sorgente_id, d.sorgente_uid) sd ON true
+              LEFT JOIN LATERAL script.fn_get_sorgente_controparte_sr_id(
+                        d.sorgente_tipo_id, d.sorgente_id, d.sorgente_uid) c ON true
+              LEFT JOIN anagrafiche.soggetti_ruoli sr_c ON sr_c.id = c.soggetto_ruolo_id
+              LEFT JOIN anagrafiche.soggetti so_c ON so_c.id = sr_c.soggetto_id
+              LEFT JOIN anagrafiche.emittenti_fiscali ef ON ef.id = d.emittente_fiscale_id
+              LEFT JOIN anagrafiche.soggetti_ruoli sr_e ON sr_e.id = ef.soggetto_ruolo_id
+              LEFT JOIN anagrafiche.soggetti so_e ON so_e.id = sr_e.soggetto_id
+             WHERE d.id = %s
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [documento_generato_id])
+            return row_to_dict(cursor)
 
     # Scopo: Dettaglio bozza outbox per ID con allegati.
     def get_outbox(self, outbox_id: int) -> dict[str, Any] | None:
@@ -771,7 +974,7 @@ class EmailRepository:
                    eo.stato, eo.ambito,
                    eo.unita_organizzativa_id, eo.pratica_id,
                    eo.auth_user_id, eo.creato_da_user_id,
-                   eo.emittente_fiscale_id,
+                   eo.emittente_fiscale_id, eo.soggetto_ruolo_id,
                    eo.email_account_id, eo.email_template_id,
                    eo.email_log_id, eo.inviato_at,
                    eo.contesto_json, eo.data_insert,
@@ -793,12 +996,16 @@ class EmailRepository:
     #    2026-09-25 c'era un parametro `creato_da_user_id` che la view usava
     #    come perimetro — una seconda sede della regola, e sbagliata: nascondeva
     #    ai colleghi le bozze di REPARTO che il modello da' a loro.
+    # ⭐ `creato_da_user_id` torna il 2026-12-20, ma come FILTRO «solo le mie»
+    #    chiesto dal client: con `consulta_email_tutte` la lista e' quella di
+    #    tutti (analisi §6.3), e il filtro non restringe un perimetro, sceglie.
     def list_outbox(
         self,
         *,
         unita_organizzativa_id: int | None = None,
         stato: str | None = None,
         pratica_id: int | None = None,
+        creato_da_user_id: int | None = None,
         limit: int = DEFAULT_LIMIT,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
@@ -814,11 +1021,14 @@ class EmailRepository:
         if pratica_id is not None:
             conditions.append("eo.pratica_id = %s")
             params.append(pratica_id)
+        if creato_da_user_id is not None:
+            conditions.append("eo.creato_da_user_id = %s")
+            params.append(creato_da_user_id)
 
         where = " AND ".join(conditions) if conditions else "TRUE"
         sql = f"""
             SELECT eo.id, eo.destinatario, eo.oggetto, eo.stato,
-                   eo.ambito, eo.pratica_id,
+                   eo.ambito, eo.pratica_id, eo.soggetto_ruolo_id,
                    eo.creato_da_user_id, eo.data_insert,
                    ea.codice AS account_codice,
                    COUNT(*) OVER() AS total_count
@@ -831,155 +1041,46 @@ class EmailRepository:
         params.extend([limit, offset])
         return fetch_paged_with_total(sql, params, offset=offset)
 
-    _OUTBOX_UPDATE_COLS = frozenset({
-        "oggetto", "corpo_html", "corpo_testo", "destinatario", "destinatari_cc",
-    })
-
-    # Scopo: Aggiorna campi editabili di una bozza DRAFT (BB `sql_set_clause`,
-    #        dal 2026-09-26: il WHERE porta anche `stato = 'DRAFT'`, quindi non
-    #        e' il per-id di `execute_dynamic_update`). Stringhe strip, None
-    #        scrive NULL, niente da aggiornare -> False senza SQL.
-    #        ⭐ `destinatari_cc` e' `text[]`: il cast array del BB passa la list
-    #        cosi' com'e' e psycopg la adatta ad array (senza, il BB l'avrebbe
-    #        serializzata in JSON).
-    #        ⛔ Whitelist RIGIDA: una chiave fuori `_OUTBOX_UPDATE_COLS` e'
-    #        RuntimeError (fino a quel giorno veniva scartata in silenzio). Il
-    #        service (`EmailOutboxService.update_draft`) rifiuta prima le chiavi
-    #        estranee del client con un 400.
-    def update_outbox(self, outbox_id: int, **kwargs: Any) -> bool:
-        if not kwargs:
-            return False
-        clausola, params = sql_set_clause(
-            kwargs, allowed=self._OUTBOX_UPDATE_COLS,
-            casts={"destinatari_cc": "text[]"},
-        )
-        params.append(outbox_id)
-        sql = (
-            f"UPDATE config.email_outbox SET {clausola} "  # noqa: S608 — clausola composta da sql_set_clause (colonne whitelisted, valori come parametri)
-            "WHERE id = %s AND stato = 'DRAFT'"
-        )
-        with connection.cursor() as cursor:
-            cursor.execute(sql, params)
-            return cursor.rowcount > 0
-
-    # Scopo: Aggiorna stato di una bozza outbox.
-    def update_outbox_stato(
-        self, outbox_id: int, stato: str,
-        *, email_log_id: int | None = None, inviato_at: str | None = None,
-    ) -> bool:
-        sql = """
-            UPDATE config.email_outbox
-               SET stato = %s,
-                   email_log_id = COALESCE(%s, email_log_id),
-                   inviato_at = COALESCE(%s::timestamptz, inviato_at)
-             WHERE id = %s
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [stato, email_log_id, inviato_at, outbox_id])
-            return cursor.rowcount > 0
-
     # -------------------------------------------------------
-    # Email Allegato — CRUD
+    # Email Allegato — letture
     # -------------------------------------------------------
-
-    # Scopo: Inserisce un record allegato.
-    def create_allegato(
-        self,
-        *,
-        email_outbox_id: int | None = None,
-        email_log_id: int | None = None,
-        nome_file: str,
-        mime_type: str,
-        dimensione_bytes: int,
-        file_path: str,
-        origine: str = "UPLOAD",
-    ) -> int:
-        sql = """
-            INSERT INTO config.email_allegato
-                (email_outbox_id, email_log_id, nome_file, mime_type,
-                 dimensione_bytes, file_path, origine)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-            RETURNING id
-        """
-        params = [email_outbox_id, email_log_id, nome_file, mime_type,
-                  dimensione_bytes, file_path, origine]
-        with connection.cursor() as cursor:
-            cursor.execute(sql, params)
-            return fetchone_scalar(cursor)
+    # ⭐ Un allegato ha il file in UNO di due posti (`chk` di forma, lotto B):
+    #    `file_path` (origini `UPLOAD`, `TEMPLATE`: lo storage delle mail) o
+    #    `documento_generato_file_id` (origine `DOCUMENTO`: il file della
+    #    stampa, letto con la sua `storage_key` dallo storage dei documenti).
+    #    Le letture portano tutti e due, e chi legge il file sceglie col BB
+    #    `contenuto_allegato` (`email_allegati_storage`).
+    _SELECT_ALLEGATO = """
+        SELECT a.id, a.email_outbox_id, a.email_log_id,
+               a.nome_file, a.mime_type, a.dimensione_bytes, a.file_path,
+               a.origine, a.documento_generato_file_id,
+               f.documento_generato_id, f.storage_key,
+               a.data_insert
+          FROM config.email_allegato a
+          LEFT JOIN documenti.documenti_generati_file f
+                 ON f.id = a.documento_generato_file_id
+    """
 
     # Scopo: Lista allegati per una bozza outbox.
     def list_allegati_by_outbox(self, outbox_id: int) -> list[dict[str, Any]]:
-        sql = """
-            SELECT id, nome_file, mime_type, dimensione_bytes, file_path, origine, data_insert
-              FROM config.email_allegato
-             WHERE email_outbox_id = %s
-             ORDER BY data_insert
-        """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [outbox_id])
+            cursor.execute(
+                self._SELECT_ALLEGATO + " WHERE a.email_outbox_id = %s ORDER BY a.id",
+                [outbox_id],
+            )
             return rows_to_list(cursor)
 
-    # Scopo: Lista allegati per un log email.
+    # Scopo: Lista allegati per un log email (cio' che e' partito con quel tentativo).
     def list_allegati_by_log(self, log_id: int) -> list[dict[str, Any]]:
-        sql = """
-            SELECT id, nome_file, mime_type, dimensione_bytes, file_path, origine, data_insert
-              FROM config.email_allegato
-             WHERE email_log_id = %s
-             ORDER BY data_insert
-        """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [log_id])
+            cursor.execute(
+                self._SELECT_ALLEGATO + " WHERE a.email_log_id = %s ORDER BY a.id",
+                [log_id],
+            )
             return rows_to_list(cursor)
 
     # Scopo: Dettaglio singolo allegato per ID.
     def get_allegato(self, allegato_id: int) -> dict[str, Any] | None:
-        sql = """
-            SELECT id, email_outbox_id, email_log_id,
-                   nome_file, mime_type, dimensione_bytes, file_path, origine, data_insert
-              FROM config.email_allegato
-             WHERE id = %s
-        """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [allegato_id])
+            cursor.execute(self._SELECT_ALLEGATO + " WHERE a.id = %s", [allegato_id])
             return row_to_dict(cursor)
-
-    # Scopo: Elimina un allegato per ID. Ritorna il file_path per pulizia storage
-    #        (None se la riga non c'e' o e' fuori dal perimetro RLS).
-    # ⭐ Un solo statement, come `delete_allegati_by_outbox`: il path che si
-    #    ritorna e' quello della riga davvero cancellata.
-    def delete_allegato(self, allegato_id: int) -> str | None:
-        sql = """
-            DELETE FROM config.email_allegato
-             WHERE id = %s
-            RETURNING file_path
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [allegato_id])
-            row = cursor.fetchone()
-            return row[0] if row else None
-
-    # Scopo: Elimina tutti gli allegati di una bozza. Ritorna i `file_path`
-    #        per la pulizia dello storage, che il chiamante fa DOPO il commit.
-    # ⚠️ Il database lo ammette solo a bozza DRAFT
-    #    (`config.trgfn_email_allegato_guard_solo_bozza`): chi annulla una
-    #    bozza toglie le righe PRIMA di scrivere `CANCELLED`.
-    def delete_allegati_by_outbox(self, outbox_id: int) -> list[str]:
-        sql = """
-            DELETE FROM config.email_allegato
-             WHERE email_outbox_id = %s
-            RETURNING file_path
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [outbox_id])
-            return [r[0] for r in cursor.fetchall()]
-
-    # Scopo: Copia allegati da outbox a log dopo invio.
-    def copy_allegati_to_log(self, outbox_id: int, log_id: int) -> int:
-        sql = """
-            UPDATE config.email_allegato
-               SET email_log_id = %s
-             WHERE email_outbox_id = %s
-        """
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [log_id, outbox_id])
-            return cursor.rowcount

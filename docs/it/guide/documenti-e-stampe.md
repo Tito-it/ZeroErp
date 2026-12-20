@@ -309,7 +309,9 @@ regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
 * **L'azione e il suo blocco.** `documenti.vw_documenti_generati_azioni` dice, per ogni
   documento generato, se l'invio è bloccato e perché: non si sta lavorando dentro una sola
   azienda, oppure il documento non ha un file. Chi non ha il permesso di spedire non vede
-  l'azione.
+  l'azione. La lista delle stampe di un documento porta il motivo su ogni riga
+  (`invia_email_blocco_reason` / `_key`), e l'azione apre la bozza con
+  `POST /api/v1/core/email/bozze/da-documento/`.
 * **La mail cita il file, non lo copia.** L'allegato punta al file della stampa: ciò che parte è
   il PDF registrato, con il suo hash.
 * **La mail è della controparte del documento.** Azienda e controparte della mail vengono dal
@@ -317,6 +319,13 @@ regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
 * **La storia lo ricorda.** Quando l'invio arriva a un esito finale, sul documento nasce un
   evento `INVIATO_EMAIL`: riuscito, con avviso (mail solo simulata, in sviluppo) o fallito
   (tentativi finiti). L'evento porta il riferimento alla mail.
+* **A video.** «Invia per email» sta nel menu di riga della lista delle stampe di un documento
+  (il dialog dei PDF, che ogni documento apre dal suo pulsante PDF o dalla voce PDF della
+  lista). Apre il drawer di composizione: destinatari proposti, oggetto e testo dal modello
+  `INVIO_DOCUMENTO`, file della stampa già allegati, e altri file dal disco o dalle altre stampe
+  dello stesso documento. Lo stesso dialog ha una seconda scheda, **«Email»**: le mail partite
+  con una stampa di quel documento, col dettaglio di ognuna (testo e allegati). Le regole del
+  drawer stanno nella [Guida Gestione Mail](/guide/gestione-mail#a-video).
 
 ---
 

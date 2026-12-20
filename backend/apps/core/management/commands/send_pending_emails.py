@@ -276,9 +276,9 @@ class Command(ComandoAziendale):
                 failed += 1
                 continue
 
-            # Invio via metodo pubblico retry_log_entry: l'esito scrive sul log
+            # Invio via metodo pubblico spedisci_riga_registro: l'esito scrive sul log
             # anche l'account con cui la mail e' ripartita.
-            success = dispatch.retry_log_entry(row["id"], account, log_detail)
+            success = dispatch.spedisci_riga_registro(row["id"], account, log_detail)
             if success:
                 sent += 1
             else:
