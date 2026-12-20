@@ -500,6 +500,31 @@ export function updateVettore(id, payload) {
   return api.patch(`${BASE}/vettori/${id}/`, payload)
 }
 
+// --- Reseller (brief-db-reseller §6.5 punto 4: la nascita dalla madre del DB,
+//     `anagrafiche.fn_crea_reseller`, per l'azienda di lavoro; il ritiro con
+//     `obsoleto_dal` nella PATCH) ---
+
+export function listResellers(params = {}) {
+  return api.get(`${BASE}/resellers/`, { params })
+}
+
+// Scopo: Export CSV/Excel della lista reseller (blob: niente useApiHandler).
+export function exportResellers(params = {}) {
+  return api.get(`${BASE}/resellers/export/`, { params, responseType: 'blob' })
+}
+
+export function getReseller(id) {
+  return api.get(`${BASE}/resellers/${id}/`)
+}
+
+export function createReseller(payload) {
+  return api.post(`${BASE}/resellers/`, payload)
+}
+
+export function updateReseller(id, payload) {
+  return api.patch(`${BASE}/resellers/${id}/`, payload)
+}
+
 // --- Contatti ruolo ---
 
 export function listRuoloContatti(ruoloId, params = {}) {

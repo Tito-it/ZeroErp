@@ -3,7 +3,8 @@
   Copyright (C) 2026 Tid (Michele Carlo Titini)
 -->
 <script setup>
-// Scopo: la PAGINA di una specializzazione semplice di ruolo — vettori, PSP:
+// Scopo: la PAGINA di una specializzazione semplice di ruolo — vettori, PSP,
+//        reseller:
 //        la lista, il drawer di creazione e modifica, i sotto-drawer del ruolo
 //        e il deep-link della ricerca universale (`?open=<id>` sulla rotta
 //        della lista apre il drawer della riga, `useIngressoDaQuery`).
@@ -30,6 +31,8 @@ const props = defineProps({
   tipoRuolo: { type: String, required: true },
   tabellaCodice: { type: String, required: true },
   icona: { type: String, required: true },
+  // Nasce per l'azienda di lavoro (il reseller): v. `SpecializzazioneDrawer`.
+  perAzienda: { type: Boolean, default: false },
 })
 
 const drawer = useDrawerState()
@@ -79,6 +82,7 @@ const sottoDrawer = ref(null)
       :tabella-codice="props.tabellaCodice"
       :prefisso="props.prefisso"
       :icona="props.icona"
+      :per-azienda="props.perAzienda"
       @saved="onDrawerSaved"
       @cancelled="drawer.close"
     />

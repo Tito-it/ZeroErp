@@ -102,7 +102,8 @@ def _da_coda_resi(vista: str):
     return risolvi
 
 
-# Scopo: la dichiarazione di una specializzazione semplice (vettore, PSP), dalla
+# Scopo: la dichiarazione di una specializzazione semplice (vettore, PSP,
+#        reseller), dalla
 #        sua sorgente nel BB `specializzazioni_repository` (2026-11-30).
 def _da_specializzazione(sorgente: str):
     def risolvi() -> RicercaFull:
@@ -145,6 +146,7 @@ _RICERCHE: tuple[tuple[str, object], ...] = (
     ("anagrafiche.fornitori", _da_costante("apps.anagrafiche.db.fornitori_repository", "_RICERCA_FORNITORI")),
     ("anagrafiche.vettori", _da_specializzazione("SORGENTE_VETTORE")),
     ("pagamenti.psp", _da_specializzazione("SORGENTE_PSP")),
+    ("anagrafiche.resellers", _da_specializzazione("SORGENTE_RESELLER")),
     ("magazzino.inventari", _da_voce(_M + "magazzino_repository", "_RICERCA_DOCUMENTI", "magazzino.inventari")),
     ("magazzino.rettifiche", _da_voce(_M + "magazzino_repository", "_RICERCA_DOCUMENTI", "magazzino.rettifiche")),
     ("magazzino.trasferimenti", _da_voce(_M + "magazzino_repository", "_RICERCA_DOCUMENTI", "magazzino.trasferimenti")),
