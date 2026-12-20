@@ -49,6 +49,11 @@ from apps.anagrafiche.api.views_emittenti_fiscali import (
     EmittentiFiscaliUtilitiesView,
     EmittentiFiscaliView,
 )
+from apps.anagrafiche.api.views_resellers import (
+    ResellersDetailView,
+    ResellersExportView,
+    ResellersView,
+)
 from apps.anagrafiche.api.views_vettori import (
     VettoriDetailView,
     VettoriExportView,
@@ -165,6 +170,14 @@ urlpatterns = [
         "vettori/<int:specializzazione_id>/",
         VettoriDetailView.as_view(),
         name="anagrafiche-vettori-detail",
+    ),
+    # Reseller (brief-db-reseller §6.5 punto 4): una riga per soggetto e azienda
+    path("resellers/", ResellersView.as_view(), name="anagrafiche-resellers-list"),
+    path("resellers/export/", ResellersExportView.as_view(), name="anagrafiche-resellers-export"),
+    path(
+        "resellers/<int:specializzazione_id>/",
+        ResellersDetailView.as_view(),
+        name="anagrafiche-resellers-detail",
     ),
     # Fornitori
     path("fornitori/", FornitoriView.as_view(), name="anagrafiche-fornitori-list"),

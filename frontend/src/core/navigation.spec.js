@@ -21,7 +21,7 @@
 //  9. resolveTabDisplayLabel: ricalcola, non si fida della label salvata
 // 10. resolveTabDisplayLabel: il nome dato a mano vince, il ripiego e' la label
 // 10-bis. resolveTabDisplayLabel: la seconda scheda della pagina porta il numero (D5)
-// 11. rottaListaTipoRuolo: cliente, fornitore, vettore e PSP la loro lista, il resto i soggetti
+// 11. rottaListaTipoRuolo: cliente, fornitore, vettore, PSP e reseller la loro lista, il resto i soggetti
 // 12. ingressoListaTipoRuolo: la scheda da aprire (`?open=`) e la ricerca
 // 13. resolveTipoRuoloIcon: le chiavi sono i codici interni che porta il contesto
 // ------------------------------------------------------------
@@ -128,12 +128,14 @@ describe('resolveTabDisplayLabel', () => {
 })
 
 describe('rottaListaTipoRuolo', () => {
-  it('cliente, fornitore, vettore e PSP la loro lista, ogni altro tipo (o nessuno) i soggetti', () => {
+  it('cliente, fornitore, vettore, PSP e reseller la loro lista, ogni altro tipo (o nessuno) i soggetti', () => {
     expect(rottaListaTipoRuolo(TIPO_RUOLO.CLIENTE)).toBe('anagrafiche-clienti')
     expect(rottaListaTipoRuolo(TIPO_RUOLO.FORNITORE)).toBe('anagrafiche-fornitori')
     // T13 (2026-11-30): la loro gestione apre il drawer dalla ricerca universale.
     expect(rottaListaTipoRuolo(TIPO_RUOLO.VETTORE)).toBe('anagrafiche-vettori')
     expect(rottaListaTipoRuolo(TIPO_RUOLO.PSP)).toBe('pagamenti-psp')
+    // Il reseller (brief-db-reseller §6.5 punto 4, Tid 2026-12-20).
+    expect(rottaListaTipoRuolo(TIPO_RUOLO.RESELLER)).toBe('anagrafiche-resellers')
     expect(rottaListaTipoRuolo('XX')).toBe('anagrafiche-soggetti')
     expect(rottaListaTipoRuolo(null)).toBe('anagrafiche-soggetti')
   })
@@ -163,6 +165,7 @@ describe('resolveTipoRuoloIcon', () => {
     expect(resolveTipoRuoloIcon(TIPO_RUOLO.CLIENTE)).toBe(NAV_ICONS.CLIENTI)
     expect(resolveTipoRuoloIcon(TIPO_RUOLO.VETTORE)).toBe(NAV_ICONS.VETTORI)
     expect(resolveTipoRuoloIcon(TIPO_RUOLO.PSP)).toBe(NAV_ICONS.PSP)
+    expect(resolveTipoRuoloIcon(TIPO_RUOLO.RESELLER)).toBe(NAV_ICONS.RESELLER)
     expect(resolveTipoRuoloIcon(TIPO_RUOLO.BANCA)).toBe('pi pi-building-columns')
     expect(resolveTipoRuoloIcon('CLIENTE')).toBe(MANAGE_ICONS.SOGGETTO)
     expect(resolveTipoRuoloIcon(null)).toBe(MANAGE_ICONS.SOGGETTO)

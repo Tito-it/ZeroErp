@@ -307,6 +307,12 @@ const routes = [
         meta: { domain: 'anagrafiche', menuKey: 'vettori', piuSchede: true }
       },
       {
+        path: 'anagrafiche/resellers',
+        name: 'anagrafiche-resellers',
+        component: () => import('../anagrafiche/views/ResellersView.vue'),
+        meta: { domain: 'anagrafiche', menuKey: 'resellers', piuSchede: true }
+      },
+      {
         path: 'anagrafiche/indirizzi',
         name: 'anagrafiche-indirizzi',
         component: () => import('../anagrafiche/views/IndirizziView.vue'),

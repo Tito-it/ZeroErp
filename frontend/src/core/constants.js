@@ -1137,9 +1137,9 @@ export const READONLY_DOMAINS = {
 export const READONLY_MODELS = {
   ARTICOLO: 'articolo',
   CLIENTE: 'cliente',
-  // Figlio di soggetto, cliente, fornitore e vettore (come `indirizzo` e
-  // `conto_bancario`): ha il suo livello, e senza override vale l'area. Il psp
-  // non e' fra i padri: sta in un'altra area (Pagamenti).
+  // Figlio di soggetto, cliente, fornitore, vettore e reseller (come
+  // `indirizzo` e `conto_bancario`): ha il suo livello, e senza override vale
+  // l'area. Il psp non e' fra i padri: sta in un'altra area (Pagamenti).
   CONTATTO: 'contatto',
   CONTO_BANCARIO: 'conto_bancario',
   CONTRATTO: 'contratto',
@@ -1158,6 +1158,8 @@ export const READONLY_MODELS = {
   PROMO_ARTICOLO: 'promo_articolo',
   // T13 (D-T13-10): il PSP e' un oggetto dell'area Pagamenti.
   PSP: 'psp',
+  // Il reseller e' un oggetto dell'area Anagrafiche (brief-db-reseller §6.6.5).
+  RESELLER: 'reseller',
   SOGGETTO: 'soggetto',
   UOM_TIPI: 'uom_tipi',
   UNITA_MISURA: 'unita_misura',
@@ -1234,6 +1236,9 @@ export const TAB_ENTITIES = {
   UTILITIES_TIPI_RUOLO: 'utilities_tipi_ruolo',
   // T13 (2026-11-30): producer = i verbi dello store `vettori`; consumer = la lista.
   VETTORE: 'vettore',
+  // Producer = i verbi dello store `resellers`; consumer = la lista
+  // (brief-db-reseller §6.5 punto 4).
+  RESELLER: 'reseller',
 }
 
 // Schede della vista «Code di lavoro» (Strumenti → Code di lavoro).

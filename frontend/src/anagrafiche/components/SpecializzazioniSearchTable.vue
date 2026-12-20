@@ -3,7 +3,8 @@
   Copyright (C) 2026 Tid (Michele Carlo Titini)
 -->
 <script setup>
-// Scopo: la lista di una SPECIALIZZAZIONE SEMPLICE di ruolo — vettori, PSP —
+// Scopo: la lista di una SPECIALIZZAZIONE SEMPLICE di ruolo — vettori, PSP,
+//        reseller —
 //        su `<ListaConfigurabile>`: ricerca, filtro «attivo», export, e nel
 //        kebab apri, «Disattiva»/«Riattiva» (`useAzioniAttivo`) e i
 //        sotto-drawer del ruolo (soggetto, contatti, indirizzi, conti).
