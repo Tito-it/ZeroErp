@@ -1,73 +1,91 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_tipo_contatto_proposto_id()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_tipo_contatto_proposto_id`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-> * [config.tipi_contatti](/dbzero/config/manual/tipi_contatti) — il catalogo dei tipi
-> * [script.fn_stato_proposto_id](/dbzero/script/manual/fn_stato_proposto_id) — il gemello, per lo stato
-> * [script.fn_get_parameter_di_sessione](/dbzero/script/manual/fn_get_parameter_di_sessione) — la cascata degli override, col contesto della sessione
+> Approfondimento tabelle:
+>
+> * [config.tipi_contatti](/dbzero/config/tabelle/tipi_contatti) — il catalogo dei tipi, cercato per codice interno
+> * [config.parameter_fk_surrogate](/dbzero/config/tabelle/parameter_fk_surrogate) — il registro che controlla il parametro quando lo si scrive
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_parametro_obbligatorio_di_sessione](/dbzero/script/funzioni/fn_parametro_obbligatorio_di_sessione) — la lettura del parametro, con la cascata degli override della sessione
+> * [script.fn_stato_proposto_id](/dbzero/script/funzioni/fn_stato_proposto_id) — la stessa regola, per lo stato
+> * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/funzioni/fn_garanzia_tipo_proposto) — la stessa regola, per il tipo di garanzia
+>
+> Guide:
+>
+> * [Gestione dei contatti](/guide/gestione-dei-contatti) — il contatto di default che nasce col soggetto
+> * [Configurazione e gestione dei parametri](/guide/configurazione-e-gestione-parametri) — la cascata degli override
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Il tipo di contatto che si propone quando chi crea un soggetto non lo dice.** Ritorna l'id di
-`config.tipi_contatti` indicato dal parametro `TIPO_CONTATTO_PROPOSTO`, che contiene il **codice
-interno** del tipo (in dotazione `PRINCIPALE`).
+Restituisce il tipo di contatto che si propone quando chi crea un soggetto non lo dice: quello indicato dal parametro `TIPO_CONTATTO_PROPOSTO`, che contiene il codice interno del tipo.
 
-È una **proposta**: il parametro passa per la cascata degli override di
-[`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione), letta con
-[`script.fn_parametro_obbligatorio_di_sessione`](/dbzero/script/manual/fn_parametro_obbligatorio_di_sessione).
-Valgono gli override per utente, per gruppo, per azienda attiva e per chi chiede
-(`p_chi`, il nome della funzione che la chiama). Così un'azienda può proporre `REFERENTE` per i
-soggetti che crea, o una sola porta può proporre un tipo diverso dalle altre.
+---
+
+### È una proposta, e la si può cambiare per contesto
+
+Il parametro si legge con la cascata degli override e il contesto della sessione: valgono gli override per
+utente, per gruppo, per azienda attiva e per funzione. Il livello «per funzione» usa il nome che il
+chiamante passa come `p_chi`, così un'azienda può proporre un tipo diverso per i soggetti che crea, o una
+sola porta può proporre un tipo diverso dalle altre.
 
 ---
 
 ### Chi la chiama
 
-* `anagrafiche.fn_crea_soggetto_pf` e `fn_crea_soggetto_pg`, quando il chiamante non passa il tipo
-  del contatto di default;
-* `script.fn_crea_utente_tecnico`, per il contatto del soggetto dell'utente tecnico.
-
-Ognuna passa il proprio nome come `p_chi`: un override «per funzione» vale solo per lei.
+* `anagrafiche.fn_crea_soggetto_pf` e `anagrafiche.fn_crea_soggetto_pg`, quando il chiamante non passa il
+  tipo del contatto di default; ognuna passa il proprio nome.
+* `script.fn_applica_crea_utente_tecnico`, per il contatto del soggetto dell'utente tecnico; passa il nome
+  del verbo pubblico, `script.fn_crea_utente_tecnico`, quindi è su quel nome che si scrive un override.
 
 ---
 
 ### Valida e non ripiega
 
-| Caso | Esito |
-| --- | --- |
-| parametro assente o vuoto | `E_CONFIG_MANCANTE`, da [script.fn_parametro_obbligatorio_di_sessione](/dbzero/script/manual/fn_parametro_obbligatorio_di_sessione) |
-| il codice non indica nessun tipo | `E_DEFAULT_ERRATO` |
+Il parametro assente o vuoto lo rifiuta la lettura del parametro; un codice che non indica nessun tipo lo
+rifiuta questa funzione. Non c'è mai un ripiego sul «primo tipo per id» né su un codice scritto nel corpo.
+Il codice interno è unico, quindi indica al più un tipo.
 
-Mai un ripiego sul «primo tipo per id» né su un codice scritto nel corpo. Il codice interno è
-unico, quindi indica al più un tipo. Il registro `config.parameter_fk_surrogate` controlla già,
-quando si scrive il parametro o un suo override, che il codice sia un tipo esistente
-(`E_PARAMETER_DEFAULT_VALUE_INVALID`); qui il controllo resta come rete, per un tipo tolto dopo.
+Il registro `config.parameter_fk_surrogate` controlla già, quando si scrive il parametro o un suo override,
+che il codice sia un tipo esistente; qui il controllo resta come rete, per un tipo tolto dopo.
+
+La stessa forma (parametro letto con la cascata, ricerca per codice nella sua tabella, rifiuto con
+`E_DEFAULT_ERRATO`) è scritta anche in `script.fn_stato_proposto_id` e in
+`anagrafiche.fn_garanzia_tipo_proposto`: oggi ognuna ha la sua copia.
 
 ---
 
-### Note di migrazione
+### Codici errore
 
-Prende il posto di tre scelte diverse per la stessa cosa (decisione D-T5-6 b di Tid,
-24-11-2026):
-
-* il **primo tipo per id** del catalogo, nelle due porte di creazione del soggetto e nel builder
-  pgTAP delle persone giuridiche: l'ordine di caricamento, non una scelta;
-* `'PRINCIPALE'` **scritto nel corpo** della fabbrica degli utenti tecnici, senza controllo;
-* `script.fn_get_tipo_contatto_id`, che cercava un tipo per codice ma non aveva chiamanti: è stata
-  ritirata, e con lei il codice `E_DEFAULT_CONTATTO_MISSING`.
+* `E_CONFIG_MANCANTE` — il parametro è assente o vuoto (dalla lettura del parametro).
+* `E_DEFAULT_ERRATO` — il codice del parametro non indica nessun tipo di contatto; il contesto porta la
+  tabella, il parametro, il valore e chi chiedeva.
 
 ---
 
 ### Test
 
-* `db/pgtap/anagrafiche/test-tipo-contatto-proposto-v1.sql` — le due porte senza tipo davanti a
-  un tipo con id minore di tutti, gli override per funzione, la configurazione rotta che non
-  ripiega;
-* `db/pgtap/script/test-fn-crea-utente-tecnico.sql` (test 14) — l'utente tecnico segue l'override.
+* `test-tipo-contatto-proposto-v1.sql` — le due porte senza tipo davanti a un tipo con id minore di tutti,
+  gli override per funzione, la configurazione rotta che non ripiega;
+* `test-fn-crea-utente-tecnico.sql` — l'utente tecnico segue l'override;
+* `test-fn-parametro-obbligatorio-di-sessione-v1.sql` — le tre funzioni del codice proposto leggono il
+  parametro dalla sede unica, e nessuna lo rilegge da sé.
+
+---
+
+### Note di migrazione
+
+* 2026-11-24 — prende il posto di tre scelte diverse per la stessa cosa: il primo tipo per id del catalogo
+  nelle due porte di creazione del soggetto e nel builder pgTAP delle persone giuridiche; `'PRINCIPALE'`
+  scritto nel corpo della fabbrica degli utenti tecnici, senza controllo; `script.fn_get_tipo_contatto_id`,
+  che cercava un tipo per codice ma non aveva chiamanti ed è stata ritirata, con il codice
+  `E_DEFAULT_CONTATTO_MISSING`.
 
 ---
 

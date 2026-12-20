@@ -1,74 +1,114 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_lotto_riportabile_a_draft`
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.fatturazione_lotti_fatture](/dbzero/vendite/tabelle/fatturazione_lotti_fatture) — le fatture del lotto, su cui si fanno i motivi 2-5
+> * [config.stati_doc_fiscale](/dbzero/config/tabelle/stati_doc_fiscale) — la soglia del congelamento fiscale
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_lotti_fase](/dbzero/vendite/views/vw_lotti_fase) — la fase del lotto, già letta come pre-fiscale o no
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_riporta_lotto_a_draft](/dbzero/vendite/funzioni/fn_riporta_lotto_a_draft) — il verbo che la chiama e rifiuta col primo motivo
+> * [script.fn_available_actions_lotto](/dbzero/script/funzioni/fn_available_actions_lotto) — spegne l'azione «riporta in bozza» col motivo
+> * [script.fn_check_lotto_annullabile](/dbzero/script/funzioni/fn_check_lotto_annullabile) — la gemella dell'annullamento
+> * [script.fn_check_lotto_fatture_pre_fiscali](/dbzero/script/funzioni/fn_check_lotto_fatture_pre_fiscali) — il motivo 2
+> * [script.fn_check_fatture_con_rettifiche](/dbzero/script/funzioni/fn_check_fatture_con_rettifiche) — il motivo 4
+> * [script.fn_check_fatture_con_plafond_consumato](/dbzero/script/funzioni/fn_check_fatture_con_plafond_consumato) — il motivo 5
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — il modello dei lotti e le porte del reset
+
+---
 
 ### 🎯 Scopo Principale
-Elenca i **motivi che impediscono il ritorno in bozza** di un lotto di fatturazione.
-Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]`
-quando il ritorno è lecito.
 
-Sede unica della regola, con due consumatori:
+Elenca i motivi che impediscono di riportare in bozza un lotto di fatturazione; se il ritorno è possibile, risponde con
+un elenco vuoto.
 
-1. `vendite.fn_riporta_lotto_a_draft` — solleva il codice del **primo** motivo;
-2. `script.fn_available_actions_lotto` — espone l'azione `riporta_a_draft` con
-   `enabled = false` e i `reasons` a tooltip.
+La stessa risposta serve a due lettori: le azioni disponibili del lotto, che spengono «Riporta in bozza» e ne mostrano
+il motivo, e il verbo del ritorno, che rifiuta col primo. La funzione non scrive e non solleva errori di dominio.
 
 ---
 
-### Perché esiste
+### I motivi, in ordine
 
-È la seconda occorrenza dello stesso difetto del pulsante «Annulla lotto». Il drawer
-gatava «Riporta a bozza» con un semplice `!isDraft`, mentre le precondizioni vere sono
-tre: su un lotto `DEFINITIVA` il pulsante c'era e falliva.
-
----
-
-### I motivi, nell'ordine
-
-| # | `reason` | Codice | Quando |
+| Ordine | `reason` | Codice | Quando |
 | --- | --- | --- | --- |
-| 1 | `STATO_NON_PRE_FISCALE` | `E_LOTTO_NON_RIPORTABILE_A_DRAFT` (800) | Il lotto non è in `DRAFT` né `EMESSA` |
-| 2 | `FATTURE_NON_PRE_FISCALI` | `E_LOTTO_FATTURE_NON_PRE_FISCALI` (799) | Almeno una fattura oltre il pre-fiscale |
-| 3 | `FATTURE_NUMERATE` | `E_LOTTO_FATTURE_NUMERATE` (801) | Almeno una fattura ha già un numero |
-| 4 | `RIGHE_RETTIFICATE` | `E_FATTURE_RIGHE_RETTIFICATE` (981) | su una riga è già registrato un accredito |
-| 5 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` (1191) | almeno un documento ha già mosso il plafond di un titolo IVA (una fattura lo consuma, una nota di credito lo restituisce) |
+| 1 | `STATO_NON_PRE_FISCALE` | `E_LOTTO_NON_RIPORTABILE_A_DRAFT` | il lotto è oltre il pre-fiscale |
+| 2 | `FATTURE_NON_PRE_FISCALI` | `E_LOTTO_FATTURE_NON_PRE_FISCALI` | almeno una fattura del lotto è oltre il pre-fiscale |
+| 3 | `FATTURE_NUMERATE` | `E_LOTTO_FATTURE_NUMERATE` | almeno una fattura del lotto ha già un numero |
+| 4 | `RIGHE_RETTIFICATE` | `E_FATTURE_RIGHE_RETTIFICATE` | su una riga di una fattura del lotto è già registrato un accredito |
+| 5 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` | almeno un documento del lotto ha già mosso il plafond di una dichiarazione d'intento |
 
-⭐ **Il motivo del plafond consumato** (dal 2026-10-04, decisione di Tid): il plafond di
-una dichiarazione d'intento si consuma all'emissione, **prima** della numerazione. Una
-fattura può quindi aver consumato plafond senza avere ancora il numero, e il motivo sul
-numero non la ferma. Il consumo è un fatto contabile — il registro dei movimenti non si
-cancella — quindi è un punto di non ritorno come il numero: il lotto va avanti, non
-indietro. La domanda vive in un posto solo,
-[script.fn_check_fatture_con_plafond_consumato](/dbzero/script/funzioni/fn_check_fatture_con_plafond_consumato),
-condivisa dalle tre porte di reset e dalla pulizia.
-
-Il motivo 1 esiste perché oltre EMESSA c'è la numerazione, che è il punto di non ritorno
-del documento fiscale — non una scelta di questa funzione.
-
-Il motivo 2 è **delegato** a `script.fn_check_lotto_fatture_pre_fiscali`.
+Il dettaglio di ogni motivo è lo stato del lotto (motivo 1) o quante fatture o righe sono coinvolte (gli altri). I
+motivi non portano i `valori` della frase: il verbo compone lui il messaggio dal `dettaglio` del primo motivo.
 
 ---
 
-### ⚠️ Il motivo 3 è ridondante di proposito: non semplificarlo via
+### Il confine è la numerazione, e si legge dal vocabolario
 
-A `EMESSA` la fattura non è numerata (C-19), quindi il motivo 1 basterebbe a garantire il
-motivo 3. Resta lo stesso, e per una ragione precisa: cancellare una fattura già numerata
-aprirebbe un **buco irreversibile** nella numerazione fiscale. Su un danno irreversibile
-si guarda il **fatto** (il numero), non lo stato che dovrebbe implicarlo. Un presidio che
-si fida di un'implicazione è un presidio che cade il giorno in cui l'implicazione cambia.
+Oltre il pre-fiscale c'è la numerazione, il punto di non ritorno del documento fiscale. Il motivo 1 non porta un elenco
+di stati: legge il derivato `pre_fiscale` di `vendite.vw_lotti_fase`, che viene dal flag `congela_fiscale` di
+`config.stati_doc_fiscale`. Uno stato nuovo prima del congelamento entra da solo.
 
----
-
-### Errori sollevati (non di dominio)
-
-* `E_PARAMETRO_INVALIDO` — `lotto_id` assente o `<= 0`.
-* `E_LOTTO_NON_TROVATO` — il lotto non esiste.
+Il derivato è già fail-closed: un lotto con lo stato non risolvibile non è pre-fiscale, e il ritorno resta bloccato.
 
 ---
 
-### Output (jsonb)
+### I motivi 2-5 guardano le fatture, ognuno da un lato diverso
 
-Array (eventualmente vuoto) di `{ codice, reason, reason_key, dettaglio }`.
+Il ritorno in bozza cancella le fatture del lotto. Ognuno dei quattro motivi dice perché una fattura non si può più
+cancellare:
+
+* **oltre il pre-fiscale** (motivo 2): la soglia la tiene `script.fn_check_lotto_fatture_pre_fiscali`;
+* **numerata** (motivo 3): ridondante di proposito. Un lotto emesso ha fatture senza numero, e il motivo 1 basterebbe;
+  ma cancellare una fattura numerata aprirebbe un buco irreparabile nella numerazione fiscale, e su un danno che non si
+  ripara si guarda il fatto, non lo stato che dovrebbe implicarlo. Non va semplificato via;
+* **righe rettificate** (motivo 4): l'accredito si registra prima della numerazione, quindi il motivo 3 non lo copre;
+* **plafond mosso** (motivo 5): il plafond si consuma prima della numerazione, e il movimento è un fatto contabile che
+  non si cancella.
+
+Senza i motivi 4 e 5 il ritorno partirebbe e si fermerebbe su una chiave esterna dentro la pulizia delle fatture, con
+un errore tecnico invece della frase giusta. I motivi 2, 4 e 5 sono delegati alle loro sedi, condivise con le altre
+porte del reset; il motivo 3 è scritto qui e, nella stessa forma, nella gemella dell'annullamento.
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — lotto assente o non positivo.
+* `E_LOTTO_NON_TROVATO` — il lotto non esiste o non è visibile.
+* `E_LOTTO_NON_RIPORTABILE_A_DRAFT`, `E_LOTTO_FATTURE_NON_PRE_FISCALI`, `E_LOTTO_FATTURE_NUMERATE`,
+  `E_FATTURE_RIGHE_RETTIFICATE`, `E_FATTURE_PLAFOND_CONSUMATO` — non li solleva: sono i codici che porta nei motivi.
+
+---
+
+### Test
+
+* `test-riporta-lotto-a-draft-v1.sql` — il ritorno in bozza e i suoi rifiuti, righe rettificate comprese.
+* `test-available-actions-lotto-v1.sql` — l'azione spenta coi motivi.
+* `test-soglia-congelamento-sede-unica.sql` — il confine letto dal vocabolario.
+* `test-reset-fattura-plafond-consumato-v1.sql` — il motivo del plafond.
+
+---
+
+### Note di migrazione
+
+* 2026-08-04 — nasce insieme alla gemella dell'annullamento: il pulsante «Riporta in bozza» guardava solo se il lotto
+  era in bozza, e su un lotto definitivo c'era e falliva.
+* 2026-08-22 — entra il motivo delle righe rettificate.
+* 2026-08-30 — il motivo 1 smette di portare il proprio elenco di stati e legge la soglia dal vocabolario.
+* 2026-09-09 — la fase del lotto si legge da `vendite.vw_lotti_fase`, col fail-closed già dentro il derivato; nessuna
+  decisione cambia.
+* 2026-10-04 — entra il motivo del plafond consumato.
 
 ---
 

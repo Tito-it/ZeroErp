@@ -1,6 +1,6 @@
 # Linee guida Trigger (PostgreSQL + Liquibase)
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: chi scrive o modifica un trigger o una funzione trigger
 >
@@ -100,7 +100,8 @@ cambia», non «documento fuori bozza». Una porta di manutenzione (una GUC dell
 funzione di correzione) non fa di un guard un `a05`: il lucchetto di colonna generato ne ha una ed è
 `a03`. Dentro `a05` l'ordine fra un lucchetto di stato e una regola di
 strada resta all'alfabeto: nessuna delle due frasi manda l'operatore su una strada inutile. La forma
-di un codice non è immutabilità: la normalizzazione sta in `a01`, il giudizio in `a10`.
+di un codice non è immutabilità: la normalizzazione sta in `a01`, il giudizio in `a15`, dopo i generatori
+del codice (`a10`).
 
 ⛔ **La fase conta solo dietro il prefisso giusto.** PostgreSQL ordina il nome intero, byte per byte:
 un trigger col prefisso accorciato (`trg_emittenti_fiscali_ba_…` sulla tabella

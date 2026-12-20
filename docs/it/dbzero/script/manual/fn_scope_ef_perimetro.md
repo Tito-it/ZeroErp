@@ -1,94 +1,99 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_perimetro(...)`
+## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_perimetro`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [fn_get_emittenti_scope_pk_ids](fn_get_emittenti_scope_pk_ids.md) — il perimetro, come insieme
-> [fn_check_user_emittente_scope](fn_check_user_emittente_scope.md) — la domanda su un emittente
-> [fn_scope_ef_whitelist](fn_scope_ef_whitelist.md) — la forma per riga che sostituisce nelle policy
-> [Linee guida SQL — §10 RLS](/linee-guida-sql#10-row-level-security-rls)
+> Approfondimento funzioni:
 >
-> Brief: `brief-db-plancache-funzioni-con-query-incorporate` §5quinquies (D-3b-2, D-3b-2c)
+> * [script.fn_get_emittenti_scope_pk_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_pk_ids) — il perimetro in chiavi, con le sue regole
+> * [script.fn_get_emittenti_scope_sr_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) — il perimetro in soggetto_ruolo, per la famiglia del conto
+> * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la domanda su un'azienda sola, che usa questo confronto
+> * [dbops.fn_storico_arma_scope](/dbzero/dbops/funzioni/fn_storico_arma_scope) — scrive le policy dello storico in questa forma
+>
+> Guide:
+>
+> * [Architettura dei permessi e delle autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — il perimetro emittente nelle policy
+> * [Linee guida SQL — §10 RLS](/linee-guida-sql#10-row-level-security-rls)
 
 ---
 
 ### 🎯 Scopo Principale
 
-(nata il 2026-10-18; firma attuale da `20261018-24`)
-
-**L'emittente della riga sta nel perimetro dell'operatore?** È la funzione di
-scope delle policy ef_whitelist (§10.3 delle linee guida: la policy chiama una
-`fn_scope_*`). La differenza con [`fn_scope_ef_whitelist`](fn_scope_ef_whitelist.md)
-è **chi calcola il perimetro**:
-
-* `fn_scope_ef_whitelist(utente, emittente)` lo calcola **lei**, e in una
-  policy lo ricalcola a ogni riga: super admin, veste utilizzabile, giorno
-  operativo, whitelist. Nessuna di queste cose dipende dalla riga;
-* `fn_scope_ef_perimetro(perimetro, emittente)` lo **riceve** già calcolato, e
-  confronta solo l'emittente della riga.
+Dice se l'azienda di una riga sta nel perimetro di chi guarda: è il confronto che le policy con l'azienda usano per ogni riga. Il perimetro non lo calcola: lo riceve già calcolato.
 
 ---
 
-### Come la chiama una policy
+### Il perimetro arriva una volta per istruzione
 
-```sql
-script.fn_scope_ef_perimetro(
-    (SELECT script.fn_get_emittenti_scope_pk_ids(<utente>)),  -- il perimetro, una volta
-    emittente_fiscale_id)                                      -- della riga
-```
+Il perimetro dipende solo da chi guarda, non dalla riga. La policy lo calcola in una sottoquery che non dipende dalla
+riga, e PostgreSQL la valuta una volta per istruzione; per ogni riga resta questa funzione, che non legge niente e
+costa pochissimo.
 
-La sottoquery **non dipende dalla riga**: PostgreSQL la valuta una volta per
-istruzione (nel piano compare come `InitPlan`). Per riga resta la chiamata a
-questa funzione, pura: ~1,5 µs (contro 0,02-0,08 ms della canonica per riga).
+Il confronto segue i tre stati del perimetro:
 
-```text
-Filter: (... AND fn_scope_ef_perimetro((InitPlan 1).col1, emittente_fiscale_id))
-```
+| Perimetro | Risposta |
+| --- | --- |
+| `NULL` (tutte le aziende) | vero, anche per una riga senza azienda |
+| vuoto | falso |
+| un elenco | vero se l'azienda della riga è nell'elenco; una riga senza azienda → falso |
 
----
-
-### ⛔ Una sottoquery, non due
-
-La prima versione (`20261018-16`, tre argomenti) passava «tutti» a parte, in
-una seconda sottoquery, per farsi **incorporare** dal pianificatore (con un
-parametro usato una volta sola e argomenti-sottoquery, l'incorporazione
-regge). Il prezzo: il perimetro si calcolava **due volte per istruzione**, e le
-letture di una riga sola — la maggior parte, nei verbi e nei trigger — pagavano
-il doppio. Misura (2026-10-18): lettura per chiave di `vendite.preventivi` sotto
-policy 0,24-0,27 ms con due sottoquery, 0,084-0,088 con una. Su 20.000 righe la
-forma incorporata vinceva (2-3 ms contro 26-32), ma entrambe stanno 20-40 volte
-sotto la canonica per riga. Decisione D-3b-2c: **una sottoquery**.
-
-Qui il perimetro serve due volte (`IS NULL` e `= ANY`), quindi la funzione non si
-incorpora: è voluto, e il presidio lo sa.
+La risposta non è mai `NULL`.
 
 ---
 
-### Parametri
+### ⚠️ Due modi di dire «azienda»
 
-| Parametro | Tipo | Significato |
-| --- | --- | --- |
-| `p_perimetro` | `bigint[]` | gli emittenti visibili: `NULL` = tutti, `'{}'` = nessuno (la convenzione di `_pk_ids`) |
-| `p_emittente_fiscale_id` | `anagrafiche.emittenti_fiscali.id%TYPE` | l'emittente della riga |
+Il perimetro e l'azienda della riga devono essere scritti nello stesso modo, e le policy lo fanno in due:
 
-Ritorna `boolean`: `p_perimetro IS NULL OR coalesce(emittente = ANY (p_perimetro), false)`.
-Emittente `NULL` → `false`, salvo perimetro «tutti». `IMMUTABLE`, `LANGUAGE sql`,
-`COST` di default (è il prezzo vero: misura nell'elenco delle economiche di
-`script/test-policy-funzioni-cost-v1`).
+* **in chiavi** di `anagrafiche.emittenti_fiscali`: il perimetro di `fn_get_emittenti_scope_pk_ids` contro la colonna
+  `emittente_fiscale_id` della riga, o contro l'azienda ricavata dal risolutore `fn_resolve_emittente_fiscale_id` per
+  i documenti che la portano in soggetto_ruolo. È la forma di quasi tutte le policy;
+* **in soggetto_ruolo**: nella famiglia del conto di fatturazione (conti, clienti, identità, iscrizioni, istanze,
+  consumi, rivenditori) il perimetro di `fn_get_emittenti_scope_sr_ids` contro il soggetto_ruolo dell'azienda della
+  riga.
+
+Il nome del secondo argomento dice «emittente fiscale», ma nella seconda forma riceve un soggetto_ruolo. La funzione
+non lo sa e non lo controlla: la coerenza fra i due argomenti è della policy.
+
+---
+
+### ⭐ Una sottoquery, non due
+
+La funzione usa il perimetro due volte (per «tutte» e per l'elenco), quindi il pianificatore non la incorpora nella
+policy: resta una chiamata per riga, ed è voluto. Una forma precedente passava «tutte» in una seconda sottoquery per
+farsi incorporare, ma così il perimetro si calcolava due volte per istruzione, e le letture di una riga sola, le più
+frequenti nei verbi e nei guard, pagavano il doppio.
 
 ---
 
 ### Chi la usa
 
-* le 13 policy ef_whitelist dirette scritte a mano (`20261018-26`);
-* le policy di lettura dello storico, generate da `dbops.fn_storico_arma_scope`
-  (`20261018-27`, riallineo `20261018-28`);
-* la canonica [`fn_check_user_emittente_scope`](fn_check_user_emittente_scope.md),
-  per la domanda su un emittente (`20261018-25`).
+* le policy delle tabelle con l'azienda, scritte a mano o generate per lo storico da `dbops.fn_storico_arma_scope`;
+* i compositori delle policy che smistano un padre (le note, la coda dei lavori, le email);
+* la domanda su un'azienda sola, `fn_check_user_emittente_scope`, e l'adattatore del conto
+  `fn_scope_ef_whitelist_via_efba`;
+* la porta della coda dei lavori, `dbops.fn_accoda_lavoro`.
 
-La firma a tre argomenti è ritirata (`20261018-29`).
+⚠️ Una policy nuova su una tabella con l'azienda si scrive in questa forma, col perimetro in una sottoquery.
 
-⚠️ Una policy nuova con la colonna emittente si scrive **in questa forma**.
-Presidio: `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1` (nessuna
-policy con `fn_scope_ef_whitelist(`, il perimetro in **una** sottoquery, e sul
-**piano** di ogni tabella il perimetro in `InitPlan` e nessuna funzione della
-catena nel `Filter`).
+---
+
+### Test
+
+* `db/pgtap/script/test-scope-ef-perimetro-una-volta-per-istruzione-v1.sql` — nessuna policy chiama la forma per riga,
+  il perimetro sta in una sottoquery sola, e nel piano di ogni tabella il perimetro è calcolato una volta.
+* `db/pgtap/script/test-policy-funzioni-cost-v1.sql` — fra le funzioni economiche: non legge tabelle.
+* `db/pgtap/rls/test-rls-policies-structure.sql` — la forma delle policy.
+* `db/pgtap/storico/test-storico-scope-congelato-v1.sql` — le policy dello storico.
+
+---
+
+### Note di migrazione
+
+* 2026-10-18 — nasce per le policy, al posto di `fn_scope_ef_whitelist` che ricalcolava il perimetro a ogni riga; la
+  prima forma a tre argomenti è ritirata lo stesso giorno (`brief-db-plancache-funzioni-con-query-incorporate`).
+
+---
+
+{% include-markdown "signature-core.md" %}

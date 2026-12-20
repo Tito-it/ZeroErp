@@ -1,11 +1,17 @@
-## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_storico_generic()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_storico_generic`
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
+> Approfondimento tabelle:
+>
+> * [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza) — il registro: quali madri, e in che classe
+>
 > Approfondimento funzioni:
 >
+> * [dbops.fn_storico_emesso](/dbzero/dbops/funzioni/fn_storico_emesso) — per la classe E: il documento era emesso, o lo diventa
+> * [dbops.fn_storico_segui_testata](/dbzero/dbops/funzioni/fn_storico_segui_testata) — per la classe E: le righe aprono e chiudono con la testata
 > * [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione) — chi ha prodotto la versione, per nome
 > * [dbops.fn_storico_risolvi_scope](/dbzero/dbops/funzioni/fn_storico_risolvi_scope) — l'emittente congelato nella versione
 > * [dbops.fn_storico_arma_scope](/dbzero/dbops/funzioni/fn_storico_arma_scope) — la forma della shadow in cui scrive
@@ -83,7 +89,7 @@ lettura. Per questo:
 
 * **Chiude** la versione aperta della stessa riga e dello stesso schema di origine (`valid_to`).
 * Se non ce n'era una aperta, scrive la **versione iniziale**: lo stato di prima (`OLD`), con
-  `valid_from` fisso al 1950-01-01.
+  `valid_from` fisso al 1950-01-01 («da sempre»); per la classe E, dalla nascita della riga.
 * Scrive la **versione nuova**: `NEW` per una modifica, `OLD` per una cancellazione, con `valid_from`
   adesso e `valid_to` vuoto.
 
@@ -103,9 +109,15 @@ Ogni versione porta:
 ### Il registro decide
 
 * Scrive solo per le madri registrate in
-  [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza): lì una versione a
-  ogni modifica che cambia la riga e a ogni cancellazione. Fuori dal registro esce senza scrivere: è il caso di una
-  madre appena uscita, che ha ancora il trigger finché il giro delle automazioni non lo smonta.
+  [config.storico_set_storicizza](/dbzero/config/tabelle/storico_set_storicizza). Fuori dal registro esce senza
+  scrivere: è il caso di una madre appena uscita, che ha ancora il trigger finché il giro delle automazioni non lo smonta.
+* In **classe C** (continua) scrive una versione a ogni modifica che cambia la riga e a ogni cancellazione.
+* In **classe E** (i documenti) scrive solo se il documento era emesso o lo diventa, e «emesso» lo dice
+  `dbops.fn_storico_emesso` dallo stato della testata, risalendo dalla riga; se non si sa dire, conta come emesso:
+  * bozza che resta bozza: niente;
+  * bozza che diventa emessa: si apre la prima versione, per la testata e per ogni sua riga; la bozza non si salva;
+  * emessa che torna bozza: si chiude la versione aperta, della testata e delle righe, e non se ne apre una nuova;
+  * emessa che resta emessa, e la cancellazione di un emesso: come in classe C.
 * Nessuna colonna della riga lo spegne: le madri non hanno una colonna che accenda o spenga lo
   storico, e il trigger non riscrive la riga.
 * Un'operazione che deve riscrivere dati senza lasciare versioni la fa il proprietario, col trigger
@@ -129,5 +141,9 @@ nel contesto.
   fatto dall'applicazione lascia la versione con l'operatore e la porta del database.
 * `db/pgtap/storico/test-storico-scope-congelato-v1.sql` — scope congelato, omonime, cancellazione a
   cascata.
+* `db/pgtap/storico/test-storico-dall-emissione-v1.sql` — la classe E: niente versioni in bozza, la prima all'emissione
+  per testata e righe, la chiusura al ritorno in bozza.
+
+---
 
 {% include-markdown "signature-core.md" %}

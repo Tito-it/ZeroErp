@@ -1,51 +1,67 @@
-## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_componenti_propaga_qta()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_componenti_propaga_qta`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — complementare: calcola quantita al momento dell'INSERT
-> [vendite.preventivi_righe_componenti](/dbzero/vendite/tabelle/preventivi_righe_componenti) — prima tabella figli che la usa
-
-Trigger function **AFTER UPDATE OF quantita** sulla riga padre. Quando la quantita della riga padre cambia, aggiorna la `quantita` di tutti i componenti figli attivi come `coeff_qta_snapshot × NEW.quantita`.
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe) — una delle cinque tabelle di righe su cui è montata
+> * [vendite.preventivi_righe_componenti](/dbzero/vendite/tabelle/preventivi_righe_componenti) — i componenti che riscrive
+>
+> Approfondimento funzioni:
+>
+> * [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — l'altra metà: la quantità del componente che nasce o cambia
+> * [script.trgfn_qta_from_operativa](/dbzero/script/funzioni/trgfn_qta_from_operativa) — riscrive la quantità della riga da quella operativa, prima di questo trigger
+>
+> Guide:
+>
+> * [La distinta dei kit](/guide/distinta-dei-kit) — come la distinta arriva nei documenti
 
 ---
 
 ### 🎯 Scopo Principale
 
-Mantiene la quantita dei componenti allineata alla quantita della riga padre in tempo reale. La quantita di un componente non è un valore libero — è sempre derivata dalla quantita padre moltiplicata per il coefficiente di BoM.
+Quando cambia la quantità della riga di un kit, riscrive la quantità di tutti i suoi componenti attivi come
+coefficiente della distinta per la nuova quantità della riga. Tiene i componenti allineati alla riga anche dopo che
+sono stati scritti.
 
 ---
 
-### TG_ARGV layout
+### Scatta sulla quantità finale della riga, non sulla colonna nominata
 
-```
-TG_ARGV[0]  schema           (es. 'vendite')
-TG_ARGV[1]  tab_figli        (es. 'preventivi_righe_componenti')
-TG_ARGV[2]  col FK figli->padre (es. 'riga_preventivo_id')
-```
+Il trigger è montato sulla tabella delle righe, `AFTER UPDATE`, con la condizione che la quantità della riga sia
+diversa da prima. La condizione guarda la riga **finale**, dopo i trigger `BEFORE`: la quantità di queste righe la
+calcola `script.trgfn_qta_from_operativa` dalla quantità operativa, e chi cambia solo quella cambia anche la
+quantità. Il corpo ripete il confronto, per una chiamata diretta.
 
----
-
-### Logica
-
-1. **Guard difensivo**: se `NEW.quantita IS NOT DISTINCT FROM OLD.quantita` → ritorna NULL senza fare nulla (l'`UPDATE OF quantita` già garantisce il cambio, ma il guard protegge da chiamate accidentali).
-2. **UPDATE figli**: `quantita = coeff_qta_snapshot × NEW.quantita` su tutti i componenti con `attivo = TRUE` e `<col_fk_padre> = NEW.id`.
+È montato su preventivi, ordini, DDT, contratti ed eccezioni d'offerta; gli argomenti del montaggio gli dicono lo
+schema, la tabella dei componenti e la colonna che li lega alla riga.
 
 ---
 
-### Applicazione
+### Solo i componenti attivi
 
-Registrata sulla **tabella padre** (es. `vendite.preventivi_righe`):
-
-- Timing: **AFTER UPDATE OF quantita**
-- Fase: **`_z90_`** (es. `trg_preventivi_righe_z90_propaga_qta_componenti_upd`)
-- Scope: **FOR EACH ROW**
-- `UPDATE OF quantita`: efficiente — il trigger non scatta per UPDATE su altre colonne.
-
-Ordine lessicografico: `_z90_propaga_` (`p`) precede `_z90_ricalcola_` (`r`) — la propagazione ai figli avviene prima del ricalcolo dei totali del preventivo (che legge il nuovo prezzo padre aggiornato dai componenti).
+Un componente spento tiene la quantità che aveva. Ogni componente riscritto passa a sua volta dai trigger della sua
+tabella: il calcolo della quantità e il ricalcolo del prezzo del kit, che non cambia perché il prezzo del kit dipende
+dal coefficiente, non dalla quantità.
 
 ---
 
-### Note operative
+### Test
 
-- Solo figli `attivo = TRUE` vengono aggiornati: i componenti disattivati mantengono la loro quantita storica.
-- L'UPDATE sui figli attiva a cascata `_z90_ricalcola_padre` (perché le quantita cambiano ma non i prezzi, il prezzo padre rimane invariato). Questo è corretto: il prezzo padre dipende da `prezzo × coeff`, non da `quantita`.
+* `db/pgtap/vendite/test-componenti-propaga-qta-da-operativa-v1.sql` — i cinque montaggi sono `AFTER UPDATE` con la
+  condizione sulla quantità, e cambiare solo la quantità operativa riscrive i componenti.
+* `db/pgtap/script/test-componenti-helpers-v1.sql` — la propagazione ai componenti attivi.
+
+---
+
+### Note di migrazione
+
+* 2026-10-04 — i montaggi erano `AFTER UPDATE OF quantita`, che non scatta quando la quantità la riscrive un trigger
+  `BEFORE`: cambiare solo la quantità operativa lasciava i componenti con la quantità vecchia. Ora la condizione
+  guarda la riga finale.
+
+---
+
+{% include-markdown "signature-core.md" %}

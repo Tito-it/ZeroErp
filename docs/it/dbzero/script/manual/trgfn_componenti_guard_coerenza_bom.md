@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_componenti_guard_coerenza_bom`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,15 +19,15 @@
 >
 > Guide:
 >
+> * [La distinta dei kit](/guide/distinta-dei-kit) — che cosa dice un legame, e come la distinta arriva nei documenti
 > * [Gestione Listini e Pricing](/guide/gestione-listini) — la distinta base e i componenti di un kit (§5.2)
 
 ---
 
 ### 🎯 Scopo Principale
 
-La trigger function `script.trgfn_componenti_guard_coerenza_bom` garantisce che ogni riga componente
-di un documento di vendita corrisponda a una voce legittima e valida della distinta base (BoM)
-dell'articolo della riga padre.
+Garantisce che ogni componente di kit di un documento di vendita corrisponda a una voce valida della distinta base
+dell'articolo della riga del kit, alla data del documento.
 
 Il controllo sta nel database, così vale qualunque sia la strada che scrive la riga: il backend, una
 chiamata diretta, un seed.
@@ -84,6 +84,16 @@ controlla `script.trgfn_listini_righe_comp_guard_coerenza_bom`.
 
 ---
 
+### ⚠️ Che cosa oggi non copre
+
+* **Ogni modifica rigiudica la distinta di oggi.** Il montaggio non nomina colonne: anche una modifica che non tocca
+  il legame (il prezzo del componente, la quantità riscritta quando cambia quella del kit) ripassa dal controllo 4, e
+  chiede di nuovo al catalogo se il legame è attivo e in vigore alla data della testata. Un legame spento o
+  accorciato nel catalogo dopo che il componente è entrato nel documento rende quel componente non più modificabile,
+  mentre la guida della distinta dice che il documento tiene la sua copia.
+
+---
+
 ### Codici errore
 
 * `E_DOC_RIGA_NON_COMPOSITO` — controllo 1.
@@ -95,11 +105,11 @@ controlla `script.trgfn_listini_righe_comp_guard_coerenza_bom`.
 
 ### Test
 
-* `script/test-componenti-helpers-v1` — i controlli 1, 2 e 3 provocati con un inserimento su
+* `db/pgtap/script/test-componenti-helpers-v1.sql` — i controlli 1, 2 e 3 provocati con un inserimento su
   `vendite.preventivi_righe_componenti`, e il montaggio su quella tabella.
-* `catalogo/test-distinta-alla-data-v1` — il controllo 4 su una voce spenta e su una voce finita, e
+* `db/pgtap/catalogo/test-distinta-alla-data-v1.sql` — il controllo 4 su una voce spenta e su una voce finita, e
   un aggiornamento del prezzo di un componente valido che passa.
-* `vendite/test-preventivi-righe-componenti-v1` — la funzione è fra i presidi montati su
+* `db/pgtap/vendite/test-preventivi-righe-componenti-v1.sql` — la funzione è fra i presidi montati su
   `vendite.preventivi_righe_componenti`.
 
 ---
@@ -111,8 +121,7 @@ controlla `script.trgfn_listini_righe_comp_guard_coerenza_bom`.
   righe, qualunque sia il flag di presentazione in fattura.
 * 2026-11-09 — il controllo 4 chiede la distinta alla data a `catalogo.fn_distinta_alla_data`: una
   voce spenta è rifiutata qui, col codice del controllo, invece che dal vincolo generato sul legame
-  attivo a fine istruzione. Tolto il salto con la data mancante (brief-db-revisione-catalogo,
-  giro 1-bis).
+  attivo a fine istruzione. Tolto il salto con la data mancante.
 
 ---
 

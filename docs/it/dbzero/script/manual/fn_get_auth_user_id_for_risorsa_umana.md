@@ -1,61 +1,69 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_auth_user_id_for_risorsa_umana`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-[anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali)
-> [anagrafiche.risorse_umane](/dbzero/anagrafiche/tabelle/risorse_umane)
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste OPERATORE che porta la credenziale
+> * [anagrafiche.risorse_umane](/dbzero/anagrafiche/tabelle/risorse_umane) — la risorsa umana di partenza
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-[script.fn_get_uo_id_for_user](/dbzero/script/funzioni/fn_get_uo_id_for_user) — la gemella nel verso opposto (utente → risorsa umana → UO)
+> * [anagrafiche.fn_notify_cambio_reparto](/dbzero/anagrafiche/funzioni/fn_notify_cambio_reparto) — il chiamante
+> * [script.fn_get_uo_id_for_user](/dbzero/script/funzioni/fn_get_uo_id_for_user) — la gemella nel verso opposto (utente → risorsa umana → UO)
+> * [script.fn_veste_di_riferimento](/dbzero/script/funzioni/fn_veste_di_riferimento) — la regola «quale veste si guarda» dal lato della credenziale
+>
+> Guide:
+>
+> * [Risorse umane e accessi](/guide/risorse-umane-e-accessi) — risorsa umana, veste e credenziale
 
 ---
+
 ### 🎯 Scopo Principale
-(nata il 12-09-2026, `20_code/script/20260912-17`)
 
-Risponde a una domanda sola: **«questa risorsa umana, quale utente Django
-ha?»**. Percorre la catena dalla madre — `risorse_umane` → `soggetto_ruolo_id`
-→ `identita_digitali` con `ruolo_applicativo = 'OPERATORE'` → `auth_user_id` —
-e torna `NULL` se la risorsa non ha un'identità operatore.
-
-⭐ **Perché esiste (regola del 2).** Due funzioni (`fn_notify_cambio_reparto`,
-`trgfn_risorse_umane_sync_auth_user_active`) risolvevano l'utente leggendo la
-**vista col nome vecchio** `risorse_umane_auth_user`. Quando la vista è stata
-ritirata (`90_end/20260912-26`), la stessa catena riscritta due volte sarebbe
-stata la regola del 2 violata alla seconda riga: la sede è una.
+Dice quale credenziale ha una risorsa umana: segue la catena risorsa umana → ruolo del soggetto → veste OPERATORE
+→ credenziale, e restituisce NULL se la risorsa non ha una veste operatore.
 
 ---
 
-### Parametri e risultato
+### ⭐ Non guarda se la veste è accesa
 
-| Nome | Tipo | Note |
-| --- | --- | --- |
-| `p_risorsa_umana_id` | `anagrafiche.risorse_umane.id%TYPE` | l'id della risorsa umana; per un id inesistente torna `NULL` (nessun guard: i chiamanti lo fanno prima) |
-| *ritorno* | `anagrafiche.identita_digitali.auth_user_id%TYPE` | l'`auth_user_id`, oppure `NULL` |
+La risposta comprende anche una veste spenta: chi la chiama vuole la persona collegata anche quando l'accesso è
+spento (la notifica del cambio di reparto deve poterla nominare). Se la risorsa ha più vesti operatore vince
+l'accesa, poi quella con l'id più alto. Chi vuole solo le vesti accese filtra da sé.
 
-`LANGUAGE sql`, `STABLE`, `SECURITY INVOKER`: legge come chi la chiama.
-
----
-
-### ⚠️ Non filtra su `attivo`, ed è voluto
-
-I due chiamanti vogliono l'utente collegato **anche se l'identità è spenta**:
-il sync di `is_active` deve poterlo *spegnere*, la notifica di cambio reparto
-deve poterlo *nominare*. Se ce n'è più d'una (il modello lo ammette), vince
-quella attiva, poi la più recente (`ORDER BY id.attivo DESC, id.id DESC`).
-Chi vuole **solo** le identità attive filtra da sé — è ciò che fa il guard
-[`trgfn_risorse_umane_guard_identita_attiva`](/dbzero/anagrafiche/funzioni/trgfn_risorse_umane_guard_identita_attiva),
-che ha un predicato suo.
+Nessun guard sul parametro: un id che non esiste dà NULL.
 
 ---
 
-### Presidio
+### Chi la usa
 
-`db/pgtap/anagrafiche/test-risorse-umane-guard-identita-attiva-v1.sql` (test 2):
-la fixture creata dalla madre `fn_crea_operatore` è legata nel verso
-RU → utente da questa funzione.
+* `anagrafiche.fn_notify_cambio_reparto`, per l'utente da avvisare quando una risorsa umana cambia reparto.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* La scelta della veste non segue la regola comune di `script.fn_veste_di_riferimento`, che fra le spente prende la
+  più recente per data di inserimento e poi per id: qui l'ordine è solo per id. Le due risposte coincidono finché
+  gli id crescono con le date.
+
+---
+
+### Test
+
+* `db/pgtap/anagrafiche/test-risorse-umane-guard-identita-attiva-v1.sql` — la fixture creata dalla madre
+  dell'operatore è legata nel verso risorsa umana → credenziale da questa funzione.
+
+---
+
+### Note di migrazione
+
+* 2026-09-12 — nasce quando si ritira la vista `anagrafiche.risorse_umane_auth_user`, che due funzioni leggevano
+  per la stessa catena; oggi la sincronizzazione dell'accesso delle risorse umane passa da
+  `anagrafiche.fn_sync_auth_user_is_active` per ogni veste operatore, e il chiamante è uno.
 
 ---
 

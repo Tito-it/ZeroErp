@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_togli_chiavi_null`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,12 +23,10 @@ predefinito. La funzione riceve i campi e restituisce gli stessi campi, senza qu
 Un campo può contenere a sua volta un oggetto, per esempio le note strutturate `meta`. I `null` che stanno **dentro**
 quell'oggetto sono un dato di chi chiama, e restano.
 
-| Si manda | Resta |
-| --- | --- |
-| `{"descrizione": null, "codice": "A"}` | `{"codice": "A"}` |
-| `{"meta": {"nota": null}}` | `{"meta": {"nota": null}}` |
+* un campo di primo livello a `null` (per esempio `descrizione`) esce dall'oggetto, e gli altri restano;
+* un campo che contiene un oggetto (per esempio `meta`) resta com'è, anche se dentro ha chiavi a `null`.
 
-⛔ Non si usa `jsonb_strip_nulls` al suo posto: quella scende a ogni livello, e nel secondo caso perde `nota`.
+⛔ Non si usa `jsonb_strip_nulls` al suo posto: quella scende a ogni livello, e toglierebbe anche le chiavi a `null` dentro `meta`.
 
 ---
 

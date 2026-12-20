@@ -1,6 +1,6 @@
 # Guida — Contratto GUC `app.*`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: backend Django (authentication class, middleware), autori di funzioni DB e policy RLS
 >
@@ -12,7 +12,8 @@
 > * [script.fn_get_user_profile](/dbzero/script/funzioni/fn_get_user_profile) — il profilo dell'utente, nella veste della sessione
 > * [script.fn_denominazione_della_credenziale](/dbzero/script/funzioni/fn_denominazione_della_credenziale) — il nome di chi sta dietro una credenziale, anche dalle richieste anonime
 > * [script.fn_get_identita_ba_perimetro](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) · [script.fn_scope_ba_perimetro](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il perimetro del cliente: i conti della sua veste, con l'azienda della veste
-> * [script.fn_scope_ba_ownership](/dbzero/script/funzioni/fn_scope_ba_ownership) · [script.fn_scope_ef_whitelist](/dbzero/script/funzioni/fn_scope_ef_whitelist) · [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — gli scope che le policy interrogano
+> * [script.fn_get_emittenti_scope_pk_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_pk_ids) · [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il perimetro emittente dell'operatore, e il confronto che le policy fanno con l'azienda della riga
+> * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la stessa domanda su un'azienda sola, per il guard di scrittura e i verbi: le policy non la chiamano
 > * [script.trgfn_audit_data_user_generic](/dbzero/script/funzioni/trgfn_audit_data_user_generic) — il trigger audit che firma le righe con questi GUC
 >
 > **Vedi anche** — guide correlate:
@@ -296,10 +297,22 @@ difesa su **entrambi i lati**, e in nessuno dei due si improvvisa.
   `(auth_user, identità)` non è attiva, le colonne escono vuote invece di uscire sbagliate. Il
   DB non può restare in uno stato parziale perché non esiste un momento in cui è stata scritta
   solo una parte dell'insieme ([esempio](#area-tecnica-esempi)).
-* **Lato DB** — chi ha bisogno della tripla non ricompone tre `current_setting` a mano: chiama
+* **Lato DB** — chi legge non ricompone la tripla: guarda i valori che gli servono, e un
+  `current_identita_id` vuoto è la risposta fail-closed, da leggere come «questa sessione non ha
+  un'identità utilizzabile». Per l'utente la lettura ha una sede sola,
+  [`script.fn_utente_di_sessione`](/dbzero/script/funzioni/fn_utente_di_sessione) (§4.4). Per la
+  veste e l'identità **oggi no**: le policy leggono `app.ruolo_applicativo` e
+  `app.current_identita_id` direttamente con `current_setting(..., true)` (§7.3), e così fanno alcune
+  funzioni che decidono un accesso: `fn_is_super_admin` (§7.2), `fn_resolve_livello_area`,
+  `fn_get_permessi_effettivi_oggetti`, `fn_get_permessi_effettivi_azioni`,
+  `fn_get_user_permissions_map`, e in `dbops` `fn_accoda_lavoro` e `fn_storico_arma_scope`.
   [`script.fn_current_identita_context()`](/dbzero/script/funzioni/fn_current_identita_context),
-  che restituisce i tre valori, ciascuno `NULL` se la sua GUC è vuota. Un `current_identita_id`
-  `NULL` è la risposta fail-closed, e va letto come «questa sessione non ha un'identità utilizzabile».
+  che restituisce i tre valori in un colpo, la usa il profilo dell'utente (§4.2).
+
+⚠️ **Una GUC della veste vuota non vuol dire ovunque la stessa cosa.** `fn_is_super_admin` e
+`fn_resolve_livello_area` la leggono come «chiamata fuori da una richiesta» e rispondono per la
+credenziale; `dbops.fn_accoda_lavoro` la legge come «sessione che non è da operatore» e rifiuta.
+Chi scrive una lettura nuova dice quale dei due significati vuole.
 
 ⛔ **Nessuna cattura generica.** Un errore mentre si legge l'identità non deve diventare
 «procedo senza GUC»: o l'identità c'è e si scrive, o la richiesta si ferma.
@@ -315,25 +328,39 @@ Attenzione al **primo parametro**, perché le due famiglie non concordano:
 
 | Famiglia                           | Firma                                                                                                                                                                                                 | Cosa le si passa                                                                                                         |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| ownership (cliente, fornitore)     | `fn_get_identita_ba_perimetro(p_identita_id)` (il perimetro del cliente, i conti) · `fn_get_identita_sr_perimetro(p_identita_id, …)` (quello del fornitore) · `fn_scope_ba_ownership(p_identita_id, …)` · `fn_scope_fornitore_ownership(p_identita_id, …)` | `app.current_identita_id`                                                                                                |
-| whitelist emittente                | `fn_scope_ef_whitelist(p_auth_user_id, p_emittente_fiscale_id)` · `_via_sr(p_auth_user_id, …)` · `_via_fattura(p_auth_user_id, …)`                                                                    | `app.current_user_id`; delegano a [fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) |
+| perimetro del cliente e del fornitore | `fn_get_identita_ba_perimetro(p_identita_id)` (i conti del cliente) · `fn_get_identita_sr_perimetro(p_identita_id, …)` (il fornitore), poi il confronto con `fn_scope_ba_perimetro` / `fn_scope_sr_perimetro` | `app.current_identita_id` |
+| perimetro emittente dell'operatore | `fn_get_emittenti_scope_pk_ids(p_auth_user_id)` (o `fn_get_emittenti_scope_sr_ids` per le tabelle che puntano al soggetto_ruolo dell'azienda), poi il confronto con [fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) | `app.current_user_id`, letto con `fn_utente_di_sessione` |
 
-⚠️ **Il primo parametro non è lo stesso nelle due famiglie** — `identità` per l'ownership,
-`auth_user` per la whitelist emittente — e i due numeri si somigliano abbastanza da passare
+Il perimetro si calcola **una volta per istruzione**, in una sottoquery della policy, e il confronto con la riga è
+una funzione senza letture. Prendono lo stesso primo parametro anche
+funzioni che nessuna policy chiama: `fn_check_user_emittente_scope` e gli adattatori `fn_scope_ef_whitelist_via_*`
+(l'`auth_user`) servono al guard di scrittura e ai verbi; `fn_scope_ef_whitelist` (l'`auth_user`),
+`fn_scope_ba_ownership` e `fn_scope_fornitore_ownership` (l'identità) restano solo come voci del registro
+`config.scope_policy`, che nessuno legge.
+
+⚠️ **Il primo parametro non è lo stesso nelle due famiglie** — `identità` per il cliente e il
+fornitore, `auth_user` per il perimetro emittente — e i due numeri si somigliano abbastanza da passare
 inosservati. Scambiarli non solleva: la funzione risponde `false` e la policy **nasconde
 righe**, in silenzio.
 
-### 7.2 Helper del resolver (`script`) — non leggono le GUC
+### 7.2 Helper del resolver (`script`) — l'utente arriva come parametro
 
 `fn_get_profili_accesso_applicabili(auth_user_id)`, `fn_is_super_admin(auth_user_id)`,
-`fn_get_uo_id_for_user(auth_user_id)`: ricevono parametri espliciti dal resolver Python.
+`fn_get_uo_id_for_user(auth_user_id)`: l'utente lo ricevono come parametro esplicito dal
+resolver Python, non dalle GUC. Un'eccezione: `fn_is_super_admin` legge `app.ruolo_applicativo`
+come **controllo di contesto**. Con la GUC valorizzata e diversa da `OPERATORE` risponde `false`,
+perché il bypass del super admin non vale in una sessione da cliente o da fornitore; con la GUC
+vuota (una chiamata fuori da una richiesta, come un processo o un test) risponde per la
+credenziale, come `fn_is_super_admin_account`.
 
 ### 7.3 Policy RLS
 
-Ogni policy legge l'utente con `script.fn_utente_di_sessione` (le altre GUC con
-`NULLIF(current_setting(..., true), '')::tipo`) e lo passa alle funzioni di sopra
-([esempio](#area-tecnica-esempi)). **Quante siano e dove stiano è stato, non
-contratto**: si interroga `pg_policies`, non si tiene a mano qui. Il disegno d'insieme è in
+Ogni policy legge l'utente con `script.fn_utente_di_sessione` e lo passa alle funzioni di sopra
+([esempio](#area-tecnica-esempi)). Le altre GUC le legge direttamente, senza passare da un
+helper: `app.ruolo_applicativo` confrontato col valore della veste (una GUC vuota non è uguale a
+nessuna veste, quindi il gate non passa), `app.current_identita_id` vuoto ridotto a `NULL` prima
+della conversione, e il `NULL` fa rispondere lo scope senza righe. **Quante siano e dove stiano
+è stato, non contratto**: si interroga `pg_policies`, non si tiene a mano qui. Il disegno d'insieme è in
 [Multi-Face Auth §6.4](/guide/architettura-multi-face-auth#64-il-canale-di-origine-sui-dati-transazionali).
 
 ### 7.4 Trigger audit
@@ -451,13 +478,13 @@ CREATE POLICY rls_preventivi_ef_whitelist ON vendite.preventivi
     );
 ```
 
-**Leggere la tripla in una funzione o in una policy** — un solo posto da cui prenderla, e il
-`NULL` significa «sessione senza identità»:
+**Leggere la tripla in una funzione** — i tre valori in un colpo, ciascuno `NULL` se la sua GUC
+è vuota (è la lettura del profilo dell'utente; le policy leggono le GUC direttamente, §7.3):
 
 ```sql
-SELECT identita_id, ruolo_applicativo, soggetto_ruolo_id
+SELECT current_identita_id, ruolo_applicativo, soggetto_ruolo_id
 FROM script.fn_current_identita_context();
--- identita_id IS NULL → la tripla non è utilizzabile: fail-closed
+-- current_identita_id IS NULL → la sessione non ha un'identità utilizzabile: fail-closed
 ```
 
 **Diagnosi: la sessione e la postura RLS di una tabella** — il primo dei cinque controlli del

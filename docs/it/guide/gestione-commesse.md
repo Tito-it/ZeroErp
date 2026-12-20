@@ -1,6 +1,6 @@
 # Guida Tecnica – API Commesse (DB layer)
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > Destinatari: sviluppatori backend e database di Zero ERP
 >
@@ -101,7 +101,7 @@ della push lo registra già in `commesse_push_log`. Il passaggio della push a pr
 [`fn_commessa_proietta_stato_emittibile`](/dbzero/vendite/funzioni/fn_commessa_proietta_stato_emittibile):
 è la conseguenza dell'invio, e il permesso è quello della push.
 
-Le **azioni di stato utente** (chiudi / riapri / annulla) sono **esposte**: le
+Le **azioni di stato utente** (rendi pronta / riapri / chiudi / annulla) sono **esposte**: le
 calcola
 [script.fn_available_actions_commessa](/dbzero/script/funzioni/fn_available_actions_commessa)
 — mirror del pattern di ordini, offerte, contratti e preventivi, **senza azioni
@@ -109,11 +109,22 @@ applicative** (il push è *verso* la commessa, non un'azione della commessa) —
 serve l'endpoint [`GET/POST .../commesse/<id>/stato/`](/backend/vendite/manual/api_commessa_stato):
 il `GET` porta stato, contatori e capability, il `POST` applica l'azione.
 
-⭐ **Le azioni sono data-driven, non un elenco nel codice**: escono da
-`vendite.transizioni_stati_commessa` filtrando le transizioni **manuali**
-(`meta.manuale = true`) con `action_key` e `label_key` valorizzate. Le transizioni
-automatiche non compaiono fra le azioni utente. Sugli stati terminali (`CHIUSA`,
-`ANNULLATA`) l'elenco è vuoto e `can_change_state` è `false`.
+⭐ **Le azioni sono data-driven, non un elenco nel codice**: sono i passaggi **manuali**
+di `vendite.transizioni_stati_commessa` che partono dallo stato della commessa, con
+`action_key` e `label_key` valorizzate, letti come per gli altri documenti
+([guida del modello](/guide/modello-documento-di-vendita) §6). Le transizioni di processo non
+compaiono fra le azioni utente.
+
+* **Il permesso nasconde**: un passaggio che chiede `cambia_stato_commessa` non compare a chi
+  non ha l'azione.
+* **Lo stato spegne**: un'azione permessa che oggi non si può fare resta nell'elenco, spenta,
+  con i suoi motivi. «Rendi pronta», «annulla» e «chiudi» portano i motivi dei controlli della
+  commessa, scelti dal significato dello stato di arrivo (pronta per la fatturazione, annullo,
+  chiusura).
+* **`can_change_state`** è vero se almeno un'azione è **abilitata**: per la commessa un elenco
+  di sole azioni spente dà `false`.
+* Dagli stati senza passaggi manuali (`CHIUSA`, `ANNULLATA`) l'elenco è vuoto e
+  `can_change_state` è `false`.
 
 ⚠️ **La capability propone, il guard ammette**: l'enforcement resta su
 `vendite.trgfn_commesse_guard_transizione` (via `fn_cambia_stato_commessa`). La
@@ -365,7 +376,7 @@ SELECT vendite.fn_get_or_create_commessa(
 | Parametro              | Obbligatorio | Note                                                |
 | ---------------------- | :----------: | --------------------------------------------------- |
 | `p_commessa_id`        |      si      |                                                     |
-| `p_segment_key`        |      si      | Chiave idempotenza (unique con commessa_id)         |
+| `p_segment_key`        |      si      | Chiave idempotenza (unique con commessa_id): vedi sotto |
 | `p_articolo_id`        |      si      | UUID catalogo.articoli                              |
 | `p_istanza_utility_id` |      si      |                                                     |
 | `p_uom_id`             |      si      |                                                     |
@@ -393,10 +404,21 @@ riga di fattura che corregge (`p_fattura_riga_rettificata_id`); altrimenti, e pe
 quella dell'articolo. Si ferma al push: se la riga di documento cambia
 dopo, la riga di commessa tiene la sua finché la stessa riga non torna dalla madre.
 
+**La chiave d'idempotenza** di una riga che viene da un documento ha una grammatica sola, e
+la costruisce solo [script.fn_segment_key](/dbzero/script/funzioni/fn_segment_key): il codice
+del tipo di documento, l'uid della testata e, quando servono, la riga e il giorno d'inizio
+del periodo addebitato. Le liste «da pushare» la restituiscono già fatta, e chi chiama la
+passa così com'è: una chiave composta a mano non si riconosce come provenienza, e su una
+riga che dichiara il suo documento il database la rifiuta se non comincia col tipo e l'uid
+di quel documento.
+
 ```sql
 SELECT vendite.fn_upsert_commessa_attivita(
   p_commessa_id => 12345,
-  p_segment_key => 'ORD-1001-RIGA-1',
+  p_segment_key => script.fn_segment_key('ORDINE_VENDITA', '0190c0de-...', 4711),
+  p_sorgente_tipo_id => 3,             -- l'id di ORDINE_VENDITA in config.sorgenti
+  p_sorgente_chiave  => '0190c0de-...',
+  p_sorgente_riga    => 4711,
   p_articolo_id => '8c5ce3a9-...',
   p_istanza_utility_id => 10,
   p_data_attivita => DATE '2026-02-01',

@@ -1,92 +1,60 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_indirizzi_by_soggetto`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [anagrafiche.indirizzi_soggetti](/dbzero/anagrafiche/tabelle/indirizzi_soggetti)  
-> • [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti)  
-> • [anagrafiche.indirizzi_dettaglio](/dbzero/anagrafiche/tabelle/indirizzi_dettaglio)  
-> • [config.tipi_indirizzi](/dbzero/config/tabelle/tipi_indirizzi)  
+> * [anagrafiche.indirizzi_soggetti](/dbzero/anagrafiche/tabelle/indirizzi_soggetti) — gli indirizzi del layer soggetto
 >
-**Approfondimento viste:**
+> Approfondimento viste:
 >
-• [anagrafiche.vw_indirizzi_resolved_soggetto](/dbzero/anagrafiche/views/vw_indirizzi_resolved_soggetto)  
-> • [anagrafiche.vw_indirizzi_resolved_all](/dbzero/anagrafiche/views/vw_indirizzi_resolved_all)  
+> * [anagrafiche.vw_indirizzi_resolved_soggetto](/dbzero/anagrafiche/views/vw_indirizzi_resolved_soggetto) — la vista che la funzione filtra, e che si legge al suo posto
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_get_indirizzo_by_soggetto](/dbzero/script/funzioni/fn_get_indirizzo_by_soggetto) — un indirizzo solo del soggetto, con la catena fra tipi
+>
+> Guide:
+>
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — i due layer e le viste resolved
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 15-02-26)
-Restituisce tutti gli **indirizzi** associati direttamente a un **soggetto** (`anagrafiche.indirizzi_soggetti`), utilizzando come sorgente la vista
-`anagrafiche.vw_indirizzi_resolved_soggetto` per ottenere un output **uniforme e human-readable**.
 
-Questa funzione:
-
-* centralizza la lettura del layer **SOGGETTO**,
-* evita duplicazione della logica di composizione,
-* garantisce ordinamento deterministico (`tipo_indirizzo_codice`, `indirizzo_id`).
+Restituisce tutti gli indirizzi del layer soggetto di un soggetto, già composti, ordinati per tipo. Oggi non la chiama
+nessuno.
 
 ---
 
-### Firma
+### Un filtro della vista del soggetto
 
-```sql
-CREATE OR REPLACE FUNCTION script.fn_get_indirizzi_by_soggetto(
-  p_soggetto_id uuid
-)
-RETURNS SETOF anagrafiche.vw_indirizzi_resolved_soggetto
-LANGUAGE sql
-STABLE
-PARALLEL UNSAFE;
-```
+La funzione restituisce le righe di `anagrafiche.vw_indirizzi_resolved_soggetto` del soggetto indicato, con le colonne
+della vista: è la vista stessa a essere il suo tipo di ritorno, così una colonna aggiunta alla vista arriva anche qui
+senza toccare la funzione. Non applica la catena fra tipi e non compone niente.
 
 ---
 
-### Parametri di input
+### ⚠️ Che cosa oggi non copre
 
-| Nome            | Tipo   | Descrizione                                |
-| --------------- | ------ | ------------------------------------------ |
-| `p_soggetto_id` | `uuid` | ID del soggetto in `anagrafiche.soggetti`. |
-
----
-
-### Valori restituiti
-
-La funzione restituisce le stesse colonne della vista:
-
-* `anagrafiche.vw_indirizzi_resolved_soggetto`
-
-con i campi principali:
-
-* `tipo_indirizzo_codice`
-* `indirizzo_display` (human-readable)
-* `is_normalizzato`
-* `comune_descrizione`, `cap`, `provincia`
-* `geoloc`
+Nessun oggetto del database né il backend la usa: la chiama solo un pgTAP. Per leggere gli indirizzi del layer soggetto
+si legge direttamente la vista `anagrafiche.vw_indirizzi_resolved_soggetto`, di cui la funzione è soltanto un filtro;
+per un indirizzo solo, con la catena fra tipi, c'è `script.fn_get_indirizzo_by_soggetto`.
 
 ---
 
-### Esempi d’uso
+### Test
 
-```sql
-SELECT *
-FROM script.fn_get_indirizzi_by_soggetto(:soggetto_id);
-```
-
-```sql
--- Solo indirizzi normalizzati
-SELECT *
-FROM script.fn_get_indirizzi_by_soggetto(:soggetto_id)
-WHERE is_normalizzato = TRUE;
-```
+* `db/pgtap/anagrafiche/test-indirizzi-fallback.sql` — il risultato coincide con la vista base sul layer soggetto.
 
 ---
 
-### Note e Best Practice
+### Note di migrazione
 
-* Usare questa funzione come **entry point** per gli indirizzi soggetto.
-* La provenienza e tracciabile nelle viste resolved tramite campo derivato `source`.
-* Per risolvere un solo indirizzo con fallback, usare `script.fn_get_indirizzo_by_soggetto`.
+* 2026-10-10 — legge la vista che dichiara come tipo di ritorno; prima proiettava tutte le colonne della vista base, e
+  restituiva più colonne di quelle dichiarate.
 
 ---
 

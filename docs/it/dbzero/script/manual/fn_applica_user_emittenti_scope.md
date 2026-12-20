@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_applica_user_emittenti_scope`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,12 +23,10 @@
 
 ### 🎯 Scopo Principale
 
-Sposta un operatore da un'azienda all'altra, o toglie l'azienda a un SUPER_ADMIN. Ha le regole dello spostamento e
-la porta del `DELETE`, ma **non chiede permessi**: è la primitiva sotto il verbo
-[fn_change_user_emittenti_scope](/dbzero/script/funzioni/fn_change_user_emittenti_scope), che chiede il
-SUPER_ADMIN.
+Sposta un operatore da un'azienda all'altra, o toglie l'azienda a un SUPER_ADMIN. È la primitiva sotto il verbo
+`fn_change_user_emittenti_scope`: ha le regole dello spostamento e la porta del `DELETE`, ma non chiede permessi.
 
-Firma, risultato e rifiuti sono quelli del verbo, tranne `E_PERMESSO_NEGATO`.
+Il risultato e i rifiuti sono quelli del verbo, tranne `E_PERMESSO_NEGATO`, che chiede il verbo.
 
 ⛔ **Un operatore non è mai «globale».** L'array vuoto (o `NULL`) per un utente che non è SUPER_ADMIN si rifiuta
 con `E_OPERATORE_SCOPE_GLOBALE_SOLO_SUPER_ADMIN`, anche quando l'operatore non ha già la riga: il controllo viene
@@ -61,4 +59,22 @@ la apre solo con quel valore e col proprietario.
 
 È `SECURITY INVOKER`: gira con l'identità di chi la chiama, che è sempre il proprietario.
 
-Test: `db/pgtap/config/test-porta-scope-emittenti-v1.sql`.
+---
+
+### Codici errore
+
+* `E_OPERATORE_SCOPE_PARAM_NON_VALIDO` — l'utente o l'azienda mancano o non sono positivi.
+* `E_OPERATORE_SCOPE_MULTI_NON_AMMESSO` — più di un'azienda.
+* `E_OPERATORE_SCOPE_GLOBALE_SOLO_SUPER_ADMIN` — nessuna azienda per un utente che non è SUPER_ADMIN.
+* `E_PROFILO_ULTIMO_SUPER_ADMIN` — lo spostamento toccherebbe l'ultimo SUPER_ADMIN attivo.
+
+---
+
+### Test
+
+* `db/pgtap/config/test-porta-scope-emittenti-v1.sql` — l'applicazione non la esegue, e la porta del `DELETE`.
+* `db/pgtap/script/test-fn-change-user-emittenti-scope.sql` — le regole dello spostamento, attraverso il verbo.
+
+---
+
+{% include-markdown "signature-core.md" %}

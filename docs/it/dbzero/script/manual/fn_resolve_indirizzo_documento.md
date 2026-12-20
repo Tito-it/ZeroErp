@@ -1,28 +1,38 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_resolve_indirizzo_documento`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **Tabelle:**
+> Approfondimento tabelle:
 >
-> • [anagrafiche.indirizzi](/dbzero/anagrafiche/tabelle/indirizzi)
-> • [config.tipi_ruolo_tipi_indirizzo](/dbzero/config/tabelle/tipi_ruolo_tipi_indirizzo) — la matrice dei tipi ammessi per ruolo
+> * [anagrafiche.indirizzi](/dbzero/anagrafiche/tabelle/indirizzi) — il layer del ruolo, con gli indirizzi per istanza
+> * [anagrafiche.indirizzi_soggetti](/dbzero/anagrafiche/tabelle/indirizzi_soggetti) — il layer del soggetto, il ripiego
+> * [config.tipi_ruolo_tipi_indirizzo](/dbzero/config/tabelle/tipi_ruolo_tipi_indirizzo) — la matrice dei tipi ammessi e obbligatori per ruolo
 >
-> **Funzioni:**
+> Approfondimento funzioni:
 >
-> • [script.fn_snapshot_indirizzo](/dbzero/script/funzioni/fn_snapshot_indirizzo) — layer RUOLO
-> • [script.fn_snapshot_indirizzo_soggetto](/dbzero/script/funzioni/fn_snapshot_indirizzo_soggetto) — layer SOGGETTO
-> • [vendite.fn_snapshot_indirizzi_fattura](/dbzero/vendite/funzioni/fn_snapshot_indirizzi_fattura) — primo consumatore
+> * [script.fn_snapshot_indirizzo](/dbzero/script/funzioni/fn_snapshot_indirizzo) — compone la fotografia dal layer del ruolo
+> * [script.fn_snapshot_indirizzo_soggetto](/dbzero/script/funzioni/fn_snapshot_indirizzo_soggetto) — compone la fotografia dal layer del soggetto
+> * [vendite.fn_snapshot_indirizzi_fattura](/dbzero/vendite/funzioni/fn_snapshot_indirizzi_fattura) — gli indirizzi della fattura
+> * [vendite.fn_snapshot_intestazione_fattura](/dbzero/vendite/funzioni/fn_snapshot_intestazione_fattura) — l'intestazione della fattura
+> * [vendite.fn_doc_indirizzo_default](/dbzero/vendite/funzioni/fn_doc_indirizzo_default) — l'indirizzo proposto sugli altri documenti
+> * [script.fn_indirizzo_documento_fuori_cliente](/dbzero/script/funzioni/fn_indirizzo_documento_fuori_cliente) — dice se un indirizzo del documento è ancora del suo cliente, con la stessa scelta per istanza
+>
+> Guide:
+>
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — i due layer e gli indirizzi dei documenti
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 02-08-2026)
 
-`script.fn_resolve_indirizzo_documento` risponde alla domanda «qual è
-l'indirizzo di tipo X da stampare su un documento per questo soggetto?».
+Dice da dove prende l'indirizzo di un certo tipo un documento intestato a un soggetto, e ne restituisce la fotografia
+con la sua origine.
 
-È la **catena unica** di risoluzione degli indirizzi documentali, estratta perché
-la stessa regola serve alla fattura e ai documenti fratelli — e una regola scritta
-due volte è una regola che diverge.
+È la catena unica di risoluzione degli indirizzi dei documenti: la stessa regola serve alla fattura e ai documenti
+fratelli, e una regola scritta due volte è una regola che diverge. La usano le funzioni che fotografano gli indirizzi
+della fattura, quella che propone l'indirizzo sugli altri documenti, e il backend.
 
 ---
 
@@ -30,55 +40,73 @@ due volte è una regola che diverge.
 
 ```text
 layer RUOLO      →  se c'è, vince
-   ├─ indirizzo dell'ISTANZA specifica   ← ha la precedenza
+   ├─ indirizzo dell'ISTANZA del documento   ← ha la precedenza
    └─ indirizzo generico del ruolo
-layer SOGGETTO   →  fallback
+layer SOGGETTO   →  ripiego
 ```
 
-**Il layer non è uno solo, ed è l'errore più comune su quest'area.** Una vista che
-legge il solo layer RUOLO (`WHERE scope = 'RUOLO'`) risponde «nessun indirizzo»
-per un soggetto che ce l'ha eccome — sul proprio layer. È il difetto che ha
-prodotto la sede legale vuota sulla stampa, e vale **identico** sulla riga del
-cliente: un cliente con l'indirizzo sul solo layer SOGGETTO farebbe fallire la
-fattura pur avendone uno.
+Il layer non è uno solo, ed è l'errore più comune su quest'area. Chi legge il solo layer del ruolo risponde «nessun
+indirizzo» per un soggetto che ce l'ha sul proprio layer: sulla stampa esce una sede legale vuota, e una fattura a un
+cliente con l'indirizzo solo sul soggetto fallisce pur avendone uno.
+
+L'origine restituita dice da quale layer viene l'indirizzo: dal ruolo porta l'indirizzo d'anagrafica; dal soggetto
+porta solo il ruolo, ed è questa coppia che distingue un indirizzo preso dall'anagrafica del soggetto da uno scritto a
+mano sul documento.
 
 ---
 
 ### 🎯 Precedenza per istanza, e perché è deterministica
 
-Dentro il layer RUOLO, l'indirizzo legato all'**istanza utility** del documento
-batte quello generico.
+Un ruolo può avere più indirizzi dello stesso tipo: la stessa persona con luce, gas e acqua è un ruolo con tre
+istanze. Dentro il layer del ruolo, l'indirizzo legato all'istanza del documento batte quello generico.
 
-Il determinismo non viene da un `LIMIT 1` messo lì per sicurezza: viene da **due
-unique parziali** che garantiscono al massimo due candidati — uno per istanza e
-uno generico. L'`ORDER BY (istanza IS NULL)` sceglie fra quei due, e non fra un
-insieme di dimensione ignota.
+Il determinismo non viene da un «prendine uno» messo lì per sicurezza: due indici unici parziali garantiscono al più
+due candidati, uno per l'istanza e uno generico, e la scelta avviene fra quei due. Un documento senza istanza prende
+solo il generico.
 
-> ⚠️ La differenza è sostanziale: un `LIMIT 1` su un insieme non vincolato
-> restituisce **una** riga, non **la** riga. Qui il vincolo è nel modello.
+> ⚠️ Prendere una riga a caso da un insieme non vincolato restituisce **una** riga, non **la** riga. Qui il vincolo
+> sta nel modello.
 
 ---
 
-### Assenza = zero righe
+### Assenza = nessuna riga
 
-Come le due funzioni di snapshot che invoca, non solleva su assenza. Decidere se
-un indirizzo mancante sia un problema spetta al chiamante — ed è quello che fa il
-guard di uscita da DRAFT, sulla base della **matrice** dei tipi obbligatori e non
-su un tipo cablato nel codice.
+Come le due funzioni di fotografia che chiama, non solleva quando l'indirizzo non c'è. Decidere se un indirizzo
+mancante sia un problema spetta al chiamante, sulla base della matrice dei tipi obbligatori per ruolo e non di un tipo
+scritto nel codice: per la fattura lo fa il guard dell'uscita dalla bozza.
+
+La fotografia non si compone mai a mano: la fanno le due funzioni di fotografia, una per layer.
 
 ---
 
 ### ⚠️ Due trappole per chi scrive fixture
 
-Misurate collaudando, e non ovvie:
-
-- **`CON` non è inseribile sul ruolo cliente**: è ammesso al solo `tipo_ruolo = 8`,
-  quindi il guard `trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo` respinge. Per
-  esercitare quel tipo serve il layer SOGGETTO;
-- un indirizzo **non normalizzato** deve avere la forma che il suo stato
-  vuole (guard `trgfn_indirizzi_guard_forma_libera`): per l'Italia la coppia
-  comune/CAP del catalogo, per uno stato senza catalogo la `locality`. Nelle
-  fixture la dà `dbops.fn_pgtap_indirizzo_libero_forma`.
+* Non ogni tipo d'indirizzo si scrive su ogni ruolo: la matrice dei tipi per ruolo lo decide, e il guard degli
+  indirizzi respinge un tipo che il ruolo non ammette. Un tipo che il ruolo cliente non ammette si esercita sul layer
+  del soggetto.
+* Un indirizzo non normalizzato deve avere la forma che il suo stato vuole: per l'Italia la coppia comune e CAP del
+  catalogo, per uno stato senza catalogo la località. Nelle fixture la dà `dbops.fn_pgtap_indirizzo_libero_forma`.
 
 ---
+
+### Codici errore
+
+* `E_VALIDAZIONE` — ruolo assente o non positivo, istanza non positiva, tipo vuoto.
+* `E_CONFIG_MANCANTE` — il tipo d'indirizzo non è nel vocabolario.
+
+---
+
+### Test
+
+* `test-snapshot-indirizzi-fattura-v1.sql` — la catena nella fotografia degli indirizzi della fattura.
+
+---
+
+### Note di migrazione
+
+* 2026-07-30 — nasce estraendo dalla fotografia degli indirizzi della fattura la catena di risoluzione, perché serva
+  anche agli altri documenti.
+
+---
+
 {% include-markdown "signature-core.md" %}

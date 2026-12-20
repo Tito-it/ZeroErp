@@ -1,41 +1,65 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_stato_cessazione_id(regclass)`
+## 📘 Documentazione Concettuale – Funzione `script.fn_stato_cessazione_id`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [script.fn_stato_accettazione_id](/dbzero/script/funzioni/fn_stato_accettazione_id) ·
-> [script.fn_stato_emissione_id](/dbzero/script/funzioni/fn_stato_emissione_id) ·
-> [script.fn_stato_per_colonna_id](/dbzero/script/funzioni/fn_stato_per_colonna_id) ·
-> [script.fn_doc_stato_codice](/dbzero/script/funzioni/fn_doc_stato_codice) ·
-> guida [Il modello del documento di vendita](/guide/modello-documento-di-vendita) §4
+> Approfondimento funzioni:
+>
+> * [script.fn_stato_per_colonna_id](/dbzero/script/funzioni/fn_stato_per_colonna_id) — la logica comune delle sei porte
+> * [script.fn_stato_emissione_id](/dbzero/script/funzioni/fn_stato_emissione_id) — la porta gemella dell'emissione
+> * [script.fn_doc_stato_codice](/dbzero/script/funzioni/fn_doc_stato_codice) — dall'id al codice
+>
+> Guide:
+>
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita#4-stati-e-passaggi-il-vocabolario-e-la-matrice) — gli stati con un significato
 
-### 🎯 Scopo
-(31-10-2026 — brief `brief-modello-documento-vendita` §17, ok di Tid)
+---
 
-**Lo stato di cessazione di un documento.** Un contratto cessa quando finisce il suo
-corso, alla sua data di fine: lo fa il verbo della cessazione, o il job delle scadenze.
-Quale stato sia la cessazione lo dice il vocabolario degli stati, con la colonna
-`cessazione`, come `emissione` dice lo stato in cui il documento si emette. Questa
-funzione la legge, così nessuno scrive `'CESSATO'` nel codice per dire «lo stato di
-cessazione».
+### 🎯 Scopo Principale
 
-| Documento | Stato di cessazione |
-| --- | --- |
-| Contratto | Cessato |
+Restituisce l'id dello stato di cessazione di un documento, cioè lo stato che il suo vocabolario marca con la colonna `cessazione`.
 
-### Regole
+Un contratto cessa quando finisce il suo corso, alla sua data di fine: lo porta lì il verbo della cessazione, o il job delle scadenze. Quale stato sia la cessazione lo dice il vocabolario, così nessuno scrive `'CESSATO'` nel codice.
 
-* Vuoto se il documento **non cessa**: tutti tranne il contratto. Il loro vocabolario
-  non ha la colonna.
-* Al massimo uno stato di cessazione per vocabolario, ed è attivo: lo garantiscono un
-  indice unico e un vincolo sulla tabella.
-* Riceve la testata del documento, non il vocabolario. Una tabella fuori dalla mappa:
-  `E_SCRIPT_CHIAMATA_NON_VALIDA`.
-* Il codice dello stato, per un messaggio o per un verbo, si traduce con
-  [`script.fn_doc_stato_codice`](/dbzero/script/funzioni/fn_doc_stato_codice).
+---
+
+### Una porta col nome sopra la logica comune
+
+È una delle sei porte degli stati con un significato (emissione, annullo, cessazione, accettazione, rifiuto, scadenza): una riga sopra `script.fn_stato_per_colonna_id`, che fa la lettura. La famiglia è voluta: il nome dice quale significato si chiede, e il messaggio d'errore nomina la porta usata.
+
+---
+
+### Le risposte
+
+* Vuoto se il documento **non cessa**: tutti tranne il contratto, il cui vocabolario è l'unico ad avere la colonna.
+* Al massimo uno stato di cessazione per vocabolario, ed è attivo (indice unico parziale e vincolo sul vocabolario).
+* Riceve la testata del documento, non il vocabolario. Una tabella fuori dalla mappa: `E_SCRIPT_CHIAMATA_NON_VALIDA`.
+
+---
 
 ### Chi la legge
 
-Il verbo della cessazione e il job delle scadenze del contratto (la destinazione), la
-sede della regola del push dei contratti (che genera i canoni anche dei contratti
-cessati, fino alla loro data di fine) e il backend, per mandare la cessazione al suo
-verbo.
+Il verbo della cessazione e il job dei contratti scaduti (la destinazione), la regola dei canoni maturati (che genera i canoni anche dei contratti cessati, fino alla loro data di fine) e il backend, per mandare la cessazione al suo verbo.
+
+---
+
+### Codici errore
+
+* `E_SCRIPT_CHIAMATA_NON_VALIDA` — testata fuori dalla mappa del modello (dalla logica comune).
+
+---
+
+### Test
+
+`db/pgtap/script/test-doc-stati-dal-vocabolario-v1.sql` — il contratto risponde lo stato marcato, le altre testate vuoto; un secondo stato di cessazione è rifiutato dal vocabolario.
+
+---
+
+### Note di migrazione
+
+* 2026-10-31 — nasce con la colonna `cessazione`, sopra la logica comune, al posto del nome di stato scritto nel codice e nel backend.
+
+---
+
+{% include-markdown "signature-core.md" %}

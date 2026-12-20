@@ -1,105 +1,74 @@
-## Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_fattura`
+## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_fattura`
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> **Vedi anche**
+> 👀 **Vedi anche**
 >
-[Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls)
+> Approfondimento tabelle:
 >
-**Funzioni correlate:**
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture) — la fattura di cui si chiede l'emittente
 >
-[script.fn_scope_ef_whitelist_via_sr](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_sr) (adapter SR)
-> [script.fn_scope_ef_whitelist](/dbzero/script/funzioni/fn_scope_ef_whitelist) (adapter PK / entry-point)
-> [script.fn_resolve_controparte_ba_id](/dbzero/script/funzioni/fn_resolve_controparte_ba_id) (lo scope del cliente: il conto della fattura, modo `fattura`)
+> Approfondimento funzioni:
 >
-**Tabelle correlate:**
+> * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la regola del perimetro su un emittente
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — la strada dalla riga all'emittente, modo `fattura`
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto che usano le policy
+> * [vendite.fn_fattura_proietta_stato](/dbzero/vendite/funzioni/fn_fattura_proietta_stato) — il verbo dello stato della fattura
+> * [vendite.fn_riporta_lotto_a_draft](/dbzero/vendite/funzioni/fn_riporta_lotto_a_draft) — uno dei verbi del lotto che la usano
+> * [script.fn_resolve_controparte_ba_id](/dbzero/script/funzioni/fn_resolve_controparte_ba_id) — la strada del cliente, modo `fattura`
 >
-[vendite.fatture](/dbzero/vendite/tabelle/fatture)
-> [vendite.fatture_scadenze](/dbzero/vendite/tabelle/fatture_scadenze)
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione)
+> * [Linee guida SQL — §10.3 la logica di scope](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_)
 
 ---
+
 ### 🎯 Scopo Principale
-(rev 2026-06-01)
 
-Adapter **via fattura** dello scope `EF_WHITELIST`: per le tabelle **figlie**
-di `vendite.fatture` che non hanno una colonna emittente propria (es.
-`vendite.fatture_scadenze`), risolve l'emittente **attraverso la fattura
-collegata** e delega all'adapter SR.
-
-Per lo scope del cliente la stessa strada la fa il modo `fattura` di
-`fn_resolve_controparte_ba_id`, che dà il conto della fattura (dal 2026-12-04; prima
-`fn_resolve_controparte_sr_id`, che ne dava il soggetto, e ancora prima
-`fn_scope_ba_ownership_via_fattura`: tutte e due ritirate).
+Dice se l'utente ha nel proprio perimetro l'azienda emittente di una **fattura**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
 
 ---
 
-### Parametri di input
+### La strada fino all'emittente
 
-| Parametro | Tipo | Descrizione |
-|-----------|------|-------------|
-| `p_auth_user_id` | `integer` | Utente applicativo (dal GUC `app.current_user_id`). |
-| `p_fattura_id` | `vendite.fatture.id%TYPE` | Fattura collegata alla riga figlia (colonna `fattura_id`). |
+L'emittente lo dà `script.fn_resolve_emittente_fiscale_id` col modo `fattura`, che legge da proprietario e quindi non dipende dalla RLS della fattura. La funzione non passa da `fn_scope_ef_whitelist_via_sr` né da altri adattatori.
 
----
+La risposta è quella di `script.fn_check_user_emittente_scope`, che ha le sue regole nella propria scheda: in breve, sì se l'azienda è nel perimetro dell'utente, no per un utente senza perimetro, e solo l'azienda attiva quando la sessione ne ha fissata una. Una riga che non esiste non ha emittente: la risposta è no per chi ha un perimetro, sì per chi le vede tutte (il super admin, quando la sessione non ha un'azienda attiva).
 
-### Output
-
-`BOOLEAN` — esito della canonica. Vedi
-[`fn_scope_ef_whitelist`](/dbzero/script/funzioni/fn_scope_ef_whitelist) per la
-semantica completa.
+Per lo scope del **cliente** la stessa strada la fa il modo `fattura` di `script.fn_resolve_controparte_ba_id`, che dà il conto della fattura invece dell'azienda.
 
 ---
 
-### Catena di risoluzione
+### Chi la usa
 
-```
-fattura_id (= p_fattura_id)
-    → vendite.fatture.emittente_soggetto_ruolo_id
-    → fn_scope_ef_whitelist_via_sr(auth_user_id, emittente_sr_id)
-    → fn_check_user_emittente_scope(auth_user_id, emittente_fiscale_id)
-```
-
-Fattura inesistente → SR `NULL` → `false` se whitelist valorizzata (fail-closed).
+I verbi di vendite che toccano una fattura: `vendite.fn_fattura_proietta_stato`, che prende la fattura `FOR UPDATE` solo se è nel perimetro, e i verbi del lotto di fatturazione che lavorano sulle sue fatture (`vendite.fn_elimina_fattura_da_lotto`, `vendite.fn_riporta_lotto_a_draft`, `vendite.fn_annulla_lotto_da_draft`). Sono `SECURITY DEFINER` e la RLS non li filtra: la funzione rimette il perimetro, e una fattura fuori perimetro risulta inesistente.
 
 ---
 
-### Regole implementative
+### ⛔ Non sta nelle policy
 
-* `LANGUAGE sql`, `STABLE`: inlineable nei predicati `USING`.
-* Evita subquery inline nelle policy RLS (§10.3 linee-guida-sql).
-
----
-
-### Esempio d'uso
-
-**Sulla fattura di una domanda sola**, da un verbo, un guard o il backend; chi legge
-l'utente di sessione si nomina come funzione (linee guida SQL §10.4):
-
-```sql
-SELECT script.fn_scope_ef_whitelist_via_fattura(
-           script.fn_utente_di_sessione('<schema>.<funzione>'),
-           p_fattura_id);
-```
-
-⛔ **Non da una policy.** In una policy la funzione girerebbe a ogni riga, e con lei
-il perimetro dell'utente. Le policy chiamano `script.fn_scope_ef_perimetro`, con la
-veste e il perimetro in sottoquery calcolate una volta per istruzione
-([linee guida SQL §10.3](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_)),
-e il presidio `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1` non ammette
-questa funzione in nessuna policy.
+Nessuna policy la chiama: le policy confrontano il perimetro con `script.fn_scope_ef_perimetro`, che riceve il perimetro calcolato una volta per istruzione, mentre questa funzione lo ricalcolerebbe a ogni riga. Il presidio `test-scope-ef-perimetro-una-volta-per-istruzione-v1` rifiuta ogni adattatore `fn_scope_ef_whitelist_via_*` in una policy.
 
 ---
 
-### ⭐ rev 2026-10-18 — chiede l'emittente al risolutore, e non sta più nelle policy
+### ⚠️ Che cosa oggi non copre
 
-ChangeSet `20261018-32`: l'emittente lo chiede a
-[`fn_resolve_emittente_fiscale_id`](fn_resolve_emittente_fiscale_id.md) (modo
-`fattura`, `SECURITY DEFINER`) invece di leggere il padre sotto la sua RLS: la
-strada documento → emittente è scritta una volta, e una chiamata non riesegue la
-policy del padre. Stesse risposte. Resta per la domanda su **un** emittente
-(verbi, guard, backend); le policy non la chiamano più (`20261018-33`): calcolano
-il perimetro una volta per istruzione con
-[`fn_scope_ef_perimetro`](fn_scope_ef_perimetro.md). Brief
-`brief-db-plancache-funzioni-con-query-incorporate` §5quinquies (giro 1b).
+La stessa domanda, risolutore col modo `fattura` più regola del perimetro, è scritta anche direttamente in altri verbi: i verbi di pagamenti che abbinano o prenotano fatture (`pagamenti.fn_crea_sistemazione`, `pagamenti.fn_prenota_fatture_distinta`, `pagamenti.fn_get_cliente_fattura_da_abbinare`, `pagamenti.fn_get_ripensamento_fuori_capienza`) e `vendite.fn_sync_contabili_fondo_fattura`. Due scritture della stessa composizione, e i commenti delle copie si sono già allontanati dal codice.
+
+---
+
+### Test
+
+* `db/pgtap/rls/test-rls-fatture-residuo.sql`, `db/pgtap/rls/test-rls-fatture-stampa-coda.sql` — il perimetro delle tabelle della fattura, che oggi passa da `script.fn_scope_ef_perimetro`; la funzione vi compare solo nei commenti.
+
+---
+
+### Note di migrazione
+
+* 2026-10-18 — l'emittente si chiede al risolutore invece di leggerlo sotto la RLS della riga di partenza, con le stesse risposte; nello stesso giro le policy smettono di chiamarla e passano a `script.fn_scope_ef_perimetro`.
+* 2026-12-04 — per lo scope del cliente la strada della fattura è il modo `fattura` di `script.fn_resolve_controparte_ba_id`; prima la davano `fn_resolve_controparte_sr_id` e, ancora prima, `fn_scope_ba_ownership_via_fattura`, tutte e due ritirate.
+
+---
 
 {% include-markdown "signature-core.md" %}

@@ -1,129 +1,85 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_messaggio`
 
-> 👀 **Vedi anche**
-
-> Approfondimenti tabelle:   
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-[config.messaggi_errore](/dbzero/config/tabelle/messaggi_errore)  
-
-
-La funzione **`script.fn_get_messaggio(p_codice text, p_valore text DEFAULT NULL, p_lingua text DEFAULT NULL) RETURNS text`** recupera e formatta un messaggio dall’archivio centralizzato, con supporto per placeholder e internazionalizzazione.
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [config.messaggi_errore](/dbzero/config/tabelle/messaggi_errore) — il catalogo dei testi, per codice e lingua
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — la usa per la frase dell'errore che solleva
+>
+> Guide:
+>
+> * [Messaggi di Errore e Generazione Log](/guide/Messaggi-di-Errore-e-Generazione-Log) — il catalogo e la lingua dei messaggi
 
 ---
+
 ### 🎯 Scopo Principale
-* **Centralizzare i testi**
-  Conservare tutti i messaggi (errori, avvisi, info) in tabella, evitando hard‑coding in trigger, procedure o sorgenti SQL.
-* **Internazionalizzazione avanzata con fallback**
-  Selezionare dinamicamente la lingua di output in base a:
 
-  1. parametro `p_lingua`
-  2. GUC `myapp.user_language` (impostata dal middleware BE per-request)
-  3. default `'it'`
-
-  Post **23-04-2026** (migration `20260423-02-01`) e' attivo il
-  **fallback lingua IT**: se la lingua risolta `lingua_eff` non ha
-  riga per il codice richiesto, la funzione ricade su `lingua='it'`
-  invece di ritornare il placeholder. Solo se nemmeno `'it'` ha
-  riga viene restituito il placeholder legacy
-  `[MESSAGGIO NON DEFINITO: <codice>]`. Questo permette il rollout
-  incrementale delle traduzioni EN senza dover tradurre tutti i
-  codici in un solo colpo.
-* **Placeholder dinamici**
-  Utilizzare `format()` per sostituire i placeholder `%s` nel template con i valori runtime, abilitando messaggi parametrizzati.
+Restituisce il testo di un codice del catalogo dei messaggi nella lingua richiesta, con ripiego
+sull'italiano. Non fallisce mai: per un codice assente restituisce un segnaposto che lo nomina.
 
 ---
 
-### Parametri di Input
+### La lingua: tre livelli e un ripiego
 
-| Nome       | Tipo   | Default |Descrizione                                           |
-| ---------- | ------ | ------- |----------------------------------------------------- |
-| `p_codice` | `text` | —       | Codice del messaggio (`codice` in `config.messaggi_errore`). |
-| `p_valore` | `text` | `NULL`  | Valore da sostituire al placeholder `%s`; se `NULL`, nessuna         sostituzione viene applicata.|
-| `p_lingua` | `text` | `NULL`  | Lingua desiderata (es. `it`, `en`); se `NULL`, usa `myapp.user_language` o fallback a `it`. |
+La lingua si sceglie così, la prima che c'è:
 
----
+1. la lingua passata alla chiamata;
+2. la lingua della sessione, `myapp.user_language`, che il backend imposta a ogni richiesta;
+3. l'italiano.
 
-### Comportamento Interno
-
-1. **Determinazione lingua effettiva**
-
-   ```plpgsql
-   lingua_eff := coalesce(
-     p_lingua,
-     current_setting('myapp.user_language', true),
-     'it'
-   );
-   ```
-2. **Recupero del template con fallback lingua** (post 23-04-2026)
-
-   Single-query che preferisce la lingua richiesta ma ricade su `'it'`
-   se manca: ordering booleano + LIMIT 1 garantisce che la riga con
-   `lingua = lingua_eff` vinca, altrimenti passa quella `'it'`.
-
-   ```plpgsql
-   SELECT messaggio
-     INTO tmpl
-     FROM config.messaggi_errore
-    WHERE codice = p_codice
-      AND lingua IN (lingua_eff, 'it')
-    ORDER BY (lingua = lingua_eff) DESC
-    LIMIT 1;
-   ```
-
-   Quando `lingua_eff = 'it'` la IN degenera a singolo valore, la
-   ORDER BY e' idempotente e il LIMIT 1 restituisce il match esatto
-   (comportamento legacy).
-
-3. **Messaggio non definito** (nessuna lingua disponibile, nemmeno `'it'`)
-
-   * Se `tmpl IS NULL`, restituisce:
-
-     ```text
-     [MESSAGGIO NON DEFINITO: <p_codice>]
-     ```
-4. **Sostituzione placeholder**
-
-   * Se `p_valore IS NOT NULL`, restituisce:
-
-     ```plpgsql
-     format(tmpl, p_valore)
-     ```
-   * Altrimenti restituisce `tmpl` originale.
+Se il codice non ha la riga in quella lingua, si prende la riga italiana. Così le traduzioni si possono
+aggiungere un codice alla volta, senza che un codice non ancora tradotto resti muto.
 
 ---
 
-### Valore di Ritorno
+### Il codice assente non è un errore
 
-* **`text`**
-  Messaggio finale, con eventuale sostituzione di `%s` applicata.
+Se il codice non ha righe né nella lingua scelta né in italiano, la funzione restituisce
+`[MESSAGGIO NON DEFINITO: <codice>]`. Chi legge vede quale codice manca; chi chiama non deve gestire
+un errore dentro il percorso che sta già riportando un errore.
 
----
-
-### Volatilita'
-
-**`STABLE`** (post 23-04-2026). La fn legge da `config.messaggi_errore`
-quindi il risultato cambia tra query diverse se la tabella viene
-modificata, ma resta costante all'interno di una singola query. La
-versione pre-23-04-2026 era marcata `IMMUTABLE` per errore — bug
-latente: il planner poteva cachare risultati stantii dopo UPDATE dei
-seed. Corretto nella stessa migration che ha introdotto il fallback
-lingua.
+Un codice **ritirato** (con `obsoleto_dal` valorizzato) si risolve ancora: un errore già registrato
+col codice vecchio deve restare leggibile.
 
 ---
 
-### Vantaggi Operativi
+### È `STABLE`, non `IMMUTABLE`
 
-* **Manutenzione semplificata**
-  Modifiche ai messaggi avvengono unicamente in tabella, senza interventi su sorgenti PL/pgSQL.
-* **Coerenza e uniformità**
-  Un solo punto di definizione e recupero per tutti i testi applicativi.
-* **Internazionalizzazione flessibile**
-  Supporto per lingua utente tramite GUC e fallback gerarchico.
-* **Messaggi parametrizzati**
-  Placeholder `%s` sostituiti dinamicamente, per contesti runtime variabili.
-* **Best practice**
-  Separazione tra codici di business e contenuti testuali, migliorando qualità e riusabilità.
+Legge una tabella: il risultato è lo stesso dentro una query, ma cambia quando cambia il catalogo.
+Dichiarata immutabile, il pianificatore potrebbe riusare un testo vecchio dopo una modifica del
+catalogo.
 
 ---
 
-> **“Centralizzare e parametrizzare i messaggi in tabella con supporto multilingua e placeholder `%s` è una best practice per mantenere il codice pulito, manutenibile e traducibile.”**
+### ⚠️ Che cosa oggi non copre
+
+* Il valore singolo per un segnaposto, che la funzione sostituisce nel testo quando lo riceve, oggi non
+  lo passa nessuno: i due chiamanti, `script.fn_log_and_raise_error` e
+  `vendite.fn_ddt_riga_componenti_preview`, chiedono il testo grezzo. I valori di un errore sollevato
+  li sostituisce `script.fn_log_and_raise_error`, che ne accetta più d'uno.
+
+---
+
+### Test
+
+* `db/pgtap/script/test-fn-get-messaggio-fallback-lingua.sql` — la cascata delle lingue e il ripiego
+  sull'italiano.
+* `db/pgtap/config/test-codici-errore-obsoleto-dal.sql` — un codice ritirato si risolve ancora.
+* `db/pgtap/config/test-codici-errore-identita.sql` — la legge per verificare il testo di un codice.
+
+---
+
+### Note di migrazione
+
+* 2026-04-23 — nasce il ripiego sull'italiano, e la funzione diventa `STABLE`: prima era dichiarata
+  `IMMUTABLE`.
+
+---
+
+{% include-markdown "signature-core.md" %}

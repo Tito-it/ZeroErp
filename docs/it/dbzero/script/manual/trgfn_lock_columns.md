@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_lock_columns`
 
-> **Ultimo aggiornamento**: 18 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -92,6 +92,15 @@ argomenti a coppie gira sempre, anche a porta aperta.
 
 Serve a non dover spegnere e riaccendere il trigger: è la stessa forma dell'override delle
 cancellazioni di `script.trgfn_delete_block_by_guc`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **Un trigger montato senza argomenti non dà il codice del montaggio sbagliato.** Senza argomenti il conteggio delle
+  coppie è vuoto: il controllo «dispari» non scatta, e il ciclo sulle coppie si ferma con un errore tecnico grezzo del
+  database al posto di `E_ARGOMENTI_A_COPPIE`. L'automazione monta il trigger sempre con argomenti; il caso riguarda un
+  montaggio a mano.
 
 ---
 

@@ -1,68 +1,32 @@
-## 📚 Documentazione Vista: `script.vw_stati_estesi`
+## 📘 Documentazione Concettuale – Vista `script.vw_stati_estesi`
 
-> 👀 **Vedi anche:**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-Approfondimento tabelle:      
+> 👀 **Vedi anche**
 >
-[config.stati](/dbzero/config/tabelle/stati)
+> Approfondimento tabelle:
+>
+> * [config.stati](/dbzero/config/tabelle/stati) — le nazioni, di cui la vista è una proiezione
 
 ---
+
 ### 🎯 Scopo Principale
-La vista `script.vw_stati_estesi` fornisce un accesso **arricchito** ai dati della tabella `config.stati`, estraendo e presentando in colonne dedicate alcune informazioni aggiuntive memorizzate nel campo JSON `extra_country`.
+
+Proietta le nazioni di `config.stati` portando in colonne proprie tre informazioni che la tabella tiene nel campo `extra_country`: il codice ISTAT, il codice catastale e lo stato d'utilizzo.
+
+Qui «stato» vuol dire paese: la vista non ha a che fare con gli stati dei documenti.
 
 ---
 
-### Struttura
+### Che cosa aggiunge alla tabella
 
-| Colonna             | Fonte                               | Descrizione                         |
-| ------------------- | ----------------------------------- | ----------------------------------- |
-| `id`                | `config.stati.id`                   | Identificativo stato                |
-| `descrizione`       | `config.stati.descrizione`          | Nome esteso dello stato             |
-| `sigla_stato`       | `config.stati.sigla_stato`          | Sigla nazionale dello stato         |
-| `codice_iso2`       | `config.stati.codice_iso2`          | Codice ISO a 2 lettere              |
-| `codice_iso3`       | `config.stati.codice_iso3`          | Codice ISO a 3 lettere              |
-| `codice_telefonico` | `config.stati.codice_telefonico`    | Prefisso telefonico internazionale  |
-| `continente`        | `config.stati.continente`           | Continente di appartenenza          |
-| `codice_istat`      | `extra_country['codice_istat']`     | Codice ISTAT dello stato            |
-| `codice_catastale`  | `extra_country['codice_catastale']` | Codice catastale (dove applicabile) |
-| `stato_utilizzo`    | `extra_country['stato_utilizzo']`   | Stato di utilizzo (flag operativo)  |
+Le colonne anagrafiche della nazione restano quelle della tabella; le tre estratte dal campo `extra_country` escono come testo, senza tipo, e sono vuote dove la nazione non le ha. Per cambiarle si modifica `extra_country` nella tabella: la vista non ha dati suoi.
 
 ---
 
-### Dettagli tecnici
+### ⚠️ Che cosa oggi non copre
 
-* Il campo `extra_country` è di tipo JSON/JSONB nella tabella sorgente.
-* La vista usa l'operatore `->>` per estrarre i valori come testo.
-* I valori estratti non sono tipizzati (ritornano `text`).
-
----
-
-### Esempio di utilizzo
-
-```sql
--- Elenco di tutti gli stati con codice ISTAT e stato utilizzo
-SELECT descrizione, codice_iso2, codice_istat, stato_utilizzo
-FROM script.vw_stati_estesi
-ORDER BY descrizione;
-```
-
-**Output di esempio:**
-
-```
- descrizione   | codice_iso2 | codice_istat | stato_utilizzo
----------------+-------------+--------------+---------------
- Italia        | IT          | 100          | attivo
- Francia       | FR          | 200          | attivo
- Stati Uniti   | US          |              | non_attivo
-```
-
----
-
-### Note operative
-
-* La vista semplifica l’accesso ai dati “estesi” evitando di dover scrivere manualmente le estrazioni JSON.
-* Utile per reportistica e query di configurazione che richiedono metadati standardizzati sugli stati.
-* Per aggiornare i valori derivati (`codice_istat`, `codice_catastale`, `stato_utilizzo`) è necessario modificare il campo `extra_country` nella tabella `config.stati`.
+* Nessun oggetto del database la legge, e nemmeno il backend o il frontend: chi ha bisogno dei codici ISTAT o catastali di una nazione li legge dalla tabella.
 
 ---
 

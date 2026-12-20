@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/trgfn_padri_esistenti.md" %}
 # ⚙️ Funzione `trgfn_padri_esistenti`
 
 ```sql

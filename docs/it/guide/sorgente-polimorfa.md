@@ -13,6 +13,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [script.fn_sorgente_chiave](/dbzero/script/funzioni/fn_sorgente_chiave) — il BB che scrive: da tipo e chiave, la coppia di colonne giusta
+> * [script.fn_sorgente_provenienza](/dbzero/script/funzioni/fn_sorgente_provenienza) — la porta dei verbi: dal codice del tipo e da una chiave, la terna da scrivere
 > * [script.trgfn_guard_sorgente](/dbzero/script/funzioni/trgfn_guard_sorgente) — il guard unico: forma, esistenza, riga del documento
 > * [script.fn_sorgente_documento](/dbzero/script/funzioni/fn_sorgente_documento) — il BB che risolve: id, uid e numero del documento
 > * [script.trgfn_sorgente_in_uscita](/dbzero/script/funzioni/trgfn_sorgente_in_uscita) — che cosa succede ai figli quando si cancella l'origine
@@ -94,6 +95,7 @@ Nessuno scrive o legge la provenienza a mano: ogni domanda ha **un** pezzo che r
 | Domanda | Chi risponde |
 | --- | --- |
 | **che cosa scrivo?** (ho un tipo e una chiave qualsiasi, id o uid) | [`script.fn_sorgente_chiave`](/dbzero/script/funzioni/fn_sorgente_chiave) — restituisce la coppia `sorgente_id` / `sorgente_uid` da scrivere, traducendo la chiave dell'altra specie |
+| **che cosa scrivo, se il tipo lo conosco per codice?** (un verbo che genera righe da un documento) | [`script.fn_sorgente_provenienza`](/dbzero/script/funzioni/fn_sorgente_provenienza) — cerca il tipo per `codice_interno`, solleva se il codice non è un tipo, e passa il resto a `fn_sorgente_chiave`: restituisce la terna tipo, `sorgente_id`, `sorgente_uid` |
 | **è giusta?** (al momento di scrivere) | [`script.trgfn_guard_sorgente`](/dbzero/script/funzioni/trgfn_guard_sorgente) — il guard unico, montato su ogni tabella che dice «nasce da» |
 | **che documento è?** (id, uid, numero) | [`script.fn_sorgente_documento`](/dbzero/script/funzioni/fn_sorgente_documento) — una riga sempre, mai un errore: una provenienza che non si risolve fa sparire l'azione, non rompe la lista |
 | **in che stato è?** | [`script.vw_stato_sorgente`](/dbzero/script/views/vw_stato_sorgente) — lo stato nel vocabolario comune |
@@ -178,8 +180,8 @@ suo guard del cliente rifiuta un altro tipo (`E_RESO_SORGENTE_NON_DDT`).
 ## 7. Aggiungere una tabella che «nasce da»
 
 1. le colonne del §2, nullable, con il `CHECK` di forma;
-2. il verbo che scrive la riga ottiene la coppia di colonne da `script.fn_sorgente_chiave`, e non
-   la compone da sé;
+2. il verbo che scrive la riga ottiene le colonne da `script.fn_sorgente_provenienza`, se conosce il
+   tipo per codice, o da `script.fn_sorgente_chiave`, se ne ha l'id, e non le compone da sé;
 3. il guard unico montato con il livello minimo e l'azione in cancellazione;
 4. l'unicità solo se il dominio ha una regola, sulla chiave giusta;
 5. il lato «in uscita» sul documento d'origine non si scrive: lo monta la convergenza dal

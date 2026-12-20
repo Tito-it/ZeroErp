@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_ddt_merce.md" %}
 # ⚙️ Funzione `fn_check_ddt_merce`
 
 ```sql

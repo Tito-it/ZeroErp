@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -415,8 +415,10 @@ l'applicazione, con l'utente tecnico di quell'azienda, e sono filtrati come gli 
 li legge, cosa succede quando mancano) è nel [Contratto GUC `app.*`](/guide/contratto-guc-app).
 
 Le tre dell'identità (`current_identita_id`, `ruolo_applicativo`, `soggetto_ruolo_id`) vanno **tutte o
-nessuna**: le policy sono fail-closed quando ne manca una. `script.fn_current_identita_context()`
-legge la tripla campo per campo: un valore che manca è `NULL`.
+nessuna**: le policy sono fail-closed quando ne manca una. Le policy le leggono direttamente, una per
+una; `script.fn_current_identita_context()` legge la tripla campo per campo (un valore che manca è
+`NULL`) per chi ne vuole più di una, come il profilo dell'utente
+([Contratto GUC §6](/guide/contratto-guc-app)).
 
 ### 6.3 Defense-in-depth, non sostituzione
 
@@ -443,7 +445,7 @@ nasce `PORTALE`.
 Le figlie (righe, scadenze, indirizzi) non la ripetono: la leggono dal padre. Gli acquisti non hanno
 canale, perché nascono tutti all'interno.
 
-**Il canale non cambia.** Un trigger per tabella (`…_a10_canale_origine_immutable_upd`)
+**Il canale non cambia.** Un trigger per tabella (`…_a03_canale_origine_immutable_upd`)
 rifiuta la modifica: la colonna racconta l'origine, non l'ultimo che ha toccato la riga. Un ordine
 `PORTALE` modificato da un operatore resta `PORTALE`; l'ultimo editor è in `user_update` e nel giornale
 pratiche.

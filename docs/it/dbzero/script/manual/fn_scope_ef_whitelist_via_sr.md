@@ -1,84 +1,72 @@
-## Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_sr`
+## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_sr`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-[Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls)
+> 👀 **Vedi anche**
 >
-**Funzioni correlate:**
+> Approfondimento tabelle:
 >
-[script.fn_scope_ef_whitelist](/dbzero/script/funzioni/fn_scope_ef_whitelist) (adapter PK / entry-point)
-> [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) (canonica)
+> * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — il legame fra il soggetto-ruolo e l'azienda emittente
 >
-**Tabelle correlate:**
+> Approfondimento funzioni:
 >
-[anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali)
+> * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la regola del perimetro su un emittente
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — la strada dalla riga all'emittente, modo `soggetto_ruolo`
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto che usano le policy
+> * [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste) — uno dei controlli anagrafici che la usano
+>
+> Guide:
+>
+> * [Soggetti e ruoli anagrafici](/guide/soggetti-e-ruoli-anagrafici)
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti)
+> * [Linee guida SQL — §10.3 la logica di scope](/linee-guida-sql#103-logica-di-scope-in-funzioni-scriptfn_scope_)
 
 ---
+
 ### 🎯 Scopo Principale
-(rev 2026-06-01)
 
-Adapter **SR** dello scope `EF_WHITELIST`: per le tabelle che portano
-l'emittente con la convenzione **`emittente_soggetto_ruolo_id`**
-(`vendite.fatture`, `vendite.fatturazione_lotti`), risolve il `soggetto_ruolo`
-emittente alla chiave nativa della whitelist (`emittente_fiscale_id`, PK) e
-**delega** alla canonica `script.fn_check_user_emittente_scope`.
-
-Nessuna logica di whitelist è ri-scritta qui: la regola vive una sola volta
-nella canonica.
+Dice se l'utente ha nel proprio perimetro l'azienda emittente indicata col suo **soggetto-ruolo**, la forma in cui fatture, lotti e altri documenti scrivono l'emittente. È un adattatore: traduce il soggetto-ruolo nell'azienda e chiede la risposta alla regola del perimetro.
 
 ---
 
-### Parametri di input
+### La strada fino all'emittente
 
-| Parametro | Tipo | Descrizione |
-|-----------|------|-------------|
-| `p_auth_user_id` | `integer` | Utente applicativo (dal GUC `app.current_user_id`). |
-| `p_emittente_sr_id` | `anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE` | `soggetto_ruolo_id` dell'emittente target (colonna `emittente_soggetto_ruolo_id`). |
+La traduzione la fa `script.fn_resolve_emittente_fiscale_id` col modo `soggetto_ruolo`, che legge da proprietario. Un soggetto-ruolo che non è un'azienda emittente non si traduce, e l'emittente risulta vuoto.
 
----
-
-### Output
-
-`BOOLEAN` — esito della canonica. Vedi
-[`fn_scope_ef_whitelist`](/dbzero/script/funzioni/fn_scope_ef_whitelist) per la
-tabella di semantica completa.
+La risposta è quella di `script.fn_check_user_emittente_scope`, che ha le sue regole nella propria scheda: in breve, sì se l'azienda è nel perimetro dell'utente, no per un utente senza perimetro, e solo l'azienda attiva quando la sessione ne ha fissata una. Una riga che non esiste non ha emittente: la risposta è no per chi ha un perimetro, sì per chi le vede tutte (il super admin, quando la sessione non ha un'azienda attiva).
 
 ---
 
-### Risoluzione SR → PK
+### Chi la usa
 
-```
-emittente_soggetto_ruolo_id (= p_emittente_sr_id)
-    → emittenti_fiscali.soggetto_ruolo_id
-    → emittenti_fiscali.id  (= emittente_fiscale_id)
-    → fn_check_user_emittente_scope(auth_user_id, emittente_fiscale_id)
-```
-
-> **Nota fail-closed**: se l'`emittente_sr_id` non è mappato in
-> `emittenti_fiscali` (riga orfana), la risoluzione dà `NULL` e la canonica
-> con `emittente_fiscale_id` NULL ritorna `false` per operatori con whitelist
-> valorizzata (la riga risulta invisibile). Su whitelist vuota / super_admin
-> ritorna `true`.
+* Tre controlli dell'anagrafica: `anagrafiche.fn_guard_gestione_veste`, `anagrafiche.fn_check_verifica_soggetto`, `anagrafiche.fn_check_correzione_id_fiscale`, sulle aziende con cui il soggetto ha rapporti.
+* Il backend dei pagamenti (`pagamenti_repository.py`), per sapere se un'azienda è nel perimetro dell'utente in sessione.
 
 ---
 
-### Regole implementative
+### ⛔ Non sta nelle policy
 
-* `LANGUAGE sql`, `STABLE`: inlineable nei predicati `USING`.
-* Speculare a `fn_scope_ef_whitelist_via_fattura` (che risolve via fattura → SR).
+Nessuna policy la chiama: le policy confrontano il perimetro con `script.fn_scope_ef_perimetro`, che riceve il perimetro calcolato una volta per istruzione, mentre questa funzione lo ricalcolerebbe a ogni riga. Il presidio `test-scope-ef-perimetro-una-volta-per-istruzione-v1` rifiuta ogni adattatore `fn_scope_ef_whitelist_via_*` in una policy.
 
 ---
 
-### ⭐ rev 2026-10-18 — chiede l'emittente al risolutore, e non sta più nelle policy
+### ⚠️ Che cosa oggi non copre
 
-ChangeSet `20261018-32`: l'emittente lo chiede a
-[`fn_resolve_emittente_fiscale_id`](fn_resolve_emittente_fiscale_id.md) (modo
-`soggetto_ruolo`, `SECURITY DEFINER`) invece di leggere il padre sotto la sua RLS: la
-strada documento → emittente è scritta una volta, e una chiamata non riesegue la
-policy del padre. Stesse risposte. Resta per la domanda su **un** emittente
-(verbi, guard, backend); le policy non la chiamano più (`20261018-33`): calcolano
-il perimetro una volta per istruzione con
-[`fn_scope_ef_perimetro`](fn_scope_ef_perimetro.md). Brief
-`brief-db-plancache-funzioni-con-query-incorporate` §5quinquies (giro 1b).
+La stessa domanda, risolutore col modo `soggetto_ruolo` più regola del perimetro, è scritta anche direttamente in altri verbi: `pagamenti.fn_conferma_sistemazione`, `pagamenti.fn_annulla_sistemazione`, `pagamenti.fn_modifica_ente_incasso`, `vendite.fn_applica_cancellazione_fondo_fattura`. Due scritture della stessa composizione.
+
+---
+
+### Test
+
+* `db/pgtap/script/test-fn-scope-ef-whitelist.sql` — l'azienda nel perimetro dà sì, un soggetto-ruolo che non è un'azienda dà no.
+* `db/pgtap/script/test-emittente-attivo-impersonazione-scope.sql` — con un'azienda attiva in sessione, un soggetto-ruolo che non si traduce dà no.
+
+---
+
+### Note di migrazione
+
+* 2026-10-18 — l'emittente si chiede al risolutore invece di leggerlo sotto la RLS della riga di partenza, con le stesse risposte; nello stesso giro le policy smettono di chiamarla e passano a `script.fn_scope_ef_perimetro`.
+
+---
 
 {% include-markdown "signature-core.md" %}

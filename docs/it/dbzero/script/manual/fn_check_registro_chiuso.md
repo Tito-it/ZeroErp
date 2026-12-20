@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_registro_chiuso`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,13 +19,14 @@
 > Guide:
 >
 > * [Linee guida SQL](/linee-guida-sql) — §12.5 la madre chiama la check
+> * [Gestione del magazzino](/guide/gestione-magazzino) — l'inventario e il registro
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Dice se un articolo, in un magazzino, accetta ancora un movimento di un certo giorno.** Risponde
-`[]` se sì; altrimenti un motivo solo, che nomina l'inventario che ha chiuso quel giorno.
+Dice se un articolo, in un magazzino, accetta ancora un movimento di un certo giorno; se no, risponde con un motivo
+solo, che nomina l'inventario che ha chiuso quel giorno.
 
 Un inventario registrato dice quanta merce c'era alla fine del suo giorno, e corregge il registro
 della differenza. Se dopo si scrive un movimento con la data di quel giorno, o di uno precedente,
@@ -74,6 +75,9 @@ propria `reason_key`, con le parole del suo documento.
 L'annullo di una bolla o di un reso non la incontra: lo storno porta il momento in cui avviene, e un
 inventario si registra solo a giorno finito.
 
+Gira coi diritti di chi la chiama: sotto la sicurezza di riga vede gli inventari del perimetro di chi
+chiede.
+
 Il giorno è quello dell'azienda: chi ha un istante lo converte prima con
 [script.fn_giorno_operativo](/dbzero/script/funzioni/fn_giorno_operativo).
 
@@ -100,7 +104,7 @@ Il giorno è quello dell'azienda: chi ha un istante lo converte prima con
 
 ### Note di migrazione
 
-* 2026-12-10 — nasce con il taglio dell'inventario alla sua data (`brief-db-revisione-magazzino`).
+* 2026-12-10 — nasce con il taglio dell'inventario alla sua data.
 
 ---
 

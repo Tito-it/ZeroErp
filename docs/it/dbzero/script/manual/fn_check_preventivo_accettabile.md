@@ -1,42 +1,98 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_check_preventivo_accettabile(bigint, date)`
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_preventivo_accettabile`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [script.fn_check_preventivo_emettibile](/dbzero/script/funzioni/fn_check_preventivo_emettibile) ·
-> [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) ·
-> [vendite.trgfn_preventivi_guard_transizione](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione) ·
-> [script.fn_available_actions_preventivo](/dbzero/script/funzioni/fn_available_actions_preventivo) ·
-> guida [Gestione preventivi](/guide/gestione-preventivi) §3.1
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi](/dbzero/vendite/tabelle/preventivi) — il documento di cui si chiede l'accettazione, e il suo «Valido al»
+>
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_preventivi_guard_transizione](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione) — il guard che, entrando nello stato di accettazione, solleva il primo motivo
+> * [script.fn_available_actions_preventivo](/dbzero/script/funzioni/fn_available_actions_preventivo) — la capability che spegne «Accetta» e mostra il motivo
+> * [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — il building block dei prezzi non autorizzati
+> * [script.fn_check_preventivo_emettibile](/dbzero/script/funzioni/fn_check_preventivo_emettibile) — la gemella dell'emissione
+> * [script.fn_data_operativa](/dbzero/script/funzioni/fn_data_operativa) — il giorno con cui si confronta la validità
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — stati, transizioni e scadenza del preventivo
 
-### 🎯 Scopo
-(31-10-2026 — brief `brief-db-scadenza-preventivi` §8.1, D-2; decisione E-2 di Tid)
+---
 
-**Che cosa impedisce di accettare un preventivo.** Una funzione pura: non solleva e non
-scrive, elenca i motivi. La leggono in due: il guard di transizione, che entrando in
-`ACCETTATO` solleva il primo, e la capability, che spegne «Accetta» e mostra il motivo.
-Bottone e database non possono dire due cose diverse.
+### 🎯 Scopo Principale
+
+Elenca i motivi che impediscono di accettare un preventivo; se si può accettare, risponde con un elenco vuoto.
+
+La leggono in due: il guard di transizione, che entrando nello stato di accettazione solleva il primo motivo, e la
+capability del preventivo, che spegne «Accetta» e mostra lo stesso motivo. Il pulsante e il rifiuto del database non
+possono dire due cose diverse.
+
+---
 
 ### I motivi, in ordine
 
-| # | Motivo | Codice | Quando |
+| Ordine | Motivo | Codice | Quando |
 | --- | --- | --- | --- |
-| 1 | La validità è finita | `E_PREV_VALIDITA_SCADUTA` | «Valido al» è prima di oggi |
-| 2 | Un prezzo non autorizzato | dai motivi di `script.fn_check_prezzi_autorizzati` | un prezzo in attesa o rifiutato, su righe o componenti attivi |
+| 1 | La validità è finita | `E_PREV_VALIDITA_SCADUTA` | «Valido al» è prima della data operativa |
+| 2 | Un prezzo non autorizzato | i codici di `script.fn_check_prezzi_autorizzati` | un prezzo in attesa di approvazione o rifiutato, su righe o componenti attivi |
 
-* **«Valido al» è l'ultimo giorno valido**: il giorno stesso si accetta, dal giorno dopo no.
-  È lo stesso confronto del job delle scadenze.
-* **Senza «Valido al» il preventivo non scade.**
-* La regola non aspetta il job: fra la fine della validità e la sua corsa il preventivo è
-  ancora `EMESSO`, e non si accetta lo stesso. La strada per riproporlo è la revisione.
+La validità viene prima: un prezzo si può ancora aspettare, una validità finita non torna. Il motivo della validità
+porta nei `valori` il numero del preventivo e la data, che riempiono la frase del messaggio.
 
-### La data entra come parametro
+---
 
-Il guard è un trigger `BEFORE ROW` sulla testata che sta cambiando: rileggere «Valido al»
-dalla tabella darebbe la riga di prima. Per questo la data è un argomento, senza valore di
-default: il guard passa quella della riga nuova, la capability quella della testata.
+### «Valido al» è l'ultimo giorno valido
 
-### Ritorna
+Il giorno stesso il preventivo si accetta, dal giorno dopo no; senza «Valido al» il preventivo non scade. È lo stesso
+confronto del job notturno delle scadenze, che qui è scritto per conto proprio e non chiama
+`script.fn_validita_finita`.
 
-`[]` se il preventivo si può accettare; altrimenti un array ordinato di
-`{codice, reason, reason_key, dettaglio, valori}`. Un preventivo che non esiste dà `[]`
-(decide il chiamante); un id mancante o non positivo, `E_PARAMETRO_INVALIDO`.
+La regola non aspetta il job: fra la fine della validità e la sua corsa il preventivo è ancora emesso, e non si accetta
+lo stesso. La strada per riproporlo al cliente è la revisione: il motivo non porta un campo da correggere, perché fuori
+dalla bozza «Valido al» non si cambia.
+
+---
+
+### ⭐ La data entra come parametro
+
+Il guard è un trigger `BEFORE ROW` sulla testata che sta cambiando: rileggere «Valido al» dalla tabella darebbe la
+riga di prima. Per questo la data è un argomento obbligatorio: il guard passa quella della riga nuova, la capability
+quella della testata.
+
+---
+
+### Elenca, non rifiuta
+
+La funzione non scrive e non solleva errori di dominio: a rifiutare è il guard. Un preventivo che non esiste non ha
+motivi, e decide il chiamante; un identificativo mancante o non positivo è un errore di programmazione e solleva.
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — identificativo del preventivo nullo o non positivo (sollevato).
+* `E_PREV_VALIDITA_SCADUTA`, `E_DOC_PREZZO_PENDENTE`, `E_DOC_PREZZO_RIFIUTATO` — non li solleva: sono i codici che
+  porta nei motivi.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-preventivo-scadenza-v1.sql` — la validità finita ferma l'accettazione, nel guard e nella
+  capability; il preventivo che scade oggi si accetta ancora.
+
+---
+
+### Note di migrazione
+
+* 2026-09-24 — i prezzi non autorizzati fermano l'accettazione; allora li chiedevano guard e capability ciascuno per
+  sé.
+* 2026-10-31 — nasce, con la validità finita come primo motivo e i prezzi non autorizzati come secondo: guard e
+  capability leggono da qui.
+
+---
+
+{% include-markdown "signature-core.md" %}

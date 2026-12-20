@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `script.trgfn_seed_primo_impianto()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_seed_primo_impianto`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -9,6 +9,10 @@
 > * [dbops.automazione_seed_primo_impianto](/dbzero/dbops/tabelle/automazione_seed_primo_impianto) — dove è montata, e in che forma
 > * [dbops.seed_righe](/dbzero/dbops/tabelle/seed_righe) — il registro che scrive e legge
 > * [ui.lista_preset_colonna](/dbzero/ui/tabelle/lista_preset_colonna) e [ui.lista_preset](/dbzero/ui/tabelle/lista_preset) — la composizione montata in forma figlia, e il suo padre
+>
+> Approfondimento viste:
+>
+> * [config.vw_email_account_seed](/dbzero/config/views/vw_email_account_seed) e [config.vw_email_template_seed](/dbzero/config/views/vw_email_template_seed) — il segno «nata dal seed» per l'interfaccia, dalle stesse funzioni
 >
 > Approfondimento funzioni:
 >
@@ -19,10 +23,6 @@
 > * [dbops.fn_run_automations_seed_primo_impianto](/dbzero/dbops/funzioni/fn_run_automations_seed_primo_impianto) — il giro che la monta
 > * [dbops.fn_seed_riga](/dbzero/dbops/funzioni/fn_seed_riga) — la domanda «nata dal seed», sul registro
 > * [script.trgfn_delete_block_by_guc](/dbzero/script/funzioni/trgfn_delete_block_by_guc) — il blocco della `DELETE` sugli account e sui template, che parla dopo
->
-> Approfondimento viste:
->
-> * [config.vw_email_account_seed](/dbzero/config/views/vw_email_account_seed) e [config.vw_email_template_seed](/dbzero/config/views/vw_email_template_seed) — il segno «nata dal seed» per l'interfaccia, dalle stesse funzioni
 >
 > Guide:
 >
@@ -128,6 +128,16 @@ inserimento lo vede rimesso da `OLD`: deve aprire anche questa porta.
 
 Scrive il registro, che l'applicazione legge soltanto. Chi scrive si riconosce da `session_user`,
 che la `SECURITY DEFINER` non cambia. `search_path` bloccato su `pg_catalog, pg_temp`.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **L'applicazione può montarla su una tabella sua.** La funzione gira col proprietario, e il ruolo dell'applicazione ha
+  il permesso di eseguirla, che per una funzione trigger serve solo a montarla. Il corpo non controlla che la tabella su
+  cui scatta sia del proprietario: montata dall'applicazione su una tabella che può creare (lo schema `django`), farebbe
+  scrivere il registro `dbops.seed_righe` col proprietario. Lo storico, per la stessa ragione, ha il controllo del
+  proprietario e il permesso tolto all'applicazione; questa no.
 
 ---
 

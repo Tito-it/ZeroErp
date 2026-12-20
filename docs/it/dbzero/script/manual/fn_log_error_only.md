@@ -1,151 +1,134 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_log_error_only`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
+> Approfondimento tabelle:
+>
+> * [dbops.error_log](/dbzero/dbops/tabelle/error_log) — il registro in cui scrive
+> * [config.messaggi_errore](/dbzero/config/tabelle/messaggi_errore) — il catalogo da cui prende l'id del codice
+>
 > Approfondimento funzioni:
 >
-> * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) *(log + abort)*
+> * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — registra e solleva, passando da qui
 > * [script.fn_canale_log_stringa](/dbzero/script/funzioni/fn_canale_log_stringa) — la regola unica: se il canale è acceso, e con quale stringa
 > * [script.fn_ensure_logconn](/dbzero/script/funzioni/fn_ensure_logconn) — la connessione persistente `logconn`, il secondo tentativo
-
-
-
-La funzione **`script.fn_log_error_only`** registra **solo** un messaggio in `dbops.error_log` **senza** interrompere l’esecuzione. È ideale per:
-
-* Tracciare attività, eventi o warning che non devono bloccare il flusso applicativo.
-* Loggare informazioni diagnostiche o transazionali di routine.
+> * [dbops.fn_get_or_create_session_tx_id](/dbzero/dbops/funzioni/fn_get_or_create_session_tx_id) — il `tx_id` quando il chiamante non lo passa
+>
+> Guide:
+>
+> * [Messaggi di Errore e Generazione Log](/guide/Messaggi-di-Errore-e-Generazione-Log) — il modello di errore, il setup del canale
+> * [dblink](/postgresql/dblink) — il canale dei registri fuori transazione
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 23-11-25)
-* **Logging “silenzioso”**: inserisce una riga in `dbops.error_log` con contesto ricco, ma **non** solleva eccezioni.
-* **Separazione delle responsabilità**: differenzia chiaramente i casi di **solo tracciamento** da quelli di **error handling critico** (per cui usare `fn_log_and_raise_error`).
+
+Registra un errore in `dbops.error_log` su una connessione separata, così che la riga sopravviva
+all'annullamento della transazione di chi la scrive, e non solleva mai. È il motore di ogni
+registrazione d'errore del database e del backend.
 
 ---
 
-### Comportamento (contratto)
+### ⛔ Non solleva mai
 
-* **Never-throw:** eventuali errori del canale di log vengono **assorbiti** (il chiamante non viene interrotto).
-* **Canale acceso o spento:** lo dice `script.fn_canale_log_stringa`. Con il canale spento (`myapp.log_with_dblink = off`) o non configurato (nessuna stringa di connessione) la funzione emette un `WARNING` e **non registra niente**.
-* **Connessione separata:** il log avviene tramite **`dblink` dedicato** (`logconn`) per **isolare** il logging dalla transazione corrente.
-* **Contesto ricco:** salva area, funzione, codice messaggio, `tx_id` e `context` JSONB.
-* **Resilienza:**
+La funzione serve a **riportare** un errore, e non può essere lei a interrompere chi la chiama. Ogni
+guasto del canale diventa un `WARNING` nel log del server, e la chiamata ritorna normalmente:
 
-  * se il codice non è in `config.messaggi_errore`, usa fallback (`'MESSAGGIO_NON_DEFINITO'`).
-  * se `tx_id` non è passato, viene **recuperato/creato** (es. `dbops.fn_get_or_create_session_tx_id()`).
-* **Idempotenza logica:** ogni chiamata genera una riga (nessun upsert necessario).
+* l'estensione `dblink` non c'è;
+* il canale è spento o non configurato (lo dice `script.fn_canale_log_stringa`);
+* nessun tentativo di scrittura riesce;
+* il codice non è a catalogo, e nemmeno il ripiego `E_MESSAGGIO_NON_DEFINITO`.
 
----
-
-### Firma consigliata
-
-```sql
--- Schema suggerito: script.*  
--- SECURITY DEFINER opzionale se serve accedere a risorse non concesse ai caller
-CREATE OR REPLACE FUNCTION script.fn_log_error_only(
-    p_area          text,
-    p_function_name text,
-    p_error_code    text,
-    p_context       jsonb DEFAULT '{}'::jsonb,
-    p_tx_id         uuid  DEFAULT NULL,
-    VARIADIC p_valori text[]
-) RETURNS void;
-```
+In tutti questi casi la riga **non nasce**: il registro non ha un ripiego dentro la transazione.
 
 ---
 
-### Flusso interno (riassunto)
+### Che cosa si registra
 
-1. **Tx id**: se `p_tx_id IS NULL` → `SELECT dbops.fn_get_or_create_session_tx_id();` (con il canale spento è la sentinella `script.uuid_nil()`).
-2. **Lookup messaggio**: legge `config.messaggi_errore` per lingua (GUC es. `myapp.user_language`). Fallback a `'MESSAGGIO_NON_DEFINITO'`.
-3. **Formatting**: `format(v_msg, VARIADIC p_valori)` (se forniti).
-4. **Il canale**: `script.fn_canale_log_stringa()`. Se restituisce `NULL` (spento o non configurato): `WARNING` e uscita, nessuna scrittura.
-5. **Insert via dblink, primo tentativo**: `dblink_exec(<stringa del canale>, $$INSERT ...$$)`.
-6. **Secondo tentativo**: se il primo fallisce, `script.fn_ensure_logconn()` apre o ritrova `logconn` e l'INSERT si riprova lì.
-7. **Cattura errori**: qualsiasi eccezione viene intercettata e **non rilanciata**; se nessun tentativo riesce resta un `WARNING`.
+Una riga di `dbops.error_log` porta l'area, il nome della funzione, l'id della riga di catalogo del
+codice, il contesto e il `tx_id`.
 
----
-
-### Prerequisiti
-
-* Estensione **`dblink`** installata nel DB dell’applicazione.
-* Una stringa di connessione per il canale: **`myapp.logconn`** se valorizzato, altrimenti **`myapp.dblink_log_connection`** (in Zero ERP `'service=zeroerp_log'`, impostata per ruolo dal provisioning del canale). Il DB di logging può coincidere con quello applicativo.
-* L'interruttore **`myapp.log_with_dblink`** non a `off` (assente vale acceso). La regola completa è in [script.fn_canale_log_stringa](/dbzero/script/funzioni/fn_canale_log_stringa).
-* Tabella **`dbops.error_log`** esistente.
+* **Il codice.** Si prende la riga del catalogo nella lingua di sessione (`myapp.user_language`) se
+  esiste, altrimenti quella italiana, e se ne registra l'id.
+* **Il codice che non è a catalogo** non fa perdere la registrazione: la riga prende l'id di
+  `E_MESSAGGIO_NON_DEFINITO`, e il codice originale entra nel contesto sotto la chiave
+  `codice_errore_originale`, perché il registro conserva solo l'id.
+* **Il `tx_id`.** Se il chiamante passa `NULL` — ed è la regola: il `tx_id` di un errore è la
+  transazione in cui succede — lo dà `dbops.fn_get_or_create_session_tx_id`. Con il canale spento è
+  la sentinella `script.uuid_nil`.
 
 ---
 
-### Sicurezza & Permessi
+### Due tentativi sul canale
 
-* Per **logging out-of-transaction** via `dblink` senza password in GUC, **la funzione deve essere `SECURITY DEFINER`** e **owner superuser** (es. `postgres`).
-  In caso contrario, il caller non superuser riceve `2F003` (password/GSSAPI richiesti).
-* Usare un utente dedicato ai log (es. `zeroerp_log`) con privilegi **minimi** su `dbops.error_log`.
-* Configurare **`pg_service.conf` + `.pgpass`** sul server PostgreSQL (utente OS `postgres`) per il service usato da `myapp.dblink_log_connection`.
-* In modalità `SECURITY DEFINER`, mantenere `search_path` ristretto e garantire `GRANT EXECUTE` solo ai ruoli necessari.
-* Il **caller** necessita solo di `EXECUTE` sulla funzione; i permessi sulla tabella di log sono gestiti sul lato remoto via `dblink`.
+1. Si scrive con la stringa di connessione del canale: una connessione nuova a ogni chiamata.
+2. Se fallisce, si apre o si ritrova la connessione persistente `logconn` con
+   `script.fn_ensure_logconn`, e si riprova lì.
 
----
-
-### Esempio d’uso (PL/pgSQL)
-
-```plpgsql
-BEGIN
-  -- ... logica applicativa ...
-EXCEPTION WHEN OTHERS THEN
-  PERFORM script.fn_log_error_only(
-    p_area           => 'service',
-    p_function_name  => 'sync_customer',
-    p_error_code     => 'E_SYNC_WARN',
-    p_context        => jsonb_build_object('customer_id', v_id, 'note', 'retry scheduled'),
-    p_tx_id          => NULL,
-    VARIADIC p_valori => ARRAY[coalesce(SQLERRM, 'n/a')]
-  );
-  -- prosegue senza RAISE
-END;
-```
+Il primo tentativo è quello di ogni giorno; `logconn` è il ripiego, non la strada principale.
 
 ---
 
-### Troubleshooting
+### ⚠️ Gira come `postgres`
 
-* **`dblink` non configurato o canale spento** → la funzione continua “a vuoto” (non lancia, emette un `WARNING`). Verificare `myapp.log_with_dblink` (non deve valere `off`), la stringa `myapp.logconn` / `myapp.dblink_log_connection` e l’operatività di `script.fn_ensure_logconn()`.
-* **Errore `2F003` (password/GSSAPI richiesti)** → la funzione non è `SECURITY DEFINER` o non è owner superuser; verificare anche `pg_service.conf/.pgpass`.
-* **Messaggio non trovato** → verificare `config.messaggi_errore` o la lingua corrente; con fallback non si blocca.
+È `SECURITY DEFINER` con proprietario `postgres`, e il percorso di ricerca è fissato nella
+definizione. Non è una scelta: `dblink` rifiuta a chi non è superuser una connessione senza password,
+e la stringa del canale è un servizio (`pg_service.conf` e `.pgpass` sul server), non una password in
+chiaro. Il setup del canale sta nella guida dei messaggi, §«Setup operativo».
 
----
-
-
-### Vantaggi Operativi
-
-* **Non blocca**: permette di tracciare eventi non critici senza interrompere transazioni o logica applicativa.
-* **Contesto ricco**: i campi `messaggio_errore_id`, `context` e `tx_id` garantiscono alta tracciabilità.
-* **Riutilizzabile**: può essere usata in trigger, stored procedure o funzioni PL/pgSQL per attività di auditing o monitoraggio.
-* **Chiarezza**: distingue in modo esplicito il “solo logging” dal “log + abort” (`fn_log_and_raise_error`).
+Per lo stesso motivo un `CREATE OR REPLACE` dal ruolo di migrazione fallisce: la funzione si cambia
+prendendone in prestito la proprietà nello stesso changeSet.
 
 ---
 
-> **“Usa `fn_log_error_only` per il logging passivo—per casi in cui vuoi solo registrare, mai bloccare.”**
+### Chi la chiama
+
+* `script.fn_log_and_raise_error`, per ogni errore che solleva, e per i due avvisi tecnici
+  `W_MESSAGGIO_ARITA` e `W_BERSAGLIO_MALFORMATO`, che si registrano e non si sollevano mai;
+* le funzioni del database che vogliono lasciare traccia di un fatto senza interrompere niente (i
+  codici `W_`);
+* il backend, che registra qui i propri errori di servizio.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* **I valori della frase non si registrano.** La funzione compone il messaggio coi valori passati per
+  i segnaposto, e legge anche causa e soluzione, ma nella riga entra solo l'id del codice: la frase
+  composta e i valori si perdono. Chi vuole ritrovarli nel registro li mette nel contesto.
+* **L'esecuzione è concessa a tutti i ruoli** (`PUBLIC`), come per le altre funzioni dello schema;
+  qui però la funzione gira come `postgres`, e chiunque possa collegarsi al database può scrivere righe
+  nel registro. Se restringerla ai ruoli del progetto è una domanda aperta.
+
+---
+
+### Codici errore
+
+Non ne solleva. Usa per nome il ripiego `E_MESSAGGIO_NON_DEFINITO`, che deve esistere a catalogo.
 
 ---
 
 ### Test
 
-* `db/pgtap/script/test-canale-log-v1.sql` — test 11: con un canale irraggiungibile la funzione non
-  solleva. Test 14: con `myapp.log_with_dblink = off` e un canale che funziona non scrive in
-  `dbops.error_log` (si salta dove il canale non c'è). Test 16: non legge da sé i parametri del
-  canale (presidio sul testo).
+* `db/pgtap/script/test-canale-log-v1.sql` — test 11: con un canale irraggiungibile non solleva.
+  Test 14: con `myapp.log_with_dblink = off` e un canale che funziona non scrive (si salta dove il
+  canale non c'è). Test 16: non legge da sé i parametri del canale.
+* `db/pgtap/script/test-catalogo-messaggi-errore-completo.sql` — test 1: il ripiego
+  `E_MESSAGGIO_NON_DEFINITO` è a catalogo.
+* `db/pgtap/dbops/test-security-definer-search-path-v1.sql` — il percorso di ricerca fissato delle
+  funzioni `SECURITY DEFINER`.
 
 ---
 
 ### Note di migrazione
 
-* 2026-11-04 — il canale lo dice `script.fn_canale_log_stringa` (D26 di `brief-db-revisione-dbops`):
-  prima la funzione ignorava l'interruttore `myapp.log_with_dblink`, e con `off` e la stringa
-  impostata registrava lo stesso fuori transazione; la precedenza di `myapp.logconn`, scritta qui a
-  mano, sta ora nel building block. Firma e variabili prendono i tipi dalle colonne (`%TYPE`); la
-  firma risolta non cambia.
+* 2026-08-03 — la riga di catalogo si cerca nella lingua di sessione con ripiego sull'italiano: prima
+  una sessione non italiana non registrava affatto.
+* 2026-08-07 — il ripiego si chiama `E_MESSAGGIO_NON_DEFINITO` (prima `MESSAGGIO_NON_DEFINITO`).
+* 2026-11-04 — il canale lo dice `script.fn_canale_log_stringa`: prima la funzione ignorava
+  l'interruttore `myapp.log_with_dblink`, e con `off` registrava lo stesso.
 
 ---
 

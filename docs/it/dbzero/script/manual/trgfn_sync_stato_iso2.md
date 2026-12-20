@@ -1,43 +1,46 @@
-## 📘 Documentazione Concettuale – Funzione `script.trgfn_sync_stato_iso2()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_sync_stato_iso2`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-Approfondimento Tabelle:
+> Approfondimento tabelle:
 >
-[config.stati](/dbzero/config/tabelle/stati)
+> * [config.stati](/dbzero/config/tabelle/stati) — da dove legge il codice ISO2
+> * [config.forme_giuridiche](/dbzero/config/tabelle/forme_giuridiche) — una delle due tabelle che la usano
+> * [config.tipi_soggetto_dettaglio](/dbzero/config/tabelle/tipi_soggetto_dettaglio) — l'altra
 >
-Approfondimento Funzioni:
+> Approfondimento funzioni:
 >
-[script.fn_stato_proposto_id](/dbzero/script/funzioni/fn_stato_proposto_id)
+> * [script.fn_stato_id_da_iso2](/dbzero/script/funzioni/fn_stato_id_da_iso2) — la strada opposta, dal codice ISO2 all'id
 
 ---
+
 ### 🎯 Scopo Principale
-* **Sincronizzazione automatica** del campo `stato_iso2` all’interno delle tabelle che lo richiedono.
-* **Garantire coerenza** tra il campo `stato_id` e il relativo `codice_iso2`, estraendolo dinamicamente da `config.stati`.
+
+Copia nella colonna `stato_iso2` di una riga il codice ISO2 dello stato indicato da `stato_id`,
+prima di ogni inserimento e di ogni modifica.
 
 ---
 
-### Collegamenti
+### Una copia del codice, tenuta dalla riga
 
-* **`config.stati`** – tabella sorgente contenente la relazione tra `id` (PK) e `codice_iso2`.
-* La funzione può essere collegata a qualunque tabella che:
-  - Contiene i campi `stato_id` e `stato_iso2`
-  - Richiede aggiornamento automatico del campo `stato_iso2` da lookup su `config.stati`.
+La agganciano due tabelle di configurazione, `config.forme_giuridiche` e
+`config.tipi_soggetto_dettaglio`: tutte e due hanno `stato_id` e la copia `stato_iso2`. Va bene per
+qualunque tabella con quelle due colonne.
+
+In quelle due tabelle `stato_iso2` è obbligatoria: una riga senza stato, o con uno stato che non
+esiste, resta senza codice e viene rifiutata dal vincolo della colonna.
 
 ---
 
-### Dettagli Tecnici
+### ⚠️ Che cosa oggi non copre
 
-```sql
-CREATE OR REPLACE FUNCTION script.trgfn_sync_stato_iso2()
-RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  -- Sincronizza stato_iso2 da config.stati basandosi su stato_id
-  SELECT s.codice_iso2
-    INTO NEW.stato_iso2
-    FROM config.stati s
-   WHERE s.id = NEW.stato_id;
-  RETURN NEW;
-END;
-$$;
+* La copia si aggiorna solo quando si scrive la riga che la porta: se cambia il codice ISO2 di uno
+  stato in `config.stati`, le righe che lo copiano restano col codice vecchio finché qualcuno non le
+  riscrive.
+* Nessun pgTAP la prova.
+
+---
+
+{% include-markdown "signature-core.md" %}

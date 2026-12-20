@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_stato_iniziale_id.md" %}
 # ⚙️ Funzione `fn_stato_iniziale_id`
 
 ```sql

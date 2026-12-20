@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/vw_flusso_doc_sorgente.md" %}
 # 🔍 View `vw_flusso_doc_sorgente`
 
 > 📝 **Descrizione**

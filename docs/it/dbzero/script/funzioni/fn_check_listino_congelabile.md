@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_listino_congelabile.md" %}
 # ⚙️ Funzione `fn_check_listino_congelabile`
 
 ```sql

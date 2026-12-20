@@ -1,96 +1,73 @@
-## Documentazione Concettuale – Funzione `script.fn_check_almeno_un_super_admin_attivo`
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_almeno_un_super_admin_attivo`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-[Architettura Multi-Face Auth](/guide/architettura-multi-face-auth)
+> 👀 **Vedi anche**
 >
-**Tabelle correlate:**
+> Approfondimento tabelle:
 >
-[config.profili_accesso](/dbzero/config/tabelle/profili_accesso)
-> [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings)
-> [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali)
+> * [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — i legami da cui parte la ricerca
 >
-**Trigger guard che la consumano:**
+> Approfondimento funzioni:
 >
-[config.trgfn_profili_accesso_bindings_guard_ultimo_super_admin](/dbzero/config/funzioni/trgfn_profili_accesso_bindings_guard_ultimo_super_admin)
-> [anagrafiche.trgfn_identita_digitali_guard_ultimo_super_admin](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_ultimo_super_admin)
+> * [script.fn_identita_super_admin_senza_scadenza](/dbzero/script/funzioni/fn_identita_super_admin_senza_scadenza) — la regola per una veste
+> * [script.fn_check_ultimo_super_admin_attivo](/dbzero/script/funzioni/fn_check_ultimo_super_admin_attivo) — la stessa domanda vista da un utente, per il drawer
+> * [config.trgfn_profili_accesso_bindings_guard_ultimo_super_admin](/dbzero/config/funzioni/trgfn_profili_accesso_bindings_guard_ultimo_super_admin) — il guard sui legami
+> * [anagrafiche.trgfn_identita_digitali_guard_ultimo_super_admin](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_ultimo_super_admin) — il guard sulla veste
+> * [anagrafiche.trgfn_risorse_umane_guard_ultimo_super_admin](/dbzero/anagrafiche/funzioni/trgfn_risorse_umane_guard_ultimo_super_admin) — il guard sul rapporto di lavoro
+> * [config.trgfn_credenziali_guard_ultimo_super_admin](/dbzero/config/funzioni/trgfn_credenziali_guard_ultimo_super_admin) — il guard sulla credenziale
+>
+> Guide:
+>
+> * [Architettura dei permessi e delle autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — l'anti-lockout del super admin
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 19-04-2026)
 
-Helper puro di check (non solleva mai errori): ritorna `true` se nel
-sistema esiste almeno **un'identità utilizzabile oggi** con **un binding attivo**
-verso un `profili_accesso` di tipo `SUPER_ADMIN`, su una credenziale non bloccata.
+Dice se il sistema ha ancora **almeno un SUPER_ADMIN senza scadenza**: un amministratore che può entrare oggi e potrà entrare domani.
 
-È la fonte di verità unica della condizione "il sistema ha un
-amministratore raggiungibile" per:
-
-1. `config.trgfn_profili_accesso_bindings_guard_ultimo_super_admin` (su
-   UPDATE/DELETE di `profili_accesso_bindings`);
-2. `anagrafiche.trgfn_identita_digitali_guard_ultimo_super_admin` (su
-   UPDATE `attivo` di `identita_digitali`).
-
-Entrambi i trigger chiamano questa funzione post-transizione: se
-ritorna `false`, l'operazione viene abortita con
-`E_PROFILO_ULTIMO_SUPER_ADMIN`.
+È la condizione che i guard dell'anti-lockout chiedono dopo ogni scrittura che potrebbe togliere l'ultimo amministratore: se la risposta è no, la scrittura si annulla.
 
 ---
 
-### Input / Output
+### ⭐ «Senza scadenza», non «attivo»
 
-Nessun parametro. Ritorna `BOOLEAN`.
+La regola per una veste la scrive [fn_identita_super_admin_senza_scadenza](/dbzero/script/funzioni/fn_identita_super_admin_senza_scadenza): legame e profilo `SUPER_ADMIN` attivi, veste OPERATORE utilizzabile oggi, nessuna data di fine né sulla veste né sul rapporto di lavoro, credenziale non bloccata. Questa funzione chiede se almeno una veste del sistema la soddisfa.
 
-| Stato rilevato | Risultato |
-|---|---|
-| Esiste un'identità utilizzabile oggi con binding attivo verso un profilo `SUPER_ADMIN` attivo, su una credenziale non bloccata | `true` |
-| Nessuna combinazione valida (sistema in lockout) | `false` |
+Non basta «attivo» perché i guard scattano su una **scrittura**, e una data che passa non scrive niente: se tutti gli amministratori avessero una data di fine, il calendario lascerebbe il sistema senza, e nessun guard lo vedrebbe. La garanzia si chiede quindi alla scrittura che **mette** la data di fine.
 
----
-
-### Condizione: almeno un SUPER_ADMIN **senza scadenza**
-
-Dal 07-10-2026 (brief `brief-db-veste-utilizzabile`, decisione di Tid) la condizione è
-**«esiste almeno un SUPER_ADMIN che non scade»**, letta da
-[fn_identita_super_admin_senza_scadenza](/dbzero/script/funzioni/fn_identita_super_admin_senza_scadenza):
-binding e profilo `SUPER_ADMIN` attivi, identità utilizzabile oggi, **nessuna data di
-fine** né sulla veste né sul rapporto, credenziale non bloccata.
-
-Perché non basta «attivo»: i trigger che la chiamano scattano su una **scrittura**, e
-una data che passa non scrive niente. Se tutti gli amministratori avessero una data di
-fine, il calendario lascerebbe il sistema senza, e nessun guard lo vedrebbe. La garanzia
-si chiede quindi sulla scrittura che **mette** la data: i guard su veste
-([trgfn_identita_digitali_guard_ultimo_super_admin](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_ultimo_super_admin))
-e rapporto
-([trgfn_risorse_umane_guard_ultimo_super_admin](/dbzero/anagrafiche/funzioni/trgfn_risorse_umane_guard_ultimo_super_admin))
-la fermano finché non resta un altro amministratore che non scade.
-
-*(Storia: fino al 07-10-2026 bastava `identita_digitali.attivo`, e un amministratore
-già scaduto contava come raggiungibile; dal 25-09-2026 c'era anche il blocco della
-credenziale.)*
-
-Il binding deve essere di tipo **AD_HOC** (col `identita_digitale_id`
-valorizzata): le altre forme (REPARTO/PORTALE) non portano SUPER_ADMIN
-per convenzione (il profilo SUPER_ADMIN ha `tipo = 'SUPER_ADMIN'` che
-è compatibile solo con binding AD_HOC — vedi guard di coerenza).
+La ricerca parte dai legami che portano un'identità: è solo una scorciatoia, la regola intera resta nel building block.
 
 ---
 
-### Regole implementative
+### Chi la chiede
 
-* `LANGUAGE sql STABLE` — read-only (non inlineabile: contiene `EXISTS`).
-* Single `EXISTS` short-circuit: appena trovato un admin valido ritorna
-  `true` senza scansionare oltre.
-* Nessun parametro: lo stato è globale, non "per utente".
-* **Non solleva errori** — la raise è responsabilità dei trigger caller.
+I guard dell'anti-lockout, uno per ogni tabella la cui scrittura può togliere la garanzia: i legami ai profili, la veste, il rapporto di lavoro e la credenziale. Ognuno la chiede **dopo** la propria modifica, e se la risposta è no rifiuta con `E_PROFILO_ULTIMO_SUPER_ADMIN`.
+
+Il modello completo, con le scritture che lo attraversano e la via d'uscita da un sistema scoperto, sta nel blocco comune [Resta sempre almeno un SUPER_ADMIN che non scade](/dbzero/anagrafiche/_ultimo-super-admin).
 
 ---
 
-### Riferimenti
+### Che cosa non fa
 
-* [WIP multi-face-auth §13.3.6](/dev/work-done/2026/sviluppo-multi-face-auth)
-* Codice errore `E_PROFILO_ULTIMO_SUPER_ADMIN` (id 384) in
-  `config.messaggi_errore`.
+* Non solleva errori: è un predicato, il rifiuto è dei guard che la chiamano.
+* Non riguarda un utente: lo stato è del sistema. La domanda «questo utente è l'ultimo?», per il drawer, è [fn_check_ultimo_super_admin_attivo](/dbzero/script/funzioni/fn_check_ultimo_super_admin_attivo).
+* Non dice se una persona ha il bypass dei permessi: quella è [fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin).
+
+---
+
+### Test
+
+`db/pgtap/config/test-profili-accesso-guard-ultimo-super-admin.sql` (legami e veste), `db/pgtap/config/test-credenziale-blocco-admin-v1.sql` (la credenziale bloccata) e `db/pgtap/anagrafiche/test-crea-primo-amministratore-v1.sql` (il sistema scoperto).
+
+---
+
+### Note di migrazione
+
+* 2026-04-19 — nasce come fonte unica della condizione «il sistema ha un amministratore raggiungibile» per i guard sui legami e sulla veste.
+* 2026-09-25 — la credenziale bloccata non conta più come amministratore raggiungibile.
+* 2026-10-07 — la condizione diventa «senza scadenza», letta da `fn_identita_super_admin_senza_scadenza`; prima bastava il flag `attivo` della veste, e un amministratore già scaduto contava come raggiungibile.
 
 ---
 

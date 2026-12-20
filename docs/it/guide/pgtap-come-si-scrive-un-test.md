@@ -4,7 +4,7 @@
 > **Da dove viene**: tre giorni di lavoro nell'agosto 2026, e ogni regola qui
 > sotto è costata un difetto vero. Storia e misure:
 > `docs/it/dev/work-done/2026/brief-db-pgtap-runner-rls-baseline.md`.
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 
 ## La cosa da sapere per prima
 
@@ -362,8 +362,9 @@ serve inventare un valore, la domanda è chi lo scrive davvero.
 L'operatore che i builder costruiscono non porta con sé i permessi dei verbi:
 il test se li concede, come farebbe un amministratore, e non li dà per scontati.
 
-* **Il livello d'area** che `script.fn_guard_livello_area` pretende, o che
-  `script.fn_guard_livello` ricade a cercare, lo concede
+* **Il livello d'area** che `script.fn_guard_livello_area` pretende, e che
+  `script.fn_guard_livello` chiede sempre come tetto sopra il livello
+  dell'oggetto, lo concede
   `dbops.fn_pgtap_concedi_livello_area`, il gemello di `fn_pgtap_concedi_azione`;
   senza, il verbo risponde `E_PERMESSO_NEGATO`, perché il guard nega quando non
   trova niente. Il secondo giro scrive il livello nuovo anche se è più basso: è

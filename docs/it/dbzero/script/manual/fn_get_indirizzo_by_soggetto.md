@@ -1,109 +1,75 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_indirizzo_by_soggetto`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [anagrafiche.indirizzi_soggetti](/dbzero/anagrafiche/tabelle/indirizzi_soggetti)  
-> • [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti)  
-> • [config.tipi_indirizzi](/dbzero/config/tabelle/tipi_indirizzi)  
-> • [config.tipi_soggetto_dettaglio_tipi_indirizzo](/dbzero/config/tabelle/tipi_soggetto_dettaglio_tipi_indirizzo)  
+> * [anagrafiche.indirizzi_soggetti](/dbzero/anagrafiche/tabelle/indirizzi_soggetti) — gli indirizzi del layer soggetto
+> * [config.tipi_soggetto_dettaglio_tipi_indirizzo](/dbzero/config/tabelle/tipi_soggetto_dettaglio_tipi_indirizzo) — la catena fra tipi della natura di dettaglio
 >
-**Approfondimento funzioni:**
+> Approfondimento viste:
 >
-• [`script.fn_get_indirizzi_by_soggetto`](/dbzero/script/funzioni/fn_get_indirizzi_by_soggetto.md)  
+> * [anagrafiche.vw_indirizzi_resolved_soggetto](/dbzero/anagrafiche/views/vw_indirizzi_resolved_soggetto) — la sorgente, e il tipo di ritorno
 >
-**Approfondimento viste:**
+> Approfondimento funzioni:
 >
-• [anagrafiche.vw_indirizzi_resolved_soggetto](/dbzero/anagrafiche/views/vw_indirizzi_resolved_soggetto)  
+> * [script.fn_get_indirizzo](/dbzero/script/funzioni/fn_get_indirizzo) — la risoluzione a tre livelli, che la usa come ultimo
+>
+> Guide:
+>
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — la policy di risoluzione master/fallback
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 23-12-25)
-Restituisce **il miglior indirizzo disponibile** per un soggetto, filtrato per
-**tipo indirizzo** (codice interno), con **fallback configurabile** sulla matrice
-`config.tipi_soggetto_dettaglio_tipi_indirizzo`.
 
-La funzione:
-
-* non ricompone l’indirizzo,
-* usa `anagrafiche.vw_indirizzi_resolved_soggetto` come sorgente,
-* segue la catena di fallback (se configurata) in base al tipo soggetto.
+Restituisce l'indirizzo di un soggetto per il tipo chiesto, seguendo la catena fra tipi configurata per la sua natura di
+dettaglio quando quel tipo manca.
 
 ---
 
-### Firma
+### La catena è quella della natura
 
-```sql
-CREATE OR REPLACE FUNCTION script.fn_get_indirizzo_by_soggetto(
-  p_soggetto_id uuid,
-  p_tipo_codice character varying
-)
-RETURNS SETOF anagrafiche.vw_indirizzi_resolved_soggetto
-LANGUAGE plpgsql
-STABLE
-PARALLEL UNSAFE;
-```
+La funzione legge la natura di dettaglio del soggetto e cerca nella vista `anagrafiche.vw_indirizzi_resolved_soggetto`
+l'indirizzo del tipo chiesto. Se non c'è, prova il tipo di ripiego che `config.tipi_soggetto_dettaglio_tipi_indirizzo`
+indica per quella natura e quel tipo (una riga attiva e valida nel giorno operativo), e così via finché trova un
+indirizzo, finisce la catena o la catena torna su un tipo già visto.
 
----
+Il soggetto ha al più un indirizzo per tipo, quindi la risposta è **una riga o nessuna**. Un soggetto che non esiste, un
+tipo sconosciuto o una catena che non trova niente danno zero righe: la funzione non solleva errori.
 
-### Parametri di input
-
-| Nome            | Tipo      | Descrizione                                                                 |
-| --------------- | --------- | --------------------------------------------------------------------------- |
-| `p_soggetto_id` | `uuid`    | ID del soggetto in `anagrafiche.soggetti`.                                  |
-| `p_tipo_codice` | `varchar` | Codice interno del tipo indirizzo (`config.tipi_indirizzi.codice_interno`). |
+Il tipo si riconosce **per id**: il codice interno chiesto si traduce nell'id del tipo, perché la vista espone il codice
+a video, che per molti tipi è diverso dal codice interno.
 
 ---
 
-### Valori restituiti
+### Chi la usa
 
-La funzione restituisce le stesse colonne della vista:
-
-* `anagrafiche.vw_indirizzi_resolved_soggetto`
-
-Il campo `indirizzo_display` contiene l’indirizzo **human-readable**.
+`script.fn_get_indirizzo`, come terzo e ultimo livello della sua cascata. Nessun altro oggetto del database né il backend
+la chiama direttamente.
 
 ---
 
-### Logica di funzionamento (concettuale)
+### ⚠️ Che cosa oggi non copre
 
-1. Recupera il `tipo_soggetto_dettaglio_id` del soggetto.
-2. Prova il tipo richiesto (`p_tipo_codice`). ⭐ Lo riconosce **per id** (rev 2026-09-23,
-   `20260923-49`): il codice interno si risolve in `config.tipi_indirizzi.id` e si confronta con
-   `tipo_indirizzo_id` della vista. La vista espone in `tipo_indirizzo_codice` il **codice** (etichetta
-   a video, es. `RESID`), non il codice interno (`RES`): confrontati come testo non si incontravano.
-3. Se non trova indirizzi, cerca il `fallback_tipo_indirizzo_id` nella matrice:
-
-   `config.tipi_soggetto_dettaglio_tipi_indirizzo`
-
-4. Ripete finché:
-
-   * trova almeno un indirizzo,
-   * il fallback è `NULL`,
-   * viene rilevato un loop nella catena.
+La stessa catena fra tipi è scritta anche due volte in `script.fn_get_indirizzo`, per i livelli del ruolo, con la
+matrice del tipo di ruolo al posto di quella della natura.
 
 ---
 
-### Esempi d’uso
+### Test
 
-```sql
-SELECT *
-FROM script.fn_get_indirizzo_by_soggetto(:soggetto_id, 'RES');
-```
-
-```sql
--- Fallback automatico su altro tipo se RES non presente
-SELECT *
-FROM script.fn_get_indirizzo_by_soggetto(:soggetto_id, 'DOMFISC');
-```
+* `db/pgtap/anagrafiche/test-indirizzi-istanza-cascata.sql` — il ripiego sul soggetto quando il ruolo non ha
+  l'indirizzo, attraverso `script.fn_get_indirizzo`. Nessun test la chiama da sola.
 
 ---
 
-### Note e Best Practice
+### Note di migrazione
 
-* La funzione non solleva errori: se non trova nulla, restituisce zero righe.
-* La catena di fallback e la validita temporale sono determinate dalla matrice di configurazione.
+* 2026-09-23 — il tipo si confronta per id. Prima si confrontava il codice interno chiesto con il codice a video della
+  vista, e per i tipi in cui i due sono diversi la funzione non trovava mai niente.
 
 ---
 

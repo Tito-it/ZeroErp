@@ -1,108 +1,90 @@
-## Documentazione Concettuale – Funzione `script.fn_job_run_end`
+## 📘 Documentazione Concettuale – Funzione `script.fn_job_run_end`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-**Tabelle correlate:**
+> 👀 **Vedi anche**
 >
-[maintenance.job_run_log](/dbzero/maintenance/tabelle/job_run_log)
+> Approfondimento tabelle:
 >
-**Funzioni correlate:**
+> * [maintenance.job_run_log](/dbzero/maintenance/tabelle/job_run_log) — il giornale delle corse, dove la riga si chiude
 >
-[script.fn_job_run_start](/dbzero/script/funzioni/fn_job_run_start),
-[maintenance.fn_run_and_log](/dbzero/maintenance/funzioni/fn_run_and_log)
+> Approfondimento funzioni:
+>
+> * [script.fn_job_run_start](/dbzero/script/funzioni/fn_job_run_start) — apre la corsa e prende il lucchetto
+> * [script.fn_chiave_lucchetto_job_run](/dbzero/script/funzioni/fn_chiave_lucchetto_job_run) — il numero del lucchetto di una corsia
+> * [maintenance.fn_run_and_log](/dbzero/maintenance/funzioni/fn_run_and_log) — la porta gemella, per i lavori scritti in SQL
+>
+> Guide:
+>
+> * [Analisi e tracciamento di processi e job](/guide/analisi-tracciamento-processi-e-job) — come si registrano le corse
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 15-12-2026 — registrazione run job headless)
 
-La funzione **`script.fn_job_run_end`** chiude un **run** aperto da
-[`script.fn_job_run_start`](/dbzero/script/funzioni/fn_job_run_start): valorizza esito,
-tempi, errori e `meta` sulla riga [`maintenance.job_run_log`](/dbzero/maintenance/tabelle/job_run_log)
-e rilascia l'advisory lock di sessione.
+Chiude una corsa aperta da `script.fn_job_run_start`: scrive sulla riga del giornale l'esito, l'ora di fine, il messaggio, le righe toccate, l'errore e il riepilogo, e rilascia il lucchetto della corsia se questa corsa lo possiede.
 
 ---
 
-### Parametri di input
+### Che cosa scrive
 
-| Parametro         | Tipo                                            | Default | Descrizione                                       |
-| ----------------- | ----------------------------------------------- | ------- | ------------------------------------------------- |
-| `p_id`            | `maintenance.job_run_log.id%TYPE`               | —       | PK del run (da `fn_job_run_start`).               |
-| `p_ok`            | `maintenance.job_run_log.ok%TYPE`               | —       | Esito del run.                                    |
-| `p_message`       | `maintenance.job_run_log.message%TYPE`          | `NULL`  | Messaggio leggibile.                              |
-| `p_rows_affected` | `maintenance.job_run_log.rows_affected%TYPE`    | `NULL`  | Righe processate (informativo).                   |
-| `p_error_code`    | `maintenance.job_run_log.error_code%TYPE`       | `NULL`  | Codice errore (su fallimento).                    |
-| `p_error_detail`  | `maintenance.job_run_log.error_detail%TYPE`     | `NULL`  | Dettaglio errore.                                 |
-| `p_meta`          | `maintenance.job_run_log.meta%TYPE`             | `NULL`  | Riepilogo **generico** del run (JSONB).           |
-| `p_lock_key`      | `text`                                          | `NULL`  | Stessa identità logica passata a `fn_job_run_start` (per lo sblocco). |
+* l'esito e l'ora di fine, sempre;
+* messaggio, righe toccate e riepilogo solo se passati: altrimenti restano quelli già sulla riga;
+* l'errore in due parti distinte: il **codice del backend** (il nome dell'errore che il lavoro ha incontrato) e lo **SQLSTATE**, quando l'errore è passato dal database. Lo SQLSTATE non va nel codice del backend: ha il suo campo, che il vincolo della tabella vuole di cinque caratteri.
 
 ---
 
-### Output
+### ⛔ Una corsa saltata non si chiude
 
-`void`. Aggiorna la riga `p_id`: `ended_at = clock_timestamp()`, `ok`, e (se non NULL)
-`message`/`rows_affected`/`error_code`/`error_detail`/`meta`.
-
----
-
-### ⛔ Una corsa saltata non si chiude *(rev 2026-10-10)*
-
-* Se la riga `p_id` è **saltata** (`saltata = true`: `fn_job_run_start` ha trovato il lock
-  occupato) la funzione **rifiuta** con `E_JOB_RUN_SALTATA_NON_CHIUDIBILE` (classe
-  `TECNICO`). La corsa non ha fatto lavoro e nasce già chiusa, senza esito: chiuderla le
-  scriverebbe un esito e la farebbe passare per una corsa vera. Lo produce solo un
-  chiamante che ha ignorato `acquired = false`.
-* Fino al 2026-10-10 questo percorso («`end` dopo `skip`») era tollerato: nessun
-  chiamante lo usa più (il backend, su `acquired = false`, non chiama la funzione).
-
-### Robustezza della doppia chiusura
-
-* L'advisory lock viene rilasciato **solo se realmente posseduto da questo flusso**: se la
-  riga era già chiusa (una seconda chiusura, o una *skip* scritta prima del 2026-10-10
-  con `saltata = false`), l'unlock viene saltato → niente warning `pg_advisory_unlock` su
-  lock non posseduto.
-* Lo sblocco usa la **stessa** chiave di `fn_job_run_start`, da
-  [`script.fn_chiave_lucchetto_job_run`](/dbzero/script/funzioni/fn_chiave_lucchetto_job_run), sulla
-  **stessa** connessione (vincolo lock di sessione).
+Una corsa saltata (la corsia era occupata quando si è aperta) non ha fatto lavoro e nasce già chiusa, senza esito. Chiuderla le scriverebbe un esito e la farebbe passare per una corsa vera: la funzione la rifiuta con `E_JOB_RUN_SALTATA_NON_CHIUDIBILE`. È un errore tecnico, che produce solo un chiamante che ha ignorato la risposta dell'apertura.
 
 ---
 
-### Regole principali
+### Il lucchetto si rilascia solo se lo si possiede
 
-* **`SECURITY DEFINER`** con `search_path` fisso e tabella fully-qualified (come
-  `fn_job_run_start`): i ruoli batch hanno solo `EXECUTE`, nessun DML diretto.
-* `EXECUTE` **revocato da PUBLIC**.
-* Contratto col BE: su `acquired=false` (skip) il chiamante **non** invoca `fn_job_run_end`
-  (la riga è già chiusa). Dal 2026-10-10 non è più solo un contratto: la funzione lo
-  rifiuta (sopra).
+Il lucchetto si rilascia se la corsia è passata e la riga era ancora aperta. Una seconda chiusura della stessa corsa non possiede più il lucchetto, e non tenta di rilasciarlo. La corsia deve essere la stessa dell'apertura, e la chiamata deve venire dalla stessa connessione: il lucchetto è di sessione.
 
 ---
 
-### Esempio d'uso
+### Chi la può chiamare
 
-```sql
--- chiusura happy-path
-SELECT script.fn_job_run_end(
-  p_id    => 123,
-  p_ok    => true,
-  p_message => 'done',
-  p_meta  => '{"emittenti": 4, "falliti": 0}'::jsonb,
-  p_lock_key => 'run_fatturazione_batch:immediata'
-);
-
--- chiusura su errore
-SELECT script.fn_job_run_end(123, false, 'boom', NULL, 'P0001', 'stack...', NULL,
-                             'run_fatturazione_batch:immediata');
-```
+È `SECURITY DEFINER` con un percorso di ricerca fisso: è la porta di scrittura del giornale per chi non ha il diritto di modificarlo. Il diritto di esecuzione è tolto a tutti tranne l'applicazione.
 
 ---
 
-### ⭐ Rev 2026-10-16 — `p_sqlstate`
+### Chi la usa
 
-Parametro nuovo **in coda**, con default `NULL`: il backend vi passa lo SQLSTATE di un
-errore che è passato dal database (disco pieno, connessione caduta), che prima andava
-perso dietro il nome dell'eccezione. `p_error_code` resta il codice del backend. Le
-chiamate a otto argomenti continuano a funzionare.
-*Brief: `brief-db-presidio-job-run-a-chi-tocca.md` §4.2.*
+Il backend, alla fine di ogni corsa che ha potuto procedere.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* Un id che non esiste nel giornale non dà errore: la funzione non aggiorna niente e non rilascia il lucchetto, che resta preso fino alla fine della connessione. È lo stesso guasto silenzioso contro cui è nata la sede unica della chiave: le corse delle altre connessioni risultano saltate, senza che nessuno abbia sbagliato in modo visibile.
+
+---
+
+### Codici errore
+
+* `E_JOB_RUN_SALTATA_NON_CHIUDIBILE` — la corsa da chiudere è una corsa saltata.
+
+---
+
+### Test
+
+* `db/pgtap/maintenance/test-job-run-registrazione.sql` — l'apertura e la chiusura di una corsa.
+* `db/pgtap/maintenance/test-job-run-saltata-v1.sql` — la chiusura di una corsa saltata è rifiutata.
+* `db/pgtap/maintenance/test-job-run-sqlstate-e-codice-v1.sql` — il codice del backend e lo SQLSTATE nei loro campi.
+* `db/pgtap/maintenance/test-job-run-lucchetto-corsia-v1.sql` — la chiusura rilascia il lucchetto della corsia.
+* `db/pgtap/maintenance/test-app-definer-dichiarate-v1.sql`, `db/pgtap/maintenance/test-app-postura-job-run-log-v1.sql` — i privilegi dell'applicazione.
+
+---
+
+### Note di migrazione
+
+* 2026-10-10 — la chiusura di una corsa saltata diventa un errore; prima era tollerata.
+* 2026-10-16 — entra lo SQLSTATE, in un campo suo: prima si perdeva dietro il nome dell'eccezione, e il codice del backend resta quello che era.
+* 2026-12-15 — la chiave del lucchetto passa a `script.fn_chiave_lucchetto_job_run`, la stessa dell'apertura.
 
 ---
 

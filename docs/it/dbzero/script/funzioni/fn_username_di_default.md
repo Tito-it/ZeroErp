@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_username_di_default.md" %}
 # ⚙️ Funzione `fn_username_di_default`
 
 ```sql

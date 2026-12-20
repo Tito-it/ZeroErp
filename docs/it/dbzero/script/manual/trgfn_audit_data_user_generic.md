@@ -1,110 +1,75 @@
-## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_audit_data_user_generic`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_audit_data_user_generic`
 
-(latest review 27-02-2026)
-
-> **Aggiornamento 27-02-2026**: la funzione e` stata aggiornata per registrare il **vero utente**
-> (JWT) sulle tabelle di audit, invece del ruolo DB della connessione (`CURRENT_USER`).
-> Il trigger e` stato esteso da `BEFORE UPDATE` a `BEFORE INSERT OR UPDATE` per gestire
-> anche il campo `user_insert`.
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione) — il nome di chi sta lavorando
+> * [dbops.fn_run_automations_audit_update](/dbzero/dbops/funzioni/fn_run_automations_audit_update) — l'automazione che monta il trigger
+> * [script.fn_colonne_tecniche](/dbzero/script/funzioni/fn_colonne_tecniche) — le colonne che questo trigger riscrive, fuori da ogni confronto
+>
+> Guide:
+>
+> * [Audit e tracciabilità](/guide/audit-e-tracciabilita) — i campi di audit standard
+> * [Automazione DB](/guide/automazione-db) — l'automazione AUDIT_UPDATE
 
 ---
+
 ### 🎯 Scopo Principale
-* **Audit automatico su INSERT e UPDATE**
-  Assicura che ogni inserimento e modifica sia registrato con timestamp (`data_update`) e utente reale (`user_update` / `user_insert`).
-* **Centralizzare la logica di audit**
-  Un'unica trigger function per tutte le tabelle, evitando duplicazione di logica.
-* **Tracciare l'utente reale (JWT)**
-  Utilizza la GUC `app.jwt_user` impostata dal middleware Django per registrare
-  l'utente che ha effettuato la chiamata API, non il ruolo DB della connessione.
+
+`script.trgfn_audit_data_user_generic` scrive chi e quando su ogni riga salvata: all'inserimento `user_insert`, a ogni
+inserimento e modifica `data_update` e `user_update`.
+
+È una funzione sola per tutte le tabelle con le colonne di audit: il trigger lo monta l'automazione AUDIT_UPDATE,
+`BEFORE INSERT OR UPDATE`, e nessuno lo scrive a mano.
 
 ---
 
-### Parametri e Contesto
+### Chi scrive: il nome della sessione, non il ruolo del database
 
-* **Nessun parametro**: la funzione opera su `NEW`, modificando in-place i campi di audit.
-* **Trigger associati**: va utilizzata con `BEFORE INSERT OR UPDATE` su qualsiasi tabella che possieda i campi:
+Il nome viene da `script.fn_nome_utente_di_sessione`: l'utente che il backend dichiara nella sessione (`app.jwt_user`),
+e senza di lui, o con un valore vuoto o di soli spazi, l'**utente di connessione** (`session_user`). Il ripiego copre
+script, job, psql e migrazioni.
 
-  * `data_update TIMESTAMP WITH TIME ZONE`
-  * `user_update TEXT` (o VARCHAR)
-  * `user_insert TEXT` (o VARCHAR) — per il tracciamento utente su INSERT
-
-Esempio di associazione DDL:
-
-```sql
-CREATE TRIGGER trg_<nome_tabella>_audit_data_user_upd
-  BEFORE INSERT OR UPDATE ON <nome_schema>.<nome_tabella>
-  FOR EACH ROW
-  EXECUTE FUNCTION script.trgfn_audit_data_user_generic();
-```
+⭐ Il ripiego è l'utente di connessione e non quello corrente: dentro un verbo `SECURITY DEFINER` l'utente corrente è il
+proprietario della funzione, e la colonna direbbe sempre lo stesso nome.
 
 ---
 
-### Comportamento
+### Che cosa scrive, e che cosa no
 
-#### Su INSERT
+* All'inserimento: `user_insert`, `data_update`, `user_update`.
+* Alla modifica: `data_update` e `user_update`. `user_insert` resta quello della nascita.
+* `data_insert` non la tocca: la riempie il valore di default della colonna.
 
-1. **Imposta `user_insert`** con l'utente reale (JWT) o fallback a `CURRENT_USER`
-2. **Imposta `data_update`** con il timestamp corrente
-3. **Imposta `user_update`** con l'utente reale (JWT) o fallback a `CURRENT_USER`
-
-#### Su UPDATE
-
-1. **Imposta `data_update`** con il timestamp corrente
-2. **Imposta `user_update`** con l'utente reale (JWT) o fallback a `CURRENT_USER`
-
-#### Risoluzione utente
-
-```plpgsql
-COALESCE(
-  NULLIF(current_setting('app.jwt_user', true), ''),
-  CURRENT_USER
-)
-```
-
-* **`current_setting('app.jwt_user', true)`**: legge la GUC `app.jwt_user` impostata dal middleware Django. Il secondo parametro `true` evita errori se la GUC non esiste (restituisce NULL).
-* **`NULLIF(..., '')`**: gestisce il caso in cui la GUC sia impostata a stringa vuota.
-* **Fallback `CURRENT_USER`**: usato quando la GUC non e` impostata (script, cron, psql, migrazione).
+`data_update` e `user_update` cambiano a ogni salvataggio, anche quando la riga resta identica: per questo chi confronta
+la riga di prima con quella nuova le lascia fuori (`script.fn_colonne_tecniche`).
 
 ---
 
-### GUC `app.jwt_user`
+### Codici errore
 
-La GUC viene impostata dal middleware Django sulla connessione PostgreSQL:
-
-```python
-cursor.execute("SELECT set_config('app.jwt_user', %s, true)", [str(request.user)])
-```
-
-* `set_config(..., true)` = ambito transazione, si resetta automaticamente alla fine della transazione.
-* Se il middleware non e` attivo (es. script, cron), la GUC non esiste e il fallback a `CURRENT_USER` garantisce il funzionamento.
+Nessuno.
 
 ---
 
-### Valore di Ritorno
+### Test
 
-* **`trigger`**
-  Restituisce il record `NEW` con i campi di audit aggiornati.
-
----
-
-### Vantaggi Operativi
-
-* **Uniformita`**
-  Un'unica trigger function per tutte le tabelle, comportamento omogeneo.
-* **Utente reale**
-  Registra l'utente JWT che ha effettuato la chiamata API, non il ruolo DB generico.
-* **Backward-compatible**
-  Se la GUC `app.jwt_user` non e` impostata, il comportamento e` identico a prima (`CURRENT_USER`).
-* **Sicurezza e tracciabilita`**
-  Ogni inserimento e modifica viene marcato con data e utente reale, migliorando compliance e debugging.
-* **Provisioning automatico**
-  L'automazione `dbops.fn_run_automations_audit_update` crea il trigger `BEFORE INSERT OR UPDATE` automaticamente su tutte le tabelle con colonne di audit.
+* `db/pgtap/script/test-trgfn-audit-data-user-generic-jwt-v1.sql` — il trigger è `BEFORE INSERT OR UPDATE`; senza
+  utente dichiarato i due nomi sono l'utente di connessione, con l'utente dichiarato sono il suo; la modifica non
+  riscrive `user_insert`; un valore vuoto, tolto o di soli spazi ripiega sull'utente di connessione.
 
 ---
 
-### Cronologia
+### Note di migrazione
 
-| Data | Modifica |
-|------|----------|
-| 19-11-2025 | Rinominata da `trgfn_audit_data_user_generic` a `trgfn_audit_data_user_generic` |
-| 27-02-2026 | Aggiornata per usare JWT (`app.jwt_user`) con fallback `CURRENT_USER`. Estesa a `BEFORE INSERT OR UPDATE` per gestire `user_insert`. |
+* 2026-02-27 — il nome passa dal ruolo del database all'utente dichiarato dal backend, e il trigger si estende
+  all'inserimento per scrivere `user_insert`.
+* 2026-11-28 — il nome si legge da `script.fn_nome_utente_di_sessione`, e il ripiego passa dall'utente corrente
+  all'utente di connessione.
+
+---
+
+{% include-markdown "signature-core.md" %}

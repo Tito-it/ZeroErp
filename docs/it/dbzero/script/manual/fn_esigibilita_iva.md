@@ -1,71 +1,99 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_esigibilita_iva()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_esigibilita_iva`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [config.regimi_fiscali](/dbzero/config/tabelle/regimi_fiscali)
-> [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento)
-> [vendite.fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura)
-> [vendite.trgfn_fatture_righe_guard_normalize](/dbzero/vendite/funzioni/trgfn_fatture_righe_guard_normalize)
-> [vendite.fn_resolve_iva_riga_it](/dbzero/vendite/funzioni/fn_resolve_iva_riga_it)
+> Approfondimento tabelle:
+>
+> * [config.regimi_fiscali](/dbzero/config/tabelle/regimi_fiscali) — il regime per cassa, come attributo
+> * [config.iva](/dbzero/config/tabelle/iva) — il codice IVA: natura e aliquota dicono se c'è imposta
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento) — le parti di un documento, e poi questa regola
+> * [vendite.fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura) — le parti della fattura
+> * [vendite.fn_resolve_iva_riga_it](/dbzero/vendite/funzioni/fn_resolve_iva_riga_it) — il risolutore IVA, che la chiede per parte
+>
+> Guide:
+>
+> * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — dove l'esigibilità entra nella riga
 
-### 🎯 Scopo
+---
 
-(01-10-2026 — brief `brief-db-esigibilita-iva-per-cassa-emittente`)
+### 🎯 Scopo Principale
 
-**La regola unica dell'esigibilità IVA** di una riga: `I` immediata, `D` differita,
-`S` scissione dei pagamenti, insieme al flag `split_payment`. Prima del 2026-10-01
-la regola stava in due copie (il trigger di riga della fattura e il risolutore IVA),
-che coincidevano solo perché guardavano il solo cliente. Con il regime
-dell'emittente la decisione dipende da tre cose, e due copie divergerebbero.
+La regola unica dell'esigibilità IVA di una riga: immediata (`I`), differita (`D`) o scissione dei
+pagamenti (`S`), insieme al flag della scissione. Decide dal regime dell'emittente, dal cliente e dal
+codice IVA della riga.
 
-### Firma
+Con l'IVA per cassa dell'emittente la risposta dipende da tre cose: due copie della regola
+divergerebbero, per questo sta qui una volta.
 
-| Parametro | Tipo | Significato |
-|---|---|---|
-| `p_iva_per_cassa` | `config.regimi_fiscali.iva_per_cassa%TYPE` | il regime dell'emittente, come **attributo** (mai il codice RF) |
-| `p_cliente_split_payment` | `anagrafiche.soggetti.split_payment%TYPE` | la scissione del cliente; `NULL` = cliente non noto |
-| `p_cliente_partita_iva` | `anagrafiche.soggetti.partita_iva%TYPE` | la partita IVA del cliente (D-2) |
-| `p_iva_id` | `config.iva.id%TYPE` | il codice IVA della riga |
-| **Ritorno** | `TABLE(esigibilita, split_payment)` | **sempre una riga** |
-
-`STABLE`, `SECURITY INVOKER`: legge il solo codice IVA, per sapere se la riga ha
-un'imposta (nessuna Natura e aliquota maggiore di zero).
+---
 
 ### L'ordine delle domande
 
-| # | Caso | Risultato |
-|---|---|---|
-| 1 | cliente non noto | `NULL` / `NULL` («non lo so», D32) |
-| 2 | cliente in scissione | `S` / `true` (prevale su tutto) |
-| 3 | regime non noto | `NULL` / `false` |
-| 4 | regime non per cassa | `I` / `false` |
-| 5 | per cassa, cliente senza partita IVA (o fatta di spazi) | `I` / `false` |
-| 6 | per cassa, codice IVA assente o inesistente | `NULL` / `false` (non si sa se c'è imposta) |
-| 7 | per cassa, codice con una **Natura** (N1-N7, inversione contabile compresa) o aliquota zero | `I` / `false` |
-| 8 | per cassa, riga **con imposta** | `D` / `false` |
+| Caso | Esigibilità | Scissione |
+| --- | --- | --- |
+| cliente non noto | nessuna | nessuna |
+| cliente in scissione dei pagamenti | `S` | sì |
+| regime dell'emittente non noto | nessuna | no |
+| regime non per cassa | `I` | no |
+| per cassa, cliente senza partita IVA (vuota o fatta di spazi) | `I` | no |
+| per cassa, codice IVA assente o inesistente | nessuna | no |
+| per cassa, codice con una natura o con aliquota zero | `I` | no |
+| per cassa, riga con imposta | `D` | no |
 
-⭐ **D-12 (Tid, 2026-10-01, changeSet `20261001-40`)**: `D` solo sulle righe con
-imposta. Qualsiasi Natura, dalla N1 alla N7, va a `I`: non c'è imposta da
-differire. Fino al `-40` la regola mandava a `I` la sola inversione contabile.
+La prima risposta che si applica vince. Con il cliente non noto la funzione dice «non lo so»:
+«immediata, non scissa» sarebbe un'affermazione. La scissione prevale su tutto.
 
-⭐ **Derivazione pura (D-7)**: chi la usa riscrive sempre il valore. Non esiste un
-ramo «lascia quello che c'era»: una differita scelta a mano, se mai servirà, avrà
-una colonna sua.
+---
 
-⚠️ **Fuori dal modello, dichiarati**: i regimi speciali esclusi dal 32-bis
-(brief, sezione 7).
+### ⭐ Differita solo dove c'è imposta
+
+C'è imposta solo su un codice senza natura e con aliquota maggiore di zero. Ogni natura, dalla N1
+alla N7, inversione contabile compresa, va a immediata: non c'è imposta da differire. Il regime
+dell'emittente si legge come attributo (per cassa o no), mai dal suo codice.
+
+---
+
+### La regola deriva, non conserva
+
+Chi la usa riscrive sempre il valore: non c'è un ramo «lascia quello che c'era». Una differita scelta
+a mano, se mai servirà, avrà una colonna sua.
+
+---
 
 ### Chi la chiama
 
-| Chi | Come risolve le parti |
-|---|---|
-| [vendite.fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura) (trigger di riga, ricalcolo del riepilogo) | regime dello snapshot della fattura, o vivo |
-| [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento) (riepiloghi di preventivi, ordini, DDT) | emittente e billing account di testata |
-| [vendite.fn_resolve_iva_riga_it](/dbzero/vendite/funzioni/fn_resolve_iva_riga_it) | emittente e soggetto passati al risolutore, per parte |
+La chiamano [fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento),
+che risolve le parti di preventivi, ordini, DDT e fattura (quest'ultima attraverso
+[fn_esigibilita_iva_fattura](/dbzero/vendite/funzioni/fn_esigibilita_iva_fattura), che usano il
+trigger di riga e il ricalcolo del riepilogo), e il risolutore IVA, che la chiede per ciascuna parte
+della riga.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+I regimi speciali che la legge esclude dall'IVA per cassa non sono nel modello: un emittente per
+cassa è trattato come tale su ogni riga.
+
+---
 
 ### Test
 
-`db/pgtap/vendite/test-esigibilita-iva-per-cassa-v1.sql` (casi 2-10 e 9-bis: la matrice).
+* `db/pgtap/vendite/test-esigibilita-iva-per-cassa-v1.sql` — la matrice dei casi.
+
+---
+
+### Note di migrazione
+
+* 2026-10-01 — nasce come regola unica: prima stava in due copie (il trigger di riga della fattura e
+  il risolutore IVA), che coincidevano solo perché guardavano il solo cliente. Nello stesso giro la
+  differita si restringe alle righe con imposta: prima andava a immediata la sola inversione
+  contabile.
 
 ---
 

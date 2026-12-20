@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -159,9 +159,11 @@ l'emittente usa `emittente_soggetto_ruolo_id`.** Il motivo sta nel modello:
 * il cuore fiscale (fatture, registri di numerazione) è già sul ruolo: un
   documento nuovo che ci arriva non deve tradurre.
 
-Gli adapter dello scope ci sono per tutte e due le forme
-(`fn_scope_ef_whitelist` per la PK, `fn_scope_ef_whitelist_via_sr` per il
-ruolo). Le tabelle che portano `emittente_fiscale_id` convergono quando un
+Le policy leggono tutte e due le forme con lo stesso confronto,
+`fn_scope_ef_perimetro`: col perimetro `fn_get_emittenti_scope_pk_ids` e
+l'azienda in colonna, o trovata dal risolutore `fn_resolve_emittente_fiscale_id`
+quando la colonna è il ruolo; oppure, nella famiglia del billing account, col
+perimetro in ruoli `fn_get_emittenti_scope_sr_ids` (§10.3). Le tabelle che portano `emittente_fiscale_id` convergono quando un
 cantiere ne tocca il modello. `acquisti`, che l'emittente ancora non ce l'ha,
 lo riceverà in questa forma (D8 del documento di valutazione).
 
@@ -3630,23 +3632,26 @@ codici **devono esserci**. Un'azione per riga senza nessun codice in riga
 rispetta il §12.4 alla lettera e viola il §12.1 per intero. Il seguito è il
 **§12.5**, che è la metà mancante.
 
-Censimento delle otto funzioni al 2026-08-20:
+Le otto funzioni dei documenti, e come dicono il motivo di un'azione spenta:
 
-| Funzione | `enabled` | `reason` + `reason_key` |
-| --- | --- | --- |
-| `fn_available_actions_contratto` | ✅ | ✅ |
-| `fn_available_actions_ddt` | ✅ | ✅ |
-| `fn_available_actions_offerta` | ✅ | ✅ |
-| `fn_available_actions_ordine` | ✅ | ✅ |
-| `fn_available_actions_preventivo` | ✅ | ✅ |
-| `fn_available_actions_reso` | ✅ | ✅ |
-| `fn_available_actions_commessa` | ✅ | ⛔ |
-| `fn_available_actions_lotto` | ✅ | ⛔ |
+| Funzione | `enabled` | `reason` + `reason_key` sull'azione | `reasons` (i motivi della check) |
+| --- | --- | --- | --- |
+| `fn_available_actions_contratto` | ✅ | ✅ | ✅ |
+| `fn_available_actions_ddt` | ✅ | ✅ | ✅ |
+| `fn_available_actions_offerta` | ✅ | ✅ | ✅ |
+| `fn_available_actions_ordine` | ✅ | ✅ | ✅ |
+| `fn_available_actions_preventivo` | ✅ | ✅ | ✅ |
+| `fn_available_actions_reso` | ✅ | ✅ | ✅ |
+| `fn_available_actions_commessa` | ✅ | ⛔ | ✅ |
+| `fn_available_actions_lotto` | ✅ | ⛔ | ✅ |
 
-⚠️ Le ultime due espongono `enabled` ma **non** il motivo: quando disabilitano
-qualcosa, il pulsante è grigio e muto. Non è un difetto trovato in collaudo — è
-un debito **misurato**, e va sanato quando quei due domini toccano le loro
-azioni. Chi ci mette mano legga prima questa sezione.
+⚠️ Le ultime due non sono mute: un'azione spenta porta in `reasons` i motivi
+della sua check (`fn_check_commessa_*`, `fn_check_lotto_annullabile`,
+`fn_check_lotto_riportabile_a_draft`), ognuno col suo `reason` e la sua
+`reason_key`. Manca solo la coppia `reason` + `reason_key` sull'azione stessa,
+che le altre sei portano accanto all'elenco: chi legge il primo motivo lo prende
+dal primo elemento di `reasons`. Chi mette mano alle azioni di commessa o lotto
+legga prima questa sezione.
 
 ### 12.5 ⭐ Le azioni PER RIGA — la stessa regola, un'altra forma
 

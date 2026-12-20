@@ -1,69 +1,77 @@
-## Documentazione Concettuale – Funzione `script.fn_resolve_livello_area`
+## 📘 Documentazione Concettuale – Funzione `script.fn_resolve_livello_area`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-**Tabelle correlate:**
+> 👀 **Vedi anche**
 >
-[config.aree_funzionali](/dbzero/config/tabelle/aree_funzionali)
-> [config.user_override_aree](/dbzero/config/tabelle/user_override_aree)
-> [config.profili_accesso](/dbzero/config/tabelle/profili_accesso)
-> [config.profili_accesso_aree](/dbzero/config/tabelle/profili_accesso_aree)
-> [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings)
+> Approfondimento tabelle:
 >
-**Funzioni correlate:**
+> * [config.aree_funzionali](/dbzero/config/tabelle/aree_funzionali) — le aree, riconosciute dal loro schema
+> * [config.user_override_aree](/dbzero/config/tabelle/user_override_aree) — l'override individuale su un'area, nel suo periodo di validità
 >
-[script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin),
-[script.fn_has_identita_attiva](/dbzero/script/funzioni/fn_has_identita_attiva),
-[script.fn_get_profili_accesso_applicabili](/dbzero/script/funzioni/fn_get_profili_accesso_applicabili)
+> Approfondimento funzioni:
+>
+> * [script.fn_has_identita_attiva](/dbzero/script/funzioni/fn_has_identita_attiva) — l'operatore ha una veste OPERATORE attiva?
+> * [script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin) — il super admin scavalca la catena
+> * [script.fn_get_permessi_ereditati_aree](/dbzero/script/funzioni/fn_get_permessi_ereditati_aree) — ciò che l'operatore avrebbe dal solo profilo
+> * [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) — il guard d'area dei verbi di scrittura, che la legge
+> * [script.fn_get_permessi_effettivi_oggetti](/dbzero/script/funzioni/fn_get_permessi_effettivi_oggetti) — la catena degli oggetti, che ne fa il tetto
+> * [script.fn_get_permessi_effettivi_azioni](/dbzero/script/funzioni/fn_get_permessi_effettivi_azioni) — la catena delle azioni, che ne fa il tetto
+>
+> Guide:
+>
+> * [Architettura dei permessi e delle autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — la catena d'area e il tetto
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 04-05-2026 — modello legacy `profili_reparto_*` dismesso)
 
-La funzione **`script.fn_resolve_livello_area`** risolve il livello di accesso
-effettivo di un utente per un'area funzionale, identificata tramite `schema_db`.
+Dice il livello d'accesso di un operatore su un'area funzionale: tutto, lettura o bloccato.
 
----
-
-### Parametri di input
-
-| Parametro          | Tipo                                                    | Descrizione                                             |
-| ------------------ | ------------------------------------------------------- | ------------------------------------------------------- |
-| `p_auth_user_id`   | `anagrafiche.risorse_umane_auth_user.auth_user_id%TYPE` | ID dell'utente Django.                                  |
-| `p_area_schema_db` | `config.aree_funzionali.schema_db%TYPE`                 | Schema DB dell'area (es. `'vendite'`, `'anagrafiche'`). |
+È la catena d'area che leggono il guard d'area dei verbi, le catene degli oggetti e delle azioni (per cui l'area è il tetto), il riepilogo per area e il controllo del backend.
 
 ---
 
-### Output
+### La catena, nell'ordine
 
-Ritorna `config.livello_accesso` (ENUM): `TUTTO`, `LETTURA` o `BLOCCATO`.
+1. **Contesto**: se la sessione dichiara una veste che non è OPERATORE, BLOCCATO.
+2. **Identità**: senza una veste OPERATORE attiva, BLOCCATO.
+3. **Super admin**: TUTTO.
+4. **Override individuale**: se l'operatore ha un override sull'area valido alla data operativa, vale quello.
+5. **Ereditato dal profilo**: il livello che dà il profilo più specifico della sola veste OPERATORE (personale, poi reparto, poi tipo di veste), da `fn_get_permessi_ereditati_aree`.
+6. **Default**: BLOCCATO.
 
----
-
-### Catena di risoluzione
-
-1. **SUPER_ADMIN** — binding attivo a profilo SUPER_ADMIN → `TUTTO`
-2. **Identita attiva** — nessuna identita attiva nella finestra → `BLOCCATO`
-3. **Override utente area** — se presente e temporalmente valido (`valido_dal` / `valido_al`)
-4. **Profili accesso** — risolti via [`fn_get_profili_accesso_applicabili`](/dbzero/script/funzioni/fn_get_profili_accesso_applicabili) (AD_HOC vince su REPARTO/PORTALE)
-5. **Default** → `BLOCCATO`
+La data che decide se un override vale è la data operativa, non la data di sistema: un test o un ricalcolo che sposta la data operativa vede gli override di quel giorno.
 
 ---
 
-### Regole principali
+### ⛔ Il livello non filtra le righe
 
-* Funzione **STABLE**.
-* La validita temporale degli override e controllata con `CURRENT_DATE`.
-* I profili applicabili (REPARTO via `risorse_umane.unita_organizzativa_id`, PORTALE per ruolo applicativo, AD_HOC per identita) sono calcolati centralmente da `fn_get_profili_accesso_applicabili`.
+Il livello d'area decide che cosa l'operatore può fare, non quali righe vede: non entra nelle policy di riga. Chi deve chiedere il permesso prima di scrivere usa i guard (`fn_guard_livello_area`, o `fn_guard_livello` quando c'è un oggetto).
 
 ---
 
-### Esempio d'uso
+### ⚠️ Che cosa oggi non copre
 
-```sql
-SELECT script.fn_resolve_livello_area(42, 'vendite');
--- Ritorna: 'LETTURA'::config.livello_accesso
-```
+* **La stessa catena è scritta anche nella mappa d'area di `/me/`** (`fn_get_user_permissions_map`), che la ricalcola da sé invece di leggerla: le due copie oggi coincidono, ma una correzione fatta qui non arriva là da sola. Per gli oggetti e le azioni la catena ha invece una sede unica.
+* **Un'area che il catalogo non ha** risulta BLOCCATO per un operatore normale e TUTTO per il super admin, che scavalca la catena prima di guardare l'area: un nome d'area sbagliato nel chiamante si vede solo provando con un operatore normale.
+* **Una veste di contesto con un valore che non è un ruolo applicativo** non dà BLOCCATO come le altre vesti non OPERATORE: la lettura del contesto si interrompe con un errore grezzo di conversione.
+
+---
+
+### Test
+
+* `db/pgtap/script/test-permessi-funzioni-risoluzione.sql`: la catena passo per passo.
+* `db/pgtap/script/test-fn-get-permessi-ereditati-v1.sql`: l'ereditato della sola veste OPERATORE, uguale a ciò che la catena legge.
+* `db/pgtap/script/test-fn-resolve-regression-operatore.sql`: il livello di operatori noti.
+
+---
+
+### Note di migrazione
+
+* 2026-04-21 — entra il controllo della veste di contesto: una sessione in un'altra veste non riceve i permessi da operatore.
+* 2026-05-04 — i profili si leggono dal modello generale dei profili d'accesso, al posto dei profili di reparto separati.
+* 2026-09-25 — l'ereditato si legge dalla sua sede, e conta solo la veste OPERATORE: prima contavano i profili di tutte le vesti dell'utente.
 
 ---
 

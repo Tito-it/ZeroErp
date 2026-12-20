@@ -1,70 +1,126 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_lotto_annullabile`
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.fatturazione_lotti_fatture](/dbzero/vendite/tabelle/fatturazione_lotti_fatture) — le fatture del lotto, su cui si fanno i motivi 2-5
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_lotti_fase](/dbzero/vendite/views/vw_lotti_fase) — la fase del lotto, da cui si legge lo stato
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_annulla_lotto_da_draft](/dbzero/vendite/funzioni/fn_annulla_lotto_da_draft) — il verbo che la chiama e rifiuta col primo motivo
+> * [script.fn_available_actions_lotto](/dbzero/script/funzioni/fn_available_actions_lotto) — spegne l'azione «annulla» col motivo
+> * [script.fn_check_lotto_riportabile_a_draft](/dbzero/script/funzioni/fn_check_lotto_riportabile_a_draft) — la gemella del ritorno in bozza
+> * [script.fn_check_lotto_fatture_pre_fiscali](/dbzero/script/funzioni/fn_check_lotto_fatture_pre_fiscali) — il motivo 2
+> * [script.fn_check_fatture_con_rettifiche](/dbzero/script/funzioni/fn_check_fatture_con_rettifiche) — il motivo 4
+> * [script.fn_check_fatture_con_plafond_consumato](/dbzero/script/funzioni/fn_check_fatture_con_plafond_consumato) — il motivo 5
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — il modello dei lotti e le porte del reset
+
+---
 
 ### 🎯 Scopo Principale
-Elenca i **motivi che impediscono l'annullamento** di un lotto di fatturazione. Funzione
-**pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando
-l'annullamento è lecito.
 
-È la **sede unica** della regola, con due consumatori:
+Elenca i motivi che impediscono di annullare un lotto di fatturazione; se il lotto si può annullare, risponde con un
+elenco vuoto.
 
-1. `vendite.fn_annulla_lotto_da_draft` — solleva il codice del **primo** motivo;
-2. `script.fn_available_actions_lotto` — espone l'azione `annulla` con
-   `enabled = false` e i `reasons` a tooltip.
+La stessa risposta serve a due lettori: le azioni disponibili del lotto, che spengono «Annulla lotto» e ne mostrano il
+motivo, e il verbo dell'annullamento, che rifiuta col primo. Così il pulsante e il rifiuto non possono dire due cose
+diverse. La funzione non scrive e non solleva errori di dominio.
 
 ---
 
-### Perché esiste
+### I motivi, in ordine
 
-Il 2026-07-31 il pulsante «Annulla lotto» risultava visibile da EMESSA in poi, dove la
-funzione rifiuta: un vicolo cieco trovato in-app. Fu tappato aggiungendo un `v-if` in Vue —
-cioè ricopiando in JavaScript una precondizione che vive in PL/pgSQL. Questa funzione
-chiude quel modo di lavorare: la precondizione è una, e la UI la legge.
-
----
-
-### I motivi, nell'ordine
-
-| # | `reason` | Codice | Quando |
+| Ordine | `reason` | Codice | Quando |
 | --- | --- | --- | --- |
-| 1 | `STATO_NON_DRAFT` | `E_LOTTO_NON_ANNULLABILE` (798) | Il lotto non è in bozza |
-| 2 | `FATTURE_NON_PRE_FISCALI` | `E_LOTTO_FATTURE_NON_PRE_FISCALI` (799) | Almeno una fattura oltre il pre-fiscale |
-| 3 | `FATTURE_NUMERATE` | `E_LOTTO_FATTURE_NUMERATE` (801) | Almeno una fattura ha già un numero |
-| 4 | `RIGHE_RETTIFICATE` | `E_FATTURE_RIGHE_RETTIFICATE` (981) | su una riga è già registrato un accredito |
-| 5 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` (1191) | almeno un documento ha già mosso il plafond di un titolo IVA (una fattura lo consuma, una nota di credito lo restituisce) |
+| 1 | `STATO_NON_DRAFT` | `E_LOTTO_NON_ANNULLABILE` | il lotto non è in bozza |
+| 2 | `FATTURE_NON_PRE_FISCALI` | `E_LOTTO_FATTURE_NON_PRE_FISCALI` | almeno una fattura del lotto è oltre il pre-fiscale |
+| 3 | `FATTURE_NUMERATE` | `E_LOTTO_FATTURE_NUMERATE` | almeno una fattura del lotto ha già un numero |
+| 4 | `RIGHE_RETTIFICATE` | `E_FATTURE_RIGHE_RETTIFICATE` | su una riga di una fattura del lotto è già registrato un accredito |
+| 5 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` | almeno un documento del lotto ha già mosso il plafond di una dichiarazione d'intento |
 
-⭐ **Il motivo del plafond consumato** (dal 2026-10-04, decisione di Tid): il plafond di
-una dichiarazione d'intento si consuma all'emissione, **prima** della numerazione. Una
-fattura può quindi aver consumato plafond senza avere ancora il numero, e il motivo sul
-numero non la ferma. Il consumo è un fatto contabile — il registro dei movimenti non si
-cancella — quindi è un punto di non ritorno come il numero: il lotto va avanti, non
-indietro. La domanda vive in un posto solo,
-[script.fn_check_fatture_con_plafond_consumato](/dbzero/script/funzioni/fn_check_fatture_con_plafond_consumato),
-condivisa dalle tre porte di reset e dalla pulizia.
+Il dettaglio di ogni motivo è lo stato del lotto (motivo 1) o quante fatture o righe sono coinvolte (gli altri). I
+motivi non portano i `valori` della frase: il verbo compone lui il messaggio dal `dettaglio` del primo motivo.
 
-Il motivo 1 esiste perché `ANNULLATA` **chiude** il lotto e non si riapre: l'annullamento
-si concede solo finché il lotto non ha prodotto nulla oltre la bozza. Da EMESSA la via
-d'uscita è un'altra, e non è distruttiva del lotto: `fn_riporta_lotto_a_draft`.
-
-Il motivo 2 è **delegato** a `script.fn_check_lotto_fatture_pre_fiscali`, che è la sede
-unica della definizione di «pre-fiscale».
-
-**Non** è un motivo il tipo di lotto: dal 2026-08-02 (D-L pt.2 + D-T) l'annullamento vale
-per `MASSIVO` **e** `GIORNALIERO`.
+Il tipo di lotto non è un motivo: l'annullamento vale per i lotti massivi e per quelli giornalieri.
 
 ---
 
-### Errori sollevati (non di dominio)
+### ⭐ L'annullamento chiude il lotto, quindi si concede solo in bozza
 
-* `E_PARAMETRO_INVALIDO` — `lotto_id` assente o `<= 0`: è un errore di programmazione.
-* `E_LOTTO_NON_TROVATO` — il lotto non esiste.
+`ANNULLATA` è uno stato terminale: il lotto non si riapre. Per questo si annulla solo un lotto che non ha prodotto
+niente oltre la bozza (motivo 1). Da `EMESSA` la strada è un'altra e non è distruttiva: il ritorno in bozza, che riporta
+indietro il lotto lasciandolo vivo.
+
+Lo stato si legge da `vendite.vw_lotti_fase`, la sede della fase di un lotto: un lotto senza stato risolvibile ha
+comunque la sua riga e cade nel motivo 1.
 
 ---
 
-### Output (jsonb)
+### I motivi 2-5 guardano le fatture, ognuno da un lato diverso
 
-Array (eventualmente vuoto) di `{ codice, reason, reason_key, dettaglio }`.
+Annullare un lotto cancella le sue fatture. Ognuno dei quattro motivi dice perché una fattura non si può più cancellare:
+
+* **oltre il pre-fiscale** (motivo 2): lo stato della fattura è già congelato. La soglia la tiene
+  `script.fn_check_lotto_fatture_pre_fiscali`;
+* **numerata** (motivo 3): è ridondante col 2 di proposito. Una fattura pre-fiscale non ha numero, ma cancellarne una
+  numerata aprirebbe un buco irreparabile nella numerazione fiscale: su un danno che non si ripara si guarda il fatto,
+  il numero, e non lo stato che dovrebbe implicarlo;
+* **righe rettificate** (motivo 4): l'accredito si registra prima della numerazione, quindi il motivo 3 non lo copre.
+  Qui è meno probabile che nelle porte gemelle, perché il lotto deve essere in bozza, ma più grave: un annullamento
+  passato per errore toglierebbe anche la via d'uscita;
+* **plafond mosso** (motivo 5): il plafond di una dichiarazione d'intento si consuma prima della numerazione, e il
+  movimento è un fatto contabile che non si cancella.
+
+Senza i motivi 4 e 5 la cancellazione partirebbe e si fermerebbe su una chiave esterna, con un errore tecnico invece
+della frase giusta. I motivi 2, 4 e 5 sono delegati alle loro sedi, condivise con le altre porte del reset; il motivo 3
+è scritto qui e, nella stessa forma, nella gemella del ritorno in bozza.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* La frase a catalogo di `E_LOTTO_FATTURE_NUMERATE` parla del ritorno in bozza («riportarlo in bozza aprirebbe un buco
+  nella numerazione fiscale»): quando il codice lo solleva l'annullamento, l'operatore legge un messaggio che nomina
+  un'azione diversa da quella che ha tentato.
+
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — lotto assente o non positivo.
+* `E_LOTTO_NON_TROVATO` — il lotto non esiste o non è visibile.
+* `E_LOTTO_NON_ANNULLABILE`, `E_LOTTO_FATTURE_NON_PRE_FISCALI`, `E_LOTTO_FATTURE_NUMERATE`,
+  `E_FATTURE_RIGHE_RETTIFICATE`, `E_FATTURE_PLAFOND_CONSUMATO` — non li solleva: sono i codici che porta nei motivi.
+
+---
+
+### Test
+
+* `test-available-actions-lotto-v1.sql` — l'azione «annulla» spenta coi motivi.
+* `test-annulla-lotto-task-runs-v1.sql` — l'annullamento del lotto.
+* `test-reset-fattura-plafond-consumato-v1.sql` — il motivo del plafond.
+
+---
+
+### Note di migrazione
+
+* 2026-08-02 — l'annullamento vale anche per i lotti giornalieri.
+* 2026-08-04 — nasce per togliere dal frontend una copia della precondizione: il pulsante «Annulla lotto» era visibile
+  anche dove il verbo rifiutava.
+* 2026-08-18 — entra il motivo delle fatture numerate.
+* 2026-08-22 — entra il motivo delle righe rettificate.
+* 2026-09-09 — lo stato del lotto si legge da `vendite.vw_lotti_fase`; nessuna decisione cambia.
+* 2026-10-04 — entra il motivo del plafond consumato.
 
 ---
 

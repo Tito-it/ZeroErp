@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/trgfn_guard_riferimento_stesso_emittente.md" %}
 # ⚙️ Funzione `trgfn_guard_riferimento_stesso_emittente`
 
 ```sql

@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -25,6 +25,9 @@
 > * [script.fn_stato_cessazione_id](/dbzero/script/funzioni/fn_stato_cessazione_id) — l'unico lettore dello stato di cessazione (il contratto)
 > * [script.fn_stato_accettazione_id](/dbzero/script/funzioni/fn_stato_accettazione_id) — l'unico lettore dello stato di accettazione (preventivo e offerta)
 > * [script.fn_stato_rifiuto_id](/dbzero/script/funzioni/fn_stato_rifiuto_id) — l'unico lettore dello stato di rifiuto (preventivo e offerta)
+> * [script.fn_stato_scadenza_id](/dbzero/script/funzioni/fn_stato_scadenza_id) — l'unico lettore dello stato di scadenza (il preventivo)
+> * [script.fn_stato_per_colonna_id](/dbzero/script/funzioni/fn_stato_per_colonna_id) — la logica comune dei lettori degli stati con un significato: la chiamano solo loro
+> * [script.trgfn_doc_terminale_senza_uscita_manuale](/dbzero/script/funzioni/trgfn_doc_terminale_senza_uscita_manuale) — da uno stato terminale non esce un passaggio a mano
 > * [script.fn_doc_stato_id](/dbzero/script/funzioni/fn_doc_stato_id) — dal codice di uno stato al suo id, per ogni documento
 > * [script.fn_doc_stato_codice](/dbzero/script/funzioni/fn_doc_stato_codice) — il gemello inverso: dall'id di uno stato al suo codice
 > * [script.fn_doc_azione_passaggio](/dbzero/script/funzioni/fn_doc_azione_passaggio) — la domanda del backend: che cosa chiede questo passaggio?
@@ -119,7 +122,8 @@ Ogni documento ha due tabelle di configurazione:
 
 * il **vocabolario degli stati** (`config.stati_doc_*`): quali stati esistono, e per ognuno se è
   quello iniziale, se è quello di emissione, se è terminale, se è un annullo e, dove il documento li
-  ha, se è quello di cessazione (il contratto), di accettazione o di rifiuto (preventivo e offerta);
+  ha, se è quello di cessazione (il contratto), di accettazione o di rifiuto (preventivo e offerta),
+  di scadenza (il preventivo);
 * la **matrice dei passaggi** (`config.transizioni_stati_*`): **una riga = un passaggio ammesso**,
   da uno stato a un altro.
 
@@ -136,13 +140,24 @@ matrice: prima o poi le due rispondono in modo diverso. I passaggi si aggiungono
 spengono **nella tabella**.
 
 Lo stesso vale per **gli stati che hanno un significato**: l'inizio, l'emissione, l'annullo, la
-cessazione, l'accettazione, il rifiuto. Il codice non scrive `'CESSATO'` o `'ACCETTATO'` per dire «lo stato di
+cessazione, l'accettazione, il rifiuto, la scadenza. Il codice non scrive `'CESSATO'` o `'ACCETTATO'` per dire «lo stato di
 cessazione» o «lo stato di accettazione»: lo dice una colonna del vocabolario (al più uno stato per
 documento, ed è attivo), e lo legge il suo lettore —
 [`script.fn_stato_cessazione_id`](/dbzero/script/funzioni/fn_stato_cessazione_id),
 [`script.fn_stato_accettazione_id`](/dbzero/script/funzioni/fn_stato_accettazione_id) e gli altri
 elencati in testa. Un documento che quello stato non lo ha (il preventivo non cessa) riceve un valore
 vuoto. Chi ha già in mano la riga del vocabolario legge la colonna direttamente.
+I lettori con il nome sono porte volute sopra una logica sola
+([`script.fn_stato_per_colonna_id`](/dbzero/script/funzioni/fn_stato_per_colonna_id)), che nessun
+consumatore chiama direttamente: il nome dice quale significato si cerca.
+
+**Da uno stato terminale non si esce a mano.** Dove il vocabolario ha la colonna `terminale`, la
+matrice non può avere un passaggio manuale attivo che parte da uno stato terminale: lo controlla un
+trigger differito
+([`script.trgfn_doc_terminale_senza_uscita_manuale`](/dbzero/script/funzioni/trgfn_doc_terminale_senza_uscita_manuale)),
+montato sia sul vocabolario sia sulla matrice, perché la colonna e la riga sono due metà della stessa
+regola, e rifiuta con `E_DOC_TERMINALE_CON_USCITA_MANUALE`. Un passaggio di processo può invece uscire
+da uno stato terminale, e una riga spenta non conta.
 
 ---
 
@@ -240,8 +255,8 @@ disfarlo. Gli altri passaggi (spedito, accettato, rifiutato…) chiedono solo il
 documento. Nessun documento fa eccezione. Separare un giorno l'annullo dall'emissione è un cambio di
 riga nella matrice, non un lavoro sul codice.
 
-**Le azioni per riga** (togliere un documento dal giro di un lotto, e domani quelle degli altri
-documenti) seguono la stessa regola in un'altra forma: un controllo del database dice perché il pulsante è
+**Le azioni per riga** (togliere un documento dal giro di un lotto, attivare o chiudere una versione
+di listino, copiare un indirizzo) seguono la stessa regola in un'altra forma: un controllo del database dice perché il pulsante è
 spento, la funzione che esegue l'azione rifiuta con lo stesso motivo, e una vista porta il motivo su ogni
 riga. Il registro [`config.azioni_riga`](/dbzero/config/tabelle/azioni_riga) lega i tre pezzi, e il
 frontend legge da lì quali colonne mostrare. La regola completa è nelle

@@ -1,108 +1,115 @@
-# fn_get_emittenti_scope_pk_ids
+## 📘 Documentazione Concettuale – Funzione `script.fn_get_emittenti_scope_pk_ids`
 
-### Scopo
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — le aziende assegnate all'operatore
+> * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — le aziende, la cui chiave è ciò che la funzione restituisce
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto della riga col perimetro, nelle policy
+> * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la domanda su un'azienda sola, che chiede il perimetro a questa
+> * [script.fn_get_emittenti_scope_sr_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) — lo stesso perimetro tradotto in soggetto_ruolo
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — l'azienda di una riga che non la porta in chiave
+> * [script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin) — il caso «tutte le aziende»
+> * [script.fn_has_identita_attiva](/dbzero/script/funzioni/fn_has_identita_attiva) — la veste operatore utilizzabile
+>
+> Guide:
+>
+> * [Emittenti fiscali](/guide/emittenti-fiscali) — l'assegnazione delle aziende e l'azienda di lavoro
+> * [Architettura dei permessi e delle autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — il perimetro emittente nel quadro dei permessi
+> * [Linee guida SQL — §10 RLS](/linee-guida-sql#10-row-level-security-rls)
 
-Funzione **canonica** per il filtro scope emittenti basato sulla **PK reale** di `anagrafiche.emittenti_fiscali`. Implementa tutti i guard del modello multi-face auth (presenza identita' OPERATORE, super admin, whitelist) e ritorna l'array di PK degli emittenti autorizzati per l'utente.
+---
 
-E' la fn da usare quando il filtro va su una colonna che contiene **PK reale** (es. `vw_preventivi_list.emittente_fiscale_id`, `config.parameter_overrides.emittente_fiscale_id`, `config.user_emittenti_fiscali.emittente_fiscale_id`, `vendite.preventivi.emittente_fiscale_id`).
+### 🎯 Scopo Principale
 
-E' la **single source of truth dei guard**: la gemella `script.fn_get_emittenti_scope_sr_ids` e' implementata come wrapper su questa.
+Restituisce le aziende (chiavi di `anagrafiche.emittenti_fiscali`) che un utente vede: è la sede unica delle regole del perimetro emittente dell'operatore, per le policy, i verbi, i guard e il backend.
 
-Aggiunta nel refactor 2026-05-02 a chiusura dell'analisi pattern SR vs PK ([refactor-emittente-id-canonico](/dev/work-done/2026/refactor-emittente-id-canonico)).
-
-## Schema
-
-`script`
-
-## Firma
-
-```sql
-script.fn_get_emittenti_scope_pk_ids(
-    p_auth_user_id integer
-) RETURNS bigint[]
-LANGUAGE plpgsql STABLE
-```
-
-## Semantica del valore di ritorno
+Il risultato ha tre stati:
 
 | Valore | Significato |
 | --- | --- |
-| `NULL` | Nessuna restrizione: l'utente vede tutti gli emittenti (super admin) |
-| `'{}'::bigint[]` | Nessun accesso. Due casi: l'utente non ha identita' OPERATORE attiva, **oppure** (dal 2026-08-18, P-2a) e' un operatore **senza riga** in `config.user_emittenti_fiscali` |
-| Array di PK | Whitelist: l'utente vede solo gli emittenti elencati |
+| `NULL` | tutte le aziende (il super admin senza azienda di lavoro) |
+| insieme vuoto | nessuna azienda |
+| un elenco | solo quelle aziende |
 
-## Logica (catena di controllo)
+---
 
-1. **Super admin?** — `script.fn_is_super_admin(p_auth_user_id)`. Se si → `NULL` (no restriction).
-2. **Veste OPERATORE utilizzabile?** — `script.fn_has_identita_attiva(p_auth_user_id, 'OPERATORE')`. Se no → ritorna `'{}'` (no access). ⭐ Dal 2026-10-18 (`20261018-22`) si chiede **dopo** il super admin: stesso esito (il super admin richiede gia' una veste OPERATORE utilizzabile), una verifica della veste invece di due.
-3. **Whitelist** — lookup diretto in `config.user_emittenti_fiscali` per recuperare le PK degli emittenti associati all'utente. Whitelist vuota → `'{}'` (dal 2026-08-18, P-2a: prima `array_agg` su zero righe dava `NULL`, cioè «vede tutto»).
-4. **Emittente attivo di sessione** (`app.current_emittente_id`) — l'insieme si interseca con `{attivo}`, anche quello del super admin (`NULL` ∩ `{X}` = `{X}`).
+### Le regole, in quest'ordine
 
-### ⭐ rev 2026-10-18 — la sede delle regole del perimetro
+1. **Super admin**: il perimetro di diritto è «tutte». È l'unico attore che lavora su più aziende.
+2. **Nessuna veste operatore utilizzabile** (spenta, fuori dalle sue date, soggetto disattivato, o nessun utente):
+   nessuna azienda. È la risposta più stretta, e la funzione esce subito.
+3. **Operatore**: le aziende delle sue righe in `config.user_emittenti_fiscali`. Un operatore **senza righe** non vede
+   niente: la riga mancante è un difetto di configurazione, non un permesso.
+4. **L'azienda di lavoro della sessione** (`app.current_emittente_id`), se c'è, restringe chiunque, super admin
+   compreso: il perimetro diventa quell'azienda sola se il perimetro di diritto la contiene, altrimenti nessuna.
 
-È diventata la **sede unica** delle regole del perimetro emittenti anche per il
-database (D-3b-2, `brief-db-plancache-funzioni-con-query-incorporate`
-§5quinquies):
+Il super admin si chiede prima della veste: l'esito è lo stesso (un super admin ha per forza una veste operatore
+utilizzabile), ma la veste si verifica una volta sola.
 
-* la canonica [`fn_check_user_emittente_scope`](fn_check_user_emittente_scope.md)
-  le chiede a lei (`20261018-18`): prima le stesse regole erano scritte due
-  volte;
-* le policy ef_whitelist dirette la chiamano in una **sottoquery non correlata**,
-  quindi **una volta per istruzione**, e passano il risultato a
-  [`fn_scope_ef_perimetro`](fn_scope_ef_perimetro.md) (`20261018-19…-21`; una
-  sottoquery sola da `20261018-26…-28`);
-* `COST 5000` (`20261018-17`): legge vesti, binding e whitelist, ed è nominata
-  dalle policy (linee-guida-sql §10.3).
+Le aziende disattivate non si filtrano qui: un'azienda con operatori assegnati non si può disattivare, e a un'azienda
+disattivata non si assegna un operatore.
 
-## Filtro `ef.attivo` — non applicato
+---
 
-Per costruzione, ogni EF in `config.user_emittenti_fiscali` e' garantito attivo:
+### ⭐ Una sede sola, chiamata una volta per istruzione
 
-* `dbops.trgfn_child_requires_active_parent` su `user_emittenti_fiscali` blocca INSERT/UPDATE su EF non attivo
-* `dbops.trgfn_prevent_deactivate_if_children` su `emittenti_fiscali` blocca disattivazione di EF con figli in `user_emittenti_fiscali`
+Le regole sono scritte solo qui. Le leggono:
 
-Aggiungere il filtro `ef.attivo = true` qui sarebbe ridondante. Vedi commento su `script.fn_resolve_emittente_for_user` per la stessa motivazione.
+* **le policy** delle tabelle con l'azienda, che la chiamano in una sottoquery che non dipende dalla riga (PostgreSQL
+  la valuta una volta per istruzione) e passano il risultato a `fn_scope_ef_perimetro`, oppure ai compositori che la
+  usano (le note, la coda dei lavori, le email);
+* **la domanda su un'azienda sola**, `fn_check_user_emittente_scope`, che chiede l'insieme a questa funzione e lo
+  interroga con lo stesso confronto delle policy;
+* **la traduzione in soggetto_ruolo**, `fn_get_emittenti_scope_sr_ids`;
+* **il backend**, per le liste che filtrano a mano.
 
-## Quando usare `_pk_ids` vs `_sr_ids`
+È `SECURITY DEFINER` con il percorso di ricerca bloccato: legge vesti e assegnazioni senza dipendere dalla RLS di chi
+chiama. Ha un costo dichiarato alto perché legge tabelle ed è nominata dalle policy.
 
-| Filtro su... | Tipo colonna | Usa fn |
-| --- | --- | --- |
-| `<doc>.<ruolo>_soggetto_ruolo_id` (fatture, ordini, commesse, listini, BA scope, search universale, lista clienti) | SR id (FK `soggetti_ruoli`) | `fn_get_emittenti_scope_sr_ids` |
-| `<config>.<ruolo>_fiscale_id` o `<doc>.emittente_fiscale_id` (vw_preventivi_list, parameter_overrides, user_emittenti_fiscali, preventivi rev2) | PK reale (FK `emittenti_fiscali`) | `fn_get_emittenti_scope_pk_ids` |
+---
 
-Vedi guida [`soggetti-e-ruoli-anagrafici §5b`](/it/guide/soggetti-e-ruoli-anagrafici#5b-identificazione-canonica-di-un-ruolo-specializzato--pk-reale-vs-soggetto_ruolo_id) per la spiegazione completa del pattern duale (intenzionale, non da refattorare).
+### Quale perimetro per quale colonna
 
-## Esempio d'uso (filtro repository BE)
+Lo stesso perimetro si applica a righe che portano l'azienda in due modi:
 
-```python
-# preventivi_repository.py — filtro lista preventivi su PK reale
-SQL = """
-    SELECT * FROM vendite.vw_preventivi_list v
-     WHERE (script.fn_get_emittenti_scope_pk_ids(%s) IS NULL  -- super admin
-            OR v.emittente_fiscale_id = ANY(script.fn_get_emittenti_scope_pk_ids(%s)))
-       AND ...
-"""
-cursor.execute(SQL, [auth_user_id, auth_user_id])
-```
+| La riga porta | Come la policy la confronta |
+| --- | --- |
+| la chiave dell'azienda (`emittente_fiscale_id`, per esempio gli ordini, i preventivi, le copie dello storico) | questa funzione, con la colonna della riga |
+| il soggetto_ruolo dell'azienda (`emittente_soggetto_ruolo_id`: fatture, commesse, listini) | questa funzione, con l'azienda ricavata dal risolutore `fn_resolve_emittente_fiscale_id` |
+| il soggetto_ruolo, nella famiglia del conto di fatturazione (conti, clienti, identità, iscrizioni, istanze, consumi, rivenditori) | la gemella `fn_get_emittenti_scope_sr_ids`, col soggetto_ruolo dell'azienda del conto |
 
-## Caratteristiche
+Le due forme per il soggetto_ruolo danno la stessa risposta. Un documento nuovo segue la seconda riga.
 
-* **Single source of truth dei guard**: `_sr_ids` delega tutti i guard a questa fn (zero drift)
-* **STABLE**: dentro un'istruzione vede una sola fotografia. ⚠️ Non è una cache
-  fra le righe: una chiamata per riga resta una chiamata per riga. «Una volta
-  per istruzione» lo dà solo la sottoquery non correlata (InitPlan), come nelle
-  policy.
-* `COST 5000` (dal 2026-10-18).
+---
 
-## Dipendenze
+### Test
 
-* `script.fn_has_identita_attiva` (helper multi-face auth §4.6.B.0)
-* `script.fn_is_super_admin` (helper multi-face auth)
-* `config.user_emittenti_fiscali` (whitelist PK)
+* `db/pgtap/script/test-fn-get-emittenti-scope-pk-ids-and-parity.sql` — le regole, e la parità con la domanda su
+  un'azienda sola e con la gemella in soggetto_ruolo.
+* `db/pgtap/script/test-scope-emittenti-fail-closed-v1.sql` — l'operatore senza righe e senza veste non vede niente.
+* `db/pgtap/script/test-emittente-attivo-impersonazione-scope.sql` — l'azienda di lavoro restringe anche il super
+  admin.
+* `db/pgtap/script/test-scope-ef-perimetro-una-volta-per-istruzione-v1.sql` — nelle policy il perimetro sta in una
+  sottoquery calcolata una volta per istruzione.
 
-## Vedi anche
+---
 
-* [`script.fn_get_emittenti_scope_sr_ids`](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) — gemella, wrapper su questa, per filtri su SR id
-* [`script.fn_resolve_emittente_for_user`](/dbzero/script/funzioni/fn_resolve_emittente_for_user) — resolver 1-a-1 operatore↔EF (ritorna PK)
-* [Guida soggetti-e-ruoli §5b](/it/guide/soggetti-e-ruoli-anagrafici#5b-identificazione-canonica-di-un-ruolo-specializzato--pk-reale-vs-soggetto_ruolo_id) — pattern PK vs SR id
-* [Brief refactor-emittente-id-canonico](/dev/work-done/2026/refactor-emittente-id-canonico) — analisi e decisione
+### Note di migrazione
+
+* 2026-05-02 — diventa la sede dei controlli, e la gemella in soggetto_ruolo la chiama invece di ripeterli
+  (`refactor-emittente-id-canonico`).
+* 2026-08-04 — l'azienda di lavoro si interseca in un punto solo, anche per il super admin.
+* 2026-08-18 — l'operatore senza righe non vede più tutte le aziende.
+* 2026-10-18 — diventa la sede delle regole anche per la domanda su un'azienda sola, che prima le scriveva una
+  seconda volta; le policy la chiamano una volta per istruzione (`brief-db-plancache-funzioni-con-query-incorporate`).
+
+---
+
+{% include-markdown "signature-core.md" %}

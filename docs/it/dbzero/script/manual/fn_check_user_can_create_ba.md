@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_user_can_create_ba`
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,7 +27,8 @@
 un'azienda sì, un amministratore globale no, finché nel sistema c'è almeno un'azienda accesa.
 
 È un check: risponde vero o falso e non solleva. Il rifiuto lo dà il guard che la chiama alla nascita del
-billing account, `anagrafiche.trgfn_billing_account_guard_admin_globale`.
+billing account, `anagrafiche.trgfn_billing_account_guard_admin_globale`; il backend la chiede prima di creare
+un cliente, per rifiutare in anticipo.
 
 ---
 
@@ -61,20 +62,20 @@ all'azienda predefinita, e senza nessuna azienda la nascita la rifiuta il colleg
 
 * `db/pgtap/script/test-fn-check-user-can-create-ba.sql` — l'utente che appartiene a un'azienda, il no
   dell'amministratore globale con aziende accese, e l'utente non indicato.
-* `db/pgtap/script/test-emittente-attivo-impersonazione-scope.sql` — caso 10: l'azienda di lavoro in sessione dà
-  il sì all'amministratore globale.
-
-Il primo impianto, senza nessuna azienda accesa, non ha un caso.
+* `db/pgtap/script/test-emittente-attivo-impersonazione-scope.sql` — l'azienda di lavoro in sessione dà il sì
+  all'amministratore globale.
 * `db/pgtap/anagrafiche/test-billing-account-auto-link-ef.sql` — la nascita del billing account, col guard e il
   collegamento all'azienda.
+
+Il primo impianto, senza nessuna azienda accesa, non ha un caso.
 
 ---
 
 ### Note di migrazione
 
+* 2026-04-08 — nasce la regola: l'amministratore globale non crea billing account quando ci sono aziende.
 * 2026-08-04 — il primo caso, l'azienda di lavoro in sessione verificata sul perimetro, si aggiunge ai due di
   prima.
-* 2026-04-08 — nasce la regola: l'amministratore globale non crea billing account quando ci sono aziende.
 
 ---
 

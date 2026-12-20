@@ -1,277 +1,73 @@
-## 📘 Documentazione Tecnica – Funzione `script.fn_clone_catasto_from_parent_by_istanza` 
+## 📘 Documentazione Concettuale – Funzione `script.fn_clone_catasto_from_parent_by_istanza`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
-
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimenti tabelle:**
+> Approfondimento tabelle:
 >
-[anagrafiche.istanze_utilities](/dbzero/anagrafiche/tabelle/istanze_utilities)    
-> [anagrafiche.catasto_unita_immobiliari](/dbzero/anagrafiche/tabelle/catasto_unita_immobiliari)    
+> * [anagrafiche.istanze_utilities](/dbzero/anagrafiche/tabelle/istanze_utilities) — la precedente e l'unità dell'istanza
+> * [anagrafiche.catasto_unita_immobiliari](/dbzero/anagrafiche/tabelle/catasto_unita_immobiliari) — dove nasce la copia
 >
-**Approfondimenti funzioni:**
+> Approfondimento funzioni:
 >
-[script.fn_get_catasto_source_by_istanza](/dbzero/script/funzioni/fn_get_catasto_source_by_istanza)    
+> * [script.fn_get_catasto_source_by_istanza](/dbzero/script/funzioni/fn_get_catasto_source_by_istanza) — trova l'unità della precedente
+> * [anagrafiche.trgfn_iu_clone_catasto_from_parent](/dbzero/anagrafiche/funzioni/trgfn_iu_clone_catasto_from_parent) — il trigger che la chiama, quando nasce il legame con la precedente
+> * [anagrafiche.trgfn_iu_sync_catasto_unita_indirizzo](/dbzero/anagrafiche/funzioni/trgfn_iu_sync_catasto_unita_indirizzo) — lega poi la copia al civico dell'istanza
 >
-**Automazioni collegate:**
+> Guide:
 >
-Trigger: `anagrafiche.trg_istanze_utilities_z50_clone_catasto_from_parent_ins` e `_upd` (subentro: clonazione catasto, quando nasce il legame con la precedente)     
-> Trigger: `anagrafiche.trg_istanze_utilities_z40_sync_catasto_unita_indirizzo_ins` e `_upd` (sync tabella ponte catasto↔indirizzi)    
+> * [Catasto delle istanze](/guide/catasto-delle-istanze) — un'unità per istanza, e il flusso del subentro
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 25-11-26)
-La funzione **`script.fn_clone_catasto_from_parent_by_istanza(p_istanza_utilities_id)`** gestisce la **clonazione** di un record catastale (`anagrafiche.catasto_unita_immobiliari`) dalla **parent_istanza** verso l’istanza corrente, tipicamente nel flusso di **subentro**.
 
-✅ La sorgente viene determinata **esclusivamente** da:
-
-* `anagrafiche.istanze_utilities.parent_istanza_id`
-
-✅ Il legame ufficiale **istanza → catasto** viene mantenuto solo attraverso:
-
-* `anagrafiche.istanze_utilities.catasto_unita_immobiliare_id`
+Al subentro, copia l'unità catastale dell'istanza precedente su una riga nuova e la aggancia all'istanza. Restituisce
+l'unità dell'istanza: quella nuova, quella che aveva già, oppure niente se non c'è niente da copiare.
 
 ---
 
-### Contesto di Modellazione
+### La copia è una riga nuova
 
-Dopo il refactor del modello:
+L'istanza nuova riceve un'unità con un id suo e gli stessi dati di quella della precedente, così una rettifica del
+catasto di chi subentra non tocca quello di chi è uscito. La sorgente è solo la precedente diretta: non si risale la
+catena.
 
-* `anagrafiche.catasto_unita_immobiliari` **non** contiene più riferimenti diretti all’istanza.
-* La clonazione produce un **nuovo record** catasto con **ID distinto**, ma **contenuto equivalente** alla sorgente.
-
-La funzione:
-
-* **clona** (INSERT) la riga catastale
-* **aggancia** (UPDATE) l’istanza al nuovo catasto
-
-La gestione del legame **catasto ↔ indirizzo** è **fuori** da questa funzione ed è demandata al trigger dedicato.
+La funzione copia l'unità, non i suoi civici: il legame con il civico dell'istanza lo scrive il trigger di
+sincronizzazione, che scatta sull'aggancio.
 
 ---
 
-### Firma
+### Che cosa risponde
 
-```sql
-CREATE OR REPLACE FUNCTION script.fn_clone_catasto_from_parent_by_istanza(
-  p_istanza_utilities_id bigint
-)
-RETURNS bigint
-LANGUAGE plpgsql;
-```
-
----
-
-### Parametri
-
-| Parametro                |     Tipo | Obbligatorio | Descrizione                                                                          |
-| ------------------------ | -------: | :----------: | ------------------------------------------------------------------------------------ |
-| `p_istanza_utilities_id` | `bigint` |      ✅       | Identificativo dell’istanza da aggiornare con un nuovo catasto clonato dalla parent. |
+| Caso | Risposta |
+| --- | --- |
+| l'istanza ha già un'unità | quella, senza copiare niente |
+| l'istanza non ha una precedente | niente (NULL) |
+| la precedente non ha un'unità | niente (NULL), senza errore: il cliente nasce lo stesso |
+| la precedente ha un'unità | la copia appena creata e agganciata |
 
 ---
 
-### Valore di Ritorno
+### ⭐ Idempotente anche sotto concorrenza
 
-* `bigint` = **id** del record appena creato in `anagrafiche.catasto_unita_immobiliari`.
-* `bigint` = **id già presente** se l’istanza ha già `catasto_unita_immobiliare_id` valorizzato (idempotenza).
-* ⚠️ `NULL` se l’istanza non ha `parent_istanza_id` (nessuna sorgente disponibile).
-
----
-
-### Comportamento su Parametri Non Validi
-
-Se `p_istanza_utilities_id` è `NULL`, la funzione genera un errore applicativo tramite logging centralizzato:
-
-* invoca `script.fn_log_and_raise_error(...)`
-* codice: `ERRORE_PARAMETRI`
-* contesto: `script.fn_clone_catasto_from_parent_by_istanza`
+La riga dell'istanza resta bloccata durante il clone, e l'aggancio scrive solo su un'istanza ancora senza unità: due
+transazioni concorrenti non creano due copie, e una chiamata ripetuta rende l'unità già agganciata.
 
 ---
 
-### Dipendenze e Assunzioni
+### Codici errore
 
-Per la clonazione completa servono:
-
-1. `anagrafiche.istanze_utilities.id = p_istanza_utilities_id`
-2. `anagrafiche.istanze_utilities.parent_istanza_id IS NOT NULL`
-3. La **parent** deve avere `catasto_unita_immobiliare_id IS NOT NULL`.
-
-Se (3) non è vero, la funzione considera la sorgente assente e attiva un errore specifico (vedi gestione errori).
+* `E_ERRORE_PARAMETRI` — manca l'istanza (tecnico).
 
 ---
 
-### Logica Operativa
+### Test
 
- **1) Validazione parametro**
-
-* Se parametro `NULL` → log + raise.
-
-**2) Lock riga istanza (anti-race)**
-
-La funzione blocca la riga di `istanze_utilities` con:
-
-* `SELECT ... FOR UPDATE`
-
-Questo evita condizioni di race durante:
-
-* creazione catasto (INSERT)
-* aggiornamento aggancio (UPDATE)
-
-**3) Idempotenza (caso 1)**
-
-Se l’istanza ha già `catasto_unita_immobiliare_id` valorizzato:
-
-* `RETURN v_curr_catasto_id`
-
-✅ Garantisce che chiamate ripetute non creino duplicati.
-
-**4) Assenza parent**
-
-Se `parent_istanza_id IS NULL`:
-
-* `RETURN NULL`
-
-**5) Lookup sorgente (funzione dedicata)**
-
-La sorgente viene cercata tramite:
-
-* `script.fn_get_catasto_source_by_istanza(p_istanza_utilities_id)`
-
-Se la sorgente risulta assente (`v_src.id IS NULL`), la funzione invoca `script.fn_log_and_raise_error` con codice:
-
-* `CATASTO_SOURCE_NOT_FOUND`
-
-Nel payload vengono loggati:
-
-* `istanza_id`
-* `parent_istanza_id`
-
-> Nota: in implementazione la log è pensata come errore “hard” perché l’operazione di subentro richiede una sorgente catastale coerente.
-
-**6) Clone del record catasto (INSERT)**
-
-Viene inserita una nuova riga in `anagrafiche.catasto_unita_immobiliari` copiando i campi rilevanti dal record sorgente:
-
-* sezione/foglio/particella/subalterno
-* categoria/classe/rendita
-* consistenza
-* tipo_accatastamento / rurale / destinazione
-* anno_protocollo / superficie
-
-L’`id` generato viene salvato in `v_new_catasto_id`.
-
-**7) Aggancio istanza → nuovo catasto (UPDATE)**
-
-La funzione aggiorna:
-
-* `anagrafiche.istanze_utilities.catasto_unita_immobiliare_id = v_new_catasto_id`
-
-con guardia idempotente:
-
-* `AND iu.catasto_unita_immobiliare_id IS NULL`
-
-Infine:
-
-* `RETURN v_new_catasto_id`
+* `db/pgtap/anagrafiche/test-simula-subentro.sql` — il subentro completo: la copia ha un id diverso e gli stessi dati,
+  ed è legata al civico.
 
 ---
 
-### Side Effects
-
-✅ La funzione **modifica dati**:
-
-* INSERT su `anagrafiche.catasto_unita_immobiliari`
-* UPDATE su `anagrafiche.istanze_utilities`
-
-❌ Non gestisce direttamente:
-
-* legame catasto↔indirizzo (tabella ponte)
-* clienti/PDP
-
----
-
-### Integrazione con i Trigger
-
-Nel flusso previsto:
-
-1. nasce il legame con l'istanza precedente: l'istanza nasce con `parent_istanza_id` già scritto, oppure una modifica lo cambia (subentro)
-2. il trigger `trg_istanze_utilities_z50_clone_catasto_from_parent_ins` (alla nascita) o `_upd` (al cambio della precedente; una riscrittura uguale non scatta), con l'istanza senza unità e col civico, chiama questa funzione attraverso `anagrafiche.trgfn_iu_clone_catasto_from_parent`
-3. l'aggancio della copia cambia l'unità dell'istanza, e il trigger `trg_istanze_utilities_z40_sync_catasto_unita_indirizzo_upd` porta la coppia (copia, civico) nella tabella ponte `catasto_unita_immobiliari_indirizzi`
-
-Il clone copia ciò che la precedente ha quando il legame nasce: un'unità che compare dopo sulla precedente non arriva.
-
-Questa funzione copre il cuore del punto 2: **crea e aggancia** il catasto clonato.
-
----
-
-### Considerazioni di Concorrenza
-
-* L’uso di `FOR UPDATE` è intenzionale per evitare che due transazioni concorrenti clonino due catasti distinti per la stessa istanza.
-* L’UPDATE finale con condizione `... IS NULL` aggiunge una seconda barriera idempotente.
-
----
-
-### ⚠️ Gestione Errori
-
-| Scenario                        | Comportamento                                           |
-| ------------------------------- | ------------------------------------------------------- |
-| `p_istanza_utilities_id` NULL   | `fn_log_and_raise_error` con `ERRORE_PARAMETRI`         |
-| istanza senza parent            | ritorna `NULL`                                          |
-| parent senza catasto agganciato | `fn_log_and_raise_error` con `CATASTO_SOURCE_NOT_FOUND` |
-
----
-
-### Esempi d’Uso
-
-**Clonazione esplicita (manuale)**
-
-```sql
-SELECT script.fn_clone_catasto_from_parent_by_istanza(12345);
-```
-
-**Verifica risultato e aggancio**
-
-```sql
-WITH c AS (
-  SELECT script.fn_clone_catasto_from_parent_by_istanza(12345) AS new_catasto_id
-)
-SELECT iu.id, iu.catasto_unita_immobiliare_id, c.new_catasto_id
-FROM anagrafiche.istanze_utilities iu
-JOIN c ON true
-WHERE iu.id = 12345;
-```
-
----
-
-### Note per Test (pgTAP / SQL)
-
-Casi minimi consigliati:
-
-1. **Parametro NULL** → attesa eccezione `ERRORE_PARAMETRI`.
-2. Istanza senza parent → ritorno `NULL`.
-3. Istanza con parent ma parent senza catasto → attesa eccezione `CATASTO_SOURCE_NOT_FOUND`.
-4. Istanza con parent con catasto → ritorno `id` nuovo, e colonna `istanze_utilities.catasto_unita_immobiliare_id` valorizzata.
-5. **Idempotenza:** richiamo ripetuto → ritorna lo stesso id senza creare nuove righe.
-6. **Concorrenza:** due transazioni parallele → solo una crea riga; l’altra ritorna l’id già agganciato (verificabile con test di integrazione).
-
----
-
-### Best Practice
-
-* Usare questa funzione nel solo contesto di **subentro** (parent come sorgente).
-* Lasciare al trigger di sync la gestione della tabella ponte catasto↔indirizzi.
-* Mantenere separati:
-
-  * lookup sorgente (`fn_get_catasto_source_by_istanza`)
-  * clonazione + aggancio (`fn_clone_catasto_from_parent_by_istanza`)
-
----
-
-### Metadati
-
-* **Schema:** `script`
-* **Ritorno:** `bigint` (id catasto creato o già esistente)
-* **Volatilità dichiarata:** `VOLATILE`
-* **Owner:** `titodb`
-* **Commento DB:**
-
-  * “Clona i dati da catasto_unita_immobiliari associati alla parent_istanza verso una nuova riga catastale per l’istanza corrente (subentro).”
+{% include-markdown "signature-core.md" %}

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_sorgente_documento_da_chiave.md" %}
 # ⚙️ Funzione `fn_sorgente_documento_da_chiave`
 
 ```sql

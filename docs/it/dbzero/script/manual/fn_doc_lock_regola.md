@@ -1,72 +1,81 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_doc_lock_regola()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_doc_lock_regola`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-> • [script.fn_doc_lock_montaggi](/dbzero/script/funzioni/fn_doc_lock_montaggi) — il lettore del montaggio, dove sta il quadro intero
+> Approfondimento tabelle:
+>
+> * [config.sorgenti](/dbzero/config/tabelle/sorgenti) — dal tipo documento alla sua testata
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_doc_lock_montaggi](/dbzero/script/funzioni/fn_doc_lock_montaggi) — il lettore del montaggio, dove sta il quadro intero
+> * [script.fn_doc_lock_colonna_bloccata](/dbzero/script/funzioni/fn_doc_lock_colonna_bloccata) — la decisione, che legge la regola restituita qui
+> * [script.fn_doc_stato_modello](/dbzero/script/funzioni/fn_doc_stato_modello) — dalla testata al vocabolario degli stati
+> * [script.fn_stato_iniziale_id](/dbzero/script/funzioni/fn_stato_iniziale_id) — lo stato iniziale, cioè la bozza
+> * [script.fn_doc_lock_condizione_vale](/dbzero/script/funzioni/fn_doc_lock_condizione_vale) — la condizione che limita il blocco alle note da stampare
+>
+> Guide:
+>
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — fuori dalla bozza il documento è fermo
 
 ---
 
 ### 🎯 Scopo Principale
 
-(nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 1)
+È la grammatica dei due blocchi «si tocca solo in bozza»: dagli argomenti di un trigger restituisce la regola che dicono.
 
-**La grammatica** dei due lock «si tocca solo in bozza»: dagli argomenti di un trigger alla
-regola che dicono. La chiamano i due lock (da `TG_ARGV`) e il lettore del montaggio (da
-`pg_trigger.tgargs`), così nessuno dei due interpreta gli argomenti da sé.
+La chiamano i due blocchi, dagli argomenti del trigger che scatta, e il lettore del montaggio, dagli argomenti registrati nel catalogo: nessuno dei due interpreta gli argomenti da sé.
 
-| Lock | Che cosa esce |
-| --- | --- |
-| righe (`RIGHE`) | documento, colonna verso il padre, stato bozza (dal vocabolario, vedi sotto), livello (`TESTATA` se manca), colonne che si cambiano fuori bozza e stati in cui si cambiano, colonne tecniche |
-| testata (`TESTATA`) | documento, stato bozza (dal vocabolario, vedi sotto), le colonne nominate nell'ordine del montaggio, ciascuna col suo codice d'errore e gli stati in cui resta aperta fuori bozza. Dal 2026-10-10 gli argomenti sono **terne** *(colonna, codice, stati)*: stati vuoti = bloccata fuori bozza |
+---
 
-⭐ **La bozza la dice il vocabolario del documento.** `stato_bozza` è il codice dello stato
-in cui il documento nasce (colonna `iniziale`): dal tipo documento alla testata
-(`config.sorgenti.target_table`), al vocabolario (`script.fn_doc_stato_modello`), allo stato
-iniziale (`script.fn_stato_iniziale_id`). L'argomento dello stato bozza resta nella grammatica,
-nella sua posizione, e **non si legge**: se il vocabolario sposta lo stato iniziale, il lock lo
-segue, e con lui la capability, che legge la stessa regola. Un tipo documento che non porta a
-uno stato iniziale è un montaggio sbagliato.
+### Che cosa dicono gli argomenti
 
-Un montaggio sbagliato non solleva qui: la regola porta la frase in `errore`, e la solleva
-chi la usa (`E_DOC_RIGHE_LOCK_MONTAGGIO`).
+* **Righe**: il tipo di documento, la colonna che porta al padre, il livello (testata se manca), le colonne che si cambiano fuori bozza e gli stati in cui si cambiano (vanno insieme), il codice d'errore da sollevare (se manca, quello delle righe; i satelliti del documento e le note montano il loro, perché la frase delle righe su un indirizzo direbbe una cosa falsa) e la colonna della condizione, per cui il blocco vale solo se è vera prima o dopo la scrittura (le note da stampare). La regola porta anche le colonne tecniche, che scrive l'audit.
+* **Testata**: il tipo di documento e una serie di terne (colonna, codice d'errore, stati in cui la colonna resta aperta fuori bozza). Stati vuoti: la colonna è ferma fuori bozza. Le colonne che il montaggio non nomina sono libere.
 
-⭐ La forma per stato della testata (decisioni D-8 e D-10: le colonne che restano aperte
-dopo l'emissione si fermano quando il documento si chiude) è arrivata **qui** il 2026-10-10,
-nella fase 2 del brief: le coppie *(colonna, codice)* sono diventate terne *(colonna, codice,
-stati)*, e trigger e lettore l'hanno seguita insieme. Una terna senza colonna o senza codice
-è un montaggio sbagliato.
+Gli argomenti sono contati da uno, qualunque sia il primo indice dell'elenco ricevuto.
 
-### 🔄 rev 2026-10-11 — il codice del rifiuto (brief-db-testata-dopo-emissione §11, D-12)
+---
 
-Il building block delle righe legge un **settimo argomento**: il codice d'errore da sollevare.
-Senza, resta `E_RIGA_DOC_NON_BOZZA`. Serve ai satelliti del documento (indirizzi e
-fornitura), che montano lo stesso lock con `E_DOC_DATI_COLLEGATI_NON_BOZZA`: la frase delle
-righe, su un indirizzo, avrebbe detto una cosa falsa. Oltre sette argomenti è un montaggio
-sbagliato.
+### ⭐ La bozza la dice il vocabolario del documento
 
-### 🔄 rev 2026-12-06 — il `-` è ritirato (brief-db-immutabilita-parla-per-prima §10.5, D-IM-10)
+Lo stato bozza della regola è lo stato in cui il documento nasce: dal tipo documento alla testata in `config.sorgenti`, al vocabolario della mappa del modello, allo stato con `iniziale`. L'argomento dello stato bozza resta nella grammatica, nella sua posizione, e non si legge: se il vocabolario sposta lo stato iniziale, il blocco lo segue, e con lui la capability, che legge la stessa regola.
 
-Il `-` non è più un valore della terna, e la chiave `ferma_sempre` non c'è più. Un `-` fra gli
-stati è un **montaggio sbagliato**: letto come uno stato di nome `-`, lascerebbe la colonna aperta
-in bozza senza dirlo. Le colonne ferme sempre (utility ed emittente di preventivo, offerta e
-contratto) le ferma il lucchetto di colonna (`LOCK_COLUMNS`, registro
-`dbops.automation_lock_columns`), che parla per primo, in `a03`: il montaggio dice solo che cosa
-si riapre e dove.
+---
 
-> 📎 changeSet `20261206-32`; il montaggio senza le terne `-` in `20261206-31`.
+### Un montaggio sbagliato non solleva qui
 
-### rev 2026-10-18 — la colonna ferma sempre (ritirata il 2026-12-06)
+Argomenti mancanti o in eccesso, colonne senza stati (o il contrario), una terna incompleta, un `-` fra gli stati, un tipo documento che non porta a uno stato iniziale: la regola porta la frase dell'errore, e la solleva chi la usa. Un `-` letto come uno stato lascerebbe la colonna aperta in bozza senza dirlo: le colonne ferme sempre si dichiarano nel lucchetto di colonna.
 
-Nella testata il terzo elemento della terna può essere `-`: la colonna è **ferma sempre**, anche
-in bozza. Si sceglie quando il documento nasce e non si cambia più. Ogni colonna della regola
-porta la chiave `ferma_sempre` (vera solo con `-`; i suoi stati sono vuoti). Un `-` insieme a
-degli stati è un montaggio sbagliato.
+---
 
-Prime colonne ferme sempre: utility ed emittente di preventivo, offerta e contratto (in bozza si
-cambia il cliente, dentro la stessa utility). Sta qui e non nel registro dei lock di colonna
-perché la capability legge il form da questo montaggio: la regola arriva al form senza una
-seconda lista.
+### ⚠️ Che cosa oggi non copre
 
-> 📎 changeSet `20261018-65`. Presidio: `db/pgtap/vendite/test-doc-emittente-utility-fermi-v1.sql`.
+La funzione si dichiara sicura per l'esecuzione parallela, ma chiama la mappa del modello e il lettore dello stato iniziale, che non lo sono; il secondo, in caso d'errore, scrive il registro degli errori. Oggi la chiamano solo funzioni e trigger che non girano in parallelo, quindi il caso non si presenta.
+
+---
+
+### Codici errore
+
+* `E_DOC_RIGHE_LOCK_MONTAGGIO` — non lo solleva lei: lo solleva il blocco che riceve una regola con l'errore.
+
+---
+
+### Test
+
+* `db/pgtap/script/test-doc-lock-montaggio-v1.sql` — la grammatica di righe e testata, i montaggi sbagliati, la bozza dal vocabolario.
+* `db/pgtap/vendite/test-note-lock-in-stampa-v1.sql` — la condizione delle note da stampare.
+
+---
+
+### Note di migrazione
+
+* 2026-10-10 — nasce con la testata ferma dopo l'emissione; gli argomenti della testata diventano terne con gli stati in cui la colonna resta aperta.
+* 2026-10-11 — il blocco delle righe legge il codice d'errore da sollevare, per i satelliti del documento.
+* 2026-12-06 — si ritira il `-` («ferma sempre») della testata: le colonne ferme sempre passano al lucchetto di colonna.
+
+---
+
+{% include-markdown "signature-core.md" %}

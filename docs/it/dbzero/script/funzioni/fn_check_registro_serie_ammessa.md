@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_registro_serie_ammessa.md" %}
 # ⚙️ Funzione `fn_check_registro_serie_ammessa`
 
 ```sql

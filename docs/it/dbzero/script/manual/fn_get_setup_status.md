@@ -1,68 +1,84 @@
-# fn_get_setup_status
+## 📘 Documentazione Concettuale – Funzione `script.fn_get_setup_status`
 
-### Scopo
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — le aziende attive contate
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — le vesti OPERATORE contate
+> * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — l'assegnazione di un operatore alla sua azienda
+>
+> Approfondimento viste:
+>
+> * [dbops.vw_operatori_senza_emittente](/dbzero/dbops/views/vw_operatori_senza_emittente) — il controllo degli operatori senza azienda, con una regola diversa
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — quando una veste conta
+> * [script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin) — chi è super admin
+>
+> Guide:
+>
+> * [Emittenti fiscali](/guide/emittenti-fiscali) — chi è assegnato a un'azienda e chi è globale
 
-Restituisce in un singolo `jsonb` lo **stato di setup** del modello operatore ↔ emittente fiscale, pensata per essere chiamata dal frontend (banner di amministrazione operatori) per il pattern **"advise, don't enforce"** introdotto dal refactor del 2026‑04‑08.
+---
 
-Il banner UI legge l'output e, se `operatori_non_assegnati > 0`, mostra un suggerimento informativo all'admin senza bloccare nulla.
+### 🎯 Scopo Principale
 
-## Schema
+Restituisce in un solo oggetto lo stato di setup fra operatori e aziende: quante aziende sono attive, quanti
+operatori ci sono, quanti sono assegnati a un'azienda e quanti no. La legge il backend per il banner
+dell'amministrazione degli operatori.
 
-`script` (cross‑dominio).
+---
 
-## Firma
+### Consiglia, non impone
 
-```sql
-script.fn_get_setup_status() RETURNS jsonb
-```
+Il banner usa il numero degli operatori non assegnati per suggerire all'amministratore di completare il setup:
+nessuna operazione si blocca per questo numero.
 
-Nessun parametro.
+---
 
-## Output
+### Che cosa conta
 
-`jsonb` con 5 chiavi:
+* **Aziende attive** — gli emittenti fiscali accesi.
+* **Operatori** — le vesti OPERATORE utilizzabili oggi (`script.fn_veste_utilizzabile`) la cui credenziale Django
+  è attiva.
+* **Assegnati** — fra questi, quelli che hanno l'azienda in `config.user_emittenti_fiscali`.
+* **Super admin globali** — fra questi, quelli senza azienda che sono super admin (`script.fn_is_super_admin`).
+* **Non assegnati** — la differenza fra operatori e assegnati, mai sotto zero.
 
-| Chiave                    | Tipo     | Significato                                                                                  |
-| ------------------------- | -------- | -------------------------------------------------------------------------------------------- |
-| `emittenti_attivi`        | `bigint` | Numero di emittenti fiscali con `attivo = true`.                                             |
-| `operatori_totali`        | `bigint` | Operatori con la veste OPERATORE utilizzabile oggi ([fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile), dal 07-10-2026) e utente Django attivo. |
-| `operatori_assegnati`     | `bigint` | Operatori con almeno una riga in `config.user_emittenti_fiscali`.                            |
-| `operatori_admin_globali` | `bigint` | Operatori `ruolo_sistema = ADMIN` **senza** riga in `user_emittenti_fiscali`.                |
-| `operatori_non_assegnati` | `bigint` | `max(operatori_totali - operatori_assegnati, 0)`.                                            |
+La funzione è INVOKER: conta le vesti che chi la chiama può vedere. Legge `django.auth_user` da plpgsql, che si
+risolve alla prima esecuzione e non alla creazione.
 
-Esempio output:
+---
 
-```json
-{
-  "emittenti_attivi":         3,
-  "operatori_totali":         12,
-  "operatori_assegnati":      8,
-  "operatori_admin_globali":  1,
-  "operatori_non_assegnati":  4
-}
-```
+### ⚠️ Che cosa oggi non copre
 
-## Caratteristiche
+* I non assegnati comprendono i super admin globali: un super admin non ha un'azienda perché le vede tutte, e il
+  banner lo conta fra gli operatori da assegnare, mentre il controllo `dbops.vw_operatori_senza_emittente` lo
+  esclude. Il numero mostrato dal banner è quindi più alto delle persone da assegnare.
+* Fra gli operatori contati ci sono anche gli utenti tecnici dei processi automatici (vesti OPERATORE con il flag
+  `tecnica`), che non sono persone da assegnare dal banner.
+* Banner e controllo degli operatori senza azienda usano due regole diverse per la stessa domanda.
 
-* **STABLE**, **`LANGUAGE plpgsql`** (wrapper) + singola query CTE interna con `COUNT(*) FILTER` per minimizzare il numero di scan (2 scan totali: uno su `emittenti_fiscali`, uno sul join `risorse_umane_auth_user × django.auth_user × user_emittenti_fiscali`).
-* **Perché plpgsql e non sql**: in CI Liquibase gira prima di `python manage.py migrate`, quindi `django.auth_user` non esiste ancora al momento del CREATE. `LANGUAGE sql` parserebbe immediatamente e fallirebbe con `relation does not exist`. `LANGUAGE plpgsql` invece risolve i riferimenti SQL embedded solo al primo invoke (deferred parsing), quando Django ha già completato `migrate`. Il wrapper plpgsql aggiunge solo `BEGIN ... INTO v_result ... RETURN v_result ... END`, la query CTE interna è invariata.
-* **Read‑only**: nessun side effect.
-* **Reinterpretazione `ADMIN`**: il refactor distingue gli admin globali dagli admin di emittente in base alla **presenza/assenza** di una riga in `user_emittenti_fiscali`. Questa funzione conta solo gli admin globali (assenza di riga), perché sono i candidati naturali per la "promozione" a operatore di emittente.
+---
 
-## Dipendenze
+### Test
 
-* `anagrafiche.emittenti_fiscali` — conteggio EF attivi
-* `anagrafiche.risorse_umane_auth_user` — bridge HR-auth con `ruolo_sistema`
-* `django.auth_user` — stato `is_active`
-* `config.user_emittenti_fiscali` — associazioni esistenti
+* `db/pgtap/script/test-fn-get-setup-status.sql` — le cinque chiavi ci sono, le aziende attive non sono negative,
+  i non assegnati sono la differenza fra operatori e assegnati; gira nel contesto dell'applicazione, con la RLS.
 
-## Chi la chiama
+---
 
-* Frontend admin (composable `useSetupStatus()` previsto da [refactor WIP §9.5](/dev/work-done/2026/refactor-operatore-emittenti)) tramite endpoint `GET /api/v1/amm-software/setup-status/`.
-* Eventuali job di reportistica diagnostica.
+### Note di migrazione
 
-## Esempio
+* 2026-04-08 — nasce col modello «operatore assegnato a un'azienda»: prima i super admin si riconoscevano da un
+  ruolo di sistema della risorsa umana, poi da `script.fn_is_super_admin`.
+* 2026-10-07 — un operatore conta se la sua veste è utilizzabile oggi, non più per «accesa + finestra di validità»
+  ricopiati.
 
-```sql
-SELECT script.fn_get_setup_status();
-```
+---
+
+{% include-markdown "signature-core.md" %}

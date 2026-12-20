@@ -1,73 +1,78 @@
-## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_componenti_guard_pending()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_componenti_guard_pending`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> `config.stato_approvazione_prezzo` — TYPE enum PENDING/APPROVED/REJECTED (non e' una tabella: non ha pagina propria)
-> [vendite.contratti_righe_componenti](/dbzero/vendite/tabelle/contratti_righe_componenti) — prima tabella utente
-> [vendite.offerte_commerciali_eccezioni_componenti](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni_componenti) — seconda tabella utente
-> [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)
-
-Trigger function **BEFORE UPDATE** generica per tabelle `*_componenti` BoM CASO A.
-Blocca le modifiche ai **campi struttura** di un componente quando la sua
-richiesta di approvazione prezzo è in stato `PENDING`.
+> Approfondimento tabelle:
+>
+> * [vendite.contratti_righe_componenti](/dbzero/vendite/tabelle/contratti_righe_componenti) — uno dei due montaggi
+> * [vendite.offerte_commerciali_eccezioni_componenti](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni_componenti) — l'altro montaggio
+>
+> Approfondimento funzioni:
+>
+> * [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — la stessa regola sulla riga, con l'elenco delle colonne che si possono toccare
+> * [vendite.trgfn_preventivi_righe_componenti_guard_pending](/dbzero/vendite/funzioni/trgfn_preventivi_righe_componenti_guard_pending) — la copia per dominio sui componenti del preventivo
+> * [vendite.trgfn_ordini_righe_componenti_guard_pending](/dbzero/vendite/funzioni/trgfn_ordini_righe_componenti_guard_pending) — la copia per dominio sui componenti dell'ordine
+> * [vendite.trgfn_ddt_righe_componenti_guard_pending](/dbzero/vendite/funzioni/trgfn_ddt_righe_componenti_guard_pending) — la copia per dominio sui componenti del DDT
+>
+> Guide:
+>
+> * [Gestione Listini e Pricing](/guide/gestione-listini) — il prezzo fuori politica e la sua approvazione
 
 ---
 
 ### 🎯 Scopo Principale
 
-Quando un componente ha `stato_approvazione_prezzo = 'PENDING'` (richiesta L3 in
-attesa di esito), è necessario garantire che i dati su cui si basa la richiesta di
-approvazione non vengano modificati fino alla risoluzione.
-
-Questa funzione è la **generalizzazione** di 5 guard domain-specific
-(`trgfn_preventivi_righe_componenti_guard_pending`, ecc.) che contenevano logica
-identica con il solo nome della colonna FK padre diverso.
+Ferma le modifiche a un componente di kit mentre il suo prezzo aspetta l'esito di una richiesta di approvazione. I
+dati su cui si giudica la richiesta non cambiano finché la richiesta non è chiusa.
 
 ---
 
-### TG_ARGV[0] — Parametrizzazione colonna FK padre
+### Che cosa resta fermo in attesa
 
-La colonna FK padre varia per tabella:
+Il guard interviene solo se il componente era già in attesa prima della modifica. Allora rifiuta il cambio di un
+elenco fisso di colonne: la riga a cui il componente appartiene, il legame di distinta e il componente, coefficiente
+e quantità, unità e quantità operative, prezzo, IVA e origine del prezzo, ordine e stato acceso o spento. Le colonne
+fuori elenco si cambiano: l'esito e la pratica dell'approvazione, i metadati, l'audit e il `tx_id`.
 
-| Tabella | TG_ARGV[0] |
-|---|---|
-| `contratti_righe_componenti` | `'riga_contratto_id'` |
-| `offerte_commerciali_eccezioni_componenti` | `'eccezione_offerta_id'` |
-| (future tabelle) | nome colonna FK padre |
-
-La funzione usa `EXECUTE format(...)` per confrontare dinamicamente la colonna
-FK nel `OLD`/`NEW` record, evitando la necessità di cloni domain-specific.
+La colonna che lega il componente alla sua riga ha un nome diverso su ogni tabella: arriva come argomento del
+montaggio. È montato `BEFORE UPDATE`, nella fase dei guard, sui componenti di contratti ed eccezioni d'offerta.
 
 ---
 
-### Campi bloccati in PENDING (denylist)
+### ⚠️ Che cosa oggi non copre
 
-| Categoria | Campi |
-|---|---|
-| FK padre | `<col_fk_padre>` (dinamico da TG_ARGV[0]) |
-| Identificatori BoM | `articolo_componente_id`, `componente_id` |
-| Quantità | `coeff_qta_snapshot`, `quantita` |
-| UoM | `uom_operativa_id`, `factor_to_base`, `qta_operativa` |
-| Prezzo | `prezzo_unitario`, `iva_id`, `origine_prezzo` |
-| Presentazione | `ordine`, `attivo` |
-
-### Campi modificabili in PENDING (allowlist implicita)
-
-`stato_approvazione_prezzo`, `pratica_approvazione_prezzo_id`,
-`meta`, `data_update`, `user_update`, `tx_id`.
+* **Le colonne arrivate dopo l'elenco.** L'elenco nomina le colonne da fermare, e le colonne nuove restano libere
+  finché qualcuno non le aggiunge. Oggi la versione di listino, la riga di listino e il contesto del risolutore del
+  prezzo non ci sono: con un prezzo in attesa di approvazione se ne cambia la provenienza. Il guard della riga,
+  `script.trgfn_righe_guard_pending`, elenca invece le colonne che si possono toccare, e una colonna nuova nasce
+  ferma.
+* **Quattro copie della stessa regola.** Sui componenti di preventivi, ordini e DDT la regola la tengono tre funzioni
+  per dominio dello schema `vendite`, con lo stesso corpo e la colonna della riga scritta dentro. Le tabelle gemelle
+  hanno così due sedi per la stessa regola.
 
 ---
 
 ### Codici errore
 
-| Codice | Quando |
-|---|---|
-| `E_COMPONENTE_PREZZO_PENDENTE` | UPDATE su campo struttura quando `stato_approvazione_prezzo = 'PENDING'` |
+* `E_COMPONENTE_PREZZO_PENDENTE` — si cambia una colonna ferma di un componente in attesa di approvazione.
 
 ---
 
-### Note operative
+### Test
 
-- **Pattern difensivo**: se la tabella viene estesa con nuove colonne struttura, aggiornare la denylist nella funzione.
-- **Attivo solo se OLD era PENDING**: nessun overhead su UPDATE normali (guard cortocircuita immediatamente se `OLD.stato_approvazione_prezzo IS DISTINCT FROM 'PENDING'`).
-- **Migrazione contratti**: il changeset `20260526-23-12` ha aggiornato il trigger su `contratti_righe_componenti` da `trgfn_contratti_righe_componenti_guard_pending()` (funzione specifica ora droppata) a `script.trgfn_componenti_guard_pending('riga_contratto_id')`.
+* `db/pgtap/vendite/test-contratti-righe-componenti-v1.sql` — il rifiuto di una modifica di struttura su un
+  componente di contratto in attesa; il caso si salta quando i dati non hanno un componente in attesa.
+* `db/pgtap/vendite/test-preventivi-righe-componenti-v1.sql` — lo stesso rifiuto, dalla copia del preventivo.
+
+---
+
+### Note di migrazione
+
+* 2026-05-26 — nasce per raccogliere i guard per dominio dei componenti; ne prende il posto su contratti ed
+  eccezioni d'offerta, mentre su preventivi, ordini e DDT restano montate le copie.
+
+---
+
+{% include-markdown "signature-core.md" %}

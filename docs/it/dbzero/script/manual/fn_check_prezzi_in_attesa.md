@@ -1,45 +1,68 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_check_prezzi_in_attesa()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_prezzi_in_attesa`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> • [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — il building block di cui è un filtro
-> • [vendite.fn_crea_revisione_preventivo](/dbzero/vendite/funzioni/fn_crea_revisione_preventivo) e [vendite.fn_crea_revisione_offerta](/dbzero/vendite/funzioni/fn_crea_revisione_offerta) — chi rifiuta la revisione
-> • [script.fn_available_actions_preventivo](/dbzero/script/funzioni/fn_available_actions_preventivo) e [script.fn_available_actions_offerta](/dbzero/script/funzioni/fn_available_actions_offerta) — chi spegne «Crea revisione»
+> Approfondimento funzioni:
+>
+> * [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — il predicato di cui è un filtro
+> * [vendite.fn_crea_revisione_preventivo](/dbzero/vendite/funzioni/fn_crea_revisione_preventivo) — rifiuta la revisione del preventivo
+> * [vendite.fn_crea_revisione_offerta](/dbzero/vendite/funzioni/fn_crea_revisione_offerta) — rifiuta la revisione dell'offerta
+> * [script.fn_available_actions_preventivo](/dbzero/script/funzioni/fn_available_actions_preventivo) — spegne «Crea revisione» sul preventivo
+> * [script.fn_available_actions_offerta](/dbzero/script/funzioni/fn_available_actions_offerta) — spegne «Crea revisione» sull'offerta
+>
+> Guide:
+>
+> * [Gestione preventivi](/guide/gestione-preventivi) — le revisioni e i prezzi in attesa
 
 ---
 
 ### 🎯 Scopo Principale
 
-(nata il 2026-09-24 — `20260924-33`)
+Dice se un documento di vendita ha prezzi in attesa di approvazione. È la domanda che decide se se ne
+può creare una revisione: finché un prezzo è in attesa, la revisione non si crea.
 
-Dice se un documento ha **prezzi in attesa di approvazione**. È la domanda che decide se se
-ne può creare una **revisione**: finché un prezzo è in attesa, la revisione non si crea.
-
----
-
-### ⛔ Perché: la revisione che restava in attesa per sempre
-
-Una revisione (di preventivo o di offerta) ricopia le righe **con** il loro stato di
-approvazione e la loro pratica. Se una riga era in attesa, la copia sulla revisione nuova
-restava legata alla pratica della versione **vecchia**: il responsabile rispondeva, l'esito
-arrivava sulla riga vecchia, e sulla nuova l'attesa non finiva più. La riga non si poteva
-modificare (è in attesa) e il documento non si poteva emettere: restava solo l'annullamento.
-
-Decisione di Tid del 2026-09-24: **prima l'esito, poi la revisione.**
+La chiamano le due madri che creano la revisione, del preventivo e dell'offerta, e le superfici che
+propongono il pulsante.
 
 ---
 
-### ⭐ Cosa conta e cosa no
+### ⭐ Prima l'esito, poi la revisione
 
-* conta solo il prezzo **in attesa** (`E_DOC_PREZZO_PENDENTE`, righe e componenti attivi);
-* ⚠️ il prezzo **rifiutato** non blocca la revisione, ed è voluto: si ricopia, e sulla
-  revisione l'operatore lo corregge. Azzerarlo farebbe nascere la revisione con lo stesso
-  prezzo senza marca, cioè un prezzo rifiutato che passa;
-* anche l'**approvato** si ricopia com'era: il prezzo è lo stesso, e l'autorizzazione vale.
+Una revisione ricopia le righe **con** il loro stato di approvazione e la loro pratica. Una riga in
+attesa, ricopiata, resterebbe legata alla pratica della versione vecchia: l'esito arriverebbe sulla
+riga vecchia, e sulla nuova l'attesa non finirebbe più. La riga non si potrebbe modificare e il
+documento non si potrebbe emettere: resterebbe solo l'annullamento.
 
-Restituisce `[]` o l'array con il solo motivo dell'attesa, nella forma di
-`fn_check_prezzi_autorizzati`: stesso codice, stessa `reason_key`
-(`common.azione_reason.prezzo_pendente`), nessuna chiave nuova per il frontend.
+---
+
+### Conta solo l'attesa
+
+* Conta solo il prezzo **in attesa**, su righe e componenti attivi.
+* Il prezzo **rifiutato** non blocca la revisione, ed è voluto: si ricopia, e sulla revisione
+  l'operatore lo corregge. Azzerarlo farebbe nascere la revisione con lo stesso prezzo senza
+  marca, cioè un prezzo rifiutato che passa.
+* Anche l'**approvato** si ricopia com'era: il prezzo è lo stesso, e l'autorizzazione vale.
+
+Il motivo è quello di
+[fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati), filtrato:
+stesso codice `E_DOC_PREZZO_PENDENTE`, stessa `reason_key` `common.azione_reason.prezzo_pendente`.
+Senza niente in attesa risponde un elenco vuoto, mai nullo: i chiamanti sommano gli elenchi.
+
+---
+
+### Test
+
+* `db/pgtap/script/test-fn-check-prezzi-autorizzati-v1.sql` — la revisione con un prezzo in attesa.
+* `db/pgtap/script/test-rubinetto-primo-motivo-v1.sql` — chi solleva il primo motivo.
+
+---
+
+### Note di migrazione
+
+* 2026-09-24 — nasce per fermare la revisione che restava in attesa per sempre: la decisione è
+  «prima l'esito, poi la revisione».
 
 ---
 

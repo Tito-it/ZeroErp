@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_ambiente_dichiarato.md" %}
 # ⚙️ Funzione `fn_ambiente_dichiarato`
 
 ```sql

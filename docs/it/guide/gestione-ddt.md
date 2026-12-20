@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -327,9 +327,11 @@ per ordini, preventivi e contratti.
 ### 4.4 La doppia difesa
 
 1. **In interfaccia**: `fn_available_actions_ddt` legge la matrice e restituisce
-   solo le azioni disponibili — i pulsanti senza senso non compaiono, e quelli
-   che chiedono un permesso che l'operatore non ha (*Emetti DDT*, `emetti_ddt`,
-   sull'emissione e sull'annullo di una bolla emessa) si nascondono.
+   i passaggi manuali che partono dallo stato della bolla. Quelli che chiedono un
+   permesso che l'operatore non ha (*Emetti DDT*, `emetti_ddt`, sull'emissione e
+   sull'annullo di una bolla emessa) si nascondono. Un passaggio permesso che oggi
+   non si può fare (l'emissione di una bolla che la check d'emissione rifiuta)
+   resta invece fra le azioni, spento, col suo motivo.
 2. **Nel database**: ogni cambio di stato passa dal verbo
    `vendite.fn_cambia_stato_ddt` (l'annullo da `vendite.fn_annulla_ddt`), che
    controlla il permesso del passaggio; una modifica diretta dello stato la

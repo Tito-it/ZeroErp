@@ -1,97 +1,70 @@
-# trgfn_componenti_check_prezzo_obbligatorio
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_componenti_check_prezzo_obbligatorio`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> - [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — lookup flag `obbligatorio`
-> - [catalogo.articoli](/dbzero/catalogo/tabelle/articoli) — lookup `codice` del componente
-> - [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/manual/trgfn_componenti_guard_coerenza_bom) — guard precedente nella stessa fase `_a10_`
-> - [script.trgfn_componenti_guard_obbligatorio](/dbzero/script/manual/trgfn_componenti_guard_obbligatorio) — guard complementare su disattivazione
-> - [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — gestione errori strutturata
-
-## Scopo
-
-Blocca `prezzo_unitario = 0` esclusivamente per i componenti BoM marcati `obbligatorio = TRUE`. I componenti opzionali ammettono qualsiasi valore, incluso zero (servizi inclusi a costo zero) e valori negativi (sconti, abbuoni). Questo trigger sostituisce il vecchio `CHECK (prezzo_unitario <> 0)` rimosso con la migration `20260513-06`, che era troppo restrittivo per il modello unificato BoM.
-
----
-
-## Schema DB
-
-`script` (funzione generica riusata da più tabelle)
-
-## Firma
-
-```sql
-CREATE OR REPLACE FUNCTION script.trgfn_componenti_check_prezzo_obbligatorio()
-RETURNS trigger
-LANGUAGE plpgsql
-```
-
-## Trigger registrati
-
-La stessa funzione è registrata su 4 tabelle:
-
-| Trigger | Tabella | Evento |
-|---|---|---|
-| `trg_prevrighe_comp_a10_prezzo_obbligatorio_ins_upd` | `vendite.preventivi_righe_componenti` | `BEFORE INSERT OR UPDATE OF prezzo_unitario, articolo_componente_id` |
-| `trg_ordrighe_comp_a10_prezzo_obbligatorio_ins_upd` | `vendite.ordini_righe_componenti` | `BEFORE INSERT OR UPDATE OF prezzo_unitario, articolo_componente_id` |
-| `trg_ddtrighe_comp_a10_prezzo_obbligatorio_ins_upd` | `vendite.ddt_righe_componenti` | `BEFORE INSERT OR UPDATE OF prezzo_unitario, articolo_componente_id` |
-| `trg_contrighe_comp_a10_prezzo_obbligatorio_ins_upd` | `vendite.contratti_righe_componenti` | `BEFORE INSERT OR UPDATE OF prezzo_unitario, articolo_componente_id` |
-
-Tutti con fase `_a10_` (guard), scope `FOR EACH ROW`.
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [catalogo.articoli_componenti](/dbzero/catalogo/tabelle/articoli_componenti) — il legame di distinta, col flag `obbligatorio`
+> * [vendite.preventivi_righe_componenti](/dbzero/vendite/tabelle/preventivi_righe_componenti) — una delle cinque tabelle di componenti su cui è montata
+> * [vendite.ddt_righe_componenti](/dbzero/vendite/tabelle/ddt_righe_componenti) — il montaggio che guarda solo i DDT che vendono
+>
+> Approfondimento funzioni:
+>
+> * [script.trgfn_componenti_guard_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_guard_obbligatorio) — l'altra regola del componente obbligatorio: non si spegne
+> * [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — il legame di distinta, giudicato prima di questo guard
+> * [vendite.fn_check_ddt_riga_richiede_prezzo](/dbzero/vendite/funzioni/fn_check_ddt_riga_richiede_prezzo) — la condizione del montaggio sui DDT
+>
+> Guide:
+>
+> * [La distinta dei kit](/guide/distinta-dei-kit) — che cosa dice un legame
+> * [Gestione Listini e Pricing](/guide/gestione-listini) — il prezzo dei componenti di un kit
 
 ---
 
-## Logica
+### 🎯 Scopo Principale
 
-```
-1. SELECT ac.obbligatorio, a.codice
-   FROM catalogo.articoli_componenti ac
-   JOIN catalogo.articoli a ON a.id = ac.componente_id
-   WHERE ac.id = NEW.articolo_componente_id
-
-2. IF COALESCE(v_obbligatorio, TRUE) AND NEW.prezzo_unitario = 0
-      → raise E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO (444)
-```
-
-Il `COALESCE(v_obbligatorio, TRUE)` è conservativo: se per qualunque motivo il record BoM non viene trovato, il check viene applicato come se il componente fosse obbligatorio. Valori negativi del prezzo sono esplicitamente ammessi (il check è `= 0`, non `<= 0`).
+Rifiuta il prezzo zero su un componente di kit che la distinta dice obbligatorio. Un componente facoltativo può
+costare zero (un servizio incluso), e il prezzo negativo resta ammesso per tutti (sconti, abbuoni).
 
 ---
 
-## Ordine con altri trigger
+### Lo zero è rifiutato solo all'obbligatorio
 
-All'interno della fase `_a10_`, l'ordine di esecuzione è determinato dal nome del trigger in ordine alfabetico:
+La funzione legge dal legame di distinta del componente se è obbligatorio, e rifiuta quando lo è e il prezzo è zero.
+Un legame che non si trova vale come obbligatorio: nel dubbio vince la regola severa. Un prezzo vuoto non è zero, e
+passa: il prezzo mancante è una regola d'altri.
 
-| Ordine | Trigger | Verifica |
-|---|---|---|
-| 1 | `trg_*_a10_guard_coerenza_bom_*` | Esistenza e coerenza di `articolo_componente_id` nella BoM |
-| 2 | `trg_*_a10_prezzo_obbligatorio_*` | Prezzo zero su obbligatorio (questo trigger) |
+È montata `BEFORE INSERT OR UPDATE` del prezzo e del legame, nella fase dei guard, sui componenti di preventivi,
+ordini, DDT, contratti ed eccezioni d'offerta. Sui DDT il montaggio scatta solo quando il documento vende
+(`vendite.fn_check_ddt_riga_richiede_prezzo`): un kit che viaggia senza vendersi non chiede prezzo.
 
-Il trigger di coerenza BoM scatta prima: se `articolo_componente_id` non è valido, il blocco avviene già al guard precedente e questo trigger non viene mai raggiunto.
-
----
-
-## Codici errore
-
-| Codice | ID | Quando |
-|---|---|---|
-| `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` | 444 | Componente con `obbligatorio = TRUE` ha `prezzo_unitario = 0` |
-
-Contesto JSON: `articolo_componente_id`, `componente_id`, `prezzo_unitario`.
+Su ogni tabella il guard di coerenza col legame di distinta gira prima di questo: un legame sbagliato è rifiutato
+là.
 
 ---
 
-## Dipendenze
+### Codici errore
 
-| Oggetto | Tipo | Motivo |
-|---|---|---|
-| `catalogo.articoli_componenti` | Tabella | Lookup flag `obbligatorio` |
-| `catalogo.articoli` | Tabella | Lookup `codice` del componente per il messaggio di errore |
-| `script.fn_log_and_raise_error` | Funzione | Registrazione e raise strutturato dell'errore |
+* `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` — il componente è obbligatorio e il prezzo è zero; il messaggio nomina
+  il codice del componente, e il dettaglio porta il campo `prezzo_unitario`.
 
 ---
 
-## Note operative
+### Test
 
-- La motivazione della sostituzione del CHECK con questo trigger è la distinzione obbligatorio/opzionale: il CHECK universale impediva abbuoni (prezzo negativo) e componenti opzionali a zero su qualunque riga componente, rendendo il modello troppo rigido.
-- Valori negativi rimangono ammessi anche per i componenti obbligatori (es. sconti sul composito espressi come componente negativo).
-- Migration di riferimento: `20260513-07` (rimozione CHECK: `20260513-06`).
+* `db/pgtap/vendite/test-preventivi-righe-componenti-v1.sql` — il montaggio sui componenti del preventivo.
+* `db/pgtap/vendite/test-contratti-righe-componenti-v1.sql` — il montaggio sui componenti del contratto.
+* `db/pgtap/dbops/test-punti-canale-campo-v1.sql` — il codice sollevato porta il campo nel dettaglio.
+
+---
+
+### Note di migrazione
+
+* 2026-05-13 — prende il posto del vincolo che vietava lo zero su ogni componente: era troppo stretto per i
+  componenti facoltativi.
+
+---
+
+{% include-markdown "signature-core.md" %}

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_raise_primo_motivo_se_presente.md" %}
 # ⚙️ Funzione `fn_raise_primo_motivo_se_presente`
 
 ```sql

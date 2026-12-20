@@ -180,7 +180,7 @@ Nella configurazione di oggi, per esempio, un privato ha il codice fiscale, ness
 e nessun dato societario, mentre una società di capitali ha la partita IVA e i dati societari
 obbligatori.
 
-La validazione di codice fiscale e partita IVA distingue due aspetti:
+La validazione di codice fiscale e partita IVA distingue tre aspetti:
 
 * **presenza**: il campo deve essere compilato? Lo dice la natura;
 * **formato**: il valore ha la forma giusta? Si controlla per il paese del soggetto, e le
@@ -589,6 +589,14 @@ più di quanto risolve. Dove serve passare dall'una all'altra:
 
 Le due funzioni di perimetro hanno la stessa semantica: la versione SR traduce la versione PK, e
 i guard (nessuna identità operatore, super admin, lista degli emittenti) stanno in un posto solo.
+
+Nelle policy RLS il perimetro dell'operatore si legge di regola **per PK reale**, anche sulle
+tabelle che portano lo SR id: fatture, commesse e listini traducono la loro colonna con
+[script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id),
+e gli ordini confrontano la loro `emittente_fiscale_id`. La versione SR la usano solo le policy
+della famiglia del billing account: billing account, clienti, dati precontrattuali e consumi, che
+chiedono l'emittente del conto come SR id, e identità digitali, iscrizioni e reseller, che portano
+l'emittente come SR id in colonna.
 
 ---
 

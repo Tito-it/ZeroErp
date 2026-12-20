@@ -1,32 +1,61 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_totp_consuma_recovery()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_totp_consuma_recovery`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **La tabella:** [config.auth_totp_device](/dbzero/config/tabelle/auth_totp_device)
+> Approfondimento tabelle:
 >
-> **Codici nuovi:** [fn_totp_rigenera_recovery](/dbzero/script/funzioni/fn_totp_rigenera_recovery)
+> * [config.auth_totp_device](/dbzero/config/tabelle/auth_totp_device) — il dispositivo, che tiene il mazzo dei codici
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_totp_rigenera_recovery](/dbzero/script/funzioni/fn_totp_rigenera_recovery) — un mazzo nuovo, quando i codici finiscono
+>
+> Guide:
+>
+> * [Risorse umane e accessi — Secondo fattore](/guide/risorse-umane-e-accessi#secondo-fattore-di-autenticazione) — l'accesso senza telefono
 
 ---
 
 ### 🎯 Scopo Principale
-(scritta il 29-09-2026)
 
-Entrare **senza telefono** con un codice di recupero. Il codice, dopo, non vale
-più; la funzione dice **quanti ne restano**, così il backend può avvisare quando
-stanno finendo.
+Fa entrare una persona senza telefono con un codice di recupero, che dopo non vale più.
 
----
-
-### Regole
-
-* Un codice che non c'è, o già usato: `E_TOTP_RECOVERY_NON_VALIDO`.
-* Due accessi simultanei con lo stesso codice: ne passa uno solo.
-* Si chiama **prima del login**, dopo la password. Il database riceve l'hash del codice, mai il codice in chiaro.
+La funzione dice quanti codici restano, così il backend può avvisare quando stanno finendo.
 
 ---
 
-### Storia
+### Un codice, una volta sola
 
-* 2026-09-29 — nasce (`20260929-20`). Brief: brief-db-secondo-fattore-totp.
+Il database riceve l'hash del codice, mai il codice in chiaro, e lo toglie dal mazzo. Togliere e contare sono una sola operazione sulla riga: due accessi simultanei con lo stesso codice non passano tutti e due.
+
+---
+
+### Si chiama prima del login
+
+Nessun utente è ancora in sessione: il backend la chiama dopo aver verificato la password, al posto del codice del telefono. Vale solo su un dispositivo attivo.
+
+---
+
+### Codici errore
+
+* `E_AUTH_CHIAMATA_NON_VALIDA` — credenziale non valida o hash del codice vuoto.
+* `E_TOTP_RECOVERY_NON_VALIDO` — il codice non è nel mazzo: mai esistito o già usato.
+* `E_TOTP_DEVICE_ASSENTE` — la persona non ha un dispositivo attivo.
+
+---
+
+### Test
+
+* `test-totp-device-verbi-v1.sql` — il consumo, il codice già usato, il conteggio di quelli rimasti.
+
+---
+
+### Note di migrazione
+
+* 2026-09-29 — nasce col secondo fattore (brief-db-secondo-fattore-totp).
+
+---
 
 {% include-markdown "signature-core.md" %}

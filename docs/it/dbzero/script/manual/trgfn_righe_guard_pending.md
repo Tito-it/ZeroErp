@@ -1,114 +1,94 @@
-## 📘 Documentazione Concettuale – Trigger Function `script.trgfn_righe_guard_pending()`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_righe_guard_pending`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> `stato_approvazione_prezzo` (colonna, non tabella) — enum PENDING/APPROVED/REJECTED
-> [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe) — tabella utente
-> [vendite.contratti_righe](/dbzero/vendite/tabelle/contratti_righe) — tabella utente
-> [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni) — tabella utente
-> [script.trgfn_componenti_guard_pending](/dbzero/script/funzioni/trgfn_componenti_guard_pending) — guard gemello per le tabelle `*_componenti`
-> [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)
-
-Trigger function **BEFORE UPDATE** generica per le tabelle **RIGA-LEVEL** del
-sotto-sistema approvazione prezzo (`preventivi_righe`, `contratti_righe`,
-`offerte_commerciali_eccezioni`). Blocca le modifiche ai **campi struttura** di una
-riga quando la sua richiesta di approvazione prezzo è in stato `PENDING`.
+> Approfondimento tabelle:
+>
+> * [vendite.preventivi_righe](/dbzero/vendite/tabelle/preventivi_righe) — righe del preventivo, su cui è montato
+> * [vendite.contratti_righe](/dbzero/vendite/tabelle/contratti_righe) — righe del contratto, su cui è montato
+> * [vendite.offerte_commerciali_eccezioni](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni) — eccezioni dell'offerta, su cui è montato
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_colonne_fuori_confronto](/dbzero/script/funzioni/fn_colonne_fuori_confronto) — le colonne tecniche e generate, fuori dal confronto
+> * [script.trgfn_componenti_guard_pending](/dbzero/script/funzioni/trgfn_componenti_guard_pending) — la stessa regola sui componenti dei kit
+> * [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — il prezzo non autorizzato a livello di documento
+>
+> Guide:
+>
+> * [Gestione listini](/guide/gestione-listini) — il prezzo fuori listino e la sua approvazione
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-06-01 — estrazione)
+Blocca la modifica di una riga di documento mentre il suo prezzo è in attesa di approvazione:
+l'approvatore deve decidere sulla riga esatta che gli è stata proposta. È montato prima della
+modifica sulle righe del preventivo, del contratto e sulle eccezioni dell'offerta.
 
-Quando una riga ha `stato_approvazione_prezzo = 'PENDING'` (richiesta L3 in attesa
-di esito), l'approvatore deve decidere sulla **riga esatta** proposta: cambi di
-prezzo/quantità/articolo tra richiesta ed esito romperebbero la catena decisionale.
-
-Questa funzione è la **generalizzazione** delle due guard domain-specific
-`vendite.trgfn_preventivi_righe_guard_pending` (20260422-07) e
-`vendite.trgfn_contratti_righe_guard_pending` (20260518-02), che contenevano
-logica equivalente, ed estende lo stesso comportamento al nuovo consumer
-`offerte_commerciali_eccezioni`. È il gemello riga-level di
-[`script.trgfn_componenti_guard_pending`](/dbzero/script/funzioni/trgfn_componenti_guard_pending).
+Un cambio di prezzo, quantità o articolo fra la richiesta e l'esito romperebbe la catena della
+decisione. Fuori dall'attesa la riga si modifica secondo le regole sue: il guard tace.
 
 ---
 
-### Strategia ALLOWLIST (non denylist)
+### ⭐ Si confronta tutto, tranne ciò che è ammesso
 
-A differenza del guard componenti — dove i campi struttura sono **identici** tra
-tutte le tabelle `*_componenti` e quindi enumerabili staticamente — le tabelle
-riga-level hanno strutture **diverse** (es. `contratti_righe` ha
-`tipo_erogazione`/`periodicita`/…; `preventivi_righe` ha
-`descrizione`/`sconto_percentuale`/`iva_id`). Un'enumerazione statica non
-generalizza.
+Il guard non elenca le colonne da proteggere: confronta la riga intera prima e dopo, tolte le
+colonne ammesse durante l'attesa. Qualunque altra differenza è un rifiuto. Così una colonna nuova
+delle tabelle è protetta senza toccare il guard, e lo stesso guard vale su tabelle di forma diversa.
 
-La funzione adotta quindi un confronto ad **allowlist via `to_jsonb`**: rimuove dai
-record `OLD` e `NEW` i soli campi ammessi in PENDING e confronta il resto.
-Qualsiasi residuo diverso → raise. Vantaggio: **robusto all'aggiunta di nuove
-colonne** (nessuna denylist da manutenere).
+Le colonne ammesse durante l'attesa sono:
 
-```text
-to_jsonb(OLD) - allowlist   IS DISTINCT FROM   to_jsonb(NEW) - allowlist   → raise
-```
-
-### Campi modificabili in PENDING (allowlist)
-
-`stato_approvazione_prezzo`, `pratica_approvazione_prezzo_id`, `meta`,
-`data_update`, `user_update`, `tx_id`.
-
-Tutto il resto (incluse colonne di sistema immutabili come `id`, `data_insert`,
-`user_insert`) è considerato struttura e bloccato.
-
-### TG_ARGV[0] — colonna FK padre (solo contesto errore)
-
-La colonna FK padre varia per tabella ed è usata **solo** per arricchire il payload
-dell'errore (non incide sul confronto, che è interamente jsonb):
-
-| Tabella | TG_ARGV[0] |
-|---|---|
-| `preventivi_righe` | `'preventivo_id'` |
-| `contratti_righe` | `'contratto_id'` |
-| `offerte_commerciali_eccezioni` | `'offerta_id'` |
+* lo stato di approvazione e la pratica, cioè l'esito che arriva (approvato, rifiutato, o la
+  richiesta azzerata) e l'aggancio della pratica;
+* `meta`;
+* `riga_nr`, la posizione della riga: la cambiano lo spostamento di un'altra riga e la
+  rinumerazione dopo una cancellazione, e l'approvatore giudica il prezzo, non il punto in cui la
+  riga sta. Sulle tabelle senza `riga_nr` la voce non toglie niente;
+* le colonne tecniche (data e utente della modifica, transazione) e le colonne generate, che dà
+  [fn_colonne_fuori_confronto](/dbzero/script/funzioni/fn_colonne_fuori_confronto).
 
 ---
 
-### Transizioni ammesse / tentativi misti
+### ⛔ L'esito non si mescola a una modifica
 
-- **Ammesse**: `PENDING → APPROVED`, `PENDING → REJECTED`, `PENDING → NULL` (reset
-  richiesta) e l'aggancio/sgancio della pratica — sono cambi su colonne allowlisted.
-- **Bloccato il tentativo misto**: se l'UPDATE cambia **sia** lo stato approvazione
-  **sia** un campo struttura (es. "approva E riduci il prezzo"), scatta il raise: la
-  decisione deve essere atomica e preservare la riga originale.
+Una sola modifica che porta l'esito **e** cambia la riga («approva e riduci il prezzo») è
+rifiutata: la decisione è atomica e conserva la riga proposta.
+
+---
+
+### Il padre arriva dal montaggio
+
+Il montaggio passa il nome della colonna che lega la riga al suo documento (`preventivo_id`,
+`contratto_id`, `offerta_id`). Serve solo al contesto dell'errore, non al confronto.
 
 ---
 
 ### Codici errore
 
-| Codice | Quando |
-|---|---|
-| `E_RIGA_PREZZO_PENDENTE` (id 390) | UPDATE su un campo struttura quando `OLD.stato_approvazione_prezzo = 'PENDING'` |
-
-Context payload JSONB: `riga_id`, `<col_fk_padre>` (valore), `campi_modificati`
-(array dei campi struttura cambiati), `hint`.
+* `E_RIGA_PREZZO_PENDENTE` — una modifica fuori dalle colonne ammesse su una riga il cui prezzo era
+  in attesa. Il contesto porta la riga, il documento e l'elenco dei campi cambiati.
 
 ---
 
-### Quando NON scatta
+### Test
 
-- **`OLD.stato_approvazione_prezzo != 'PENDING'`**: early return immediato (nessun
-  overhead su UPDATE normali — la gran parte dei casi in produzione).
-- **INSERT** / **DELETE**: scope `BEFORE UPDATE`.
-- **UPDATE di soli campi allowlisted su riga PENDING**: pass-through.
+* `db/pgtap/vendite/test-contratti-righe-guard-pending-v1.sql` — il guard sulle righe del
+  contratto.
+* `db/pgtap/vendite/offerte_commerciali/test_offerte_eccezioni_guard_pending.sql` — il guard sulle
+  eccezioni dell'offerta.
+* `db/pgtap/vendite/test-righe-posizione-v1.sql` — lo spostamento di una riga in attesa passa.
+* `db/pgtap/script/test-colonne-fuori-confronto-v1.sql` — le colonne fuori dal confronto.
 
 ---
 
-### Note operative
+### Note di migrazione
 
-- **Equivalenza comportamentale** con le due guard dedicate sostituite: le uniche
-  colonne extra-bloccate rispetto alle vecchie denylist (`id`, `data_insert`,
-  `user_insert`) sono immutabili in UPDATE → nessuna regressione.
-- **Ordine `_a10_`**: il trigger guard_pending mantiene la posizione lessicografica
-  precedente (prima di audit/tx_id), preservando la catena trigger.
-- **Migrazione**: il changeset `20260601-03` ha ripuntato i tre trigger
-  `*_a10_guard_pending_upd` a questa funzione e droppato le due funzioni dedicate
-  ora inutilizzate.
+* 2026-06-01 — prende il posto dei guard dedicati delle righe del preventivo e del contratto, che
+  confrontavano un elenco fisso di colonne, e si estende alle eccezioni dell'offerta.
+
+---
+
+{% include-markdown "signature-core.md" %}

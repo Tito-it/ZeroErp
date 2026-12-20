@@ -1,66 +1,42 @@
-## Documentazione Concettuale – Funzione `script.fn_get_override_scaduti`
+## 📘 Documentazione Concettuale – Funzione `script.fn_get_override_scaduti`
 
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-**Tabelle correlate:**
+> 👀 **Vedi anche**
 >
-[config.user_override_aree](/dbzero/config/tabelle/user_override_aree)
-> [config.user_override_oggetti](/dbzero/config/tabelle/user_override_oggetti)
-> [config.user_override_azioni](/dbzero/config/tabelle/user_override_azioni)
+> Approfondimento tabelle:
+>
+> * [config.user_override_aree](/dbzero/config/tabelle/user_override_aree) — le eccezioni su un'area
+> * [config.user_override_azioni](/dbzero/config/tabelle/user_override_azioni) — le eccezioni su un'azione
+> * [config.user_override_oggetti](/dbzero/config/tabelle/user_override_oggetti) — le eccezioni su un oggetto
+>
+> Guide:
+>
+> * [Architettura dei permessi e delle autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — override e loro validità
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 08-03-2026)
-La funzione **`script.fn_get_override_scaduti`** restituisce tutti gli override
-utente la cui data `valido_al` e scaduta. Unisce le 3 tabelle override
-(aree, oggetti, azioni) in un unico risultato.
 
-Utile per segnalazioni automatiche e pulizia periodica.
+Elenca le eccezioni ai permessi (override su aree, azioni e oggetti) già scadute, con una descrizione leggibile e i giorni passati dalla scadenza.
 
 ---
 
-### Parametri di input
+### Che cosa conta come scaduto
 
-| Parametro | Tipo | Default | Descrizione |
-| --------- | ---- | ------- | ----------- |
-| `p_giorni_tolleranza` | integer | `0` | Ignora override scaduti da meno di N giorni. `0` = tutti gli scaduti. |
+Un override è scaduto quando ha una data di fine e quella data è prima della data operativa. La tolleranza esclude quelli scaduti da meno dei giorni indicati; senza tolleranza escono tutti. Un override senza data di fine non scade mai. L'elenco parte dai più vecchi.
 
 ---
 
-### Output
+### ⚠️ Che cosa oggi non copre
 
-Ritorna una tabella con le colonne:
-
-| Colonna | Tipo | Descrizione |
-| ------- | ---- | ----------- |
-| `tipo_override` | text | Tabella sorgente (`user_override_aree`, `user_override_oggetti`, `user_override_azioni`). |
-| `override_id` | bigint | ID del record override. |
-| `auth_user_id` | integer | ID dell'utente. |
-| `dettaglio` | text | Descrizione leggibile (area/codice, model/livello, azione/abilitata). |
-| `valido_al` | date | Data di scadenza dell'override. |
-| `giorni_scaduto` | integer | Giorni trascorsi dalla scadenza. |
-
-Ordinamento: `giorni_scaduto DESC`, `tipo_override`, `auth_user_id`.
+**Nessuno la usa.** Nessun oggetto del database la chiama, nessun processo pianificato la lancia, e il backend e il frontend non la leggono: la prova solo il suo test. Non serve a far valere le scadenze: un override scaduto smette di valere da sé, perché ogni catena dei permessi lo legge solo se è valido alla data operativa, e la storia delle modifiche agli override sta nello storico.
 
 ---
 
-### Regole principali
+### Test
 
-* Funzione **STABLE**.
-* Filtra solo override con `valido_al IS NOT NULL` e scaduti oltre la tolleranza.
-* Pensata per job schedulati (pgAgent) o API di monitoraggio.
-
----
-
-### Esempio d'uso
-
-```sql
--- Tutti gli override scaduti
-SELECT * FROM script.fn_get_override_scaduti(0);
-
--- Override scaduti da piu di 7 giorni
-SELECT * FROM script.fn_get_override_scaduti(7);
-```
+`db/pgtap/script/test-permessi-funzioni-risoluzione.sql`: un override scaduto compare, uno scaduto da poco è escluso dalla tolleranza.
 
 ---
 
