@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_preventivi_guard_annullamento()`
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,6 +12,7 @@ Approfondimento tabelle:
 Approfondimento funzioni:
 > • [script.fn_check_preventivo_annullabile](/dbzero/script/funzioni/fn_check_preventivo_annullabile)
 > • [vendite.trgfn_preventivi_guard_transizione](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione)
+> • [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — solleva il primo motivo, coi suoi valori
 
 ---
 ### 🎯 Scopo Principale
@@ -44,27 +45,26 @@ Trigger `trg_preventivi_a10_guard_annullamento_upd` — fase `_a10_`,
    `config.stati_doc_preventivi` marca `is_abortito`; se non lo è, esce senza fare nulla.
    Il codice dello stato serve solo al contesto dell'errore. Il guard è mirato: costa una
    sola lettura su ogni altra transizione.
-3. Chiama `script.fn_check_preventivo_annullabile(NEW.id)` e, se l'array dei motivi non è
-   vuoto, solleva.
+3. Chiama `script.fn_check_preventivo_annullabile(NEW.id)` e passa i motivi a
+   `script.fn_raise_primo_motivo_se_presente`, che solleva il primo se l'array non è vuoto.
 
 ---
 
 ### ⭐ Il codice errore è dinamico
 
-```sql
-v_motivi -> 0 ->> 'codice'
-```
-
-Il codice sollevato è quello del **primo motivo** restituito dalla check, non una costante.
+Il codice sollevato è quello del **primo motivo** restituito dalla check, non una costante,
+e la frase si compone coi `valori` dello stesso motivo: il numero del preventivo. Lo fa
+`script.fn_raise_primo_motivo_se_presente`, la forma comune a tutti i guard che consumano una
+check a motivi.
 Ne segue che l'errore parla della causa reale — ordine generato, riga in commessa — invece di
 un generico «non annullabile».
 
 Due conseguenze da conoscere:
 
 * **L'elenco dei codici possibili non si legge da questa funzione.** Va cercato in
-  `script.fn_check_preventivo_annullabile`, che è dove i motivi si costruiscono. Chi
-  cataloga i codici errore partendo dai `PERFORM fn_log_and_raise_error` non trova questo
-  punto.
+  `script.fn_check_preventivo_annullabile`, che è dove i motivi si costruiscono. La vista
+  `dbops.vw_punti_primo_motivo` censisce questo punto insieme agli altri che sollevano il
+  primo motivo.
 * **Se ci sono più motivi, l'utente ne vede uno solo** — il primo. Gli altri restano nel
   `context` JSONB sotto la chiave `motivi`, che riporta l'array completo: risolto il primo
   ostacolo, il secondo tentativo può fallire di nuovo per un motivo diverso.
@@ -97,9 +97,18 @@ per primo: l'utente riceve il codice del motivo di non-annullabilità, mai
 ### Codici errore
 
 Variabili: il codice è quello del primo motivo restituito da
-`script.fn_check_preventivo_annullabile`. Sollevato via `script.fn_log_and_raise_error`
-con il `tx_id` a `NULL` (il log prende la transazione in corso); nel context finiscono `preventivo_id`, `numero`, `stato_a` e
-l'**array completo** dei motivi.
+`script.fn_check_preventivo_annullabile`, sollevato via
+`script.fn_raise_primo_motivo_se_presente` con i `valori` del motivo e il `tx_id` a `NULL`
+(il log prende la transazione in corso). Nel context finiscono `preventivo_id`, `numero`,
+`stato_a` e l'**array completo** dei motivi.
+
+---
+
+### Note di migrazione
+
+* **2026-12-20** — il rifiuto passa da `script.fn_raise_primo_motivo_se_presente`. Prima
+  sollevava a mano il codice del primo motivo senza i suoi valori, e la frase del catalogo,
+  che chiede il numero del preventivo, usciva col segnaposto vuoto.
 
 ---
 

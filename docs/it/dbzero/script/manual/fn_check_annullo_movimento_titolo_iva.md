@@ -86,18 +86,9 @@ starebbe rifiutando senza saper dire perché.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-Un id del movimento mancante o non positivo è un chiamante rotto, e la funzione lo rifiuta sollevando
-`E_TITOLO_IVA_ANNULLO_INCOERENTE`. Quel codice però nel catalogo dei messaggi ha un'altra causa: una riga di annullo che
-non corrisponde al movimento che dichiara di annullare (altro titolo, importo non opposto). Lo stesso codice dice così
-due cose diverse, e chi lo legge in questo ramo riceve una spiegazione che non c'entra.
-
----
-
 ### Codici errore
 
-* `E_TITOLO_IVA_ANNULLO_INCOERENTE` — l'id del movimento manca o non è positivo (vedi sopra).
+* `E_PARAMETRO_INVALIDO` — l'id del movimento manca o non è positivo: è un chiamante rotto, non un motivo di dominio.
 
 I motivi non si sollevano: il codice `E_TITOLO_IVA_ANNULLO_NON_AMMESSO` lo solleva il verbo, col primo motivo.
 
@@ -107,7 +98,8 @@ I motivi non si sollevano: il codice `E_TITOLO_IVA_ANNULLO_NON_AMMESSO` lo solle
 
 * `db/pgtap/anagrafiche/test-stiva-movimenti-annullo-v1.sql` — i motivi e il loro ordine, e la lettura da proprietario:
   la riga non si vede da un perimetro cieco e la funzione la vede lo stesso. Quel caso salta, e lo dichiara, quando il
-  test gira da un ruolo a cui la row security non si applica: lì asserire sarebbe verde per costruzione.
+  test gira da un ruolo a cui la row security non si applica: lì asserire sarebbe verde per costruzione. Copre anche il
+  rifiuto dell'id mancante o non positivo.
 
 ---
 
@@ -117,6 +109,9 @@ I motivi non si sollevano: il codice `E_TITOLO_IVA_ANNULLO_NON_AMMESSO` lo solle
   si spenga col motivo. Cantiere: `brief-db-titoli-iva-movimenti-annullo`.
 * 2026-08-31 — la `reason` `RIGA_DI_ANNULLO` si chiamava `E_UN_ANNULLO`: col prefisso `E_` il cancello dei codici
   errore la leggeva come un codice. La regola è in [linee-guida-sql](/linee-guida-sql).
+* 2026-12-20 — l'id mancante o non positivo solleva `E_PARAMETRO_INVALIDO`. Prima sollevava
+  `E_TITOLO_IVA_ANNULLO_INCOERENTE`, che nel catalogo spiega un'altra causa: la riga di annullo che non corrisponde al
+  movimento che annulla.
 
 ---
 

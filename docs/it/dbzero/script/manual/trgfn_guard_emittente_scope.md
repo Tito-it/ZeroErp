@@ -44,6 +44,10 @@ policy in scrittura direbbe solo «la riga viola la policy», vero e inservibile
 
 ### Come decide
 
+0. Verifica il proprio montaggio: prima della riga, in inserimento o modifica, con due argomenti (modo, colonna) e
+   una colonna che la tabella ha. Altrimenti si ferma con `E_TRIGGER_ARGOMENTI_INVALIDI`, come il gemello
+   `trgfn_guard_riferimento_stesso_emittente`: con un nome di colonna sbagliato il valore letto sarebbe sempre vuoto,
+   e ogni riga passerebbe dal punto 2 senza controllo. Il modo lo verifica il risolutore.
 1. Legge l'utente di sessione. Senza utente vale la regola della sezione qui sotto.
 2. Legge dalla riga il valore della colonna del montaggio. Vuoto: passa, perché la riga non è ancora collegata a
    un'azienda.
@@ -82,12 +86,6 @@ password); una primitiva di magazzino chiamata senza identità invece si ferma.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Il montaggio non si verifica.** Il guard non controlla di essere montato prima della riga, in inserimento o
-  modifica, con due argomenti, né che la colonna indicata esista nella tabella. Con un nome di colonna sbagliato il
-  valore letto è sempre vuoto, e ogni riga passa senza nessun controllo del perimetro, senza un errore. Il guard
-  gemello `trgfn_guard_riferimento_stesso_emittente` invece verifica il montaggio e si ferma con
-  `E_TRIGGER_ARGOMENTI_INVALIDI`. Il presidio del registro dei modi controlla che ogni **modo** usato nei montaggi
-  esista, non la **colonna**. I montaggi di oggi sono giusti: la fragilità è per il prossimo.
 * **Il ruolo con `BYPASSRLS` passa.** Il criterio non lo ferma, per costruzione: un ruolo che salta le policy salta
   anche questo guard.
 
@@ -95,6 +93,8 @@ password); una primitiva di magazzino chiamata senza identità invece si ferma.
 
 ### Codici errore
 
+* `E_TRIGGER_ARGOMENTI_INVALIDI` — il guard è montato male: non prima della riga, non in inserimento o modifica,
+  senza due argomenti, o su una colonna che la tabella non ha.
 * `E_SCOPE_EMITTENTE` — l'utente in sessione non può lavorare per l'azienda della riga.
 * `E_SCOPE_SENZA_UTENTE` — una sessione filtrata dalla row security scrive senza utente, o una funzione
   `SECURITY DEFINER` senza utente scrive una riga che ha un padrone.
@@ -108,6 +108,8 @@ password); una primitiva di magazzino chiamata senza identità invece si ferma.
 * `db/pgtap/script/test-permessi-trigger-guard-emittente.sql` — la funzione e i montaggi sulle fatture e sui
   movimenti di incasso.
 * `db/pgtap/dbops/test-emittente-modi-registro-v1.sql` — ogni modo letterale dei montaggi è nel registro.
+* `db/pgtap/script/test-guard-emittente-scope-montaggio-v1.sql` — i montaggi veri rispettano la regola; una colonna
+  che non c'è, un argomento solo e un montaggio dopo la riga si fermano.
 * `db/pgtap/magazzino/test-porta-ledger-v1.sql` — il guard è montato col modo del magazzino sulle tabelle del
   ledger.
 * `db/pgtap/rls/test-rls-pagamenti-perimetro.sql` — un canale di incasso sul conto di un'altra azienda si rifiuta con
@@ -124,6 +126,8 @@ password); una primitiva di magazzino chiamata senza identità invece si ferma.
 * 2026-09-15 — la distinta porta la sua azienda in colonna, e il modo dal canale di incasso non ha più montaggi.
 * 2026-09-18 — dentro una `SECURITY DEFINER`, senza utente, si guarda il padrone della riga.
 * 2026-10-15 — «dentro una `SECURITY DEFINER`» si riconosce col ruolo di sessione, non col solo utente di login.
+* 2026-12-20 — il guard verifica il proprio montaggio (`E_TRIGGER_ARGOMENTI_INVALIDI`): prima una colonna sbagliata
+  lo spegneva senza dire niente.
 
 ---
 

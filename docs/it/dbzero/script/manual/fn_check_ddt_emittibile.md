@@ -134,12 +134,12 @@ solleva, e il codice al catalogo degli errori: altrimenti il pulsante si spegne 
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### I componenti senza prezzo non guardano se la riga è attiva
 
-Il motivo dei componenti senza prezzo (`E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE`) conta i componenti attivi anche
-delle righe **spente**, mentre tutti gli altri punti, compreso il prezzo in attesa o rifiutato dei componenti,
-guardano solo le righe attive. Un componente senza prezzo di una riga tolta dalla bolla ne blocca l'emissione, e
-l'operatore non vede più la riga da correggere.
+Il motivo dei componenti senza prezzo (`E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE`) conta i componenti attivi senza
+chiedere se la loro riga lo sia, mentre gli altri punti filtrano le righe attive. Il risultato è lo stesso: un
+componente attivo sotto una riga spenta non può esistere. Un componente attivo vuole il padre attivo, e una riga
+non si spegne finché ha componenti attivi; i due trigger generici del legame padre-figlio lo tengono insieme.
 
 ---
 
@@ -173,6 +173,8 @@ la frase.
 * 2026-09-24 — il prezzo dei componenti in attesa o rifiutato passa alla check comune dei prezzi autorizzati, con
   codici di documento al posto del codice del guard per riga.
 * 2026-09-28 — i motivi della merce, accodati dalla check della bolla che muove merce.
+* 2026-12-20 — il commento della funzione nomina anche il motivo dei componenti senza prezzo. La differenza di filtro
+  sulle righe spente, segnalata come caso scoperto, non lo è: lo esclude l'invariante del legame padre-figlio.
 * 2026-10-09 — il cliente chiesto dalla causale.
 * 2026-10-11 — gli indirizzi devono essere del cliente della bolla.
 * 2026-11-03 — i due motivi degli oneri e il trasporto non dovuto.

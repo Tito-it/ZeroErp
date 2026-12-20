@@ -33,14 +33,14 @@ Ogni cliente, attraverso il suo billing account, appartiene a un'azienda: quella
 
 ### Un building block, un montaggio per documento
 
-La regola sta in una funzione sola, montata sulle testate dei documenti di vendita (preventivo, offerta, contratto, ordine, bolla, reso, commessa, fattura) e sul seriale di magazzino. Il montaggio dice quattro cose:
+La regola sta in una funzione sola, montata sulle testate dei documenti di vendita (preventivo, offerta, contratto, ordine, bolla, reso, commessa, fattura) e sul seriale di magazzino. Il montaggio dice due cose:
 
-* come chiamare il documento nella frase che legge l'operatore;
-* la colonna che lo identifica (il numero, o il codice dove il documento non ha numero);
 * la colonna dell'emittente: la chiave dell'azienda (`emittente_fiscale_id`) o quella del suo ruolo di soggetto (`emittente_soggetto_ruolo_id`, su commessa e fattura); la funzione sceglie il risolutore giusto;
 * il codice d'errore.
 
-Un montaggio con argomenti mancanti o sbagliati, o su una tabella senza le colonne dette, si ferma con `E_DOC_RIGHE_LOCK_MONTAGGIO`.
+Come chiamare il documento nella frase, e la colonna che lo identifica (il numero, o il codice dove il documento non ha numero), sono dati del catalogo: la funzione li legge dalla sorgente della tabella (`config.sorgenti`, l'etichetta e la colonna dell'etichetta), come fanno i trigger dello stato iniziale. Sulla bolla la frase dice quindi «DDT», l'etichetta della sorgente. Il seriale di magazzino non è una sorgente: il suo montaggio porta in coda anche l'etichetta («Seriale») e la colonna che lo identifica.
+
+Un montaggio con argomenti mancanti o sbagliati (due su una sorgente, quattro altrove), prima della riga e in inserimento o modifica, su una tabella senza le colonne dette, o su una tabella che due sorgenti nominano, si ferma con `E_DOC_RIGHE_LOCK_MONTAGGIO`.
 
 ---
 
@@ -70,12 +70,6 @@ I risolutori possono sollevare `E_EMITTENTE_DEFAULT_MISSING`: è un difetto di c
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* Sulla bolla il montaggio passa come nome del documento il codice della sorgente, `DDT_VENDITA`, invece di un'etichetta leggibile come fanno gli altri documenti: la frase che legge l'operatore comincia con quel codice seguito dal numero della bolla.
-
----
-
 ### Codici errore
 
 * `E_DOC_EMITTENTE_BA_INCOERENTE` — l'emittente del documento non è quello del billing account (tutti i documenti tranne la commessa).
@@ -87,7 +81,7 @@ I risolutori possono sollevare `E_EMITTENTE_DEFAULT_MISSING`: è un difetto di c
 
 ### Test
 
-* `db/pgtap/vendite/test-guard-emittente-ba-unico-v1.sql` — il montaggio sui documenti, l'azienda sbagliata, la frase, la bolla senza cliente, il montaggio errato.
+* `db/pgtap/vendite/test-guard-emittente-ba-unico-v1.sql` — il montaggio sui documenti, l'azienda sbagliata, la frase, la frase della bolla con l'etichetta del catalogo, la bolla senza cliente, i montaggi errati e quello giusto su una tabella che non è una sorgente.
 * `db/pgtap/vendite/test-fatture-guard-emittente-ba-v1.sql` — la fattura.
 * `db/pgtap/magazzino/test-assets-guard-emittente-ba-v1.sql` — il seriale di magazzino.
 * `db/pgtap/dbops/test-punti-canale-campo-v1.sql` — il campo del form nel contesto, solo dove l'errore non è tecnico.
@@ -100,6 +94,7 @@ I risolutori possono sollevare `E_EMITTENTE_DEFAULT_MISSING`: è un difetto di c
 * 2026-10-19 — con la grammatica unica dei codici dei documenti, l'argomento del montaggio della bolla passa da `DDT` a `DDT_VENDITA`, anche se lì è un'etichetta e non un codice.
 * 2026-11-22 — si aggiunge il seriale di magazzino, e il codice del billing account entra nella frase solo se è nel perimetro di chi agisce.
 * 2026-11-26 — si aggiunge la fattura, sulla chiave del ruolo dell'emittente.
+* 2026-12-20 — l'etichetta del documento e la colonna che lo identifica si leggono dalla sorgente della tabella, e il montaggio le porta solo sul seriale di magazzino: la bolla diceva `DDT_VENDITA`, l'etichetta copiata nel montaggio che aveva seguito la rinomina dei codici. I nove trigger sono rimontati.
 
 ---
 

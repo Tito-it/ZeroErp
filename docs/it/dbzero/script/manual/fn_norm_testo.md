@@ -7,7 +7,8 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_norm_via](/dbzero/script/funzioni/fn_norm_via) — la normalizzazione delle vie, che parte da questa
-> * [config.trgfn_stradario_generale_normalize](/dbzero/config/funzioni/trgfn_stradario_generale_normalize) — il trigger dello stradario, unico lettore della catena
+> * [config.trgfn_stradario_generale_normalize](/dbzero/config/funzioni/trgfn_stradario_generale_normalize) — il trigger dello stradario, che scrive la forma normalizzata
+> * [script.fn_like_letterale](/dbzero/script/funzioni/fn_like_letterale) — il passo dopo, nelle ricerche dello stradario
 
 ---
 
@@ -25,9 +26,10 @@ Un testo assente diventa la stringa vuota.
 Il testo normalizzato non si mostra all'utente e non si salva **al posto** dell'originale: si tiene il testo vero e,
 accanto, la sua forma normalizzata, su cui si cerca e si confronta.
 
-L'unica strada che la usa oggi è quella dello stradario: `script.fn_norm_via` parte da questa normalizzazione e aggiunge
-le regole delle vie, e la chiama il trigger `config.trgfn_stradario_generale_normalize`, che scrive la forma
-normalizzata in colonna.
+La usa lo stradario, dai due lati del confronto. In scrittura `script.fn_norm_via` parte da questa normalizzazione e
+aggiunge le regole delle vie, e la chiama il trigger `config.trgfn_stradario_generale_normalize`, che scrive la forma
+normalizzata in colonna. In lettura `script.fn_search_stradario` e `script.fn_search_stradario_generale` normalizzano
+così il termine cercato, prima di renderlo letterale con `script.fn_like_letterale`.
 
 ---
 

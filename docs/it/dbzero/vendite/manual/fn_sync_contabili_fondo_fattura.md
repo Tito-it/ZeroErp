@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_sync_contabili_fondo_fattura`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -87,7 +87,9 @@ La distinta la trova o la crea
 [fn_get_or_create_vendite_contabile](/dbzero/pagamenti/funzioni/fn_get_or_create_vendite_contabile):
 sul centro dei fondi fattura, senza canale, `GENERATA`, in stato **`VALIDATA`**, perché non c'è
 digitazione e nasce già finita. Data contabile e data di registrazione sono la data della fattura
-sorgente. Se la fattura figlia sta in un lotto di fatturazione, la distinta è quella del lotto,
+sorgente, per un fondo nato dalla fattura; per un riporto, che è una decisione presa in un altro
+giorno, sono il giorno della conferma: `data_assegnazione` letta nel fuso dell'azienda con
+[script.fn_giorno_operativo](/dbzero/script/funzioni/fn_giorno_operativo). Se la fattura figlia sta in un lotto di fatturazione, la distinta è quella del lotto,
 legata al lotto.
 
 ⭐ **L'azienda della distinta è quella della fattura figlia**, non quella della sessione: la
@@ -162,6 +164,8 @@ resta, e dichiara la propria ragione.
   sessione.
 * 2026-12-14 — revisione pagamenti, giro 2b: delle tre GUC di porta ne restano due, perché
   `app.registrazione_tardiva_riga_id` esce con la registrazione tardiva.
+* 2026-12-20 — il giorno del riporto si legge con `script.fn_giorno_operativo` invece della
+  conversione di fuso scritta in linea: il giorno operativo ha un solo punto che lo calcola.
 
 ---
 

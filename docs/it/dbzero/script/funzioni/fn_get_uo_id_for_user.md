@@ -16,28 +16,15 @@ CREATE OR REPLACE FUNCTION script.fn_get_uo_id_for_user(p_auth_user_id integer)
  RETURNS integer
  LANGUAGE sql
  STABLE
-AS $function$
-    -- Catena di risoluzione:
-    --   1) identita_digitali attiva per auth_user_id, ruolo
-    --      OPERATORE (solo gli operatori hanno una RU con UO)
-    --   2) risorse_umane attiva con stesso soggetto_ruolo
-    --   3) ritorna ru.unita_organizzativa_id (puo' essere NULL)
-    -- ORDER BY + LIMIT 1: determinismo in caso raro di piu' RU
-    -- attive storicamente (prende la piu' recente per valido_dal).
-    SELECT ru.unita_organizzativa_id
-      FROM anagrafiche.identita_digitali id
-      JOIN anagrafiche.risorse_umane     ru
-        ON ru.soggetto_ruolo_id = id.soggetto_ruolo_id
-     WHERE id.auth_user_id      = p_auth_user_id
-       AND id.ruolo_applicativo = 'OPERATORE'
-       AND id.attivo            = true
-       AND ru.attivo            = true
-     ORDER BY ru.valido_dal DESC
-     LIMIT 1;
-$function$
+BEGIN ATOMIC
+ SELECT ru.unita_organizzativa_id
+    FROM (anagrafiche.identita_digitali id
+      JOIN anagrafiche.risorse_umane ru ON ((ru.soggetto_ruolo_id = id.soggetto_ruolo_id)))
+   WHERE ((id.auth_user_id = fn_get_uo_id_for_user.p_auth_user_id) AND (id.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo) AND script.fn_veste_utilizzabile(id.id) AND ru.attivo AND (ru.valido_dal <= ( SELECT script.fn_data_operativa() AS fn_data_operativa)) AND ((ru.valido_al IS NULL) OR (ru.valido_al >= ( SELECT script.fn_data_operativa() AS fn_data_operativa))));
+END
 
 COMMENT ON FUNCTION script.fn_get_uo_id_for_user(p_auth_user_id integer)
-IS 'Ritorna unita_organizzativa_id dell''operatore autenticato o NULL se non operatore / senza RU attiva / senza UO / inesistente. Catena: auth_user -> identita_digitali (OPERATORE) -> risorse_umane. STABLE, inlineable.';
+IS 'L''unita organizzativa dell''operatore: quella della sua risorsa umana, se la veste OPERATORE dell''auth_user e'' utilizzabile (script.fn_veste_utilizzabile: veste attiva e nelle sue date, soggetto attivo, rapporto in corso) e il rapporto e'' attivo e in corso alla data operativa. NULL per un auth_user senza veste OPERATORE utilizzabile, senza rapporto in corso o con un rapporto senza UO. La leggono le policy dell''ambito delle email (una volta per istruzione, poi la passano a script.fn_scope_email_ambito_perimetro), script.fn_scope_email_ambito, config.fn_email_destinatari_proposti e config.fn_email_bozza_da_documento.';
 ```
 
 </div>

@@ -59,6 +59,9 @@ I limiti di numero e dimensione degli allegati valgono anche qui.
 * `E_EMAIL_DOCUMENTO_NON_TROVATO` — il documento non esiste, o chi chiama non lo vede.
 * `E_EMAIL_AZIENDA_NON_SCELTA` — non si sta lavorando dentro una sola azienda.
 * `E_EMAIL_DOCUMENTO_SENZA_FILE` — il documento non ha un file da allegare.
+* `E_VALIDAZIONE` — manca l'ambito.
+* `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO` — l'ambito non è di un documento (per esempio `SISTEMA`): non lo sceglie una
+  persona, è il chiamante che sbaglia.
 * Quelli dei verbi che compone: il permesso `invia_email`, i limiti degli allegati.
 
 ---

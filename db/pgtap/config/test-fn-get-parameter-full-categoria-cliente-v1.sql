@@ -13,7 +13,11 @@
 --   4 e 5 che lo provavano ora provano emittente su function e che il livello
 --   non c'e' piu'.
 --
--- Indice test (1..9):
+-- rev 2026-12-20: il test 10 legge la FRASE del parametro che manca
+--   (brief-db-revisione-script G-5, 20261220-11): prima il codice e la
+--   tabella vi entravano scambiati.
+--
+-- Indice test (1..10):
 --   1) user vince su tutto (user + categoria + group + emittente presenti)
 --   2) categoria_cliente vince su group (CASO CHIAVE del refactor)
 --   3) group vince su emittente
@@ -23,6 +27,7 @@
 --   7) fallback a default (nessun override)
 --   8) p_categoria_cliente_id=NULL skippa il livello (cade su group)
 --   9) parametro inesistente solleva ERRORE_PARAMETRI_TABELLA (P0001)
+--  10) ... e la frase dice prima il codice, poi la tabella
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -42,7 +47,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(9);
+SELECT plan(10);
 
 -- ============================================================
 -- Setup: parametro di test + fixtures dai dati esistenti
@@ -227,6 +232,15 @@ SELECT throws_ok(
     'P0001',
     NULL,
     '9) parametro inesistente solleva errore P0001'
+);
+
+-- ============================================================
+-- 10) La frase: «Parametro:%s non trovato nella tabella: %s», codice e tabella
+-- ============================================================
+SELECT throws_like(
+    $$SELECT script.fn_get_parameter_full('PARAM_INESISTENTE_XYZ_20260515')$$,
+    'Parametro:PARAM_INESISTENTE_XYZ_20260515%non trovato nella tabella: config.parameters%',
+    '10) la frase del parametro che manca dice il codice, poi la tabella'
 );
 
 SELECT * FROM finish();

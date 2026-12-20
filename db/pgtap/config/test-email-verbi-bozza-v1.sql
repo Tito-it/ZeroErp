@@ -23,7 +23,8 @@
 --   7) ⭐ T7: il destinatario e' il contatto predefinito della controparte
 --   8) ⭐ T7: allega il file principale della stampa, origine DOCUMENTO
 --   9) i destinatari proposti: il predefinito marcato, la PEC fuori
---  10) un ambito di sistema e' rifiutato
+--  10) un ambito di sistema e' rifiutato col suo codice (TECNICO); l'ambito che manca
+--      resta E_VALIDAZIONE (rev 2026-12-20: la guardia spezzata, dal rubinetto della CI)
 --  11) il documento che non c'e': E_EMAIL_DOCUMENTO_NON_TROVATO
 --  12) ⭐ T7: la stampa senza file: la check dice SENZA_FILE
 --  13) ⭐ T7: … e il verbo rifiuta con E_EMAIL_DOCUMENTO_SENZA_FILE
@@ -267,9 +268,11 @@ SELECT is(
 -- 10..14. I rifiuti del verbo e la capability
 -- ============================================================
 SELECT is(
-  dbops.fn_pgtap_codice_errore(pg_temp.da_documento(pg_temp.doc(), 'SISTEMA')),
-  'E_VALIDAZIONE',
-  '10) la mail di un documento non e'' di sistema');
+  concat_ws('|',
+            dbops.fn_pgtap_codice_errore(pg_temp.da_documento(pg_temp.doc(), 'SISTEMA')),
+            dbops.fn_pgtap_codice_errore(pg_temp.da_documento(pg_temp.doc(), NULL))),
+  'E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO|E_VALIDAZIONE',
+  '10) la mail di un documento non e'' di sistema (codice suo); senza ambito, E_VALIDAZIONE');
 
 SELECT is(
   dbops.fn_pgtap_codice_errore(pg_temp.da_documento(-1, 'OPERATORE')),

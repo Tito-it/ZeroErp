@@ -11,6 +11,10 @@ quaranta changeSet `20261219-26 … -65`. Migrazione applicata, pgTAP verdi e do
 stesso giorno. ⚠️ **`/verifica-db` non è stata fatta, per decisione di Tid (2026-12-20): si procede senza.** Lo
 stato, l'elenco, i limiti della prova sullo scratch e ciò che è emerso scrivendo stanno in **§5-bis**.
 
+* ✅ **`20261220-15` applicato il 2026-12-20 notte** (Tid: migrazione, pgTAP verdi, verifica, doc auto-generata rigenerata;
+  committato lo stesso giorno), con le righe nuove dei CSV dei codici e dei messaggi e la riga della baseline B-7.
+  La CI era rossa sul rubinetto degli accumulatori (`E_VALIDAZIONE` con la famiglia ENUM): la guardia dell'ambito
+  è spezzata col codice nuovo `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO` (§5-bis.3, ultima voce; al BE, §7).
 * ✅ **D-33 presa da Tid il 2026-12-20 (§5-bis.3):** `invia_email` non ha tetto d'area. Si toglie il vincolo sul
   minimo d'area e l'azione è seminata con `BLOCCATO`, che si legge «senza tetto» (`20261219-64`, `-65`). Scritta e
   provata lo stesso giorno.
@@ -727,6 +731,19 @@ verdi salvo un caso; i due estesi verdi; nessun rosso nuovo in diciotto test vic
 * **Una fixture nuova**, `dbops.fn_pgtap_crea_stampa`: la stampa di un documento serviva a più test del giro (T2,
   T3, T4, T7, T8) e in cinque file esistenti è ricopiata a mano. Quelle copie non sono state toccate: debito
   dichiarato, fuori da questo giro.
+* **Dopo l'apply: il rubinetto degli accumulatori della CI** (2026-12-20, `scripts/codici-errore-baseline.sh`, nella
+  CI di `ci-validate`). Rosso su `E_VALIDAZIONE`, «famiglia nuova: ENUM»: la guardia dell'ambito di
+  `config.fn_email_bozza_da_documento` (`-60`) diceva lo stesso codice per l'ambito che manca e per l'ambito che c'è
+  ma non è di un documento (`SISTEMA`). ✅ Deciso da Tid lo stesso giorno: la guardia si spezza col codice nuovo.
+  `20261220-15` (`20_code/config`): `p_ambito IS NULL` resta `E_VALIDAZIONE`; il valore fuori da `REPARTO`/`OPERATORE`
+  è `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`, **TECNICO** come `E_EMAIL_LOG_DI_SISTEMA` (l'ambito non lo sceglie una
+  persona: un valore sbagliato è un difetto del chiamante), messaggio 1736 con l'ambito nella frase. Corpo da `-60`,
+  uguale al vivo di dbdev. Il caso 10 di `test-email-verbi-bozza-v1` asserisce le due strade; la pagina `manual/`
+  elenca i due codici; la baseline prende la sola riga del codice nuovo (`ENUM`, 1 punto), senza `--update`.
+  Prova sullo scratch, coi CSV simulati dal file: il caso 10 rosso senza e verde con; il 17 rosso in tutte e due le
+  corse, perché da owner la RLS non c'è (test di perimetro); `test-email-esito-v1` e `test-rubinetto-primo-motivo-v1`
+  verdi e invariati. La vista del rubinetto nella stessa transazione: `E_VALIDAZIONE` torna `PARAMETRO`, il codice
+  nuovo nasce con `ENUM` solo. Al BE: §7, il codice nuovo.
 
 ### Lotto A — Cataloghi e vocabolari (`80_data` dai CSV, `00_schema` per i `CHECK`)
 
@@ -987,6 +1004,11 @@ dei metodi sono quelli letti nel BE il 2026-12-20 (`email_repository.py`, `email
   `E_EMAIL_AZIENDA_NON_SCELTA`, `E_EMAIL_DOCUMENTO_SENZA_FILE`, `E_EMAIL_DOCUMENTO_NON_TROVATO`. E sei che il BE
   ha già e che ora arrivano anche dal DB: `E_EMAIL_BOZZA_NOT_FOUND`, `E_EMAIL_NON_BOZZA`,
   `E_EMAIL_ALLEGATO_NOT_FOUND`, `E_EMAIL_ACCOUNT_NON_CONFIGURATO`, `E_EMAIL_ALLEGATI_LIMITE`, `E_EMAIL_LOG_NOT_FOUND`.
+* **Un codice nuovo dopo l'apply (`20261220-15`, 2026-12-20):** `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`, classe
+  `TECNICO`, sollevato da `config.fn_email_bozza_da_documento` quando l'ambito non è `REPARTO` né `OPERATORE`.
+  La policy generata (`backend/apps/core/services/error_policies_generated.py`, dal suo generatore) e il ripiego in
+  `backend/apps/core/services/error_messages_fallback.py`. L'ambito mancante resta `E_VALIDAZIONE`. La rotta
+  `da-documento` passa solo `REPARTO` o `OPERATORE`.
 * **Sei chiavi i18n da aggiungere ai locales** (`frontend/src/locales/it.json` ed `en.json`, sotto
   `config.formati_file`, dove ci sono già `png`, `jpeg`, `svg`, `webp`, `gif`, `pdf`, `css`): `docx`, `doc`, `xlsx`,
   `xls`, `txt`, `csv`. Sono le `etichetta_key` delle righe 8 … 13 di `config/formati_file.csv` (lotto A). Finché

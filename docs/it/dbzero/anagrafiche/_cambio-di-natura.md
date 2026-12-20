@@ -1,6 +1,6 @@
 ### 🔁 Il cambio di natura del soggetto
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 
 La **natura** di un soggetto è la sua natura di dettaglio (`tipo_soggetto_dettaglio_id`: privato, ditta
 individuale, società di capitali, società di persone, ente…), e ogni natura di dettaglio appartiene a una
@@ -13,7 +13,7 @@ cambio finché c'è anche un solo motivo aperto.
 #### Che cosa si può cambiare
 
 * **Dentro la stessa macro-tipologia**: una ditta individuale diventa un privato, una società di persone
-  diventa una società di capitali. Il passaggio a un'altra macro-tipologia è sempre rifiutato, da qualunque
+  diventa una società di capitali, se i ruoli del soggetto ammettono la natura nuova (motivo 11). Il passaggio a un'altra macro-tipologia è sempre rifiutato, da qualunque
   strada arrivi: una società non diventa una persona fisica, un ente non diventa una società.
 * **Da nessuna natura a una natura**: un soggetto senza natura la riceve senza il controllo della
   macro-tipologia e dei documenti, che hanno bisogno di una natura di partenza.
@@ -49,10 +49,11 @@ l'applicazione li possa mostrare tutti.
 | 8 | La natura nuova non ha dati societari e il soggetto ne ha | `E_CAMBIO_NATURA_CON_DATI_SOCIETARI` | Con l'eliminazione dei dati societari, prima del cambio |
 | 9 | Indirizzi del soggetto di un tipo che la natura nuova non ammette | `E_CAMBIO_NATURA_INDIRIZZI_NON_AMMESSI` | Eliminando quegli indirizzi |
 | 10 | Indirizzi dei ruoli del soggetto di un tipo che la natura nuova non ammette | `E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI` | Eliminando quegli indirizzi dal ruolo |
+| 11 | Ruoli del soggetto, accesi o spenti, che la natura nuova non ammette, con la regola della nascita del ruolo (`anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`: la matrice delle macro-tipologie e il privato). La ditta individuale che è reseller non diventa privato | `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI` | Togliendo il ruolo, o scegliendo un'altra natura |
 
 I motivi sono di due famiglie. Quelli **della riga del soggetto** (la partita IVA e i due flag del regime PA)
 si giudicano sui valori **proposti**: chi li corregge nello stesso salvataggio della natura passa. Quelli
-**di altre tabelle** (documenti, titoli, dati societari, indirizzi) si tolgono prima, in un altro posto.
+**di altre tabelle** (documenti, titoli, dati societari, indirizzi, ruoli) si tolgono prima, in un altro posto.
 
 #### Ciò che va dato, non tolto
 
@@ -64,7 +65,7 @@ nella stessa transazione.
 
 | Che cosa | Chi lo controlla | Quando |
 | --- | --- | --- |
-| Gli undici motivi | `anagrafiche.trgfn_soggetti_guard_cambio_natura` | Subito, all'UPDATE della riga, prima degli altri guard `a10` di `soggetti` (l'immutabilità di CF, P.IVA e stato parla prima, in `a05`) |
+| I dodici motivi | `anagrafiche.trgfn_soggetti_guard_cambio_natura` | Subito, all'UPDATE della riga, prima degli altri guard `a10` di `soggetti` (l'immutabilità di CF, P.IVA e stato parla prima, in `a05`) |
 | Codice fiscale e partita IVA obbligatori | `anagrafiche.trgfn_soggetti_guard_cf_piva_obbligatori` | Subito |
 | Il sesso | `anagrafiche.trgfn_soggetti_guard_sesso_policy` | Subito |
 | I flag del regime PA (anche fuori dal cambio) | `anagrafiche.trgfn_soggetti_guard_regime_pa` | Subito |

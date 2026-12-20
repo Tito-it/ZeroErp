@@ -35,7 +35,8 @@ della ricerca e quello delle vendite, per scegliere un soggetto.
 
 ### Si cerca sui campi che il catalogo della lista accende
 
-Il termine è obbligatorio e si cerca come sottostringa, senza distinguere maiuscole e minuscole. Non c'è
+Il termine è obbligatorio e si cerca come sottostringa, senza distinguere maiuscole e minuscole. È un
+letterale (`script.fn_like_letterale`): `%` e `_` digitati sono caratteri, non jolly. Non c'è
 una lunghezza minima: la soglia sta nel catalogo della lista `anagrafiche.ricerca_soggetti`, come per ogni
 lista, e la giudica il chiamante.
 
@@ -123,7 +124,8 @@ sono clienti le due colonne sono vuote.
   fornitore senza la sua riga, il fornitore disattivato e il cliente chiuso;
 * `test-search-scope-interno-v1.sql` — un cliente il cui billing account passa a un altro emittente sparisce
   dalla lista e dal dettaglio;
-* `test-ba-emittente-risoluzione-v1.sql` — la colonna dell'emittente è dichiarata e interrogabile.
+* `test-ba-emittente-risoluzione-v1.sql` — la colonna dell'emittente è dichiarata e interrogabile;
+* `test-search-termine-letterale-v1.sql` — col soggetto costruito, `_` e `%` nel termine sono caratteri.
 
 ---
 
@@ -140,6 +142,7 @@ sono clienti le due colonne sono vuote.
 * 2026-10-31 — i campi su cui cercare li dice il catalogo della lista.
 * 2026-11-01 — cade la lunghezza minima di tre caratteri scritta nel corpo: la soglia è quella del catalogo
   della lista.
+* 2026-12-20 — il termine diventa un letterale: prima `%` e `_` facevano da jolly.
 
 ---
 

@@ -139,7 +139,7 @@ BEGIN
                --    dopo: porta il giorno della conferma, come il rimborso e
                --    la compensazione, e un ricalcolo non la sposta.
                CASE WHEN si.id IS NOT NULL
-                    THEN (s.data_assegnazione AT TIME ZONE script.fn_fuso_operativo())::date
+                    THEN script.fn_giorno_operativo(s.data_assegnazione)
                     ELSE fsrc.data
                END AS data_distinta
           FROM vendite.fatture_fondi_fattura_source s

@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tipi_ruoli`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+
 >  👀 **Vedi anche** 
 
 > Approfondimento Tabelle:  
@@ -32,6 +34,20 @@ La tabella **`config.tipi_ruoli`** serve a definire i ruoli che un soggetto (ind
 
 ---
 
+### Il privato: `privato_ammesso`
+
+Il flag dice se il ruolo si dà a un **privato**, la persona fisica senza partita IVA
+(`anagrafiche.fn_natura_e_privato`). Nasce acceso; oggi è spento solo per il reseller, che è
+un'attività: la ditta individuale lo può essere, il privato no. Si cambia dal seed.
+
+Non si legge da solo: lo compone con la matrice delle macro-tipologie
+(`config.tipi_ruoli_nature_ammesse`) `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, la
+regola che chiedono il guard della nascita del ruolo, il cambio di natura del soggetto, la
+domanda d'iscrizione e il backend. Un ruolo che non ammette il privato è vincolato anche senza
+righe di matrice. Il flag spento dopo non tocca i ruoli che esistono.
+
+---
+
 ### La ricerca universale: tre colonne, tre domande
 
 Il catalogo dice alla ricerca universale come trattare ogni ruolo. Sono tre
@@ -41,7 +57,7 @@ domande diverse, e ognuna ha la sua colonna:
 | --- | --- | --- |
 | `ricerca_visibile` | il ruolo si cerca? | sì per cliente e fornitore, no per emittente fiscale e gestore |
 | `entita_tabella` (+ `entita_colonna_codice`) | dove si cerca il **codice** dell'entità? | cliente → la vista dei codici di billing account |
-| `entita_esistenza` | quale **tabella** fa esistere il soggetto-ruolo per chi guarda? | cliente → `anagrafiche.clienti`, fornitore → `anagrafiche.fornitori` |
+| `entita_esistenza` | quale **tabella** fa esistere il soggetto-ruolo per chi guarda? | cliente → `anagrafiche.clienti`, fornitore → `anagrafiche.fornitori`, reseller → `anagrafiche.resellers` |
 
 * **`ricerca_visibile`**: dal 2026-10-10 lo controlla il database, non solo il menu
   della ricerca. Un ruolo non ricercabile chiesto alla ricerca risponde
