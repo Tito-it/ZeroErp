@@ -17,18 +17,19 @@
 //    D-31): la lista gli tornerebbe vuota, e un vuoto muto direbbe «nessuna
 //    mail». Glielo si dice sopra la lista: scegliere un'azienda (la condizione
 //    e' il BB `usePostaSenzaAzienda`).
+// ⛔ NIENTE slot `#actions`: il dettaglio si apre col clic di riga, come sul
+//    log dell'admin (`EmailLogLista`), e la lista `config.email_log` non ha
+//    la colonna `azione` a catalogo — uno slot qui non verrebbe mai reso.
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import DrawerTabLista from './DrawerTabLista.vue'
-import RowActionsMenu from './RowActionsMenu.vue'
 import EmailLogDettaglioDialog from './EmailLogDettaglioDialog.vue'
 import { useDrawerTabLista } from '../composables/useDrawerTabLista'
 import { usePostaSenzaAzienda } from '../composables/usePostaSenzaAzienda'
 import { statoEmailLogSeverity } from '../utils/severity'
-import { MANAGE_ICONS } from '../constants'
 
 const props = defineProps({
   // Uno store di `core/stores/emailStorico`.
@@ -52,15 +53,6 @@ const dettaglioVisibile = ref(false)
 function apriDettaglio(riga) {
   dettaglioId.value = riga.id
   dettaglioVisibile.value = true
-}
-
-function azioniRiga(riga) {
-  return [{
-    key: 'dettaglio',
-    label: t('core.email_storico.apri'),
-    icon: MANAGE_ICONS.INSPECT,
-    command: () => apriDettaglio(riga),
-  }]
 }
 </script>
 
@@ -103,10 +95,6 @@ function azioniRiga(riga) {
     </template>
     <template #cell-stato="{ data }">
       <Tag :value="data.stato" :severity="statoEmailLogSeverity(data.stato)" />
-    </template>
-
-    <template #actions="{ data }">
-      <RowActionsMenu :row="data" :actions="azioniRiga(data)" />
     </template>
   </DrawerTabLista>
 
