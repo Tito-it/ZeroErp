@@ -1,8 +1,11 @@
 # Brief DB — Il reseller: il codice, il legame col billing account nel tempo, il reseller della fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-20 sera (punto 4 del BE/FE fatto e committato, §6.6.6; D-R-32, §6.6.7)
+## ⏭️ Chi riparte — aggiornato al 2026-12-20 notte, dopo l'apply del giro di §6.6.8
 
-**Riparte: il team DB**, dopo la PR di Tid verso `Tito-dev` del giro BE/FE di §6.6.6 (lista, nascita, dettaglio e ritiro dei reseller, le 9 chiavi delle intestazioni; test del blocco verdi, committato il 2026-12-20 su `dev/backend-tid`), con due richieste: `config.tipi_ruoli.entita_tabella` per `RE` (§6.6.6), perché la ricerca universale apra il drawer del reseller, fino ad allora `RE` dalla ricerca apre la lista filtrata; e D-R-32 (§6.6.7), un privato non può essere reseller. Poi il team BE/FE con la sua metà di D-R-32, e l'archiviazione (passo 8).
+**Riparte: il team BE/FE**, dopo la PR di Tid verso `Tito-dev`, con la sua metà di D-R-32 (§6.6.8, «La richiesta al BE», cinque punti): il codice nuovo `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`, la sua `reason_key` nei locali (fino ad allora `check_i18n_keys` è rosso, ed è atteso), il resolver della nascita del ruolo sul BB nuovo, che esclude i privati dal form. Il giro DB (`20261219-66` … `-71` e i CSV) è applicato da Tid il 2026-12-20 notte: pgTAP verdi, verifica eseguita, doc auto-generata rigenerata, committato su `dev/db-tid`. Poi l'archiviazione (passo 8).
+*Prima, 2026-12-20 notte:* ripartiva Tid, con l'apply del giro scritto e provato sullo scratch dalla sessione DB.
+*Prima, 2026-12-20 sera:* ripartiva la sessione DB col giro (via di Tid; range `20261219-66` … `-70`, poi `-71` per l'iscrizione): D-R-33 (a), D-R-34 (a) e D-R-35 decise (§6.6.8), il form della nascita esclude i privati. Il branch `dev/db-tid` è allineato a `Tito-dev` col giro BE/FE di §6.6.6 (PR #518).
+*Prima, 2026-12-20 sera:* **ripartiva il team DB**, dopo la PR di Tid verso `Tito-dev` del giro BE/FE di §6.6.6 (lista, nascita, dettaglio e ritiro dei reseller, le 9 chiavi delle intestazioni; test del blocco verdi, committato il 2026-12-20 su `dev/backend-tid`), con due richieste: `config.tipi_ruoli.entita_tabella` per `RE` (§6.6.6), perché la ricerca universale apra il drawer del reseller, fino ad allora `RE` dalla ricerca apre la lista filtrata; e D-R-32 (§6.6.7), un privato non può essere reseller. Poi il team BE/FE con la sua metà di D-R-32, e l'archiviazione (passo 8).
 *Prima, 2026-12-20:* **ripartiva il team BE/FE**, dopo la PR di Tid verso `Tito-dev`: il giro DB di §6.6.5 (`20261219-24`, `-25` e i CSV) è applicato da Tid il 2026-12-20, pgTAP verdi (i tre rossi della corsa corretti, §6.6.5, «La corsa»), doc auto-generata rigenerata, committato su `dev/db-tid`. Il team BE/FE riparte col punto 4 di §6.5 (§6.6.3) e le 9 chiavi delle intestazioni della lista (§6.6.5): fino a quelle il presidio i18n è rosso, ed è atteso; col punto 4 tornano verdi anche tre test del BE che leggono i CSV del seed (§6.6.5, «La verifica»).
 *Prima, 2026-12-19 sera tardi:* ripartiva il team DB con la richiesta di §6.6.2 (la vista, la lista e il modello di permesso dei reseller, la `reason_key` della check). Il BE/FE aveva fatto i punti 2, 3, 5 e 6 (§6.6.1): il reseller si dà e si toglie dal drawer del cliente, col picker e col motivo del DB sul pulsante; committato e mergiato (`b17fee632`, PR #513).
 *Prima, 2026-12-19 notte:* ripartiva il team BE/FE col §6.5, picker compreso, dopo la PR di Tid verso `Tito-dev`; il reseller si dà solo dopo la nascita del cliente (D-R-29, §7.7). Il giro 2 (§7.6, `20261219-01` … `-23`) è applicato da Tid il 2026-12-19, insieme al giro del canone e al suo script una tantum: pgTAP verdi, verifica eseguita, doc auto-generata rigenerata, committato su `dev/db-tid` lo stesso giorno. Il lato DB non ha altro da fare fino alle domande del BE; poi l'archiviazione (passo 8).
@@ -24,8 +27,11 @@ corretto sulla RLS.
 | 5-bis | ✅ sessione DB | La richiesta del BE: vista di dettaglio, lista e modello di permesso dei reseller; la `reason_key` di `fn_check_ba_reseller_modificabile` (2026-12-20, scritto e provato) | §6.6.5 | 5 |
 | 5-bis-2 | ✅ Tid | Apply di `20261219-24` e `-25` coi CSV del giro, `ci_apply`, pgTAP, doc auto-generata, commit (2026-12-20) | §6.6.5 | 5-bis |
 | 5-ter | ✅ team BE/FE | Il punto 4 di §6.5: la lista, la nascita, il dettaglio e il ritiro dei reseller; le 9 chiavi delle intestazioni (2026-12-20, committato) | §6.5, §6.6.3, §6.6.5, §6.6.6 | 5-bis-2 |
-| 5-quater | sessione DB | `entita_tabella` per `RE` (§6.6.6); D-R-32, un privato non è reseller: nascita, cambio di natura, la sede letta dal form, i reseller già nati da un privato (§6.6.7) | §6.6.6, §6.6.7 | 5-ter |
-| 5-quinquies | team BE/FE | La metà BE/FE di D-R-32: il codice nuovo, il resolver della nascita sulle nature di dettaglio | §6.6.7 | 5-quater |
+| 5-quater | ✅ sessione DB | L'analisi delle due richieste, sul catalogo, con le guide; D-R-33 … D-R-35 proposte (2026-12-20 sera) | §6.6.8 | 5-ter |
+| 5-quater-bis | ✅ Tid | D-R-33 (a), D-R-34 (a), D-R-35, il form esclude i privati, il via al giro (2026-12-20 sera) | §6.6.8 | 5-quater |
+| 5-quater-ter | ✅ sessione DB | Il giro (2026-12-20 notte, scritto e provato): `entita_tabella` ed `entita_esistenza` per `RE`; D-R-32 nella forma decisa (nascita, cambio di natura, il BB letto dal form, i reseller già nati da un privato) | §6.6.6, §6.6.7, §6.6.8 | 5-quater-bis |
+| 5-quater-quater | ✅ Tid | Apply di `20261219-66` … `-71` coi CSV, `ci_apply`, pgTAP verdi, verifica, doc auto-generata, commit (2026-12-20 notte) | §6.6.8 | 5-quater-ter |
+| 5-quinquies | team BE/FE | La metà BE/FE di D-R-32: il codice nuovo, il resolver della nascita sulle nature di dettaglio, l'elenco dei ruoli per natura | §6.6.7, §6.6.8 | 5-quater-quater |
 | 6 | ✅ Tid | D-R-16: fornitore, venditore e distributore per azienda; vettore, PSP e istituto di credito no (2026-12-19) | §7.1 | — |
 | 6-bis | ✅ Tid | D-R-17 … D-R-23: venditore e distributore, la vista, il ritiro per azienda, il fornitore, le vesti, le viste da proprietario (2026-12-19) | §7.3, §7.4 | — |
 | 6-ter | ✅ sessione DB | Il censimento prima del giro 2: guide, `FO`/`VE`/`DI`, lettori di `resellers.obsoleto_dal`, policy (2026-12-19) | §7.5 | — |
@@ -34,8 +40,10 @@ corretto sulla RLS.
 | 7-bis | Tid | ✅ Apply di `20261219-01` … `-23` (con i CSV del giro), pgTAP verdi, verifica, doc auto-generata, commit (2026-12-19) | §7.6, §7.7 | 7 |
 | 8 | sessione DB | Archiviazione in `work-done/` | — | 5-quinquies, 7 |
 
-**Decisioni aperte di Tid:** nessuna; arriveranno dalla sessione DB la forma della sede di D-R-32 (se tocca altri ruoli) e i reseller già nati da un privato (§6.6.7, punti 3 e 4). Prese: D-R-32, un privato (`fn_natura_e_privato`) non può essere reseller, la ditta individuale sì (2026-12-20 sera, §6.6.7); D-R-31, la stampa della fattura per ora non mostra il reseller (2026-12-19, §6.6.4); D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
-**Da committare:** niente. Il giro BE/FE di §6.6.6, D-R-32 (§6.6.7) e questo brief sono committati il 2026-12-20 sera su `dev/backend-tid`, da portare in PR.
+**Decisioni aperte di Tid:** se il controllo di `-70` gira a ogni migrazione (§6.6.8, «La verifica», 2026-12-20). Prese: D-R-33 (a), il flag `privato_ammesso` su `config.tipi_ruoli` composto con `fn_natura_e_privato` in un BB; D-R-34 (a), lo stesso `E_RUOLO_NATURA_NON_AMMESSA` alla nascita; D-R-35, nessun reseller da un privato, il controllo resta nella migrazione; il form della nascita esclude i privati (2026-12-20 sera, §6.6.8); D-R-32, un privato (`fn_natura_e_privato`) non può essere reseller, la ditta individuale sì (2026-12-20 sera, §6.6.7); D-R-31, la stampa della fattura per ora non mostra il reseller (2026-12-19, §6.6.4); D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
+**Da committare:** niente. Il giro di §6.6.8 (changeSet `20261219-66` … `-71`, i CSV, il mirror, i pgTAP, la doc, la doc auto-generata e le guide) e questo brief sono committati il 2026-12-20 notte su `dev/db-tid`, da portare in PR.
+*Prima:* il giro di §6.6.8 e questo brief, in attesa dell'apply. Prima ancora, questo brief con l'analisi di §6.6.8 (2026-12-20 sera, `dev/db-tid`).
+*Prima:* niente. Il giro BE/FE di §6.6.6, D-R-32 (§6.6.7) e questo brief sono committati il 2026-12-20 sera su `dev/backend-tid` e mergiati in `Tito-dev` (PR #518).
 *Prima:* niente da committare. Il giro DB di §6.6.5 e questo brief sono committati il 2026-12-20 su `dev/db-tid`, da portare in PR. Il giro BE/FE di §6.6.1 è mergiato (PR #513); il giro 2, i due brief e la doc sono committati il 2026-12-19; il giro 1 lo era già.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-11-27. **A chi:** Tid e team DB.
@@ -664,6 +672,215 @@ distingue solo sulla natura di dettaglio.
 vuole la sua policy generata e il ripiego in `error_messages_fallback.py`). Con il punto 3, `get_config_resolver` legge le
 nature di dettaglio dal BB del DB invece di filtrarle per macro-tipologia; la ricerca del soggetto esistente nel
 resolver mostra i privati, e va deciso col DB se escluderli dall'elenco o lasciarli col rifiuto del DB al salvataggio.
+
+#### 6.6.8 L'analisi delle due richieste (sessione DB, 2026-12-20 sera)
+
+Letta sul catalogo dello scratch (`zeroerp_ruoli`), prima di scrivere qualunque cosa. Il giro che ne segue, scritto
+e provato il 2026-12-20 notte, è in fondo a questa sezione («Il giro»).
+
+**Guide verificate** (`scripts/guide_coinvolte.py --oggetti` su `config.tipi_ruoli`, `config.tipi_ruoli_nature_ammesse`,
+`anagrafiche.fn_natura_e_privato`, `fn_nature_ammesse_per_ruolo`, `fn_check_cambio_natura_soggetto`, `resellers`,
+`soggetti_ruoli`, 2026-12-20; nessun orfano):
+
+| Guida | Esito |
+| --- | --- |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | **contraddetta, cambio di modello già deciso** (D-R-32): §«Il cambio di natura» dice «il cambio di natura non riapre la compatibilità coi ruoli: la matrice dei ruoli guarda la macro-tipologia»; §«La compatibilità natura ↔ ruolo» parla delle sole macro-tipologie; il Caso 4 (la ditta individuale che torna privato) non nomina il ruolo. Si aggiornano nel giro |
+| nota [_cambio-di-natura](../../dbzero/anagrafiche/_cambio-di-natura.md) | **indietro** col giro: la tabella dei motivi prende la riga dei ruoli |
+| pagina `manual/` di `fn_natura_e_privato` | **indietro** col giro: il terzo lettore |
+| [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md), nota [_iscrizione](../../dbzero/anagrafiche/_iscrizione.md) | **coerenti**: nominano `fn_natura_e_privato` per il secondo fattore e l'iscrizione, che non cambiano |
+| [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md), [uso-di-obsoleto](../../guide/uso-di-obsoleto.md), [generazione-cliente](../../guide/generazione-cliente.md), [gestione-dei-contatti](../../guide/gestione-dei-contatti.md), [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md), [automazione-db](../../guide/automazione-db.md); note `_guard-di-ruolo`, `_soggetto-acceso`, `_dati-societari`, `_indirizzi-obbligatori`, `_tipo-indirizzo-ammesso`, `_titolo-iva-per-natura` | **coerenti** per assenza: parlano del reseller, del ruolo o del cambio di natura per cose che il giro non tocca. `_guard-di-ruolo` si rilegge nel giro, perché `tipi_ruoli` prende una colonna |
+
+**1. `entita_tabella` per `RE` (§6.6.6): nessuna decisione, è il buco del giro 2.**
+
+| Che cosa esiste già | Che cosa fa |
+| --- | --- |
+| `config.tipi_ruoli`: `entita_tabella`, `entita_esistenza` | `VT` e `PSP` portano la loro tabella in tutte e due; `RE` ha tutte e due vuote |
+| `script.fn_get_entita_ruolo_detail` (INVOKER) | con `entita_tabella` restituisce `righe`, **una per riga visibile** della tabella, ognuna col suo `entita_id`; la RLS di `resellers` vale già. Senza, una riga sola coi `meta` del ruolo |
+| `script.fn_predicato_soggetto_ruolo_visibile` | con `entita_esistenza` la ricerca mostra il ruolo solo se chi guarda vede almeno una sua riga; senza, `true` |
+| `config.trgfn_tipi_ruoli_guard_entita_ref` | `entita_esistenza` è una tabella con `soggetto_ruolo_id`; `resellers` ha `codice` e `soggetto_ruolo_id` |
+
+* **La risposta al BE**: basta valorizzare la riga `RE` del seed (`80_data/sql/config/tipi_ruoli.csv`) con
+  `anagrafiche.resellers` in tutte e due le colonne, come vettore e PSP. Il DB restituisce già una riga per reseller
+  visibile: il FE apre il drawer con una e la lista filtrata con più, come fa. Non serve altro.
+* **`entita_esistenza` non è facoltativa**: oggi la ricerca mostra il soggetto-ruolo `RE` dell'azienda B all'operatore
+  di A, con il dettaglio vuoto. È D-R-22 (il reseller lo vede l'operatore della sua azienda), che il giro 2 aveva
+  messo sulla tabella e non sulla ricerca. La conseguenza, la stessa di vettore e PSP: un ruolo `RE` senza nessuna
+  riga di `resellers` (nato da `fn_get_or_create_soggetto_ruolo`, senza la madre) non si trova più nella ricerca.
+* **I test**: `script/test-search-regola-unica-visibile-v1` usa `RE` come il ruolo senza entità (casi 2, 4, 11 e 12):
+  passa a `VE` o `DI`, gli altri due ricercabili senza entità. `test-search-universale-campi-ricerca-v1` cerca un `RE`
+  senza la riga di `resellers`: la fixture la prende.
+
+**2. D-R-32, il privato non è reseller: che cosa esiste già**
+
+| Oggetto | Che cosa garantisce oggi |
+| --- | --- |
+| `config.tipi_ruoli_nature_ammesse` | la matrice per **macro-tipologia** (`PF`, `PG`, `ENC`); `RE` ammette `PF` e `PG` |
+| `anagrafiche.fn_nature_ammesse_per_ruolo` | l'unica lettrice della matrice; la leggono il guard, l'iscrizione da sé e il BE (`get_config_resolver`) |
+| `anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa` | `BEFORE INSERT` su `soggetti_ruoli`: ogni strada che fa nascere un ruolo ci passa (`E_RUOLO_NATURA_NON_AMMESSA`, col ruolo e la natura nella frase) |
+| `anagrafiche.fn_natura_e_privato` | il privato: `PF` con `formato_piva = NON_APPLICABILE` (oggi `PR`). Lettori: `fn_registra_iscrizione`, `fn_esito_conferma_iscrizione`, `script.fn_totp_obbligatorio` |
+| `anagrafiche.fn_check_cambio_natura_soggetto` | il cambio fra macro-tipologie torna da solo (motivo 1): per questo oggi la matrice non va riletta al cambio. Fra `DI` e `PR` il cambio passa, salvo documenti, partita IVA, titoli, dati societari, indirizzi. La leggono il guard del cambio e `fn_nature_proponibili_soggetto` (BEGIN ATOMIC) |
+| matrici per natura di **dettaglio** | ci sono per gli indirizzi (`tipi_soggetto_dettaglio_tipi_indirizzo`), i titoli IVA e le forme giuridiche; per i ruoli no |
+
+Il ruolo nasce sempre da un `INSERT` su `soggetti_ruoli`, quindi il punto 1 della richiesta ha già il suo guard: manca
+solo la regola. Il punto 2 ha la sua check: manca il motivo, perché il cambio `DI` → `PR` resta nella macro-tipologia.
+
+**D-R-33 — dove sta la regola del privato.** ✅ **(a)** (Tid, 2026-12-20 sera). Tid ha chiesto se il meccanismo non ci fosse già: verificato sul catalogo, nel repo e in `git log -S`, l'unico pezzo è `anagrafiche.fn_natura_e_privato`, che dice se una **natura** è un privato, non se un **ruolo** lo ammette. Nessuna colonna e nessun'altra funzione sul privato; `is_privato` non è mai esistito. Il flag è la sola cosa che manca, e il BB nuovo compone `fn_natura_e_privato` senza ricopiarla. Oggi il flag è spento solo per `RE`. La domanda com'era. Strade:
+
+* (a) **un flag su `config.tipi_ruoli`**, `privato_ammesso boolean NOT NULL DEFAULT true`, spento per `RE`. Un building
+  block nuovo, `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(tipo_ruolo, oggi)`, dà per ogni natura di dettaglio
+  se il ruolo la ammette: la macro-tipologia dalla matrice (attraverso `fn_nature_ammesse_per_ruolo`, non riletta) **e**
+  il privato dal flag (attraverso `fn_natura_e_privato`). Lo leggono il guard della nascita, la check del cambio di
+  natura e il resolver del BE. Le sedi restano due regole diverse, ognuna nel suo posto: la matrice per la
+  macro-tipologia, il flag per il privato, e una sola funzione le compone;
+* (b) **la matrice passa alle nature di dettaglio**: una riga per ruolo e natura di dettaglio, al posto di quella per
+  macro-tipologia. È la forma più generale, ma è un cambio di modello sulla matrice (le sue righe, il suo seed, il
+  form dell'iscrizione), e per il giro di passaggio ci sarebbero due matrici della stessa regola;
+* (c) **una colonna sulla riga della matrice** (per esempio «tranne il privato» sulla riga `RE`-`PF`): tiene una
+  matrice sola, ma la riga dice due cose e la regola del privato si ripete su ogni riga `PF` che la vuole.
+
+Proposta: **(a)**. La regola decisa da Tid è sul privato, un concetto che il DB ha già, e non su una natura di
+dettaglio qualunque; il flag la dice con una riga di seed per ogni ruolo che la prenderà. Oggi il flag è spento solo
+per `RE`: se tocca anche altri ruoli (per esempio il venditore, l'agente), lo dice Tid, e costa una riga del CSV.
+
+**D-R-34 — il codice del rifiuto.** ✅ **(a)** (Tid, 2026-12-20 sera): alla nascita lo stesso `E_RUOLO_NATURA_NON_AMMESSA`, al cambio di natura il motivo nuovo. La domanda com'era. Alla nascita: (a) lo stesso `E_RUOLO_NATURA_NON_AMMESSA`, con la natura di
+dettaglio nella frase («Il ruolo Reseller non è ammesso per un soggetto di natura Persona Fisica - Privato.») e la
+causa estesa al privato; (b) un codice nuovo, `E_RUOLO_PRIVATO_NON_AMMESSO`. Al cambio di natura serve comunque un
+motivo nuovo della check, `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI` (reason `RUOLI`, con la natura nuova e il primo ruolo
+nella frase): lo ereditano il guard del cambio e `fn_nature_proponibili_soggetto`, senza toccarli. Proposta: **(a)**
+alla nascita, perché la frase dice già la cosa e il BE non ha un codice da aggiungere; il motivo nuovo del cambio è
+l'unico codice per il BE (policy generata, ripiego, la `reason_key` nei locali).
+
+**D-R-35 — i reseller già nati da un privato.** ✅ (Tid, 2026-12-20 sera): non ce ne sono. Il changeSet tiene comunque il controllo di (a), che si ferma con l'elenco: su un'altra installazione il modello di prima li ammetteva. La domanda com'era. Il modello oggi li ammette. Strade: (a) il changeSet si ferma, con
+l'elenco dei ruoli `RE` su un privato, e chi migra li sistema a mano (si ritirano, o il soggetto cambia natura) prima
+di rilanciare: è come il riporto del giro 1, che non sceglie da solo; (b) restano, e la regola vale solo per i nuovi:
+il database contiene allora uno stato che il modello non ammette, e il cambio di natura su quei soggetti diventerebbe
+incoerente; (c) il changeSet li ritira da sé con `obsoleto_dal`: sceglie al posto di chi migra. Proposta: **(a)**.
+Il controllo è sui **ruoli** `RE`, non sulle sole righe di `resellers`: un ruolo senza riga è anche lui un reseller su un
+privato. Fatto datato (2026-12-20), che non decide niente: zero ruoli `RE` su un privato sullo scratch e su dbdev
+(dbdev ha un reseller, non privato).
+
+**Il via** (Tid, 2026-12-20 sera). Range `20261219-66` … `-70`, primi numeri liberi, occupati subito coi segnaposto: `-66` la colonna (`00_schema/config`), `-67` il BB, `-68` il guard della nascita, `-69` la check del cambio di natura (`20_code/anagrafiche`), `-70` il controllo di D-R-35, dopo il CSV (`80_data`). Nel giro si aggiunge `-71`, la domanda d'iscrizione (`20_code/anagrafiche`), che leggeva la matrice anche lei: occupato col suo segnaposto lo stesso giorno.
+
+**Il piano del giro**
+
+* [x] Decisioni D-R-33 (a), D-R-34 (a), D-R-35; il form esclude i privati; il via (Tid, 2026-12-20 sera)
+* [x] Range `-66` … `-71` occupato (2026-12-20)
+* [x] pgTAP rosso, costruito (2026-12-20 notte)
+* [x] I changeSet e i CSV (2026-12-20 notte)
+* [x] Prova sullo scratch, guardrail (2026-12-20 notte)
+* [x] Doc: pagine `manual/`, guida dei ruoli, nota del cambio di natura; la richiesta al BE (2026-12-20 notte)
+* [x] Apply, `ci_apply`, pgTAP verdi, verifica, doc auto-generata (Tid), commit (2026-12-20 notte)
+
+**Il giro, a grandi linee** (dopo le decisioni e il via):
+
+1. pgTAP rosso, costruito: la nascita di `RE` su un privato rifiutata da ogni strada (la madre, `fn_get_or_create_soggetto_ruolo`,
+   l'`INSERT` diretto); la ditta individuale ammessa; il cambio `DI` → `PR` di un reseller rifiutato col motivo nuovo, anche da
+   `fn_nature_proponibili_soggetto`; il cambio `DI` → `PR` di un soggetto senza ruoli che lo vietano, ammesso; la ricerca
+   universale che non mostra il reseller di B all'operatore di A, e che apre il dettaglio con la sua riga.
+2. `00_schema`: la colonna `privato_ammesso` su `config.tipi_ruoli`, col controllo dei ruoli esistenti (D-R-35).
+3. `80_data`: il CSV di `tipi_ruoli` (la riga `RE`: il flag spento, `entita_tabella` ed `entita_esistenza`); codici e
+   messaggi.
+4. `20_code`: il building block, il guard della nascita, il motivo nuovo della check.
+5. Le pagine `manual/` (il BB nuovo, `tipi_ruoli`, il guard, la check, `fn_natura_e_privato`), la guida dei ruoli e la nota del
+   cambio di natura; i test della ricerca che usano `RE` come ruolo senza entità.
+
+**La richiesta al BE, dopo il giro** (la metà BE/FE di D-R-32, passo 5-quinquies): il codice del motivo nuovo (policy e
+ripiego; il codice della nascita, se Tid sceglie (b) di D-R-34); `get_config_resolver` legge le nature di dettaglio dal
+BB nuovo invece di filtrarle per macro-tipologia. Per la ricerca del soggetto esistente nel resolver la proposta del DB è
+**escluderli**: il BB dice quali nature di dettaglio il ruolo ammette, e un elenco che propone ciò che il DB rifiuterà al
+salvataggio è il difetto corretto il 2026-12-09 sulla matrice. ✅ Tid concorda (2026-12-20 sera): il form della nascita esclude i privati.
+
+**Il giro** (sessione DB, 2026-12-20 notte)
+
+| File | Che cosa fa |
+| --- | --- |
+| `00_schema/config/20261219-66` | `config.tipi_ruoli.privato_ammesso boolean NOT NULL DEFAULT true`, col COMMENT |
+| `20_code/anagrafiche/20261219-67` | il BB `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(tipo_ruolo, oggi)` (SQL, `BEGIN ATOMIC`, STABLE): una riga per natura di dettaglio, `ammessa` = macro-tipologia ammessa dalla matrice (attraverso `fn_nature_ammesse_per_ruolo`) **e** (privato ammesso **o** natura non privata); `vincolato` = matrice **o** privato non ammesso. Riscrive il COMMENT di `fn_nature_ammesse_per_ruolo`: nel database la chiama solo il BB |
+| `20_code/anagrafiche/20261219-68` | il guard della nascita chiede il BB, per la natura di dettaglio del soggetto; `E_RUOLO_NATURA_NON_AMMESSA` con la natura di dettaglio nella frase e `tipo_soggetto_dettaglio_id` nel contesto |
+| `20_code/anagrafiche/20261219-69` | `fn_check_cambio_natura_soggetto`, motivo 10 in coda: `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`, reason `RUOLI`, reason_key `anagrafiche.soggetti.cambio_natura_blocco.ruoli`, campo `tipo_soggetto_dettaglio_id`, `dettaglio.ruoli` (quanti) e `dettaglio.ruolo` (il primo), valori `[natura nuova, primo ruolo]`. Contano i ruoli accesi e spenti. Corpo da `20261123-54`, uguale al vivo su scratch e dbdev |
+| `80_data/changelog/20261219-70` | D-R-35: si ferma, con l'elenco e un suggerimento, sui ruoli già nati su un privato per un tipo con `privato_ammesso = false`. Gira dopo il mirror di `tipi_ruoli` (`includeAll`, ordine per nome) |
+| `20_code/anagrafiche/20261219-71` | `fn_registra_iscrizione`, il passo 5-bis chiede il BB (per natura di dettaglio); la frase dice la natura di dettaglio, come il guard. Oggi il cliente ammette il privato: l'esito non cambia. Corpo da `20261208-84`, uguale al vivo |
+| `80_data/sql/config/tipi_ruoli.csv` + mirror `20250812-02` | la colonna `privato_ammesso` (`false` per `RE`); `RE` con `entita_tabella` ed `entita_esistenza` = `anagrafiche.resellers` |
+| `codici_errore.csv`, `messaggi_errore.csv` | `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI` (`CONFLITTO_STATO`, messaggio id 1734: «Il tipo soggetto %s non è ammesso per il ruolo %s del soggetto.»); la causa di `E_RUOLO_NATURA_NON_AMMESSA` nomina il privato |
+| pgTAP | nuovo `anagrafiche/test-reseller-non-privato-v1` (18); `test-reseller-per-azienda-v1` 18 → 21 (il reseller nella ricerca: entità, lista, dettaglio); `test-nature-ammesse-per-ruolo-v1` (9: l'unico chiamante è il BB); i tre test della ricerca usano `VE` come ruolo senza entità (`test-search-universale-pagina-v1`, `-campi-ricerca-v1`, `test-search-regola-unica-visibile-v1`) |
+
+**La prova** (scratch `zeroerp_ruoli`, 2026-12-20 notte, `scripts/prova_changeset.py`, coi CSV simulati da uno YAML
+nello scratchpad e i grant di `ci_apply/20260205-41` in coda): estratto eseguito per intero; i tre test del giro
+rossi senza l'estratto e verdi con (`test-reseller-non-privato-v1` 18/18, `test-reseller-per-azienda-v1` 21/21,
+`test-nature-ammesse-per-ruolo-v1` 12/12). Verdi e invariati i vicini: `test-cambio-natura-soggetto-v1`,
+`test-soggetti-ruoli-guard-natura-ammessa`, `test-soggetto-natura-identificativo-ruoli-v1`, i tre dell'iscrizione,
+`test-reseller-billing-account-v1`, `test-crea-vettore-psp-v1`, `test-fn-elimina-dati-societari-v1`,
+`test-fornitore-privato-indirizzi-v1`, `test-tipi-ruoli-guard-entita-ref`, `test-grammatica-catalogo-sorgenti-entita-v1`,
+`test-bersaglio-guard-attivo-v1`, `test-character-n-v1`, `test-fn-get-entita-ruolo-detail`, `test-rubinetto-primo-motivo-v1`,
+i tre della ricerca, `test-definer-senza-public-v1`, `test-comment-al-presente-v1`. `test-search-soggetti-universale` si
+interrompe uguale con e senza l'estratto: è in baseline (`ERRORE_FIXTURE`). Guardrail verdi (forme, COMMENT al presente,
+letterali, timestamp, runOnChange, preCondition, preambolo e testo di catalogo dei pgTAP).
+Il controllo `-70` sullo scratch non ha righe da trovare (nessun ruolo): provato su dbdev in sola lettura col mutante
+«il cliente non ammette il privato», si ferma con l'elenco e il suggerimento. Fatto datato: su dbdev zero `RE` su un
+privato.
+
+**Guide** (`scripts/guide_coinvolte.py --oggetti` sugli oggetti toccati, 2026-12-20 notte), esiti:
+
+| Guida o nota | Esito |
+| --- | --- |
+| [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | aggiornata: §«Il cambio di natura» (il motivo dei ruoli; la frase «non riapre la compatibilità» riscritta), §«La compatibilità natura ↔ ruolo» (il flag e il BB), Caso 3 e Caso 4, il diagramma |
+| nota [_cambio-di-natura](../../dbzero/anagrafiche/_cambio-di-natura.md) | aggiornata: il motivo 11, «I dodici motivi» |
+| pagine `manual/` | nuova `fn_nature_dettaglio_ammesse_per_ruolo`; aggiornate `fn_nature_ammesse_per_ruolo`, `trgfn_soggetti_ruoli_guard_natura_ammessa`, `fn_check_cambio_natura_soggetto`, `fn_registra_iscrizione`, `fn_natura_e_privato` (il terzo lettore), `config/tipi_ruoli` |
+| [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md), [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md), [gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md), [uso-di-obsoleto](../../guide/uso-di-obsoleto.md); note `_iscrizione`, `_guard-di-ruolo`, `_dati-societari`, `_indirizzi-obbligatori`, `_tipo-indirizzo-ammesso`, `_titolo-iva-per-natura` | coerenti: parlano della «stessa regola» della nascita del ruolo, o di cose che il giro non tocca |
+
+**Per Tid**
+
+1. `migrate`, poi `ci_apply` (i grant del BB nuovo li dà il loop di `20260205-41`). Se `-70` si ferma, l'elenco dice
+   quali ruoli sistemare a mano (si cambia la natura del soggetto o si toglie il ruolo), e si rilancia.
+2. pgTAP: i tre del giro e i vicini elencati in «La prova»; in più il runner completo, perché il giro cambia la
+   frase di `E_RUOLO_NATURA_NON_AMMESSA` e il guard della nascita di ogni ruolo.
+3. La doc auto-generata, poi `check_i18n_keys`: è **rosso** sulla `reason_key`
+   `anagrafiche.soggetti.cambio_natura_blocco.ruoli` finché il FE non la aggiunge (punto 2 della richiesta): atteso.
+4. Il commit su `dev/db-tid`.
+
+**La richiesta al BE, dopo l'apply** (passo 5-quinquies, elenco chiuso; i file sono quelli di oggi, letti dal DB in
+sola lettura):
+
+1. **Il codice nuovo** `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`: la policy generata (`CONFLITTO_STATO`,
+   `backend/apps/core/services/error_policies_generated.py`, dal suo generatore) e il ripiego in
+   `backend/apps/core/services/error_messages_fallback.py`, come `E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI`.
+2. **La `reason_key`** `anagrafiche.soggetti.cambio_natura_blocco.ruoli` nei locali del FE
+   (`frontend/src/locales/it.json` ed `en.json`), accanto alle altre del cambio di natura. Valori della frase: natura nuova, primo
+   ruolo; nel dettaglio `ruoli` (quanti) e `ruolo`.
+3. **Il resolver della nascita del ruolo** (`backend/apps/anagrafiche/db/soggetti_repository.py`, `sql_nature`, oggi su
+   `fn_nature_ammesse_per_ruolo` per macro-tipologia, e il passo 3 che ne filtra le nature di dettaglio): chiede
+   `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(tipo_ruolo_id, script.fn_data_operativa())` e tiene le righe
+   con `ammessa`, per natura di dettaglio. La ricerca del soggetto esistente nel form esclude i soggetti di una
+   natura non ammessa (✅ Tid: il form della nascita esclude i privati). Il test
+   `backend/apps/anagrafiche/tests/api/test_config_resolver.py` (riga 235) asserisce il nome della funzione vecchia.
+4. **L'elenco dei ruoli per natura** (`backend/apps/core/db/lookup_repository.py`, `list_tipi_ruoli_per_natura`, oggi
+   per macro-tipologia `PF/PG/ENTE`): resta corretto per macro-tipologia (il reseller ammette la persona fisica,
+   cioè la ditta individuale); se il chiamante conosce la natura di dettaglio, la domanda giusta è il BB nuovo.
+   Lo decide il BE guardando chi lo chiama; i commenti in `backend/apps/core/api/views_lookup.py` e
+   `backend/apps/anagrafiche/api/views_ruoli_config.py` nominano la funzione vecchia.
+5. **La ricerca universale** del reseller: col seed ora `RE` ha `entita_tabella`, quindi dalla ricerca si apre il
+   drawer del reseller (una riga) o la lista filtrata (più righe), come vettore e PSP (§6.6.6); il reseller di
+   un'altra azienda non compare più.
+6. **Gli altri lettori di `fn_nature_ammesse_per_ruolo`** nel BE/FE, che col punto 3 restano indietro (aggiunti dalla
+   `/verifica-db` del 2026-12-20): `backend/apps/anagrafiche/services/iscrizione_service.py` prende le nature del
+   modulo d'iscrizione dal resolver del punto 3, quindi cambiano anche quelle (oggi il cliente ammette il privato:
+   l'esito non cambia); i testi che dicono «la stessa regola del guard» in
+   `docs/it/backend/anagrafiche/manual/api_iscrizione.md` (riga 78), `docs/it/backend/anagrafiche/manual/api_soggetti.md`
+   (riga 1400), `docs/it/backend/core/manual/api_lookup_dedicati.md` (riga 80); i commenti in
+   `backend/apps/core/tests/db/test_ricerca_full_db.py` (riga 69) e `frontend/src/anagrafiche/views/IscrizioneView.spec.js`
+   (riga 11).
+
+**La verifica** (`/verifica-db`, sessione nuova, 2026-12-20). Corpi di `-68`, `-69`, `-71` uguali alla doc
+auto-generata salvo il giro; numeri, ordine da zero e `preConditions` a posto; lo storico di `tipi_ruoli` è uno
+snapshot jsonb, nessuna copia della riga da allineare. Prova rifatta sullo scratch coi CSV simulati dal file: i tre
+del giro rossi senza e verdi con, i vicini verdi e invariati (cambio di natura, guard della natura, iscrizione,
+ricerca, vettore e PSP). Corretti: l'intestazione di `-66` (diceva che `-70` ferma anche un flag spento in futuro:
+gira una volta), il punto 6 della richiesta al BE, `uso-di-obsoleto` fra le guide coerenti.
+Da decidere (Tid): `-70` con `runAlways: true`, perché un flag spento più avanti su un ruolo che ha già privati
+fermi la migrazione invece di lasciare righe che il modello non ammette. Non coperto da un pgTAP: un ruolo vincolato
+**solo** dal flag su un soggetto senza natura (`E_RUOLO_NATURA_TIPO_DET_NULL`); oggi il reseller ha anche la matrice.
+
+---
 
 ## 7. Il giro 2 — il ruolo per azienda (decisioni di Tid, 2026-12-19)
 

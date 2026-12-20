@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_natura_e_privato`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,7 +11,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_totp_obbligatorio](/dbzero/script/funzioni/fn_totp_obbligatorio) · [anagrafiche.fn_esito_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_esito_conferma_iscrizione) — chi la usa
+> * [script.fn_totp_obbligatorio](/dbzero/script/funzioni/fn_totp_obbligatorio) · [anagrafiche.fn_esito_conferma_iscrizione](/dbzero/anagrafiche/funzioni/fn_esito_conferma_iscrizione) · [anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_dettaglio_ammesse_per_ruolo) — chi la usa
 
 ---
 
@@ -53,10 +53,22 @@ trattato come un'azienda.
 
 ---
 
+### Chi la usa
+
+* `script.fn_totp_obbligatorio`: il privato non è obbligato al secondo fattore;
+* l'iscrizione (`anagrafiche.fn_registra_iscrizione`, `anagrafiche.fn_esito_conferma_iscrizione`): si aggancia da
+  solo soltanto un privato;
+* `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`: un ruolo che non ammette il privato
+  (`config.tipi_ruoli.privato_ammesso`, oggi il reseller) non si dà a una natura di privato.
+
+---
+
 ### Test
 
 * `db/pgtap/config/test-totp-obbligo-v1.sql` (16-18) — le nature di configurazione, due nature costruite (una persona
   fisica e un ente senza partita IVA), la natura assente e quella inesistente.
+* `db/pgtap/anagrafiche/test-reseller-non-privato-v1.sql` — il privato escluso dal reseller, la ditta individuale
+  ammessa.
 
 ---
 

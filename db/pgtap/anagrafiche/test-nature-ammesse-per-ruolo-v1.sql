@@ -30,7 +30,9 @@
 --   Una sede sola (regola del 2)
 --    8) PRESIDIO: l'unico lettore della matrice nel database e' il building block
 --       (pg_depend per le BEGIN ATOMIC e le viste, il testo per le altre)
---    9) PRESIDIO: il guard e il verbo dell'iscrizione lo chiamano
+--    9) PRESIDIO: lo chiama solo anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo,
+--       che lo compone col privato; guard e iscrizione leggono quello
+--       (test-reseller-non-privato-v1, 17-18)
 --   Il guard, dal building block
 --   10) la sola riga spenta: un ruolo GE a una persona fisica e' rifiutato, E_RUOLO_NATURA_NON_AMMESSA
 --   11) nessuna riga: il ruolo GE a una persona fisica passa il guard
@@ -185,14 +187,27 @@ SELECT is(
     'anagrafiche.fn_nature_ammesse_per_ruolo',
     '8. PRESIDIO: la matrice delle nature la legge solo il building block');
 
+-- ⭐ Dal giro del reseller non privato (D-R-33) la matrice non si legge piu'
+--   da sola: il building block delle nature di dettaglio la compone col flag
+--   privato_ammesso, e guard e iscrizione chiamano quello. Il BB della matrice ha
+--   un chiamante solo; le BEGIN ATOMIC lo dichiarano in pg_depend, le altre nel testo.
 SELECT is(
-    (SELECT string_agg(p.proname || ':' || (p.prosrc LIKE '%anagrafiche.fn\_nature\_ammesse\_per\_ruolo(%'),
-                       ',' ORDER BY p.proname)
-       FROM pg_proc p
-      WHERE p.pronamespace = 'anagrafiche'::regnamespace
-        AND p.proname IN ('trgfn_soggetti_ruoli_guard_natura_ammessa', 'fn_registra_iscrizione')),
-    'fn_registra_iscrizione:true,trgfn_soggetti_ruoli_guard_natura_ammessa:true',
-    '9. PRESIDIO: il guard e il verbo dell''iscrizione chiamano il building block');
+    (SELECT string_agg(DISTINCT chiamante, ',' ORDER BY chiamante)
+       FROM (SELECT n.nspname || '.' || p.proname AS chiamante
+               FROM pg_depend d
+               JOIN pg_proc p ON p.oid = d.objid
+               JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE d.classid = 'pg_proc'::regclass
+                AND d.refclassid = 'pg_proc'::regclass
+                AND d.refobjid = 'anagrafiche.fn_nature_ammesse_per_ruolo(integer, date)'::regprocedure
+             UNION ALL
+             SELECT n.nspname || '.' || p.proname
+               FROM pg_proc p
+               JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE p.prosrc LIKE '%fn\_nature\_ammesse\_per\_ruolo(%'
+                AND n.nspname NOT LIKE 'pg\_temp%') x),
+    'anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo',
+    '9. PRESIDIO: la matrice la compone solo il building block delle nature di dettaglio');
 
 -- ============================================================
 -- Il guard, dal building block

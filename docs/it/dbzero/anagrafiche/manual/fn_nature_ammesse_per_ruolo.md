@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_nature_ammesse_per_ruolo`
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,8 +11,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — il guard del ruolo che nasce
-> * [anagrafiche.fn_registra_iscrizione](/dbzero/anagrafiche/funzioni/fn_registra_iscrizione) — la domanda d'iscrizione, che giudica la natura dichiarata per il ruolo cliente
+> * [anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_dettaglio_ammesse_per_ruolo) — la sua sola lettrice, che compone la matrice col privato
 > * [anagrafiche.fn_tipo_indirizzo_ammesso_per_ruolo](/dbzero/anagrafiche/funzioni/fn_tipo_indirizzo_ammesso_per_ruolo) — la gemella, sulla matrice dei tipi di indirizzo
 >
 > Guide:
@@ -25,8 +24,8 @@
 
 `anagrafiche.fn_nature_ammesse_per_ruolo` dice quali nature (macro-tipologie: persona fisica, persona
 giuridica, ente) un tipo di ruolo ammette un dato giorno, secondo la matrice. È la sede unica della lettura
-della matrice: chi giudica un ruolo che nasce e chi propone le nature prima che il ruolo esista fanno la
-stessa domanda, e ricevono la stessa risposta.
+della matrice. La regola intera «natura ↔ ruolo», che aggiunge il privato, la dice
+`anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, che chiede la matrice a questa funzione.
 
 ---
 
@@ -54,10 +53,13 @@ Il giorno lo passa il chiamante; tutti i lettori passano il giorno operativo.
 
 ### Chi lo legge
 
-* il guard dei ruoli (`anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa`), quando il ruolo nasce;
-* la domanda d'iscrizione (`anagrafiche.fn_registra_iscrizione`), per la natura dichiarata e il ruolo
-  cliente: la domanda si ferma subito, invece che alla conferma;
-* il backend, per le nature che il modulo dell'iscrizione e la creazione da operatore propongono.
+Nel database, solo `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`: il guard dei ruoli, la regola del
+cambio di natura e la domanda d'iscrizione chiedono quella, perché la risposta per macro-tipologia non sa del
+privato.
+
+⚠️ Il backend la legge ancora in due punti: le nature che il modulo della nascita del ruolo propone, e
+l'elenco dei ruoli ammessi per una natura. Il primo propone anche il privato a un ruolo che non lo ammette, e
+il database lo rifiuta al salvataggio: passano alla funzione di dettaglio.
 
 ---
 
@@ -65,8 +67,8 @@ Il giorno lo passa il chiamante; tutti i lettori passano il giorno operativo.
 
 * `db/pgtap/anagrafiche/test-nature-ammesse-per-ruolo-v1.sql` — su una matrice costruita: il ruolo senza
   righe, la riga attiva, la sola riga spenta, la riga che vale da domani e quella scaduta, il ruolo vuoto; la
-  matrice la legge solo questa funzione, e la chiamano il guard e la domanda; il guard rifiuta col ruolo
-  vincolato dalla sola riga spenta.
+  matrice la legge solo questa funzione, e la chiama solo `fn_nature_dettaglio_ammesse_per_ruolo`; il guard
+  rifiuta col ruolo vincolato dalla sola riga spenta.
 * `db/pgtap/anagrafiche/test-iscrizione-v1.sql` (50-52) — la domanda rifiutata sul campo della natura, anche
   per un soggetto che c'è già; il ruolo cliente con le righe tutte spente; senza righe, la domanda passa.
 
@@ -77,6 +79,8 @@ Il giorno lo passa il chiamante; tutti i lettori passano il giorno operativo.
 * 2026-12-09 — estratta dal guard dei ruoli, perché la stessa regola la leggano la domanda d'iscrizione e il
   backend. La query del backend intendeva «matrice assente» come «nessuna riga attiva e valida oggi», il
   guard come «nessuna riga»: vale il guard.
+* 2026-12-20 — i lettori passano a `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo` (`20261219-67` …
+  `-71`), che la compone col flag del privato.
 
 ---
 

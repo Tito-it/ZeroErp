@@ -27,6 +27,12 @@
 #   universale. Nessuna FK: il guard trgfn_tipi_ruoli_guard_entita_ref
 #   (20261010-09) la valida contro pg_class, e le cinque tabelle nominate
 #   esistono prima di 80_data. Brief: brief-db-codici-non-trovato-email-e-permessi, R-6.
+# ⚠️ 2026-12-20 — entra `privato_ammesso` (colonna 00_schema/config/20261219-66):
+#   false per il reseller, che non nasce su un privato; il guard della nascita del
+#   ruolo e il cambio di natura lo leggono da anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo.
+#   Il reseller riceve anche `entita_tabella` ed `entita_esistenza`
+#   (anagrafiche.resellers): il dettaglio del ruolo nella ricerca universale.
+#   Brief: brief-db-reseller §6.6.8.
 
 databaseChangeLog:
   - changeSet:
@@ -68,6 +74,7 @@ databaseChangeLog:
               - column: { name: entita_tabella, type: STRING }
               - column: { name: entita_colonna_codice, type: STRING }
               - column: { name: entita_esistenza, type: STRING }
+              - column: { name: privato_ammesso, type: BOOLEAN }
 
   - changeSet:
       id: 20250812-90-upsert-tipi_ruoli

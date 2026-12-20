@@ -44,7 +44,8 @@
 > * [script.fn_codice_fiscale_cognome](/dbzero/script/funzioni/fn_codice_fiscale_cognome), [script.fn_codice_fiscale_nome](/dbzero/script/funzioni/fn_codice_fiscale_nome), [script.fn_codice_fiscale_data](/dbzero/script/funzioni/fn_codice_fiscale_data), [script.fn_codice_fiscale_luogo](/dbzero/script/funzioni/fn_codice_fiscale_luogo) — le parti del codice fiscale, dai dati della persona
 > * [script.fn_codice_fiscale_controllo](/dbzero/script/funzioni/fn_codice_fiscale_controllo) · [script.fn_codice_fiscale_calcolato](/dbzero/script/funzioni/fn_codice_fiscale_calcolato) — il carattere di controllo, e il codice calcolato che il modulo propone
 > * [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto), [anagrafiche.fn_check_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_check_verifica_soggetto) — la verifica del soggetto nato da un'iscrizione, e chi può farla
-> * [anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo) — le nature che un ruolo ammette oggi: la matrice letta in un posto solo
+> * [anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_dettaglio_ammesse_per_ruolo) — le nature di dettaglio che un ruolo ammette oggi: la matrice e il privato, in un posto solo
+> * [anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo) — la matrice delle macro-tipologie, letta in un posto solo
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — la natura ammessa per il ruolo richiesto
 > * [anagrafiche.fn_titolo_iva_ammesso](/dbzero/anagrafiche/funzioni/fn_titolo_iva_ammesso) — la natura ammette il tipo di titolo IVA?
 > * [script.fn_get_or_create_soggetto_ruolo](/dbzero/script/funzioni/fn_get_or_create_soggetto_ruolo) — il ruolo di un soggetto, creato se manca
@@ -341,7 +342,9 @@ e il guard sul soggetto solleva il primo:
 * ci sono titoli IVA vigenti che la natura nuova non ammette, compresi quelli presentati ad
   altri emittenti, che chi agisce non vede;
 * ci sono dati societari e la natura nuova li vieta;
-* ci sono indirizzi, del soggetto o dei suoi ruoli, di un tipo che la natura nuova non ammette.
+* ci sono indirizzi, del soggetto o dei suoi ruoli, di un tipo che la natura nuova non ammette;
+* il soggetto ha un ruolo, acceso o spento, che la natura nuova non ammette
+  (`E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`): la ditta individuale che è reseller non diventa privato.
 
 **Il cambio non pulisce niente**: chi cambia natura toglie prima ciò che la natura nuova non
 ammette, oppure lo corregge nello stesso salvataggio (la partita IVA e i flag della riga si
@@ -357,8 +360,9 @@ deve trovare. Per questo, quando la forma va cambiata insieme alla natura, si ca
 natura, poi la forma**, nella stessa transazione: la forma nuova si giudica subito, contro la
 natura che il soggetto ha in quel momento.
 
-Il cambio di natura non riapre la compatibilità coi ruoli: la matrice dei ruoli guarda la
-macro-tipologia, e la macro-tipologia non cambia.
+Il cambio di natura rilegge la compatibilità coi ruoli con la stessa regola della nascita del
+ruolo (vedi sotto). La matrice guarda la macro-tipologia, che il cambio non tocca; il privato
+invece sta dentro la persona fisica, e un ruolo che non lo ammette ferma il cambio.
 
 ### I dati societari
 
@@ -537,21 +541,36 @@ I soggetti usano un UUID come chiave, perché sono entità che possono passare f
 
 ### La compatibilità natura ↔ ruolo
 
-Non ogni ruolo si assegna a ogni natura. La matrice
-[config.tipi_ruoli_nature_ammesse](/dbzero/config/tabelle/tipi_ruoli_nature_ammesse) dice, per
-ogni ruolo, quali **macro-tipologie** lo possono ricoprire. La legge una funzione sola,
-[anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo),
-che per un ruolo e un giorno dà le nature ammesse e se il ruolo è vincolato.
+Non ogni ruolo si assegna a ogni natura. Due cose lo dicono:
+
+* la matrice [config.tipi_ruoli_nature_ammesse](/dbzero/config/tabelle/tipi_ruoli_nature_ammesse)
+  dice, per ogni ruolo, quali **macro-tipologie** lo possono ricoprire;
+* il flag `privato_ammesso` di [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli) dice se il
+  ruolo si dà a un **privato**, la persona fisica senza partita IVA
+  ([anagrafiche.fn_natura_e_privato](/dbzero/anagrafiche/funzioni/fn_natura_e_privato)). Il
+  reseller non lo ammette: è un'attività, e la ditta individuale sì.
+
+Le compone una funzione sola,
+[anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_dettaglio_ammesse_per_ruolo),
+che per un ruolo e un giorno dà ogni natura di dettaglio con il suo esito, e se il ruolo è
+vincolato (dalla matrice o dal flag). La matrice la legge, per lei,
+[anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo).
 [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa)
-la chiede quando il ruolo nasce (`E_RUOLO_NATURA_NON_AMMESSA`, col ruolo e la natura nella frase), e
-la chiede anche chi propone le nature prima che il ruolo esista: la domanda d'iscrizione da sé giudica
-la natura dichiarata per il ruolo cliente ([Architettura Multi-Face Auth](/guide/architettura-multi-face-auth)),
-e il modulo propone solo le nature che la funzione ammette.
+la chiede quando il ruolo nasce, da qualunque strada (`E_RUOLO_NATURA_NON_AMMESSA`, col ruolo e la
+natura di dettaglio nella frase); il cambio di natura la chiede per ogni ruolo del soggetto
+(`E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`); la chiede anche chi propone le nature prima che il ruolo
+esista: la domanda d'iscrizione da sé giudica la natura dichiarata per il ruolo cliente
+([Architettura Multi-Face Auth](/guide/architettura-multi-face-auth)), e il modulo propone solo le
+nature che la funzione ammette.
 
 * Una riga della matrice vale se è attiva e valida alla data operativa.
-* Un ruolo **senza nessuna riga** nella matrice è aperto a ogni natura. Basta una riga, anche
-  spenta o scaduta, perché il ruolo sia vincolato: un ruolo con le righe tutte spente non ammette
-  nessuna natura.
+* Un ruolo **senza nessuna riga** nella matrice è aperto a ogni macro-tipologia. Basta una riga,
+  anche spenta o scaduta, perché il ruolo sia vincolato: un ruolo con le righe tutte spente non
+  ammette nessuna natura.
+* Il flag si compone con la matrice: un ruolo che non ammette il privato è vincolato anche senza
+  righe, e ammette ogni natura tranne il privato.
+* Una configurazione cambiata non tocca i ruoli che esistono: vale quando il ruolo nasce e quando
+  la natura cambia.
 
 ---
 
@@ -783,7 +802,8 @@ ACME S.r.l. è cliente e fornitore:
 ### Caso 3 — Un ruolo che la natura non ammette
 
 Il ruolo GESTORE è vincolato alle persone giuridiche: assegnarlo a un privato è rifiutato con
-`E_RUOLO_NATURA_NON_AMMESSA`. Allo stesso modo RISORSA UMANA è solo delle persone fisiche.
+`E_RUOLO_NATURA_NON_AMMESSA`. Allo stesso modo RISORSA UMANA è solo delle persone fisiche, e
+il RESELLER non si dà a un privato: una ditta individuale sì.
 
 ### Caso 4 — Una ditta individuale che chiude la partita IVA
 
@@ -794,7 +814,11 @@ macro-tipologia, ma la natura nuova non ha partita IVA:
 * se il soggetto compare già in un documento, è rifiutato con `E_CAMBIO_NATURA_CON_DOCUMENTI`:
   l'identità fiscale con cui i documenti sono stati emessi non si riscrive;
 * anche i dati societari, i titoli IVA e gli indirizzi che il privato non ammette vanno tolti
-  prima. `fn_nature_proponibili_soggetto` mostra in anticipo che cosa ferma il cambio.
+  prima;
+* se la ditta è un reseller, il cambio è rifiutato con `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`: un
+  privato non è reseller, e il ruolo va tolto prima.
+
+`fn_nature_proponibili_soggetto` mostra in anticipo che cosa ferma il cambio.
 
 ---
 
@@ -842,6 +866,7 @@ erDiagram
         integer id PK
         varchar codice
         varchar codice_interno
+        boolean privato_ammesso
     }
 
     tipi_ruoli_nature_ammesse {
