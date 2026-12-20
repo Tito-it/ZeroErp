@@ -1,9 +1,12 @@
 # Analisi del modello — La mail del documento stampato: alla controparte, dall'operatore, nell'azienda
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-19
+## ⏭️ Chi riparte — aggiornato al 2026-12-20
 
-**Riparte: Tid, col via allo sviluppo** di [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md),
-il brief DB del giro 1 scritto il 2026-12-19; le sue D-11 … D-14 sono accolte come proposte lo stesso giorno. Le decisioni di modello di questa analisi sono prese il 2026-12-01
+**Riparte: Tid, col via allo sviluppo** del [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md); le sue D-15 … D-27 (§3-bis) sono accolte come proposte il 2026-12-20. Il brief DB
+del giro 1 è scritto il 2026-12-19; le sue D-11 … D-14 sono accolte come proposte lo stesso giorno, e la verifica
+critica dello stesso giorno ne ha corretto una parte e aperto le scelte che restano. Fra queste la regola nuova di
+Tid (D-15): nessuno vede le mail di tutte le aziende, nemmeno il super admin; si lavora dentro un'azienda scelta.
+Restringe la D-3 di questa analisi (2026-12-20). Le decisioni di modello di questa analisi sono prese il 2026-12-01
 (D-0 … D-10, §8). ⚠️ Due punti dell'analisi sono superati da fatti successivi, e il brief li riapre: la funzione da
 estendere del §3.1 è ritirata dal 2026-12-03 (D-11), e l'evento del §3.3 nasce all'esito, non alla conferma (D-12).
 
@@ -12,14 +15,15 @@ estendere del §3.1 è ritirata dal 2026-12-03 (D-11), e l'evento del §3.3 nasc
 | 1 | ~~Tid~~ | ~~D-0 (tema su tutte le famiglie di documenti), D-1 … D-5~~: accolte il 2026-12-01 | §8 | — |
 | 2 | ~~Tid~~ | ~~D-6 … D-10~~: decise il 2026-12-01 (D-6 diversa dalla proposta: destinatari liberi) | §8 | — |
 | 3 | ~~Tid~~ | ~~La fusione con il §1 di [brief-be-endpoint-senza-porta](../work-done/2026/brief-be-endpoint-senza-porta.md)~~: decisa il 2026-12-01; quel brief è chiuso e archiviato, l'outbox aperto all'operatore e l'azione `invia_email` stanno qui | §1.3 | — |
-| 4 | sessione DB | ✅ Il brief DB del giro 1, [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) (2026-12-19); D-11 … D-14 accolte lo stesso giorno; il giro aspetta il via di Tid | §6.1 | — |
+| 4 | sessione DB | ✅ Il brief DB del giro 1, [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) (2026-12-19); D-11 … D-14 accolte lo stesso giorno; verifica critica fatta lo stesso giorno | §6.1 | — |
+| 4-bis | Tid | ✅ D-15 … D-27 del brief DB, accolte come proposte (2026-12-20); resta il via | brief DB §3-bis | 4 |
 | 5 | team BE/FE | Il giro BE: bozza dal documento, invio con gli allegati della stampa, filtri del registro, porta sull'azione | §6.2 | 4 |
 | 6 | team BE/FE | Il giro FE: la composizione dalla stampa, lo storico nel documento e nella scheda della controparte | §6.3 | 5 |
 | 7 | team BE/FE + doc | Le guide indietro (§7), nello stesso giro che costruisce | §7 | 4, 5, 6 |
 | 8 | Tid | Il collaudo a video | — | 6 |
 
-**Decisioni aperte di Tid:** nessuna (D-11 … D-14 del brief DB accolte il 2026-12-19).
-**Da committare:** questa testata e il brief DB (2026-12-19).
+**Decisioni aperte di Tid:** nessuna. La D-15 del brief DB (2026-12-20) restringe la D-3 di qui all'azienda scelta.
+**Da committare:** questa testata, i marcatori ⚠️ delle sezioni superate e il brief DB (2026-12-19, 2026-12-20).
 
 > **Chi scrive:** sessione BE (`dev/backend-tid`), 2026-12-01, su richiesta di Tid. **A chi:** Tid, poi la
 > sessione DB e il team BE/FE.
@@ -150,6 +154,10 @@ archiviato.
 
 ### 3.1 La mail e la controparte (D-1)
 
+> ⚠️ **Superata in parte (2026-12-19):** la funzione da estendere, `fn_resolve_controparte_sr_id`, è ritirata dal
+> 2026-12-03. La sede della controparte di un documento è la D-11 di [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) (§2.1, §3): una colonna nel catalogo
+> delle sorgenti e un BB gemello di `fn_get_sorgente_emittente_sr_id`. Il resto della sezione vale.
+
 Bozza e registro prendono la colonna **`soggetto_ruolo_id`** (FK `anagrafiche.soggetti_ruoli`, nullable).
 
 * NULL per le mail di sistema e per quelle senza controparte (una comunicazione interna).
@@ -203,6 +211,9 @@ degli allegati email valgono anche per questi.
 per lui esiste solo la ristampa fedele, che non salva niente. «Invia» è **spento col motivo**, e si genera un
 documento nuovo (D-8): la ristampa fedele è una prova e non scrive.
 
+⚠️ **Superato (2026-12-19):** l'evento nasce **all'esito**, non all'invio confermato (D-12 di [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md)); l'esito su
+una mail simulata e il «fallimento definitivo» sono le D-17 e D-18 dello stesso brief.
+
 ⭐ **L'evento sul documento.** `documenti.documenti_generati_eventi` registra già `GENERATO`, `SCARICATO`,
 `ALLEGATO_AGGIUNTO`, `RISTAMPA_FEDELE`. All'invio confermato nasce l'evento **`INVIATO_EMAIL`**, col riferimento
 al registro: dal documento si sa che è partito, e a chi.
@@ -247,6 +258,12 @@ L'autore resta scritto in tutte e due (R-4).
 mail nasce `OPERATORE`. Lo dice il verbo, non il frontend.
 
 ### 4.2 Chi vede tutte le mail (D-3)
+
+> ⚠️ **Ristretta (Tid, 2026-12-19, punti decisi il 2026-12-20):** nessuno vede le mail di tutte le aziende insieme, nemmeno il super admin; chi
+> apre la gestione sceglie un'azienda (D-15 di [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md), §3-bis). `consulta_email_tutte` resta, in sola lettura
+> dentro l'azienda scelta (D-15a); le mail `SISTEMA` le vede il super admin in una vista a parte (D-15b); chi ha una
+> sola azienda non sceglie (D-15c). La sede della regola non è `fn_scope_email_ambito` ma la sua gemella
+> `fn_scope_email_ambito_perimetro`, che le policy chiamano (brief DB §2.3).
 
 Un'azione di processo nuova, **`consulta_email_tutte`** (proposta: area `config`, non pericolosa), che la
 funzione di scope legge accanto al super admin:
@@ -332,6 +349,10 @@ L'upload di un allegato resta del backend (il file va su disco); la riga la scri
 E una garanzia **nuova**: un file di documento generato citato da una mail non si cancella (FK `RESTRICT`). Il
 lettore da censire è la pulizia dello storage dei documenti.
 
+⚠️ **Superato (2026-12-19):** la «garanzia nuova» è già vera per tutti i file (`trg_…_a03_block_delete_dlt` vieta ogni
+DELETE su `documenti_generati_file`), e il punto 4 del giro DB (estendere `fn_resolve_controparte_sr_id`) è
+sostituito dalla D-11. Il giro DB per intero, con le correzioni della verifica, sta in [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md).
+
 ### 6.2 Giro BE
 
 * `POST /core/email/bozze/da-documento/` `{documento_generato_id}`: una rotta sola per tutte le sorgenti (la
@@ -380,7 +401,7 @@ stampa esiste: ogni decisione qui vale anche per loro.
 | D-0 | Un tema su tutte le famiglie di documenti che stampano? | Sì: poggia sulla stampa, un pezzo comune |
 | D-1 | A che cosa si lega la mail? | Al ruolo del soggetto (`soggetto_ruolo_id`), più il documento tramite l'allegato (§3.1) |
 | D-2 | Lo storico della controparte fra colleghi | La mail della stampa nasce `REPARTO`; `OPERATORE` a scelta (§4.1) |
-| D-3 | Chi vede tutte le mail | Un'azione `consulta_email_tutte`, sempre dentro il perimetro emittente; `SISTEMA` resta al super admin (§4.2) |
+| D-3 | Chi vede tutte le mail | Un'azione `consulta_email_tutte`, sempre dentro il perimetro emittente; `SISTEMA` resta al super admin (§4.2). ⚠️ Ristretta dalla D-15 del brief DB (2026-12-20): si lavora dentro un'azienda scelta, per tutti; l'azione resta, in sola lettura |
 | D-4 | Chi vede il documento vede la mail? | No: lo storico filtra, l'ambito decide (§4.4) |
 | D-5 | L'allegato della stampa | Si cita il file del documento generato, non si copia (§3.3) |
 
