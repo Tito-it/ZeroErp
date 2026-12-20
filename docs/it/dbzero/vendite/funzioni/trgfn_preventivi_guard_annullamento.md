@@ -33,6 +33,11 @@ AS $function$
 --   (varchar); ci sono anche `uid` (uuid, la chiave usata dalle catene
 --   documentali) e `rev`. Il refuso e' nato con la funzione, tre changeSet
 --   fa, ed e' arrivato al controllo lo stesso giorno.
+--
+-- Il primo motivo lo solleva script.fn_raise_primo_motivo_se_presente,
+--   coi `valori` che la check porta (il numero del preventivo): il
+--   codice e la sua frase escono dallo stesso posto, come nel guard
+--   di transizione.
 DECLARE
     v_codice_a config.stati_doc_preventivi.codice_interno%TYPE;
     -- La destinazione e' lo stato di annullo? Dal vocabolario.
@@ -57,22 +62,17 @@ BEGIN
 
     v_motivi := script.fn_check_preventivo_annullabile(NEW.id);
 
-    IF jsonb_array_length(v_motivi) > 0 THEN
-        PERFORM script.fn_log_and_raise_error(
-            'database',
-            TG_NAME::text,
-            v_motivi -> 0 ->> 'codice',
-            jsonb_build_object(
-                'preventivo_id', NEW.id,
-                'numero',        NEW.numero,
-                'stato_a',       v_codice_a,
-                'motivi',        v_motivi
-            ),
-            NULL::uuid,
-            coalesce(NEW.numero, NEW.id::text),
-            coalesce(v_motivi -> 0 ->> 'dettaglio', '0')
-        );
-    END IF;
+    -- L'helper tace su un array vuoto (la risposta «passa») e mette
+    -- sempre nel contesto l'elenco completo dei motivi.
+    PERFORM script.fn_raise_primo_motivo_se_presente(
+        'database', TG_NAME::text,
+        v_motivi,
+        NULL,
+        NULL::uuid,
+        jsonb_build_object(
+            'preventivo_id', NEW.id,
+            'numero',        NEW.numero,
+            'stato_a',       v_codice_a));
 
     RETURN NEW;
 END;

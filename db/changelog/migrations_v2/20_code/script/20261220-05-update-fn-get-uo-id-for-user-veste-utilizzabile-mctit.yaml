@@ -1,0 +1,85 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA UO DELL'OPERATORE SI LEGGE SOLO DA UNA VESTE UTILIZZABILE
+#   script.fn_get_uo_id_for_user: la veste OPERATORE vale se
+#   script.fn_veste_utilizzabile lo dice, e il rapporto di lavoro se e' in corso
+#   alla data operativa.
+#   Brief: brief-db-revisione-script §4.2, giro 1a, A1-1. Via di Tid, 2026-12-20.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Il corpo guardava solo i flag attivo di veste e risorsa umana: una veste o
+#   un rapporto con valido_al passato davano ancora la UO, e la UO entra nelle
+#   policy dell'ambito delle email (via script.fn_scope_email_ambito_perimetro
+#   e script.fn_scope_email_ambito). «Veste utilizzabile» ha una definizione
+#   sola, script.fn_veste_utilizzabile: veste attiva e nelle sue date, soggetto
+#   attivo, rapporto in corso (salvo la veste tecnica). La UO si prende dal
+#   rapporto con le stesse date: per la veste tecnica fn_veste_utilizzabile non
+#   le guarda, e un rapporto chiuso non porta una UO.
+#   ORDER BY ... LIMIT 1 cade: una sola veste OPERATORE attiva per auth_user
+#   (indice unico) e una sola risorsa umana per soggetto_ruolo.
+#
+# -- LA FORMA ------------------------------------------------------------------
+#   BEGIN ATOMIC (le dipendenze dalle tabelle e da fn_veste_utilizzabile stanno
+#   in pg_depend); COMMENT in un blocco a parte. Firma e risultato ancorati:
+#   identita_digitali.auth_user_id e risorse_umane.unita_organizzativa_id,
+#   entrambe integer come il vivo. Attributi dal vivo: STABLE, INVOKER,
+#   PARALLEL UNSAFE, nessun SET. Nell'elenco delle economiche del presidio dei
+#   costi la misura si rifa' (script/test-policy-funzioni-cost-v1).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261220-05-update-fn-get-uo-id-for-user-veste-utilizzabile-mctit.yaml
+
+  - changeSet:
+      id: 20261220-05-update-fn-get-uo-id-for-user-veste-utilizzabile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_uo_id_for_user: la veste si giudica con script.fn_veste_utilizzabile e il rapporto
+        con le sue date. Brief: brief-db-revisione-script §4.2 (A1-1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_uo_id_for_user(
+                  p_auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE)
+              RETURNS anagrafiche.risorse_umane.unita_organizzativa_id%TYPE
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT ru.unita_organizzativa_id
+                    FROM anagrafiche.identita_digitali id
+                    JOIN anagrafiche.risorse_umane     ru
+                      ON ru.soggetto_ruolo_id = id.soggetto_ruolo_id
+                   WHERE id.auth_user_id      = p_auth_user_id
+                     AND id.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
+                     AND script.fn_veste_utilizzabile(id.id)
+                     AND ru.attivo
+                     AND ru.valido_dal <= (SELECT script.fn_data_operativa())
+                     AND (ru.valido_al IS NULL
+                          OR ru.valido_al >= (SELECT script.fn_data_operativa()));
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_uo_id_for_user(anagrafiche.identita_digitali.auth_user_id%TYPE)
+              IS 'L''unita organizzativa dell''operatore: quella della sua risorsa umana, se la veste OPERATORE dell''auth_user e'' utilizzabile (script.fn_veste_utilizzabile: veste attiva e nelle sue date, soggetto attivo, rapporto in corso) e il rapporto e'' attivo e in corso alla data operativa. NULL per un auth_user senza veste OPERATORE utilizzabile, senza rapporto in corso o con un rapporto senza UO. La leggono le policy dell''ambito delle email (una volta per istruzione, poi la passano a script.fn_scope_email_ambito_perimetro), script.fn_scope_email_ambito, config.fn_email_destinatari_proposti e config.fn_email_bozza_da_documento.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' quello di 20260419-71.
+              SELECT 1;

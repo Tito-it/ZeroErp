@@ -95,7 +95,10 @@ SELECT ok(
 --   legge tabelle sotto RLS non e' economica.
 CREATE TEMP TABLE _economiche (sch text, nome text, misura text);
 INSERT INTO _economiche VALUES
-  ('script', 'fn_get_uo_id_for_user',           '~0,010 ms/chiamata, dbdev come app, 2026-10-10'),
+  -- ⭐ Dal 20261220-05 giudica la veste con fn_veste_utilizzabile: costa sette
+  --   volte di piu', e resta economica perche' le policy delle email la chiamano
+  --   in una sottoquery non correlata, una volta per istruzione, non per riga.
+  ('script', 'fn_get_uo_id_for_user',           '~0,036 ms/chiamata, 20.000 in 723 ms (filtro vuoto 1,5 ms; il corpo di prima 96 ms), scratch come owner, 2026-12-20'),
   ('script', 'fn_is_super_admin_account',       '~0,010 ms/chiamata, dbdev come app, 2026-10-10'),
   -- ⭐ L'involucro di fn_is_super_admin_account (la veste di sessione, poi l'account).
   --   Nominato dalle policy delle email (20261021-43) in una sottoquery non

@@ -73,17 +73,13 @@ chiamante.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### La frase esce dal motivo
 
-I due motivi non portano i `valori`, gli argomenti della frase del messaggio: il dettaglio è solo un conteggio. Le frasi
-a catalogo dei due codici si aprono col numero del preventivo, e chi le compone deve fornirlo.
-
-* Il **guard dell'annullamento** compone lui la frase, col numero del preventivo e il dettaglio del primo motivo: il
-  messaggio esce completo.
-* Il **verbo d'annullo** passa prima dal ritiro dei legami, che solleva il primo motivo con l'helper comune: l'helper
-  prende gli argomenti della frase dai `valori` del motivo, che qui mancano. Il codice d'errore è giusto, ma il
-  messaggio all'operatore esce col segnaposto non riempito al posto del numero del preventivo. Nel percorso del verbo
-  questo passo parla prima del guard, quindi è il messaggio che l'operatore vede.
+I due motivi portano i `valori`, gli argomenti della frase del messaggio: il numero del preventivo, con cui si aprono
+le due frasi a catalogo. Chi solleva il primo motivo lo fa con l'helper comune
+(`script.fn_raise_primo_motivo_se_presente`), che passa quei valori: il guard dell'annullamento e il ritiro dei legami,
+dal quale passa per primo il verbo d'annullo. Il codice e la sua frase escono così dallo stesso posto, su tutte e due
+le strade.
 
 ---
 
@@ -100,7 +96,8 @@ a catalogo dei due codici si aprono col numero del preventivo, e chi le compone 
 * `db/pgtap/vendite/test-sorgente-testate-ordini-contratti-v1.sql` — il preventivo con un ordine vivo nato da lui,
   riconosciuto dalla provenienza, non si annulla.
 * `db/pgtap/vendite/test-preventivo-stati-dal-vocabolario-v1.sql` — il guard dell'annullamento scatta sullo stato che
-  il vocabolario marca abortito, e solleva il motivo dell'ordine già generato.
+  il vocabolario marca abortito, e solleva il motivo dell'ordine già generato; dal verbo d'annullo la frase dice il
+  numero del preventivo.
 * `db/pgtap/script/test-capability-motivi-e-nessuna-azione-v1.sql` — l'azione della capability è accesa esattamente
   quando la funzione non ha motivi.
 
@@ -121,6 +118,8 @@ a catalogo dei due codici si aprono col numero del preventivo, e chi le compone 
   stato rifiuterebbe comunque.
 * 2026-11-06 — l'ordine nato dal preventivo si cerca dalla sua provenienza del modello: le colonne `sorgente_*`
   dell'ordine diventano la sua provenienza, e la coppia parallela `documento_origine_*` si ritira.
+* 2026-12-20 — i due motivi portano i `valori` (il numero del preventivo): dal verbo d'annullo la frase usciva col
+  segnaposto non riempito. Il guard dell'annullamento solleva il primo motivo con l'helper comune.
 
 ---
 

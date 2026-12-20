@@ -70,22 +70,16 @@ La funzione ha una firma sola e deve restare così. Due versioni con i parametri
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* Il messaggio di `E_ERRORE_PARAMETRI_TABELLA` ha due segnaposti, prima il parametro e poi la tabella, ma la funzione glieli passa nell'ordine opposto: l'operatore legge il nome della tabella al posto del codice del parametro, e viceversa. Il contesto dell'errore, con le chiavi `codice_parametro` e `nome_tabella`, è giusto.
-
----
-
 ### Codici errore
 
-* `E_ERRORE_PARAMETRI_TABELLA` — il codice del parametro non esiste in `config.parameters`.
+* `E_ERRORE_PARAMETRI_TABELLA` — il codice del parametro non esiste in `config.parameters`. La frase riceve prima il codice cercato, poi il nome della tabella.
 
 ---
 
 ### Test
 
 * `db/pgtap/script/test-fn-get-parameter-full-emittente.sql` — la firma viva, il default senza override, il livello emittente.
-* `db/pgtap/config/test-fn-get-parameter-full-categoria-cliente-v1.sql` — la cascata intera, con la categoria cliente fra utente e gruppo.
+* `db/pgtap/config/test-fn-get-parameter-full-categoria-cliente-v1.sql` — la cascata intera, con la categoria cliente fra utente e gruppo, e la frase del codice inesistente.
 * `db/pgtap/config/test-parameters-emittente-defaults-cascade.sql`, `db/pgtap/config/test-parameters-uom-defaults-cascade-v1.sql`, `db/pgtap/config/test-parameters-vendite-limiti-prezzi.sql` — parametri veri letti con la cascata.
 
 ---
@@ -96,6 +90,7 @@ La funzione ha una firma sola e deve restare così. Due versioni con i parametri
 * 2026-04-03 — entra il livello emittente, al posto del tenant.
 * 2026-05-15 — entra il livello categoria cliente, fra utente e gruppo; per un periodo convivono due versioni della funzione, e le chiamate corte diventano ambigue.
 * 2026-11-09 — esce il livello sessione: la funzione torna ad avere una firma sola, a sei livelli.
+* 2026-12-20 — i valori della frase di `E_ERRORE_PARAMETRI_TABELLA` tornano nell'ordine del catalogo: prima il codice, poi la tabella. Fino ad allora l'operatore li leggeva scambiati.
 
 ---
 

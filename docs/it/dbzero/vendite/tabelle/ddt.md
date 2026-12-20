@@ -142,14 +142,14 @@
 | trg_ddt_z10_default_magazzino_ins | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_ddt_default_magazzino()` |
 | trg_ddt_z10_gen_numero_emesso_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_ddt_gen_numero_emesso()` |
 | trg_ddt_z10_gen_numero_emesso_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_ddt_gen_numero_emesso()` |
-| trg_ddt_z10_guard_cliente_sorgente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_ddt_guard_cliente_sorgente()` |
 | trg_ddt_z10_guard_cliente_sorgente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_ddt_guard_cliente_sorgente()` |
-| trg_ddt_z10_guard_emittente_ba_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('DDT_VENDITA', 'numero', 'emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE')` |
-| trg_ddt_z10_guard_emittente_ba_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('DDT_VENDITA', 'numero', 'emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE')` |
+| trg_ddt_z10_guard_cliente_sorgente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_ddt_guard_cliente_sorgente()` |
+| trg_ddt_z10_guard_emittente_ba_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE')` |
+| trg_ddt_z10_guard_emittente_ba_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE')` |
 | trg_ddt_z10_guard_emittente_scope_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_emittente_scope('fiscale', 'emittente_fiscale_id')` |
 | trg_ddt_z10_guard_emittente_scope_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_emittente_scope('fiscale', 'emittente_fiscale_id')` |
-| trg_ddt_z10_guard_magazzino_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_ddt_guard_magazzino()` |
 | trg_ddt_z10_guard_magazzino_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION vendite.trgfn_ddt_guard_magazzino()` |
+| trg_ddt_z10_guard_magazzino_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION vendite.trgfn_ddt_guard_magazzino()` |
 | trg_ddt_z90_storico_upd_dlt | AFTER | UPDATE | `EXECUTE FUNCTION script.trgfn_storico_generic('ddt_id')` |
 | trg_ddt_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('ddt_id')` |
 | trg_vendite_ddt_a10_sorgente_in_uscita_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_sorgente_in_uscita()` |

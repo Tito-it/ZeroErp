@@ -2,18 +2,27 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-20
 
-**Riparte Tid**: le decisioni aperte del §5 (Q-S-6, Q-S-11 e le otto nate dal giro 0, Q-S-13 … Q-S-20), poi il via al
-giro 1. Il giro 0, la documentazione, è chiuso su tutte e nove le aree e committato, con la doc auto-generata rigenerata
-(2026-12-20): il suo racconto, area per area, sta nell'archivio
-[brief-db-revisione-script-storia](../work-done/2026/brief-db-revisione-script-storia.md).
+**Riparte la sessione DB, col giro 1b al via di Tid (riga 3).** Il giro 1a è applicato, coi pgTAP verdi col runner, la doc
+auto-generata rigenerata e committato (2026-12-20 notte, riga 2). *Prima, 2026-12-20:* ripartiva Tid, con l'apply del giro 1a. Il giro 1a era scritto e provato sullo scratch
+(2026-12-20): 14 changeSet, `20261220-01` … `-14`, e due righe di catalogo per `E_JOB_RUN_NON_TROVATA`; l'esito voce per
+voce è nel §4.2. D-3 resta fuori: aspetta il FE (§7). Le decisioni del §5 sono tutte prese (2026-12-20): non resta nessuna domanda
+aperta, salvo la sede della veste di sessione (Q-S-2), che per decisione aspetta la misura del costo nelle policy
+(fase 5). Il giro 0, la documentazione, è chiuso su tutte e nove le aree e committato, con la doc auto-generata
+rigenerata (2026-12-20): il suo racconto, area per area, sta nell'archivio
+[brief-db-revisione-script-storia](../work-done/2026/brief-db-revisione-script-storia.md). Il piano dei giri è stato
+rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le correzioni al brief sono committate col giro 1a.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid | Q-S-6 e Q-S-11 | §5 | — |
-| 2 | Tid | Le decisioni nate dal giro 0, Q-S-13 … Q-S-20 | §5 | — |
-| 3 | sessione DB | Giro 1: i difetti verificati che non chiedono decisioni | §4.2, fase 4 | il via |
-| 4 | sessione DB / Tid | Giri 2 …: ritiri, building block, difetti con decisione (l'ordine lo dà Tid) | §4.3 … §4.5, fase 5 | 1, 2 |
-| 5 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | — |
+| 1 | ✅ Tid | Tutte le decisioni del §5, Q-S-1 … Q-S-22 (2026-12-20) | §5 | — |
+| 2 | ✅ Tid | Giro 1a: applicato `20261220-01` … `-14`, pgTAP del §4.2 verdi col runner, doc auto-generata rigenerata, commit (2026-12-20 notte). Il rosso di `test-fn-get-uo-id-for-user` col runner app (caso 6, `UPDATE` diretto di `identita_digitali`, che l'app non ha) è corretto dalla `/verifica-db` del reseller: la veste si invecchia con `dbops.fn_pgtap_imposta_veste`, 7/7 | §4.2, fase 4 | — |
+| 2-bis | sessione DB | D-3, i `reason_key` di due check | §4.2, fase 4 | il FE (§7) |
+| 3 | sessione DB | Giro 1b: i difetti con la decisione già presa e quelli rimasti senza giro | §4.2, fase 4 | il via |
+| 4 | sessione DB | Il ritiro dei morti che non dipendono da niente | §4.3, fase 5 | il via |
+| 5 | sessione DB / Tid | Building block e sedi uniche (l'ordine lo dà Tid) | §4.4, fase 5 | il via; per Q-S-1 la richiesta al BE (§7) |
+| 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
+| 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
+| 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 4, 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-20. **A chi:** Tid e team DB.
 > **Origine:** richiesta di Tid, 2026-12-20: rivedere lo schema `script` come le revisioni di `maintenance`, `ui`,
@@ -30,7 +39,16 @@ giro 1. Il giro 0, la documentazione, è chiuso su tutte e nove le aree e commit
 > toglie dal registro.
 > **Guide verificate:** `scripts/guide_coinvolte.py` su tutti i 480 oggetti dà 42 guide e 23 note di dominio. Le guide
 > indietro sono aggiornate nel giro 0 (storia §3.6, §8); restano le parti **contraddette** dal codice, che aspettano
-> una decisione (§3.6).
+> una decisione (§3.6). Giro 1a (2026-12-20): sui changeSet `20261220-01` … `-14` lo script dà 46 guide e 8 note di
+> dominio, quasi tutte per i nomi che i corpi interi citano. Le guide che descrivono le funzioni cambiate:
+> `analisi-tracciamento-processi-e-job` **indietro** su `fn_job_run_end` (l'id inesistente), aggiornata nello stesso
+> giro; `contratto-guc-app` §7.2 (`fn_get_uo_id_for_user` riceve l'utente come parametro), `architettura-permessi`
+> §7.2, `emittenti-fiscali`, `fatturazione`, `gestione-commesse`, `gestione-ddt`, `gestione-ordini` (i due guard
+> d'azienda: ne citano la regola, non gli argomenti) e `configurazione-e-gestione-parametri` (il codice inesistente è un
+> errore) **coerenti**; `gestione-mail` §«La mail di un documento stampato» (la bozza è personale se chi la crea non ha
+> un reparto: lo è anche col rapporto chiuso) **coerente**, aggiunta dalla verifica del 2026-12-20. Nessuna
+> contraddetta. `script.fn_like_letterale`, nuovo, ha la sua pagina `manual/`: è un
+> dettaglio interno delle ricerche, non un concetto di dominio che chieda una guida.
 
 ⚠️ Il DDL e il corpo di ogni oggetto si prendono dal catalogo o dalla doc auto-generata, non dagli YAML. Gli id delle
 scoperte (`A1-n`, `B-n`…) rimandano all'allegato
@@ -44,21 +62,40 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le fasi 1-3
 
 * [x] **Fasi 1-3** — censimento, decisioni Q-S-1 … Q-S-5, Q-S-7 … Q-S-10, Q-S-12 ed EH-12, giro 0 della
   documentazione su tutte le aree, doc auto-generata rigenerata (2026-12-20, [storia](../work-done/2026/brief-db-revisione-script-storia.md))
+* [x] **Analisi critica del piano** — i buchi fra censimento e giri, le decisioni nascoste nel giro 1, le ricadute BE
+  mancanti, i censimenti per Q-S-15 e Q-S-18 (2026-12-20, §9, §4.6, §5.1)
 * **Fase 2-bis — Le decisioni aperte** (§5)
-  * [ ] Q-S-6 e Q-S-11
-  * [ ] Q-S-13 … Q-S-20, nate dal giro 0
-* **Fase 4 — Giro 1, i difetti verificati senza decisione** (§4.2)
-  * [ ] Scritti, provati sullo scratch, applicati da Tid, doc rigenerata
+  * [x] Q-S-6 e Q-S-11: accolte (Tid, 2026-12-20, notte)
+  * [x] Q-S-13, Q-S-16, Q-S-17, Q-S-19, Q-S-20, nate dal giro 0: accolte (Tid, 2026-12-20, notte)
+  * [x] Q-S-14, Q-S-15, Q-S-18, nate dal giro 0, e Q-S-21, Q-S-22, nate dall'analisi critica: accolte (Tid,
+    2026-12-20, sera)
+* **Fase 4 — Giro 1, i difetti verificati** (§4.2), in due lotti, un via per lotto
+  * [ ] 1a, senza decisione: [x] scritto, [x] provato sullo scratch (2026-12-20, D-3 escluso), [ ] applicato da Tid,
+    [ ] pgTAP col runner, [ ] doc rigenerata, [ ] D-3 dopo il FE
+  * [ ] 1b, con la decisione già presa e gli orfani: scritto, provato sullo scratch, applicato da Tid, doc rigenerata
 * **Fase 5 — I giri con decisione** (§4.3, §4.4, §4.5), uno per tema, l'ordine di Tid
-  * [ ] Ritiro degli oggetti morti
-  * [ ] Building block e sedi uniche
-  * [ ] Difetti con decisione di modello
-* **Fase 6 — Il giro dei metadati** (§3.5)
-  * [ ] COMMENT al presente (l'elenco raccolto nel giro 0 è nella storia, §9); `script` nel presidio
-    `dbops/test-comment-al-presente-v1`
+  * [ ] Ritiro dei morti che non dipendono da niente (§4.3, primo elenco)
+  * [ ] Q-S-1: il BB del perimetro, i 13 adattatori vivi, il registro (dopo la richiesta al BE, §7)
+  * [ ] Il guard del prezzo in attesa sui componenti, D-21 con D-1 e D-7 (dopo il censimento di chi scrive, §4.4), e
+    il guard di Q-S-14 sulla cancellazione del componente obbligatorio, che sta sulle stesse tabelle
+  * [ ] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
+  * [ ] Le altre sedi uniche del §3.3
+  * [ ] La misura di Q-S-2 (il costo della veste di sessione nelle policy) e l'allineamento delle 7 funzioni
+  * [ ] Q-S-11, le righe e i kit: D-6, D-2, D-4, D-5, ognuno col pgTAP che costruisce il caso; la guida
+    `distinta-dei-kit` §5 resta com'è, è il codice che la raggiunge
+  * [ ] Q-S-6, la catena unica dell'indirizzo, dopo la rilettura della storia; la guida `gestione-degli-indirizzi`
+    nello stesso giro
+  * [ ] Q-S-17, il registro degli errori conserva i valori
+  * [ ] Q-S-13, l'accensione del cambio password obbligato: richiesta al BE (§7)
+* **Fase 6 — Il giro dei metadati** (§3.5), dopo i ritiri della fase 5
+  * [ ] COMMENT al presente (l'elenco raccolto nel giro 0 è nella storia, §9), tolti gli oggetti che i giri 1 … 5
+    hanno ricreato o ritirato
+  * [ ] `script` nel presidio `dbops/test-comment-al-presente-v1`, per ultimo: prima sarebbe rosso
   * [ ] Le guide con nomi di brief o fotografie datate segnalate dal giro 0 (§8.2)
 * **Fase 7 — Chiusura**
-  * [ ] Suite pgTAP intera, archiviazione in `work-done/`, residui nel registro
+  * [ ] Suite pgTAP intera, archiviazione in `work-done/`
+  * [ ] Il debito che resta va in un brief nuovo «aperto, non iniziato» (Q-S-4, le capability di vendita, è già uno),
+    con un rimando breve nel registro
 
 ## 1. Il perimetro
 
@@ -164,7 +201,9 @@ Regola del 2, giudicata sul significato. Le coppie solo testualmente simili sono
 | F-14 | il «proposto da parametro» | tre copie fra `script` e `anagrafiche` | Q-S-10 |
 | F-19 | il contatto predefinito | la stessa query in tre punti | una sede |
 | G | il messaggio nella lingua di sessione | `fn_get_messaggio`, `fn_log_and_raise_error` (che lo legge due volte), `fn_log_error_only` | una sede |
-| G | il giorno operativo | `vendite.fn_sync_contabili_fondo_fattura` ricopia `fn_giorno_operativo` | il BB esistente |
+| G | il giorno operativo | `vendite.fn_sync_contabili_fondo_fattura` ricopia `fn_giorno_operativo` | il BB esistente (chiuso nel giro 1a) |
+| A1-1 | «il rapporto di lavoro è in corso alla data operativa» (`ru.attivo`, `valido_dal`, `valido_al` contro `fn_data_operativa`) | `fn_veste_utilizzabile` e, dal giro 1a (`20261220-05`), `fn_get_uo_id_for_user`, che la riscrive per la veste tecnica | un BB del rapporto in corso, che le due chiamano: lo decide Tid (verifica del 2026-12-20) |
+| C1-1 | la sorgente di una tabella | `trgfn_doc_stato_iniziale`, `trgfn_doc_stato_solo_dal_verbo` e, dal giro 1a, `trgfn_doc_guard_emittente_ba` cercano in `config.sorgenti` la riga di `TG_RELID` | un BB, quando si decide il modello: `target_table` **non è unica** (unici sono solo `codice` e `codice_interno`), e i tre lettori trattano in modo diverso le due righe; il guard del giro 1a lo rifiuta come errore di montaggio |
 
 **Famiglie che non sono copie** (scelte volute, dette nei rapporti): i nomi-porta `fn_stato_*_id` sopra
 `fn_stato_per_colonna_id`; le tre capability di magazzino; i guard di riga `erogazione_obbligatoria`,
@@ -176,16 +215,24 @@ copia dell'algoritmo).
 Ricalcolati dalla sessione che coordina ([storia §3.7](../work-done/2026/brief-db-revisione-script-storia.md)): nessuna dipendenza in `pg_depend`, nessun corpo che li nomini fuori dai
 commenti, nessun trigger, nessun file del backend fuori dai test, nessun CSV del seed. Restano i pgTAP che li provano.
 
+**Senza chiamanti, e si ritirano** (§4.3):
+
 * 19 adattatori `fn_scope_ef_whitelist_via_*`: `asset`, `attivita_fatturabile`, `commessa_attivita`, `contratto_riga`,
   `ddt_riga`, `documento_generato`, `evento_asset`, `fattura_sdi`, `flusso`, `inventario`, `listino`, `movimento`,
   `offerta_eccezione`, `ordine_riga`, `pratica`, `preventivo_riga`, `reso_riga`, `rettifica`, `trasferimento`;
-* `fn_log` (due overload), `fn_get_record_id_as_of`, `fn_get_snapshot_as_of` (G-1), `fn_get_vie_discendenti`,
-  `fn_get_stradario`, `fn_resolve_codice_postale`, `fn_get_indirizzi_by_soggetto`, `fn_get_override_scaduti`,
-  `fn_get_conto_bancario_predefinito` (che una guida prescrive), `fn_subentro_cliente`;
+* `fn_log` (due overload), `fn_get_vie_discendenti`, `fn_get_stradario`, `fn_resolve_codice_postale`,
+  `fn_get_indirizzi_by_soggetto`, `fn_get_override_scaduti`;
 * le viste `vw_ita_province_regioni` e `vw_stati_estesi`.
 
+**Senza chiamanti, ma restano** (⚠️ corretto il 2026-12-20: fino all'analisi critica stavano nell'elenco sopra, e il
+§4.3 li avrebbe ritirati contro la decisione Q-S-9):
+
+* `fn_get_record_id_as_of` e `fn_get_snapshot_as_of`: si correggono (G-1, giro 1b), la guida dello storico le raccomanda;
+* `fn_subentro_cliente` e `fn_get_conto_bancario_predefinito` (che una guida prescrive): aspettano il consumatore;
+* `fn_disdetta_cliente`: come il subentro (Q-S-16, accolta).
+
 ⚠️ `fn_subentro_cliente` e `fn_get_conto_bancario_predefinito` sono verbi di un dominio, non resti: «nessun chiamante»
-può voler dire «il consumatore non è ancora costruito». Per loro la domanda è diversa (Q-S-9). Il nome `log` che il primo
+può voler dire «il consumatore non è ancora costruito». Per loro la domanda era diversa (Q-S-9, decisa). Il nome `log` che il primo
 censimento dava come usato era un falso positivo (G-26). Vivi solo nei pgTAP perché il registro che dovrebbe guidarli
 non lo legge nessuno: `fn_scope_ef_whitelist`, `fn_scope_ba_ownership`, `fn_scope_fornitore_ownership` (B-11, Q-S-1).
 
@@ -198,8 +245,8 @@ metadati, così il difetto non rientra.
 
 ### 3.6 Le guide
 
-Le guide indietro sono aggiornate nel giro 0 ([storia](../work-done/2026/brief-db-revisione-script-storia.md) §3.6 e §8). Restano le parti contraddette dal codice,
-che aspettano la decisione:
+Le guide indietro sono aggiornate nel giro 0 ([storia](../work-done/2026/brief-db-revisione-script-storia.md) §3.6 e §8). Restano le parti contraddette dal codice.
+Le decisioni sono prese (2026-12-20): ogni guida si riallinea nel giro che costruisce la sua decisione.
 
 | Guida | Che cosa | Decisione |
 | --- | --- | --- |
@@ -213,25 +260,134 @@ che aspettano la decisione:
 
 EH-12 è chiuso nel giro della mail ([storia](../work-done/2026/brief-db-revisione-script-storia.md) §4.1).
 
-### 4.2 Giro 1: difetti verificati che non chiedono decisioni
+### 4.2 Giro 1: i difetti verificati
 
-F-1, A1-1, C1-1, C2-1, C2-2, D-3 (con la richiesta i18n al FE, se servono chiavi nuove), G-5, G-6, EH-1, G-3/G-4
-(la parte del `DROP TRIGGER` ritirato e del troncamento; la forma dei nomi è Q-S-12), B-1 (il controllo del montaggio,
-come il gemello). Ognuno col pgTAP che costruisce il caso.
+⚠️ Riscritto il 2026-12-20 dopo l'analisi critica (§9). L'elenco di prima (F-1, A1-1, C1-1, C2-1, C2-2, D-3, G-5,
+G-6, EH-1, G-3/G-4, B-1) conteneva due scelte non dette (EH-1, C1-1: ora Q-S-21 e Q-S-22), dava per aperta Q-S-12,
+che è accolta, e non portava le voci del §8.1 che dichiarano «stesso giro». Ognuno col pgTAP che costruisce il caso.
+Il range dei changeSet si chiede a Tid al via, per lotto.
+
+#### Giro 1a — senza decisione
+
+| Id | Che cosa si fa | Note |
+| --- | --- | --- |
+| F-1 | il termine passa da `fn_norm_testo` nelle due ricerche dello stradario | con i jolly del §8.1: `fn_norm_testo` toglie `%` ma non `_` (è `\w`), quindi l'escape di `_` va scritto; in `fn_search_soggetti_universale` vanno scritti tutti e due |
+| A1-1 | `fn_get_uo_id_for_user` giudica con `fn_veste_utilizzabile` | la funzione sta sotto due policy delle mail: si prova col ruolo dell'app |
+| B-1 | il controllo del montaggio, come il gemello | — |
+| C1-1 | il guard legge l'etichetta da `config.sorgenti` con `TG_RELID`; l'argomento resta solo dove la tabella non è una sorgente | Q-S-22 ✅ |
+| C2-1 | `valori` nei due motivi del preventivo | — |
+| C2-2 | `dr.attivo` nel punto 5 della check della bolla | — |
+| D-3 | `reason_key` nei due motivi di `fn_check_riga_erogazione` | con `fn_check_listino_cambiabile` (§8.1); le chiavi i18n sono nuove: cambia per primo il FE (§7) |
+| G-5 | i due valori di `E_ERRORE_PARAMETRI_TABELLA` nell'ordine giusto | — |
+| G-6 | `fn_job_run_end` su un id inesistente dà un errore tecnico | codice nuovo nel catalogo; il BE cattura già l'errore della chiusura (`job_run.py`) |
+| EH-1 | il guard di parametro solleva `E_PARAMETRO_INVALIDO` | Q-S-21 ✅; richiesta al BE (§7) |
+| G-31 | `vendite.fn_sync_contabili_fondo_fattura` sul BB `fn_giorno_operativo` | Q-S-19 ✅ |
+
+##### Esito del giro 1a (2026-12-20, scritto e provato sullo scratch, non applicato)
+
+| Id | ChangeSet | Che cosa è diventato | pgTAP che costruisce il caso |
+| --- | --- | --- | --- |
+| F-1 | `-01` … `-04` | BB nuovo `script.fn_like_letterale` (escape di `\`, `%`, `_`); nello stradario il termine passa prima da `fn_norm_testo`, poi dal BB; `fn_search_soggetti_universale` usa il BB | `script/test-search-termine-letterale-v1.sql` (nuovo), `script/test-fn-search-stradario.sql` (9-12) |
+| A1-1 | `-05` | `fn_get_uo_id_for_user` filtra `OPERATORE`, `fn_veste_utilizzabile`, risorsa umana attiva e nelle date; via `ORDER BY`/`LIMIT` | `script/test-fn-get-uo-id-for-user.sql` (5-7), costo in `script/test-policy-funzioni-cost-v1.sql` |
+| B-1 | `-06` | il controllo del montaggio (`E_TRIGGER_ARGOMENTI_INVALIDI`); i 36 montaggi di oggi lo passano | `script/test-guard-emittente-scope-montaggio-v1.sql` (nuovo) |
+| C1-1 | `-07` | etichetta **e colonna identificativa** dalla riga di `config.sorgenti` per `TG_RELID`; due argomenti su una sorgente, quattro altrove; i 9 trigger rimontati nello stesso changeSet | `vendite/test-guard-emittente-ba-unico-v1.sql` (1, 10-14), `magazzino/test-assets-guard-emittente-ba-v1.sql` |
+| C2-1 | `-08`, `-09` | `valori` (il numero) nei due motivi; **in più** il guard dell'annullo passa a `fn_raise_primo_motivo_se_presente`, perché il presidio del primo motivo lo chiedeva | `vendite/test-preventivo-stati-dal-vocabolario-v1.sql` (19), `script/test-rubinetto-primo-motivo-v1.sql` (5: 84 punti) |
+| C2-2 | `-10` | **smentito**: solo il COMMENT. Un componente attivo sotto una riga spenta non può esistere (`trgfn_child_requires_active_parent` e `trgfn_prevent_deactivate_if_children`); il pgTAP non riesce a costruire il caso, e il filtro sarebbe codice morto | `script/test-fn-check-ddt-emittibile-v1.sql` (invariato) |
+| D-3 | — | **non scritto**: aspetta il FE (§7); il range `-15` liberato | — |
+| G-5 | `-11` | i valori nell'ordine del catalogo | `config/test-fn-get-parameter-full-categoria-cliente-v1.sql` (10) |
+| G-6 | `-12` + catalogo | `E_JOB_RUN_NON_TROVATA` (TECNICO, messaggio 1735); **scelta**: prima di sollevare rilascia il lucchetto della corsia, se la chiamata ne nomina uno, perché il rollback non lo rilascia | `maintenance/test-job-run-lucchetto-corsia-v1.sql` (11-12) |
+| EH-1 | `-13` | `E_PARAMETRO_INVALIDO`, col valore che dice quale | `anagrafiche/test-stiva-movimenti-annullo-v1.sql` (12) |
+| G-31 | `-14` | il giorno del riporto da `fn_giorno_operativo` | `dbops/test-oggi-dal-fuso-aziendale-v1.sql` (5) |
+
+Ogni pgTAP nuovo o esteso è rosso senza il suo changeSet e verde con. Il lotto intero, estratto sullo scratch, lascia
+identici firma, risultato, volatilità, `SECURITY`, `search_path`, ACL e proprietario delle 13 funzioni cambiate; i
+presidi del catalogo errori e i cancelli dei changeSet sono verdi.
+
+⚠️ **Da lanciare col runner** (dal proprietario sono rossi per costruzione, con e senza il giro):
+`rls/test-rls-email-ambito-reparto-operatore.sql`, che vede `fn_get_uo_id_for_user` sotto le policy delle mail, e il
+test 27 di `vendite/test-annullo-documento-con-legami`.
+
+#### Giro 1b — la decisione c'è già, o non serve: erano senza giro
+
+| Id | Che cosa si fa | Decisione | Note |
+| --- | --- | --- | --- |
+| A1-2 | il super admin non passa su un codename fuori catalogo | Q-S-7 ✅ | con `fn_resolve_livello_area` sull'area fuori catalogo e l'azione spenta in `fn_get_permessi_effettivi_azioni` (§8.1, da verificare col pgTAP) |
+| A1-3 | i segnaposto di `E_COD_INT_RUOLO` e di `E_SOGGETTI_RUOLI`; `%TYPE`; via il `LIMIT 1` | — | §8.1 |
+| A2-1 | una regola sola per «operatore da assegnare», letta dal banner e da `dbops.vw_operatori_senza_emittente` | Q-S-3 ✅ | il campo del banner cambia valore, non nome; la guida `emittenti-fiscali` nello stesso giro |
+| A2-2 | `fn_riattiva_utente_tecnico`: l'eleggibilità dalla sede della creazione, e l'errore se la veste o il legame mancano | — | era in §3.1 e in nessun giro |
+| A2-3 | `fn_porta_manutenzione_aperta` con `E_SCRIPT_CHIAMATA_NON_VALIDA` | — | — |
+| F-2 | `fn_get_or_create_soggetto_ruolo` restituisce il tipo dell'id | — | cambio di firma: `DROP` e `CREATE`, i sei chiamanti censiti prima |
+| F-3 | `fn_get_soggetto_dati_by_ruolo` solleva dal catalogo | — | il suo test fissa il testo grezzo (§8.3): si corregge insieme |
+| G-1, G-2 | il filtro `origine_schema` nelle due `*_as_of` e nel `LAG` di `fn_audit_summary` | Q-S-9 ✅ | — |
+| Q-S-15 | un trigger su `config.stati` propaga il cambio di `codice_iso2` alle due copie | Q-S-15 ✅ | i lettori delle copie sono nel §5.1 |
+| G-3, G-4 | via i tre `DROP TRIGGER` cablati; `UNIQUE (schema_tabella, nome_tabella)`; errore quando le cifre non bastano | Q-S-12 ✅ | codice nuovo nel catalogo; le funzioni generate chiamano `fn_generate_codice`, la correzione sta in una sede |
 
 ### 4.3 Ritiri
 
-I morti del §3.4, dopo Q-S-1 (gli adattatori) e Q-S-9 (i verbi di dominio senza consumatore). Ogni ritiro toglie
-anche i pgTAP che li provano, la pagina `manual/` e le righe delle guide che li prescrivono.
+⚠️ Riscritto il 2026-12-20: prima diceva «i morti del §3.4, dopo Q-S-1 e Q-S-9», e teneva insieme oggetti che non
+dipendono da niente e oggetti che aspettano un building block.
+
+* **Subito, col via**: il primo elenco del §3.4. I 19 adattatori senza chiamanti non aspettano il BB di Q-S-1: nessuno
+  li chiama, e ritirarli non cambia nessun lettore. `fn_get_vie_discendenti` è fra questi (Q-S-20, accolta).
+* **Con il giro di Q-S-1** (§4.4): i 13 adattatori vivi, `fn_scope_ef_whitelist`, `fn_scope_ba_ownership`,
+  `fn_scope_fornitore_ownership` e le due tabelle del registro.
+* **Non si ritirano**: il secondo elenco del §3.4.
+
+Ogni ritiro toglie anche i pgTAP che provano l'oggetto, la pagina `manual/` e le righe delle guide che lo prescrivono.
 
 ### 4.4 Building block e sedi uniche
 
-Le righe del §3.3, nell'ordine di Tid. Quelli che cambiano un contratto letto dal backend (C1-B1, la capability;
-A2-7, la veste di sessione) chiedono una richiesta al team BE/FE e sono di fatto cantieri a sé.
+Le righe del §3.3, nell'ordine di Tid. Quelli che cambiano un contratto letto dal backend chiedono una richiesta al
+team BE/FE (§7).
+
+* **Q-S-1, il perimetro.** Un BB al posto dei 13 adattatori vivi e delle composizioni inline; il registro si ritira.
+  È un cambio di modello: revoca il §4.4 di `work-done/2026/sviluppo-multi-face-auth.md` (2026-04-18), che ha creato
+  `config.scope_policy` e `config.identita_scope_bindings` (`20260418-50`, `-51`) come sede generale degli scope. Il
+  giro ha la sezione «Garanzie ritirate» per le due tabelle. Il BE ne ha due lettori (§7).
+* **D-21, il prezzo in attesa sui componenti**, con D-1 e D-7. Tocca i componenti di tutti i documenti di vendita:
+  poggia su un pezzo comune già fatto (`trgfn_righe_guard_pending`), quindi il fermo dei temi trasversali lo ammette.
+  Passare da denylist ad allowlist è una stretta: prima di scrivere si censisce chi scrive sui componenti col prezzo
+  in attesa (il verbo che approva il prezzo, i ricalcoli), perché ogni colonna fuori dall'elenco diventa un rifiuto.
+  D-7, i prefissi dei trigger delle stesse tabelle, entra qui.
+* **Q-S-5, Q-S-8, Q-S-10** (accolte): `emittente_selector` nel catalogo, `fn_get_testata_id_di_riga` dal catalogo, il
+  BB del «proposto da parametro».
+* **EH-2**: `:A:<articolo>` della segment key entra in `fn_segment_key` come parametro; oggi lo compone un chiamante.
+* **Le 7 funzioni che leggono le GUC della veste con due significati**: si allineano comunque (Q-S-2). La scelta
+  della sede aspetta la misura del costo nelle policy, che è una voce del piano (fase 5) e la fa la sessione DB.
+* **C1-B1 e C1-2, le capability di vendita**: cantiere a sé con il team BE/FE (Q-S-4), in un brief nuovo alla chiusura.
 
 ### 4.5 Difetti con decisione di modello
 
-Le domande del §5 e quelle di dettaglio nei rapporti (sezione «Domande per Tid» di ogni area).
+⚠️ Riscritto il 2026-12-20, notte: le decisioni del §5 sono tutte prese, e ognuna ha il suo giro nella fase 5.
+
+| Decisione | Che cosa si costruisce | Scoperte |
+| --- | --- | --- |
+| Q-S-6 | una catena sola dell'indirizzo; sul documento il ripiego dello slot; il livello di provenienza | F-7, F-12; `gestione-degli-indirizzi` |
+| Q-S-11 | le quattro regole delle righe e dei kit | D-2, D-4, D-5, D-6 |
+| Q-S-13 | l'accensione del cambio password obbligato | richiesta al BE (§7) |
+| Q-S-14 | il guard sulla cancellazione del componente obbligatorio, con la cascata che passa | col giro di D-21 (§4.4) |
+| Q-S-17 | i valori nel registro degli errori | G |
+| Q-S-18 | l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi | G-8, §5.1 |
+
+**Restano da decidere** le domande di dettaglio dei rapporti, quando il giro tocca il loro oggetto: B-2 (con B-12,
+richiesta al BE), B-3, C1-3, C1-4, F-4, e i resi senza guard d'ammissione (area D, domanda 6).
+
+### 4.6 La mappa: ogni scoperta verificata ha un giro
+
+Scritta il 2026-12-20 dall'analisi critica (§9). Vale per le voci «CODICE» verificate dei nove rapporti e, nella terza colonna, per le copie del §3.3; i sospetti
+restano nell'allegato e si verificano col pgTAP nel giro che li tocca.
+
+| Area | 1a | 1b | BB e sedi uniche (§4.4) | Aspetta una decisione (§4.5) |
+| --- | --- | --- | --- | --- |
+| A1 | A1-1 | A1-2, A1-3 | — | — |
+| A2 | — | A2-1, A2-2, A2-3 | le 7 funzioni delle GUC (A2-4, A2-7) | — |
+| B | B-1 | — | B-13 (Q-S-1) | B-2, B-3 |
+| C1 | C1-1 | — | C1-2 (cantiere a sé, Q-S-4) | C1-3, C1-4 |
+| C2 | C2-1, C2-2 | — | C2-8 … C2-11 | — |
+| D | D-3 | — | D-1, D-7, D-21 | — |
+| EH | EH-1 | — | EH-2 | — |
+| F | F-1 | F-2, F-3 | F-13, F-14, F-19 | F-4 |
+| G | G-5, G-6, G-31 | G-1, G-2, G-3, G-4 | — | — |
 
 ## 5. Le decisioni per Tid
 
@@ -245,39 +401,121 @@ non sono il via ai giri: lo dà Tid giro per giro.
 
 | # | Domanda | Da | Proposta della sessione DB | Esito |
 | --- | --- | --- | --- | --- |
-| Q-S-1 | Adattatori `via_*`: composizione inline, un BB unico `fn_scope_ef_via(u, modo, id)` o i nomi parlanti? E il registro `config.scope_policy` / `identita_scope_bindings`, che nessuno legge: si ritira con le sue tre funzioni? | B-11, B-13 | un BB unico al posto dei 32 adattatori e dei 17 inline; il registro si ritira | ✅ accolta (2026-12-20) |
-| Q-S-2 | La veste di sessione ha una sede unica, come `fn_utente_di_sessione` per l'utente, o la lettura inline resta lecita nelle policy? | A2-7 | da analizzare col costo delle policy (il brief del test di ruolo mostra che la forma nelle policy conta): non si decide senza quella misura | ✅ accolta (2026-12-20) |
+| Q-S-1 | Adattatori `via_*`: composizione inline, un BB unico `fn_scope_ef_via(u, modo, id)` o i nomi parlanti? E il registro `config.scope_policy` / `identita_scope_bindings`, che nessuno legge: si ritira con le sue tre funzioni? | B-11, B-13 | un BB unico al posto dei 32 adattatori e dei 17 inline; il registro si ritira | ✅ accolta (2026-12-20). Revoca il §4.4 di `sviluppo-multi-face-auth` (2026-04-18); ricadute BE nel §7 |
+| Q-S-2 | La veste di sessione ha una sede unica, come `fn_utente_di_sessione` per l'utente, o la lettura inline resta lecita nelle policy? | A2-7 | da analizzare col costo delle policy (il brief del test di ruolo mostra che la forma nelle policy conta): non si decide senza quella misura | ✅ accolta (2026-12-20): accolto il metodo, la sede resta da decidere dopo la misura (fase 5) |
 | Q-S-3 | Banner di setup e presidio degli operatori senza azienda: una regola sola? Con o senza super admin e tecnici? | A2-1 | una regola, senza super admin e tecnici, con `fn_veste_utilizzabile` | ✅ accolta (2026-12-20) |
 | Q-S-4 | Le 8 capability di vendita su un BB comune, con un contratto unico per `can_change_state`, `reason`/`reasons`, motivo «senza righe»? | C1-B1 | sì, come cantiere a sé con il team BE/FE; qui solo la doc che descrive le divergenze | ✅ accolta (2026-12-20) |
 | Q-S-5 | La colonna dell'emittente si dichiara nel catalogo come quella della controparte? (Il preambolo comune è fatto: storia §4.1) | EH-12 | sì, un `emittente_selector` nel catalogo | ✅ accolta (2026-12-20) |
-| Q-S-6 | Una catena di indirizzi o due: il fallback fra tipi vale anche per l'indirizzo congelato su fatture e DDT? Dal giro 0: le catene fra tipi sono tre (le due matrici di `fn_get_indirizzo` e il ripiego dello slot dei documenti, `tipi_indirizzi_allowed.ripiego_tipo_indirizzo_id`), e `fn_get_indirizzo` non dice da quale livello viene la riga (al livello del soggetto l'id è di `indirizzi_soggetti`; oggi latente) | F-7, F-12 | da decidere sul modello del documento: la sessione non ha una proposta | ⏳ aperta |
+| Q-S-6 | Una catena di indirizzi o due: il fallback fra tipi vale anche per l'indirizzo congelato su fatture e DDT? Dal giro 0: le catene fra tipi sono tre (le due matrici di `fn_get_indirizzo` e il ripiego dello slot dei documenti, `tipi_indirizzi_allowed.ripiego_tipo_indirizzo_id`), e `fn_get_indirizzo` non dice da quale livello viene la riga (al livello del soggetto l'id è di `indirizzi_soggetti`; oggi latente) | F-7, F-12 | una catena sola per trovare l'indirizzo, usata da tutti i lettori. Sul documento il ripiego fra tipi resta quello dichiarato dallo slot del documento (`tipi_indirizzi_allowed.ripiego_tipo_indirizzo_id`): l'indirizzo congelato su fattura e DDT lo decide il documento, non le matrici del ruolo. La catena dice da quale livello viene la riga. ⚠️ Prima di costruire si rilegge la storia di `work-done/2026/brief-db-indirizzi-documento-seguono-il-cliente.md` | ✅ accolta (2026-12-20, notte) |
 | Q-S-7 | Super admin e azione fuori catalogo: il bypass vale anche per un codename che non esiste? | A1-2 | no: un codename fuori catalogo è un errore anche per il super admin | ✅ accolta (2026-12-20) |
 | Q-S-8 | `fn_get_testata_id_di_riga` legge righe e FK da `config.sorgenti` o resta un elenco a mano? | EH-13 | dal catalogo | ✅ accolta (2026-12-20) |
 | Q-S-9 | I verbi senza consumatore (`fn_subentro_cliente`, `fn_get_conto_bancario_predefinito`) e le due `*_as_of`: restano in attesa del loro cantiere, o si ritirano con le guide che li prescrivono? | EH-11, G-1 | `*_as_of`: si correggono (filtro `origine_schema`), la guida dello storico le raccomanda; gli altri due restano, e la guida dice che aspettano il consumatore | ✅ accolta (2026-12-20) |
 | Q-S-10 | Il BB «proposto da parametro», guidato da `config.parameter_fk_surrogate`? | F-14 | sì, coi nomi parlanti come involucri | ✅ accolta (2026-12-20) |
-| Q-S-11 | Componente di documento e distinta: si giudica solo quando il legame nasce o cambia (come dice la guida dei kit) o a ogni modifica? E le altre domande delle righe (cambio d'articolo, componenti sotto ADESIONE/ESCLUSIONE, kit a quantità a valle, resi senza guard d'ammissione) | D-2, D-4, D-5, D-6 | da decidere insieme, è un tema delle righe | ⏳ aperta |
+| Q-S-11 | Componente di documento e distinta: si giudica solo quando il legame nasce o cambia (come dice la guida dei kit) o a ogni modifica? E le altre domande delle righe (cambio d'articolo, componenti sotto ADESIONE/ESCLUSIONE, kit a quantità a valle, resi senza guard d'ammissione) | D-2, D-4, D-5, D-6 | quattro risposte: (D-6) il componente si giudica contro la distinta solo quando il legame nasce o cambia, come dice la guida; (D-2) al cambio d'articolo la riga rilegge unità e fattore dall'articolo nuovo; (D-4) «niente componenti sotto ADESIONE ed ESCLUSIONE» diventa una regola di tabella, con un codice suo; (D-5) il kit su una riga a quantità a valle è ammesso, e i componenti restano senza quantità finché il padre non ce l'ha. I resi senza guard d'ammissione restano una domanda di dettaglio (§4.5) | ✅ accolta (2026-12-20, notte) |
 | Q-S-12 | `config.sistema_codici`: un generatore per tabella o la colonna nei nomi generati? E quando le cifre non bastano: errore o allargamento? | G-3, G-4 | un generatore per tabella (UNIQUE); errore quando le cifre non bastano | ✅ accolta (2026-12-20) |
+
+**Decise da Tid il 2026-12-20, sera:** accolte le proposte di Q-S-14 (nella forma corretta: la cascata dalla riga
+padre passa), Q-S-15, Q-S-18, Q-S-21 e Q-S-22. Confermate anche le tre scelte dell'analisi critica: Q-S-1 è una revoca
+del §4.4 di `sviluppo-multi-face-auth`, il giro dei metadati aspetta i ritiri, il presidio dei COMMENT si estende a
+`script` per ultimo.
+
+**Decise da Tid il 2026-12-20, notte:** accolte le proposte di Q-S-6, Q-S-11 (le quattro parti), Q-S-13, Q-S-16,
+Q-S-17, Q-S-19 e Q-S-20, spiegate una per una in chiaro. **Non resta nessuna domanda aperta del §5.** Restano le
+domande di dettaglio dei rapporti (§4.5), che si decidono quando il giro tocca il loro oggetto.
 
 **Nate dal giro 0** (2026-12-20; il fatto, verificato sul catalogo, è nella [storia, §8](../work-done/2026/brief-db-revisione-script-storia.md)):
 
 | # | Domanda | Da | Proposta della sessione DB | Esito |
 | --- | --- | --- | --- | --- |
-| Q-S-13 | Il cambio password obbligato non lo accende nessuno: il BE lo mette solo a falso, `anagrafiche.fn_conferma_reset_password` lo spegne. Il modello lo vuole acceso all'invito, o a una password data dall'amministratore? | A2 | da decidere sul modello degli accessi | ⏳ aperta |
-| Q-S-14 | Un componente obbligatorio non si spegne ma, in bozza, si cancella: `trgfn_componenti_guard_obbligatorio` è montato solo per `UPDATE`. Ammesso dal modello o buco? | D | il guard anche sulla cancellazione: un componente obbligatorio non si toglie in nessun modo | ⏳ aperta |
-| Q-S-15 | `trgfn_sync_stato_iso2`: la copia di `stato_iso2` in `forme_giuridiche` e `tipi_soggetto_dettaglio` non segue un cambio di `config.stati.codice_iso2`. Si propaga, o la copia si ritira? | F | prima capire chi legge la copia (un vincolo?); senza un lettore che la richieda, si ritira | ⏳ aperta |
-| Q-S-16 | Q-S-9 vale anche per `fn_disdetta_cliente`, verbo del modello senza chiamante? | F | sì, come il subentro: resta e aspetta il consumatore (le pagine oggi dicono così) | ⏳ aperta |
-| Q-S-17 | `fn_log_error_only` compone la frase coi valori e la scarta: nel registro restano codice e contesto. Il registro deve conservare la frase o i valori? | G | da decidere col modello del registro errori | ⏳ aperta |
-| Q-S-18 | L'esecuzione delle trigger function DEFINER concessa all'app (`trgfn_seed_primo_impianto`, G-8, e gli altri, non censiti; `trgfn_padri_esistenti` è INVOKER ma eseguibile dall'app): si toglie, col controllo del proprietario come nello storico? E `fn_log_error_only`, DEFINER di `postgres` eseguibile da PUBLIC (che è la regola dello schema)? | G | prima il censimento delle trigger function DEFINER eseguibili dall'app; poi si toglie | ⏳ aperta |
-| Q-S-19 | G-31: la copia del giorno operativo in `vendite.fn_sync_contabili_fondo_fattura` si allinea nel giro 1, o aspetta un presidio che cerchi le copie? | G | nel giro 1, sul BB `fn_giorno_operativo` (regola del 2) | ⏳ aperta |
-| Q-S-20 | G-10: `fn_get_vie_discendenti` non resiste a un ciclo nelle trasformazioni, ed è morta: si ritira invece di correggerla? | G | sì, coi ritiri del §4.3 | ⏳ aperta |
+| Q-S-13 | Il cambio password obbligato non lo accende nessuno: il BE lo mette solo a falso, `anagrafiche.fn_conferma_reset_password` lo spegne. Il modello lo vuole acceso all'invito, o a una password data dall'amministratore? | A2 | si accende quando la password la imposta qualcun altro (un amministratore per l'utente), non all'invito, dove la sceglie la persona. L'accensione parte dal backend: richiesta al BE (§7) | ✅ accolta (2026-12-20, notte) |
+| Q-S-14 | Un componente obbligatorio non si spegne ma, in bozza, si cancella: `trgfn_componenti_guard_obbligatorio` è montato solo per `UPDATE`. Ammesso dal modello o buco? | D | il guard anche sulla cancellazione diretta del componente. ⚠️ Non «in nessun modo»: la FK dalla riga al componente nasce `ON DELETE CASCADE` su tutte e cinque le tabelle, quindi un guard in `DELETE` scatta anche quando si cancella la riga padre in bozza, e la bloccherebbe. Il guard deve lasciar passare la cascata (la riga padre non c'è più) | ✅ accolta (2026-12-20, sera) |
+| Q-S-15 | `trgfn_sync_stato_iso2`: la copia di `stato_iso2` in `forme_giuridiche` e `tipi_soggetto_dettaglio` non segue un cambio di `config.stati.codice_iso2`. Si propaga, o la copia si ritira? | F | censimento fatto (§5.1): la copia ha lettori, quindi non si ritira a costo zero. Proposta: si propaga, con un trigger su `config.stati` al cambio di `codice_iso2` | ✅ accolta (2026-12-20, sera) |
+| Q-S-16 | Q-S-9 vale anche per `fn_disdetta_cliente`, verbo del modello senza chiamante? | F | sì, come il subentro: resta e aspetta il consumatore (le pagine oggi dicono così) | ✅ accolta (2026-12-20, notte) |
+| Q-S-17 | `fn_log_error_only` compone la frase coi valori e la scarta: nel registro restano codice e contesto. Il registro deve conservare la frase o i valori? | G | il registro conserva i **valori**, non la frase: la frase si ricompone alla lettura, nella lingua di chi legge e col testo di catalogo del momento | ✅ accolta (2026-12-20, notte) |
+| Q-S-18 | L'esecuzione delle trigger function DEFINER concessa all'app (`trgfn_seed_primo_impianto`, G-8, e gli altri, non censiti; `trgfn_padri_esistenti` è INVOKER ma eseguibile dall'app): si toglie, col controllo del proprietario come nello storico? E `fn_log_error_only`, DEFINER di `postgres` eseguibile da PUBLIC (che è la regola dello schema)? | G | censimento fatto (§5.1): il tema non è di `script`, sono nove schemi. Proposta: si toglie l'esecuzione all'app su tutte, dal loop dei grant (linee guida SQL §11.8) e non con un `REVOKE` a mano, in un giro suo; `fn_log_error_only` passa a `zeroerp_owner` e perde `PUBLIC` | ✅ accolta (2026-12-20, sera) |
+| Q-S-19 | G-31: la copia del giorno operativo in `vendite.fn_sync_contabili_fondo_fattura` si allinea nel giro 1, o aspetta un presidio che cerchi le copie? | G | nel giro 1a, sul BB `fn_giorno_operativo`. Non è una scelta di modello: è la regola del 2 applicata, basta il via | ✅ accolta (2026-12-20, notte) |
+| Q-S-20 | G-10: `fn_get_vie_discendenti` non resiste a un ciclo nelle trasformazioni, ed è morta: si ritira invece di correggerla? | G | sì, coi ritiri del §4.3. La funzione è già nel primo elenco del §3.4: la domanda coincide col via a quel giro | ✅ accolta (2026-12-20, notte) |
+
+**Nate dall'analisi critica del piano** (2026-12-20, §9): due scelte che il giro 1 conteneva senza dirlo.
+
+| # | Domanda | Da | Proposta della sessione DB | Esito |
+| --- | --- | --- | --- | --- |
+| Q-S-21 | Il guard di parametro di `fn_check_annullo_movimento_titolo_iva` oggi solleva `E_TITOLO_IVA_ANNULLO_INCOERENTE`, che è la regola di coerenza dell'annullo. Con quale codice si separa? | EH-1 | `E_PARAMETRO_INVALIDO`, che esiste e che usano le sorelle `fn_check_*`: nessun codice nuovo | ✅ accolta (2026-12-20, sera) |
+| Q-S-22 | L'etichetta del documento in `trgfn_doc_guard_emittente_ba`: si rimonta la bolla con `DDT`, o il guard la legge da `config.sorgenti` e l'argomento si toglie? Il seriale di magazzino non è una sorgente | C1-1 | la legge da `config.sorgenti` con `TG_RELID`, come `trgfn_doc_stato_iniziale`: l'etichetta nel montaggio è la seconda copia di un dato del catalogo. L'argomento resta solo dove la tabella non è una sorgente | ✅ accolta (2026-12-20, sera) |
+
+### 5.1 I censimenti per Q-S-15 e Q-S-18
+
+Fatti il 2026-12-20 sul catalogo di dbdev, in sola lettura. Sono letture di struttura (vincoli, ACL, `prosecdef`); i
+conteggi sono fatti datati.
+
+**Q-S-15, chi legge la copia di `stato_iso2`.**
+
+* `config.forme_giuridiche`: la colonna è `NOT NULL` ed entra nella chiave `uq_forme_giuridiche_statoiso2_codice`
+  `(stato_iso2, codice)`. Ritirarla vuol dire cambiare la chiave.
+* `config.tipi_soggetto_dettaglio`: la colonna è `NOT NULL`, senza altri vincoli. La leggono cinque funzioni di
+  `anagrafiche` (`fn_crea_soggetto_pf`, `fn_crea_soggetto_pg`, `fn_crea_soggetto_da_iscrizione`,
+  `fn_registra_iscrizione`, `fn_provisiona_dati_di_sviluppo`) e i due helper pgTAP che creano i soggetti.
+* Nessuna vista dipende dalle due colonne. Nessuna FK le lega a `config.stati`: l'allineamento lo tiene solo il
+  trigger, alla scrittura della riga figlia.
+* `config.stati.codice_iso2` è nullable e non ha vincoli di chiave: il modello ammette che cambi.
+
+**Q-S-18, le trigger function DEFINER eseguibili dall'app.**
+
+* Le trigger function `SECURITY DEFINER` sono 26, in nove schemi: `anagrafiche` 11, `script` 4, `pagamenti` 3,
+  `magazzino` 2, `vendite` 2, `catalogo`, `config`, `documenti` e `pratiche` 1 ciascuno.
+* `zeroerp_app` ne può eseguire 25, e nessuna di queste controlla il proprietario della tabella. La sola fuori è
+  `script.trgfn_storico_generic`, che ha l'esecuzione tolta e il controllo `fn_is_proprietario_tabella`.
+* In `script` le tre esposte sono `trgfn_seed_primo_impianto`, `trgfn_sorgente_in_uscita` e
+  `trgfn_righe_rinumera_dopo_cancellazione`.
+* L'app può creare tabelle in un solo schema, `django`: è lì che potrebbe montarne una. Il privilegio di esecuzione
+  si controlla quando il trigger si crea, non quando scatta: toglierlo all'app non ferma i trigger montati.
+* `fn_log_error_only`: fra le 57 funzioni DEFINER di `script` è la sola di proprietà di `postgres` e la sola
+  eseguibile da `PUBLIC`. ⚠️ Il testo di Q-S-18 dice «che è la regola dello schema»: per le funzioni DEFINER non lo è.
 
 ## 7. Ricadute su BE e FE
 
 Nessuna nel giro 0. Le note per i giri dopo:
 
-* D-3: i motivi di `fn_check_riga_erogazione` con `reason_key`: chiavi i18n nuove, se non ci sono già (C2 ha verificato
-  che le 104 `reason_key` emesse oggi ci sono tutte);
+* D-3: i motivi di `fn_check_riga_erogazione` e di `fn_check_listino_cambiabile` con `reason_key`. Le chiavi i18n sono
+  nuove (C2 ha verificato che le 104 `reason_key` emesse oggi ci sono tutte, e queste non sono fra quelle). **Cambia per
+  primo il FE**: una chiave che il DB non emette ancora non rompe niente, mentre un motivo emesso senza chiave fa
+  rosso il presidio i18n. **Richiesta al FE (giro 1a, 2026-12-20).** Elenco chiuso dei file:
+  `frontend/src/locales/it.json` e `frontend/src/locales/en.json`. Le chiavi da aggiungere, accanto alle sorelle che
+  esistono già sotto gli stessi nodi:
+  * `vendite.righe.articolo_reason.tipologia_fuori_utility` — motivo `E_RIGA_TIPOLOGIA_FUORI_UTILITY`: l'articolo
+    appartiene a una tipologia che la utility del documento non prevede;
+  * `vendite.righe.articolo_reason.erogazione_fuori_perimetro` — motivo `E_RIGA_EROGAZIONE_FUORI_PERIMETRO`: l'articolo
+    non si eroga così, l'erogazione o la fonte della quantità non sono fra quelle che l'articolo ammette;
+  * `vendite.documenti.listino_reason.con_righe` — motivo `E_DOC_LISTINO_CAMBIO_CON_RIGHE`: il listino non si cambia,
+    ci sono righe caricate con quello attuale;
+  * `vendite.documenti.listino_reason.rimozione_con_eccezioni` — motivo `E_DOC_LISTINO_RIMOZIONE_CON_ECCEZIONI`: il
+    listino non si toglie, eccezioni di prezzo o di esclusione dipendono da quello.
+
+  Le frasi a catalogo dei quattro codici, in `config.messaggi_errore`, sono il testo di partenza dell'etichetta.
+
+  Il nodo `vendite.documenti.listino_reason` oggi non esiste e nasce con queste due chiavi. Il DB scrive D-3 quando
+  le chiavi sono nel branch;
 * Q-S-4 e Q-S-2 cambiano contratti letti dal backend: se decisi, la richiesta al team BE/FE si scrive col percorso intero;
+* Q-S-1 (aggiunta il 2026-12-20, mancava): il BE chiama un adattatore vivo, `fn_scope_ef_whitelist_via_sr`, in
+  `pagamenti_repository.py` (riga 1969 al 2026-12-20), e ha i modelli Django delle due tabelle del registro in
+  `apps/config/models.py`. La richiesta è «censisci i lettori degli adattatori `via_*` e delle due tabelle», con questi
+  due file come elenco di partenza. **Cambia per primo il DB** per il BB (che nasce accanto agli adattatori), **poi il
+  BE** passa al BB e toglie i modelli, **poi il DB** ritira adattatori e tabelle;
+* EH-1 (aggiunta il 2026-12-20, mancava): il ramo del parametro cambia codice (Q-S-21). **Censito dal DB il
+  2026-12-20, in lettura: nessuna azione BE.** `E_TITOLO_IVA_ANNULLO_INCOERENTE` resta nel catalogo per la sua causa
+  vera, e nel backend compare solo in `error_policies_generated.py` e `error_messages_fallback.py`, che non cambiano;
+  `E_PARAMETRO_INVALIDO` c'è già in tutti e due;
+* G-6 (giro 1a, 2026-12-20): **richiesta al BE, cambia per primo il DB.** Il codice nuovo `E_JOB_RUN_NON_TROVATA`
+  (TECNICO) esce da `script.fn_job_run_end` quando l'id della corsa non esiste. Elenco chiuso dei file:
+  `backend/apps/core/services/error_policies_generated.py` (si rigenera con `manage.py genera_error_policies`, dopo
+  l'apply), `backend/apps/core/services/error_messages_fallback.py` (una riga a mano, senza segnaposto: «La corsa non
+  esiste: non si può chiudere.»). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
+  della chiusura; i test di `backend/apps/core/tests/db/` chiudono corse vere e non cambiano;
+* G-4 (giro 1b): un codice nuovo nel catalogo degli errori. Il BE rigenera le policy;
+* Q-S-13 (aggiunta il 2026-12-20, notte): il cambio password obbligato si accende quando la password la imposta un
+  amministratore per l'utente. Oggi il BE lo mette solo a falso (`auth_repository.set_deve_cambiare_password`). La
+  richiesta chiede il censimento dei punti in cui una password è scelta da qualcuno che non è il titolare, e
+  l'accensione lì. Se il censimento non ne trova, lo dice: allora l'interruttore non ha chi lo accende e torna a Tid;
 * B-12, nell'allegato: il filtro del backend sopra la RLS dei billing account ha il NULL capovolto rispetto al DB. È una
   segnalazione per il team BE/FE, da girare con la richiesta del giro che tocca il perimetro.
 * dal giro 0, area C2 (da girare con la prossima richiesta al team BE/FE): in `it.json` la frase di
@@ -298,6 +536,10 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
 * La ricerca (`fn_search_soggetti_universale`, `fn_search_stradario`): `%` e `_` del termine fanno da jolly; va con F-1.
 * D-21, più largo del censimento: **nessuna** delle quattro copie del guard del prezzo in attesa blocca
   `listino_versione_id`, `listino_riga_id` e `prezzo_resolver_context`.
+* EH-1 ha una gemella fuori da `script` (verifica del 2026-12-20): la madre `anagrafiche.fn_annulla_movimento_titolo_iva`
+  solleva ancora `E_TITOLO_IVA_ANNULLO_INCOERENTE` nei suoi due guard di parametro (id assente o non positivo, motivo
+  vuoto), prima di chiamare la check. Q-S-21 nomina solo la check: estendere la decisione alla madre lo dice Tid. Il
+  catalogo è allineato a ciò che il codice fa oggi.
 
 ### 8.2 Guide: residui di forma, per il giro dei metadati
 
@@ -316,3 +558,25 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
   funzioni dell'area F (elenco nella storia, §8.8).
 * Il seed di `config.scope_policy`, riga `EF_WHITELIST`, dice «whitelist vuota = accesso globale», falso (si ritira col
   registro, Q-S-1).
+
+## 9. L'analisi critica del piano (2026-12-20)
+
+Chiesta da Tid il 2026-12-20, dopo la chiusura del giro 0. Ha riletto brief, allegato e storia e ha verificato alcuni
+punti sulla doc auto-generata, sul catalogo di dbdev e nel repo. Il censimento ha retto; il piano dei giri aveva
+cinque difetti, corretti lo stesso giorno:
+
+1. **Scoperte verificate senza un giro.** A2-2 stava in §3.1 e in nessun giro. Le decisioni già accolte (Q-S-3, Q-S-5,
+   Q-S-7, Q-S-8, Q-S-9, Q-S-10, Q-S-12) non avevano una fase. A1-3, A2-3, C1-2, C1-4, D-7, EH-2, F-2, F-3, F-4 e G-2,
+   verificati nell'allegato, non comparivano nel brief. Corretto con la mappa del §4.6 e col giro 1b (§4.2).
+2. **Il giro 1 «senza decisioni» ne conteneva.** EH-1 e C1-1 avevano due strade ciascuno (ora Q-S-21 e Q-S-22);
+   G-3/G-4 rimandavano a Q-S-12 come se fosse aperta; D-3 non diceva chi cambia per primo; le quattro voci del §8.1
+   con «stesso giro» non erano nell'elenco.
+3. **L'elenco dei morti contraddiceva Q-S-9.** Le due `*_as_of`, il subentro e il conto predefinito stavano ancora fra
+   gli oggetti da ritirare. Corretto nel §3.4, diviso in «si ritirano» e «restano».
+4. **Ricadute BE mancanti.** Q-S-1 ed EH-1 hanno lettori nel backend che il §7 non nominava; il ritiro del registro
+   non citava la decisione che lo aveva creato.
+5. **Domande non ancora decidibili.** Q-S-15 e Q-S-18 chiedevano a Tid ciò che un censimento in sola lettura poteva
+   dire. Fatti (§5.1). Q-S-14 aveva una proposta che urta la cascata della FK.
+
+Ciò che l'analisi **non** ha fatto: non ha rieseguito le verifiche «dell'agente» dei rapporti, non ha lanciato pgTAP,
+non ha censito chi scrive sui componenti col prezzo in attesa (è il primo passo del giro di D-21, §4.4).

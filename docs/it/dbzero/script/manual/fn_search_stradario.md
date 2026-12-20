@@ -16,6 +16,8 @@
 >
 > * [script.fn_search_stradario_generale](/dbzero/script/funzioni/fn_search_stradario_generale) — la ricerca delle vie senza comune
 > * [script.fn_norm_via](/dbzero/script/funzioni/fn_norm_via) — la regola che scrive la colonna su cui si cerca
+> * [script.fn_norm_testo](/dbzero/script/funzioni/fn_norm_testo) — la stessa regola, applicata al testo cercato
+> * [script.fn_like_letterale](/dbzero/script/funzioni/fn_like_letterale) — il testo cercato come letterale
 > * [anagrafiche.fn_get_or_create_indirizzo_dettaglio](/dbzero/anagrafiche/funzioni/fn_get_or_create_indirizzo_dettaglio) — il civico sulla via scelta
 >
 > Guide:
@@ -45,25 +47,17 @@ La ricerca dei civici non è una funzione del database: il backend legge
 
 ### Che cosa propone
 
-* Almeno un criterio: il comune o un testo non vuoto (gli spazi in testa e in coda non contano).
-  Senza il comune il testo cerca in tutti i comuni.
+* Almeno un criterio: il comune o un testo non vuoto. Un testo di sola punteggiatura vale come
+  assente. Senza il comune il testo cerca in tutti i comuni.
 * Solo le vie **vive**: una via soppressa (fusa in un'altra, con `obsoleto_dal` valorizzata) non si
   propone più.
 * Solo le vie di un toponimo **attivo**.
 * Il testo si cerca dentro la forma normalizzata della via (`indirizzo_normalizzato`: toponimo e
-  nome in minuscolo, senza accenti né punteggiatura, per esempio «via roma»), senza distinguere
-  maiuscole e minuscole.
+  nome in minuscolo, senza accenti né punteggiatura, per esempio «via roma»), e passa prima dalla
+  stessa regola che ha scritto la colonna (`script.fn_norm_testo`): una via con apostrofo o accento
+  si trova scritta com'è («Sant'Angelo» trova «sant angelo»).
+* Il testo è un letterale (`script.fn_like_letterale`): `%` e `_` sono caratteri, non jolly.
 * Ordinate per forma normalizzata, al massimo il numero di righe richiesto (30 se non si dice).
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Il testo cercato non passa dalla regola che ha scritto la colonna.** La colonna è senza accenti
-  e con la punteggiatura cambiata in spazio, il testo cercato no: una via con apostrofo o accento
-  non si trova scrivendola come si scrive («sant'angelo» non trova niente, «sant angelo» sì).
-  La stessa cosa vale per `script.fn_search_stradario_generale`.
-* I caratteri `%` e `_` nel testo valgono come caratteri jolly.
 
 ---
 
@@ -76,10 +70,17 @@ La ricerca dei civici non è una funzione del database: il backend legge
 ### Test
 
 * `db/pgtap/script/test-fn-search-stradario.sql` — ricerca per comune, per testo e combinata, il
-  limite di righe, i due errori. Il testo usato è preso dalla colonna normalizzata, quindi non
-  prova un testo con accenti o apostrofi.
+  limite di righe, i due errori; con tre vie costruite, una via con l'apostrofo scritta com'è e il
+  `_` che non fa da jolly.
 * `db/pgtap/dbops/test-fusioni-comune-stradario-v1.sql` (test 31) — la via soppressa da una fusione
   non si propone.
+
+---
+
+### Note di migrazione
+
+* 2026-12-20 — il testo passa dalla normalizzazione della colonna e diventa un letterale: prima una
+  via con apostrofo o accento non si trovava scritta com'è, e `%` e `_` facevano da jolly.
 
 ---
 

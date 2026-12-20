@@ -1,0 +1,136 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PARAMETRO CHE MANCA: LA FRASE DICE IL CODICE, POI LA TABELLA
+#   script.fn_get_parameter_full: i due valori di E_ERRORE_PARAMETRI_TABELLA
+#   nell'ordine dei segnaposto.
+#   Brief: brief-db-revisione-script §4.2, giro 1a, G-5. Via di Tid, 2026-12-20.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   La frase a catalogo e' «Parametro:%s non trovato nella tabella: %s», e la
+#   chiamata passava prima la tabella e poi il codice: l'operatore leggeva
+#   «Parametro:config.parameters non trovato nella tabella: SYSTEM_...». Il
+#   presidio del catalogo controlla quanti valori, non in che ordine.
+#
+# -- IL CORPO ------------------------------------------------------------------
+#   Dal vivo (pg_get_functiondef su dbdev, 2026-12-20), che e' il 20261111-14:
+#   cambia l'ordine dei due valori. Testata ancorata come in quel changeSet.
+#   Attributi dal vivo: STABLE, INVOKER, nessun SET. Il COMMENT resta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261220-11-update-fn-get-parameter-full-valori-in-ordine-mctit.yaml
+
+  - changeSet:
+      id: 20261220-11-update-fn-get-parameter-full-valori-in-ordine
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_parameter_full: i valori di E_ERRORE_PARAMETRI_TABELLA nell'ordine della frase
+        (codice, poi tabella). Brief: brief-db-revisione-script §4.2 (G-5).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_parameter_full(
+                  p_code                 config.parameters.code%TYPE,
+                  p_emittente_fiscale_id config.parameter_overrides.emittente_fiscale_id%TYPE DEFAULT NULL,
+                  p_django_user_id       config.parameter_overrides.django_user_id%TYPE DEFAULT NULL,
+                  p_group_ids            integer[] DEFAULT NULL,   -- %TYPE[] non e' sintassi valida in PG
+                  p_function_name        config.parameter_overrides.function_name%TYPE DEFAULT NULL,
+                  p_categoria_cliente_id config.parameter_overrides.categoria_cliente_id%TYPE DEFAULT NULL)
+              RETURNS config.parameter_overrides.overridden_value%TYPE
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Cascata: user -> categoria_cliente -> group -> emittente -> function -> default.
+              -- Ogni livello usa l'uguaglianza: se il suo ambito e' NULL non trova righe
+              -- e si salta da solo.
+              -- p_group_ids resta integer[] esplicito: %TYPE[] non e' sintassi valida in PG.
+              DECLARE
+                  v_param_id  config.parameters.id%TYPE;
+                  v_default   config.parameters.default_value%TYPE;
+                  v_result    config.parameter_overrides.overridden_value%TYPE;
+              BEGIN
+                  SELECT id, default_value
+                    INTO v_param_id, v_default
+                    FROM config.parameters
+                   WHERE code = p_code;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'fn_get_parameter_full',
+                          'E_ERRORE_PARAMETRI_TABELLA',
+                          jsonb_build_object(
+                              'codice_parametro', p_code,
+                              'nome_tabella',      'config.parameters'
+                          ),
+                          NULL::uuid,
+                          -- Nell'ordine dei segnaposto della frase: «Parametro:%s non
+                          -- trovato nella tabella: %s».
+                          p_code::text,
+                          'config.parameters'
+                      );
+                  END IF;
+
+                  SELECT COALESCE(
+                      -- 1. user (massima priorita')
+                      (SELECT po.overridden_value
+                         FROM config.parameter_overrides po
+                        WHERE po.parameter_id    = v_param_id
+                          AND po.django_user_id  = p_django_user_id
+                          AND po.attivo          = true
+                        LIMIT 1),
+                      -- 2. categoria_cliente (vince su group ed emittente)
+                      (SELECT po.overridden_value
+                         FROM config.parameter_overrides po
+                        WHERE po.parameter_id         = v_param_id
+                          AND po.categoria_cliente_id = p_categoria_cliente_id
+                          AND po.attivo               = true
+                        LIMIT 1),
+                      -- 3. group (tie-break per id)
+                      (SELECT po.overridden_value
+                         FROM config.parameter_overrides po
+                        WHERE po.parameter_id    = v_param_id
+                          AND po.django_group_id = ANY(p_group_ids)
+                          AND po.attivo          = true
+                        ORDER BY po.id
+                        LIMIT 1),
+                      -- 4. emittente
+                      (SELECT po.overridden_value
+                         FROM config.parameter_overrides po
+                        WHERE po.parameter_id          = v_param_id
+                          AND po.emittente_fiscale_id  = p_emittente_fiscale_id
+                          AND po.attivo                = true
+                        LIMIT 1),
+                      -- 5. function
+                      (SELECT po.overridden_value
+                         FROM config.parameter_overrides po
+                        WHERE po.parameter_id  = v_param_id
+                          AND po.function_name = p_function_name
+                          AND po.attivo        = true
+                        LIMIT 1),
+                      -- 6. default
+                      v_default
+                  ) INTO v_result;
+
+                  RETURN v_result;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' quello di 20261111-14.
+              SELECT 1;

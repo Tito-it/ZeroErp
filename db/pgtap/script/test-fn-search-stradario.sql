@@ -11,6 +11,17 @@
 --   6. Rispetto p_limit
 --   7. Errore: nessun criterio (entrambi NULL)
 --   8. Errore: p_comune_id <= 0
+--   9. script.fn_like_letterale rende letterali '%', '_' e '\'
+--  10. Una via con l'apostrofo si trova scritta com'e' («Sant'Angelo»)
+--  11. '_' nel termine e' un carattere, non un jolly
+--  12. fn_search_stradario_generale: l'apostrofo, come il 10
+--
+-- rev 2026-12-20 (brief-db-revisione-script F-1, 20261220-01 ... -03): il
+--   termine passa da script.fn_norm_testo, la forma in cui il trigger scrive
+--   indirizzo_normalizzato, e da script.fn_like_letterale. I test 10-12
+--   costruiscono le loro vie (tre righe di config.stradario_generale e di
+--   config.stradario, nel ROLLBACK): prima il 10 e il 12 non trovavano niente
+--   e l'11 trovava anche «ZQAW».
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -29,7 +40,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(8);
+SELECT plan(12);
 
 -- =========================================================
 -- Setup: trovare un comune con almeno una via
@@ -142,6 +153,48 @@ SELECT throws_matching(
     'p_comune_id deve essere',
     '8. Errore p_comune_id negativo'
   );
+
+-- =========================================================
+-- 9) Il building block del letterale
+-- =========================================================
+SELECT is(
+    script.fn_like_letterale('50%_a\b'),
+    '50\%\_a\\b',
+    '9. fn_like_letterale: ''%'', ''_'' e ''\'' diventano letterali nel pattern LIKE');
+
+-- =========================================================
+-- 10-12) Le vie costruite: un apostrofo, un '_' e il suo gemello
+-- =========================================================
+CREATE TEMP TABLE tmp_vie_f1 (id integer, descrizione text);
+WITH t AS (SELECT id FROM config.toponomastica WHERE attivo ORDER BY id LIMIT 1),
+     i AS (INSERT INTO config.stradario_generale (toponomastica_id, descrizione, descrizione_breve)
+           SELECT t.id, v.d, left(v.d, 50)
+             FROM t, (VALUES ('PGTAP SANT''ANGELO ZQX'), ('PGTAP ZQ_W'), ('PGTAP ZQAW')) v(d)
+           RETURNING id, descrizione)
+INSERT INTO tmp_vie_f1 SELECT * FROM i;
+
+INSERT INTO config.stradario (comune_id, stradario_generale_id, codice_postale_id)
+SELECT c.comune_id, v.id, c.codice_postale_id
+  FROM (SELECT s.comune_id, s.codice_postale_id FROM config.stradario s ORDER BY s.id LIMIT 1) c,
+       tmp_vie_f1 v;
+
+SELECT is(
+    (SELECT string_agg(r.denominazione, ',') FROM script.fn_search_stradario(
+        p_search := 'Sant''Angelo zqx', p_limit := 5) r),
+    'PGTAP SANT''ANGELO ZQX',
+    '10. La via con l''apostrofo si trova scritta com''e'': il termine passa dalla normalizzazione della colonna');
+
+SELECT is(
+    (SELECT string_agg(r.denominazione, ',' ORDER BY r.denominazione) FROM script.fn_search_stradario(
+        p_search := 'pgtap zq_w', p_limit := 5) r),
+    'PGTAP ZQ_W',
+    '11. ''_'' nel termine e'' un carattere: «zq_w» non trova «ZQAW»');
+
+SELECT is(
+    (SELECT count(*)::int FROM script.fn_search_stradario_generale(
+        p_search := 'Sant''Angelo zqx', p_limit := 5) r),
+    1,
+    '12. fn_search_stradario_generale trova la via con l''apostrofo scritta com''e''');
 
 SELECT * FROM finish();
 ROLLBACK;

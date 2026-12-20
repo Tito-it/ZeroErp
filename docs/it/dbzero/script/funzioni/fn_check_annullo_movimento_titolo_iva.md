@@ -48,17 +48,18 @@ DECLARE
 BEGIN
     -- Guard di parametro: un id assente o non positivo non esce da
     -- nessuna interfaccia, lo produce un chiamante rotto — quindi
-    -- e' TECNICO, e la frase nomina il parametro perche' il
-    -- lettore e' chi ha scritto la chiamata.
+    -- e' il codice tecnico di chiamata, E_PARAMETRO_INVALIDO, come
+    -- nelle altre fn_check_*, e non E_TITOLO_IVA_ANNULLO_INCOERENTE,
+    -- che e' la regola di coerenza dell'annullo. La frase nomina il
+    -- parametro perche' il lettore e' chi ha scritto la chiamata.
     IF p_movimento_id IS NULL OR p_movimento_id <= 0 THEN
         PERFORM script.fn_log_and_raise_error(
             'script','fn_check_annullo_movimento_titolo_iva',
-            'E_TITOLO_IVA_ANNULLO_INCOERENTE',
+            'E_PARAMETRO_INVALIDO',
             jsonb_build_object('parametro','p_movimento_id',
                                'valore', p_movimento_id),
             NULL::uuid,
-            COALESCE(p_movimento_id::text, 'assente'),
-            'identificativo del movimento non valido');
+            'movimento_id obbligatorio (>0)');
     END IF;
 
     SELECT m.id, m.titolo_iva_id, m.tipo_movimento, m.imponibile,

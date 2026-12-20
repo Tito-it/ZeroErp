@@ -40,6 +40,12 @@ Una corsa saltata (la corsia era occupata quando si è aperta) non ha fatto lavo
 
 ---
 
+### ⛔ Una corsa che non esiste non si chiude
+
+Un id che il giornale non ha è un chiamante rotto: la funzione lo rifiuta con `E_JOB_RUN_NON_TROVATA`, un errore tecnico. Prima di rifiutare rilascia il lucchetto della corsia, se ne riceve la chiave: il lucchetto è di sessione e non segue l'annullamento della transazione, e senza il rilascio la corsia resterebbe chiusa fino alla fine della connessione, con le corse delle altre connessioni saltate senza un errore visibile.
+
+---
+
 ### Il lucchetto si rilascia solo se lo si possiede
 
 Il lucchetto si rilascia se la corsia è passata e la riga era ancora aperta. Una seconda chiusura della stessa corsa non possiede più il lucchetto, e non tenta di rilasciarlo. La corsia deve essere la stessa dell'apertura, e la chiamata deve venire dalla stessa connessione: il lucchetto è di sessione.
@@ -58,15 +64,10 @@ Il backend, alla fine di ogni corsa che ha potuto procedere.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* Un id che non esiste nel giornale non dà errore: la funzione non aggiorna niente e non rilascia il lucchetto, che resta preso fino alla fine della connessione. È lo stesso guasto silenzioso contro cui è nata la sede unica della chiave: le corse delle altre connessioni risultano saltate, senza che nessuno abbia sbagliato in modo visibile.
-
----
-
 ### Codici errore
 
 * `E_JOB_RUN_SALTATA_NON_CHIUDIBILE` — la corsa da chiudere è una corsa saltata.
+* `E_JOB_RUN_NON_TROVATA` — la corsa da chiudere non esiste nel giornale.
 
 ---
 
@@ -75,7 +76,7 @@ Il backend, alla fine di ogni corsa che ha potuto procedere.
 * `db/pgtap/maintenance/test-job-run-registrazione.sql` — l'apertura e la chiusura di una corsa.
 * `db/pgtap/maintenance/test-job-run-saltata-v1.sql` — la chiusura di una corsa saltata è rifiutata.
 * `db/pgtap/maintenance/test-job-run-sqlstate-e-codice-v1.sql` — il codice del backend e lo SQLSTATE nei loro campi.
-* `db/pgtap/maintenance/test-job-run-lucchetto-corsia-v1.sql` — la chiusura rilascia il lucchetto della corsia.
+* `db/pgtap/maintenance/test-job-run-lucchetto-corsia-v1.sql` — la chiusura rilascia il lucchetto della corsia, anche quando rifiuta una corsa che non esiste.
 * `db/pgtap/maintenance/test-app-definer-dichiarate-v1.sql`, `db/pgtap/maintenance/test-app-postura-job-run-log-v1.sql` — i privilegi dell'applicazione.
 
 ---
@@ -85,6 +86,7 @@ Il backend, alla fine di ogni corsa che ha potuto procedere.
 * 2026-10-10 — la chiusura di una corsa saltata diventa un errore; prima era tollerata.
 * 2026-10-16 — entra lo SQLSTATE, in un campo suo: prima si perdeva dietro il nome dell'eccezione, e il codice del backend resta quello che era.
 * 2026-12-15 — la chiave del lucchetto passa a `script.fn_chiave_lucchetto_job_run`, la stessa dell'apertura.
+* 2026-12-20 — la chiusura di una corsa che non esiste diventa un errore, `E_JOB_RUN_NON_TROVATA`, e rilascia prima il lucchetto della corsia; prima non faceva niente e lo lasciava preso.
 
 ---
 
