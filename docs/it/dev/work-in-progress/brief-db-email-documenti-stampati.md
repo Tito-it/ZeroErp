@@ -2,7 +2,13 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-20
 
-**Riparte: Tid, col via allo sviluppo.** La verifica critica del 2026-12-19 (§2.6) ha corretto il brief dove il
+**Riparte: Tid, col via allo sviluppo.** La seconda verifica critica (2026-12-20, §2.7), fatta sul catalogo e sul
+codice BE dopo le D-15 … D-27, ha trovato diciotto fatti: tredici correggono il testo dei lotti, cinque chiedevano
+una scelta (D-28 … D-32, §3-ter), e Tid le ha accolte tutte come proposte lo stesso giorno. Il giro non è iniziato,
+e nessun changeSet è scritto. Al via la sessione DB parte dal lotto 0 (§6), poi i lotti A … H (§5), letti insieme
+al §2.7.
+
+⚠️ Il resto di questo paragrafo è la storia prima della seconda verifica. La verifica critica del 2026-12-19 (§2.6) ha corretto il brief dove il
 catalogo bastava a decidere, e ha aperto le scelte D-15 … D-27, con la regola nuova di Tid «nessuno vede tutte le
 mail, nemmeno il super admin: si lavora dentro un'azienda scelta» (D-15). Il 2026-12-20 Tid le ha accolte tutte
 come proposte (§3-bis). Il giro non è iniziato, e nessun changeSet è scritto. Al via la sessione DB parte dal lotto 0 (§6),
@@ -13,6 +19,8 @@ poi i lotti A … H (§5).
 | 1 | ✅ Tid | D-11 … D-14, accolte come proposte (2026-12-19) | §3 | — |
 | 1-ter | ✅ sessione DB | La verifica critica: le correzioni nel brief, le scelte in §3-bis (2026-12-19) | §2.6, §3-bis | — |
 | 1-quater | ✅ Tid | D-15 … D-27, accolte come proposte (2026-12-20) | §3-bis | — |
+| 1-quinquies | ✅ sessione DB | La seconda verifica critica: le correzioni e le scelte (2026-12-20) | §2.7, §3-ter | — |
+| 1-sexies | ✅ Tid | D-28 … D-32, accolte come proposte (2026-12-20) | §3-ter | — |
 | 1-bis | Tid | Il via allo sviluppo | — | — |
 | 2 | sessione DB | Il giro: pgTAP rossi, changeSet per lotti, prova sullo scratch, doc `manual/` e guide | §5, §6 | 1-bis |
 | 3 | sessione DB | `/verifica-db`, in una sessione nuova | — | 2 |
@@ -20,11 +28,13 @@ poi i lotti A … H (§5).
 | 5 | team BE/FE | Il giro BE e il giro FE dell'analisi, con le richieste del §7 | analisi §6.2, §6.3; qui §7 | 4 |
 | 6 | sessione DB | Archiviazione di questo brief; l'analisi resta aperta fino al collaudo | — | 5 |
 
-**Decisioni aperte di Tid:** nessuna. Prese: D-11 … D-14, come proposte (2026-12-19), con la D-12 e la D-13
-corrette dalla verifica (§3); la correzione del COMMENT di `fn_get_sorgente_emittente_sr_id` entra nel giro
-(2026-12-19, §5 lotto H); D-15 (a, b, c) … D-27, come proposte (2026-12-20, §3-bis).
-**Da committare:** questo brief (verifica critica e decisioni D-15 … D-27), e la testata e i marcatori ⚠️ di
-[analisi-email-documenti-stampati](analisi-email-documenti-stampati.md) (2026-12-19, 2026-12-20).
+**Decisioni aperte di Tid:** nessuna. Prese: D-28 … D-32, come proposte (2026-12-20, §3-ter); D-11 … D-14, come proposte (2026-12-19), con
+la D-12 e la D-13 corrette dalla verifica (§3); la correzione del COMMENT di `fn_get_sorgente_emittente_sr_id` entra
+nel giro (2026-12-19, §5 lotto H); D-15 (a, b, c) … D-27, come proposte (2026-12-20, §3-bis), con la D-11, la D-15c,
+la D-21 e la D-25 corrette dalla seconda verifica (§2.7 W8, W6, W2, W9).
+**Da committare:** la seconda verifica e le sue decisioni (§2.7, §3-ter e i marcatori ⚠️ di questo brief), la testata di
+[analisi-email-documenti-stampati](analisi-email-documenti-stampati.md) e la riga del cantiere in
+`.codex/PROJECT_CONTEXT.md` (2026-12-20). Il resto è già committato.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-19, su richiesta di Tid. **A chi:** Tid, poi la sessione DB
 > che costruisce, poi il team BE/FE.
@@ -59,9 +69,14 @@ corrette dalla verifica (§3); la correzione del COMMENT di `fn_get_sorgente_emi
 > | [sorgente-polimorfa](../../guide/sorgente-polimorfa.md) | ⚠️ mancava al primo giro, trovata dalla verifica (2026-12-19, script rilanciato su 14 oggetti): è la guida di `config.sorgenti` e della gemella del lotto C. **Indietro**: §4 («chi fa che cosa») non ha la riga «chi è la controparte?», e §7 («Aggiungere una tabella che nasce da») non chiede la colonna della controparte (D-11). Si aggiorna nel lotto H |
 > | [gestione-mail](../../guide/gestione-mail.md), sulla D-15 | **contraddetta: cambio di modello deciso (D-15, Tid, 2026-12-20)**: §«Ambito e visibilità» dà all'ADMIN le mail `REPARTO` e `OPERATORE` delle aziende del suo perimetro, che per il super admin è l'universo. È il cambio di modello della D-15, che restringe per la sola mail la decisione del 2026-08-17 («il super admin è l'unico attore multi-emittente», `fn_get_emittenti_scope_pk_ids`). Si aggiorna nel lotto H |
 >
+> | [processi-automatici-classe-e-identita](../../guide/processi-automatici-classe-e-identita.md) | ⚠️ mancava, trovata dalla seconda verifica (2026-12-20, script su 17 oggetti) per `dbops.vw_email_da_guardare`: **coerente**. Il presidio resta «dovuta da più di un'ora»; cambia sotto di lui la vista della coda (§2.7 W2), non la sua domanda |
+> | [configurazione-e-gestione-parametri](../../guide/configurazione-e-gestione-parametri.md) | ⚠️ mancava, trovata dalla seconda verifica per `config.parameters` (D-26): **coerente**, i due parametri nuovi sono parametri tabellari come gli altri (§2.7 W14) |
+> | [gestione-mail](../../guide/gestione-mail.md), dalla seconda verifica | **indietro** anche in §«Allegati» (formati e limiti dal DB: D-14, D-26), §«Coda email e retry» (chi riprova: D-28; la `PENDING` in invio: D-21) e §«Settings Django» (i due limiti). Si aggiornano nel lotto H |
+>
 > **Orfano:** `script.fn_scope_email_ambito` (e la sua gemella `_perimetro`): è la regola di chi vede una mail, un
 > concetto del dominio. La guida `gestione-mail` ne descrive il contenuto senza nominarla: il lotto H la aggiunge
-> al suo «Vedi anche».
+> al suo «Vedi anche». Con la seconda verifica anche `config.vw_email_in_coda`, la sede di «che cosa è in coda»
+> (§2.7 W2): stessa guida, stesso «Vedi anche».
 
 ---
 
@@ -74,6 +89,8 @@ corrette dalla verifica (§3); la correzione del COMMENT di `fn_get_sorgente_emi
   * [x] D-14: dove stanno i formati ammessi per gli allegati email (§3) — 2026-12-19
   * [x] La verifica critica: correzioni nel brief (§2.6) — 2026-12-19
   * [x] D-15 … D-27, le scelte della verifica e la regola «un'azienda scelta» (§3-bis) — 2026-12-20
+  * [x] La seconda verifica critica: correzioni nel brief (§2.7) — 2026-12-20
+  * [x] D-28 … D-32, le scelte della seconda verifica (§3-ter) — 2026-12-20
 * **Fase 1 — Il giro DB** (sessione DB, §5)
   * [ ] Lotto 0: i pgTAP rossi (§6)
   * [ ] Lotto A: cataloghi e vocabolari
@@ -215,6 +232,33 @@ lotto indicato; dove serve una scelta, rimanda a §3-bis.
 | V13 | `test-grammatica-catalogo-sorgenti-entita-v1` controlla solo `target_table` (test 7); nessun pgTAP presidia `label_selector` | Il presidio «la colonna dichiarata esiste» nasce lì, per `label_selector` e per la colonna della controparte (lotto A) |
 | V14 | Una mail `SISTEMA` ha `emittente_fiscale_id` NULL; `documenti_generati.emittente_fiscale_id` è NOT NULL | Un allegato `DOCUMENTO` su una mail `SISTEMA` va rifiutato esplicitamente (`IS DISTINCT FROM`), non lasciato al NULL (lotto E, T2) |
 
+### 2.7 La seconda verifica critica (2026-12-20): ciò che il catalogo e il codice aggiungono
+
+Letti su dbdev (policy, corpi, vincoli, viste) e sul codice BE in sola lettura, dopo le D-15 … D-27. Le righe V1 … V14
+del §2.6 sono riconfermate. Dove il catalogo basta a decidere la correzione è scritta qui e vale sul testo dei lotti;
+dove serve una scelta, rimanda a §3-ter.
+
+| # | Fatto | Conseguenza |
+| --- | --- | --- |
+| W1 | Dal drawer un invio fallito scrive sul registro `FAILED` con `tentativi = 1` e `max_tentativi = 3` (default della colonna), e riporta la bozza a `DRAFT`. Quella riga è **in coda** (`config.vw_email_in_coda`: `FAILED` con tentativi residui e `prossimo_tentativo` NULL): il job la rispedisce al giro dopo, e `retry_log_entry` aggiorna solo il registro. La bozza resta `DRAFT` con una mail partita; se l'operatore preme di nuovo «invia» nasce una seconda riga e la mail parte due volte | Una mail ha **due** padroni del nuovo tentativo: il job (sulla riga di registro) e l'operatore (sulla bozza). Il lotto G lo conserva («di nuovo `DRAFT` sul fallimento, come fa oggi il BE») e contraddice la D-18 (fallita solo a tentativi esauriti). Tocca anche D-13 (la bozza si modifica mentre la riga vecchia è in coda) e D-19 (si annulla una bozza la cui riga il job spedirà): D-28 |
+| W2 | La conferma (lotto G) è una chiamata di funzione: la transazione si chiude **prima** dello SMTP, che il BE tiene fuori da ogni transazione (`confirm_and_send`, fix #16). E la sede di «che cosa è in coda» è `config.vw_email_in_coda`, che prende le `PENDING` **sempre**, senza guardare `prossimo_tentativo`; la legge anche il presidio `dbops.vw_email_da_guardare` | D-21: `FOR UPDATE SKIP LOCKED` non è praticabile, il lucchetto non sopravvive alla conferma. Resta `prossimo_tentativo` nel futuro, e chiede di **cambiare la vista** (`PENDING` dovuta solo se `prossimo_tentativo` è NULL o passato), che il brief non nominava. Se il BE muore fra conferma e SMTP, alla scadenza il job la riprende: è anche il recupero delle `READY` rimaste a metà. Lotto G; T12 |
+| W3 | `rls_email_allegato_ambito` vale per tutti i comandi e chiede solo che il padre **si veda** (`EXISTS` sul padre, sotto le policy di lettura del padre) | Con la policy `FOR SELECT` della D-15a chi ha `consulta_email_tutte` vede la bozza del collega, quindi **scrive** i suoi allegati (INSERT, UPDATE, DELETE finché è `DRAFT`). Il lotto D diceva «eredita la lettura e la scrittura dei padri»: eredita la sola lettura, per ogni comando. La policy degli allegati si divide: `FOR SELECT` con l'`EXISTS` di oggi; le scritture con un `EXISTS` che ricalcola sul padre il predicato **delle scritture** (`fn_scope_email_ambito_perimetro` sulle colonne del padre, senza il ramo dell'azione). T1 lo prova già |
+| W4 | Il guard degli allegati rifiuta **ogni** INSERT che non sia su una bozza `DRAFT` (riga col solo `email_log_id`: `E_EMAIL_ALLEGATO_NON_BOZZA`; riga con la bozza `READY`: idem). Oggi alla storia di una mail non si aggiunge un allegato, e `zeroerp_app` ha `INSERT` sulla tabella | La copia della D-20 è un INSERT di una riga legata al registro, a bozza `READY`: il guard va aperto, ed è una garanzia ritirata che il §4 non censiva. Va detto **quando** l'INSERT è ammesso, o chi scrive sotto RLS aggiunge allegati a una mail spedita: D-29 |
+| W5 | `fn_check_azione_processo` applica il **tetto d'area**: l'area dell'azione deve arrivare al suo `livello_minimo_area` (`fn_area_consente_azione`). Tutte le 44 azioni del catalogo lo hanno a `TUTTO` | La D-23 (area `config`) è a metà: con `TUTTO`, `invia_email` passa solo a chi ha l'area `config` per intero, cioè a chi amministra, ed è la porta chiusa che l'analisi §1.2 punto 5 vuole aprire. Serve il livello minimo delle due azioni: D-30 |
+| W6 | `config.user_emittenti_fiscali` ha `UNIQUE (auth_user_id)`: un operatore ha **una** azienda. Il BE dà la scelta al solo super admin (`puo_scegliere`), e la scelta è il claim del token, che l'autenticazione scrive in `app.current_emittente_id` per tutta la sessione | L'«operatore multi-azienda» della D-15c e del lotto D il modello non lo ammette: il perimetro è NULL (super admin senza scelta), una azienda, o vuoto. Il ramo «più aziende senza scelta» resta scritto fail-closed ma non ha un test (T1-bis: il caso non si costruisce) né una richiesta al BE. La D-15c si riduce a: sceglie solo il super admin |
+| W7 | Col perimetro NULL che vale «nessuna», il super admin in modalità globale non passa nemmeno il `WITH CHECK`: la bozza dal documento (che lui vede, la D-15 tocca solo la mail) finisce in un rifiuto di RLS senza codice. Il §7 fa «impostare al BE l'azienda del documento» per lo storico: non è il meccanismo che c'è (claim → GUC all'autenticazione), è un `set_config` per richiesta, con le trappole note (`_cursore_scope_di_diritto`) | Va deciso che cosa fa il super admin senza azienda scelta davanti a un documento: D-31. In ogni caso il motivo entra nella capability del lotto G, non resta un 42501 |
+| W8 | Le colonne di ruolo di `vendite.ordini`, `vendite.ddt`, `vendite.resi` stanno in **due** FK: quella semplice verso `soggetti_ruoli` e quella composta verso `billing_account` (§2.2). E per queste sorgenti (e per `shop.ricevute`) la colonna dichiarata è il ruolo | D-11 corretta: (1) il tipo della colonna si legge dalla FK **a una colonna sola** (`cardinality(conkey) = 1`), o la risposta è ambigua; (2) la «coppia» non esce dalla sola colonna dichiarata: quando è un ruolo, il conto si prende da `billing_account_id` **per presenza** nella tabella (FK semplice verso `billing_account`), NULL dove è nullable e vuoto (bolla, reso). Senza, l'istanza dei contatti si perde proprio su ordine, bolla, reso e ricevuta. Lotto A (presidio), lotto C, T5 |
+| W9 | `vendite.ddt.vettore_soggetto_ruolo_id` ha la FK verso `anagrafiche.vettori(soggetto_ruolo_id)`, non verso `soggetti_ruoli` | Il presidio del lotto A («FK verso `soggetti_ruoli` o `billing_account`») rifiuterebbe il vettore, l'esempio della D-25. Per le «altre parti» il presidio ammette anche la FK verso una colonna che a sua volta è FK di `soggetti_ruoli.id` (la specializzazione del ruolo); il valore resta un id di ruolo |
+| W10 | La bozza nasce con `oggetto` e `corpo_html` NOT NULL, già resi. Oggi li rende Python (`resolve_and_render`: `render_template` per `{{…}}`, `render_html` che rende testo ogni valore). `fn_email_bozza_da_documento(p_documento_generato_id, p_ambito)` non riceve testi | Non è scritto chi rende il template `INVIO_DOCUMENTO`. Reso nel DB è un secondo motore accanto a quello Python (la stessa regola, compresa la protezione dell'HTML, in due livelli): D-32 |
+| W11 | L'esito lo scrive anche il job, con l'utente tecnico dell'azienda (`giro_per_azienda`: identità e azienda attiva). Un utente tecnico non ha azioni di processo se nessuno gliele dà | «Tutti con `fn_guard_azione(…, 'invia_email')`» non vale per `fn_email_chiudi_esito`: la sua porta è l'azione **oppure** l'identità viva del processo (`script.fn_scope_identita_processo(…, 'send_pending_emails')`, la stessa sede della policy). Chiudere un esito non è spedire. T8 lo prova dai due chiamanti |
+| W12 | `config.formati_file` ha sette formati (pdf, gif, jpg, png, svg, webp, css). `ALLOWED_MIME_TYPES` ne ha dieci, e sei non sono nel vocabolario: docx, xlsx, xls, doc, txt, csv. `email_allegato.mime_type` è `varchar(100)` e `nome_file` `varchar(255)`; sul file della stampa sono `varchar(120)` e `text` | Lotto A: le sei righe nuove entrano prima in `config.formati_file` (seed di catalogo), poi l'abbinamento. Lotto B: le due colonne di `email_allegato` si allineano a quelle del file della stampa, o il verbo che allega dà 22001 su un nome lungo |
+| W13 | `config.email_template` è già sotto `script.trgfn_seed_primo_impianto('COLONNA', chiave, colonne dell'utente)`: oggetto, corpo e `attivo` sono dell'utente dal primo tocco, per ogni template | La D-24 è già la regola della tabella: nessun meccanismo nuovo. Manca invece nel lotto B: `sorgente_tipo_id` entra nell'elenco delle colonne **chiave** di quel trigger (DROP e CREATE del trigger) oltre che in `uq_email_template_codice_uo_tp_lingua` |
+| W14 | La sede dei parametri c'è: `config.parameters` con gli override, e i gemelli `documenti_allegato_upload_max_mb`, `documenti_pdf_generato_max_mb` | D-26: due parametri lì, sullo stesso modello di nome e di tipo (`INTERO_POSITIVO`); `ammette_override` si decide scrivendo |
+| W15 | Il BE non cancella mai una riga di `email_outbox` (nessun `DELETE` nel repository né altrove): annulla. Il guard di cancellazione è il BB condiviso `vendite.trgfn_doc_guard_delete_solo_bozza` | §4, riga della D-19: chiusa per il BE. Il «suo codice» è un ramo nel BB condiviso, come quello dei contratti successivi: non `E_DELETE_DOC_CON_RIGHE`, che direbbe una cosa falsa |
+| W16 | Le policy permissive dello stesso comando si sommano | Lotto D: non serve dividere la policy `*` in tre. Resta com'è (lettura e scrittura sull'ambito), e si **aggiunge** la sola `FOR SELECT` dell'azione. Dividerla senza lasciare una `FOR SELECT` con la regola d'ambito toglierebbe la lettura a tutti gli altri |
+| W17 | «Tentativi esauriti» lo dicono la vista della coda (`tentativi < max_tentativi`), il guard del registro (lotto E) e il verbo dell'esito (D-18) | Tre sedi dello stesso significato: un predicato solo in `script`, usato dai tre (regola del 2). Dice anche di `RETRY` a tentativi finiti, che il lotto E non nominava: è terminale come `FAILED` |
+| W18 | Chi scrive fuori dall'outbox (approvazioni prezzo, digest dei presidi, inviti, reset, iscrizione) scrive solo `SISTEMA` | La D-15 non li tocca: l'elenco «non chiuso» del §7 è chiuso per l'outbox, lo scrive solo `email_outbox_service` |
+
 ---
 
 ## 3. Le decisioni nuove (Tid) — accolte come proposte il 2026-12-19
@@ -271,6 +315,21 @@ imposta da lì (§7).
 
 ---
 
+## 3-ter. Le scelte della seconda verifica — accolte come proposte il 2026-12-20
+
+Cinque, tutte dal §2.7. Tid le ha accolte tutte nella colonna «Decisione» (2026-12-20). Nessuna riapre una decisione presa: la D-28 completa la D-18, la D-29 la D-20, la D-30 la
+D-23, la D-31 la D-15, la D-32 il lotto G.
+
+| # | Domanda, in breve | Decisione (la proposta, accolta) | Alternativa scartata |
+| --- | --- | --- | --- |
+| D-28 | Una mail spedita dal drawer fallisce: **chi riprova**? Oggi tutti e due, il job da solo e l'operatore dalla bozza, e la mail può partire due volte (§2.7 W1) | **Il job.** La bozza resta `READY` («in invio») finché il job non ha un esito finale; torna `DRAFT` solo a tentativi esauriti, e allora riprova l'operatore. È ciò che la D-18 già dice («fallita quando il job ha finito i tentativi»). Sul caso di partenza: primo invio fallito, la bozza non torna modificabile, il job la rispedisce, l'esito chiude bozza e registro insieme; nessun secondo «invia» possibile nel mezzo | **L'operatore.** Il fallimento dal drawer chiude la riga di registro (fuori dalla coda), la bozza torna `DRAFT` subito. Il job non ritenta mai una mail nata da una bozza, e la D-18 va riscritta: per queste mail «definitivo» è il primo fallimento |
+| D-29 | Con la D-20 gli allegati si **copiano** sulla riga di registro: è un INSERT nella storia di una mail, che oggi il guard vieta sempre (§2.7 W4). Quando è ammesso? | Solo su una riga di registro **mai tentata** (`PENDING`, `tentativi = 0`) e legata a una bozza `READY`: l'istante della conferma. Dopo il primo tentativo la storia è chiusa come oggi. Entra nel §4 come garanzia ritirata | Solo dal verbo, con una porta dichiarata (verbo `SECURITY DEFINER` e GUC di porta): più stretto, ma la conferma non gira più sotto la RLS di chi chiama |
+| D-30 | Le due azioni stanno in `config` (D-23), e ogni azione ha un **livello minimo d'area**: oggi tutte chiedono l'area per intero (§2.7 W5). Con quel minimo spedisce solo chi amministra | `invia_email` col minimo più largo (l'azione decide da sola, l'area non fa da tetto); `consulta_email_tutte` col minimo di oggi (`TUTTO`): vedere la posta dei colleghi resta di chi amministra l'area. Al lotto 0 si prova l'operatore **senza** riga per l'area `config` | Spostare `invia_email` in un'area che l'operatore ha già (`documenti`), col minimo di oggi: riapre la D-23, e le mail da pratica starebbero sotto `documenti` |
+| D-31 | Il super admin **senza azienda scelta** apre un documento (lo vede) e vuole la mail o il suo storico (§2.7 W7) | **Niente mail finché non sceglie**, in lettura e in scrittura: lo storico dice «scegli un'azienda», «Invia per email» è spento col motivo dalla capability. Una regola sola, quella della D-15, e nessun secondo modo di impostare l'azienda | Il BE restringe all'azienda del documento per quella richiesta (il §7 di oggi, solo per lo storico): comodo, ma «un'azienda scelta» diventa «scelta dal programma», e va esteso alla scrittura |
+| D-32 | Chi **rende** il testo `INVIO_DOCUMENTO` (variabili, protezione dell'HTML)? Oggi rende Python; il verbo della bozza non riceve testi (§2.7 W10) | **Il BE**, col motore che ha: chiede il template al DB (lotto F), lo rende, e passa oggetto e corpo al verbo, che fa tutto il resto (azienda, controparte, ambito, allegati, destinatario). Un motore solo | Il verbo rende nel DB: una chiamata sola, ma un secondo motore da tenere uguale al primo |
+
+---
+
 ## 4. Garanzie ritirate (censimento lato DB, 2026-12-19)
 
 Il censimento DB va riconfermato al lotto 0 con `pg_depend`, `prosrc` e i pgTAP. Quello applicativo è la
@@ -283,7 +342,9 @@ richiesta del §7.
 | `fn_scope_email_ambito_perimetro` | «una mail `OPERATORE` la vede solo l'autore o il super admin» | le due policy; `fn_scope_email_ambito`; `dbops.vw_email_da_guardare`; i pgTAP `rls/test-rls-email-*` | le policy e la composizione si adeguano nel lotto D; la vista del presidio legge come chi la apre: da rileggere al lotto 0 |
 | `email_outbox.destinatario NOT NULL` (D-13) | «ogni bozza ha un destinatario» | `fn_get_stato_testata_documento` (legge l'outbox come sorgente `EMAIL`) | ✅ non ne dipende: per `EMAIL` legge solo `stato` e `oggetto` (verifica, 2026-12-19, §2.6 V12) |
 | `fn_get_emittenti_scope_pk_ids` = `NULL` → «tutte le mail» (D-15) | «il super admin vede la posta di tutte le aziende» | le due policy della mail, `fn_scope_email_ambito`, `dbops.vw_email_da_guardare` | le policy e la composizione si adeguano nel lotto D; la vista del presidio va riletta al lotto 0 (chi la apre senza azienda scelta non vede più niente) |
-| `fk_email_log_outbox ON DELETE SET NULL` (D-19) | «una bozza si cancella anche se ha un tentativo nel registro» | il guard di cancellazione della bozza (`vendite.trgfn_doc_guard_delete_solo_bozza`), il BE | da censire al lotto 0 |
+| `fk_email_log_outbox ON DELETE SET NULL` (D-19) | «una bozza si cancella anche se ha un tentativo nel registro» | il guard di cancellazione della bozza (`vendite.trgfn_doc_guard_delete_solo_bozza`), il BE | ✅ il BE non cancella mai una bozza, la annulla (seconda verifica, 2026-12-20, §2.7 W15); il guard prende un ramo suo nel lotto B |
+| `trgfn_email_allegato_guard_solo_bozza`: nessun INSERT fuori da una bozza `DRAFT` (D-20, D-29) | «alla storia di una mail spedita non si aggiunge un allegato» | il BE (`copy_allegati_to_log`, che oggi sposta e non inserisce), `test-email-guard-solo-bozza` | ⚠️ aggiunta dalla seconda verifica (§2.7 W4): si ritira per la sola copia alla conferma, nei limiti della D-29; il test si adegua nel lotto E |
+| `config.vw_email_in_coda`: «una `PENDING` è sempre in coda» (D-21) | «il job prende ogni `PENDING` al primo giro» | `send_pending_emails` (legge la vista, senza `WHERE` sua), `dbops.vw_email_da_guardare`, `test-vw-email-da-guardare` | ⚠️ aggiunta dalla seconda verifica (§2.7 W2): il job non ne dipende, legge ciò che la vista dà; il presidio conta da `data_insert` e resta giusto finché il termine dato dalla conferma sta sotto la sua ora |
 
 ---
 
@@ -291,6 +352,11 @@ richiesta del §7.
 
 Ogni lotto: pgTAP rosso, changeSet, prova con `scripts/prova_changeset.py … --pgtap`, sullo scratch. I numeri dei
 changeSet si prendono con `scripts/prossimo_changeset.py` al momento di salvare.
+
+⚠️ **La seconda verifica (2026-12-20, §2.7) corregge il testo dei lotti qui sotto, e dove dicono cose diverse vale
+lei.** Lotto A: W8, W9, W12 (e W5 con la D-30). Lotto B: W12, W13. Lotto C: W8. Lotto D: W3, W6, W16 (e W7 con la
+D-31). Lotto E: W4 con la D-29, W15, W17. Lotto G: W1 con la D-28, W2, W10 con la D-32, W11, W14. Lotto H: le
+sezioni in più di `gestione-mail` (testata, «Guide verificate»).
 
 ### Lotto A — Cataloghi e vocabolari (`80_data` dai CSV, `00_schema` per i `CHECK`)
 
@@ -471,6 +537,7 @@ Ogni caso si **costruisce** nel test: niente prove sulla popolazione di oggi.
 | T8-bis | Il verbo di sistema `fn_chiudi_email_sistema` rifiuta ancora una mail d'azienda (D-16): l'asserzione di `test-fn-email-sistema` su `E_EMAIL_LOG_NON_DI_SISTEMA` resta com'è |
 | T9 | La controparte di un tipo di ruolo visibile per azienda (D-R-17 del reseller): la mail di quell'azienda la porta, l'altra azienda non la vede |
 | T10 | La risoluzione del template con la sorgente: override per sorgente, ripiego senza |
+| T12 | Dalla seconda verifica (§2.7). La coda: una `PENDING` con `prossimo_tentativo` nel futuro **non** è in `vw_email_in_coda`, scaduto il termine sì (W2). Chi riprova, secondo la D-28: dopo un fallimento con tentativi residui la bozza è nello stato deciso, e un secondo «conferma» è rifiutato o ammesso di conseguenza (W1). La copia degli allegati secondo la D-29: ammessa alla conferma, rifiutata su una riga già tentata (W4). L'esito dal job senza `invia_email`: ammesso; da un operatore senza l'azione: rifiutato (W11). Il presidio del catalogo: la colonna di ruolo in due FK si legge da quella semplice, il vettore passa (W8, W9). Il super admin senza azienda davanti al documento, secondo la D-31 (W7). ⚠️ T1-bis: «l'operatore di due aziende» si toglie, il modello non lo ammette (W6) |
 | T11 | I pgTAP esistenti da rileggere: `rls/test-rls-email-*` (tre file, compreso `test-rls-email-ambito-reparto-operatore`), `config/test-email-guard-solo-bozza`, `config/test-fn-email-sistema`, `config/test-fn-resolve-email-template` (lotto F, mancava), `dbops/test-vw-email-da-guardare`, `dbops/test-stati-check-scrittori-v1`, `config/test-grammatica-catalogo-sorgenti-entita-v1`. ⚠️ I test di RLS che oggi provano il super admin senza azienda scelta cambiano esito con la D-15 |
 
 ---
@@ -479,6 +546,26 @@ Ogni caso si **costruisce** nel test: niente prove sulla popolazione di oggi.
 
 Si consegnano con l'apply. Il lato DB resta allineato a ciò che il BE fa **oggi** fino al loro arrivo: il lotto E
 ammette il percorso attuale del registro, il lotto F tiene la firma a quattro argomenti.
+
+⚠️ **Dalla seconda verifica (2026-12-20, §2.7), da leggere insieme all'elenco:**
+
+* Con la D-28 (riprova il job): al primo fallimento la bozza **non** torna a `DRAFT`, resta `READY` finché il job
+  non ha un esito finale; torna `DRAFT` solo a tentativi esauriti, e lo fa il verbo dell'esito. `retry_log_entry`
+  chiude l'esito dal verbo nuovo, che aggiorna anche la bozza. Oggi la mail può partire due volte (W1): è un
+  difetto di oggi, non del giro. La schermata mostra «in invio» sulla bozza `READY`.
+* Con la D-21 corretta (W2): il job non cambia, legge la vista; è la vista a non dare la `PENDING` in invio.
+* Con la D-31: la richiesta «lo storico imposta l'azienda del documento» **cade** (più sotto, nel punto della
+  D-15). Il super admin senza azienda scelta non vede e non scrive mail: lo storico dice «scegli un'azienda»,
+  «Invia per email» è spento col motivo della capability.
+* Con la D-29: `copy_allegati_to_log` inserisce le copie alla conferma, prima del primo tentativo; dopo, il guard
+  rifiuta.
+* Con la D-30: le view dell'outbox chiedono `invia_email`, che non ha il tetto dell'area `config`.
+* Con la D-32: `resolve_and_render` resta la sede del testo; la rotta `da-documento` chiede il template al DB
+  (lotto F, con la sorgente), lo rende e passa oggetto e corpo al verbo della bozza.
+* L'«operatore di più aziende» non c'è (W6): la scelta dell'azienda resta del solo super admin, com'è oggi.
+* Chi scrive fuori dall'outbox scrive solo `SISTEMA` (W18): l'elenco degli scrittori dell'outbox è chiuso a
+  `email_outbox_service.py` e al repository; gli altri file dell'elenco qui sotto sono scrittori del **registro**.
+* Il BE non cancella righe di `email_outbox` (W15): niente da adeguare per la D-19.
 
 * **Censisci gli scrittori dell'outbox, del registro e degli allegati**, e passali ai verbi del lotto G. Quelli già
   noti: `backend/apps/core/db/email_repository.py` (`create_outbox`, `update_outbox`, `update_outbox_stato`,
@@ -496,8 +583,8 @@ ammette il percorso attuale del registro, il lotto F tiene la firma a quattro ar
   dello storico, la rotta `da-documento`: analisi §6.2.
 * **Con la D-15: la gestione delle mail chiede l'azienda** a chi ne ha più di una (super admin compreso), e la
   passa al DB come azienda attiva (`app.current_emittente_id`, il meccanismo che c'è già). Senza azienda scelta la
-  lista è vuota, ed è voluto: la schermata lo dice («scegli un'azienda»), non mostra un vuoto muto. Lo storico nel
-  documento e nella scheda cliente imposta l'azienda del documento. Censisci i lettori del registro e dell'outbox
+  lista è vuota, ed è voluto: la schermata lo dice («scegli un'azienda»), non mostra un vuoto muto. ⚠️ ~~Lo storico nel
+  documento e nella scheda cliente imposta l'azienda del documento~~: ritirato dalla D-31 (2026-12-20). Censisci i lettori del registro e dell'outbox
   che girano **senza** azienda attiva e contano di vedere tutto (super admin, digest, presidi).
 * Con la D-16: l'esito delle mail d'azienda passa dal verbo nuovo, non più da `update_log_stato`; e il verbo chiude
   anche l'outbox (oggi in `confirm_and_send`).

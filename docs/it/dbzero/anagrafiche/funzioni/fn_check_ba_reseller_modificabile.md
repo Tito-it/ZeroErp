@@ -23,8 +23,8 @@ DECLARE
     v_motivi    jsonb := '[]'::jsonb;
     v_codice_ba anagrafiche.billing_account.codice%TYPE;
     -- l'elenco «famiglia: n» e il totale, per la frase
-    v_elenco    text;
-    v_totale    bigint;
+    v_elenco    text;    -- la frase composta: nessuna colonna
+    v_totale    bigint;  -- un conteggio: nessuna colonna
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -61,6 +61,7 @@ BEGIN
     v_motivi := v_motivi || jsonb_build_object(
         'codice',    'E_BA_RESELLER_CON_STORIA',
         'reason',    'BA_CON_STORIA',
+        'reason_key', 'anagrafiche.clienti.reseller_blocco.ba_con_storia',
         'dettaglio', jsonb_build_object(
                          'billing_account_id', p_billing_account_id,
                          'codice',             v_codice_ba,
@@ -74,7 +75,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_check_ba_reseller_modificabile(p_billing_account_id bigint)
-IS 'Check: il reseller del billing account si puo'' ancora cambiare? Si'', finche'' il billing account non ha documenti (la stessa storia del cambio d''azienda, anagrafiche.fn_ba_ha_storia_emittente: ogni documento di vendita col billing account, in qualunque stato, anche in bozza). Risponde coi motivi: vuoto se si puo'', altrimenti E_BA_RESELLER_CON_STORIA (reason BA_CON_STORIA) col codice del billing account e l''elenco dei documenti per famiglia (anagrafiche.fn_get_storia_emittente_ba). Non solleva. La chiama il guard anagrafiche.trgfn_billing_account_guard_reseller_storia; la capability del pulsante la legge uguale. SECURITY DEFINER, STABLE.';
+IS 'Check: il reseller del billing account si puo'' ancora cambiare? Si'', finche'' il billing account non ha documenti (la stessa storia del cambio d''azienda, anagrafiche.fn_ba_ha_storia_emittente: ogni documento di vendita col billing account, in qualunque stato, anche in bozza). Risponde coi motivi: vuoto se si puo'', altrimenti E_BA_RESELLER_CON_STORIA (reason BA_CON_STORIA, reason_key anagrafiche.clienti.reseller_blocco.ba_con_storia): nel dettaglio il codice del billing account e il numero dei documenti, nei valori l''elenco dei documenti per famiglia (anagrafiche.fn_get_storia_emittente_ba). Non solleva. La chiama il guard anagrafiche.trgfn_billing_account_guard_reseller_storia; la capability del pulsante la legge uguale. SECURITY DEFINER, STABLE.';
 ```
 
 </div>

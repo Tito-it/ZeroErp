@@ -39,12 +39,13 @@
 --      quale delle due è «giusta» sarebbe decidere una convenzione dentro un
 --      test invece che nel cantiere che possiede le liste.
 --
--- Indice test (1..5)
+-- Indice test (1..6)
 --  1) Il denominatore non e zero (senza, i test dopo passano a vuoto)
 --  2) ⛔ Ogni lista ATTIVA ha ESATTAMENTE un preset sistema di default
 --  3) ⛔ Una colonna di preset appartiene alla STESSA lista del preset
 --  4) La lista dei residui (49) ha il suo preset, dichiarato per intero
 --  5) La lista dei residui non nasce col banner DEF-2 gia acceso
+--  6) ⛔ Il preset di sistema di ogni lista attiva ha almeno una colonna visibile
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -60,7 +61,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 --   se ne esenta senza dichiararlo e' il modo in cui la regola si sfila.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(5);
+SELECT plan(6);
 
 -- ============================================================
 -- 1) Il denominatore
@@ -168,6 +169,31 @@ SELECT is(
                          AND pc.colonna_id = lc.id)),
   0,
   '5) la lista dei residui non nasce con colonne fuori dal preset (banner DEF-2 spento)'
+);
+
+-- ============================================================
+-- 6) ⛔ Il preset di sistema di una lista attiva ha la sua composizione
+-- ============================================================
+-- Un preset senza righe in `lista_preset_colonna` supera il test 2 (il preset
+-- c'e') e non accende niente: la lista parte senza colonne dichiarate, col
+-- banner DEF-2 su tutte. E' la quarta tabella del seed di una lista, e la piu'
+-- facile da dimenticare: il 2026-12-20 `resellers_default` (128) e' nato cosi',
+-- e l'ha trovato la verifica contando le righe delle liste sorelle.
+-- ℹ️ «Almeno una colonna visibile», non «tutte»: quali colonne mostrare lo
+--   decide chi semina la lista (vedi sopra, COSA NON ASSERISCE).
+SELECT is(
+  (SELECT count(*)::integer
+     FROM ui.lista_definizione ld
+     JOIN ui.lista_preset p ON p.lista_id = ld.id
+                           AND p.ambito = 'sistema'
+                           AND p.attivo
+    WHERE ld.attivo
+      AND NOT EXISTS (SELECT 1
+                        FROM ui.lista_preset_colonna pc
+                       WHERE pc.preset_id = p.id
+                         AND pc.visibile)),
+  0,
+  '6) il preset di sistema di ogni lista attiva ha almeno una colonna visibile'
 );
 
 SELECT * FROM finish();

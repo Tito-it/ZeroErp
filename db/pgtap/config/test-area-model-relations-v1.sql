@@ -58,7 +58,7 @@
 --   il padre raggruppa, non limita
 --   21) il padre BLOCCATO e il figlio senza override: il figlio resta al livello dell'area
 --   il seed
---   22) indirizzo, contatto e conto bancario sotto soggetto, cliente, fornitore e vettore
+--   22) indirizzo, contatto e conto bancario sotto soggetto, cliente, fornitore, reseller e vettore
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -246,9 +246,9 @@ SELECT is(
             WHERE r.figlio_app_label = 'anagrafiche'
               AND r.figlio_model_name IN ('indirizzo', 'contatto', 'conto_bancario')
             GROUP BY r.figlio_model_name) x),
-  'contatto: anagrafiche.cliente,anagrafiche.fornitore,anagrafiche.soggetto,anagrafiche.vettore | '
-  'conto_bancario: anagrafiche.cliente,anagrafiche.fornitore,anagrafiche.soggetto,anagrafiche.vettore | '
-  'indirizzo: anagrafiche.cliente,anagrafiche.fornitore,anagrafiche.soggetto,anagrafiche.vettore',
+  'contatto: anagrafiche.cliente,anagrafiche.fornitore,anagrafiche.reseller,anagrafiche.soggetto,anagrafiche.vettore | '
+  'conto_bancario: anagrafiche.cliente,anagrafiche.fornitore,anagrafiche.reseller,anagrafiche.soggetto,anagrafiche.vettore | '
+  'indirizzo: anagrafiche.cliente,anagrafiche.fornitore,anagrafiche.reseller,anagrafiche.soggetto,anagrafiche.vettore',
   '22) i tre sotto-oggetti di Anagrafiche, ognuno sotto il soggetto e i suoi ruoli');
 
 SELECT * FROM finish();

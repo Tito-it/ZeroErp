@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-20
 
-**Riparte: Tid, col via allo sviluppo** del [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md); le sue D-15 … D-27 (§3-bis) sono accolte come proposte il 2026-12-20. Il brief DB
+**Riparte: Tid, col via allo sviluppo** del [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md): la seconda verifica critica del 2026-12-20 (§2.7 del brief) ha aperto le scelte D-28 … D-32 (§3-ter), accolte come proposte lo stesso giorno. Le sue D-15 … D-27 (§3-bis) sono accolte come proposte il 2026-12-20. Il brief DB
 del giro 1 è scritto il 2026-12-19; le sue D-11 … D-14 sono accolte come proposte lo stesso giorno, e la verifica
 critica dello stesso giorno ne ha corretto una parte e aperto le scelte che restano. Fra queste la regola nuova di
 Tid (D-15): nessuno vede le mail di tutte le aziende, nemmeno il super admin; si lavora dentro un'azienda scelta.
@@ -22,8 +22,10 @@ estendere del §3.1 è ritirata dal 2026-12-03 (D-11), e l'evento del §3.3 nasc
 | 7 | team BE/FE + doc | Le guide indietro (§7), nello stesso giro che costruisce | §7 | 4, 5, 6 |
 | 8 | Tid | Il collaudo a video | — | 6 |
 
-**Decisioni aperte di Tid:** nessuna. La D-15 del brief DB (2026-12-20) restringe la D-3 di qui all'azienda scelta.
-**Da committare:** questa testata, i marcatori ⚠️ delle sezioni superate e il brief DB (2026-12-19, 2026-12-20).
+**Decisioni aperte di Tid:** nessuna. Prese il 2026-12-20 le D-28 … D-32 del brief DB (§3-ter): una mail fallita la
+riprova il job, la copia degli allegati sul registro solo alla conferma, `invia_email` senza il tetto d'area, il
+super admin senza azienda scelta non ha mail, il testo lo rende il BE. La D-15 del brief DB (2026-12-20) restringe la D-3 di qui all'azienda scelta.
+**Da committare:** questa testata e la seconda verifica del brief DB, con le decisioni (2026-12-20).
 
 > **Chi scrive:** sessione BE (`dev/backend-tid`), 2026-12-01, su richiesta di Tid. **A chi:** Tid, poi la
 > sessione DB e il team BE/FE.

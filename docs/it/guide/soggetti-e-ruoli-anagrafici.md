@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -522,6 +522,8 @@ lei (il fornitore nasce «in verifica»). I passi li fa un solo building block,
 Vettori e PSP hanno ciascuno la sua lista: i vettori fra le anagrafiche, accanto ai fornitori
 ([anagrafiche.vw_vettori_dettaglio](/dbzero/anagrafiche/views/vw_vettori_dettaglio)), i PSP fra i pagamenti, accanto
 ai canali d'incasso che li usano ([anagrafiche.vw_psp_dettaglio](/dbzero/anagrafiche/views/vw_psp_dettaglio)).
+Anche i reseller hanno la loro lista fra le anagrafiche, con una riga per azienda e la colonna dell'azienda che le
+distingue ([anagrafiche.vw_resellers_dettaglio](/dbzero/anagrafiche/views/vw_resellers_dettaglio)).
 
 Specializzazioni, contatti, indirizzi, conti bancari e identità digitali si agganciano a
 `soggetti_ruoli.id`: da qualunque dato di ruolo si risale al soggetto con un passaggio. Il

@@ -8,7 +8,8 @@
 --   2) emittenti_fiscali_utilities non ha piu' attivo (D-U-14)
 --   3) le undici FK dell'azienda puntano a emittenti_fiscali(soggetto_ruolo_id), coi nomi di prima (D-T12-0)
 --   4) l'automazione ATTIVO le lega tutte, tranne vendite.event_log (eccezione «e' storia»)
---   5) il guard del ritiro e' montato sulle nove radici, verso emittenti_fiscali.obsoleto_dal
+--   5) il guard del ritiro e' montato sulle radici, verso emittenti_fiscali.obsoleto_dal
+--      (dal 2026-12-19 anche anagrafiche.resellers: un reseller e' di un'azienda, 20261219-06)
 --   6) la bolla lo ha con l'esenzione della sorgente
 --   7) il guard a due passi e' montato su clienti, mandati e canali; la copia del conto non c'e' piu'
 --   8) controprova: prima del ritiro l'ordine nasce
@@ -175,7 +176,10 @@ SELECT is(
                     ('vendite.ordini'::regclass::oid,                                'emittente_fiscale_id',        'id'),
                     ('vendite.listini'::regclass::oid,                               'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id'),
                     ('vendite.ddt'::regclass::oid,                                   'emittente_fiscale_id',        'id'),
-                    ('magazzino.magazzini'::regclass::oid,                           'emittente_fiscale_id',        'id')) AS m(o, fk, rc)),
+                    ('magazzino.magazzini'::regclass::oid,                           'emittente_fiscale_id',        'id'),
+                    -- 2026-12-20: il reseller per azienda (brief-db-reseller §7.6, 20261219-06).
+                    --   Il giro 2 lo ha montato senza dirlo qui: rosso nella corsa del 2026-12-20.
+                    ('anagrafiche.resellers'::regclass::oid,                         'emittente_soggetto_ruolo_id', 'soggetto_ruolo_id')) AS m(o, fk, rc)),
     '5) il guard del ritiro e'' montato sulle radici, verso emittenti_fiscali.obsoleto_dal');
 
 SELECT is(
