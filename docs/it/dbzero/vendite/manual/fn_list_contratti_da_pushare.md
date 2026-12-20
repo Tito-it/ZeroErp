@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_list_contratti_da_pushare`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -43,9 +43,15 @@ Il controllo di `p_contratto_id` (`E_PUSH_SORGENTE_ID_INVALIDO`) e gli stati ATT
 
 | Ramo | Che cosa | Chiave (`segment_key`) |
 | --- | --- | --- |
-| una tantum | le righe ADESIONE e AGGIUNTA una tantum dei contratti ATTIVO, una volta, competenza = `valido_dal` | `CONTRATTO:<uid>:R:<riga>:M:<AAAA-MM>` |
-| canone | i periodi maturati e non ancora addebitati: righe ADESIONE e AGGIUNTA, OVERRIDE su una quota fissa, quote fisse del listino | riga: `CONTRATTO:<uid>:R:<riga>:M:<mese d'inizio del pezzo>`; quota fissa: `CONTRATTO:<uid>:A:<articolo>:M:…` |
+| una tantum | le righe ADESIONE e AGGIUNTA una tantum dei contratti ATTIVO, una volta, competenza = `valido_dal` | `CONTRATTO:<uid>:R:<riga>:D:<AAAA-MM-DD>` (il giorno di `valido_dal`) |
+| canone | i periodi maturati e non ancora addebitati: righe ADESIONE e AGGIUNTA, OVERRIDE su una quota fissa, quote fisse del listino | riga: `CONTRATTO:<uid>:R:<riga>:D:<giorno d'inizio del pezzo>`; quota fissa: `CONTRATTO:<uid>:A:<articolo>:D:…` |
 | storno | la parte non goduta di un periodo addebitato oltre la fine del contratto, come differenza dal già stornato | `<base del pezzo>#STO`, poi `#STO:2`, `#STO:3` … |
+
+La chiave nomina il **giorno** d'inizio del pezzo, non il mese: due pezzi della stessa fonte che cominciano
+nello stesso mese (la fine spostata più avanti dopo un addebito, la periodicità che cambia, la quota che
+rientra nel listino) hanno chiavi diverse, e il secondo non risulta già inviato. La compone
+`script.fn_segment_key` (parametro `p_dal`); la colonna è `varchar(256)`, abbastanza per la chiave di un
+kit in quota fissa col suo storno (`…:A:<articolo>:D:<giorno>#STO:<n>#CMP:<componente>`).
 
 Le regole complete (quali righe, periodi, quantità, prezzo, storni, scarti) sono nella pagina di
 [`fn_contratti_addebiti_maturati`](/dbzero/vendite/funzioni/fn_contratti_addebiti_maturati).

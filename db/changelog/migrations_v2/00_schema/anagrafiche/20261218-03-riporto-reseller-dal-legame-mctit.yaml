@@ -1,0 +1,166 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RIPORTO: DAL LEGAME NEL TEMPO ALLA COLONNA DEL BILLING ACCOUNT
+#   Brief: brief-db-reseller §4-bis.
+#
+# Le righe di anagrafiche.resellers_billing_account passano sulla colonna nata in
+#   20261218-02. La migrazione porta le righe che trova e non sceglie da sola: si
+#   ferma, con l'elenco, sui casi che la tabella di oggi ammette e il modello nuovo
+#   no:
+#     1. un billing account con piu' di un legame (aperti o chiusi): quale reseller
+#        resta lo decide una persona;
+#     2. il ruolo nominato non ha una riga in anagrafiche.resellers (la FK verso la
+#        specializzazione non lo accetterebbe);
+#     3. il reseller e' spento (il require generato lo rifiuterebbe al commit);
+#     4. il legame e' chiuso, o comincia dopo oggi: il modello non ha periodo;
+#     5. padre e figlio finirebbero con reseller diversi.
+#   Il caso «reseller ritirato» non c'e': obsoleto_dal nasce vuoto in 20261218-01.
+#
+# ⚠️ ORDINE. Il riporto va prima dei guard nuovi di 20_code (20261218-09 … -12): il
+#   guard dei documenti (D-R-7) rifiuterebbe la scrittura su un billing account con
+#   documenti, che invece il riporto deve poter fare (il reseller c'era gia', solo in
+#   un'altra tabella). Da zero 00_schema e 20_code girano per numero: -03 viene prima.
+#   La tabella si ritira dopo, in 80_data/20261218-05.
+# Da zero la tabella e' vuota e il blocco esce subito, prima di ogni controllo:
+#   non c'e' niente da riportare, e il punto 4 chiede la data operativa, cioe' il
+#   parametro SYSTEM_FUSO_ORARIO, che da zero nasce dopo (70_dati_sistema). Il
+#   planner valuta la funzione STABLE per stimare la selettivita' anche su una
+#   tabella vuota: senza l'uscita, il build da zero muore su E_CONFIG_MANCANTE
+#   (2026-12-19). Un database con righe nel legame e' un database gia' vissuto,
+#   dove il parametro c'e'.
+# ⚠️ validCheckSums: il checksum di prima (9:1bdbafa2…) e' quello applicato su
+#   dbdev e scratch il 2026-12-19; l'uscita anticipata non cambia niente dove la
+#   tabella aveva righe o era gia' passata.
+# Fatto datato: il
+#   2026-12-18 la tabella e' vuota anche su scratch e dbdev; il blocco resta scritto
+#   per tutte le righe che la tabella ammette.
+# L'UPDATE e' un dato di dominio e passa dai trigger della tabella (audit, storico).
+#
+# Rollback: la colonna torna vuota; le righe del legame non si toccano qui (la
+#   tabella c'e' ancora finche' non gira 20261218-05).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261218-03-riporto-reseller-dal-legame-mctit.yaml
+
+  - changeSet:
+      id: 20261218-03-riporto-reseller-dal-legame
+      author: mctit
+      runOnChange: false
+      validCheckSums:
+        - 9:1bdbafa2e3bc592a683d7a3796f5bc11
+      failOnError: true
+      comment: >
+        Riporta il reseller da anagrafiche.resellers_billing_account alla colonna
+        anagrafiche.billing_account.reseller_soggetto_ruolo_id; si ferma con l'elenco sui casi che
+        il modello nuovo non ammette. Brief: brief-db-reseller §4-bis.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $riporto$
+              DECLARE
+                  -- l'elenco dei casi trovati, per il messaggio: nessuna colonna dietro
+                  v_elenco text;
+              BEGIN
+                  -- Niente legami, niente riporto: da zero si esce qui, prima del punto 4
+                  -- (la data operativa non c'e' ancora).
+                  IF NOT EXISTS (SELECT 1 FROM anagrafiche.resellers_billing_account) THEN
+                      RETURN;
+                  END IF;
+
+                  -- 1. Piu' di un legame per billing account.
+                  SELECT string_agg(x.billing_account_id::text, ', ' ORDER BY x.billing_account_id)
+                    INTO v_elenco
+                    FROM (SELECT rb.billing_account_id
+                            FROM anagrafiche.resellers_billing_account rb
+                           GROUP BY rb.billing_account_id
+                          HAVING count(*) > 1) x;
+                  IF v_elenco IS NOT NULL THEN
+                      RAISE EXCEPTION USING
+                          MESSAGE = 'Billing account con piu'' di un reseller nel legame: ' || v_elenco,
+                          HINT    = 'Un billing account ha al massimo un reseller: si tiene un legame solo '
+                                    'per ciascuno, a mano, prima dell''apply (brief-db-reseller §4-bis).';
+                  END IF;
+
+                  -- 2. Il ruolo nominato non e' un reseller.
+                  SELECT string_agg(rb.id::text, ', ' ORDER BY rb.id)
+                    INTO v_elenco
+                    FROM anagrafiche.resellers_billing_account rb
+                   WHERE NOT EXISTS (SELECT 1 FROM anagrafiche.resellers r
+                                      WHERE r.soggetto_ruolo_id = rb.reseller_soggetto_ruolo_id);
+                  IF v_elenco IS NOT NULL THEN
+                      RAISE EXCEPTION USING
+                          MESSAGE = 'Legami verso un ruolo che non e'' un reseller (id del legame): ' || v_elenco,
+                          HINT    = 'Si crea la riga del reseller, o si toglie il legame, prima dell''apply '
+                                    '(brief-db-reseller §4-bis).';
+                  END IF;
+
+                  -- 3. Il reseller e' spento.
+                  SELECT string_agg(rb.id::text, ', ' ORDER BY rb.id)
+                    INTO v_elenco
+                    FROM anagrafiche.resellers_billing_account rb
+                    JOIN anagrafiche.resellers r ON r.soggetto_ruolo_id = rb.reseller_soggetto_ruolo_id
+                   WHERE NOT r.attivo;
+                  IF v_elenco IS NOT NULL THEN
+                      RAISE EXCEPTION USING
+                          MESSAGE = 'Legami verso un reseller spento (id del legame): ' || v_elenco,
+                          HINT    = 'Si riaccende il reseller, o si toglie il legame, prima dell''apply '
+                                    '(brief-db-reseller §4-bis).';
+                  END IF;
+
+                  -- 4. Il legame ha un periodo che il modello nuovo non sa dire.
+                  SELECT string_agg(rb.id::text, ', ' ORDER BY rb.id)
+                    INTO v_elenco
+                    FROM anagrafiche.resellers_billing_account rb
+                   WHERE rb.valido_al IS NOT NULL
+                      OR rb.valido_dal > script.fn_data_operativa();
+                  IF v_elenco IS NOT NULL THEN
+                      RAISE EXCEPTION USING
+                          MESSAGE = 'Legami chiusi o che cominciano dopo oggi (id del legame): ' || v_elenco,
+                          HINT    = 'Il reseller e'' del billing account per tutta la sua vita: un legame '
+                                    'chiuso si toglie, un passaggio di reseller e'' un billing account nuovo '
+                                    '(brief-db-reseller §4-bis).';
+                  END IF;
+
+                  -- 5. Padre e figlio con reseller diversi (un legame mancante conta come
+                  --    «nessun reseller»).
+                  SELECT string_agg(f.id::text || '/' || f.parent_account_id::text, ', ' ORDER BY f.id)
+                    INTO v_elenco
+                    FROM anagrafiche.billing_account f
+                    LEFT JOIN anagrafiche.resellers_billing_account rf ON rf.billing_account_id = f.id
+                    LEFT JOIN anagrafiche.resellers_billing_account rp ON rp.billing_account_id = f.parent_account_id
+                   WHERE f.parent_account_id IS NOT NULL
+                     AND rf.reseller_soggetto_ruolo_id IS DISTINCT FROM rp.reseller_soggetto_ruolo_id;
+                  IF v_elenco IS NOT NULL THEN
+                      RAISE EXCEPTION USING
+                          MESSAGE = 'Figlio e padre con reseller diversi (figlio/padre): ' || v_elenco,
+                          HINT    = 'Una famiglia ha un reseller solo: si allineano i legami a mano prima '
+                                    'dell''apply (brief-db-reseller §4-bis).';
+                  END IF;
+
+                  -- Il riporto: una riga per billing account, garantita dal punto 1.
+                  UPDATE anagrafiche.billing_account ba
+                     SET reseller_soggetto_ruolo_id = rb.reseller_soggetto_ruolo_id
+                    FROM anagrafiche.resellers_billing_account rb
+                   WHERE rb.billing_account_id = ba.id
+                     AND ba.reseller_soggetto_ruolo_id IS DISTINCT FROM rb.reseller_soggetto_ruolo_id;
+              END
+              $riporto$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              UPDATE anagrafiche.billing_account ba
+                 SET reseller_soggetto_ruolo_id = NULL
+               WHERE ba.reseller_soggetto_ruolo_id IS NOT NULL;

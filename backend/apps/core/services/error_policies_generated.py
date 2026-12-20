@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1434, di cui 166 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1438, di cui 167 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -95,6 +95,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_AI_TOOL_NOT_FOUND": "TECNICO",
     # Guard anagrafiche.fn_guard_albero_ba_emittente: un albero padre/figlio di billing_account attraversa DUE emittenti fiscali. E' la regola di §3.5 del brief: un soggetto puo' essere cliente di piu' emittenti (piu' alberi separati), ma un SINGOLO albero non puo' avere un piede in un emittente e uno in un altro. Perche' conta: vendite.fn_build_fattura_key prende l'emittente dal PADRE, quindi il lavoro fatto sotto un emittente finirebbe su una fattura emessa dall'altro - un documento che chi lo ha generato non puo' nemmeno vedere. L'emittente confrontato e' quello RISOLTO (mapping specifico oppure gestore globale), dalla stessa funzione che usa la fatturazione: un guard che risolvesse diversamente dichiarerebbe omogeneo un albero che la fattura spacca comunque. Campo da dichiarare al client: parent_account_id. Piano: brief-db-perimetro-emittente-liste-e-gerarchia-ba P-1, passo 4.
     "E_ALBERO_EMITTENTE_MISTO": "DATO_ERRATO",
+    # anagrafiche.fn_guard_albero_ba_reseller (trigger AFTER anagrafiche.trgfn_billing_account_guard_albero_reseller): padre e figli di un billing account hanno reseller diversi; nessun reseller e' un valore. La fattura va al padre e ne prende il reseller (vendite.fn_build_fattura_key): un figlio con un altro reseller finirebbe nella fattura sbagliata. Valori: codice del billing account figlio, codice del padre, codice del reseller del figlio e del padre («nessuno» se manca). Campo: reseller_id. Niente bersaglio: il billing account non e' a catalogo in config.tipi_entita. Brief: brief-db-reseller (D-R-0, D-R-8).
+    "E_ALBERO_RESELLER_MISTO": "DATO_ERRATO",
     "E_ALLEGATO_INSERT": "TECNICO",
     # Rimpiazzano il generico `E_NOT_FOUND` che quattro call-site · sollevavano per entita' diverse: un 404 che non dice cosa manca non · e' diagnosticabile a valle (le note usano E_NOTA_NOT_FOUND, gia' · dichiarato).
     "E_ALLEGATO_NOT_FOUND": "NON_TROVATO",
@@ -236,6 +238,10 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_BA_ISTANZA_IMMUTABILE": "CONFLITTO_STATO",
     # script.trgfn_prevent_modification_generic montato BEFORE DELETE su anagrafiche.billing_account (trg_billing_account_a03_block_delete_dlt): un cliente non si cancella, si annulla (anagrafiche.clienti, stato «annulla servizio»). CONFLITTO_STATO. VARIADIC: codice del billing account. Brief: brief-db-revisione-anagrafiche §24.5, §24.7.1.
     "E_BA_NON_SI_CANCELLA": "CONFLITTO_STATO",
+    # anagrafiche.fn_guard_ba_reseller_azienda (trigger differito anagrafiche.trgfn_guard_ba_reseller_azienda, sul billing account e sul suo collegamento d'azienda): il reseller del billing account (anagrafiche.billing_account.reseller_id) e' la riga di un'altra azienda. Un reseller e' di un'azienda (anagrafiche.resellers.emittente_soggetto_ruolo_id) e lo prende solo un billing account di quell'azienda; vale anche quando il billing account cambia azienda. DATO_ERRATO: si sceglie un reseller dell'azienda del billing account. Valori: codice del billing account; il reseller dell'altra azienda non entra nella frase, perche' chi scrive non lo vede. Campo: reseller_id. Brief: brief-db-reseller §7.6 (D-R-15, D-R-25).
+    "E_BA_RESELLER_ALTRA_AZIENDA": "DATO_ERRATO",
+    # anagrafiche.fn_check_ba_reseller_modificabile (reason BA_CON_STORIA), sollevato dal guard a05 anagrafiche.trgfn_billing_account_guard_reseller_storia: il billing account ha gia' documenti, e il suo reseller non si cambia piu', nemmeno verso nessuno. La storia e' quella del cambio d'azienda (anagrafiche.fn_ba_ha_storia_emittente: ogni documento col billing account, anche in bozza). CONFLITTO_STATO come E_BA_EMITTENTE_CON_STORIA: il reseller scelto non e' sbagliato, e' la storia che non lo consente. Valori: codice del billing account, elenco dei documenti per famiglia. Brief: brief-db-reseller (D-R-7).
+    "E_BA_RESELLER_CON_STORIA": "CONFLITTO_STATO",
     "E_BA_SOGGETTO_INCOERENTE_ISTANZA": "DATO_ERRATO",
     # Difetto di programmazione, non condizione di dominio: 500.
     "E_BATCH_ARRAY_DISALLINEATI": "TECNICO",
@@ -461,6 +467,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CONTABILE_CANALE_DI_ALTRO_EMITTENTE": "DATO_ERRATO",
     # pagamenti.trgfn_vendite_contabili_guard_ente_centro: il centro di riscossione scritto sulla testata non e' quello a cui appartiene l'ente di incasso scelto. Il centro e' derivabile dall'ente e non andrebbe passato a mano: e' la stessa classe di problema di E_MOVIMENTO_RIFERIMENTO_INCOERENTE (944) un piano piu' su.
     "E_CONTABILE_CENTRO_ENTE_INCOERENTE": "DATO_ERRATO",
+    # pagamenti.trgfn_vendite_contabili_guard_centro_interno (a10, BEFORE INSERT): una distinta MANUALE o AUTOMATICA nasce su un centro interno (is_fondo_fattura o is_compensazione), dove stanno solo le distinte GENERATA. Stessa regola di E_ENTE_INCASSO_CENTRO_INTERNO, sulla distinta senza canale. Valori: codice del centro.
+    "E_CONTABILE_CENTRO_INTERNO": "DATO_ERRATO",
     # pagamenti.trgfn_vendite_contabili_guard_chiusura: si sta portando a uno stato registrato (vendite_contabili_stati.is_registrata, CHIUSA) una distinta contabile che ha ancora righe attive in uno stato che la registrazione porta altrove (codice_interno_alla_registrazione valorizzato: le abbinate e le sospese). E' la PORTA D'USCITA del difetto C-5: righe chiuse dentro una distinta senza che la registrazione le abbia portate a movimento spariscono da entrambi i conti. La regola in una riga: una distinta si chiude solo registrandola (pagamenti.fn_registra_distinta_interna), che porta quelle righe a POSTATA e DA_ATTRIBUIRE nella stessa istruzione. Le scartate restano: non diventano movimento. Gemello d'ingresso: E_RIGA_CONTABILE_DISTINTA_FINALE (956). Rev 2026-12-14 (giro 2b della revisione pagamenti): da is_postabile alla registrazione, sospese comprese.
     "E_CONTABILE_CHIUSURA_CON_RIGHE_PRONTE": "CONFLITTO_STATO",
     # pagamenti.trgfn_vendite_contabili_guard_chiusura (a10, BEFORE UPDATE OF stato_id): si sta portando una distinta in uno stato registrato (vendite_contabili_stati.is_registrata) senza data_conferma. La registrazione scrive la conferma e lo stato nella stessa istruzione (pagamenti.fn_registra_distinta_interna): una distinta registrata senza conferma e' un chiamante interno rotto. TECNICO: nessun gesto dell'operatore ci arriva. Tid, 2026-12-14 (giro 2b della revisione pagamenti).
@@ -964,7 +972,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_EMITTENTE_MODI_NON_SCRIVIBILE": "NON_PERMESSO",
     # 400 -> 409 il 2026-08-06 (audit coerenza status, api.md · §Tassonomia): «non si tocca piu' dopo la creazione» e' la · definizione RFC 9110 del 409 — conflitto con lo stato attuale · della risorsa — ed e' gia' lo status degli altri 29 codici della · stessa famiglia. `ui_action` invariata: a video non cambia nulla.
     "E_EMITTENTE_NON_MODIFICABILE": "CONFLITTO_STATO",
-    # script.trgfn_default_emittente_fiscale: chi scrive non ha un emittente da cui dedurre il default (GUC vuota, oppure operatore senza assegnazione in modalita' «tutti gli emittenti»). DATO_ERRATO perche' il rimedio e' di una persona: scegliere l'emittente in alto o dichiararlo nella riga; nel contesto va la chiave campo. Un codice solo per N tabelle, come E_SCOPE_EMITTENTE: e' la condizione ad essere una, non un accumulo. Sostituisce dal 2026-09-15 E_ORDINE_/E_PREV_/E_CONTRATTO_EMITTENTE_NON_RISOLTO (stessa condizione con tre nomi e DUE ui_action). Da non confondere con E_FATTURA_/E_SORG_EMITTENTE_NON_RISOLTO (TECNICO: e' un documento gia' esistente a non avere l'emittente). Brief: brief-db-emittente-di-default-un-bb-solo, D1.
+    # script.trgfn_default_emittente_fiscale, e anagrafiche.fn_crea_reseller per l'azienda del reseller: chi scrive non ha un emittente da cui dedurre il default (GUC vuota, oppure operatore senza assegnazione in modalita' «tutti gli emittenti»). DATO_ERRATO perche' il rimedio e' di una persona: scegliere l'emittente in alto o dichiararlo nella riga; nel contesto va la chiave campo. Un codice solo per N tabelle, come E_SCOPE_EMITTENTE: e' la condizione ad essere una, non un accumulo. Sostituisce dal 2026-09-15 E_ORDINE_/E_PREV_/E_CONTRATTO_EMITTENTE_NON_RISOLTO (stessa condizione con tre nomi e DUE ui_action). Da non confondere con E_FATTURA_/E_SORG_EMITTENTE_NON_RISOLTO (TECNICO: e' un documento gia' esistente a non avere l'emittente). Brief: brief-db-emittente-di-default-un-bb-solo, D1.
     "E_EMITTENTE_NON_RISOLTO": "DATO_ERRATO",
     # anagrafiche.trgfn_emittenti_fiscali_guard_regime_conferma (a10): una INSERT che valorizza regime_fiscale_confermato_il/_da, o un UPDATE che le cambia. Dal 2026-10-02 (brief-db-esigibilita-iva-per-cassa-emittente, sezione 10, revisione di D-11) le deriva il trigger a20 trgfn_emittenti_fiscali_regime_conferma da un UPDATE OF regime_fiscale_rf. Si rifiuta invece di sovrascrivere: chi scrive quelle colonne ha capito male il contratto, e una sovrascrittura silenziosa glielo nasconderebbe. TECNICO: lo produce solo un chiamante rimasto alla forma di D-11 (il repository del BE fino al giro della sezione 10.3), non chi compila un modulo; per questo nel contesto non c'e' la chiave campo. Segnaposto: il codice dell'emittente, o il suo id.
     "E_EMITTENTE_REGIME_CONFERMA_DERIVATA": "TECNICO",
@@ -1886,6 +1894,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # ⚠️ RITIRATO il 2026-08-07
     "E_REGOLA_FATTURAZIONE_MANCANTE": "TECNICO",
     "E_REPARTO_SENZA_PROFILO": "NON_PERMESSO",
+    # RITIRATO il 2026-12-18 (brief-db-reseller, D-R-3 e D-R-4 di Tid): nessuno lo solleva. Lo sollevava anagrafiche.trgfn_resellers_guard_attivo, ritirato, quando il reseller da spegnere aveva un legame in anagrafiche.resellers_billing_account, ritirata. Lo spegnimento lo ferma il block generato dalle FK verso anagrafiche.resellers (dal billing account e dalla fattura), che col ritiro del reseller risponde E_ATTIVO_BLOCK_SI_RITIRA.
+    # ⚠️ RITIRATO il 2026-12-18
     "E_RESELLER_DISATTIVAZIONE_BLOCCATA": "CONFLITTO_STATO",
     "E_RESET_LOTTO_FATTURA_VALIDATION": "DATO_ERRATO",
     "E_RESET_LOTTO_VALIDATION": "DATO_ERRATO",
@@ -2204,7 +2214,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # Sospensioni con data manuale (catalogo DB id 498/499): · EXCLUDE ex_sospensioni_no_overlap (23P01) e guard a10 data non futura.
     "E_SOSPENSIONE_OVERLAP": "CONFLITTO_STATO",
     "E_SOSPENSIONI_FLUSSO_NON_COERENTE": "DATO_ERRATO",
-    # Lock di colonna (dbops.automation_lock_columns) su soggetto_ruolo_id di anagrafiche.fornitori, vettori, gestori, psp, risorse_umane - D-T8c-10 di Tid (2026-11-27): il soggetto di una specializzazione d'impresa non si cambia; il ruolo creato sul soggetto sbagliato si spegne e se ne crea uno giusto. Un codice per le cinque. Clienti ed emittenti hanno i loro (E_CLIENTE_FORNITURA_IMMUTABILE, E_EMITTENTE_SOGGETTO_IMMUTABILE). CONFLITTO_STATO come gli altri lock; VARIADIC il nome della colonna, come nella famiglia. Brief: brief-db-revisione-anagrafiche §25.7.
+    # Lock di colonna (dbops.automation_lock_columns) su soggetto_ruolo_id di anagrafiche.fornitori, vettori, gestori, psp, resellers, risorse_umane - D-T8c-10 di Tid (2026-11-27), esteso al reseller (brief-db-reseller S56a, 2026-12-18): il soggetto di una specializzazione d'impresa non si cambia; il ruolo creato sul soggetto sbagliato si spegne e se ne crea uno giusto. Un codice per le sei. Clienti ed emittenti hanno i loro (E_CLIENTE_FORNITURA_IMMUTABILE, E_EMITTENTE_SOGGETTO_IMMUTABILE). CONFLITTO_STATO come gli altri lock; VARIADIC il nome della colonna, come nella famiglia. Brief: brief-db-revisione-anagrafiche §25.7.
     "E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE": "CONFLITTO_STATO",
     # Guard anagrafiche.trgfn_soggetti_guard_regime_pa (20261010-86): split_payment = 'S' su una natura di dettaglio con split_payment_ammesso = false. Gemello di E_CLIENTE_PA_NON_AMMESSO. DATO_ERRATO, campo split_payment nel contesto; il VARIADIC porta la descrizione della natura. Brief: brief-db-dati-fiscali-e-societari-del-soggetto (A-3).
     "E_SPLIT_PAYMENT_NON_AMMESSO": "DATO_ERRATO",
@@ -2755,6 +2765,7 @@ CODICI_RITIRATI: frozenset[str] = frozenset(
         "E_PULL_COMMESSA_ALL_FAILED",
         "E_REFRESH_LOCK_TIMEOUT",
         "E_REGOLA_FATTURAZIONE_MANCANTE",
+        "E_RESELLER_DISATTIVAZIONE_BLOCCATA",
         "E_RESO_EMITTENTE_BA_INCOERENTE",
         "E_RESO_STATO_SOLO_DA_VERBO",
         "E_RESO_STATO_TRANSIZIONE",

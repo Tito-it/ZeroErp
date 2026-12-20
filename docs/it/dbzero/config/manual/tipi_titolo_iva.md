@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tipi_titolo_iva`
 
+> **Ultimo aggiornamento**: 18 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > [anagrafiche.soggetti_titoli_iva](/dbzero/anagrafiche/tabelle/soggetti_titoli_iva) ·
@@ -19,7 +21,7 @@ ordinaria. Quattro voci a seed, tutte nominate dal cantiere:
 | --- | --- | --- | --- | --- |
 | `INTENTO` | dichiarazione d'intento dell'esportatore abituale | tutto | **sì**, il plafond | protocollo dell'Agenzia delle Entrate |
 | `USO_INDUSTRIALE` | dichiarazione di uso industriale o agricolo (gas ed energia) | quella fornitura | no | dichiarazione resa al fornitore |
-| `AGEVOLATA_104` | agevolazione per disabilità (L. 104/1992) | certe merci | no | certificazione o prescrizione |
+| `AGEVOLATA_104` | agevolazione per disabilità (L. 104/1992) | certe merci | no | certificazione o prescrizione; oggi nessuna natura la ammette ([la matrice](/dbzero/config/tabelle/tipi_titolo_iva_tipi_soggetto_dettaglio)) |
 | `COOPERATIVA` | cooperativa sociale o ente del terzo settore | certe prestazioni | no | iscrizione all'albo |
 
 ---

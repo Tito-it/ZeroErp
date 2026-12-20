@@ -1,0 +1,91 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CODICE DEL RESELLER, DALLA RIGA
+#   Brief: brief-db-reseller §7.6.
+#
+# anagrafiche.fn_codice_reseller_o_nessuno riceve la riga del reseller
+#   (anagrafiche.resellers.id), non piu' il ruolo, che ha una riga per azienda.
+#   Il parametro cambia nome: DROP + CREATE (CREATE OR REPLACE non rinomina un
+#   parametro). La funzione e' SQL senza BEGIN ATOMIC: nessuno ne dipende nel
+#   catalogo; la chiama per nome anagrafiche.fn_guard_albero_ba_reseller, riscritta
+#   in 20261219-09. Base: il corpo vivo, letto il 2026-12-19.
+# Resta INVOKER e di PUBLIC (linee-guida-sql §11.8). Il COMMENT si riscrive: diceva
+#   che il reseller non ha row level security (00_schema/20261219-05).
+#
+# Rollback: la funzione di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261219-08-recreate-fn-codice-reseller-o-nessuno-reseller-id-mctit.yaml
+
+  - changeSet:
+      id: 20261219-08-recreate-fn-codice-reseller-o-nessuno-reseller-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_codice_reseller_o_nessuno(p_reseller_id): il codice dalla riga del reseller.
+        Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.soggetto_ruolo_id%TYPE);
+
+              CREATE FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  p_reseller_id anagrafiche.resellers.id%TYPE)
+               RETURNS text
+               LANGUAGE sql
+               STABLE
+              AS $function$
+                  SELECT CASE
+                             WHEN p_reseller_id IS NULL THEN 'nessuno'
+                             ELSE COALESCE((SELECT r.codice::text
+                                              FROM anagrafiche.resellers r
+                                             WHERE r.id = p_reseller_id),
+                                           p_reseller_id::text)
+                         END;
+              $function$;
+
+              -- Le INVOKER restano di PUBLIC (linee-guida-sql §11.8): girano coi diritti di chi chiama.
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.id%TYPE) TO PUBLIC;
+
+              COMMENT ON FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.id%TYPE) IS
+                'Il codice del reseller per la frase di un rifiuto: «nessuno» se la riga e'' NULL, il codice della riga di anagrafiche.resellers, o il suo id se non la si vede. Non solleva. La usa anagrafiche.fn_guard_albero_ba_reseller, DEFINER, che vede tutte le righe. STABLE, INVOKER: chiamata da chi e'' filtrato, legge sotto la row level security del reseller.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.id%TYPE);
+
+              CREATE FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  p_reseller_soggetto_ruolo_id anagrafiche.resellers.soggetto_ruolo_id%TYPE)
+               RETURNS text
+               LANGUAGE sql
+               STABLE
+              AS $function$
+                  SELECT CASE
+                             WHEN p_reseller_soggetto_ruolo_id IS NULL THEN 'nessuno'
+                             ELSE COALESCE((SELECT r.codice::text
+                                              FROM anagrafiche.resellers r
+                                             WHERE r.soggetto_ruolo_id = p_reseller_soggetto_ruolo_id),
+                                           p_reseller_soggetto_ruolo_id::text)
+                         END;
+              $function$;
+
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_codice_reseller_o_nessuno(
+                  anagrafiche.resellers.soggetto_ruolo_id%TYPE) TO PUBLIC;

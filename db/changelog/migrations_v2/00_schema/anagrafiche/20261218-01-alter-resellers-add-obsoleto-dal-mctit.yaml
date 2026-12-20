@@ -1,0 +1,63 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RESELLER SI RITIRA CON UNA DATA
+#   Brief: brief-db-reseller (D-R-3, D-R-4 di Tid).
+#
+# Il reseller che smette di lavorare non si spegne: i billing account che lo
+#   nominano e le fatture che lo portano restano. Si ritira con obsoleto_dal, come
+#   l'azienda (anagrafiche.emittenti_fiscali): da quel giorno nessun billing account
+#   nuovo lo prende (guard generico, 20_code/20261218-12), e quelli che ha vanno
+#   avanti con le loro fatture. Con la colonna sulla tabella il block generato dalla
+#   FK verso resellers (20261218-02, 20261218-04) risponde E_ATTIVO_BLOCK_SI_RITIRA,
+#   che dice gia' di usare la data.
+#
+# Il COMMENT della tabella si riscrive: nominava la tabella dei legami, che si
+#   ritira (80_data/20261218-05), e E_RESELLER_DISATTIVAZIONE_BLOCCATA, che si ritira
+#   col guard a mano (20_code/20261218-06).
+#
+# Rollback: la colonna si toglie, il COMMENT di prima torna (letto dal catalogo
+#   dello scratch il 2026-12-18).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261218-01-alter-resellers-add-obsoleto-dal-mctit.yaml
+
+  - changeSet:
+      id: 20261218-01-alter-resellers-add-obsoleto-dal
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.resellers.obsoleto_dal: il reseller che smette di lavorare si ritira con una
+        data e non si spegne. Riscritto il COMMENT della tabella. Brief: brief-db-reseller.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.resellers
+                ADD COLUMN obsoleto_dal date NULL;
+
+              COMMENT ON COLUMN anagrafiche.resellers.obsoleto_dal IS
+                'Data dalla quale il reseller non si da'' piu'' a un billing account nuovo: NULL = si usa; data raggiunta (alla data operativa) = ritirato; data futura = ritiro programmato. Il predicato e'' script.fn_e_obsoleto. Ritirato: un billing account non lo prende, ne'' alla nascita ne'' dopo (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA); i billing account che lo hanno gia'' e le loro fatture vanno avanti. Un reseller nominato da un billing account o da una fattura non si spegne: si ritira (E_ATTIVO_BLOCK_SI_RITIRA). Togliere la data lo riporta in uso. Non tocca attivo, che resta per il reseller creato per errore.';
+
+              COMMENT ON TABLE anagrafiche.resellers IS
+                'Il reseller (rivenditore): la specializzazione del ruolo RE di un soggetto, una per ruolo (uq_resellers_ruolo), con codice unico (uq_resellers_codice, generato da config.sistema_codici se non lo si scrive), descrizione, attivo e ritiro (obsoleto_dal). Il soggetto del ruolo non cambia (E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE). Lo nominano il billing account (anagrafiche.billing_account.reseller_soggetto_ruolo_id, al piu'' uno, uguale in tutta la famiglia padre-figli) e la fattura (vendite.fatture.reseller_soggetto_ruolo_id, preso dal billing account di fatturazione). Un reseller nominato non si spegne: si ritira con obsoleto_dal. Si crea con anagrafiche.fn_crea_reseller.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.resellers
+                DROP COLUMN IF EXISTS obsoleto_dal;
+
+              COMMENT ON TABLE anagrafiche.resellers IS
+                'Il reseller (rivenditore): la specializzazione del ruolo RE di un soggetto, una per ruolo (uq_resellers_ruolo), con codice unico (uq_resellers_codice), descrizione e attivo. I billing account che porta stanno in anagrafiche.resellers_billing_account; un reseller con collegamenti non si spegne (E_RESELLER_DISATTIVAZIONE_BLOCCATA).';

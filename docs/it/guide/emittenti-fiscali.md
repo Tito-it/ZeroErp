@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -291,6 +291,10 @@ cancelli:
 Lo spostamento si ferma anche se il billing account era l'ultimo conto del cliente con l'azienda di prima e lì il
 cliente ha un accesso al portale acceso (`E_VESTE_AZIENDA_SENZA_CONTO`): l'accesso non vedrebbe più niente. Si
 revoca prima l'accesso ([Risorse umane e accessi](/guide/risorse-umane-e-accessi)).
+
+Si ferma, alla conferma, anche il billing account che ha un reseller: il reseller è di un'azienda, e quello di
+prima non segue il cliente nella nuova (`E_BA_RESELLER_ALTRA_AZIENDA`). Si toglie prima il reseller, e nella nuova
+azienda se ne dà uno suo.
 
 I cancelli guardano solo il collegamento di un billing account che nasce o cambia azienda: lo spostamento del
 gestore globale non tocca nessun cliente, e non si giudica.

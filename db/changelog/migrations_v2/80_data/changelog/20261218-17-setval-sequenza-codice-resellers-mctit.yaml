@@ -1,0 +1,78 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CODICE DEL RESELLER LO GENERA IL DATABASE: LA SEQUENZA, ALLINEATA
+#   Brief: brief-db-reseller (S12a; D-R-1 di Tid: RES- e 7 cifre).
+#
+# anagrafiche.resellers.codice e' NOT NULL e unico, ma nessuno lo generava: non c'era
+#   una riga in config.sistema_codici. La riga 21 del CSV
+#   80_data/sql/config/sistema_codici.csv (stesso giro) la aggiunge, e al suo passaggio
+#   il trigger di sincronizzazione di config.sistema_codici crea da solo la sequenza
+#   anagrafiche.resellers_codice_seq, la funzione anagrafiche.trgfn_resellers_gen_codice
+#   e il trigger trg_resellers_a10_gen_codice_ins_upd, come per vettori e PSP. Qui non si
+#   scrive nessun DDL: sarebbe una seconda sorgente accanto al CSV.
+#
+# ⚠️ PERCHE' SERVE COMUNQUE: la sequenza nasce a 1, e un reseller gia' scritto a mano
+#   nella forma RES-<numero> farebbe morire il primo nextval su uq_resellers_codice. Il
+#   setval porta la sequenza oltre il massimo in forma RES-; is_called = false: il
+#   prossimo nextval da' esattamente quel valore. Da zero la tabella e' vuota e la
+#   sequenza resta a 1. anagrafiche.resellers non ha RLS: il MAX vede tutte le righe.
+#
+# ORDINE: 80_data gira in ordine di nome, e il loader del CSV (20260524-25,
+#   runOnChange) viene prima: la preCondition verifica che la sequenza ci sia, e si
+#   ferma se no. Precedenti: 20260821-06 (vettori), 20261126-73 (PSP).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261218-17-setval-sequenza-codice-resellers-mctit.yaml
+
+  - changeSet:
+      id: 20261218-17-setval-sequenza-codice-resellers
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Porta anagrafiche.resellers_codice_seq oltre il massimo dei codici gia' presenti in forma
+        RES-<numero>. Sequenza, funzione e trigger gen_codice li crea il trigger di sync di
+        config.sistema_codici alla riga 21 del CSV. Brief: brief-db-reseller.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                schemaName: anagrafiche
+                tableName: resellers
+            - sqlCheck:
+                expectedResult: "1"
+                sql: |
+                  SELECT COUNT(*)::text
+                    FROM pg_class c
+                    JOIN pg_namespace n ON n.oid = c.relnamespace
+                   WHERE c.relkind = 'S'
+                     AND n.nspname = 'anagrafiche'
+                     AND c.relname = 'resellers_codice_seq';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT setval(
+                  'anagrafiche.resellers_codice_seq',
+                  COALESCE((
+                      SELECT MAX(substring(r.codice FROM '^RES-([0-9]{1,18})$')::bigint)
+                        FROM anagrafiche.resellers r
+                       WHERE r.codice ~ '^RES-[0-9]{1,18}$'
+                  ), 0) + 1,
+                  false
+              );
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              SELECT 1;

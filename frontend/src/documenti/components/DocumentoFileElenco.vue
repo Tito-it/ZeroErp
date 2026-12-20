@@ -126,8 +126,17 @@ watch(() => props.versione, carica)
   border: 1px solid var(--app-border-color);
   border-radius: var(--app-border-radius);
 }
+/* ⛔ `width: 0` + `flex: 1 1 0`, non `flex: 1 1 auto` (rilievo di Tid sul
+   telefono, 2026-12-18). Questo elenco sta nella riga di espansione di una
+   tabella, e una cella si allarga fino al contenuto MINIMO dei figli: con
+   `auto` il nome intero del PDF (senza a capo) era quel minimo, la tabella si
+   allargava oltre lo schermo e le azioni di riga finivano fuori, dietro la
+   scrollbar orizzontale. Larghezza zero e poi crescita: il nome prende lo
+   spazio che resta, e quello che non ci sta va in ellissi. */
 .documento-file-elenco__nome {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

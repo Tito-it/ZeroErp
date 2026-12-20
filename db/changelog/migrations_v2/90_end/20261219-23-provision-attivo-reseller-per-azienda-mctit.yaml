@@ -1,0 +1,77 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PROVISIONA SUBITO LE COPPIE ATTIVO DEL RESELLER PER AZIENDA
+#   anagrafiche.billing_account.reseller_id -> anagrafiche.resellers(id)
+#   vendite.fatture.reseller_id             -> anagrafiche.resellers(id)
+#   anagrafiche.resellers.emittente_soggetto_ruolo_id -> anagrafiche.emittenti_fiscali
+#   Brief: brief-db-reseller §7.6 (D-R-25 di Tid, 2026-12-19).
+#
+# Le due FK del reseller sono nuove (00_schema/20261219-02 e -03), e i quattro trigger
+#   generati per quelle di prima si sono tolti con le colonne
+#   (80_data/20261219-21): fino al giro successivo dell'automazione un reseller
+#   nominato si spegnerebbe, e uno spento si darebbe. La terza FK
+#   (00_schema/20261219-01) vuole il require: un reseller non nasce per un'azienda
+#   spenta.
+#
+# -- PERCHE' SUBITO -----------------------------------------------------------------
+#   Su dbdev il ci_apply non rigira le automazioni: senza questo passo le regole
+#   resterebbero senza trigger fino al giro successivo, e il pgTAP del giro rosso.
+#   Da zero il ci_apply le monta comunque; il runner converge (crea, rigenera,
+#   ritira), e rigirarlo non fa danni.
+#
+# -- LA FORMA -------------------------------------------------------------------------
+#   Si chiama il RUNNER, non si scrive un CREATE TRIGGER a mano (stessa scelta di
+#   20261121-15): i due schemi delle coppie, anagrafiche e vendite; il runner lega
+#   solo le FK che hanno figlia e padre nell'elenco.
+#   ⚠️ Il giro converge TUTTE le coppie ATTIVO fra anagrafiche e vendite, non solo
+#   queste tre: la prova in ROLLBACK sullo scratch lo misura.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261219-23-provision-attivo-reseller-per-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261219-23-provision-attivo-reseller-per-azienda
+      author: mctit
+      runOnChange: false
+      comment: >
+        Provisiona subito le coppie ATTIVO (require sulla figlia, block sul padre) delle FK del
+        reseller per azienda, chiamando il runner su anagrafiche e vendite.
+        Brief: brief-db-reseller §7.6.
+      preConditions:
+        - onFail: HALT
+        - and:
+            # Le tre FK devono esserci, verso la colonna che il runner lega.
+            - sqlCheck:
+                expectedResult: 3
+                sql: |
+                  SELECT count(*) FROM pg_catalog.pg_constraint c
+                   WHERE c.contype = 'f'
+                     AND (c.conrelid, c.conname, c.confrelid) IN (
+                         ('anagrafiche.billing_account'::regclass, 'fk_billing_account_reseller',
+                          'anagrafiche.resellers'::regclass),
+                         ('vendite.fatture'::regclass, 'fk_fatture_reseller',
+                          'anagrafiche.resellers'::regclass),
+                         ('anagrafiche.resellers'::regclass, 'fk_resellers_emittente',
+                          'anagrafiche.emittenti_fiscali'::regclass));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_attivo('AUTO', ARRAY['anagrafiche', 'vendite'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- I trigger li governa il runner, che li ritira quando la FK non c'e'
+              -- piu' (dbops.fn_ritira_attivo_orfani). Qui non si tocca niente.
+              SELECT 1;

@@ -46,6 +46,7 @@ Indice test eseguiti:
 24) LettureTests.test_la_lista_dice_lo_stesso_motivo_della_firma_per_id
 25) LettureTests.test_la_check_della_coda_sta_sopra_la_window
 26) ScrittureTests.test_un_importo_non_valido_dice_quale_campo_e_perche
+27) NumerazioneSulRegistroTests.test_sul_centro_interno_la_distinta_a_mano_non_nasce
 """
 
 from __future__ import annotations
@@ -58,6 +59,7 @@ from decimal import Decimal
 from django.db import DatabaseError, connection, transaction
 
 from apps.core.db import _helpers as _helpers_mod
+from apps.core.db.dbops_repository import DbopsRepository
 from apps.core.services.fuso_aziendale import oggi_aziendale
 from apps.core.services.db_error_fields import structured_db_error_code
 from apps.core.services.error_manager import ServiceError
@@ -820,6 +822,45 @@ class NumerazioneSulRegistroTests(_DbTestCase):
         self.assertEqual(prima["emittente_fiscale_id"], ef_id)
         self.assertEqual(prima["id"], seconda["id"])
         self.assertEqual(prima["codice"], seconda["codice"])
+
+    # Scopo: D-CH-1 (brief-db-revisione-pagamenti §23): su `Fondi Fattura` e
+    #        `Compensazione` una distinta aperta a mano non nasce. Il rifiuto
+    #        del database arriva all'API col suo codice, con lo status 400 e
+    #        sul campo che la finestra accende; e il lookup marca `interno`
+    #        proprio quei centri, cioe' quelli che la tendina toglie (R-CH-2).
+    # Note: i centri interni sono seed di catalogo (`80_data`), non dati di
+    #       questa macchina: l'`assertTrue` impedisce il verde a vuoto.
+    def test_sul_centro_interno_la_distinta_a_mano_non_nasce(self):
+        def _prova(cur):
+            _sigla, ef_id = self._mondo(cur)
+            centri, _ = DbopsRepository().list_lookup_codici(rel="pagamenti.centri_riscossione")
+            cur.execute(
+                """
+                SELECT c.id FROM pagamenti.centri_riscossione c
+                 WHERE c.attivo IS TRUE AND (c.is_fondo_fattura OR c.is_compensazione)
+                """
+            )
+            interni_db = {int(r[0]) for r in cur.fetchall()}
+            esiti = []
+            for centro_id in sorted(interni_db):
+                with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                    pagamenti_service.crea_distinta({
+                        "centro_riscossione_id": centro_id,
+                        "data_contabile": oggi_aziendale().isoformat(),
+                        "emittente_fiscale_id": ef_id,
+                    })
+                esiti.append(ctx.exception)
+            return centri, interni_db, esiti
+
+        centri, interni_db, esiti = self._con_operatore(_prova)
+        self.assertTrue(interni_db, "nessun centro interno a catalogo")
+        # Uguaglianza, non inclusione: un centro esterno marcato `interno`
+        # sparirebbe dalla tendina di «Apri distinta» senza nessun errore.
+        self.assertEqual({c["id"] for c in centri if c["interno"]}, interni_db)
+        for exc in esiti:
+            self.assertEqual(exc.code, "E_CONTABILE_CENTRO_INTERNO")
+            self.assertEqual(ErrorPolicyRegistry.resolve(exc.code).http_status, 400)
+            self.assertIn("centro_riscossione_id", exc.fields or ())
 
 
 class SaldoPrimaDiSeTests(_DbTestCase):

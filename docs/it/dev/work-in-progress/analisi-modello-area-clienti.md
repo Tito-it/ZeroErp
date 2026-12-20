@@ -1,9 +1,12 @@
 # Analisi del modello — L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-14
+## ⏭️ Chi riparte — aggiornato al 2026-12-18
 
-**Riparte: la sessione DB col [brief DB del secondo fattore](brief-db-secondo-fattore-vesti-aziendali.md) (riga 6, D-M5;
-D-SF-1 … D-SF-4 decise da Tid il 2026-12-14, come proposto); il team BE/FE con la guida multi-face (riga 4); Tid col collaudo a video (riga 5).** La verifica dello
+⭐ **2026-12-18: D-M5 è costruita**, e il [brief DB del secondo fattore](../work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md) è chiuso e archiviato (riga 6). Il suo
+collaudo a video è il §4-bis del copione della riga 5.
+
+**Riparte: il team BE/FE con la guida multi-face (riga 4); Tid col collaudo a video (riga 5).** ⚠️ Fino al 2026-12-18
+ripartiva anche la sessione DB col brief del secondo fattore. La verifica dello
 stato reale del 2026-12-14 ha trovato **D-M5 non costruita**: `script.fn_totp_obbligatorio` conosce i soli motivi
 `CREDENZIALE` e `PROFILO`, e un cliente che entra per un'azienda senza telefono configurato entra con la sola password.
 I due brief DB archiviati non la nominano. Il §0 è riallineato al costruito lo stesso giorno. Il
@@ -32,8 +35,8 @@ con le richieste R-A e R-B6-2, il team BE/FE con la parte A dell'iscrizione»: f
 | 2 | sessione DB | Il **brief DB unico**: ~~R-4, la veste cliente unica per azienda, l'iscrizione da sé, le richieste R-A, R-B6-2, l'8-bis, il punto 26 e i ritiri dei rami shop~~ (fatti; ✅ 2026-12-12 tutti committati). ✅ 2026-12-12 chiuso e archiviato in `work-done/2026/` | brief DB | — |
 | 3 | team BE/FE | Una porta clienti, la scelta «per chi», l'iscrizione, il ritiro della porta shop: le porte e le policy dell'iscrizione sono fatte; il form di login segue la porta (2026-12-11); ~~il profilo del cliente (R-PROFILO-1), la parte A (le pagine anonime), i ritiri~~ (✅ 2026-12-12, committati) | §5.2, §5.3; brief DB | — |
 | 4 | team BE/FE + doc | La guida multi-face riscritta sul modello nuovo (aggiornata a pezzi col lavoro; la riscrittura resta) | §6 | 2, 3 |
-| 5 | Tid | Il collaudo a video dell'iscrizione e dell'area clienti ([copione della porta e dell'invito](collaudo-in-app-accessi-clienti-invito-e-porta.md), §5-bis per l'iscrizione da sé, col link «Iscriviti» dal login della porta). Al 2026-12-14 il copione è **da eseguire** | — | — |
-| 6 | sessione DB e team BE/FE | **D-M5**, il secondo fattore obbligatorio per chi entra per un'azienda: il [brief DB](brief-db-secondo-fattore-vesti-aziendali.md) (2026-12-14); D-SF-1 … D-SF-4 decise da Tid lo stesso giorno, D-SF-5 e D-SF-6 il 2026-12-15. Ripartono in parallelo la sessione DB e il team BE/FE, che ha una parte da fare prima dell'apply | §7; brief | — |
+| 5 | Tid | Il collaudo a video dell'iscrizione e dell'area clienti ([copione della porta e dell'invito](collaudo-in-app-accessi-clienti-invito-e-porta.md), §5-bis per l'iscrizione da sé, col link «Iscriviti» dal login della porta; §4-bis, dal 2026-12-18, per il secondo fattore di chi entra per un'azienda). Al 2026-12-18 il copione è **da eseguire** | — | — |
+| 6 ✅ | ~~sessione DB e team BE/FE~~ 2026-12-18 | **D-M5**, il secondo fattore obbligatorio per chi entra per un'azienda: il [brief DB](../work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md), aperto il 2026-12-14, ✅ chiuso e archiviato il 2026-12-18. Il collaudo a video è nel copione della riga 5, §4-bis | §7; brief | — |
 | 7 | team BE/FE | **D-M9 (b)**, il secondo fattore *proposto con forza* al privato che entra con email e password: non costruito e non ancora in un brief | §7 | — |
 | 8 | sessione DB | La doc manuale ancora ferma a `SHOP_CUSTOMER`: `vendite/manual/ordini.md` (la policy `rls_ordini_shop`, ritirata), `shop/manual/ricevute.md`, `shop/manual/trgfn_ricevute_guard_ba_canale.md`, `script/manual/fn_get_profili_accesso_applicabili.md`. Quella della ricevuta si riscrive con D-M6 | §5.1 | — |
 
@@ -58,7 +61,7 @@ con le richieste R-A e R-B6-2, il team BE/FE con la parte A dell'iscrizione»: f
 - **Fase 2 — BE/FE**
   - [x] Una porta clienti, il login con la scelta «per chi» — committato il 2026-12-12 (D-BE4-1 nell'archivio del brief DB). La porta `/api/v1/shop/token/` resta montata ma non apre a nessuna veste: che cosa diventa è D-M6
   - [x] L'iscrizione e la conferma dell'email; il pulsante «Attiva shop» ritirato — committati il 2026-12-12 (`iscrizione_service`, `IscrizioneView`, la coda delle domande; `AttivaAccessoShopButton` e `activate-shop` non esistono più)
-  - [ ] Il secondo fattore obbligatorio secondo D-M5 — **non costruito** (verifica del 2026-12-14): è lavoro DB prima, [brief-db-secondo-fattore-vesti-aziendali](brief-db-secondo-fattore-vesti-aziendali.md)
+  - [x] Il secondo fattore obbligatorio secondo D-M5 — costruito e committato il 2026-12-17/18, [brief-db-secondo-fattore-vesti-aziendali](../work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md) (archiviato il 2026-12-18): il motivo `SOGGETTO` di `script.fn_totp_obbligatorio`. ⚠️ Al 2026-12-14 era **non costruito**
   - [ ] Il secondo fattore proposto con forza al privato, secondo D-M9 (b) — non costruito, senza brief
   - [ ] Il negozio come funzione dell'area clienti (quando si costruisce)
 - **Fase 3 — Doc e collaudo**
@@ -302,7 +305,7 @@ dei tentativi, che sono della credenziale; la porta dei fornitori; la porta degl
 | # | Domanda | Esito |
 | --- | --- | --- |
 | D-M4 | Il nome della veste cliente unica: si tiene `CLIENTE_PORTALE` o si rinomina? | ✅ **Tid, 2026-11-25: si rinomina, `CLIENTE`** |
-| D-M5 | Il secondo fattore è obbligatorio per chi entra per un'azienda? | ✅ **Tid, 2026-11-25: sì.** Il secondo fattore è della credenziale: chi ha anche una veste aziendale lo usa sempre. Per i privati: D-M9. ⚠️ Al 2026-12-14 **non costruita**: si costruisce col [brief DB](brief-db-secondo-fattore-vesti-aziendali.md), sul soggetto della veste e non sul profilo (la veste `CLIENTE` è una sola per privati e aziende) |
+| D-M5 | Il secondo fattore è obbligatorio per chi entra per un'azienda? | ✅ **Tid, 2026-11-25: sì.** Il secondo fattore è della credenziale: chi ha anche una veste aziendale lo usa sempre. Per i privati: D-M9. ✅ **Costruita** (2026-12-17/18, [brief DB](../work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md), archiviato): sul soggetto della veste e non sul profilo (la veste `CLIENTE` è una sola per privati e aziende), il motivo `SOGGETTO`. ⚠️ Al 2026-12-14 era non costruita |
 | D-M6 | Il negozio lo vedono tutti i clienti dell'area, o solo quelli abilitati? E la ricevuta a che cosa si lega, se non a un conto del canale shop? | da decidere col cantiere del negozio. Il modello qui non lo blocca |
 | D-M7 | Un'azienda può avere più referenti con accesso (più vesti accese sullo stesso cliente)? | ✅ **Tid, 2026-11-25: sì.** Oggi l'indice lo vieta |
 | D-M8 | La stessa generalizzazione (un referente per più soggetti) vale per la porta dei fornitori? | ✅ **Tid, 2026-11-25: sì**, con lo stesso indice; la porta resta separata |

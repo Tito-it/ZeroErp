@@ -11,10 +11,17 @@
 --   changeSet 20261010-88 (matrice), -89 (seed), -90 (predicati), -91 (lettori
 --   DEFINER), -92 (guard sul titolo), -93 (guard sul cambio di natura),
 --   -94 (guard sul ritiro di matrice).
+-- ⭐ rev 2026-12-18 (brief-db-titoli-iva-privato-senza-104, D-1 di Tid del
+--   2026-12-17, R-2): il privato non ha titoli IVA, la riga AGEVOLATA_104 x PR
+--   e' ritirata nel seed. La regola che i casi 14-15 e 17-20 provano (un titolo
+--   vigente ferma il cambio di natura, anche se e' di un altro emittente) non
+--   dipende da quale coppia la matrice ammette: il caso si costruisce
+--   riaccendendo la riga DENTRO la transazione, subito dopo il caso 13-bis che
+--   prova il seed com'e'.
 --
--- Elenco test (plan 21):
+-- Elenco test (plan 22):
 --   struttura e predicati
---    1) seed: INTENTO e USO_INDUSTRIALE su DI, SP, SC, ENC; AGEVOLATA_104 su PR (D-2, D-3)
+--    1) seed: INTENTO e USO_INDUSTRIALE su DI, SP, SC, ENC; AGEVOLATA_104 su nessuno (D-1 del 2026-12-17)
 --    2) COOPERATIVA senza righe finche' D-4 e' aperta
 --    3) i due lettori sono SECURITY DEFINER con pg_temp in coda al search_path
 --    4) fn_titolo_iva_vigente sui valori: senza scadenza, scaduto ieri, scade oggi, spento
@@ -29,13 +36,15 @@
 --   matrice
 --   12) ritirare (INTENTO, SC) con un INTENTO vigente su una SC -> E_TITOLO_IVA_AMMISSIONE_IN_USO
 --   13) riscrivere la stessa riga attiva (il mirror del CSV) -> passa
+--   13-bis) AGEVOLATA_104 su un privato, col seed -> rifiutato (il privato non ha titoli IVA)
+--           poi la riga (AGEVOLATA_104, PR) si riaccende per i casi che seguono
 --   RLS (il contesto passa a un secondo operatore e resta quello)
 --   14) gemello: per l'operatore di un ALTRO emittente il titolo e' invisibile
 --   15) ⭐ eppure il suo cambio di natura e' rifiutato: il contatore DEFINER lo vede
 --       (E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI, dal 2026-11-14)
 --   persone fisiche
 --   16) INTENTO su un privato -> rifiutato
---   17) AGEVOLATA_104 su un privato -> passa
+--   17) AGEVOLATA_104 su un privato, con la riga riaccesa -> passa
 --   18) il privato con l'agevolazione vigente diventa ditta -> E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI
 --   19) ... col campo 'tipo_soggetto_dettaglio_id'
 --   20) chiuso il titolo (valido_al a ieri), il cambio passa (D-5)
@@ -50,7 +59,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL DEFERRED;
 
-SELECT plan(21);
+SELECT plan(22);
 
 -- Il campo del rifiuto (canale COLUMN).
 CREATE OR REPLACE FUNCTION pg_temp.colonna_del_rifiuto(p_sql text) RETURNS text
@@ -100,11 +109,10 @@ SELECT results_eq(
         JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = m.tipo_soggetto_dettaglio_id
        WHERE m.attivo
        ORDER BY 1, 2$$,
-    $$VALUES ('AGEVOLATA_104', 'PR'),
-             ('INTENTO', 'DI'), ('INTENTO', 'ENC'), ('INTENTO', 'SC'), ('INTENTO', 'SP'),
+    $$VALUES ('INTENTO', 'DI'), ('INTENTO', 'ENC'), ('INTENTO', 'SC'), ('INTENTO', 'SP'),
              ('USO_INDUSTRIALE', 'DI'), ('USO_INDUSTRIALE', 'ENC'), ('USO_INDUSTRIALE', 'SC'),
              ('USO_INDUSTRIALE', 'SP')$$,
-    '1. seed: intento e uso industriale a chi ha partita IVA, agevolazione L. 104 al solo privato');
+    '1. seed: intento e uso industriale a chi ha partita IVA, l''agevolazione L. 104 a nessuno (il privato non ha titoli IVA)');
 
 SELECT is(
     (SELECT count(*)::int FROM config.tipi_titolo_iva_tipi_soggetto_dettaglio
@@ -212,6 +220,20 @@ SELECT lives_ok(
 CREATE TEMP TABLE _pr2 AS
 SELECT dbops.fn_pgtap_crea_soggetto_pf('Titoli', 'Altrove', (SELECT pr FROM _ref)) AS id;
 
+-- Il seed com'e': nessuna natura ammette l'agevolazione, nemmeno il privato.
+SELECT throws_like(
+    pg_temp.titolo_sql((SELECT id FROM _pr2), (SELECT agevolata FROM _ref), NULL),
+    '%non e'' ammesso per il tipo soggetto%',
+    '13-bis. l''agevolazione L. 104 su un privato, col seed -> rifiutato: il privato non ha titoli IVA');
+
+-- Da qui la riga (AGEVOLATA_104, PR) e' riaccesa, solo dentro la transazione:
+--   i casi che seguono vogliono un titolo vigente su un privato, e col seed
+--   nessun tipo lo e'. Si riaccende come la riscrive il mirror del CSV (caso
+--   13): il guard del ritiro guarda solo il passaggio a false.
+UPDATE config.tipi_titolo_iva_tipi_soggetto_dettaglio SET attivo = true
+ WHERE tipo_titolo_iva_id = (SELECT agevolata FROM _ref)
+   AND tipo_soggetto_dettaglio_id = (SELECT pr FROM _ref);
+
 DO $tit$ BEGIN
     EXECUTE pg_temp.titolo_sql((SELECT id FROM _pr2), (SELECT agevolata FROM _ref), NULL);
 END $tit$;
@@ -255,7 +277,7 @@ CREATE TEMP TABLE _agev (id bigint);
 SELECT lives_ok(
     'WITH ins AS (' || pg_temp.titolo_sql((SELECT id FROM _pr), (SELECT agevolata FROM _ref), NULL)
                     || ' RETURNING id) INSERT INTO _agev SELECT id FROM ins',
-    '17. l''agevolazione L. 104 su un privato -> passa');
+    '17. l''agevolazione L. 104 su un privato, con la riga della matrice riaccesa -> passa');
 
 CREATE TEMP TABLE _diventa_di AS
 SELECT format($$UPDATE anagrafiche.soggetti

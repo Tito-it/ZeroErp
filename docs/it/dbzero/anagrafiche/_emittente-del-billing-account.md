@@ -1,6 +1,6 @@
 ### 🏢 L'azienda di un billing account
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > **Vedi anche**
 >
@@ -26,6 +26,7 @@
 > * [anagrafiche.fn_check_ba_padre](/dbzero/anagrafiche/funzioni/fn_check_ba_padre) — un solo padre per cliente e per azienda
 > * [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — il documento di vendita, fattura compresa, è dell'azienda del suo billing account
 > * [vendite.famiglie_documento](/dbzero/vendite/tabelle/famiglie_documento) — le famiglie di documenti che fanno storia
+> * [anagrafiche.fn_guard_ba_reseller_azienda](/dbzero/anagrafiche/funzioni/fn_guard_ba_reseller_azienda) e [anagrafiche.trgfn_guard_ba_reseller_azienda](/dbzero/anagrafiche/funzioni/trgfn_guard_ba_reseller_azienda) — il reseller del billing account è della sua azienda
 
 Ogni billing account fattura per un'azienda (l'emittente fiscale), e lo dice il suo **collegamento** in
 `anagrafiche.emittenti_fiscali_billing_account`: **una riga per ogni billing account, sempre**. La tabella ha
@@ -119,7 +120,7 @@ I due rifiuti del collegamento e quello del billing account non hanno porte, nem
 nessuna scrittura legittima li attraversa. Il collegamento appartiene al suo billing account per sempre, e
 spostare un cliente vuol dire **modificare** l'azienda sul suo collegamento.
 
-Il cambio d'azienda passa da sei cancelli, che giudicano solo il collegamento di un billing account che
+Il cambio d'azienda passa da sette cancelli, che giudicano solo il collegamento di un billing account che
 nasce o cambia azienda:
 
 | Domanda | Controllo | Trigger |
@@ -129,6 +130,7 @@ nasce o cambia azienda:
 | L'istanza finisce su due aziende? | `anagrafiche.fn_guard_istanza_ba_emittente` | `anagrafiche.trgfn_efba_guard_istanza_emittente`, dopo |
 | Un cliente manuale trova un doppione nella nuova azienda? | `anagrafiche.fn_guard_clienti_chiave_unica_di` | `anagrafiche.trgfn_efba_guard_clienti_chiave`, alla conferma |
 | La nuova azienda gestisce l'utility del billing account? | la FK `fk_emittenti_fiscali_ba_utility_gestita` verso `anagrafiche.emittenti_fiscali_utilities` | nessun trigger: la FK, alla conferma |
+| Il reseller del billing account è della nuova azienda? | `anagrafiche.fn_guard_ba_reseller_azienda` (`E_BA_RESELLER_ALTRA_AZIENDA`): un reseller è di un'azienda, e il billing account che cambia azienda lascia prima il reseller di quella di prima | `anagrafiche.trgfn_guard_ba_reseller_azienda`, alla conferma; lo stesso guard giudica il reseller dato al billing account |
 | Sull'azienda di prima resta una veste `CLIENTE` accesa senza conti? | `script.fn_conti_soggetto_ruolo_azienda` (`E_VESTE_AZIENDA_SENZA_CONTO`) | `anagrafiche.trgfn_efba_guard_vesti_accese_conto`, alla conferma, solo sulla modifica |
 
 Albero e istanza si giudicano anche dal lato del billing account, quando prende un padre o nasce su

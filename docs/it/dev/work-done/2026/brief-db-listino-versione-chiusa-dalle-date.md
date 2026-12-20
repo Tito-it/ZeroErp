@@ -1,8 +1,11 @@
 # Brief DB — La versione di listino: chiusa dalle date, non da uno stato scritto
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-17
+## ⏭️ Chi riparte — aggiornato al 2026-12-18
 
-**Riparte: la sessione DB**, con le due richieste del §17.10 (la colonna nelle liste, la frase nell'offerta stampata). La metà BE/FE del giro 2 è fatta e rivista il 2026-12-17 (§17.9). A Tid resta il giro a video (§14.3 e §17.11). D-10 è decisa il 2026-12-17: resta com'è oggi (§17.6). Il giro 2 (il contratto segue il listino, D-9, salvo i
+**✅ Chiuso e archiviato il 2026-12-18 (Tid). Non riparte nessuno.** Il giro a video (7g) e la stampa delle tre offerte del §17.14 sono passati al copione
+[collaudo-in-app-listini-e-prezzi](../../work-in-progress/collaudo-in-app-listini-e-prezzi.md) §8, che non tiene aperto il brief: un difetto trovato lì apre un brief
+nuovo. Il limite del §17.8 è in [brief-db-canone-due-pezzi-nello-stesso-mese](brief-db-canone-due-pezzi-nello-stesso-mese.md)
+(aperto, non iniziato). Il censimento delle righe di commessa nate prima del giro 0 non si fa: dati di sviluppo (Tid, 2026-12-18). Il team BE/FE ha fatto R-G2-2-BE il 2026-12-18 (§17.15): il builder dell'offerta è in forma 4 e il backend su dbdev è ricaricato, l'offerta si stampa di nuovo. Tid ha applicato `20261217-32` e i due CSV della colonna «Prezzi bloccati» il 2026-12-18, i pgTAP sono verdi, la doc è rigenerata, e ha lanciato l'SQL delle copie (§17.13). La metà BE/FE del giro 2 è fatta e rivista il 2026-12-17 (§17.9). A Tid resta il giro a video (§14.3 e §17.11). D-10 è decisa il 2026-12-17: resta com'è oggi (§17.6). Il giro 2 (il contratto segue il listino, D-9, salvo i
 prezzi bloccati, P-2: `20261217-01` … `-26` e due CSV, §17) è applicato su dbdev il 2026-12-17, la doc è rigenerata e i pgTAP sono verdi. Le ricadute BE/FE del giro 1b sono fatte il
 2026-12-17 (§16.6); a Tid resta anche il giro a video (§14.3). Il giro 1b, che ritira CHIUSA (`20261216-48` … `-57` e
 nove CSV, §16), è applicato su dbdev il 2026-12-16; la doc è rigenerata e i pgTAP del §16.3 sono verdi il 2026-12-17.
@@ -33,18 +36,23 @@ distinzione fra **bozza** e **attivata**, e il fatto che una versione sia finita
 | 7b | ✅ sessione DB | Il giro 1b, che toglie: la conversione delle righe, il ritiro di CHIUSA, la lista 112 sullo stato visibile. Scritto e provato sullo scratch (2026-12-16) | §11.3, §15, §16 | — |
 | 7e | ✅ Tid | L'apply del giro 1b (2026-12-16), la doc rigenerata, i pgTAP verdi (2026-12-17) | §16.3 | — |
 | 7f | team BE/FE | ✅ (2026-12-17) Le ricadute del 1b: policy rigenerate, il testo di ripiego, la chiave d'ordinamento `stato` ritirata, doc dell'API, commenti e test | §16.5, §16.6 | — |
-| 7g | Tid | Il giro a video: «Prolunga», la conferma su una bozza già finita, la chiusura di un legame; i prezzi bloccati e l'avviso dei contratti senza prezzi | §14.3, §17.11 | — |
+| 7g | Tid | ➡️ (2026-12-18) Il giro a video: «Prolunga», la conferma su una bozza già finita, la chiusura di un legame; i prezzi bloccati e l'avviso dei contratti senza prezzi. Passato al copione `collaudo-in-app-listini-e-prezzi` §8, alla chiusura | §14.3, §17.11 | — |
 | 7c | team BE/FE | ✅ (2026-12-16) R-2: il censimento dei lettori della versione scritta sul contratto | §11.7, §14.2 | — |
 | 7d | ✅ sessione DB | Il giro 2: il contratto segue il listino (D-9), salvo i contratti a prezzi bloccati (P-2). Scritto e provato sullo scratch (2026-12-17) | §11.7, §12.2, §12.5, §17 | — |
 | 7h | ✅ Tid | L'apply del giro 2, la doc rigenerata, i pgTAP verdi (2026-12-17) | §17.4 | — |
 | 7j | ✅ Tid | D-10: l'eccezione di riga si confronta col listino, come oggi, per il momento (2026-12-17) | §17.6 | — |
 | 7i | team BE/FE | ✅ (2026-12-17) La metà del giro 2: il campo, la spunta, gli avvisi, i testi | §17.5, §17.9 | — |
-| 7k | sessione DB | La colonna «Prezzi bloccati» nelle liste di contratti e offerte; la frase nel template standard dell'offerta | §17.10 | — |
+| 7k | sessione DB | ✅ (2026-12-18) R-G2-1, la colonna «Prezzi bloccati» nelle liste di contratti e offerte: due CSV, provati sullo scratch | §17.10, §17.12 | — |
+| 7l | Tid | ✅ (2026-12-18) D-11 (a), la forma 4, e D-12, i testi | §17.12 | — |
+| 7m | sessione DB | ✅ (2026-12-18) R-G2-2: `20261217-32`, i pgTAP, la guida §8.3; provato sullo scratch | §17.13 | — |
+| 7o | Tid | ✅ (2026-12-18) L'apply di `20261217-32` e dei due CSV di R-G2-1, i due pgTAP del §17.13, la doc rigenerata | §17.12, §17.13 | — |
+| 7n | team BE/FE | ✅ (2026-12-18) R-G2-2-BE, l'elenco chiuso del §17.14: il builder dell'offerta in forma 4, test, doc, le due chiavi i18n, il backend ricaricato | §17.14, §17.15 | — |
+| 7p | Tid | ✅ (2026-12-18) L'SQL una tantum delle copie degli emittenti, lanciato prima del passo BE | §17.13 | — |
 | 5g | Tid | ✅ B-1 … B-3, le regole dei prezzi bloccati (2026-12-16) | §12.5 | — |
-| 8 | sessione DB | La chiusura del brief | §9 | 7g, 7k |
+| 8 | ✅ Tid | La chiusura del brief e l'archiviazione (2026-12-18): la verifica fatta, il giro a video nel copione del collaudo | §0 | — |
 
-**Decisioni aperte di Tid**: nessuna. Il via al giro 0, al giro 1a e alla scrittura del giro 1b sono del 2026-12-16; l'apply del 1b lo fa Tid.
-**Da committare**: niente. La metà BE/FE del giro 2, con la sua revisione (§17.9), è committata il 2026-12-17 su `dev/backend-tid`. Il giro 2 lato DB (§17) è committato il 2026-12-17 su `dev/db-tid`. Le ricadute BE/FE del giro 1b (§16.6) sono committate il 2026-12-17 su `dev/backend-tid`. Il giro 1b è nel commit `cf83e524f`, il giro 1a nel `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
+**Decisioni aperte di Tid**: nessuna (D-11 e D-12 decise il 2026-12-18; i due residui della chiusura decisi lo stesso giorno, §0 Fase 4). Il via al giro 0, al giro 1a e alla scrittura del giro 1b sono del 2026-12-16; l'apply del 1b lo fa Tid.
+**Da committare**: R-G2-2-BE (§17.15) e la chiusura (questo brief spostato in `work-done/2026/`, il §8 del collaudo, il brief nuovo del §17.8), su `dev/backend-tid`. R-G2-2 (`20261217-32`, due pgTAP, la guida delle offerte, applicata su dbdev), con la richiesta al BE del §17.14 e questo brief, è committata il 2026-12-18 su `dev/db-tid`. R-G2-1, i due CSV di `ui`, è committata il 2026-12-18 (PR #504). La metà BE/FE del giro 2, con la sua revisione (§17.9), è committata il 2026-12-17 su `dev/backend-tid`. Il giro 2 lato DB (§17) è committato il 2026-12-17 su `dev/db-tid`. Le ricadute BE/FE del giro 1b (§16.6) sono committate il 2026-12-17 su `dev/backend-tid`. Il giro 1b è nel commit `cf83e524f`, il giro 1a nel `d15c3b983`; la metà BE/FE, con R-2, R-3 e la revisione, è committata
 il 2026-12-16 su `dev/backend-tid`.
 
 **Brief vicini verificati** (2026-12-13):
@@ -94,6 +102,9 @@ il 2026-12-16 su `dev/backend-tid`.
   stesso giro; `gestione-offerte-commerciali` e `cruscotti-fatturazione` (i motivi di un canone fermo) **indietro**, aggiornate. Coerenti:
   `gestione-commesse`, `fatturazione`, `configurazione-liste`, `processi-pgagent-funzionali`, `automazione-db`,
   `modello-documento-di-vendita`, `righe-del-documento`. Le altre trovate dallo script condividono solo oggetti che il giro legge;
+* R-G2-1 e R-G2-2 (2026-12-18, sugli oggetti `ui.lista_colonna`, `documenti.template_documenti_versioni`, `vendite.offerte_commerciali`
+  e le due viste delle liste): `configurazione-liste`, `gestione-contratti`, `documenti-e-stampe` e `storicizzazione-tabelle`
+  **coerenti**; `gestione-offerte-commerciali` §8.3 **indietro** con R-G2-2, si aggiorna col suo changeSet (§17.12);
 * `automazione-db` (aggiunta il 2026-12-15): **coerente**. Cita solo la tabella
   `dbops.automazione_chiusura_scadenze`, che resta per contratti e preventivi.
 
@@ -128,7 +139,7 @@ il 2026-12-16 su `dev/backend-tid`.
 - [x] L'apply di `20261216-01` … `-05` e la doc autogenerata (Tid, 2026-12-16)
 - [x] I pgTAP del perimetro come app, a partire da `vendite/test-canoni-sconto-e-periodicita-v1` (Tid, verdi il 2026-12-16)
 - [x] R-3, il riallineamento col contratto esplicito (team BE/FE, 2026-12-16, §14.1)
-- [ ] Le attività già generate senza sconto o con la periodicità sbagliata: il censimento, e l'esito a Tid
+- [x] Le attività già generate senza sconto o con la periodicità sbagliata: **non si censiscono**, sono dati di sviluppo (Tid, 2026-12-18)
 
 **Fase 2 — Il giro 1a, aggiunge (§13)**
 - [x] I pgTAP che costruiscono i casi del §4 e del §11.1 (2026-12-16)
@@ -158,7 +169,7 @@ il 2026-12-16 su `dev/backend-tid`.
 **Fase 3 — Il giro BE/FE**
 - [x] La metà applicativa di R-1 e del giro 1a (§10.5, §13.5), coi test verdi (2026-12-16, §14.1)
 - [x] Lo smoke `smoke-test-listini-v5.sh`, verde (2026-12-16, §14.3)
-- [ ] Il giro a video (§14.3)
+- [x] Il giro a video (§14.3): ➡️ nel copione `collaudo-in-app-listini-e-prezzi` §8 (2026-12-18)
 
 **Fase 3-bis — Il giro 2, il contratto segue il listino (D-9, §11.7, §11.8)**
 - [x] I pgTAP dei cinque casi del §11.8 (2026-12-17, §17)
@@ -171,11 +182,18 @@ il 2026-12-16 su `dev/backend-tid`.
 - [x] L'apply di `20261217-01` … `-26` coi due CSV, e la doc autogenerata (Tid, 2026-12-17)
 - [x] I pgTAP del §17.4 verdi (Tid, 2026-12-17)
 - [x] D-10, il prezzo con cui si confronta un'eccezione di riga: il listino, come oggi (Tid, 2026-12-17, §17.6)
-- [ ] La metà BE/FE da R-2 e dal §12.5 (§17.5)
+- [x] La metà BE/FE da R-2 e dal §12.5 (2026-12-17, §17.9)
+- [x] R-G2-1, la colonna «Prezzi bloccati» nelle due liste: i CSV, provati sullo scratch (2026-12-18, §17.12)
+- [x] D-11 (a) e D-12, la forma e il testo della frase nell'offerta stampata (Tid, 2026-12-18, §17.12)
+- [x] R-G2-2, la frase nello standard dell'offerta, coi pgTAP e la guida §8.3, provata sullo scratch (2026-12-18, §17.13)
+- [x] L'apply di `20261217-32` e dei CSV di R-G2-1, i pgTAP del §17.13 (Tid, 2026-12-18)
+- [x] Il builder dell'offerta in forma 4 e le chiavi i18n (team BE/FE, 2026-12-18, §17.15); la colonna a video nel collaudo §8.6
+- [x] L'SQL delle copie degli emittenti (Tid, 2026-12-18, §17.13)
 
 **Fase 4 — La chiusura**
-- [ ] I pgTAP del perimetro verdi come app, la suite alla chiusura
-- [ ] Il brief in `work-done/`, la riga di `PROJECT_CONTEXT` tolta
+- [x] I pgTAP del perimetro verdi come app, la suite alla chiusura: la verifica è fatta, la dichiara Tid alla chiusura (2026-12-18)
+- [x] Il brief in `work-done/2026/`, la riga di `PROJECT_CONTEXT` tolta (2026-12-18)
+- [x] I residui: il §17.8 in un brief nuovo, `brief-db-canone-due-pezzi-nello-stesso-mese` (Tid, 2026-12-18); il censimento della Fase 1-bis non si fa
 
 ---
 
@@ -1331,6 +1349,9 @@ BE/FE non c'è, nessuno può scegliere i prezzi bloccati e tutti i contratti seg
 
 La chiave di un pezzo è a mese. Se un contratto finisce a metà mese, quel mezzo mese è addebitato, e poi la fine si sposta in avanti, il resto del mese avrebbe la
 stessa chiave e non esce. Letto dal corpo, non provato. Non nasce da questo giro.
+➡️ Alla chiusura (2026-12-18) passa a [brief-db-canone-due-pezzi-nello-stesso-mese](brief-db-canone-due-pezzi-nello-stesso-mese.md),
+per decisione di Tid. Rilette lì le funzioni: l'upsert su una chiave che c'è già fa `DO UPDATE`, quindi il secondo pezzo sovrascrive il primo, o
+il giro si ferma se il primo è emesso.
 
 ### 17.9 La metà BE/FE, fatta il 2026-12-17
 
@@ -1346,7 +1367,7 @@ stessa chiave e non esce. Letto dal corpo, non provato. Non nasce da questo giro
 5. **Le liste** (5): `listino_versione_bloccata` è ordinabile in contratti e offerte. La colonna aspetta il DB (§17.10).
 6. **I testi** (7): la chiave del contratto in `it.json` e `en.json`, il ripiego, le policy rigenerate (una nota, nessuna classe).
 7. **L'offerta stampata** (8): il contesto di stampa porta `offerta.listino.prezzi_bloccati`. La frase aspetta il DB (§17.10). La forma del
-   contesto resta la 3: una chiave aggiunta non la cambia.
+   contesto resta la 3: una chiave aggiunta non la cambia. ⚠️ Superato dal §17.12 (D-11 a) e fatto nel §17.15: la forma è la 4.
 8. **La doc** (9): `api_contratti`, `modello-contratti`, `api_offerte`, `api_listini`, `template_offerta_iniziale`. I motivi nuovi di scarto
    compaiono per nome solo nel preventivo: nessuna vista da cambiare.
 
@@ -1388,3 +1409,169 @@ e offerta, l'errore sul campo, la bozza che non spegne la scadenza.
 * «Attiva» di una versione con una fine: lo stesso avviso;
 * contratto a prezzi bloccati che comincia più avanti, con una versione nuova del listino già attivata da prima di quel giorno: da attivo, nelle righe c'è
   «Versione fissata» e non «Listino aggiornato a …».
+
+### 17.12 Le due richieste del §17.10 (sessione DB, 2026-12-18)
+
+**R-G2-1, la colonna nelle liste: scritta e provata, da applicare.** Nessun changeSet: due righe nei CSV del catalogo, che i
+loro mirror (`20260806-15` e il caricatore di `lista_preset_colonna`) portano al primo migrate.
+
+| CSV | Riga | Che cosa |
+| --- | --- | --- |
+| `ui/lista_colonna.csv` | `1283` | lista 4 (`vendite.contratti`), «Prezzi bloccati», `listino_versione_bloccata`, `boolean` con formato `yesno`, gruppo Pricing accanto al listino; filtrabile, ordinabile, esportabile |
+| | `1284` | lista 6 (`vendite.offerte`), lo stesso |
+| | `51` | la descrizione di «Versione listino» dei contratti: «Versione di listino fissata: solo per i contratti a prezzi bloccati» (era «Codice della versione di listino»: dal giro 2 è vuota sugli altri) |
+| `ui/lista_preset_colonna.csv` | `4,1283` e `6,1284` | nei due preset di sistema, **non visibili di partenza**: si accendono dalla scelta delle colonne. La lista standard non cambia aspetto |
+
+Le chiavi i18n sono `vendite.contratti.col_listino_versione_bloccata` e `vendite.offerte.col_listino_versione_bloccata`, nella
+forma delle altre colonne delle due liste.
+
+Prova sullo scratch, da proprietario, in `ROLLBACK`: i due CSV interi caricati e riscritti con un upsert sulle tabelle vere (1279 e
+1197 righe), coi trigger e i guard accesi; nessun errore. Le due viste portano la colonna, di tipo `boolean`.
+**Non provato**: il caricamento da Liquibase, la lista a video.
+
+**Guide**: `configurazione-liste` **coerente** (non elenca le colonne delle singole liste); `gestione-contratti` e
+`gestione-offerte-commerciali` **coerenti** (descrivono la scelta, non la lista).
+
+**Al team BE/FE, dopo l'apply** (R-G2-1-BE): le due chiavi i18n in `it.json` ed `en.json`; poi la colonna a video, nelle due liste.
+
+**R-G2-2, la frase nell'offerta stampata: ferma su due decisioni di Tid.** Il punto in cui va è chiaro: lo standard dell'offerta
+oggi in vigore (versione 3, forma dei dati 3, pubblicata il 2026-12-09) ha una sola `<section class="conditions">`, con la frase
+sulla validità; la frase nuova le va accanto, e solo quando l'offerta ha un listino. Il changeSet è un'evoluzione dello standard
+nella forma del `20261208-59`: copia della pubblicata, sostituzione a testo esatto, pubblicazione dalla data operativa, solo sullo
+standard (le copie degli emittenti non si toccano).
+
+* **D-11. La forma dei dati.** Il BE ha portato `offerta.listino.prezzi_bloccati` lasciando la forma 3 (§17.9, 7: «una chiave
+  aggiunta non la cambia»). La regola scritta dice il contrario: **una chiave che si aggiunge è una forma nuova** (Q-LD-5, decisa
+  il 2026-12-09, in `work-done/2026/brief-db-righe-documento-posizione-descrizione-note.md`; prima di lei l'ordine, forma 3, il
+  2026-10-20, e le annotazioni della fattura, forma 4, il 2026-10-02). Il patto serve a non far girare una versione che legge la
+  chiave su dati che non la portano: qui il danno sarebbe peggio di una frase mancante, perché una chiave assente si legge come
+  «no» e la carta direbbe «i prezzi seguono il listino» a un cliente con i prezzi bloccati.
+  * (a) **Forma 4, come la regola.** Lo standard nuovo dichiara la forma 4; il BE porta il builder dell'offerta a 4. Fra l'apply e
+    il passo BE lo standard dell'offerta non stampa (409 `E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA`). Dopo il passo BE le copie
+    degli emittenti in forma 3 non stampano più, finché non le ripubblica chi amministra i modelli o uno script una tantum
+    (come Q-LD-6). Su dbdev, il 2026-12-18, sono due (emittenti 32 e 44): un fatto datato, non un motivo.
+  * (b) **Forma 3, la frase che non mente.** Lo standard resta alla forma 3 e scrive la frase solo quando la chiave è
+    davvero `true` o `false` (`is sameas true` / `is sameas false`): una chiave assente non stampa niente. Nessun lavoro BE, le
+    copie continuano a stampare. È un'eccezione a Q-LD-5: la regola si legge «una chiave nuova è una forma nuova, salvo che la
+    versione sappia fare a meno della chiave senza dire il falso».
+  * **Proposta: (a).** È la regola scritta, e i tre precedenti hanno accettato lo stesso costo. (b) è più comoda ma apre
+    un'eccezione che il prossimo changeSet di evoluzione dovrà giudicare caso per caso. Se Tid sceglie (a), la frase del §17.9, 7
+    nel brief e nella doc del BE va corretta.
+* **D-12. Il testo e il posto.** Il testo va al cliente. Proposta, dal §17.10, nella sezione delle condizioni, dopo la frase sulla
+  validità, solo se l'offerta ha un listino:
+  * prezzi bloccati: «I prezzi restano quelli di questa versione del listino per tutta la durata del contratto.»
+  * altrimenti: «I prezzi seguono il listino: una versione nuova li cambia dal suo primo giorno.»
+
+  Coerenti con B-1 e B-2 (§12.5): il blocco dura quanto il contratto, anche allungato. Alternativa scartata: una riga «Prezzi»
+  nel riquadro «Listino e condizioni», accanto alla versione. Dice lo stesso in due parole, ma non spiega al cliente che cosa
+  succede dopo, che è ciò che P-4 chiede.
+
+Con le due risposte, il changeSet si scrive nello stesso giro; `gestione-offerte-commerciali` §8.3 è **guida indietro** (non dice
+che la carta lo riporta) e si aggiorna con lui.
+
+### 17.13 R-G2-2 scritta: la frase nell'offerta stampata (sessione DB, 2026-12-18)
+
+**Decise da Tid il 2026-12-18**: D-11 (a), la forma 4; D-12, i due testi come proposti nel §17.12.
+
+**Il changeSet** `20261217-32` (`80_data/changelog`), nella forma del `20261208-59`: copia la versione dello standard dell'offerta che
+si stampa oggi (deve essere in forma 3), aggiunge la frase nella sezione delle condizioni dopo quella sulla validità, la dichiara in
+**forma 4** e la pubblica dalla data operativa. La frase c'è solo se l'offerta ha un listino. Si ferma se il testo da sostituire non
+compare una volta sola, o se c'è una bozza; non fa niente se la versione di oggi legge già `prezzi_bloccati`. Le copie degli
+emittenti non le tocca.
+
+**pgTAP**: nuovo `documenti/test-template-standard-offerta-prezzi-bloccati-v1` (4); `documenti/test-template-standard-note-di-stampa-v1`
+porta l'offerta alla forma 4 (la forma esatta dei sei standard sta lì).
+
+**Prove sullo scratch, da proprietario, in `ROLLBACK`**: il changeSet gira per intero e il catalogo resta identico; i due pgTAP sono
+rossi senza (4 e 1) e verdi con. Il frammento delle condizioni della versione nuova, reso con Jinja nei tre casi (prezzi bloccati, col
+listino, senza listino), dà le due frasi e, senza listino, nessuna. **Non provato**: il caricamento da Liquibase, la stampa dal backend.
+
+**Guide**: `gestione-offerte-commerciali` §8.3 aggiornata (la carta lo dice; un modello personalizzato solo se lo riporta chi lo
+amministra). `documenti-e-stampe` **coerente**: descrive la forma dei dati e lo scarto, non le forme di ogni tipo.
+
+⚠️ **L'ordine dei passi**, come Q-LD-6:
+1. **Tid**: l'apply di `20261217-32` (con i due CSV del §17.12). Da qui lo standard dell'offerta non stampa (409
+   `E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA`) finché il backend produce la forma 3.
+2. **Team BE/FE** (R-G2-2-BE): il builder dell'offerta in **forma 4**, perché porta `offerta.listino.prezzi_bloccati`; si corregge
+   la frase del §17.9, 7 («la forma resta la 3») nella doc del BE (`template_offerta_iniziale`) e nei test che asseriscono la forma.
+   Insieme, le due chiavi i18n della colonna (§17.12).
+3. **Tid**: dopo il riavvio del backend, l'SQL una tantum delle copie degli emittenti, dato in chat il 2026-12-18 e non salvato nel
+   repo (decisione di Tid). Stessa sostituzione, forma 4, pubblicata dalla data operativa; salta una copia con una bozza, con le
+   condizioni ritoccate o con la versione che comincia oggi. Provato su dbdev in `ROLLBACK` il 2026-12-18: due copie (emittenti 32 e
+   44) pubblicate, una versione resa obsoleta ciascuna. Una copia saltata resta `CONTESTO_SUPERATO` nello scarto.
+
+**Fatto da Tid il 2026-12-18**: l'apply di `20261217-32` (passi 1 e 3 insieme, prima del passo 2), i pgTAP verdi, la doc
+rigenerata, l'SQL delle copie. Su dbdev, alla data operativa, si stampano in **forma 4** con la frase: lo standard (template 2730,
+versione 9108) e le copie degli emittenti 32 (template 74, versione 9109) e 44 (template 2530, versione 9110); nessuna copia
+resta in forma 3.
+
+⚠️ **Fino al passo 2 l'offerta non si stampa** su dbdev, né con lo standard né con le copie: il builder
+(`offerta_document_context_builder.py`, `CONTEXT_VERSION = 3`) è indietro di una forma, e la stampa si ferma col 409, non con un PDF
+sbagliato. Il builder porta già `offerta.listino.prezzi_bloccati` (§17.9): al BE resta la forma, la doc e i test
+(`test_offerta_document_context_builder.py`).
+
+### 17.14 Al team BE/FE: R-G2-2-BE, per completare (sessione DB, 2026-12-18)
+
+**Lo stato del DB** (dbdev, 2026-12-18): `20261217-32` è applicato, e anche le copie degli emittenti sono passate alla forma 4 con
+l'SQL una tantum (§17.13). Tutte le versioni dell'offerta che si stampano oggi leggono `offerta.listino.prezzi_bloccati` e sono in
+**forma 4**. Il builder dichiara ancora la 3: ⚠️ **finché non cambia, l'offerta non si stampa** (409
+`E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA`). Il passo è urgente.
+
+**Perché la forma cambia**: il §17.9, 7 diceva «una chiave aggiunta non la cambia». È vero per i dati, ma la regola Q-LD-5 (2026-12-09)
+lega la forma a ciò che il modello *legge*: un modello che legge `prezzi_bloccati` non va stampato da un builder che può non darla.
+D-11 (a), decisa da Tid il 2026-12-18, sceglie la forma 4. Il DB non tocca il contenuto del contesto: la chiave c'è già.
+
+**L'elenco chiuso**:
+
+| # | Dove | Che cosa |
+| --- | --- | --- |
+| 1 | `backend/apps/vendite/services/offerta_document_context_builder.py` | `CONTEXT_VERSION = 4`. Il commento accanto dice perché: dalla 4 il contesto porta `offerta.listino.prezzi_bloccati` (D-11) |
+| 2 | `backend/apps/vendite/tests/services/test_offerta_document_context_builder.py` | L'asserzione `context_version == 3` (riga 127) diventa 4 |
+| 3 | Gli altri test che asseriscono la forma dell'offerta | Si cercano con `grep -rn "context_version\|versione_contesto" backend/apps`. Il 2026-12-18 non ce n'è un altro: `test_note_di_stampa.py` asserisce la 3 per preventivo e contratto, non per l'offerta, e resta così. `apps/documenti/tests/db/test_template_standard_db.py` legge la forma da `CONTEXT_VERSION`, e segue da solo |
+| 4 | `docs/it/backend/vendite/manual/template_offerta_iniziale.md` | `_meta.context_version` vale **4**, e si spiega perché. Il modello iniziale riporta la frase dei prezzi nella sezione delle condizioni, come lo standard (§17.13) |
+| 5 | La doc del BE che ripete il §17.9, 7 («la forma resta la 3»), se c'è: `api_offerte`, `offerte_service` | Si corregge |
+| 6 | `frontend/src/locales/it.json` e `en.json` | `vendite.contratti.col_listino_versione_bloccata` e `vendite.offerte.col_listino_versione_bloccata`. Testo italiano «Prezzi bloccati» (in inglese, per esempio «Locked prices»). Sono le chiavi delle due colonne nuove (§17.12), che oggi mostrano la chiave nuda |
+| 7 | Il riavvio del backend su dbdev | Da qui l'offerta si stampa di nuovo |
+
+**Non serve**:
+* un dato nuovo nel contesto: `prezzi_bloccati` c'è già dal §17.9;
+* un passo sulle copie degli emittenti: le ha portate Tid (§17.13);
+* un codice d'errore nuovo.
+
+**Come si prova che è completo**:
+* la suite del BE è verde;
+* stampa su dbdev di tre offerte (con lo standard e con la copia di un emittente): a prezzi bloccati esce la prima frase, col listino
+  la seconda, senza listino nessuna. Ci vuole anche il giro a video di Tid (§17.11);
+* nelle liste di contratti e offerte, la colonna «Prezzi bloccati», da scegliere dal selettore, mostra l'etichetta tradotta.
+
+**Dopo**: il BE segna 7n ✅ in questo brief, e la sessione DB chiude il brief (passo 8) quando c'è anche 7g.
+
+### 17.15 R-G2-2-BE fatta (team BE/FE, 2026-12-18)
+
+L'elenco del §17.14, riga per riga:
+
+| # | Esito |
+| --- | --- |
+| 1 | `OffertaDocumentContextBuilder.CONTEXT_VERSION = 4`, col perché accanto (Q-LD-5, D-11) e la riga `v4` nella storia delle forme di `_meta` |
+| 2 | `test_offerta_document_context_builder`: l'asserzione passa a 4 |
+| 3 | Nessun altro test asserisce la forma dell'offerta (`grep` rifatto): `test_note_di_stampa` resta sulla 3 di preventivo e contratto, `test_template_standard_db` la legge da `CONTEXT_VERSION` |
+| 4 | `template_offerta_iniziale.md`: `_meta.context_version` è la 4, col perché e con la conseguenza per una copia in forma 3 (409); il modello HTML riporta la frase dei prezzi nelle condizioni, lo stesso frammento di `20261217-32` |
+| 5 | Né `api_offerte` né `offerte_service` ripetono «la forma resta la 3»: niente da correggere. La frase del §17.9, 7 è marcata superata |
+| 6 | `vendite.contratti.col_listino_versione_bloccata` e `vendite.offerte.col_listino_versione_bloccata` in `it.json` («Prezzi bloccati») ed `en.json` («Locked prices»); `scripts/check_i18n_keys.py` pulito |
+| 7 | Il backend su dbdev ricaricato (`kill -HUP` sul master gunicorn, worker nuovi alle 17:27) |
+
+**Prove**: `test_offerta_document_context_builder` e `test_note_di_stampa` verdi; `test_template_standard_db` e
+`test_versione_contesto_db` verdi sul DB reale (`ZEROERP_TEST_DB_E2E=1`, 13 test, in transazione annullata). Su dbdev
+`documenti.fn_guard_versione_contesto(<versione>, 4)` passa sulle tre versioni che si stampano (9108 lo standard, 9109 e 9110 le
+copie degli emittenti 32 e 44). **Non provato**: la stampa delle tre offerte dall'applicazione (con prezzi bloccati, col listino,
+senza listino) e la colonna tradotta nelle due liste: restano al giro a video di Tid.
+
+**Guide**: `gestione-offerte-commerciali` e `documenti-e-stampe` già esitate dalla sessione DB nel §17.13; il passo BE porta solo la
+forma, che le guide non elencano tipo per tipo: **coerenti**.
+
+**Revisione** (`/verifica`, 2026-12-18): il builder leggeva la colonna con `testata.get("listino_versione_bloccata")`, così una
+testata senza la chiave dava `False` e la carta avrebbe detto «i prezzi seguono il listino» a un cliente con i prezzi bloccati, il
+caso che la forma 4 esclude. Ora la legge per indice (la colonna è NOT NULL): una chiave mancante ferma la stampa. Due test nuovi in
+`BuildContextOffertaPrezziBloccatiTests`: col listino e senza blocco esce `False` (il ramo mai provato), senza la chiave la stampa si
+ferma. Il secondo è rosso col codice di prima, provato.
+

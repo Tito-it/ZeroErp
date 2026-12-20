@@ -1,0 +1,76 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA FATTURA PUNTA ALLA RIGA DEL RESELLER
+#   Brief: brief-db-reseller §7.6 (D-R-25; la colonna, Tid 2026-12-19).
+#
+# Come il billing account (20261219-02): con un reseller per azienda il ruolo non e'
+#   piu' unico, e la fattura nomina la riga, reseller_id -> resellers(id). FK
+#   monocolonna: l'automazione ATTIVO genera il block sul reseller (un reseller
+#   nominato da una fattura non si spegne, si ritira) e il require sulla fattura.
+#   La riga e' quella del billing account di fatturazione (vendite.fn_build_fattura_key),
+#   quindi della stessa azienda.
+#
+# Il riporto copia la colonna di prima per il ruolo, ancora unico fino a 20261219-04.
+#   Nessun guard di immutabilita' della fattura nomina le due colonne. Fatto datato:
+#   il 2026-12-19 le fatture col reseller sono zero su scratch e dbdev.
+# NOT VALID + VALIDATE, come 20261218-04: il vincolo nasce senza scansione sotto il
+#   lucchetto forte.
+# La FK di prima si toglie qui (20261219-04 toglie l'unicita' a cui punta); la
+#   colonna di prima si toglie in 80_data/20261219-21.
+#
+# Rollback: la FK torna sulla colonna di prima, e la colonna nuova si toglie.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261219-03-alter-fatture-add-reseller-id-mctit.yaml
+
+  - changeSet:
+      id: 20261219-03-alter-fatture-add-reseller-id
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fatture.reseller_id, nullable, con la FK fk_fatture_reseller verso
+        anagrafiche.resellers(id), riportata dalla colonna di prima. Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.fatture
+                ADD COLUMN reseller_id bigint NULL;
+
+              UPDATE vendite.fatture f
+                 SET reseller_id = r.id
+                FROM anagrafiche.resellers r
+               WHERE r.soggetto_ruolo_id = f.reseller_soggetto_ruolo_id
+                 AND f.reseller_id IS DISTINCT FROM r.id;
+
+              ALTER TABLE vendite.fatture
+                DROP CONSTRAINT fk_fatture_reseller,
+                ADD CONSTRAINT fk_fatture_reseller FOREIGN KEY (reseller_id)
+                  REFERENCES anagrafiche.resellers(id) NOT VALID;
+              ALTER TABLE vendite.fatture VALIDATE CONSTRAINT fk_fatture_reseller;
+
+              COMMENT ON COLUMN vendite.fatture.reseller_id IS
+                'Il reseller della fattura, se c''e'': la riga di anagrafiche.resellers del billing account di fatturazione (il padre, quando c''e''), letta da vendite.fn_build_fattura_key, quindi un reseller dell''azienda della fattura. E'' un elemento della chiave: due billing account con reseller diversi hanno fatture diverse. Un reseller nominato da una fattura non si spegne, si ritira.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.fatture
+                DROP CONSTRAINT IF EXISTS fk_fatture_reseller;
+              ALTER TABLE vendite.fatture
+                ADD CONSTRAINT fk_fatture_reseller FOREIGN KEY (reseller_soggetto_ruolo_id)
+                  REFERENCES anagrafiche.resellers(soggetto_ruolo_id) ON UPDATE CASCADE;
+              ALTER TABLE vendite.fatture
+                DROP COLUMN IF EXISTS reseller_id;

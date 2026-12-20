@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_build_fattura_key`
 
+> **Ultimo aggiornamento**: 19 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -7,7 +9,7 @@
 • [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili)  
 > • [vendite.fatture](/dbzero/vendite/tabelle/fatture)  
 > • [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account)  
-> • [anagrafiche.resellers_billing_account](/dbzero/anagrafiche/tabelle/resellers_billing_account)  
+> • [anagrafiche.resellers](/dbzero/anagrafiche/tabelle/resellers)  
 > • [config.tipi_doc_fiscale](/dbzero/config/tabelle/tipi_doc_fiscale)  
 >
 **Approfondimento funzioni:**
@@ -26,7 +28,9 @@ di aggregazione documento a partire da una riga di `attivita_fatturabili`.
 * La fattura viene emessa sul **BA padre** se presente, altrimenti sul BA stesso.
 * L’utility e` risolta dal **billing_account**.
 * L’emittente fiscale e` risolto dal mapping BA → emittente.
-* Il reseller e` risolto dal mapping BA → reseller (se presente).
+* Il reseller è quello del billing account di fatturazione (`reseller_id`, la riga del reseller, sotto la chiave `reseller_id`), se c'è: due billing
+  account con reseller diversi hanno fatture diverse. Padre e figli hanno lo stesso reseller, quindi il reseller
+  del padre è quello di ogni riga.
 * Il registro e` risolto dal tipo documento fiscale.
 * La chiave include: BA fattura, tipo documento, valuta, emittente, reseller, utility, registro.
 

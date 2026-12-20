@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -9,6 +9,8 @@
 > * [vendite.commesse](/dbzero/vendite/tabelle/commesse) · [vendite.stati_commessa](/dbzero/vendite/tabelle/stati_commessa) · [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — il livello commessa
 > * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — il lavoro fatturabile, riga per riga
 > * [vendite.fatture](/dbzero/vendite/tabelle/fatture) · [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) · [vendite.fatture_scadenze](/dbzero/vendite/tabelle/fatture_scadenze) — il documento
+> * [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — le soglie della fattura minima, per azienda e utility
+> * [vendite.fatture_fondi_fattura_source](/dbzero/vendite/tabelle/fatture_fondi_fattura_source) — l'atto del fondo che riporta l'importo
 > * [vendite.fatturazione_pipeline](/dbzero/vendite/tabelle/fatturazione_pipeline) — gli step e i task della pipeline a lotti
 > * [config.stati_doc_fiscale_transizioni](/dbzero/config/tabelle/stati_doc_fiscale_transizioni) · [config.transizioni_stati_lotto_job](/dbzero/config/tabelle/transizioni_stati_lotto_job) — i passaggi di stato del lotto, del documento e della corsa
 > * [vendite.fatturazione_lotti_task_runs](/dbzero/vendite/tabelle/fatturazione_lotti_task_runs) · [vendite.fn_resolve_lotto_task_execution_mode](/dbzero/vendite/funzioni/fn_resolve_lotto_task_execution_mode) — la corsa di un task, e che cosa ne fa il giro dopo
@@ -23,6 +25,8 @@
 > * [vendite.fn_assign_numero_fattura](/dbzero/vendite/funzioni/fn_assign_numero_fattura) — il punto unico in cui si assegna il progressivo
 > * [vendite.fn_resolve_termini_pagamento](/dbzero/vendite/funzioni/fn_resolve_termini_pagamento) — termine e modalità di pagamento della fattura
 > * [vendite.fn_genera_scadenze_fattura](/dbzero/vendite/funzioni/fn_genera_scadenze_fattura) — il piano rate della fattura
+> * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — i totali della fattura, e se è di minimo
+> * [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source) · [vendite.fn_fondo_fattura_proponibile](/dbzero/vendite/funzioni/fn_fondo_fattura_proponibile) — la nascita dei fondi delle fatture di minimo
 > * [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura) — i fondi della fattura al reset del lotto
 > * [vendite.fn_annulla_lotto_da_draft](/dbzero/vendite/funzioni/fn_annulla_lotto_da_draft) — «annulla lotto»: il lotto pre-fiscale si demolisce e si chiude
 > * [vendite.fn_riporta_lotto_a_draft](/dbzero/vendite/funzioni/fn_riporta_lotto_a_draft) — «riporta in lavorazione»: il lotto torna in bozza e si rifà
@@ -35,6 +39,7 @@
 > * [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) — il criterio dei fondi che il reset non tocca
 > * [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — la fattura è emessa dall'azienda del suo cliente, come ogni documento di vendita
 > * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) — un cliente con documenti, anche in bozza, non cambia azienda
+> * [vendite.fn_build_fattura_key](/dbzero/vendite/funzioni/fn_build_fattura_key) — la chiave con cui le attività finiscono sulla stessa fattura, reseller compreso
 >
 > **Vedi anche** — API e service backend:
 >
@@ -46,6 +51,7 @@
 > * [Gestione commesse](/guide/gestione-commesse) — il livello a monte, e i presidi dell'emittente
 > * [Messaggi di errore e log](/guide/Messaggi-di-Errore-e-Generazione-Log)
 > * [Termini di pagamento](/guide/termini-di-pagamento) — il piano rate della fattura
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — il fondo fattura visto dagli incassi
 > * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — le stesse operazioni viste dall'operatore
 > * [Le righe del documento](/guide/righe-del-documento) — descrizione e note di riga dal documento alla fattura
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — **il motore dei registri**: la numerazione fiscale non è un meccanismo della fattura, è quello condiviso con ordini, DDT, resi e commesse
@@ -246,6 +252,15 @@ ha nessun documento**, di qualunque famiglia e in qualunque stato, anche una
 fattura in bozza; dopo, la strada è una fornitura nuova presso l'altro
 emittente. Vedi
 [generazione cliente § L'emittente del cliente](/guide/generazione-cliente).
+
+### Il reseller della fattura
+
+La fattura porta il **reseller** del billing account a cui va: è un elemento della chiave con cui le attività
+finiscono sulla stessa fattura
+([`vendite.fn_build_fattura_key`](/dbzero/vendite/funzioni/fn_build_fattura_key)). Due billing account con
+reseller diversi hanno fatture diverse. Padre e figli hanno lo stesso reseller, quindi la fattura del padre non
+mescola reseller. Come l'azienda, il reseller del cliente non cambia dopo il primo documento: vedi
+[generazione cliente § Il reseller del cliente](/guide/generazione-cliente#il-reseller-del-cliente).
 
 ---
 
@@ -568,6 +583,37 @@ suo registro, e il giro prosegue con le altre. Che cosa fare è in
 > Rollback: ammesso solo da stati **pre-fiscali** (DRAFT/EMESSA). `fn_annulla_lotto_da_draft`
 > **cancella** le fatture pre-fiscali del lotto (non numerate); le fiscali (DEFINITIVA in poi)
 > sono rifiutate.
+
+### La fattura minima: le soglie, e il fondo che la riporta
+
+Una fattura di pochi euro costa più incassarla che aspettare la prossima. Per questo ogni azienda può
+fissare, per ciascuna utility, **due soglie** (`minimo_soglia_min` e `minimo_soglia_max`). Sono i due capi di
+un intervallo, estremi compresi, che di solito **contiene lo zero**. Per esempio da −500 a +10 euro:
+
+| Totale a pagare | Che cosa succede |
+| --- | --- |
+| sopra la soglia massima (per esempio 80) | si incassa normalmente |
+| fra zero e la massima (per esempio 6) | troppo poco per incassarlo da solo: passa alla fattura successiva, **a debito** del cliente |
+| fra la minima e zero (per esempio −30) | credito troppo piccolo per un rimborso: passa alla fattura successiva, **a credito** |
+| sotto la minima (per esempio −700) | credito da rimborsare: non nasce nessun fondo, e il rimborso si registra dalla distinta, sulla rata negativa |
+
+* Le soglie si scrivono **tutte e due o nessuna**, e non c'è un valore di sistema. Senza soglie l'azienda
+  non ha fattura minima per quell'utility.
+* Se una fattura è «di minimo» si decide a ogni ricalcolo dei totali, sul totale a pagare di quel momento.
+* Il fondo nasce solo da una fattura **definitiva**, e una volta nato non insegue più il totale. Lo applica
+  alla fattura successiva lo step EMESSA, coi suoi primi due task.
+
+⚠️ **Che cosa oggi non copre.** Nessun elenco mostra i crediti sotto la soglia minima ancora da rimborsare:
+l'elenco delle eccedenze contiene solo i documenti incassati, o rimborsati, più del dovuto.
+
+Il resto della vita del fondo è in [Gestione dei pagamenti](/guide/gestione-dei-pagamenti); che cosa ne fa il
+ritorno del lotto in bozza è nel capitolo qui sotto.
+
+Per chi sviluppa: le soglie stanno in
+[anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities), il flag
+`minimo` lo scrive [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura),
+e la regola di che cosa diventa fondo sta in
+[vendite.fn_fondo_fattura_proponibile](/dbzero/vendite/funzioni/fn_fondo_fattura_proponibile).
 
 ### Rollback di step (`fatturazione_pipeline.rollback`)
 

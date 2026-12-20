@@ -207,6 +207,42 @@ class ClientiService:
         return {"updated": True}
 
     # =================================================================
+    # Reseller del cliente (brief-db-reseller §6.5, punti 2 e 3)
+    # =================================================================
+    # ⭐ Il reseller sta sul billing account del cliente, e si da' solo DOPO la
+    #    nascita (D-R-29, Tid 2026-12-19): il picker vuole un billing account
+    #    che esiste. Nessuna regola qui: azienda, famiglia, documenti, ritirato e
+    #    spento li decidono i guard del DB, e il pulsante legge la loro stessa
+    #    check (`can_cambia_reseller` nel dettaglio).
+
+    # Scopo: I reseller che il cliente puo' prendere (picker), dal suo billing
+    #        account. 404 se il cliente non c'e' o e' fuori perimetro.
+    def lookup_resellers(self, cliente_id: int) -> list[dict[str, Any]]:
+        cliente = self.get_cliente(cliente_id)
+        return self._repo.list_resellers_proponibili(int(cliente["billing_account_id"]))
+
+    # Scopo: Da' o toglie il reseller del cliente: `{"reseller_id": <id>}` lo
+    #        da', `{"reseller_id": null}` lo toglie. La chiave e' obbligatoria
+    #        (un corpo vuoto non vuol dire «toglilo»), ogni altra e' un 400.
+    #        Scrive la famiglia intera del billing account (padre e figli) e
+    #        risponde quanti billing account ha cambiato (0: avevano gia' quel
+    #        reseller).
+    def assegna_reseller(self, cliente_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        _V.validate_allowed_keys(
+            payload, allowed=frozenset({"reseller_id"}),
+            message="Payload reseller non valido.",
+        )
+        ErrorManager.require(
+            "reseller_id" in payload, code=E_ANAG_VALIDAZIONE,
+            message="reseller_id obbligatorio (null per togliere il reseller).",
+            context={"field": "reseller_id"},
+        )
+        reseller_id = _V.optional_int(payload, "reseller_id", min_val=1)
+        cliente = self.get_cliente(cliente_id)
+        scritti = self._repo.assegna_reseller(int(cliente["billing_account_id"]), reseller_id)
+        return {"billing_account_aggiornati": scritti}
+
+    # =================================================================
     # Creazione cliente (orchestratore riusabile)
     # =================================================================
 

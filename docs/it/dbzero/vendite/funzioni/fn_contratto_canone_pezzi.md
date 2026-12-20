@@ -89,8 +89,8 @@ BEGIN
       FROM vendite.commesse_attivita ca
      WHERE ca.sorgente_tipo_id = (SELECT so.id FROM config.sorgenti so WHERE so.codice_interno = 'CONTRATTO')
        AND ca.sorgente_id = p_contratto_id
-       AND ca.segment_base::text ~>=~ (v_prefisso || ':M:')
-       AND ca.segment_base::text ~<~ (v_prefisso || ':M;')
+       AND ca.segment_base::text ~>=~ (v_prefisso || ':D:')
+       AND ca.segment_base::text ~<~ (v_prefisso || ':D;')
        AND ca.segment_key::text !~ '#STO'
        AND ca.tipo_movimento = 'NORMALE'
        AND ca.quantita > 0

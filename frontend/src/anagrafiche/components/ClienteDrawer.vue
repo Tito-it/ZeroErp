@@ -14,6 +14,8 @@ import { useNascitaRuolo } from '../composables/useNascitaRuolo'
 import { useVerificaSoggetto } from '../composables/useVerificaSoggetto'
 import { useUtilityDefaultId } from '../../core/composables/useUtilityDefaultId'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
+import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
+import { motivoBloccoRiga, bloccoAttivo } from '../../core/utils/bloccoMotivo'
 import { listUtilitiesPerBillingAccount, getClienteFormDefaults } from '../api/anagrafiche'
 import { lookupUtilitiesPerEmittente } from '../../core/apiCore'
 import { DRAWER_WIDTH, TIPO_RUOLO, STATUS_ICONS } from '../../core/constants'
@@ -25,6 +27,7 @@ import SceltaSoggettoResolver from './SceltaSoggettoResolver.vue'
 import NascitaSoggettoSezione from './NascitaSoggettoSezione.vue'
 import NascitaRecapitiSezione from './NascitaRecapitiSezione.vue'
 import SoggettoPreviewBadges from './SoggettoPreviewBadges.vue'
+import ResellerClienteDialog from './ResellerClienteDialog.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import Select from 'primevue/select'
@@ -33,8 +36,9 @@ import InputNumber from 'primevue/inputnumber'
 import Checkbox from 'primevue/checkbox'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
+import Button from 'primevue/button'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const store = useClientiStore()
 const auth = useAuthStore()
 const { execute, loading, campiErrati } = useApiHandler()
@@ -399,6 +403,32 @@ const EVENTO_LABEL_KEY = {
   SOSPENSIONE: 'anagrafiche.clienti.col_sospeso_il',
   RIATTIVAZIONE: 'anagrafiche.clienti.col_riattivato_il',
 }
+// === Reseller del cliente (brief-db-reseller §6.5, solo in modifica) ===
+// ⭐ Si da' dopo la nascita (D-R-29): il picker vuole il billing account.
+// Permesso ⇒ nascondi (sola lettura: niente pulsante); stato ⇒ disabilita col
+// motivo, dalla stessa check del DB che rifiuterebbe (`can_cambia_reseller`).
+const isReadonly = useInjectReadonly()
+const resellerDialogVisible = ref(false)
+const resellerTesto = computed(() => {
+  const d = detail.value
+  if (!d?.ba_reseller_id) return t('anagrafiche.clienti.reseller_nessuno')
+  return `${d.ba_reseller_codice ?? ''} — ${d.ba_reseller_descrizione ?? ''}`
+})
+const resellerBloccato = computed(() =>
+  bloccoAttivo(detail.value, 'can_cambia_reseller', 'can_cambia_reseller'))
+const resellerMotivo = computed(() =>
+  motivoBloccoRiga(t, te, detail.value, 'can_cambia_reseller'))
+
+// Scopo: dopo il gesto rilegge il dettaglio, e del dettaglio prende solo cio'
+//        che il form non tiene: le modifiche non salvate restano.
+async function onResellerSalvato() {
+  const id = props.clienteId
+  const v = fgFv.tag()
+  const d = await store.fetchDetail(id)
+  if (!fgFv.isCurrent(v) || props.clienteId !== id) return
+  detail.value = d
+}
+
 const eventoStatoDetail = computed(() => {
   if (!detail.value?.data_evento_stato || !detail.value?.tipo_evento_stato) return null
   const labelKey = EVENTO_LABEL_KEY[detail.value.tipo_evento_stato]
@@ -505,6 +535,24 @@ const eventoStatoDetail = computed(() => {
           </div>
         </template>
 
+        <!-- === Reseller (solo edit) === -->
+        <template v-if="isEdit && detail">
+          <h4>{{ t('anagrafiche.clienti.section_reseller') }}</h4>
+          <div class="cliente-servizio-row">
+            <div class="form-field" style="flex: 2;">
+              <label for="cliente-reseller">{{ t('anagrafiche.clienti.field_reseller') }}</label>
+              <InputText id="cliente-reseller" :model-value="resellerTesto" disabled />
+            </div>
+            <Tag v-if="detail.ba_reseller_obsoleto_dal" severity="warn"
+              :value="t('anagrafiche.clienti.reseller_ritirato_dal', { data: displayDate(detail.ba_reseller_obsoleto_dal) })" />
+            <span v-if="!isReadonly" v-tooltip.top="resellerBloccato ? resellerMotivo : null">
+              <Button :label="t('anagrafiche.clienti.reseller_cambia')" outlined
+                :disabled="resellerBloccato"
+                @click="resellerDialogVisible = true" />
+            </span>
+          </div>
+        </template>
+
         <!-- === Pagamento === -->
         <h4>{{ t('anagrafiche.clienti.section_pagamento') }}</h4>
         <div class="form-grid-2col">
@@ -600,6 +648,12 @@ const eventoStatoDetail = computed(() => {
   <!-- La ricerca del soggetto (solo creazione), accanto al drawer: dentro non
        si aprirebbe a drawer chiuso. -->
   <SceltaSoggettoResolver v-if="!isEdit" :scelta="nascita" />
+
+  <ResellerClienteDialog v-if="isEdit"
+    v-model:visible="resellerDialogVisible"
+    :cliente-id="props.clienteId"
+    :reseller-attuale-id="detail?.ba_reseller_id ?? null"
+    @saved="onResellerSalvato" />
 </template>
 
 <style scoped>

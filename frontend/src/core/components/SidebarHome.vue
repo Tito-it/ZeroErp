@@ -19,18 +19,19 @@ const nav = useNavigationStore()
 
 const emit = defineEmits(['navigate'])
 
+// ⭐ Scegliere un'AREA non chiude il menu a comparsa (rilievo di Tid,
+//    2026-12-18): il menu passa alle voci dell'area, e l'operatore sceglie la
+//    pagina che cercava. Dietro si apre gia' la pagina predefinita dell'area,
+//    come sul desktop. Chiude solo la scelta di una pagina: la Home, qui
+//    sotto, o una voce dell'area (`SidebarDomain`).
 function handleDomainClick(domain) {
-  if (nav.currentDomain === domain.key) {
-    emit('navigate')
-    return
-  }
+  if (nav.currentDomain === domain.key) return
   nav.setDomain(domain.key)
   const defaultRoute = nav.getDefaultRoute(domain.key)
   if (defaultRoute) {
     router.push(defaultRoute)
   }
   // Se il dominio non ha voci menu, non navigare — la sidebar mostrera' il dominio vuoto
-  emit('navigate')
 }
 
 function handleHomeClick() {

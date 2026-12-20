@@ -60,11 +60,11 @@ BEGIN
     );
   END IF;
 
-  IF p_segment_key IS NULL OR btrim(p_segment_key) = '' OR length(btrim(p_segment_key)) > 128 THEN
+  IF p_segment_key IS NULL OR btrim(p_segment_key) = '' THEN
     PERFORM script.fn_log_and_raise_error(
       'vendite','fn_upsert_commessa_attivita','E_PARAMETRO_INVALIDO',
       jsonb_build_object('parametro','segment_key','valore',p_segment_key),
-      NULL::uuid, 'segment_key non valida (vuota o > 128 char)'
+      NULL::uuid, 'segment_key non valida (vuota)'
     );
   END IF;
 

@@ -24,6 +24,8 @@ un'altra entità, legata via `soggetti_ruoli`).
 | `GET` | `/api/v1/anagrafiche/clienti/form-defaults/` | I valori che il form di un cliente nuovo propone (il tipo di garanzia) |
 | `GET` | `/api/v1/anagrafiche/clienti/{id}/` | Dettaglio completo |
 | `PATCH` | `/api/v1/anagrafiche/clienti/{id}/` | Aggiorna campi editabili + categoria BA |
+| `GET` | `/api/v1/anagrafiche/clienti/{id}/reseller/lookup/` | I reseller che il cliente può prendere (picker) |
+| `POST` | `/api/v1/anagrafiche/clienti/{id}/reseller/` | Dà o toglie il reseller del cliente (`Idempotency-Key`) |
 | `GET` | `/api/v1/anagrafiche/clienti/export/?formato=csv\|xlsx` | Export lista (DEF-1) |
 
 > Gli endpoint di invito/accesso portale
@@ -158,6 +160,15 @@ tipi di garanzia, anche per un tipo ritirato che il cliente tiene) e **stato-eve
 risolto data-driven dalla fn DB. `404 E_ANAG_NOT_FOUND` se inesistente o **fuori scope**
 emittente (identico a inesistente, fail-closed RLS).
 
+Dal 2026-12-19 anche il **reseller** del billing account (brief-db-reseller §6.5):
+`ba_reseller_id`, `ba_reseller_codice`, `ba_reseller_descrizione`, `ba_reseller_obsoleto_dal`
+(la riga di `anagrafiche.resellers`, anche ritirata: il cliente la tiene, il picker non la
+propone più; tutte `null` se il cliente non ha reseller), e la capability del pulsante
+«Cambia reseller» (api.md §«Capability di riga», famiglia 1): `can_cambia_reseller`,
+`can_cambia_reseller_reason`, `_reason_key`, `_dettaglio`, dal primo motivo di
+`anagrafiche.fn_check_ba_reseller_modificabile` — la stessa check che il guard del billing
+account solleva. Oggi la check non emette `reason_key` (richiesta al team DB, brief §6.6.2).
+
 ---
 
 ## Aggiornamento — `PATCH /clienti/{id}/`
@@ -196,6 +207,41 @@ E_ANAG_NOT_FOUND`; poiché l'esistenza è già garantita dal guard, ora è `400
 E_ANAG_VALIDAZIONE`.
 
 Risposta `200`: `{ "updated": true }`.
+
+---
+
+## Reseller del cliente — `GET /clienti/{id}/reseller/lookup/`, `POST /clienti/{id}/reseller/`
+
+Il reseller sta sul **billing account** del cliente e si dà solo **dopo** la nascita (D-R-29):
+il form di creazione non lo chiede. Nessuna regola nel backend: quali reseller si possono dare
+e quando lo decide il DB. Guida: [Generazione cliente](/guide/generazione-cliente),
+§«Il reseller del cliente».
+
+**Picker** — `GET …/reseller/lookup/`, permesso `view` sul cliente. Risposta
+`{ "results": [{ "id", "codice", "descrizione" }] }` da `anagrafiche.fn_resellers_proponibili`:
+i reseller dell'azienda del billing account, accesi e non ritirati alla data operativa, per
+codice. Il reseller che il cliente ha già, se ritirato, non torna: lo mostra il dettaglio.
+`404 E_ANAG_NOT_FOUND` se il cliente non c'è o è fuori perimetro.
+
+**Verbo** — `POST …/reseller/`, `Idempotency-Key` obbligatoria, permesso **`change`** sul
+cliente (`post_accesso = "change"`: modifica un cliente che c'è, come il `PATCH`). Corpo
+`{ "reseller_id": <id> }` per darlo, `{ "reseller_id": null }` per toglierlo; la chiave è
+obbligatoria (un corpo vuoto non vuol dire «toglilo»). Chiama
+`anagrafiche.fn_assegna_reseller_billing_account`, che scrive la **famiglia intera** del
+billing account (padre e figli) in un'istruzione. Risposta `200`:
+`{ "billing_account_aggiornati": <n> }` (0 se avevano già quel reseller).
+
+**Errori**
+
+| Codice | HTTP | Quando |
+| --- | --- | --- |
+| `E_ANAG_NOT_FOUND` | 404 | Cliente inesistente o fuori scope emittente |
+| `E_ANAG_VALIDAZIONE` | 400 | `reseller_id` mancante, non intero positivo (anche booleano o testo), o chiave fuori contratto (col campo) |
+| `E_BA_RESELLER_CON_STORIA` | 409 | Il cliente ha già documenti (anche in bozza): il reseller non si cambia più, nemmeno verso nessuno. Il dettaglio lo dice prima (`can_cambia_reseller`) |
+| `E_BA_RESELLER_ALTRA_AZIENDA` | 400 | Il reseller è di un'altra azienda (al COMMIT) |
+| `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409 | Il reseller è ritirato |
+| `E_ATTIVO_PADRE_NON_ATTIVO` | 409 | Il reseller è spento (al COMMIT) |
+| `E_ALBERO_RESELLER_MISTO` | 400 | La famiglia del billing account avrebbe reseller diversi |
 
 ---
 

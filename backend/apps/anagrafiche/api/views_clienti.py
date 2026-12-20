@@ -182,6 +182,83 @@ class ClientiDetailView(DomainAPIView):
 
 
 # =================================================================
+# Reseller del cliente (brief-db-reseller §6.5, punti 2 e 3)
+# =================================================================
+# ⭐ Il reseller si da' dopo la nascita del cliente (D-R-29): il form di
+#    creazione non lo chiede. Sotto-risorsa del cliente: il pulsante sta nel
+#    suo drawer, e il permesso e' quello del cliente.
+
+class ClientiResellerLookupView(DomainAPIView):
+    """GET i reseller che il cliente puo' prendere (picker)."""
+    area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "cliente")
+
+    @extend_schema(
+        summary="Reseller proponibili per il cliente",
+        description=(
+            "I reseller dell'azienda del billing account del cliente, accesi e "
+            "non ritirati, per codice (`anagrafiche.fn_resellers_proponibili`). "
+            "Il reseller che il cliente ha gia' non torna se e' ritirato: lo "
+            "mostra il dettaglio del cliente (`ba_reseller_*`)."
+        ),
+        responses={200: inline_serializer(
+            name="ClienteResellerLookupResp",
+            fields={"data": inline_serializer(
+                name="ClienteResellerLookupData",
+                fields={"results": serializers.ListField(child=serializers.DictField())},
+            )},
+        )},
+    )
+    # Scopo: Il picker del reseller, nell'envelope dei lookup (`results`).
+    def get(self, request: Request, cliente_id: int) -> JsonResponse:
+        return success_response({"results": ClientiService().lookup_resellers(cliente_id)})
+
+
+class ClientiResellerView(DomainAPIView):
+    """POST da' o toglie il reseller del cliente (la famiglia del suo BA)."""
+    area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "cliente")
+    # ⚠️ Il gesto MODIFICA un cliente che c'e', come il PATCH del dettaglio:
+    #    senza, la POST chiederebbe `add` (METHOD_REQUIRES), e chi puo' solo
+    #    creare clienti cambierebbe il reseller, chi puo' modificarli no.
+    post_accesso = "change"
+
+    @extend_schema(
+        summary="Da' o toglie il reseller del cliente",
+        description=(
+            "`anagrafiche.fn_assegna_reseller_billing_account` sul billing account "
+            "del cliente: scrive padre e figli insieme. Si puo' finche' il "
+            "cliente non ha documenti (`can_cambia_reseller` nel dettaglio; "
+            "altrimenti 409 `E_BA_RESELLER_CON_STORIA`). Rifiuti: reseller di "
+            "un'altra azienda (`E_BA_RESELLER_ALTRA_AZIENDA`), ritirato "
+            "(`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`), spento "
+            "(`E_ATTIVO_PADRE_NON_ATTIVO`), famiglia con reseller diversi "
+            "(`E_ALBERO_RESELLER_MISTO`)."
+        ),
+        request=inline_serializer(name="ClienteResellerReq", fields={
+            "reseller_id": serializers.IntegerField(
+                allow_null=True,
+                help_text="Id della riga di `anagrafiche.resellers`; null toglie il reseller.",
+            ),
+        }),
+        responses={200: inline_serializer(
+            name="ClienteResellerResp",
+            fields={"data": inline_serializer(
+                name="ClienteResellerData",
+                fields={"billing_account_aggiornati": serializers.IntegerField()},
+            )},
+        )},
+    )
+    # Scopo: Il verbo del reseller, con l'Idempotency-Key.
+    def post(self, request: Request, cliente_id: int) -> JsonResponse:
+        return handle_post_json(
+            request,
+            handler=lambda payload: ClientiService().assegna_reseller(cliente_id, payload),
+            require_idempotency_key=True,
+        )
+
+
+# =================================================================
 # Export lista clienti — DEF-1 (CSV / Excel)
 # =================================================================
 

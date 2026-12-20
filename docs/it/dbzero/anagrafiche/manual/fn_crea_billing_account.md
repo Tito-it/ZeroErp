@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_billing_account`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,6 +16,7 @@
 > * [anagrafiche.fn_crea_cliente](/dbzero/anagrafiche/funzioni/fn_crea_cliente) — il verbo del cliente, che la usa
 > * [script.fn_scrivi_riga_da_jsonb](/dbzero/script/funzioni/fn_scrivi_riga_da_jsonb) — la scrittura delle due righe
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il collegamento scritto dal trigger alla nascita, sempre
+> * [anagrafiche.fn_guard_ba_reseller_azienda](/dbzero/anagrafiche/funzioni/fn_guard_ba_reseller_azienda) — il reseller dell'azienda del billing account, giudicato al COMMIT
 > * [anagrafiche.trgfn_billing_account_guard_albero_emittente](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_albero_emittente) e [anagrafiche.trgfn_billing_account_guard_istanza_emittente](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_istanza_emittente) — i guard di nascita, che giudicano prima della modifica del collegamento
 
 ---
@@ -34,8 +35,11 @@ completo c'è `fn_crea_cliente`, che la chiama.
 ### I campi
 
 * **Il billing account** (`p_campi`): la categoria del cliente, obbligatoria; facoltativi il codice (se no lo
-  genera il trigger), il momento di fatturazione degli ordini, il conto padre, la valuta. Una chiave a `null`
-  vale come assente, e la colonna prende il suo default.
+  genera il trigger), il momento di fatturazione degli ordini, il conto padre, il reseller, la valuta. Una
+  chiave a `null` vale come assente, e la colonna prende il suo default; il reseller assente, sotto un padre, è
+  quello del padre. Il reseller (`reseller_id`) è la riga del rivenditore presso un'azienda, e dev'essere
+  dell'azienda a cui il billing account resta legato: lo giudica al COMMIT il guard dell'azienda, perché senza
+  sessione l'azienda si sceglie dopo l'inserimento.
 * **L'istanza nuova** (`p_istanza`): facoltativi il codice e l'indirizzo. Nasce sempre fittizia: un'istanza
   vera nasce dal motore delle pratiche. Con un'istanza esistente (`p_istanza_utility_id`) questi campi non si
   passano.
@@ -91,6 +95,7 @@ Gira coi permessi di chi chiama.
   insieme ai campi di una nuova, o, con un operatore in sessione, un'azienda chiesta diversa dalla sua.
 * `E_EMITTENTE_DEFAULT_MISSING` — dal trigger della nascita: nell'installazione non c'è nessuna azienda.
 * `E_CAMPO_NON_AMMESSO` — una chiave fuori elenco, nei campi del billing account o dell'istanza.
+* `E_BA_RESELLER_ALTRA_AZIENDA` — al COMMIT, dal guard dell'azienda: il reseller è di un'altra azienda.
 * `E_SOGGETTO_RUOLO_NON_TROVATO` — il ruolo non esiste.
 
 ---
@@ -110,6 +115,9 @@ Gira coi permessi di chi chiama.
   servizio dei clienti e nei builder dei test.
 * 2026-11-26 — senza sessione, con un'azienda chiesta, modifica il collegamento nato col billing account invece
   di scriverne uno: il billing account nasce sempre collegato.
+* 2026-12-18 — ammette il reseller fra i campi del billing account, quando il legame per periodo si ritira.
+* 2026-12-19 — il reseller si passa come `reseller_id`, la riga del rivenditore presso l'azienda, al posto del
+  suo ruolo.
 
 ---
 

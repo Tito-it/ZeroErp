@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -50,6 +50,11 @@
 > * [anagrafiche.fn_check_ba_padre](/dbzero/anagrafiche/funzioni/fn_check_ba_padre) — l'albero a un livello, un padre per cliente e per azienda
 > * [anagrafiche.fn_guard_ba_cambio_emittente](/dbzero/anagrafiche/funzioni/fn_guard_ba_cambio_emittente) — il cambio d'azienda, solo senza documenti
 > * [anagrafiche.fn_guard_albero_ba_emittente](/dbzero/anagrafiche/funzioni/fn_guard_albero_ba_emittente) — padre e figli sulla stessa azienda
+> * [anagrafiche.fn_guard_albero_ba_reseller](/dbzero/anagrafiche/funzioni/fn_guard_albero_ba_reseller) — padre e figli con lo stesso reseller
+> * [anagrafiche.fn_assegna_reseller_billing_account](/dbzero/anagrafiche/funzioni/fn_assegna_reseller_billing_account) — il reseller dato a una famiglia intera
+> * [anagrafiche.fn_check_ba_reseller_modificabile](/dbzero/anagrafiche/funzioni/fn_check_ba_reseller_modificabile) — il reseller si cambia finché non ci sono documenti
+> * [anagrafiche.fn_guard_ba_reseller_azienda](/dbzero/anagrafiche/funzioni/fn_guard_ba_reseller_azienda) — il reseller è dell'azienda del billing account
+> * [anagrafiche.fn_resellers_proponibili](/dbzero/anagrafiche/funzioni/fn_resellers_proponibili) — i reseller che un billing account può prendere
 > * [script.trgfn_prevent_modification_generic](/dbzero/script/funzioni/trgfn_prevent_modification_generic) — il billing account non si cancella
 >
 > **Vedi anche** — guide correlate:
@@ -117,6 +122,9 @@ Il BA supporta una gerarchia padre/figlio per aggregare la fatturazione di piu u
 Il BA fattura per un'azienda, e nasce solo su un'utility che **quell'azienda gestisce** (le utilities attivate per
 lei dal super admin, vedi [Emittenti fiscali](/guide/emittenti-fiscali)): un cliente del gas presso un'azienda che il
 gas non lo tratta non nasce.
+
+Il BA può nominare il **reseller** che ha portato il cliente: un valore solo, vedi
+[Il reseller del cliente](#il-reseller-del-cliente).
 
 Un BA **non si cancella** (`E_BA_NON_SI_CANCELLA`): un cliente che non serve piu si chiude annullandolo (stato «AN annulla servizio») o, se e stato una fornitura, chiudendolo.
 
@@ -433,6 +441,58 @@ respinto: vedi
 
 ---
 
+## Il reseller del cliente
+
+Il reseller è il rivenditore che ha portato il cliente. Il billing account lo nomina, e la fattura lo eredita: due
+billing account con reseller diversi hanno fatture diverse.
+
+### Il reseller è di un'azienda
+
+Un reseller lavora con un'azienda. Lo stesso rivenditore, se lavora con due aziende, è **due reseller**: due righe
+sullo stesso soggetto, ciascuna col suo codice, la sua descrizione e il suo ritiro. Nasce per l'azienda di chi lo
+crea, e l'azienda non cambia più. Lo vede, e lo propone, solo l'operatore di quell'azienda.
+
+Il billing account prende un reseller **della sua azienda** (`E_BA_RESELLER_ALTRA_AZIENDA`). Il controllo si fa alla
+fine della transazione, quando l'azienda del billing account è sicura: vale quando il reseller si dà e quando il
+billing account cambia azienda. Un billing account che passa a un'altra azienda lascia prima il reseller di quella di
+prima. I reseller che un billing account può prendere, quelli della sua azienda accesi e non ritirati, li dà
+[`fn_resellers_proponibili`](/dbzero/anagrafiche/funzioni/fn_resellers_proponibili).
+
+### Un billing account, un reseller
+
+Un billing account ha al più un reseller, senza periodi. Lo stesso cliente portato da un altro reseller, per lo
+stesso servizio e la stessa azienda, non ha due reseller sullo stesso conto: ha un billing account nuovo.
+
+### Si dà alla nascita, o dopo finché non ci sono documenti
+
+Il reseller si indica quando il billing account nasce, o dopo, con un verbo che lo dà alla famiglia intera
+([`fn_assegna_reseller_billing_account`](/dbzero/anagrafiche/funzioni/fn_assegna_reseller_billing_account)). Col
+primo documento non cambia più (`E_BA_RESELLER_CON_STORIA`), e un reseller diverso vuole un billing account nuovo.
+
+Contano gli stessi documenti del cambio d'azienda: fattura, DDT, ordine, commessa e reso, in qualunque stato,
+anche in bozza. ⚠️ Preventivo, offerta e contratto **non** contano: con un contratto firmato e nessun ordine il
+reseller si cambia ancora.
+
+### ⭐ Una famiglia ha un reseller solo
+
+Padre e figli hanno lo stesso reseller, o nessuno (`E_ALBERO_RESELLER_MISTO`): la fattura va al padre e porta il
+suo reseller. Un figlio nato senza reseller prende quello del padre; cambiare il reseller di un solo nodo è
+respinto, nei due versi.
+
+Il cliente ha comunque **un solo padre per azienda**. Il billing account con un altro reseller non entra nella
+famiglia di prima: nasce senza padre. ⚠️ Finché la famiglia di prima ha figli, le forniture dell'altro reseller
+non si aggregano fra loro, e ognuna ha la sua fattura.
+
+### Il reseller ritirato
+
+Un reseller si ritira con una data, presso la sua azienda: lo stesso rivenditore presso un'altra azienda è un altro
+reseller, e non si ritira con lui. Dal giorno del ritiro non entra in un billing account nuovo
+(`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`). I billing account che lo hanno già restano come sono. Per la stessa regola
+la sua famiglia non cresce: un figlio nuovo prenderebbe il reseller ritirato del padre, ed è respinto. Nasce
+senza padre, senza reseller o con un altro.
+
+---
+
 ## Trigger e funzioni coinvolte nella creazione
 
 ### Ordine di esecuzione (visione rapida)
@@ -455,6 +515,7 @@ INSERT istanza
   │
 INSERT billing_account
   BEFORE ├─ codice_maiuscolo (forma)    → il codice scritto, in maiuscolo e senza spazi ai lati
+         ├─ reseller_dal_padre    → il figlio senza reseller prende quello del padre
          ├─ padri_esistenti       → le chiavi scritte nominano righe che esistono
          ├─ date_validita         → valido_al non prima di valido_dal
          ├─ gen_codice            → genera il codice dell'account
@@ -463,11 +524,14 @@ INSERT billing_account
          ├─ guard_soggetto_istanza → il ruolo e del soggetto dell'istanza, ed e un ruolo cliente
          ├─ audit + tx_id
          └─ guard_normalize       → il padre: coerente, albero a un livello, un padre per cliente e azienda
-  AFTER  ├─ link_ef               → collega il BA all'emittente dell'operatore, o al predefinito
+  AFTER  ├─ reseller_non_ritirato → il reseller non è ritirato
+         ├─ link_ef               → collega il BA all'emittente dell'operatore, o al predefinito
          ├─ guard_albero_emittente → padre e figli sullo stesso emittente
+         ├─ guard_albero_reseller → padre e figli con lo stesso reseller
          ├─ guard_fittizia_una_utility → un'istanza fittizia ha una utility sola
          ├─ guard_istanza_emittente → i BA dell'istanza sono di un solo emittente
-         └─ alla conferma         → la categoria cliente e attiva
+         └─ alla conferma         → la categoria cliente e attiva;
+                                    il reseller è dell'azienda del BA
   │
 INSERT cliente
   BEFORE ├─ guard_stato_date      → lo stato e le sue date
@@ -481,8 +545,8 @@ INSERT cliente
 ```
 
 Sulle modifiche si aggiungono, in testa ai BEFORE, i blocchi delle colonne che non cambiano
-(il codice e il soggetto dell'istanza; codice, istanza, ruolo e utility del BA; la fornitura del
-cliente; da chiuso, la data di chiusura) e, in coda, lo storico di `billing_account` e `clienti`. Sull'istanza
+(il codice e il soggetto dell'istanza; codice, istanza, ruolo e utility del BA; il reseller del BA
+con documenti; la fornitura del cliente; da chiuso, la data di chiusura) e, in coda, lo storico di `billing_account` e `clienti`. Sull'istanza
 che cambia PDP o entra ed esce dalle fittizie seguono, dopo, la catena dei subentri e la regola della fittizia con una
 utility sola; quando cambia `fittizia`, alla conferma, la chiave unica del cliente manuale. La cancellazione di un BA è
 rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
@@ -518,6 +582,11 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | [`trgfn_billing_account_guard_normalize`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_normalize) (`trg_billing_account_z10_guard_normalize_ins_upd`) | BEFORE INSERT/UPDATE, dopo gli altri BEFORE | Il padre: non sé stesso, raggiungibile, dello stesso cliente; un livello solo e un padre per cliente e azienda ([`fn_check_ba_padre`](/dbzero/anagrafiche/funzioni/fn_check_ba_padre): `E_PARENT_CON_PADRE`, `E_PARENT_HA_FIGLI`, `E_PARENT_SECONDO_PADRE`); non si stacca né si cambia con attività da fatturare (`E_DISSOCIAZIONE_PARENT_CON_ATTIVITA`) |
 | [`trgfn_billing_account_link_ef`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) | AFTER INSERT | Collega il BA all'emittente dell'operatore corrente o, senza, al predefinito; senza nessun emittente il BA non nasce (`E_EMITTENTE_DEFAULT_MISSING`) |
 | [`trgfn_billing_account_guard_albero_emittente`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_albero_emittente) | AFTER INSERT, UPDATE OF `parent_account_id` | Padre e figli sullo stesso emittente |
+| [`trgfn_billing_account_reseller_dal_padre`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_reseller_dal_padre) (`trg_billing_account_a01_reseller_dal_padre_ins`) | BEFORE INSERT | Il figlio nato senza reseller prende quello del padre |
+| [`trgfn_billing_account_guard_reseller_storia`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_reseller_storia) (`trg_billing_account_a05_guard_reseller_storia_upd`) | BEFORE UPDATE OF `reseller_id`, quando cambia | Col primo documento il reseller non cambia (`E_BA_RESELLER_CON_STORIA`) |
+| [`dbops.trgfn_child_requires_non_obsolete_parent`](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) (`trg_billing_account_a10_reseller_non_ritirato_ins_upd`) | AFTER INSERT, UPDATE OF `reseller_id` | Un reseller ritirato non entra in un BA nuovo, né in uno che lo cambia (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`) |
+| [`trgfn_billing_account_guard_albero_reseller`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_albero_reseller) (`trg_billing_account_z95_guard_albero_reseller_ins_upd`) | AFTER INSERT, UPDATE OF `parent_account_id`, `reseller_id` | Padre e figli con lo stesso reseller, nei due versi (`E_ALBERO_RESELLER_MISTO`) |
+| [`trgfn_guard_ba_reseller_azienda`](/dbzero/anagrafiche/funzioni/trgfn_guard_ba_reseller_azienda) (`trg_billing_account_z96_guard_reseller_azienda_ins_upd`, e sul collegamento d'azienda `trg_emittenti_fiscali_billing_account_z96_reseller_azienda_iu`) | AFTER INSERT, UPDATE OF `reseller_id`, alla conferma; sul collegamento, al cambio d'azienda | Il reseller è dell'azienda del BA (`E_BA_RESELLER_ALTRA_AZIENDA`) |
 | [`trgfn_billing_account_guard_fittizia_una_utility`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_fittizia_una_utility) (`trg_billing_account_z95_guard_fittizia_una_utility_ins`) | AFTER INSERT | Su un'istanza fittizia non nasce il billing account di una seconda utility (`E_ISTANZA_FITTIZIA_PIU_UTILITY`) |
 | [`trgfn_billing_account_guard_istanza_emittente`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_istanza_emittente) | AFTER INSERT | I BA di un'istanza sono di un solo emittente (`E_ISTANZA_EMITTENTI_DIVERSI`) |
 

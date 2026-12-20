@@ -20,7 +20,10 @@ from apps.core.db._helpers import (
     add_ricerca_full_condition,
     sql_order_clause,
     fetch_paged_with_total,
+    fetchone_scalar,
     row_to_dict,
+    rows_to_list,
+    sql_lateral_primo_motivo,
 )
 
 
@@ -65,6 +68,17 @@ _CLIENTI_ORDER_COLS: dict[str, str] = {
 _RICERCA_CLIENTI = RicercaFull(
     "anagrafiche.clienti",
     ("ragione_sociale_completa", "ba_codice", "soggetto_codice", "id_fiscale_univoco_cf_piva"),
+)
+
+
+# Il primo motivo per cui il reseller del cliente non si cambia (`[]` = si
+# cambia): la STESSA check che il guard a05 del billing account solleva
+# (`anagrafiche.fn_check_ba_reseller_modificabile`, brief-db-reseller §6.5
+# punto 2), cosi' pulsante e rifiuto non possono divergere. La check e'
+# DEFINER: conta i documenti anche fuori dal perimetro di chi guarda.
+_LATERAL_CAMBIA_RESELLER = sql_lateral_primo_motivo(
+    "anagrafiche.fn_check_ba_reseller_modificabile(cl.billing_account_id)",
+    "cambia_reseller",
 )
 
 
@@ -329,7 +343,7 @@ class ClientiRepository:
 
     # Scopo: Dettaglio completo di un cliente con dati istanza, BA, soggetto e FK descrizioni.
     def get_cliente(self, cliente_id: int) -> dict[str, Any] | None:
-        sql = """
+        sql = f"""
             SELECT cl.id,
                    cl.istanza_utility_id,
                    cl.billing_account_id,
@@ -386,6 +400,21 @@ class ClientiRepository:
                    ba.categoria_cliente_id AS ba_categoria_cliente_id,
                    cc.codice AS ba_categoria_codice,
                    cc.descrizione AS ba_categoria_descrizione,
+                   -- Reseller del billing account (brief-db-reseller §6.5):
+                   -- la riga di `anagrafiche.resellers`, anche ritirata o
+                   -- spenta (il picker non la propone piu', ma il cliente la
+                   -- tiene). Sotto RLS del reseller: chi vede il billing
+                   -- account e' dell'azienda del reseller (D-R-15).
+                   ba.reseller_id AS ba_reseller_id,
+                   rs.codice AS ba_reseller_codice,
+                   rs.descrizione AS ba_reseller_descrizione,
+                   rs.obsoleto_dal AS ba_reseller_obsoleto_dal,
+                   -- Il pulsante «Cambia reseller»: famiglia 1 di api.md
+                   -- §«Capability di riga» (flag, motivo e chiave dal verbo).
+                   (cambia_reseller.reason IS NULL) AS can_cambia_reseller,
+                   cambia_reseller.reason AS can_cambia_reseller_reason,
+                   cambia_reseller.reason_key AS can_cambia_reseller_reason_key,
+                   cambia_reseller.dettaglio AS can_cambia_reseller_dettaglio,
                    -- Istanza
                    iu.fittizia AS istanza_fittizia,
                    iu.indirizzo_dettaglio_id AS istanza_indirizzo_dettaglio_id,
@@ -407,14 +436,45 @@ class ClientiRepository:
               LEFT JOIN config.termini_pagamento tp ON tp.id = cl.termine_pagamento_id
               LEFT JOIN config.tipi_garanzia tg ON tg.codice_interno = cl.garanzia_tipo
               LEFT JOIN anagrafiche.categorie_clienti cc ON cc.id = ba.categoria_cliente_id
+              LEFT JOIN anagrafiche.resellers rs ON rs.id = ba.reseller_id
+              {_LATERAL_CAMBIA_RESELLER}
               -- LATERAL: chiama fn_get_evento_stato_corrente_cliente per la riga corrente
               LEFT JOIN LATERAL anagrafiche.fn_get_evento_stato_corrente_cliente(cl.id)
                        AS evt(data_evento_stato, tipo_evento_stato) ON TRUE
              WHERE cl.id = %s
-        """
+        """  # noqa: S608 — la LATERAL e' una costante di modulo, il valore e' un parametro
         with connection.cursor() as cursor:
             cursor.execute(sql, [cliente_id])
             return row_to_dict(cursor)
+
+    # Scopo: Il picker del reseller di un billing account
+    #        (`anagrafiche.fn_resellers_proponibili`): i reseller della sua
+    #        azienda, accesi e non ritirati, per codice. INVOKER: vale la RLS
+    #        del reseller. Billing account inesistente o fuori perimetro:
+    #        nessuna riga.
+    def list_resellers_proponibili(self, billing_account_id: int) -> list[dict[str, Any]]:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT reseller_id AS id, codice, descrizione
+                  FROM anagrafiche.fn_resellers_proponibili(%s::bigint)
+                """,
+                [billing_account_id],
+            )
+            return rows_to_list(cursor)
+
+    # Scopo: Il verbo del reseller (`anagrafiche.fn_assegna_reseller_billing_account`):
+    #        da' `reseller_id` (None: lo toglie) alla famiglia intera del
+    #        billing account in un'istruzione. I rifiuti sono dei guard del DB
+    #        (documenti, famiglia, ritirato, spento, altra azienda: gli ultimi
+    #        due al COMMIT). Ritorna quanti billing account ha scritto.
+    def assegna_reseller(self, billing_account_id: int, reseller_id: int | None) -> int:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT anagrafiche.fn_assegna_reseller_billing_account(%s::bigint, %s::bigint)",
+                [billing_account_id, reseller_id],
+            )
+            return int(fetchone_scalar(cursor))
 
     # Scopo: Aggiornamento atomico del cliente via funzione madre DB.
     #        Obiettivo: fondere in UNA sola statement SQL

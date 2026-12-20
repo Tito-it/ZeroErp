@@ -1386,7 +1386,8 @@ Usato per adattare ricerca soggetti e form di creazione al ruolo target
         "dati_societari_policy": "NONE",
         "sesso_policy": "REQUIRED",
         "cliente_pa_ammesso": false,
-        "split_payment_ammesso": false
+        "split_payment_ammesso": false,
+        "titoli_iva_ammessi": false
       }
     ],
     "default_tipo_soggetto_dettaglio_id": 1,

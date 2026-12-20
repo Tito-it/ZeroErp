@@ -53,7 +53,7 @@ DECLARE
     v_valuta_id    config.valute.id%TYPE;
     v_utility_id   config.utilities.id%TYPE;
     v_emittente_id anagrafiche.soggetti_ruoli.id%TYPE;
-    v_reseller_id  anagrafiche.soggetti_ruoli.id%TYPE;
+    v_reseller_id  vendite.fatture.reseller_id%TYPE;
     v_serie        vendite.fatture.serie%TYPE;
     v_termine_id   config.termini_pagamento.id%TYPE;
     v_modalita_id  config.modalita_pagamento.id%TYPE;
@@ -100,7 +100,7 @@ BEGIN
     v_natura_id    := (v_key->>'natura_doc_id')::BIGINT;
     v_valuta_id    := (v_key->>'valuta_id')::INTEGER;
     v_emittente_id := (v_key->>'emittente_soggetto_ruolo_id')::BIGINT;
-    v_reseller_id  := NULLIF(v_key->>'reseller_soggetto_ruolo_id', '')::BIGINT;
+    v_reseller_id  := NULLIF(v_key->>'reseller_id', '')::BIGINT;
     v_utility_id   := NULLIF(v_key->>'utility_id', '')::INTEGER;
     v_registro_id  := (v_key->>'registro_id')::BIGINT;
     v_serie        := NULLIF(v_key->>'serie', '')::VARCHAR;
@@ -149,7 +149,7 @@ BEGIN
        AND f.natura_doc_id = v_natura_id
        AND f.valuta_id = v_valuta_id
        AND f.emittente_soggetto_ruolo_id = v_emittente_id
-       AND f.reseller_soggetto_ruolo_id IS NOT DISTINCT FROM v_reseller_id
+       AND f.reseller_id IS NOT DISTINCT FROM v_reseller_id
        AND f.utility_id IS NOT DISTINCT FROM v_utility_id
        AND f.registro_id = v_registro_id
        AND f.serie IS NOT DISTINCT FROM v_serie
@@ -206,7 +206,7 @@ BEGIN
     INSERT INTO vendite.fatture (registro_id, data, competenza_mese,
         tipo_doc_fiscale_id, natura_doc_id,
         serie,
-        emittente_soggetto_ruolo_id, billing_account_id, reseller_soggetto_ruolo_id,
+        emittente_soggetto_ruolo_id, billing_account_id, reseller_id,
         utility_id, valuta_id, tasso_cambio,
         termine_pagamento_id, modalita_pagamento_id, meta)
     VALUES (v_registro_id, v_data, v_competenza_mese,

@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -400,7 +400,8 @@ che compra da due emittenti ha due titoli, con due plafond.
 Un titolo **vigente** (attivo e valido almeno fino a oggi) deve essere di un tipo che la natura
 del soggetto ammette (`E_TITOLO_IVA_NON_AMMESSO_PER_TIPO_SOGGETTO`). La matrice è
 [config.tipi_titolo_iva_tipi_soggetto_dettaglio](/dbzero/config/tabelle/tipi_titolo_iva_tipi_soggetto_dettaglio),
-ed è chiusa: un tipo senza riga per la natura non è ammesso. Un titolo chiuso o scaduto non si
+ed è chiusa: un tipo senza riga per la natura non è ammesso. Il privato non ne ammette nessuno:
+i titoli IVA sono di un soggetto IVA, ditta individuale compresa. Un titolo chiuso o scaduto non si
 giudica, perché non cambia più nessuna aliquota. Come il titolo entra nella riga di un
 documento lo spiega [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga).
 
@@ -423,7 +424,7 @@ altri vivono del solo collegamento e delle tabelle trasversali:
 | Fornitore (`FO`) | `anagrafiche.fornitori` | una |
 | Gestore (`GE`) | `anagrafiche.gestori` | una |
 | Emittente fiscale (`EF`) | `anagrafiche.emittenti_fiscali` | una |
-| Reseller (`RE`) | `anagrafiche.resellers` | una |
+| Reseller (`RE`) | `anagrafiche.resellers` | **una per azienda** |
 | Vettore (`VT`) | `anagrafiche.vettori` | una |
 | Payment service provider (`PSP`) | `anagrafiche.psp` | una |
 | Risorsa umana (`RIS_UMANA`) | `anagrafiche.risorse_umane` | una |
@@ -434,10 +435,11 @@ specializzazione. Ogni specializzazione controlla che il ruolo a cui si aggancia
 giusto.
 
 **Il ruolo di una specializzazione non si sposta.** Cliente, emittente, fornitore, vettore, gestore,
-PSP e risorsa umana appartengono per sempre al ruolo, e quindi al soggetto, su cui sono nati: un
-fornitore creato sul soggetto sbagliato si spegne e se ne crea uno sul soggetto giusto. Spostarlo
-porterebbe sotto un altro soggetto la sua storia (bolle, canali d'incasso, ordini). Il cliente e
-l'emittente hanno il loro messaggio, le altre cinque uno comune.
+PSP, reseller e risorsa umana appartengono per sempre al ruolo, e quindi al soggetto, su cui sono
+nati: un fornitore creato sul soggetto sbagliato si spegne e se ne crea uno sul soggetto giusto.
+Spostarlo porterebbe sotto un altro soggetto la sua storia (bolle, canali d'incasso, ordini, i
+clienti portati da un reseller). Il cliente e l'emittente hanno il loro messaggio, le altre sei uno
+comune.
 
 **Dove un documento nomina un ruolo, nomina la specializzazione quando conta il tipo.** Il vettore
 di una bolla è un vettore vero, non un ruolo qualunque: la bolla punta ad `anagrafiche.vettori`.
@@ -446,6 +448,12 @@ di una bolla è un vettore vero, non un ruolo qualunque: la bolla punta ad `anag
 **una sua fornitura**: un soggetto con un solo ruolo CLIENTE può avere il gas a casa e la luce
 in ufficio, cioè due billing account e due clienti, tutti sullo stesso ruolo. La regola è **un
 cliente per ogni billing account** (vedi [Generazione di un Cliente](/guide/generazione-cliente)).
+
+**Il reseller è di un'azienda.** Lo stesso rivenditore che lavora con due aziende ha un ruolo RE solo
+e due righe in `anagrafiche.resellers`, una per azienda, ciascuna col suo codice e il suo ritiro. La
+riga nasce per l'azienda di chi la crea e non la cambia più; la vede l'operatore di quell'azienda, e
+la prende solo un billing account di quell'azienda. Il soggetto e il ruolo restano senza azienda: è la
+riga del reseller a portarla.
 
 ### Il collegamento soggetto ↔ ruolo
 
@@ -470,9 +478,12 @@ interruttore: è acceso se la riga c'è. Il soggetto non conta: un ruolo acceso 
 acceso, perché il soggetto non si spegne coi ruoli accesi e una specializzazione non si accende su un
 soggetto spento.
 
-Il ruolo **si sceglie per il nuovo** quando è acceso e la sua specializzazione non è ritirata. Oggi
-il ritiro ce l'ha solo l'emittente: un'azienda ritirata resta accesa (incassa, rettifica), ma non si
-propone per un rapporto nuovo.
+Il ruolo **si sceglie per il nuovo** quando è acceso e la sua specializzazione non è ritirata. Il
+ritiro ce l'hanno l'emittente e il reseller: un'azienda ritirata resta accesa (incassa, rettifica), ma
+non si propone per un rapporto nuovo; un reseller ritirato resta sui billing account che lo hanno, ma
+non entra in uno nuovo (vedi [Generazione di un Cliente](/guide/generazione-cliente)). Il reseller si
+ritira azienda per azienda: il ruolo RE è acceso finché una sua riga lo è, e ritirato quando lo sono
+tutte le righe accese.
 
 Il cliente e l'istituto di credito hanno più righe per ruolo: lo stato è del singolo cliente o della
 singola filiale, e il ruolo conta acceso come venditore, distributore e processo automatico, che
@@ -489,13 +500,15 @@ la leggono: lì il database non chiede un ruolo acceso.
 
 ### Come nasce una specializzazione
 
-Fornitore, vettore e PSP nascono allo stesso modo: si sceglie un soggetto **esistente** e gli si danno, in
+Fornitore, vettore, PSP e reseller nascono allo stesso modo: si sceglie un soggetto **esistente** e gli si danno, in
 un'operazione sola, il ruolo e la riga della specializzazione, col contatto e gli indirizzi del ruolo. Se il soggetto
-ha già il ruolo senza la riga, il ruolo si riusa. Il soggetto nuovo nasce prima, dalla sua schermata. Ogni
+ha già il ruolo senza la riga, il ruolo si riusa: per il reseller anche quando la riga c'è per un'altra azienda,
+perché il reseller nasce per l'azienda di chi lo crea. Il soggetto nuovo nasce prima, dalla sua schermata. Ogni
 specializzazione ha la sua madre
 ([anagrafiche.fn_crea_fornitore](/dbzero/anagrafiche/funzioni/fn_crea_fornitore),
 [anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore),
-[anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp)), che dice quali campi ammette e che cosa decide
+[anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp),
+[anagrafiche.fn_crea_reseller](/dbzero/anagrafiche/funzioni/fn_crea_reseller)), che dice quali campi ammette e che cosa decide
 lei (il fornitore nasce «in verifica»). I passi li fa un solo building block,
 [anagrafiche.fn_crea_specializzazione_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_specializzazione_ruolo).
 
@@ -591,8 +604,9 @@ e quando un billing account non può cambiare emittente, lo spiega
 Il soggetto tocca un emittente solo **attraverso qualcosa**: i suoi billing account, oppure un
 suo titolo IVA, che è presentato a un emittente preciso. Le altre tabelle di `anagrafiche` che
 nominano un emittente parlano dell'emittente stesso, non del soggetto:
-`emittenti_fiscali_utilities` (le regole dell'emittente per utility) e
-`categorie_clienti_listini` (il listino di una categoria presso un emittente).
+`emittenti_fiscali_utilities` (le regole dell'emittente per utility),
+`categorie_clienti_listini` (il listino di una categoria presso un emittente) e `resellers` (il
+reseller di un'azienda: lo stesso soggetto ha una riga per ogni azienda con cui lavora).
 
 Come nasce un emittente (il ruolo `EF` di un soggetto con partita IVA, la sigla, il regime
 fiscale) e come gli si assegnano gli operatori lo spiega [Gli emittenti fiscali](/guide/emittenti-fiscali).
@@ -711,7 +725,8 @@ non entra in niente di nuovo e resta leggibile.
 * **Lo fermano i ruoli accesi**, di qualunque tipo, come li dice
   [anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato)
   (`E_SOGGETTO_RUOLI_ACCESI`, con quanti e quali). Il ruolo con un interruttore (fornitore, azienda,
-  reseller, vettore, PSP, risorsa umana) si spegne prima.
+  reseller, vettore, PSP, risorsa umana) si spegne prima. Il controllo vede i ruoli di tutte le
+  aziende: il reseller acceso presso un'altra azienda ferma anche l'operatore che non lo vede.
 * **Lo fermano anche** le risorse umane attive e, finché esistono, le istanze e le pratiche, anche
   cessate o chiuse.
 * **Non lo fermano le sue parti**: contatti, dati societari, indirizzi, legami dei conti. Restano

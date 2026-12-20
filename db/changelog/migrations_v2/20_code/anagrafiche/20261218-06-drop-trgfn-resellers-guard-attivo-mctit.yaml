@@ -1,0 +1,99 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SI RITIRA IL GUARD A MANO DELLO SPEGNIMENTO DEL RESELLER
+#   Brief: brief-db-reseller (D-R-3, D-R-4 di Tid; §4-bis).
+#
+# anagrafiche.trgfn_resellers_guard_attivo rifiutava lo spegnimento del reseller
+#   finche' anagrafiche.resellers_billing_account aveva un suo legame, anche chiuso
+#   (E_RESELLER_DISATTIVAZIONE_BLOCCATA). Era scritto a mano perche' la FK del legame
+#   puntava a soggetti_ruoli, e l'automazione ATTIVO non lo poteva generare.
+#   Lo sostituisce il block generato dalle due FK nuove verso
+#   anagrafiche.resellers(soggetto_ruolo_id): dal billing account (00_schema/20261218-02)
+#   e dalla fattura (00_schema/20261218-04). Conta ogni billing account e ogni fattura
+#   (nessuna delle due ha attivo), come contava ogni legame (D-R-4), e col ritiro di
+#   00_schema/20261218-01 risponde E_ATTIVO_BLOCK_SI_RITIRA, che dice di usare la data.
+#
+# Il codice E_RESELLER_DISATTIVAZIONE_BLOCCATA si ritira con lui (obsoleto_dal nel CSV
+#   codici_errore): nessun altro lo solleva.
+# Un solo nome storico del montaggio (20260126-22): trg_resellers_a10_guard_attivo_upd.
+#
+# Rollback: funzione e trigger come li aveva lasciati 20260331-02 (corpo letto dal
+#   catalogo dello scratch il 2026-12-18). Leggono la tabella dei legami: hanno senso
+#   solo insieme al rollback di 80_data/20261218-05.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261218-06-drop-trgfn-resellers-guard-attivo-mctit.yaml
+
+  - changeSet:
+      id: 20261218-06-drop-trgfn-resellers-guard-attivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritira anagrafiche.trgfn_resellers_guard_attivo e il suo trigger: lo spegnimento del
+        reseller lo ferma il block generato dalle FK verso anagrafiche.resellers. Brief:
+        brief-db-reseller.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_resellers_a10_guard_attivo_upd ON anagrafiche.resellers;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_resellers_guard_attivo();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_resellers_guard_attivo()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                  v_has_mapping BOOLEAN;
+              BEGIN
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.attivo = false
+                     AND COALESCE(OLD.attivo, true) = true
+                  THEN
+                      SELECT EXISTS (
+                          SELECT 1
+                            FROM anagrafiche.resellers_billing_account m
+                           WHERE m.reseller_soggetto_ruolo_id = NEW.soggetto_ruolo_id
+                      )
+                      INTO v_has_mapping;
+
+                      IF v_has_mapping THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              TG_TABLE_SCHEMA,
+                              TG_NAME,
+                              'E_RESELLER_DISATTIVAZIONE_BLOCCATA',
+                              jsonb_build_object(
+                                  'soggetto_ruolo_id', NEW.soggetto_ruolo_id
+                              ),
+                              NULL::uuid,
+                              NEW.soggetto_ruolo_id::text
+                          );
+                      END IF;
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              CREATE TRIGGER trg_resellers_a10_guard_attivo_upd
+                BEFORE UPDATE OF attivo ON anagrafiche.resellers
+                FOR EACH ROW
+                EXECUTE FUNCTION anagrafiche.trgfn_resellers_guard_attivo();
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_resellers_guard_attivo() IS
+                'Blocca disattivazione reseller se esistono mapping billing_account. Errore: E_RESELLER_DISATTIVAZIONE_BLOCCATA.';

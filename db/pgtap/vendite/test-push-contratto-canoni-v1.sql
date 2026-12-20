@@ -10,6 +10,10 @@
 --       (2026-10-30).
 -- rev 2026-10-31 (20261031-01): parte C, la fine che si sposta dopo il primo
 --   storno (test 13-15).
+-- rev 2026-12-19 (brief-db-canone-due-pezzi-nello-stesso-mese §3): parte D,
+--   due pezzi nello stesso mese e la lunghezza della chiave (test 16-23).
+-- rev 2026-12-19 (brief-db-canone-due-pezzi-nello-stesso-mese §4): la chiave
+--   della quota fissa (test 1) finisce col giorno d'inizio del pezzo, :D:.
 --
 -- ⭐ TUTTO COSTRUITO. Due listini (QUOTA_FISSA e SERVIZI: la coppia utility /
 --   SERVIZI si ammette nella transazione), articoli dal builder, contratti in
@@ -46,13 +50,33 @@
 --      resta il dovuto fino alla fine nuova
 --  14) spostata di 15 giorni in avanti: una rettifica positiva, chiave #STO:3
 --  15) tolta: si riaddebita il pezzo intero (#STO:4)
+--  D — due pezzi della stessa fonte che cominciano nello stesso mese (D1-D5,
+--      date relative a oggi; brief-db-canone-due-pezzi-nello-stesso-mese §3).
+--      La fine si sposta in avanti dopo che il primo pezzo e' in commessa: il
+--      secondo pezzo deve uscire dal lister e la commessa deve avere il periodo
+--      intero (guida gestione-contratti §4-bis.4, §6.1).
+--  16) il cammino (vendite.fn_contratto_canone_pezzi) da' il secondo pezzo, in
+--      tutti e cinque i casi: il difetto non e' li'
+--  17) D1, canone normale mensile, fine dal 15 alla fine del mese: il giro dopo
+--      manda il pezzo dal 16
+--  18) D1, inviato: il mese in commessa e' intero, due pezzi contigui che
+--      sommano il periodo
+--  19) D2, come D1 col primo pezzo gia' EMESSO: il giro manda il pezzo dal 16
+--  20) D3, canone anticipato con la fine al 15 nota al primo giro: idem
+--  21) D4, trimestrale, fine spostata dentro il PRIMO mese del periodo: idem
+--  22) D5, trimestrale, fine spostata dentro il SECONDO mese (chiavi di due
+--      mesi diversi): il pezzo esce (presidio)
+--  23) ogni chiave che il push compone su una quota fissa del listino sta
+--      nella colonna, anche lo storno di un componente di kit (#STO:<n>#CMP:)
+--  17-21 e 23 riproducevano il difetto, rossi fino alla correzione (chiave al
+--  giorno e colonna a 256, 20261218-16 ... -23).
 -- ------------------------------------------------------------
 
 BEGIN;
 SET CONSTRAINTS ALL IMMEDIATE;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(15);
+SELECT plan(23);
 
 -- ============================================================
 -- FIXTURE
@@ -218,7 +242,7 @@ SELECT ok(
   pg_temp.pezzi('Q') = '2026-02-15..2026-03-31:0.500000 2026-04-01..2026-06-30:1.000000 '
                     || '2026-07-01..2026-09-30:1.000000 2026-10-01..2026-12-31:1.000000'
   AND (SELECT bool_and(o.v ->> 'riga_id' IS NULL
-                       AND o.v ->> 'segment_key' LIKE '%:A:' || pg_temp.art('Q')::text || ':M:%'
+                       AND o.v ->> 'segment_key' LIKE '%:A:' || pg_temp.art('Q')::text || ':D:%'
                        AND (o.v ->> 'prezzo_snapshot')::numeric = 100
                        AND (o.v ->> 'prezzo_bloccato')::boolean IS FALSE)
          FROM tmp_can_ott o WHERE o.s = 'Q'),
@@ -405,6 +429,195 @@ SELECT ok(
   AND pg_temp.o_c3() = 4
   AND (SELECT count(*) = 0 FROM pg_temp.giro_c3()),
   '15) fine tolta: si riaddebita il pezzo intero (#STO:4), e un altro giro non rimanda niente');
+
+-- ============================================================
+-- D — Due pezzi della stessa fonte nello stesso mese
+-- ============================================================
+-- Ogni contratto parte dal primo del mese in corso, sul listino QUOTA_FISSA,
+-- con una riga OVERRIDE su O (80, quantita' 1). Ha una fine iniziale (fine_a)
+-- e una fine spostata in avanti (fine_b), e due giri: A, il mese di fine_a,
+-- con la fine iniziale; B, il mese dopo fine_b, dopo lo spostamento. Il
+-- secondo pezzo atteso va da fine_a + 1 a fine_b.
+-- Le date sono relative a oggi (la fine non puo' essere nel passato,
+-- E_CONTRATTO_VALIDO_AL_RETROATTIVO): m1 e' il mese dopo, q il primo
+-- trimestre di calendario dopo oggi, che non scavalca mai il 31/12.
+CREATE TEMP TABLE tmp_can_dd AS
+SELECT date_trunc('month', script.fn_data_operativa())::date                          AS m0,
+       (date_trunc('month', script.fn_data_operativa()) + interval '1 month')::date   AS m1,
+       (date_trunc('quarter', script.fn_data_operativa()) + interval '3 month')::date AS q;
+
+CREATE TEMP TABLE tmp_can_dk AS
+SELECT v.k, v.per, v.gen, v.fine_a, v.fine_b,
+       date_trunc('month', v.fine_a)::date AS giro_a,
+       v.fine_b + 1                        AS giro_b
+  FROM tmp_can_dd d
+ CROSS JOIN LATERAL (VALUES
+   -- D1 normale mensile, D2 lo stesso col primo pezzo emesso, D3 anticipato:
+   -- fine dal 15 alla fine del mese dopo.
+   ('D1', 'MENSILE',     'FINE_PERIODO',   d.m1 + 14, (d.m1 + interval '1 month')::date - 1),
+   ('D2', 'MENSILE',     'FINE_PERIODO',   d.m1 + 14, (d.m1 + interval '1 month')::date - 1),
+   ('D3', 'MENSILE',     'INIZIO_PERIODO', d.m1 + 14, (d.m1 + interval '1 month')::date - 1),
+   -- D4 trimestrale, fine dentro il primo mese del trimestre; D5 dentro il
+   -- secondo. Tutti e due spostati alla fine del trimestre.
+   ('D4', 'TRIMESTRALE', 'FINE_PERIODO',   d.q + 14,  (d.q + interval '3 month')::date - 1),
+   ('D5', 'TRIMESTRALE', 'FINE_PERIODO',   (d.q + interval '1 month')::date + 14,
+                                           (d.q + interval '3 month')::date - 1)
+ ) v(k, per, gen, fine_a, fine_b);
+
+-- Un cliente per contratto: due ATTIVO sullo stesso BA il modello li rifiuta.
+CREATE TEMP TABLE tmp_can_dmondo AS
+SELECT k.k, m.*
+  FROM tmp_can_dk k,
+       LATERAL dbops.fn_pgtap_crea_mondo_cliente('canoni stesso mese ' || k.k) m;
+
+CREATE TEMP TABLE tmp_can_dctr AS
+SELECT k.k, (SELECT x.contratto_id
+               FROM dbops.fn_pgtap_crea_contratto(
+                      'canoni stesso mese ' || k.k, 'DRAFT', m.billing_account_id, NULL,
+                      d.m0, k.fine_a, NULL, pg_temp.lst('QUOTA_FISSA')) x) AS id
+  FROM tmp_can_dk k
+  JOIN tmp_can_dmondo m ON m.k = k.k
+ CROSS JOIN tmp_can_dd d;
+
+INSERT INTO vendite.contratti_righe (contratto_id, articolo_id, tipo_eccezione, prezzo_unitario,
+       tipo_erogazione, fonte_quantita_attesa, qta_operativa, quantita, periodicita, generazione_canone)
+SELECT c.id, pg_temp.art('O'), 'OVERRIDE'::vendite.tipo_eccezione_contratto, 80,
+       'CANONE', 'FISSA', 1, 1, k.per, k.gen
+  FROM tmp_can_dctr c
+  JOIN tmp_can_dk k ON k.k = c.k;
+
+DO $fx$ BEGIN
+  PERFORM dbops.fn_pgtap_porta_a_stato('vendite.contratti'::regclass, id, 'ATTIVO') FROM tmp_can_dctr;
+END $fx$;
+
+CREATE OR REPLACE FUNCTION pg_temp.dctr(p text) RETURNS bigint LANGUAGE sql STABLE AS
+$fx$ SELECT id FROM tmp_can_dctr WHERE k = p $fx$;
+CREATE OR REPLACE FUNCTION pg_temp.driga(p text) RETURNS bigint LANGUAGE sql STABLE AS
+$fx$ SELECT cr.id FROM vendite.contratti_righe cr
+     WHERE cr.contratto_id = pg_temp.dctr(p) AND cr.articolo_id = pg_temp.art('O') $fx$;
+-- Il giorno come testo, senza dipendere dal DateStyle della sessione.
+CREATE OR REPLACE FUNCTION pg_temp.g(p date) RETURNS text LANGUAGE sql IMMUTABLE AS
+$fx$ SELECT to_char(p, 'YYYY-MM-DD') $fx$;
+-- Scopo: il secondo pezzo atteso di un caso, «dal..al».
+CREATE OR REPLACE FUNCTION pg_temp.d_atteso(p text) RETURNS text LANGUAGE sql STABLE AS
+$fx$ SELECT pg_temp.g(fine_a + 1) || '..' || pg_temp.g(fine_b) FROM tmp_can_dk WHERE k = p $fx$;
+
+-- Giro A: tutto quello che il lister manda, inviato come la madre.
+CREATE TEMP TABLE tmp_can_da AS
+SELECT k.k, to_jsonb(l) AS v
+  FROM tmp_can_dk k
+  JOIN tmp_can_dctr c ON c.k = k.k
+ CROSS JOIN LATERAL vendite.fn_list_contratti_da_pushare(
+         p_competenza_mese => k.giro_a, p_contratto_id => c.id) l;
+
+CREATE TEMP TABLE tmp_can_da_inv AS
+SELECT a.k, a.v, pg_temp.invia(a.v) AS id FROM tmp_can_da a;
+
+-- D2: il primo pezzo di O nel mese del taglio, approvato ed emesso in fattura.
+CREATE TEMP TABLE tmp_can_d2 AS
+SELECT i.id, ca.commessa_id
+  FROM tmp_can_da_inv i
+  JOIN vendite.commesse_attivita ca ON ca.id = i.id
+ WHERE i.k = 'D2'
+   AND i.v ->> 'articolo_id' = pg_temp.art('O')::text
+   AND (i.v ->> 'competenza_al')::date = (SELECT fine_a FROM tmp_can_dk WHERE k = 'D2');
+
+SELECT vendite.fn_approva_commessa_attivita(d.commessa_id, ARRAY[d.id]) FROM tmp_can_d2 d;
+CREATE TEMP TABLE tmp_can_d2_fatt AS
+SELECT * FROM dbops.fn_pgtap_fattura_attivita('canoni stesso mese D2', ARRAY(SELECT id FROM tmp_can_d2));
+
+-- La fine si sposta in avanti, finche' il contratto e' ATTIVO (guida §6.1).
+SELECT count(*)
+  FROM tmp_can_dk k
+  JOIN tmp_can_dctr c ON c.k = k.k
+ CROSS JOIN LATERAL vendite.fn_cessa_contratto(c.id, k.fine_b) x;
+
+-- Primo livello: il cammino dei periodi alla data del giro B.
+CREATE TEMP TABLE tmp_can_dcam AS
+SELECT k.k, p.periodo_dal, p.periodo_al
+  FROM tmp_can_dk k
+ CROSS JOIN LATERAL vendite.fn_contratto_canone_pezzi(
+         pg_temp.dctr(k.k), pg_temp.art('O'), pg_temp.driga(k.k), script.fn_fine_mese_di(k.giro_b)) p
+ WHERE p.scarto IS NULL;
+
+-- Secondo livello: che cosa manda il lister al giro B.
+CREATE TEMP TABLE tmp_can_db AS
+SELECT k.k, to_jsonb(l) AS v
+  FROM tmp_can_dk k
+  JOIN tmp_can_dctr c ON c.k = k.k
+ CROSS JOIN LATERAL vendite.fn_list_contratti_da_pushare(
+         p_competenza_mese => k.giro_b, p_contratto_id => c.id) l;
+
+-- Scopo: i pezzi di O che il lister manda al giro B, «dal..al», o «nessuno».
+CREATE OR REPLACE FUNCTION pg_temp.d_pezzi(p text) RETURNS text LANGUAGE sql STABLE AS $fx$
+  SELECT COALESCE(string_agg((b.v ->> 'competenza_dal') || '..' || (b.v ->> 'competenza_al'),
+                             ' ' ORDER BY b.v ->> 'competenza_dal'), 'nessuno')
+    FROM tmp_can_db b
+   WHERE b.k = p
+     AND b.v ->> 'articolo_id' = pg_temp.art('O')::text
+     AND (b.v ->> 'quantita')::numeric > 0;
+$fx$;
+
+SELECT is(
+  (SELECT string_agg(k.k || ':' || COALESCE(pg_temp.g(p.periodo_dal) || '..' || pg_temp.g(p.periodo_al), 'nessuno'),
+                     ' ' ORDER BY k.k, p.periodo_dal)
+     FROM tmp_can_dk k LEFT JOIN tmp_can_dcam p ON p.k = k.k),
+  (SELECT string_agg(k.k || ':' || pg_temp.d_atteso(k.k), ' ' ORDER BY k.k) FROM tmp_can_dk k),
+  '16) il cammino da'' il secondo pezzo, dal giorno dopo la fine di prima alla fine nuova, in tutti e cinque i casi');
+
+SELECT is(pg_temp.d_pezzi('D1'), pg_temp.d_atteso('D1'),
+  '17) D1, normale mensile, fine dal 15 alla fine del mese: il giro dopo manda il pezzo dal 16');
+
+CREATE TEMP TABLE tmp_can_d1b AS
+SELECT pg_temp.invia(b.v) AS id
+  FROM tmp_can_db b
+ WHERE b.k = 'D1' AND b.v ->> 'articolo_id' = pg_temp.art('O')::text;
+
+SELECT is(
+  (SELECT string_agg(pg_temp.g(ca.competenza_dal) || '..' || pg_temp.g(ca.competenza_al), ' '
+                     ORDER BY ca.competenza_dal)
+          || ' = ' || sum(ca.quantita)::numeric(18,6)::text
+     FROM vendite.commesse_attivita ca, tmp_can_dk k
+    WHERE k.k = 'D1'
+      AND ca.sorgente_tipo_id = (SELECT so.id FROM config.sorgenti so WHERE so.codice_interno = 'CONTRATTO')
+      AND ca.sorgente_id = pg_temp.dctr('D1')
+      AND ca.articolo_id = pg_temp.art('O')
+      AND ca.tipo_movimento = 'NORMALE'
+      AND ca.competenza_dal >= k.giro_a
+      AND ca.competenza_al <= k.fine_b),
+  (SELECT pg_temp.g(k.giro_a) || '..' || pg_temp.g(k.fine_a) || ' ' || pg_temp.d_atteso('D1') || ' = 1.000000'
+     FROM tmp_can_dk k WHERE k.k = 'D1'),
+  '18) D1 inviato: il mese in commessa e'' intero, due pezzi contigui che sommano il periodo');
+
+SELECT is(
+  (SELECT ca.stato_emissione::text FROM vendite.commesse_attivita ca WHERE ca.id = (SELECT id FROM tmp_can_d2))
+  || ' ' || pg_temp.d_pezzi('D2'),
+  'EMESSA ' || pg_temp.d_atteso('D2'),
+  '19) D2, il primo pezzo gia'' EMESSO: il giro dopo manda il pezzo dal 16, senza errori');
+
+SELECT is(pg_temp.d_pezzi('D3'), pg_temp.d_atteso('D3'),
+  '20) D3, anticipato con la fine al 15 nota al primo giro: il giro dopo manda il pezzo dal 16');
+
+SELECT is(pg_temp.d_pezzi('D4'), pg_temp.d_atteso('D4'),
+  '21) D4, trimestrale, fine spostata dentro il primo mese del periodo: il giro dopo manda il resto del trimestre');
+
+SELECT is(pg_temp.d_pezzi('D5'), pg_temp.d_atteso('D5'),
+  '22) D5, trimestrale, fine spostata dentro il secondo mese: il resto del trimestre esce (presidio)');
+
+-- La forma piu' lunga che il push compone su una quota fissa del listino: lo
+-- storno di un componente di kit, <chiave del pezzo>#STO:<n>#CMP:<uuid del
+-- componente> (il #CMP: lo aggiunge l'espansore dei kit del backend).
+SELECT cmp_ok(
+  (SELECT max(length(a.v ->> 'segment_key'))::int + length('#STO:99#CMP:') + 36
+     FROM tmp_can_da a
+    WHERE a.v ->> 'articolo_id' = pg_temp.art('Q')::text
+      AND a.v ->> 'segment_key' LIKE '%:A:%'),
+  '<=',
+  (SELECT c.character_maximum_length::int
+     FROM information_schema.columns c
+    WHERE c.table_schema = 'vendite' AND c.table_name = 'commesse_attivita'
+      AND c.column_name = 'segment_key'),
+  '23) la chiave di una quota fissa, con lo storno di un componente di kit, sta nella colonna');
 
 SELECT * FROM finish();
 ROLLBACK;

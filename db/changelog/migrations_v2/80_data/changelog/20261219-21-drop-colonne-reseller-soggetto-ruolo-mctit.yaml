@@ -1,0 +1,95 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# VIA LE COLONNE DEL RESELLER PER RUOLO
+#   Brief: brief-db-reseller §7.6.
+#
+# anagrafiche.billing_account.reseller_soggetto_ruolo_id e
+#   vendite.fatture.reseller_soggetto_ruolo_id hanno lasciato il posto a reseller_id
+#   (00_schema/20261219-02 e -03), e nessuna funzione le legge piu' (20_code/20261219-07
+#   … -17). Si tolgono qui e non in 00_schema perche' 80_data/20261218-05 nomina la
+#   colonna del billing account in una sua preCondition: l'oggetto si toglie nella
+#   fase dell'ultimo changeSet che lo richiede (linee guida SQL §11.14).
+#
+# Prima delle colonne si tolgono i quattro trigger generati dall'automazione ATTIVO
+#   per le FK di prima (§11.5: verso i trigger generati solo DROP TRIGGER IF EXISTS):
+#   i due require ne dipendono, i due block le nominano fra gli argomenti. Rinascono,
+#   con gli stessi nomi, sulle FK nuove nello stesso migrate: li rimonta il runner
+#   ATTIVO chiamato da 90_end/20261219-23 (da zero li rimonterebbe anche il ci_apply).
+#   Gli indici delle colonne di prima se ne vanno con loro; quelli delle colonne nuove
+#   li monta la politica degli indici (fk_index_policy.csv).
+# La preCondition ferma il migrate se una riga porta il reseller solo nella colonna
+#   di prima: il riporto non sarebbe completo.
+#
+# Rollback: le colonne tornano, riportate dalla riga del reseller.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261219-21-drop-colonne-reseller-soggetto-ruolo-mctit.yaml
+
+  - changeSet:
+      id: 20261219-21-drop-colonne-reseller-soggetto-ruolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Toglie anagrafiche.billing_account.reseller_soggetto_ruolo_id e
+        vendite.fatture.reseller_soggetto_ruolo_id, coi trigger generati che le nominano.
+        Brief: brief-db-reseller §7.6.
+      preConditions:
+        - onFail: HALT
+        # Le colonne nuove portano tutto cio' che portavano quelle di prima: nessun
+        # billing account e nessuna fattura col reseller di prima e senza la riga.
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT (SELECT count(*) FROM anagrafiche.billing_account ba
+                       WHERE ba.reseller_soggetto_ruolo_id IS NOT NULL AND ba.reseller_id IS NULL)
+                   + (SELECT count(*) FROM vendite.fatture f
+                       WHERE f.reseller_soggetto_ruolo_id IS NOT NULL AND f.reseller_id IS NULL);
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- I require generati sulla colonna di prima: ne dipendono (UPDATE OF), e il
+              -- DROP COLUMN li rifiuterebbe. L'automazione ATTIVO li rigenera sulla FK nuova.
+              DROP TRIGGER IF EXISTS trg_billing_account_a10_resellers_require_attivo_ins_upd ON anagrafiche.billing_account;
+              DROP TRIGGER IF EXISTS trg_fatture_a10_resellers_require_attivo_ins_upd ON vendite.fatture;
+              -- I block generati sul reseller nominano la colonna di prima fra gli argomenti:
+              -- senza, lo spegnimento di un reseller cercherebbe una colonna che non c'e'.
+              DROP TRIGGER IF EXISTS trg_resellers_a10_billing_account_block_deact_upd ON anagrafiche.resellers;
+              DROP TRIGGER IF EXISTS trg_resellers_a10_fatture_block_deact_upd ON anagrafiche.resellers;
+
+              ALTER TABLE anagrafiche.billing_account
+                DROP COLUMN reseller_soggetto_ruolo_id;
+
+              ALTER TABLE vendite.fatture
+                DROP COLUMN reseller_soggetto_ruolo_id;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Le colonne tornano, riportate dalla riga del reseller; i trigger generati li
+              -- rimonta l'automazione ATTIVO, gli indici la politica degli indici.
+              ALTER TABLE anagrafiche.billing_account
+                ADD COLUMN IF NOT EXISTS reseller_soggetto_ruolo_id bigint NULL;
+              ALTER TABLE vendite.fatture
+                ADD COLUMN IF NOT EXISTS reseller_soggetto_ruolo_id bigint NULL;
+
+              UPDATE anagrafiche.billing_account ba
+                 SET reseller_soggetto_ruolo_id = r.soggetto_ruolo_id
+                FROM anagrafiche.resellers r
+               WHERE r.id = ba.reseller_id;
+              UPDATE vendite.fatture f
+                 SET reseller_soggetto_ruolo_id = r.soggetto_ruolo_id
+                FROM anagrafiche.resellers r
+               WHERE r.id = f.reseller_id;

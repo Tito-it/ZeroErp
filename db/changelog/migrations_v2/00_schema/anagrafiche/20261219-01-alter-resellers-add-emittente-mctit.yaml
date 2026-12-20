@@ -1,0 +1,124 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RESELLER E' DI UN'AZIENDA
+#   Brief: brief-db-reseller §7.6 (D-R-25 di Tid, 2026-12-19).
+#
+# Un reseller e' una riga per azienda sullo stesso ruolo RE del soggetto: l'azienda
+#   A e l'azienda B che lavorano con lo stesso rivenditore hanno due righe, due
+#   codici, due ritiri. La colonna nuova e' l'azienda della riga, il soggetto_ruolo
+#   dell'emittente come in anagrafiche.identita_digitali; la FK punta a
+#   anagrafiche.emittenti_fiscali(soggetto_ruolo_id), e il tipo di ruolo lo
+#   garantisce la FK.
+#
+# Il riporto da' a ogni reseller esistente l'azienda dei billing account che lo
+#   nominano (letta con script.fn_get_ba_emittente_sr_id_installazione, che non
+#   guarda chi agisce); senza billing account, l'azienda predefinita
+#   dell'installazione (D-R-25, regola di Tid del 2026-12-19). Si ferma, con
+#   l'elenco, sul reseller che ha billing account di due aziende: quale riga gli
+#   resta lo decide una persona. Si ferma anche se un reseller resta senza azienda
+#   (installazione senza predefinita): il NOT NULL non lo accetterebbe.
+#   Da zero la tabella e' vuota e il blocco non scrive niente.
+#
+# Nessun DEFAULT: l'azienda la sceglie chi crea (anagrafiche.fn_crea_reseller,
+#   20_code/20261219-17), e la predefinita non e' l'azienda di nessuno che agisca.
+# L'unicita' per ruolo e azienda e' in 20261219-04, la row level security in
+#   20261219-05, il lucchetto della colonna nel registro dei lucchetti
+#   (automation_lock_columns.csv), il guard del perimetro e del ritiro dell'azienda
+#   in 20_code/20261219-06. L'indice della FK lo decide fk_index_policy.csv.
+#
+# Rollback: la colonna si toglie, con la sua FK.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261219-01-alter-resellers-add-emittente-mctit.yaml
+
+  - changeSet:
+      id: 20261219-01-alter-resellers-add-emittente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.resellers.emittente_soggetto_ruolo_id, NOT NULL, con la FK verso
+        anagrafiche.emittenti_fiscali(soggetto_ruolo_id): l'azienda del reseller, col riporto dai
+        billing account che lo nominano. Brief: brief-db-reseller §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.resellers
+                ADD COLUMN emittente_soggetto_ruolo_id bigint NULL;
+
+              DO $riporto$
+              DECLARE
+                  -- l'elenco dei casi trovati, per il messaggio: nessuna colonna dietro
+                  v_elenco text;
+              BEGIN
+                  -- 1. Un reseller con billing account di due aziende.
+                  SELECT string_agg(x.codice, ', ' ORDER BY x.codice)
+                    INTO v_elenco
+                    FROM (SELECT r.codice::text AS codice
+                            FROM anagrafiche.resellers r
+                            JOIN anagrafiche.billing_account ba
+                              ON ba.reseller_soggetto_ruolo_id = r.soggetto_ruolo_id
+                           GROUP BY r.id, r.codice
+                          HAVING count(DISTINCT script.fn_get_ba_emittente_sr_id_installazione(ba.id)) > 1) x;
+                  IF v_elenco IS NOT NULL THEN
+                      RAISE EXCEPTION USING
+                          MESSAGE = 'Reseller con billing account di due aziende: ' || v_elenco,
+                          HINT    = 'Un reseller e'' di un''azienda: si crea la riga per l''altra azienda e '
+                                    'si spostano a mano i suoi billing account, prima dell''apply '
+                                    '(brief-db-reseller §7.6).';
+                  END IF;
+
+                  -- 2. Il riporto: l'azienda dei billing account, altrimenti la predefinita.
+                  UPDATE anagrafiche.resellers r
+                     SET emittente_soggetto_ruolo_id = COALESCE(
+                             (SELECT DISTINCT script.fn_get_ba_emittente_sr_id_installazione(ba.id)
+                                FROM anagrafiche.billing_account ba
+                               WHERE ba.reseller_soggetto_ruolo_id = r.soggetto_ruolo_id),
+                             (SELECT d.emittente_soggetto_ruolo_id
+                                FROM anagrafiche.emittenti_fiscali_billing_account d
+                               WHERE d.is_default))
+                   WHERE r.emittente_soggetto_ruolo_id IS NULL;
+
+                  -- 3. Nessuna azienda da dare.
+                  SELECT string_agg(r.codice::text, ', ' ORDER BY r.codice)
+                    INTO v_elenco
+                    FROM anagrafiche.resellers r
+                   WHERE r.emittente_soggetto_ruolo_id IS NULL;
+                  IF v_elenco IS NOT NULL THEN
+                      RAISE EXCEPTION USING
+                          MESSAGE = 'Reseller senza un''azienda da riportare: ' || v_elenco,
+                          HINT    = 'Nessun billing account li nomina e l''installazione non ha un''azienda '
+                                    'predefinita: si dichiara la predefinita, o si toglie il reseller, prima '
+                                    'dell''apply (brief-db-reseller §7.6).';
+                  END IF;
+              END
+              $riporto$;
+
+              ALTER TABLE anagrafiche.resellers
+                ALTER COLUMN emittente_soggetto_ruolo_id SET NOT NULL;
+
+              ALTER TABLE anagrafiche.resellers
+                ADD CONSTRAINT fk_resellers_emittente
+                    FOREIGN KEY (emittente_soggetto_ruolo_id)
+                    REFERENCES anagrafiche.emittenti_fiscali(soggetto_ruolo_id);
+
+              COMMENT ON COLUMN anagrafiche.resellers.emittente_soggetto_ruolo_id IS
+                'L''azienda del reseller (il ruolo del soggetto emittente, come in anagrafiche.emittenti_fiscali_billing_account): lo stesso soggetto ha una riga per ogni azienda che lavora con lui, ciascuna col suo codice e il suo ritiro (uq_resellers_ruolo_emittente). La sceglie chi crea il reseller (anagrafiche.fn_crea_reseller: l''azienda di lavoro di chi agisce) e non cambia (E_COLONNA_NON_MODIFICABILE). Ne e'' l''ancora del perimetro: la riga la vede e la scrive l''operatore di quell''azienda (rls_resellers_ef_whitelist). Un billing account prende solo un reseller della sua azienda (E_BA_RESELLER_ALTRA_AZIENDA).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.resellers
+                DROP COLUMN IF EXISTS emittente_soggetto_ruolo_id;

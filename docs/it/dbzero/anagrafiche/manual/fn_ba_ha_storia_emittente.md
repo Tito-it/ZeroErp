@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_ba_ha_storia_emittente`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 18 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 > * [anagrafiche.fn_get_storia_emittente_ba](/dbzero/anagrafiche/funzioni/fn_get_storia_emittente_ba) — la gemella che conta, per la frase del rifiuto
 > * [script.fn_check_ba_cambio_emittente](/dbzero/script/funzioni/fn_check_ba_cambio_emittente) — la check che la chiama
 > * [anagrafiche.fn_guard_ba_cambio_emittente](/dbzero/anagrafiche/funzioni/fn_guard_ba_cambio_emittente) — il guard che solleva
+> * [anagrafiche.fn_check_ba_reseller_modificabile](/dbzero/anagrafiche/funzioni/fn_check_ba_reseller_modificabile) — la stessa domanda, per il reseller del billing account
 
 ---
 
@@ -31,6 +32,9 @@ La domanda si fa quando l'azienda sul collegamento di un billing account cambia,
 un sì basta un documento: la funzione guarda le famiglie una dopo l'altra ed esce al primo che trova. Il
 conteggio per famiglia, che serve solo a scrivere il messaggio di rifiuto, lo fa la gemella
 `anagrafiche.fn_get_storia_emittente_ba`, quando si è già deciso di rifiutare.
+
+La stessa domanda decide se il reseller del billing account si cambia ancora
+(`anagrafiche.fn_check_ba_reseller_modificabile`): le due regole hanno una storia sola.
 
 ---
 

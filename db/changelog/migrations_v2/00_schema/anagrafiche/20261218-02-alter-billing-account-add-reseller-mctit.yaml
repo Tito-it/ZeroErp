@@ -1,0 +1,72 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RESELLER E' UN ATTRIBUTO DEL BILLING ACCOUNT
+#   Brief: brief-db-reseller (D-R-0, D-R-3 di Tid).
+#
+# Un billing account ha al massimo un reseller, per tutta la sua vita (D-R-0): un
+#   cliente che passa a un altro reseller ha un billing account nuovo. Il legame nel
+#   tempo (anagrafiche.resellers_billing_account) non serve piu': il reseller diventa
+#   una colonna del billing account, nullable, e la tabella si ritira
+#   (80_data/20261218-05) dopo il riporto delle sue righe (20261218-03).
+#
+# La FK punta alla specializzazione, anagrafiche.resellers(soggetto_ruolo_id)
+#   (uq_resellers_ruolo), non a soggetti_ruoli: il tipo di ruolo lo garantisce la FK.
+#   ⚠️ La FK verso un padre con attivo monta due guard che nessuno scrive
+#   (automazione ATTIVO, ci_apply): il require (un billing account non prende un
+#   reseller spento, E_ATTIVO_PADRE_NON_ATTIVO) e il block sul reseller (non si spegne
+#   finche' un billing account lo nomina; con obsoleto_dal risponde
+#   E_ATTIVO_BLOCK_SI_RITIRA). Il block sostituisce il guard a mano
+#   anagrafiche.trgfn_resellers_guard_attivo, che si ritira (20_code/20261218-06).
+#   billing_account non ha attivo: il block conta ogni billing account (D-R-4).
+#   Nessuna fn_check_*_disattivabile del reseller elenca le figlie a mano.
+#
+# Le regole della colonna stanno nei trigger di 20_code: il reseller della famiglia
+#   (20261218-09, 20261218-10), il cambio fermato dai documenti (20261218-11), il
+#   ritirato (20261218-12). L'indice della FK lo decide il seed della politica degli
+#   indici (fk_index_policy.csv).
+#
+# Rollback: la colonna si toglie, con la sua FK.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261218-02-alter-billing-account-add-reseller-mctit.yaml
+
+  - changeSet:
+      id: 20261218-02-alter-billing-account-add-reseller
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.billing_account.reseller_soggetto_ruolo_id, nullable, con la FK verso
+        anagrafiche.resellers(soggetto_ruolo_id): il reseller del billing account, al piu' uno.
+        Brief: brief-db-reseller.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.billing_account
+                ADD COLUMN reseller_soggetto_ruolo_id bigint NULL;
+
+              ALTER TABLE anagrafiche.billing_account
+                ADD CONSTRAINT fk_billing_account_reseller
+                    FOREIGN KEY (reseller_soggetto_ruolo_id)
+                    REFERENCES anagrafiche.resellers(soggetto_ruolo_id) ON UPDATE CASCADE;
+
+              COMMENT ON COLUMN anagrafiche.billing_account.reseller_soggetto_ruolo_id IS
+                'Il reseller del billing account (il ruolo RE della specializzazione anagrafiche.resellers), se c''e'': uno al piu'', per tutta la vita del billing account; un altro reseller vuole un billing account nuovo. Padre e figli hanno lo stesso reseller (anagrafiche.fn_guard_albero_ba_reseller), e un figlio nato senza lo prende dal padre. Si da'' alla nascita o dopo, finche'' il billing account non ha documenti (E_BA_RESELLER_CON_STORIA); un reseller ritirato non si da'' (E_CATALOGO_OBSOLETO_NUOVA_ISTANZA). Lo legge la chiave della fattura dal billing account di fatturazione (vendite.fn_build_fattura_key).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.billing_account
+                DROP COLUMN IF EXISTS reseller_soggetto_ruolo_id;

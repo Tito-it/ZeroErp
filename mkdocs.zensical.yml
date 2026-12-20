@@ -241,6 +241,7 @@ nav:
                                       - VM dbdev (PostgreSQL): it/dev/db/dbdev.md
                             - Infrastruttura:
                                       - Proxmox: it/dev/infra/proxmox.md
+                                      - Demo pubblica (LXC + Funnel): it/dev/infra/demo-lxc-funnel.md
                             - Workstation:
                                       - Vm wrk1-dev (ubuntu): it/dev/workstation-dev/configurazione.md
                   - GitHub:

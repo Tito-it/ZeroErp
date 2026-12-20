@@ -337,6 +337,7 @@ SELECT ok(
 -- ============================================================
 -- Una distinta sul centro interno dei fondi: salda il documento, ma in banca
 -- non e' entrato niente.
+-- E' GENERATA: su un centro interno nascono solo le distinte del sistema.
 CREATE TEMP TABLE tmp_contabile_fondo AS
 SELECT dbops.fn_pgtap_apri_distinta(
     p_centro_riscossione_id => (SELECT centro_fondo_id FROM tmp_refs),
@@ -344,7 +345,7 @@ SELECT dbops.fn_pgtap_apri_distinta(
     p_data_registrazione    => script.fn_data_operativa(),
     p_codice_stato_interno  => 'BOZZA',
     p_meta                  => jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti)),
-    p_origine               => 'MANUALE'
+    p_origine               => 'GENERATA'
   ) AS contabile_id;
 
 DO $fx$ BEGIN PERFORM dbops.fn_pgtap_crea_riga_contabile(jsonb_build_object(

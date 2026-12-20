@@ -113,6 +113,8 @@ const nonEditableFields = ref(null)
 // In modifica: la natura com'era all'apertura (la PATCH la manda solo se
 // cambia) e se il soggetto ha gia' la riga dei dati societari.
 const tipoCaricatoId = ref(null)
+// In modifica: i due flag fiscali com'erano all'apertura (vedi `mostraClientePa`).
+const flagCaricati = ref({})
 const haDatiSocietari = ref(false)
 // La terna di «Elimina i dati societari» dal dettaglio (K-5, famiglia 1 di
 // api.md §Capability di riga): `can_elimina_dati_societari` + motivo.
@@ -236,10 +238,16 @@ function registraFormMancanti(chiave, el) {
 // accendono anche se la natura scelta non li prevede (K-6: niente piu' flag
 // portato a `N` di nascosto, lo porta l'operatore).
 const campiMotivi = computed(() => campiDaMotivi(motiviCambio.value))
+// ⚠️ E si mostrano se il soggetto e' arrivato col flag a «Si'»: il PATCH lo
+//    rimanda, e su una natura che non lo ammette il DB rifiuta OGNI salvataggio
+//    per un campo che non si vedrebbe. Si guarda il valore di apertura e non
+//    quello del form, o il campo sparirebbe appena portato a No.
 const mostraClientePa = computed(() =>
-  soggetto.showClientePa.value || campiMotivi.value.has('cliente_pa'))
+  soggetto.showClientePa.value || campiMotivi.value.has('cliente_pa')
+  || flagCaricati.value.cliente_pa === 'S')
 const mostraSplitPayment = computed(() =>
-  soggetto.showSplitPayment.value || campiMotivi.value.has('split_payment'))
+  soggetto.showSplitPayment.value || campiMotivi.value.has('split_payment')
+  || flagCaricati.value.split_payment === 'S')
 // ⚠️ Anche la P.IVA: verso una natura senza P.IVA il campo sparirebbe
 //    (`piva_obbligatoria`), mentre il motivo chiede proprio di svuotarlo — e il
 //    PATCH rimanderebbe il valore che non si vede.
@@ -382,6 +390,7 @@ function populateFromDetail(data) {
   //    (brief-db-character-n-spazi-di-riempimento §2.2).
   soggetto.form.split_payment = data.split_payment ?? null
   soggetto.form.cliente_pa = data.cliente_pa ?? null
+  flagCaricati.value = { cliente_pa: data.cliente_pa, split_payment: data.split_payment }
   tipoCaricatoId.value = data.tipo_soggetto_dettaglio_id ?? null
   // Oggetto completo per restore ComuneAutocomplete
   comuneNascitaItem.value = data.comune_nascita_id
@@ -495,6 +504,7 @@ watch(() => props.visible, async (val) => {
     motiviNonVerificati.value = false
     nonEditableFields.value = null
     tipoCaricatoId.value = null
+    flagCaricati.value = {}
     haDatiSocietari.value = false
     formaDelDettaglio.value = null
     nominativoManuale = false
@@ -1014,8 +1024,10 @@ async function handleSave() {
          ⭐ E' la sede che realizza D7: l'influenza del soggetto sull'IVA passa
          SEMPRE da un titolo registrato, datato e con una prova documentale —
          mai da una colonna di default appesa all'anagrafica. E' la ragione per
-         cui `clienti.iva_id` e' stata tolta e non sostituita. -->
-    <template v-if="isEdit">
+         cui `clienti.iva_id` e' stata tolta e non sostituita.
+         Si mostra se la natura ammette almeno un titolo, o se il soggetto ne
+         ha gia': un titolo registrato non sparisce dalla scheda. -->
+    <template v-if="isEdit && (soggetto.showTitoliIva.value || titoliIvaRiepilogo.length > 0)">
       <div class="app-drawer-section">
         <h4>{{ t('anagrafiche.titoli_iva.titolo_lista') }}</h4>
       </div>

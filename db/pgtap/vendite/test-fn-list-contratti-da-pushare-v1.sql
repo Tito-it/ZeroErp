@@ -1,6 +1,7 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- rev 2026-10-20 (brief-db-grammatica-unica-documenti §13, 2e/L2c-1): le chiavi del push col codice della sorgente, composte da script.fn_segment_key dove la forma lo permette (le forme su piu' righe col prefisso lungo); corsia e codice del registro coi codici lunghi.
+-- rev 2026-12-19 (brief-db-canone-due-pezzi-nello-stesso-mese §4): la chiave dell'una tantum finisce col giorno d'inizio (:D:<AAAA-MM-DD>, valido_dal), non col mese.
 -- rev 2026-10-26 (brief-modello-documento-vendita §11): il contratto del test 3 si attiva con dbops.fn_pgtap_porta_a_stato, non piu' con l'UPDATE diretto dello stato che la porta del contratto ora rifiuta.
 -- pgTAP test per Zero ERP
 -- Test: vendite.fn_list_contratti_da_pushare
@@ -9,7 +10,7 @@
 -- 1) fn_list_contratti_da_pushare presente
 -- 2) Riferimenti minimi disponibili
 -- 3) Contratto ATTIVO in validita restituito
--- 4) Segment key include competenza_mese (CONTR:<uid>:R:<id>:M:<YYYY-MM>)
+-- 4) Segment key include il giorno d'inizio (CONTRATTO:<uid>:R:<id>:D:<AAAA-MM-DD>)
 -- 5) meta.tipo_erogazione = l'erogazione della riga (UNA_TANTUM), senza ripiego
 -- 6) prezzo_bloccato = TRUE quando prezzo_unitario presente
 -- 7) Contratto non ATTIVO escluso
@@ -189,17 +190,15 @@ SELECT ok(
     WHERE rc.contratto_id = (SELECT id FROM tmp_contratto)
       AND rc.segment_key = 'CONTRATTO:' || (SELECT uid FROM tmp_contratto)::text
                             || ':R:' || (SELECT id FROM tmp_contratto_riga)::text
-                            || ':M:' || to_char(
-                                date_trunc('month',
-                                  COALESCE(
-                                    (SELECT valido_dal FROM tmp_contratto),
-                                    (SELECT data FROM tmp_contratto)
-                                  )
-                                )::date,
-                                'YYYY-MM'
+                            || ':D:' || to_char(
+                                COALESCE(
+                                  (SELECT valido_dal FROM tmp_contratto),
+                                  (SELECT data FROM tmp_contratto)
+                                ),
+                                'YYYY-MM-DD'
                               )
   ),
-  'Segment key include competenza_mese (CONTR:<uid>:R:<id>:M:<YYYY-MM>)'
+  'Segment key include il giorno d''inizio (CONTRATTO:<uid>:R:<id>:D:<AAAA-MM-DD>)'
 );
 
 -- ============================================================

@@ -40,7 +40,15 @@ SQL_TIPI_SOGGETTO_DETTAGLIO = """
            -- Regime fiscale: il form mostra i due flag solo dove la natura
            -- li ammette; la regola la presidia `trgfn_soggetti_guard_regime_pa`
            -- (brief-db-dati-fiscali-e-societari-del-soggetto, parte A).
-           tsd.cliente_pa_ammesso, tsd.split_payment_ammesso
+           tsd.cliente_pa_ammesso, tsd.split_payment_ammesso,
+           -- Titoli IVA: la sezione si mostra solo se la natura ne ammette
+           -- almeno uno. Il predicato e' quello del guard, lo stesso della
+           -- tendina (`TitoliIvaRepository.list_tipi_ammessi_soggetto`).
+           EXISTS (SELECT 1
+                     FROM config.tipi_titolo_iva tt
+                    WHERE tt.attivo
+                      AND anagrafiche.fn_titolo_iva_ammesso(tt.id, tsd.id)
+                  ) AS titoli_iva_ammessi
       FROM config.tipi_soggetto_dettaglio tsd
       JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
 """

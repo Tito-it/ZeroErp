@@ -1,8 +1,9 @@
 # Brief DB — Revisione dello schema `pagamenti`: archivio dei giri chiusi
 
-> **Ultima revisione: 2026-12-16.** Archivio del brief di revisione dello schema `pagamenti`, aperto il 2026-12-12. Il
-> [documento vivo](../../work-in-progress/brief-db-revisione-pagamenti.md) tiene il senso del cantiere, chi riparte e ciò che
-> resta da fare: le ricadute BE/FE del giro 4a, i giri 4b e 5, i metadati, i presidi, la chiusura.
+> **Ultima revisione: 2026-12-18** (il documento vivo è archiviato anche lui, qui accanto; il collaudo a video resta nel
+> [copione](../../work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md)). Archivio del brief di revisione dello
+> schema `pagamenti`, aperto il 2026-12-12. Il [documento vivo](brief-db-revisione-pagamenti.md) tiene il senso del cantiere e
+> il resto dei giri: le ricadute BE/FE del giro 4a, i giri 4b e 5, i metadati, i presidi, la chiusura.
 >
 > Qui, con la **numerazione originale** (§0-§17), perché le testate dei changeSet, i pgTAP e gli altri documenti citano i
 > paragrafi: il censimento (§1-§7), le decisioni Q1 … Q20 (§8, §10.3), il giro 0 (§9), il censimento BE/FE (§10), la
@@ -15,7 +16,7 @@
 
 ## La testata com'era al 2026-12-16, prima dell'apply del giro 4a
 
-⚠️ Non dice chi riparte oggi: lo dice il [documento vivo](../../work-in-progress/brief-db-revisione-pagamenti.md).
+⚠️ Non dice chi riparte oggi: il cantiere è archiviato il 2026-12-18, e il collaudo che resta lo dice il [copione](../../work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md).
 
 **Riparte: Tid**, col giro 4a (i saldi): il 2026-12-15 ha dato il via, ed è costruito e provato sullo scratch
 (`20261214-91 … -97` e una riga CSV, §17); `/verifica-db` è eseguita il 2026-12-16 (§17.7). Aspetta l'apply, i pgTAP come

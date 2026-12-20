@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_upsert_commessa_attivita`
 
-> **Ultimo aggiornamento**: 10 novembre 2026
+> **Ultimo aggiornamento**: 19 dicembre 2026 (la chiave a 256 caratteri: il controllo della lunghezza esce dalla funzione)
 >
 > 👀 **Vedi anche**
 >
@@ -76,8 +76,9 @@ manda in commessa, compresi i pgTAP che partono da questa madre.
 
 ### I controlli prima di scrivere
 
-* **Parametri**: id assenti o non positivi, `segment_key` vuota o più lunga di 128 caratteri,
-  quantità uguale a zero, prezzo snapshot assente → `E_PARAMETRO_INVALIDO`. La quantità può
+* **Parametri**: id assenti o non positivi, `segment_key` vuota, quantità uguale a zero, prezzo
+  snapshot assente → `E_PARAMETRO_INVALIDO`. La lunghezza della chiave la decide la colonna
+  (`varchar(256)`): la funzione non la controlla una seconda volta. La quantità può
   essere **negativa** (una rettifica di accredito): il predicato è «uguale a zero», ed è la porta
   da cui la nota di credito entra senza una seconda pipeline.
 * **Domini dello snapshot**: origine del prezzo e tipo di variazione dentro il loro vocabolario
