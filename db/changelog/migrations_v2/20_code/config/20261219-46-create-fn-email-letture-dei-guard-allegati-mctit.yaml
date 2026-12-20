@@ -1,0 +1,206 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — lotto E: le due letture dei guard degli allegati
+#   Brief: brief-db-email-documenti-stampati §2.6 (V14), §2.7 (W4), §3-ter (D-29), §5 lotto E.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Un guard che decide su una riga correlata non la legge sotto la row level security
+#   di chi scrive: la riga fuori perimetro risulta assente, e il guard decide su
+#   un'assenza che non c'e' (linee-guida-trigger, «BEFORE e AFTER»). Qui le righe
+#   correlate sono due: la riga del registro a cui si lega un allegato, e il documento
+#   stampato che un allegato cita. Il documento di un'altra azienda e' proprio il caso
+#   da rifiutare, ed e' quello che chi scrive non vede.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · config.fn_email_log_aperto_agli_allegati(p_email_log_id, p_email_outbox_id):
+#     true se a quella riga del registro si puo' legare un allegato adesso.
+#       - p_email_outbox_id NULL: l'allegato nasce come copia sul registro. Passa solo
+#         se la riga non e' mai stata tentata (PENDING, zero tentativi) ed e' legata a
+#         una bozza in invio (READY): l'istante della conferma;
+#       - p_email_outbox_id valorizzato: l'allegato e' quello di una bozza, e gli si
+#         scrive la riga del registro. Passa solo se quella riga e' della stessa bozza
+#         e la bozza e' in invio (READY).
+#     Risponde un booleano, niente altro. Una riga che non esiste -> false;
+#   · config.fn_check_email_allegato_documento(p_documento_generato_file_id,
+#     p_emittente_fiscale_id, p_soggetto_ruolo_id): i motivi per cui il file di quella
+#     stampa NON si allega a una mail di quell'azienda e di quella controparte, nella
+#     forma delle check del progetto (array di {codice, valori}); array vuoto = si
+#     allega. Codici: E_EMAIL_ALLEGATO_ALTRA_AZIENDA, E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE,
+#     al piu' uno per volta: l'azienda si giudica per prima, e del documento di un'altra
+#     azienda non si legge altro. ⛔ Nessun valore nei motivi: del documento che chi
+#     scrive non vede non entra niente nella frase.
+#     I valori della mail entrano come parametri: il guard della bozza la chiama in un
+#     BEFORE UPDATE, dove la tabella porta ancora la riga di prima. Un file che non
+#     esiste -> array vuoto: lo dice la chiave esterna. Non solleva di suo; solleva la
+#     lettura della controparte, se il catalogo delle sorgenti e' incoerente;
+#   · SECURITY DEFINER tutte e due, search_path fissato, chiuse a PUBLIC e date
+#     all'applicazione.
+#
+# Rollback: le due funzioni si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261219-46-create-fn-email-letture-dei-guard-allegati-mctit.yaml
+
+  - changeSet:
+      id: 20261219-46-create-fn-email-letture-dei-guard-allegati
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuove config.fn_email_log_aperto_agli_allegati e config.fn_check_email_allegato_documento: le
+        letture, da proprietario, su cui decidono i guard degli allegati di una mail.
+        Brief: brief-db-email-documenti-stampati, lotto E (D-29, V14).
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: config
+            tableName: email_allegato
+            columnName: documento_generato_file_id
+        - columnExists:
+            schemaName: config
+            tableName: email_outbox
+            columnName: soggetto_ruolo_id
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_get_sorgente_controparte_sr_id';
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'config'
+                 AND p.proname IN ('fn_email_log_aperto_agli_allegati', 'fn_check_email_allegato_documento');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.fn_email_log_aperto_agli_allegati(
+                  p_email_log_id    config.email_log.id%TYPE,
+                  p_email_outbox_id config.email_outbox.id%TYPE
+              )
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              BEGIN ATOMIC
+                  -- La riga del registro e la sua bozza, lette da proprietario: chi
+                  -- scrive l'allegato puo' non vedere una delle due, e un'assenza
+                  -- apparente non deve aprire ne' chiudere la porta.
+                  SELECT COALESCE(
+                      (SELECT o.stato = 'READY'
+                              AND CASE
+                                      -- la copia sul registro: solo prima del primo tentativo
+                                      WHEN p_email_outbox_id IS NULL
+                                           THEN l.stato = 'PENDING' AND l.tentativi = 0
+                                      -- l'allegato della bozza: la riga e' della stessa bozza
+                                      ELSE l.email_outbox_id = p_email_outbox_id
+                                  END
+                         FROM config.email_log l
+                         JOIN config.email_outbox o ON o.id = l.email_outbox_id
+                        WHERE l.id = p_email_log_id),
+                      false);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION config.fn_email_log_aperto_agli_allegati(config.email_log.id%TYPE, config.email_outbox.id%TYPE) IS
+                'Lettura del guard degli allegati (config.trgfn_email_allegato_guard_solo_bozza): a questa riga del registro delle mail si puo'' legare un allegato adesso? Con p_email_outbox_id NULL l''allegato nasce come copia sul registro, e passa solo se la riga non e'' mai stata tentata (PENDING, zero tentativi) ed e'' legata a una bozza in invio (READY): e'' l''istante della conferma, dopo il primo tentativo la storia e'' chiusa. Con p_email_outbox_id valorizzato l''allegato e'' quello di una bozza a cui si scrive la riga del registro, e passa solo se la riga e'' della stessa bozza e la bozza e'' in invio. Risponde un booleano, false anche per la riga che non esiste. SECURITY DEFINER: chi scrive l''allegato puo'' non vedere la riga del registro o la bozza sotto row level security, e il guard deciderebbe su un''assenza apparente. STABLE, non solleva.';
+
+              REVOKE ALL ON FUNCTION config.fn_email_log_aperto_agli_allegati(config.email_log.id%TYPE, config.email_outbox.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION config.fn_email_log_aperto_agli_allegati(config.email_log.id%TYPE, config.email_outbox.id%TYPE) TO zeroerp_app;
+
+              CREATE FUNCTION config.fn_check_email_allegato_documento(
+                  p_documento_generato_file_id documenti.documenti_generati_file.id%TYPE,
+                  p_emittente_fiscale_id       anagrafiche.emittenti_fiscali.id%TYPE,
+                  p_soggetto_ruolo_id          anagrafiche.soggetti_ruoli.id%TYPE
+              )
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_emittente    documenti.documenti_generati.emittente_fiscale_id%TYPE;
+                  v_tipo         documenti.documenti_generati.sorgente_tipo_id%TYPE;
+                  v_sorgente_id  documenti.documenti_generati.sorgente_id%TYPE;
+                  v_sorgente_uid documenti.documenti_generati.sorgente_uid%TYPE;
+                  v_controparte  anagrafiche.soggetti_ruoli.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il file di una stampa si allega a una mail solo se la
+                  --   stampa e' della stessa azienda della mail, e se la
+                  --   controparte del documento stampato e' quella della mail
+                  --   (o il documento non ne ha).
+                  --
+                  -- ⚠️ I valori della mail sono PARAMETRI, non una lettura della
+                  --   mail: il guard della bozza chiama da un BEFORE UPDATE,
+                  --   dove la tabella porta ancora la riga di prima.
+                  --
+                  -- ⚠️ IS DISTINCT FROM, non <>: una mail di sistema non ha
+                  --   azienda, e un documento ce l'ha sempre. Con <> il
+                  --   confronto col NULL lascerebbe passare.
+                  -- =========================================================
+                  SELECT g.emittente_fiscale_id, g.sorgente_tipo_id, g.sorgente_id, g.sorgente_uid
+                    INTO v_emittente, v_tipo, v_sorgente_id, v_sorgente_uid
+                    FROM documenti.documenti_generati_file f
+                    JOIN documenti.documenti_generati g ON g.id = f.documento_generato_id
+                   WHERE f.id = p_documento_generato_file_id;
+
+                  -- Il file non c'e': lo dice la chiave esterna, non questa funzione.
+                  IF NOT FOUND THEN
+                      RETURN '[]'::jsonb;
+                  END IF;
+
+                  IF v_emittente IS DISTINCT FROM p_emittente_fiscale_id THEN
+                      -- ⛔ Nessun valore: di un documento che chi scrive non vede non
+                      --   entra niente nella frase.
+                      RETURN jsonb_build_array(jsonb_build_object(
+                                 'codice', 'E_EMAIL_ALLEGATO_ALTRA_AZIENDA',
+                                 'valori', jsonb_build_array()));
+                  END IF;
+
+                  SELECT c.soggetto_ruolo_id INTO v_controparte
+                    FROM script.fn_get_sorgente_controparte_sr_id(v_tipo, v_sorgente_id, v_sorgente_uid) c;
+
+                  -- Il documento senza controparte (un inventario, una distinta) si
+                  -- allega a qualunque mail della sua azienda.
+                  IF v_controparte IS NOT NULL
+                     AND v_controparte IS DISTINCT FROM p_soggetto_ruolo_id THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                                 'codice', 'E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE',
+                                 'valori', jsonb_build_array()));
+                  END IF;
+
+                  RETURN '[]'::jsonb;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_check_email_allegato_documento(documenti.documenti_generati_file.id%TYPE, anagrafiche.emittenti_fiscali.id%TYPE, anagrafiche.soggetti_ruoli.id%TYPE) IS
+                'Check: il file di una stampa (documenti.documenti_generati_file) si puo'' allegare a una mail di questa azienda e di questa controparte? Risponde i motivi del no, come array di {codice, valori}, e l''array vuoto se si allega: E_EMAIL_ALLEGATO_ALTRA_AZIENDA quando la stampa e'' di un''altra azienda (o la mail non ha azienda, come quelle di sistema); E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE quando il documento stampato ha una controparte, letta da script.fn_get_sorgente_controparte_sr_id, diversa da quella della mail. Il documento senza controparte passa. Una mail ha una sola controparte: per questo ordine, bolla e fattura della stessa vendita si allegano insieme, e il documento di un altro cliente no. La leggono i due guard che tengono la regola nei due versi: config.trgfn_email_allegato_guard_documento sull''allegato, config.trgfn_email_outbox_guard_allegati_documento sulla bozza che cambia azienda o controparte. I valori della mail entrano come parametri, perche'' il guard della bozza chiama prima che la riga nuova sia scritta. Un file che non esiste -> array vuoto: lo dice la chiave esterna. Al piu'' un motivo per volta: l''azienda si giudica per prima. SECURITY DEFINER: il documento di un''altra azienda e'' il caso da rifiutare, ed e'' quello che chi scrive non vede sotto row level security. I motivi non portano valori: del documento non esce niente. Non solleva di suo; solleva la lettura della controparte se il catalogo delle sorgenti e'' incoerente.';
+
+              REVOKE ALL ON FUNCTION config.fn_check_email_allegato_documento(documenti.documenti_generati_file.id%TYPE, anagrafiche.emittenti_fiscali.id%TYPE, anagrafiche.soggetti_ruoli.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION config.fn_check_email_allegato_documento(documenti.documenti_generati_file.id%TYPE, anagrafiche.emittenti_fiscali.id%TYPE, anagrafiche.soggetti_ruoli.id%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_check_email_allegato_documento(bigint, bigint, bigint);
+              DROP FUNCTION IF EXISTS config.fn_email_log_aperto_agli_allegati(bigint, bigint);

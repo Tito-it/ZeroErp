@@ -613,6 +613,16 @@ FROM (VALUES ('documenti.tipi_documento_output'), ('documenti.tipi_file_document
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ I FORMATI AMMESSI DALLA MAIL (dal 2026-12-20): li possiede il CSV, come gli
+--   abbinamenti delle stampe qui sopra. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261219-33; `db/pgtap/config/test-email-formati-ammessi-v1.sql` lo
+--   dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('config.email_formati_ammessi')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ IL SEED DI PRIMO IMPIANTO E LE PORTE DI MANUTENZIONE (dal 2026-11-18): brief
 --   brief-db-seed-primo-impianto-non-si-riscrive, §16.11. Il registro delle righe di
 --   seed lo scrive solo il trigger DEFINER script.trgfn_seed_primo_impianto, il

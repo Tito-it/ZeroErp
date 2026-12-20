@@ -1,0 +1,121 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — lotto C: che cosa porta una colonna di parte
+#   Brief: brief-db-email-documenti-stampati §2.7 (W8, W9), §3 (D-11), §3-bis (D-25).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il catalogo delle sorgenti dichiara il NOME di una colonna di parte
+#   (config.sorgenti.controparte_selector, altre_parti_selector). Che cosa quella colonna
+#   porti, un ruolo o un conto, lo dice la sua FK e non il suffisso del nome. La domanda
+#   la fanno in due: script.fn_get_sorgente_controparte_sr_id e
+#   script.fn_get_sorgente_altre_parti. Una sede sola (regola del 2).
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · si legge la FK A UNA COLONNA SOLA: le colonne di ruolo di ordini, bolle e resi
+#     stanno anche nella FK composta verso il conto (ruolo, conto, utility), che direbbe
+#     «conto» di una colonna che porta un ruolo;
+#   · 'RUOLO': la FK punta ad anagrafiche.soggetti_ruoli.id;
+#     'CONTO': punta ad anagrafiche.billing_account.id;
+#     'RUOLO': anche quando punta a una colonna che a sua volta e' FK (a una colonna)
+#     di soggetti_ruoli.id, cioe' alla specializzazione del ruolo
+#     (anagrafiche.vettori.soggetto_ruolo_id): il valore resta un id di ruolo;
+#   · NULL: la colonna non esiste, o non ha una FK di quelle. Non solleva: chi chiama
+#     decide (la controparte solleva E_SORG_CONF, il presidio conta);
+#   · INVOKER, STABLE, search_path di solo catalogo: legge pg_constraint e
+#     pg_attribute, mai una tabella di dominio.
+#
+# Rollback: la funzione si toglie.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261219-27-create-fn-sorgente-colonna-parte-mctit.yaml
+
+  - changeSet:
+      id: 20261219-27-create-fn-sorgente-colonna-parte
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuova script.fn_sorgente_colonna_parte: dato l'oid di una tabella e il nome di una colonna,
+        dice se la colonna porta un ruolo o un conto, dalla sua FK a una colonna sola.
+        Brief: brief-db-email-documenti-stampati, lotto C.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_sorgente_colonna_parte';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_sorgente_colonna_parte(
+                  p_relid   oid,   -- l'oid di una tabella: nessuna colonna di cui sia il riflesso
+                  p_colonna name   -- il nome di una colonna, come in pg_attribute.attname
+              )
+              RETURNS text         -- 'RUOLO', 'CONTO' o NULL: un verdetto, non una colonna
+              LANGUAGE sql
+              STABLE
+              SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: che cosa porta una colonna di parte di una tabella di documento,
+                  --   letto dalla sua FK a una colonna sola. 'RUOLO' se punta a
+                  --   anagrafiche.soggetti_ruoli.id, o a una colonna che a sua volta e' FK di
+                  --   soggetti_ruoli.id (la specializzazione del ruolo); 'CONTO' se punta ad
+                  --   anagrafiche.billing_account.id; NULL in ogni altro caso.
+                  -- ⚠️ cardinality(conkey) = 1: la stessa colonna puo' stare anche in una FK
+                  --   composta verso il conto, che non dice che cosa porta.
+                  SELECT CASE
+                           WHEN bool_or(c.confrelid = 'anagrafiche.soggetti_ruoli'::regclass
+                                        AND fa.attname = 'id')
+                             THEN 'RUOLO'
+                           WHEN bool_or(c.confrelid = 'anagrafiche.billing_account'::regclass
+                                        AND fa.attname = 'id')
+                             THEN 'CONTO'
+                           WHEN bool_or(EXISTS (
+                                    SELECT 1
+                                      FROM pg_constraint c2
+                                      JOIN pg_attribute fa2
+                                        ON fa2.attrelid = c2.confrelid
+                                       AND fa2.attnum   = c2.confkey[1]
+                                     WHERE c2.contype   = 'f'
+                                       AND c2.conrelid  = c.confrelid
+                                       AND cardinality(c2.conkey) = 1
+                                       AND c2.conkey[1] = c.confkey[1]
+                                       AND c2.confrelid = 'anagrafiche.soggetti_ruoli'::regclass
+                                       AND fa2.attname  = 'id'))
+                             THEN 'RUOLO'
+                         END
+                    FROM pg_attribute a
+                    JOIN pg_constraint c
+                      ON c.conrelid = a.attrelid
+                     AND c.contype  = 'f'
+                     AND cardinality(c.conkey) = 1
+                     AND c.conkey[1] = a.attnum
+                    JOIN pg_attribute fa
+                      ON fa.attrelid = c.confrelid
+                     AND fa.attnum   = c.confkey[1]
+                   WHERE a.attrelid = p_relid
+                     AND a.attname  = p_colonna
+                     AND a.attnum > 0
+                     AND NOT a.attisdropped
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_sorgente_colonna_parte(oid, name) IS
+                'Che cosa porta una colonna di parte di una tabella di documento, letto dalla sua FK a una colonna sola: RUOLO se la FK punta ad anagrafiche.soggetti_ruoli.id, o a una colonna che a sua volta e'' FK di soggetti_ruoli.id (la specializzazione del ruolo, come anagrafiche.vettori.soggetto_ruolo_id: il valore resta un id di ruolo); CONTO se punta ad anagrafiche.billing_account.id; NULL se la colonna non esiste o non ha una FK di quelle. Le FK composte non contano: la colonna di ruolo di un ordine sta anche nella FK (ruolo, conto, utility) verso il conto, che non dice che cosa porta. Non solleva. E'' la sede unica per le colonne che config.sorgenti dichiara in controparte_selector e altre_parti_selector: la leggono script.fn_get_sorgente_controparte_sr_id e script.fn_get_sorgente_altre_parti. INVOKER, STABLE: legge solo il catalogo di sistema.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_sorgente_colonna_parte(oid, name);

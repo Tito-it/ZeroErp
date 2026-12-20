@@ -1,6 +1,6 @@
 # Sorgente polimorfa — da quale documento nasce una riga
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend, analisti funzionali
 >
@@ -17,6 +17,9 @@
 > * [script.fn_sorgente_documento](/dbzero/script/funzioni/fn_sorgente_documento) — il BB che risolve: id, uid e numero del documento
 > * [script.trgfn_sorgente_in_uscita](/dbzero/script/funzioni/trgfn_sorgente_in_uscita) — che cosa succede ai figli quando si cancella l'origine
 > * [script.fn_get_sorgente_emittente_sr_id](/dbzero/script/funzioni/fn_get_sorgente_emittente_sr_id) — chi emette il documento di provenienza
+> * `script.fn_get_sorgente_controparte_sr_id` — di chi è il documento: la controparte e il suo conto
+> * `script.fn_get_sorgente_altre_parti` — le altre parti del documento: il vettore, l'agente
+> * `script.fn_sorgente_documento_richiesto` — il documento, per chi non può proseguire senza: c'è, oppure è un errore
 >
 > **Vedi anche** — guide correlate:
 >
@@ -94,7 +97,10 @@ Nessuno scrive o legge la provenienza a mano: ogni domanda ha **un** pezzo che r
 | **è giusta?** (al momento di scrivere) | [`script.trgfn_guard_sorgente`](/dbzero/script/funzioni/trgfn_guard_sorgente) — il guard unico, montato su ogni tabella che dice «nasce da» |
 | **che documento è?** (id, uid, numero) | [`script.fn_sorgente_documento`](/dbzero/script/funzioni/fn_sorgente_documento) — una riga sempre, mai un errore: una provenienza che non si risolve fa sparire l'azione, non rompe la lista |
 | **in che stato è?** | [`script.vw_stato_sorgente`](/dbzero/script/views/vw_stato_sorgente) — lo stato nel vocabolario comune |
+| **che documento è, e deve esserci?** | `script.fn_sorgente_documento_richiesto` — il documento e la sua tabella, oppure un errore: tipo sbagliato o spento, chiave mancante, documento che non esiste. È il primo passo comune delle tre domande qui sotto |
 | **chi lo emette?** | [`script.fn_get_sorgente_emittente_sr_id`](/dbzero/script/funzioni/fn_get_sorgente_emittente_sr_id) |
+| **chi è la controparte?** (il cliente, il fornitore) | `script.fn_get_sorgente_controparte_sr_id` — la controparte e il suo conto, dalla colonna che il catalogo dichiara in `controparte_selector`. Risponde vuoto se il tipo non ha una controparte o il documento non l'ha compilata |
+| **chi altro c'entra?** (il vettore, l'agente) | `script.fn_get_sorgente_altre_parti` — una riga per ogni colonna dichiarata in `altre_parti_selector` e compilata sul documento |
 | **si può cancellare l'origine?** | [`script.trgfn_sorgente_in_uscita`](/dbzero/script/funzioni/trgfn_sorgente_in_uscita) — il lato «in uscita», la FK che il legame non ha |
 | **è rimasto qualcosa di orfano?** | [`dbops.vw_sorgenti_orfane`](/dbzero/dbops/views/vw_sorgenti_orfane) — il presidio, a tre livelli |
 
@@ -180,6 +186,21 @@ suo guard del cliente rifiuta un altro tipo (`E_RESO_SORGENTE_NON_DDT`).
    catalogo.
 
 Il presidio di struttura in CI fa rossa la tabella a cui manca il guard.
+
+### Aggiungere un tipo di documento al catalogo
+
+Un tipo nuovo in `config.sorgenti` dichiara anche **le sue parti**, col nome della colonna:
+
+* `controparte_selector`: la colonna che dice di chi è il documento. Può portare un ruolo
+  (il cliente dell'ordine, il destinatario della bolla) o un conto (il conto del preventivo).
+  Che cosa porta lo dice la sua chiave esterna, non il nome. Resta vuoto solo se il documento
+  non ha una controparte, come un inventario;
+* `altre_parti_selector`: le colonne delle altre parti, quando ci sono. Ognuna porta un ruolo.
+
+Nessuna funzione ha un elenco di documenti scritto dentro: chi chiede la controparte legge il
+catalogo. Una colonna dichiarata che non esiste, o che non porta ciò che deve, è un errore di
+catalogo: lo trova il presidio in CI, e la funzione che la legge solleva invece di rispondere
+vuoto.
 
 ## 8. Per chi costruisce grafi tra documenti (lineage, legami, proiezione)
 

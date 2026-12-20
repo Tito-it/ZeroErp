@@ -1,0 +1,64 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'EVENTO «INVIATO PER EMAIL» DI UNA STAMPA
+#   documenti.documenti_generati_eventi.chk_documenti_generati_eventi_evento_tipo
+#   ammette INVIATO_EMAIL
+#
+# -- PERCHE' --------------------------------------------------------------
+#   La storia di una stampa dice anche quando e' partita per posta, e com'e'
+#   andata: lo scrive la chiusura dell'invio, con l'esito che la colonna
+#   accanto ha gia' (OK, WARN, KO). Senza la voce nel vocabolario l'invio
+#   starebbe solo nel registro della posta, e la stampa non lo saprebbe.
+# -- NOTE -----------------------------------------------------------------
+#   Il vincolo si sostituisce in un solo ALTER TABLE.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/documenti/20261219-31-alter-documenti-generati-eventi-chk-evento-inviato-email-mctit.yaml
+
+  - changeSet:
+      id: 20261219-31-alter-documenti-generati-eventi-chk-evento-inviato-email
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'evento INVIATO_EMAIL nel vocabolario degli eventi della stampa.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'documenti.documenti_generati_eventi'::regclass
+                 AND conname = 'chk_documenti_generati_eventi_evento_tipo'
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE documenti.documenti_generati_eventi
+                  DROP CONSTRAINT chk_documenti_generati_eventi_evento_tipo,
+                  ADD CONSTRAINT chk_documenti_generati_eventi_evento_tipo
+                      CHECK (evento_tipo IN ('GENERATO', 'SCARICATO', 'ALLEGATO_AGGIUNTO',
+                                             'RISTAMPA_FEDELE', 'INVIATO_EMAIL'));
+
+              COMMENT ON CONSTRAINT chk_documenti_generati_eventi_evento_tipo
+                  ON documenti.documenti_generati_eventi IS
+                  'Il vocabolario degli eventi della stampa: GENERATO, SCARICATO, ALLEGATO_AGGIUNTO, RISTAMPA_FEDELE, INVIATO_EMAIL.';
+              COMMENT ON COLUMN documenti.documenti_generati_eventi.evento_tipo IS
+                  'Il tipo di evento, dal vocabolario chiuso di chk_documenti_generati_eventi_evento_tipo: GENERATO (la stampa nasce), SCARICATO, ALLEGATO_AGGIUNTO (un file accessorio aggiunto dopo l''emissione), RISTAMPA_FEDELE (il PDF riprodotto dallo snapshot congelato: non e'' un''emissione, non crea una stampa), INVIATO_EMAIL (un invio per posta che porta un file della stampa e'' arrivato al suo esito: OK spedito, WARN simulato, KO fallito). Un file orfano nello storage non ha una stampa a cui appartenere: non e'' un evento, sta nel log.';
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER TABLE documenti.documenti_generati_eventi
+                  DROP CONSTRAINT chk_documenti_generati_eventi_evento_tipo,
+                  ADD CONSTRAINT chk_documenti_generati_eventi_evento_tipo
+                      CHECK (evento_tipo IN ('GENERATO', 'SCARICATO', 'ALLEGATO_AGGIUNTO',
+                                             'RISTAMPA_FEDELE'));

@@ -1,0 +1,230 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — lotto G: l'esito delle mail delle aziende
+#   Brief: brief-db-email-documenti-stampati §2.6 (V3, V4, V5), §2.7 (W1, W11), §3 (D-12),
+#   §3-bis (D-16, D-17, D-18), §3-ter (D-28), §5 lotto G.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   L'esito di una mail d'azienda lo scrivono in due: chi l'ha confermata dal drawer e
+#   il processo d'invio, che la ritenta. Tutti e due devono lasciare le stesse tre cose
+#   coerenti: la riga del registro, la bozza da cui la mail e' nata, e la storia dei
+#   documenti che la mail allega. Fatto in tre scritture del backend, ognuno dei due
+#   chiamanti ne dimentica una: e' un verbo.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · config.fn_email_chiudi_esito (INVOKER, sotto la RLS di chi chiama): la porta e'
+#     l'azione invia_email OPPURE l'identita' viva del processo send_pending_emails
+#     (chiudere un esito non e' spedire). Rifiuta le mail di sistema, che hanno la
+#     loro porta. Scrive l'esito dal pezzo comune, poi ne propaga le conseguenze;
+#   · config.fn_email_esito_propaga (SECURITY DEFINER): dai SOLI fatti del registro,
+#     e solo a esito FINALE (script.fn_email_esito_finale):
+#       - la bozza in invio che punta a quella riga diventa SENT o SIMULATA, oppure
+#         torna DRAFT se i tentativi sono finiti. Finche' l'esito non e' finale la
+#         bozza resta in invio: riprova il processo, non l'operatore;
+#       - ogni documento citato dagli allegati della riga riceve UN evento
+#         INVIATO_EMAIL: OK se partita, WARN se simulata, KO se fallita per sempre.
+#     Rieseguita non cambia niente: un evento per riga di registro e documento.
+#     ⚠️ DEFINER perche' il processo d'invio non vede le bozze (la policy dell'outbox
+#     non ha il ramo del processo) e la storia dei documenti ha la sua RLS. Non riceve
+#     valori: solo l'id di una riga, da cui rilegge tutto.
+#
+# Rollback: le due funzioni si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261219-53-create-fn-email-chiudi-esito-propaga-mctit.yaml
+
+  - changeSet:
+      id: 20261219-53-create-fn-email-chiudi-esito-propaga
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuove config.fn_email_chiudi_esito, la porta dell'esito delle mail delle aziende, e
+        config.fn_email_esito_propaga, che allinea la bozza e scrive l'evento sui documenti allegati.
+        Brief: brief-db-email-documenti-stampati, lotto G (D-12, D-16, D-17, D-18, D-28).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'config'
+                 AND p.proname IN ('fn_email_chiudi_esito', 'fn_email_esito_propaga');
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (
+                       ('config', 'fn_email_log_scrivi_esito'),
+                       ('script', 'fn_email_esito_finale'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.fn_email_esito_propaga(
+                  p_email_log_id config.email_log.id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_log   config.email_log%ROWTYPE;
+                  v_esito documenti.documenti_generati_eventi.esito%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Portare l'esito FINALE di una riga del registro dove deve
+                  --   arrivare: sulla bozza da cui la mail e' nata e nella storia
+                  --   dei documenti che allega.
+                  --
+                  -- ⛔ Non riceve valori: rilegge la riga e decide dai suoi
+                  --   fatti. Chiamata due volte, o su una riga che non ha un
+                  --   esito finale, non scrive niente.
+                  -- =========================================================
+                  SELECT l.* INTO v_log
+                    FROM config.email_log l
+                   WHERE l.id = p_email_log_id
+                     FOR UPDATE;
+
+                  IF NOT FOUND
+                     OR script.fn_email_esito_finale(v_log.stato, v_log.tentativi, v_log.max_tentativi) IS NOT TRUE THEN
+                      RETURN;
+                  END IF;
+
+                  -- La bozza: solo quella in invio che punta a QUESTA riga. Partita o
+                  -- simulata prende lo stato della mail; fallita per sempre torna
+                  -- all'operatore, che la corregge e riprova.
+                  UPDATE config.email_outbox o
+                     SET stato      = CASE WHEN v_log.stato IN ('SENT', 'SIMULATA') THEN v_log.stato
+                                           ELSE 'DRAFT' END,
+                         inviato_at = CASE WHEN v_log.stato = 'SENT' THEN v_log.inviato_at
+                                           ELSE o.inviato_at END
+                   WHERE o.id           = v_log.email_outbox_id
+                     AND o.email_log_id = v_log.id
+                     AND o.stato        = 'READY';
+
+                  -- La storia dei documenti: uno per documento e per riga di registro.
+                  v_esito := CASE v_log.stato WHEN 'SENT'     THEN 'OK'
+                                              WHEN 'SIMULATA' THEN 'WARN'
+                                              ELSE 'KO' END;
+
+                  INSERT INTO documenti.documenti_generati_eventi
+                         (documento_generato_id, evento_tipo, user_id, esito, messaggio, detail)
+                  SELECT d.documento_generato_id,
+                         'INVIATO_EMAIL',
+                         COALESCE(v_log.creato_da_user_id, v_log.auth_user_id),
+                         v_esito,
+                         CASE WHEN v_esito = 'KO' THEN NULLIF(btrim(v_log.errore), '') END,
+                         jsonb_build_object('email_log_id', v_log.id,
+                                            'stato',        v_log.stato,
+                                            'destinatario', v_log.destinatario,
+                                            'simulata',     v_log.stato = 'SIMULATA')
+                    FROM (SELECT DISTINCT f.documento_generato_id
+                            FROM config.email_allegato a
+                            JOIN documenti.documenti_generati_file f ON f.id = a.documento_generato_file_id
+                           WHERE a.email_log_id = v_log.id) d
+                   WHERE NOT EXISTS (
+                             SELECT 1
+                               FROM documenti.documenti_generati_eventi e
+                              WHERE e.documento_generato_id = d.documento_generato_id
+                                AND e.evento_tipo = 'INVIATO_EMAIL'
+                                AND e.detail ->> 'email_log_id' = v_log.id::text);
+              END
+              $function$;
+
+              REVOKE ALL ON FUNCTION config.fn_email_esito_propaga(config.email_log.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION config.fn_email_esito_propaga(config.email_log.id%TYPE) TO zeroerp_app;
+
+              COMMENT ON FUNCTION config.fn_email_esito_propaga(config.email_log.id%TYPE) IS
+                  'Porta l''esito finale di una riga del registro delle mail dove deve arrivare. Rilegge la riga e, solo se il suo esito e'' finale (script.fn_email_esito_finale): (1) la bozza in invio (READY) che punta a quella riga diventa SENT o SIMULATA come la mail, oppure torna DRAFT se la mail e'' fallita a tentativi finiti, e allora riprova l''operatore; finche'' l''esito non e'' finale la bozza resta in invio e riprova il processo; (2) ogni documento citato dagli allegati della riga riceve un evento INVIATO_EMAIL nella sua storia: esito OK se la mail e'' partita, WARN se e'' simulata, KO se e'' fallita per sempre (col testo dell''errore nel messaggio); detail porta email_log_id, stato, destinatario e simulata. Un evento per documento e per riga di registro: rieseguita non scrive niente. Non riceve valori, solo l''id: decide dai fatti. La chiama config.fn_email_chiudi_esito dopo aver scritto l''esito. SECURITY DEFINER: il processo d''invio non vede le bozze e la storia dei documenti ha la sua RLS.';
+
+              CREATE FUNCTION config.fn_email_chiudi_esito(
+                  p_email_log_id     config.email_log.id%TYPE,
+                  p_stato            config.email_log.stato%TYPE,
+                  p_errore           config.email_log.errore%TYPE            DEFAULT NULL,
+                  p_inviato_at       config.email_log.inviato_at%TYPE        DEFAULT NULL,
+                  p_email_account_id config.email_log.email_account_id%TYPE  DEFAULT NULL)
+              RETURNS boolean
+              LANGUAGE plpgsql
+              VOLATILE
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi    text := 'config.fn_email_chiudi_esito';  -- un nome: nessuna colonna
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_ambito config.email_log.ambito%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Scrivere l'ESITO dell'invio di una mail d'azienda, e
+                  --   lasciarne coerenti la bozza e la storia dei documenti.
+                  -- =========================================================
+
+                  -- 0) La porta: chi puo' spedire, oppure il processo d'invio. Chiudere
+                  --    un esito non e' spedire: il processo non ha azioni, ha un'identita'.
+                  v_utente := script.fn_utente_di_sessione(v_chi);
+                  IF script.fn_scope_identita_processo(v_utente, 'send_pending_emails') IS NOT TRUE THEN
+                      PERFORM script.fn_guard_azione(v_utente, 'invia_email');
+                  END IF;
+
+                  -- 1) La riga, bloccata e sotto la RLS di chi chiama: quella che non si
+                  --    vede non c'e'.
+                  SELECT l.ambito INTO v_ambito
+                    FROM config.email_log l
+                   WHERE l.id = p_email_log_id
+                     FOR UPDATE;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', v_chi, 'E_EMAIL_LOG_NOT_FOUND',
+                          jsonb_build_object('email_log_id', p_email_log_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2) Le mail di sistema hanno la loro porta.
+                  IF v_ambito = 'SISTEMA' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', v_chi, 'E_EMAIL_LOG_DI_SISTEMA',
+                          jsonb_build_object('email_log_id', p_email_log_id),
+                          NULL::uuid,
+                          p_email_log_id::text);
+                  END IF;
+
+                  -- 3) L'esito, dalla scrittura comune; poi le sue conseguenze.
+                  PERFORM config.fn_email_log_scrivi_esito(
+                      'fn_email_chiudi_esito',
+                      p_email_log_id, p_stato, p_errore, p_inviato_at, p_email_account_id);
+
+                  PERFORM config.fn_email_esito_propaga(p_email_log_id);
+
+                  RETURN true;
+              END
+              $function$;
+
+              REVOKE ALL ON FUNCTION config.fn_email_chiudi_esito(config.email_log.id%TYPE, config.email_log.stato%TYPE, config.email_log.errore%TYPE, config.email_log.inviato_at%TYPE, config.email_log.email_account_id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION config.fn_email_chiudi_esito(config.email_log.id%TYPE, config.email_log.stato%TYPE, config.email_log.errore%TYPE, config.email_log.inviato_at%TYPE, config.email_log.email_account_id%TYPE) TO zeroerp_app;
+
+              COMMENT ON FUNCTION config.fn_email_chiudi_esito(config.email_log.id%TYPE, config.email_log.stato%TYPE, config.email_log.errore%TYPE, config.email_log.inviato_at%TYPE, config.email_log.email_account_id%TYPE) IS
+                  'Scrive l''esito dell''invio di una mail d''azienda (ambito REPARTO o OPERATORE): stato (SENT, FAILED, RETRY, SIMULATA), errore, inviato_at, tentativi + 1 e, se passato, l''account da cui l''invio e'' partito; poi ne propaga le conseguenze con config.fn_email_esito_propaga (la bozza, l''evento sui documenti allegati). La chiamano chi ha confermato la bozza, dopo aver spedito, e il processo d''invio a ogni tentativo. La porta: l''azione invia_email oppure l''identita'' viva del processo send_pending_emails; altrimenti E_PERMESSO_NEGATO. La riga si cerca sotto la RLS di chi chiama: quella che non si vede e'' E_EMAIL_LOG_NOT_FOUND. Una mail di sistema e'' E_EMAIL_LOG_DI_SISTEMA: si chiude da config.fn_chiudi_email_sistema. Uno stato che non e'' un esito e'' E_VALIDAZIONE; una riga che ha gia'' un esito finale non lo cambia (E_EMAIL_LOG_ESITO_CHIUSO, dal guard del registro). Con SIMULATA si passa p_inviato_at NULL. INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_email_chiudi_esito(config.email_log.id%TYPE, config.email_log.stato%TYPE, config.email_log.errore%TYPE, config.email_log.inviato_at%TYPE, config.email_log.email_account_id%TYPE);
+              DROP FUNCTION IF EXISTS config.fn_email_esito_propaga(config.email_log.id%TYPE);

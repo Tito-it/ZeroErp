@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PRESIDIO C1: GLI STATI DELLA BOZZA DI UNA MAIL E GLI ESITI DELLA STORIA DI UNA
+# STAMPA HANNO I LORO SCRITTORI
+#   dbops.stati_check_dichiarazioni dichiarava READY, SENT, SIMULATA e CANCELLED di
+#   config.email_outbox.stato come scritti dall'applicazione, e KO e WARN di
+#   documenti.documenti_generati_eventi.esito come esente il primo e scritto
+#   dall'applicazione il secondo. Ora li scrivono i verbi della mail:
+#   config.fn_email_bozza_conferma (READY), config.fn_email_bozza_annulla (CANCELLED),
+#   config.fn_email_esito_propaga (SENT, SIMULATA sulla bozza; KO, WARN nella storia
+#   dei documenti allegati). Le sei righe sarebbero DEBITO_ESTINTO
+#   (test-stati-check-scrittori-v1). Tolte anche dal CSV: il mirror loadUpdateData non
+#   cancella. Da zero il CSV non le porta piu' e il DELETE tocca zero righe.
+#   Brief: brief-db-email-documenti-stampati §2.5, §5 lotto G.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261219-61-delete-stati-check-dichiarazioni-email-outbox-eventi-mctit.yaml
+
+  - changeSet:
+      id: 20261219-61-delete-stati-check-dichiarazioni-email-outbox-eventi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Presidio C1: via da dbops.stati_check_dichiarazioni le righe di config.email_outbox.stato
+        (READY, SENT, SIMULATA, CANCELLED) e di documenti.documenti_generati_eventi.esito (KO, WARN),
+        che ora scrivono i verbi della mail. Tolte anche dal CSV.
+        Brief: brief-db-email-documenti-stampati, lotto G.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: dbops
+            tableName: stati_check_dichiarazioni
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DELETE FROM dbops.stati_check_dichiarazioni d
+               WHERE ((d.schema_tabella, d.nome_tabella, d.colonna) =
+                      ('config', 'email_outbox', 'stato')
+                      AND d.valore IN ('READY', 'SENT', 'SIMULATA', 'CANCELLED'))
+                  OR ((d.schema_tabella, d.nome_tabella, d.colonna) =
+                      ('documenti', 'documenti_generati_eventi', 'esito')
+                      AND d.valore IN ('KO', 'WARN'));
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- Le righe tornano dal CSV di prima (git); gli scrittori li toglie solo il
+              -- rollback dei changeSet 20261219-53, -54 e -56.
+              SELECT 1;

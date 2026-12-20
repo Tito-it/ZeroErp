@@ -22,10 +22,10 @@
 --   «resolver/mappa/limitato»: la mappa = resolver puntuale (R8 i) e la provenienza
 --   del pannello (R8 j) si provano in OGNI caso, non in uno a parte.
 --
--- Elenco test (plan 26):
+-- Elenco test (plan 27):
 --   La forma
 --    1) azioni_processo.livello_minimo_area: livello_accesso NOT NULL DEFAULT TUTTO
---    2) un minimo BLOCCATO e' rifiutato dal CHECK (23514)
+--    2) un minimo BLOCCATO e' ammesso: dichiara un'azione SENZA tetto d'area
 --    3) fn_area_consente_azione, tutti e due i versi dell'enum rovesciato
 --    4) fn_livello_con_tetto_area: lo specifico restringe, non allarga
 --    5) ⭐ sede unica: resolver e mappe LEGGONO i building block, che chiamano le
@@ -33,6 +33,8 @@
 --    6) i quattro nuovi sono INVOKER e l'app li esegue
 --   Le azioni (operatore A, override)
 --    7) (a) area BLOCCATO + override che abilita (minimo TUTTO) -> negata, limitata
+--    7-bis) ⭐ azione senza tetto: sotto l'area BLOCCATO vale per chi ce l'ha
+--       abilitata e non e' limitata; chi non ce l'ha resta negato
 --    8) (b) area LETTURA + minimo TUTTO -> negata, limitata
 --    9) (b) area LETTURA + minimo LETTURA -> abilitata
 --   10) area TUTTO -> abilitate tutte e due, nessuna limitata
@@ -66,7 +68,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(26);
+SELECT plan(27);
 
 -- ============================================================
 -- Fixture — catalogo: due azioni e due oggetti, con area e minimo noti
@@ -167,12 +169,14 @@ SELECT is(
     'true/true/true',
     '1) azioni_processo.livello_minimo_area: livello_accesso NOT NULL DEFAULT TUTTO');
 
-SELECT throws_ok(
+-- ⭐ Un minimo BLOCCATO non e' un valore sbagliato: e' il modo di dichiarare
+--   un'azione senza tetto d'area (un'azione trasversale: sta in un'area, la usa chi
+--   lavora in altre). L'azione che nasce qui serve al caso 7-bis.
+SELECT lives_ok(
     $$ INSERT INTO config.azioni_processo (area_id, permission_codename, descrizione, livello_minimo_area)
-       SELECT af.id, 'pgtap_tetto_bloccato', 'x', 'BLOCCATO' FROM config.aree_funzionali af
+       SELECT af.id, 'pgtap_tetto_libera', 'Fixture pgTAP tetto d''area', 'BLOCCATO' FROM config.aree_funzionali af
         WHERE af.schema_db = 'vendite' $$,
-    '23514', NULL,
-    '2) un minimo d''area BLOCCATO e'' rifiutato (non vieterebbe niente)');
+    '2) un minimo d''area BLOCCATO e'' ammesso: dichiara un''azione senza tetto');
 
 SELECT is(
     concat_ws(' ',
@@ -181,9 +185,12 @@ SELECT is(
         script.fn_area_consente_azione('TUTTO', 'LETTURA'),
         script.fn_area_consente_azione('BLOCCATO', 'LETTURA'),
         script.fn_area_consente_azione(NULL, 'TUTTO'),
-        script.fn_area_consente_azione('TUTTO', NULL)),
-    'f t t f f f',   -- concat_ws su boolean stampa t/f
-    '3) fn_area_consente_azione: LETTURA non basta a TUTTO, basta a LETTURA; NULL vale no (enum TUTTO < LETTURA < BLOCCATO)');
+        script.fn_area_consente_azione('TUTTO', NULL),
+        script.fn_area_consente_azione('BLOCCATO', 'BLOCCATO'),
+        script.fn_area_consente_azione('TUTTO', 'BLOCCATO'),
+        script.fn_area_consente_azione(NULL, 'BLOCCATO')),
+    'f t t f f f t t f',   -- concat_ws su boolean stampa t/f
+    '3) fn_area_consente_azione: LETTURA non basta a TUTTO, basta a LETTURA; al minimo BLOCCATO (senza tetto) arriva ogni livello; NULL vale no (enum TUTTO < LETTURA < BLOCCATO)');
 
 SELECT is(
     concat_ws(' ',
@@ -242,12 +249,18 @@ SELECT is(
 INSERT INTO config.user_override_azioni (auth_user_id, azione_id, abilitata, motivo)
 SELECT pg_temp.op('A'), ap.id, true, 'Fixture pgTAP'
   FROM config.azioni_processo ap
- WHERE ap.permission_codename IN ('pgtap_tetto_scrive', 'pgtap_tetto_legge');
+ WHERE ap.permission_codename IN ('pgtap_tetto_scrive', 'pgtap_tetto_legge', 'pgtap_tetto_libera');
 
 SELECT pg_temp.area(pg_temp.op('A'), 'vendite', 'BLOCCATO');
 
 SELECT is(pg_temp.az(pg_temp.op('A'), 'pgtap_tetto_scrive'), 'false/false/true',
     '7) (a) area BLOCCATO + override che abilita: negata, e limitata dall''area');
+
+-- Stessa area chiusa, stesso override: l'azione senza tetto vale. «Senza tetto» non
+--   e' «per tutti»: B, che non ce l'ha abilitata, resta negato (e non «limitato»).
+SELECT is(pg_temp.az(pg_temp.op('A'), 'pgtap_tetto_libera') || ' ' || pg_temp.az(pg_temp.op('B'), 'pgtap_tetto_libera'),
+    'true/true/false false/false/false',
+    '7-bis) azione senza tetto (minimo BLOCCATO): sotto l''area BLOCCATO vale per chi ce l''ha abilitata, non e'' limitata; chi non ce l''ha resta negato');
 
 SELECT pg_temp.area(pg_temp.op('A'), 'vendite', 'LETTURA');
 

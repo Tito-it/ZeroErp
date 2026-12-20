@@ -9,7 +9,7 @@
 --   2026-10-18). ChangeSet: 20261019-14 (scope CATALOGO), -15 (is_sorgente,
 --   colonna generata e FK), i due CSV di 80_data.
 --
--- Elenco test (plan 9):
+-- Elenco test (plan 13):
 --  1) ogni sorgente ha la sua entita', dichiarata is_sorgente: il verso che
 --       una FK non sa dire (le entita' comprendono anche cio' che non e' una
 --       sorgente). ⭐ E' il presidio contro il secondo nome dello stesso tipo
@@ -24,6 +24,14 @@
 --  8) le tre entita' di G-7 che non sono sorgenti: is_sorgente falso
 --  9) le entita' dei documenti di prima (lotti, giro, flusso...) che non
 --       sono sorgenti restano fuori: is_sorgente falso
+--  le colonne che il catalogo DICHIARA per nome (brief-db-email-documenti-stampati,
+--  lotto A; changeSet 20261219-26, -27)
+--  10) label_selector: la colonna dichiarata esiste nella tabella del tipo
+--  11) controparte_selector: la colonna dichiarata esiste e porta un ruolo o
+--       un conto (la sua FK a una colonna sola)
+--  12) altre_parti_selector: ogni colonna dichiarata esiste e porta un ruolo
+--  13) la controparte di ogni tipo di documento, e le altre parti: i valori
+--       del seed, tipo per tipo
 --
 -- ⭐ Legge il SEED, non una popolazione: le righe le portano i due CSV di
 --   80_data, presenti anche sul database ricostruito da zero.
@@ -39,7 +47,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(9);
+SELECT plan(13);
 
 -- 1) ogni sorgente ha la sua entita'
 SELECT is_empty(
@@ -128,6 +136,60 @@ SELECT is_empty(
          AND codice IN ('LOTTO', 'TASK_RUN', 'FLUSSO', 'DEFINIZIONE_WORKFLOW',
                         'LISTINO_VERSIONE', 'ARTICOLO', 'PROMO_ARTICOLO')$$,
     '9) le entita'' che non sono documenti non si dichiarano sorgenti');
+
+-- 10) label_selector punta a una colonna che esiste
+-- ⭐ Un nome di colonna in un catalogo non ha FK che lo tenga: una rinomina della
+--   colonna lo lascerebbe morto, e script.fn_sorgente_documento risponderebbe una
+--   riga tutta NULL. Si rilegge dal catalogo di sistema, per ogni riga attiva.
+SELECT is_empty(
+    $$SELECT s.codice_interno
+        FROM config.sorgenti s
+       WHERE s.label_selector IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM pg_attribute a
+                          WHERE a.attrelid = s.target_table
+                            AND a.attname  = s.label_selector::name
+                            AND a.attnum > 0 AND NOT a.attisdropped)$$,
+    '10) label_selector: ogni colonna dichiarata esiste nella tabella del tipo');
+
+-- 11) controparte_selector punta a una colonna che porta un ruolo o un conto
+SELECT is_empty(
+    $$SELECT s.codice_interno, s.controparte_selector
+        FROM config.sorgenti s
+       WHERE s.controparte_selector IS NOT NULL
+         AND script.fn_sorgente_colonna_parte(s.target_table, s.controparte_selector::name) IS NULL$$,
+    '11) controparte_selector: ogni colonna dichiarata esiste e porta un ruolo o un conto');
+
+-- 12) altre_parti_selector: ogni voce porta un ruolo
+SELECT is_empty(
+    $$SELECT s.codice_interno, v.colonna
+        FROM config.sorgenti s
+       CROSS JOIN LATERAL unnest(s.altre_parti_selector) AS v(colonna)
+       WHERE script.fn_sorgente_colonna_parte(s.target_table, v.colonna::name)
+             IS DISTINCT FROM 'RUOLO'$$,
+    '12) altre_parti_selector: ogni colonna dichiarata esiste e porta un ruolo');
+
+-- 13) i valori del seed, tipo per tipo
+-- ⭐ La controparte non si deduce dalla presenza di una colonna: sulla bolla di
+--   vendita e' il destinatario, su quella d'acquisto il mittente. Un tipo nuovo che
+--   stampa entra qui col suo valore, o con la sua assenza dichiarata.
+SELECT results_eq(
+    $$SELECT s.codice_interno::text, s.controparte_selector::text, s.altre_parti_selector
+        FROM config.sorgenti s
+       WHERE s.controparte_selector IS NOT NULL OR s.altre_parti_selector IS NOT NULL
+       ORDER BY s.codice_interno$$,
+    $$VALUES ('ATTIVITA_CONSUMI',    'billing_account_id',             NULL::text[]),
+             ('COMMESSA',            'billing_account_id',             NULL),
+             ('CONTRATTO',           'billing_account_id',             NULL),
+             ('DDT_ACQUISTO',        'mittente_soggetto_ruolo_id',     NULL),
+             ('DDT_VENDITA',         'destinatario_soggetto_ruolo_id', ARRAY['vettore_soggetto_ruolo_id']),
+             ('FATTURA',             'billing_account_id',             NULL),
+             ('OFFERTA_COMMERCIALE', 'billing_account_id',             NULL),
+             ('ORDINE_ACQUISTO',     'soggetto_ruolo_id',              NULL),
+             ('ORDINE_VENDITA',      'soggetto_ruolo_id',              ARRAY['agente_soggetto_ruolo_id']),
+             ('PREVENTIVO',          'billing_account_id',             NULL),
+             ('RESO_VENDITA',        'destinatario_soggetto_ruolo_id', NULL),
+             ('RICEVUTA',            'soggetto_ruolo_id',              NULL)$$,
+    '13) la controparte e le altre parti di ogni tipo di documento sono quelle del seed');
 
 SELECT * FROM finish();
 ROLLBACK;

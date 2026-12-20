@@ -117,6 +117,11 @@ INSERT INTO _economiche VALUES
   -- ⭐ Pura: la regola dell'ambito delle email, con chi guarda gia' calcolato
   --   dalla policy (20261021-41). Non legge tabelle.
   ('script', 'fn_scope_email_ambito_perimetro', '~0,0044 ms/chiamata, 20.000 righe in 92 ms (filtro vuoto 3 ms), scratch come owner, 2026-10-21 (non legge tabelle)'),
+  -- ⭐ Pure: la posta si guarda dentro un'azienda scelta, e la lettura di chi
+  --   consulta tutte le mail; l'azione e il perimetro arrivano gia' calcolati
+  --   dalla policy (20261219-42). Non leggono tabelle.
+  ('script', 'fn_scope_email_azienda_scelta',     '~0,0019 ms/chiamata, 20.000 righe in 40 ms (filtro vuoto 3 ms), scratch come owner, 2026-12-20 (non legge tabelle)'),
+  ('script', 'fn_scope_email_consulta_perimetro', '~0,0010 ms/chiamata, 20.000 righe in 23 ms (filtro vuoto 3 ms), scratch come owner, 2026-12-20 (non legge tabelle)'),
   -- ⭐ Pura e INCORPORATA: la regola della coda lavori, con chi guarda gia'
   --   calcolato dalla policy (20261107-52, giro 5 di brief-db-revisione-dbops).
   ('script', 'fn_scope_coda_lavori_perimetro',  'incorporata: 20.000 righe in 4,8-5,1 ms (filtro vuoto 3 ms), scratch come owner, 2026-11-07 (non legge tabelle)'),

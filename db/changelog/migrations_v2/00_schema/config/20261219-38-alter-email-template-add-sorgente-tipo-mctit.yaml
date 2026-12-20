@@ -1,0 +1,92 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL TESTO DI UNA MAIL PER TIPO DI DOCUMENTO
+#   config.email_template.sorgente_tipo_id          (nuova, FK config.sorgenti)
+#   uq_email_template_codice_sorgente_uo_tp_lingua  (prende il posto di
+#                                                    uq_email_template_codice_uo_tp_lingua)
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Lo stesso template puo' avere un testo diverso per tipo di documento: la
+#   mail che accompagna una fattura non dice cio' che dice quella di un
+#   preventivo. Il tipo di documento e' una dimensione in piu' della scelta del
+#   testo, accanto a reparto, tipo di prestazione e lingua; la riga senza tipo
+#   resta il testo che vale per tutti. L'unicita' della scelta si allarga alla
+#   dimensione nuova, o due testi per lo stesso tipo sarebbero indistinguibili.
+# -- NOTE -----------------------------------------------------------------
+#   · NULLS NOT DISTINCT come l'unicita' di prima: «nessun tipo» e' un valore
+#     della chiave, non un'assenza.
+#   · La tabella e' sotto il seed di primo impianto per colonna: la colonna
+#     nuova e' della chiave, quindi del software, e si classifica nel registro
+#     dbops.automazione_seed_primo_impianto (il suo CSV), da cui il trigger si
+#     rigenera.
+#   · L'unicita' comincia dal codice: la FK verso il tipo ha il suo indice.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261219-38-alter-email-template-add-sorgente-tipo-mctit.yaml
+
+  - changeSet:
+      id: 20261219-38-alter-email-template-add-sorgente-tipo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il tipo di documento come dimensione della scelta del testo di una mail.
+      preConditions:
+        - onFail: HALT
+        - not:
+            - columnExists:
+                schemaName: config
+                tableName: email_template
+                columnName: sorgente_tipo_id
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'config.email_template'::regclass
+                 AND conname = 'uq_email_template_codice_uo_tp_lingua'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.email_template
+                  ADD COLUMN sorgente_tipo_id BIGINT
+                      CONSTRAINT fk_email_template_sorgente_tipo
+                      REFERENCES config.sorgenti (id)
+                      ON UPDATE RESTRICT ON DELETE RESTRICT,
+                  DROP CONSTRAINT uq_email_template_codice_uo_tp_lingua,
+                  ADD CONSTRAINT uq_email_template_codice_sorgente_uo_tp_lingua
+                      UNIQUE NULLS NOT DISTINCT
+                      (codice, sorgente_tipo_id, unita_organizzativa_id, tipo_prestazione_id, lingua);
+
+              CREATE INDEX ix_email_template_sorgente_tipo_id
+                  ON config.email_template (sorgente_tipo_id);
+
+              COMMENT ON COLUMN config.email_template.sorgente_tipo_id IS
+                  'Il tipo di documento per cui questo testo vale, dal catalogo delle sorgenti. NULL: il testo vale per ogni tipo, ed e'' il ripiego quando un tipo non ha il suo.';
+              COMMENT ON CONSTRAINT uq_email_template_codice_sorgente_uo_tp_lingua ON config.email_template IS
+                  'Un testo solo per codice, tipo di documento, reparto, tipo di prestazione e lingua; un valore mancante conta come un valore.';
+              COMMENT ON CONSTRAINT fk_email_template_sorgente_tipo ON config.email_template IS
+                  'Il tipo di documento e'' una riga del catalogo delle sorgenti.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- ⚠️ Rifiutato dal database se esistono due testi che differiscono solo per
+              --   il tipo di documento.
+              DROP INDEX IF EXISTS config.ix_email_template_sorgente_tipo_id;
+              ALTER TABLE config.email_template
+                  DROP CONSTRAINT IF EXISTS uq_email_template_codice_sorgente_uo_tp_lingua,
+                  DROP COLUMN IF EXISTS sorgente_tipo_id,
+                  ADD CONSTRAINT uq_email_template_codice_uo_tp_lingua
+                      UNIQUE NULLS NOT DISTINCT
+                      (codice, unita_organizzativa_id, tipo_prestazione_id, lingua);

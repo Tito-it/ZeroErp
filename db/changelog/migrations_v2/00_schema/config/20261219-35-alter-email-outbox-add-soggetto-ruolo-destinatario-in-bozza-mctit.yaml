@@ -1,0 +1,90 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA BOZZA DI UNA MAIL: LA CONTROPARTE, E L'INDIRIZZO CHE PUO' ASPETTARE
+#   config.email_outbox.soggetto_ruolo_id          (nuova, FK anagrafiche.soggetti_ruoli)
+#   config.email_outbox.destinatario               (non piu' obbligatorio in bozza)
+#   chk_email_outbox_destinatario_per_stato, chk_email_outbox_destinatario_non_vuoto
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Una mail che nasce da un documento e' rivolta a qualcuno che l'anagrafica
+#   conosce: il soggetto nel suo ruolo (il cliente, il fornitore). Scriverlo
+#   sulla mail e' cio' che permette di ritrovare la posta scambiata con una
+#   controparte senza passare dagli indirizzi, che cambiano.
+#   L'indirizzo invece puo' mancare quando la bozza nasce: la controparte puo'
+#   non avere un contatto email, e l'operatore lo scrive a mano. La bozza
+#   quindi nasce anche senza; chi parte (READY) o e' partita (SENT, SIMULATA)
+#   l'indirizzo lo ha. Una bozza nata senza indirizzo si deve poter annullare:
+#   per questo CANCELLED non lo chiede.
+# -- NOTE -----------------------------------------------------------------
+#   · num_nonnulls e non IS NOT NULL, come negli altri vincoli di presenza.
+#   · La stringa vuota non e' un indirizzo: la rifiuta il secondo vincolo, in
+#     ogni stato (su NULL non si pronuncia).
+#   · L'indice copre la FK e la lettura «le bozze di questa controparte».
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261219-35-alter-email-outbox-add-soggetto-ruolo-destinatario-in-bozza-mctit.yaml
+
+  - changeSet:
+      id: 20261219-35-alter-email-outbox-add-soggetto-ruolo-destinatario-in-bozza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La controparte sulla bozza di una mail, e il destinatario facoltativo finche' e' bozza.
+      preConditions:
+        - onFail: HALT
+        - not:
+            - columnExists:
+                schemaName: config
+                tableName: email_outbox
+                columnName: soggetto_ruolo_id
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.email_outbox
+                  ADD COLUMN soggetto_ruolo_id BIGINT
+                      CONSTRAINT fk_email_outbox_soggetto_ruolo
+                      REFERENCES anagrafiche.soggetti_ruoli (id)
+                      ON UPDATE RESTRICT ON DELETE RESTRICT,
+                  ALTER COLUMN destinatario DROP NOT NULL,
+                  ADD CONSTRAINT chk_email_outbox_destinatario_per_stato
+                      CHECK (stato IN ('DRAFT', 'CANCELLED') OR num_nonnulls(destinatario) = 1),
+                  ADD CONSTRAINT chk_email_outbox_destinatario_non_vuoto
+                      CHECK (btrim(destinatario) <> '');
+
+              CREATE INDEX ix_email_outbox_soggetto_ruolo_id
+                  ON config.email_outbox (soggetto_ruolo_id);
+
+              COMMENT ON COLUMN config.email_outbox.soggetto_ruolo_id IS
+                  'La controparte a cui la mail e'' rivolta: il soggetto nel suo ruolo (cliente, fornitore), quando la mail nasce da un documento o comunque ha una controparte in anagrafica. NULL per le mail che non ne hanno una (di sistema, o scritte a un indirizzo libero).';
+              COMMENT ON COLUMN config.email_outbox.destinatario IS
+                  'L''indirizzo a cui la mail parte. Puo'' mancare finche'' la mail e'' una bozza (la controparte puo'' non avere un contatto email, e l''operatore lo scrive) e su una bozza annullata; chi e'' pronta a partire o e'' partita lo ha sempre (chk_email_outbox_destinatario_per_stato). Mai una stringa vuota.';
+              COMMENT ON CONSTRAINT chk_email_outbox_destinatario_per_stato ON config.email_outbox IS
+                  'Il destinatario e'' obbligatorio in ogni stato tranne la bozza (DRAFT) e la bozza annullata (CANCELLED).';
+              COMMENT ON CONSTRAINT chk_email_outbox_destinatario_non_vuoto ON config.email_outbox IS
+                  'Un destinatario scritto non e'' una stringa vuota.';
+              COMMENT ON CONSTRAINT fk_email_outbox_soggetto_ruolo ON config.email_outbox IS
+                  'La controparte e'' un ruolo dell''anagrafica, che non si cancella finche'' una mail lo cita.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- ⚠️ Rifiutato dal database se esiste una bozza senza destinatario.
+              DROP INDEX IF EXISTS config.ix_email_outbox_soggetto_ruolo_id;
+              ALTER TABLE config.email_outbox
+                  DROP CONSTRAINT IF EXISTS chk_email_outbox_destinatario_non_vuoto,
+                  DROP CONSTRAINT IF EXISTS chk_email_outbox_destinatario_per_stato,
+                  ALTER COLUMN destinatario SET NOT NULL,
+                  DROP COLUMN IF EXISTS soggetto_ruolo_id;
+              COMMENT ON COLUMN config.email_outbox.destinatario IS NULL;

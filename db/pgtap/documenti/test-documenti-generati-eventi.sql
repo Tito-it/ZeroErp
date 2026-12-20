@@ -12,7 +12,7 @@
 --   - storico OFF (no provisioning automatico)
 --   - default audit popolati su INSERT minimo
 -- ------------------------------------------------------------
--- Indice test (1..16):
+-- Indice test (1..17):
 --  1) Setup: documento generato di riferimento creato
 --  2) INSERT evento GENERATO esito=OK passa
 --  3) INSERT evento SCARICATO con messaggio passa
@@ -29,6 +29,7 @@
 -- 14) Default audit: data_insert e user_insert popolati su INSERT minimo
 -- 15) CHECK evento_tipo: RISTAMPA_FEDELE ammesso, con esito WARN
 -- 16) un documento che non esiste: E_PADRE_INESISTENTE, prima della RLS e della FK
+-- 17) CHECK evento_tipo: INVIATO_EMAIL ammesso, con esito KO
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -62,7 +63,7 @@ SELECT p.preventivo_uid, p.emittente_fiscale_id
   FROM dbops.fn_pgtap_crea_preventivo('dg eventi', 'DRAFT') p;
 
 
-SELECT plan(16);
+SELECT plan(17);
 
 -- ============================================================
 -- Setup contesto: emittente + template + versione + documento generato
@@ -382,6 +383,28 @@ SELECT is(
     VALUES ((SELECT COALESCE(max(d.id), 0) + 1000000 FROM documenti.documenti_generati d), 'GENERATO', 'OK')$$),
   'E_PADRE_INESISTENTE',
   '16) un documento che non esiste: E_PADRE_INESISTENTE, prima della RLS e della FK'
+);
+
+-- ============================================================
+-- 17) INVIATO_EMAIL ammesso, con esito KO
+--
+-- L'invio per posta di una stampa entra nella sua storia quando arriva al suo
+-- esito, e anche l'invio fallito e' un fatto della stampa: KO e' il caso che
+-- un vocabolario pensato sul solo «spedito» lascerebbe fuori.
+-- ============================================================
+INSERT INTO documenti.documenti_generati_eventi (
+  documento_generato_id, evento_tipo, esito, messaggio
+)
+SELECT (SELECT id FROM tmp_dge_doc), 'INVIATO_EMAIL', 'KO',
+       'Invio per posta fallito';
+
+SELECT is(
+  (SELECT COUNT(*)::int FROM documenti.documenti_generati_eventi
+    WHERE documento_generato_id = (SELECT id FROM tmp_dge_doc)
+      AND evento_tipo = 'INVIATO_EMAIL'
+      AND esito = 'KO'),
+  1,
+  'CHECK evento_tipo: INVIATO_EMAIL ammesso, con esito KO'
 );
 
 SELECT * FROM finish();

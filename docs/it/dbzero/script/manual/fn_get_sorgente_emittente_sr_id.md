@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_sorgente_emittente_sr_id`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,8 +37,9 @@ della sorgente). Questa funzione risponde a **chi lo emette**, che serve per dir
 appartengono allo stesso emittente: una sola definizione, invece della stessa lettura ricopiata in
 ogni punto che ne ha bisogno.
 
-Il documento lo risolve `script.fn_sorgente_documento`, con la chiave che riceve: qui si legge solo
-l'emittente.
+Tipo, chiave e documento li giudica `script.fn_sorgente_documento_richiesto`, il primo passo che ha in
+comune con chi chiede la controparte (`script.fn_get_sorgente_controparte_sr_id`) e le altre parti
+(`script.fn_get_sorgente_altre_parti`): qui si legge solo l'emittente.
 
 ---
 
@@ -51,16 +52,17 @@ l'emittente.
 3. **Il billing account**, da cui si ricava l'emittente: le tabelle di attività, che un emittente
    proprio non ce l'hanno.
 
-La strada la sceglie la tabella del tipo, prima ancora di leggere il documento: una tabella senza
-nessuna delle tre colonne è un difetto di catalogo, non di un documento.
+La strada la sceglie la tabella del tipo, non il documento: una tabella senza nessuna delle tre
+colonne è un difetto di catalogo, non di un documento.
 
 ---
 
 ### ⛔ Il billing account non viene prima dell'emittente
 
-Chiedere l'emittente al cliente del documento sembra la strada generica, e non lo è: su ordini,
-preventivi, DDT e resi il billing account **può mancare**, ed è uno stato legittimo, mentre
-l'emittente c'è sempre. Un risolutore che passasse dal cliente si fermerebbe su documenti
+Chiedere l'emittente al cliente del documento sembra la strada generica, e non lo è: su bolle e
+resi il billing account **può mancare**, ed è uno stato legittimo, mentre l'emittente c'è sempre.
+Su ordini e preventivi il billing account è obbligatorio, ma la strada resta l'emittente: è la
+risposta diretta. Un risolutore che passasse dal cliente si fermerebbe su documenti
 perfettamente validi.
 
 La regola vale oltre questa funzione: **un controllo che rifiuta una situazione che il modello
@@ -85,7 +87,7 @@ chiama: il filtro di visibilità resta di chi la usa.
 Ogni strada che non porta a un risultato certo si ferma con un errore parlante. Un risolutore che
 rispondesse vuoto lascerebbe passare il confronto a valle, e trasformerebbe il controllo che lo usa
 in un controllo che non controlla niente, in silenzio. Un documento che non esiste e un documento
-senza un emittente risolvibile, per chi chiama, sono la stessa cosa: tutti e due sono un errore.
+senza un emittente risolvibile sono tutti e due un errore, ognuno col suo codice.
 
 ---
 
@@ -94,7 +96,8 @@ senza un emittente risolvibile, per chi chiama, sono la stessa cosa: tutti e due
 * `E_SORG_CONF` — il tipo manca, è spento o non ha una tabella, oppure la tabella non ha nessuna
   delle tre colonne da cui si ricava l'emittente.
 * `E_SORG_KEY_MISSING` — non arriva nessuna delle due chiavi.
-* `E_SORG_EMITTENTE_NON_RISOLTO` — il documento non esiste, o non ha un emittente risolvibile.
+* `E_SORG_NOT_FOUND` — il documento non esiste: lo stesso codice di chi chiede la controparte o le altre parti.
+* `E_SORG_EMITTENTE_NON_RISOLTO` — il documento c'è, ma non ha un emittente risolvibile.
 
 ---
 
@@ -104,6 +107,8 @@ senza un emittente risolvibile, per chi chiama, sono la stessa cosa: tutti e due
   emittente», che si appoggia a questa funzione.
 * `db/pgtap/vendite/test-sorgente-commesse-sorgenti-v1.sql` — i documenti di una commessa con le
   colonne del modello.
+* `db/pgtap/vendite/test-sorgente-testate-due-grammatiche-v1.sql` — le due chiavi, e i codici dei
+  rifiuti.
 
 ---
 
@@ -116,6 +121,9 @@ senza un emittente risolvibile, per chi chiama, sono la stessa cosa: tutti e due
   posto di un'unica chiave in testo che il chiamante doveva scrivere nella forma canonica del tipo.
   Il documento lo risolve il BB che risolve, e la chiave in testo, dove esiste per costruzione, ha
   il suo ponte (`script.fn_sorgente_documento_da_chiave`).
+* 2026-12-20 — il primo passo passa alla funzione comune alle tre parti del documento. Il documento
+  che non esiste risponde `E_SORG_NOT_FOUND`; prima era `E_SORG_EMITTENTE_NON_RISOLTO`, lo stesso
+  codice del documento senza emittente.
 
 ---
 

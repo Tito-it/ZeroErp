@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Le email che send_pending_emails DEVE ancora prendere in mano: PENDING, oppure RETRY/FAILED con tentativi &lt; max_tentativi e prossimo tentativo gia' dovuto (o mai fissato). ⭐ E' la definizione UNICA di «in coda», scritta nel database perche' la leggano in due — il presidio dbops.vw_email_da_guardare e il cron stesso — invece di tenerla in una SELECT Python e in una vista SQL che divergono alla prima modifica. ⛔ Il brief chiedeva PENDING e RETRY: mancavano i FAILED ripescabili, che il cron riprende APPOSTA (e' il recupero quando l'SMTP viene configurato dopo). Il backend l'ha scoperto il 2026-09-11 fidandosi di un commento che li ometteva. ⭐ dovuta_dal = da quando la coda la deve a qualcuno: data_insert per PENDING, COALESCE(prossimo_tentativo, data_insert) per gli altri — il backoff e' legittimo, e una riga col prossimo tentativo fra dieci minuti NON e' in ritardo. ⚠️ NON e' un presidio (nessuna soglia, e sta in config per non portare tutte le viste di config nel perimetro del catalogo dei presidi). security_invoker: ognuno la legge col proprio perimetro. SIMULATA, SENT e i FAILED terminali NON sono in coda. Brief: brief-db-quattro-processi-senza-presidio §10.1.
+> Le mail che il processo d'invio deve prendere adesso: le righe del registro senza un esito finale (script.fn_email_esito_finale: in attesa, oppure fallite o da ritentare con tentativi residui) il cui prossimo_tentativo e' NULL o passato. Una mail appena confermata da una bozza porta prossimo_tentativo nel futuro: fino ad allora e' di chi l'ha confermata, e qui non compare. dovuta_dal: da quando la riga aspetta, cioe' prossimo_tentativo quando c'e', altrimenti la nascita. security_invoker: ognuno vede la coda delle mail che vede. La leggono il processo send_pending_emails e il presidio dbops.vw_email_da_guardare.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -25,12 +25,9 @@ SELECT id,
     emittente_fiscale_id,
     prossimo_tentativo,
     data_insert,
-        CASE
-            WHEN ((stato)::text = 'PENDING'::text) THEN data_insert
-            ELSE COALESCE(prossimo_tentativo, data_insert)
-        END AS dovuta_dal
+    COALESCE(prossimo_tentativo, data_insert) AS dovuta_dal
    FROM config.email_log l
-  WHERE (((stato)::text = 'PENDING'::text) OR (((stato)::text = ANY (ARRAY[('FAILED'::character varying)::text, ('RETRY'::character varying)::text])) AND (tentativi < max_tentativi) AND ((prossimo_tentativo IS NULL) OR (prossimo_tentativo <= now()))));
+  WHERE ((script.fn_email_esito_finale(stato, tentativi, max_tentativi) IS FALSE) AND ((prossimo_tentativo IS NULL) OR (prossimo_tentativo <= now())));
 ```
 
 </div>

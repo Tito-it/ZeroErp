@@ -31,18 +31,23 @@
 | righe_fk_column | character varying(63) | YES |  |
 | dettaglio_table | regclass | YES |  |
 | dettaglio_fk_column | character varying(63) | YES |  |
+| controparte_selector | character varying(63) | YES |  |
+| altre_parti_selector | text[] | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
 |------|------|---------|
+| CHECK | chk_sorgenti_altre_parti_selector_forma |  |
 | CHECK | chk_sorgenti_categoria |  |
 | CHECK | chk_sorgenti_codice_interno_non_vuoto |  |
+| CHECK | chk_sorgenti_controparte_selector_identificatore |  |
 | CHECK | chk_sorgenti_dettaglio_coppia |  |
 | CHECK | chk_sorgenti_dettaglio_fk_column_identificatore |  |
 | CHECK | chk_sorgenti_dettaglio_sotto_righe |  |
 | CHECK | chk_sorgenti_etichetta_non_vuota |  |
 | CHECK | chk_sorgenti_key_selector_values |  |
 | CHECK | chk_sorgenti_label_selector_identificatore |  |
+| CHECK | chk_sorgenti_parti_sotto_documento |  |
 | CHECK | chk_sorgenti_righe_coppia |  |
 | CHECK | chk_sorgenti_righe_fk_column_identificatore |  |
 | CHECK | chk_sorgenti_righe_sotto_documento |  |
@@ -75,6 +80,7 @@
 | trg_sorgenti_a10_ddt_block_deact_upd_fcb9b2 | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'ddt', 'sorgente_tipo_id', 'id', 'attivo')` |
 | trg_sorgenti_a10_ddt_righe_block_deact_upd_5972b2 | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'ddt_righe', 'sorgente_tipo_id', 'id', 'attivo')` |
 | trg_sorgenti_a10_ddt_righe_block_deact_upd_5f0c30 | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('acquisti', 'ddt_righe', 'sorgente_tipo_id', 'id', 'attivo')` |
+| trg_sorgenti_a10_email_template_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('config', 'email_template', 'sorgente_tipo_id', 'id', 'attivo')` |
 | trg_sorgenti_a10_eventi_assets_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('magazzino', 'eventi_assets', 'sorgente_tipo_id', 'id', 'attivo')` |
 | trg_sorgenti_a10_famiglie_documento_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'famiglie_documento', 'codice_interno', 'codice_interno', 'attivo')` |
 | trg_sorgenti_a10_fatture_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'fatture', 'sorgente_tipo_id', 'id', 'attivo')` |
@@ -96,10 +102,10 @@
 | trg_sorgenti_a10_tipi_doc_fiscale_require_attivo_ins_upd | AFTER | INSERT | `EXECUTE FUNCTION dbops.trgfn_child_requires_active_parent('config', 'tipi_doc_fiscale', 'attivo', 'tipo_doc_fiscale_id', 'id')` |
 | trg_sorgenti_a10_tipi_indirizzi_allowed_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('config', 'tipi_indirizzi_allowed', 'ambito', 'codice_interno', 'attivo')` |
 | trg_sorgenti_a10_trasferimenti_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('magazzino', 'trasferimenti', 'sorgente_tipo_id', 'id', 'attivo')` |
-| trg_sorgenti_a15_codice_maiuscolo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
 | trg_sorgenti_a15_codice_maiuscolo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
-| trg_sorgenti_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_sorgenti_a15_codice_maiuscolo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
 | trg_sorgenti_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_sorgenti_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_sorgenti_normalize_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION config.trgfn_sorgenti_normalize()` |
 | trg_sorgenti_normalize_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION config.trgfn_sorgenti_normalize()` |
 | trg_sorgenti_z90_storico_upd_dlt | AFTER | DELETE | `EXECUTE FUNCTION script.trgfn_storico_generic('sorgenti_id')` |

@@ -1,0 +1,250 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA REGOLA D'AMBITO DELLA POSTA, DENTRO UN'AZIENDA SCELTA
+#   script.fn_scope_email_ambito_perimetro   (la regola, per le policy)
+#   script.fn_scope_email_ambito             (la domanda su una mail sola)
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Per le mail di reparto e personali l'azienda era un cancello «dentro il
+#   perimetro»: per il super admin, che ha un perimetro senza limiti, voleva
+#   dire tutte le aziende insieme. Ora il cancello e' «l'azienda in cui sto
+#   lavorando» (script.fn_scope_email_azienda_scelta): chi non ne ha scelta
+#   una non vede posta d'azienda. Vale per leggere e per scrivere, perche' la
+#   regola e' la stessa nelle due meta' delle policy.
+#
+# -- CHE COSA CAMBIA ------------------------------------------------------
+#   * REPARTO e OPERATORE: per le persone (super admin, collega di reparto,
+#     autore) l'azienda della mail dev'essere quella scelta. Il super admin
+#     tiene il suo ramo, dentro l'azienda scelta;
+#   * il processo d'invio resta com'era: porta le mail delle aziende del suo
+#     perimetro, e non sceglie;
+#   * SISTEMA: invariato, super admin o processo, senza azienda;
+#   * script.fn_scope_email_ambito risponde «chi puo' VEDERE questa mail»:
+#     compone la regola d'ambito e, accanto, la lettura allargata di chi ha
+#     l'azione consulta_email_tutte.
+#   Firme, volatilita', costo e grant: invariati (CREATE OR REPLACE).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261219-43-update-fn-scope-email-ambito-azienda-scelta-mctit.yaml
+
+  - changeSet:
+      id: 20261219-43-update-fn-scope-email-ambito-azienda-scelta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_scope_email_ambito_perimetro e script.fn_scope_email_ambito: la posta di reparto e personale si guarda dentro l'azienda scelta; la domanda su una mail compone anche la lettura allargata.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p WHERE p.oid = to_regprocedure('script.fn_scope_email_azienda_scelta(bigint[], bigint)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_scope_email_ambito_perimetro(
+                  -- Chi guarda, gia' calcolato dalla policy (una volta per istruzione):
+                  p_super_admin            boolean,   -- calcolato: script.fn_is_super_admin
+                  p_uo_id                  config.unita_organizzative.id%TYPE,
+                  p_processo               boolean,   -- calcolato: script.fn_scope_identita_processo
+                  -- ⚠️ `bigint[]` esplicito: elementi = anagrafiche.emittenti_fiscali.id.
+                  p_perimetro              bigint[],
+                  -- ⚠️ `integer` esplicito: django.auth_user.id, a cui il DB non si lega.
+                  p_auth_user_id           integer,
+                  -- La riga:
+                  p_ambito                 config.email_outbox.ambito%TYPE,
+                  p_emittente_fiscale_id   config.email_outbox.emittente_fiscale_id%TYPE,
+                  p_unita_organizzativa_id config.email_outbox.unita_organizzativa_id%TYPE,
+                  p_creato_da_user_id      config.email_outbox.creato_da_user_id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              AS $function$
+                  -- Scopo: chi guarda puo' leggere e scrivere una mail con questo ambito,
+                  --   questa azienda, questo reparto e questo autore? Le quattro risposte
+                  --   su chi guarda arrivano gia' calcolate dalla policy:
+                  --     p_super_admin  script.fn_is_super_admin(utente)
+                  --     p_uo_id        script.fn_get_uo_id_for_user(utente)
+                  --     p_processo     script.fn_scope_identita_processo(utente, codice),
+                  --                    false se nessun processo e' ammesso (l'outbox)
+                  --     p_perimetro    script.fn_get_emittenti_scope_pk_ids(utente)
+                  -- ⭐ Le persone guardano la posta d'azienda dentro UN'azienda, quella in
+                  --   cui lavorano (script.fn_scope_email_azienda_scelta): un perimetro
+                  --   senza limiti o di piu' aziende non mostra niente, nemmeno al super
+                  --   admin. Il processo d'invio non sceglie: gli basta che l'azienda sia
+                  --   nel suo perimetro.
+                  -- ⚠️ Utente senza reparto: p_uo_id NULL, il confronto non e' vero, la
+                  --   riga non si vede. Fail-closed, voluto.
+                  -- ⚠️ L'azienda resta in AND anche per l'autore e per il processo.
+                  SELECT COALESCE(
+                      CASE p_ambito
+                          WHEN 'SISTEMA' THEN
+                              p_super_admin OR p_processo
+                          WHEN 'REPARTO' THEN
+                              (COALESCE(p_processo, false)
+                               AND script.fn_scope_ef_perimetro(p_perimetro, p_emittente_fiscale_id))
+                              OR (COALESCE(p_super_admin
+                                           OR p_unita_organizzativa_id = p_uo_id, false)
+                                  AND script.fn_scope_email_azienda_scelta(p_perimetro, p_emittente_fiscale_id))
+                          WHEN 'OPERATORE' THEN
+                              (COALESCE(p_processo, false)
+                               AND script.fn_scope_ef_perimetro(p_perimetro, p_emittente_fiscale_id))
+                              OR (COALESCE(p_super_admin
+                                           OR p_creato_da_user_id = p_auth_user_id, false)
+                                  AND script.fn_scope_email_azienda_scelta(p_perimetro, p_emittente_fiscale_id))
+                          ELSE false
+                      END,
+                      false)
+              $function$;
+
+              CREATE OR REPLACE FUNCTION script.fn_scope_email_ambito(
+                  -- ⚠️ `integer` esplicito: django.auth_user.id, a cui il DB non si lega.
+                  p_auth_user_id           integer,
+                  p_ambito                 config.email_outbox.ambito%TYPE,
+                  p_emittente_fiscale_id   config.email_outbox.emittente_fiscale_id%TYPE,
+                  p_unita_organizzativa_id config.email_outbox.unita_organizzativa_id%TYPE,
+                  p_creato_da_user_id      config.email_outbox.creato_da_user_id%TYPE,
+                  p_processo_codice        dbops.processi.codice%TYPE DEFAULT NULL)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              COST 5000
+              AS $function$
+                  -- =====================================================
+                  -- Scopo:
+                  --   «Chi guarda (p_auth_user_id) puo' VEDERE una mail con
+                  --   questo ambito, questa azienda, questo reparto e questo
+                  --   autore?» La domanda su UNA mail.
+                  --
+                  -- ⭐ Le regole stanno altrove, scritte una volta, e questa le
+                  --   compone calcolando qui le risposte su chi guarda:
+                  --     - la regola d'ambito, che vale anche per scrivere:
+                  --       script.fn_scope_email_ambito_perimetro;
+                  --     - la lettura allargata di chi ha l'azione
+                  --       consulta_email_tutte:
+                  --       script.fn_scope_email_consulta_perimetro.
+                  --   Le policy non passano di qui: calcolano le risposte una
+                  --   volta per istruzione. Resta la sede per chi chiede di una
+                  --   mail sola.
+                  -- ⚠️ Dice chi VEDE. Chi scrive lo dice la sola regola d'ambito.
+                  -- ⚠️ p_processo_codice NULL = nessun processo ammesso
+                  --   (l'outbox). Il log passa 'send_pending_emails':
+                  --   portare e' leggere.
+                  -- ⛔ Con p_auth_user_id NULL ogni ramo e' false.
+                  -- =====================================================
+                  SELECT script.fn_scope_email_ambito_perimetro(
+                             script.fn_is_super_admin(p_auth_user_id),
+                             script.fn_get_uo_id_for_user(p_auth_user_id),
+                             p_processo_codice IS NOT NULL
+                                 AND script.fn_scope_identita_processo(p_auth_user_id, p_processo_codice),
+                             script.fn_get_emittenti_scope_pk_ids(p_auth_user_id),
+                             p_auth_user_id,
+                             p_ambito,
+                             p_emittente_fiscale_id,
+                             p_unita_organizzativa_id,
+                             p_creato_da_user_id)
+                      OR script.fn_scope_email_consulta_perimetro(
+                             script.fn_scope_email_consulta_tutte(p_auth_user_id),
+                             script.fn_get_emittenti_scope_pk_ids(p_auth_user_id),
+                             p_ambito,
+                             p_emittente_fiscale_id)
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_email_ambito_perimetro(boolean, integer, boolean, bigint[], integer, character varying, bigint, integer, integer) IS
+                  'La regola dell''ambito della posta, per leggere e per scrivere, con le quattro risposte su chi guarda gia'' calcolate dalla policy una volta per istruzione: super admin (script.fn_is_super_admin), reparto (script.fn_get_uo_id_for_user), identita'' del processo (script.fn_scope_identita_processo; false dove nessun processo e'' ammesso) e perimetro delle aziende (script.fn_get_emittenti_scope_pk_ids). SISTEMA: super admin o processo. REPARTO: super admin o stesso reparto, dentro l''azienda scelta; oppure il processo, con l''azienda nel suo perimetro. OPERATORE: super admin o autore, dentro l''azienda scelta; oppure il processo. Altro ambito: false. «Dentro l''azienda scelta» e'' script.fn_scope_email_azienda_scelta: il perimetro di chi guarda e'' di una sola azienda ed e'' quella della mail; chi ha un perimetro senza limiti e non ha scelto un''azienda, super admin compreso, non vede posta d''azienda. La lettura allargata di chi ha l''azione consulta_email_tutte non e'' qui: e'' script.fn_scope_email_consulta_perimetro, sulle sole policy di lettura. Pura, non legge tabelle.';
+              COMMENT ON FUNCTION script.fn_scope_email_ambito(integer, character varying, bigint, integer, integer, text) IS
+                  'Chi VEDE una mail, chiesto per una mail sola. Compone le due regole, calcolando qui le risposte su chi guarda: la regola d''ambito (script.fn_scope_email_ambito_perimetro: SISTEMA al super admin; REPARTO a chi e'' nello stesso reparto e OPERATORE a chi l''ha creata, piu'' il super admin, dentro l''azienda scelta; il processo se nominato) e la lettura allargata di chi ha l''azione consulta_email_tutte (script.fn_scope_email_consulta_perimetro: le mail di reparto e personali dell''azienda in cui lavora). p_processo_codice: il registro passa send_pending_emails (portare e'' leggere), la bozza passa NULL, perche'' nessun processo la apre. Utente NULL: sempre false. Dice chi vede, non chi scrive: le scritture seguono la sola regola d''ambito. Le policy non passano di qui: calcolano le risposte una volta per istruzione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_scope_email_ambito_perimetro(p_super_admin boolean, p_uo_id integer, p_processo boolean, p_perimetro bigint[], p_auth_user_id integer, p_ambito character varying, p_emittente_fiscale_id bigint, p_unita_organizzativa_id integer, p_creato_da_user_id integer)
+               RETURNS boolean
+               LANGUAGE sql
+               IMMUTABLE
+              AS $function$
+                  -- Scopo: chi guarda puo' vedere una mail con questo ambito, questa
+                  --   azienda, questo reparto e questo autore? La regola di
+                  --   script.fn_scope_email_ambito, con le quattro risposte su chi guarda
+                  --   gia' calcolate dalla policy:
+                  --     p_super_admin  script.fn_is_super_admin(utente)
+                  --     p_uo_id        script.fn_get_uo_id_for_user(utente)
+                  --     p_processo     script.fn_scope_identita_processo(utente, codice),
+                  --                    false se nessun processo e' ammesso (l'outbox)
+                  --     p_perimetro    script.fn_get_emittenti_scope_pk_ids(utente)
+                  -- ⚠️ Utente senza reparto: p_uo_id NULL, il confronto non e' vero, la
+                  --   riga non si vede. Fail-closed, voluto.
+                  -- ⚠️ L'emittente resta in AND anche per l'autore e per il processo.
+                  SELECT COALESCE(
+                      CASE p_ambito
+                          WHEN 'SISTEMA' THEN
+                              p_super_admin OR p_processo
+                          WHEN 'REPARTO' THEN
+                              (p_super_admin
+                               OR p_unita_organizzativa_id = p_uo_id
+                               OR p_processo)
+                              AND script.fn_scope_ef_perimetro(p_perimetro, p_emittente_fiscale_id)
+                          WHEN 'OPERATORE' THEN
+                              (p_super_admin
+                               OR p_creato_da_user_id = p_auth_user_id
+                               OR p_processo)
+                              AND script.fn_scope_ef_perimetro(p_perimetro, p_emittente_fiscale_id)
+                          ELSE false
+                      END,
+                      false)
+              $function$;
+
+              CREATE OR REPLACE FUNCTION script.fn_scope_email_ambito(p_auth_user_id integer, p_ambito character varying, p_emittente_fiscale_id bigint, p_unita_organizzativa_id integer, p_creato_da_user_id integer, p_processo_codice text DEFAULT NULL::text)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE COST 5000
+              AS $function$
+                  -- =====================================================
+                  -- Scopo:
+                  --   «Chi guarda (p_auth_user_id) puo' vedere una mail con
+                  --   questo ambito, questa azienda, questo reparto e questo
+                  --   autore?» La domanda su UNA mail.
+                  --
+                  -- ⭐ Rev 2026-10-21 (20261021-42, giro 5 di brief-db-perimetro-
+                  --   una-volta-famiglie-residue): la regola e' scritta UNA volta,
+                  --   in script.fn_scope_email_ambito_perimetro, e questa la
+                  --   compone calcolando qui le quattro risposte su chi guarda.
+                  --   Le policy di email_log e email_outbox non passano piu' di
+                  --   qui: le calcolano una volta per istruzione (20261021-43).
+                  --   Resta la sede della regola per chi chiede di una mail sola
+                  --   (e la sonda dei test Django delle email).
+                  -- ⚠️ p_processo_codice NULL = nessun processo ammesso
+                  --   (l'outbox). Il log passa 'send_pending_emails':
+                  --   portare e' leggere.
+                  -- ⛔ Con p_auth_user_id NULL ogni ramo e' false.
+                  -- =====================================================
+                  SELECT script.fn_scope_email_ambito_perimetro(
+                      script.fn_is_super_admin(p_auth_user_id),
+                      script.fn_get_uo_id_for_user(p_auth_user_id),
+                      p_processo_codice IS NOT NULL
+                          AND script.fn_scope_identita_processo(p_auth_user_id, p_processo_codice),
+                      script.fn_get_emittenti_scope_pk_ids(p_auth_user_id),
+                      p_auth_user_id,
+                      p_ambito,
+                      p_emittente_fiscale_id,
+                      p_unita_organizzativa_id,
+                      p_creato_da_user_id)
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_email_ambito_perimetro(boolean, integer, boolean, bigint[], integer, character varying, bigint, integer, integer) IS
+                  'La regola dell''ambito delle email (sede unica: la compone anche script.fn_scope_email_ambito), con le quattro risposte su chi guarda gia'' calcolate dalla policy una volta per istruzione: super admin (script.fn_is_super_admin), reparto (script.fn_get_uo_id_for_user), identita'' del processo (script.fn_scope_identita_processo; false dove nessun processo e'' ammesso) e perimetro emittenti (script.fn_get_emittenti_scope_pk_ids). SISTEMA: super admin o processo. REPARTO: super admin, stesso reparto o processo, E l''emittente nel perimetro. OPERATORE: super admin, autore o processo, E l''emittente nel perimetro. Altro ambito: false. Pura, non legge tabelle (linee-guida-sql §10.3). Rev 2026-10-21 (20261021-41, giro 5 di brief-db-perimetro-una-volta-famiglie-residue).';
+              COMMENT ON FUNCTION script.fn_scope_email_ambito(integer, character varying, bigint, integer, integer, text) IS
+                  'Chi vede una mail secondo il suo AMBITO. SISTEMA: super admin (piu'' il processo, se nominato). REPARTO: super admin, chi e'' nello stesso reparto (script.fn_get_uo_id_for_user) o il processo, E l''emittente nel perimetro di chi guarda. OPERATORE: super admin, chi l''ha creata (creato_da_user_id) o il processo, E l''emittente nel perimetro. Qualunque altro ambito: false. ⭐ Sede unica della regola per rls_email_log_ambito e rls_email_outbox_ambito, in USING e WITH CHECK: quattro sedi che non possono divergere. ⭐ p_processo_codice: il log passa send_pending_emails (portare e'' leggere: senza, una mail REPARTO o OPERATORE fallita non verrebbe ritentata); l''outbox passa NULL, perche'' nessun processo la apre. ⚠️ D-1: l''emittente resta in AND anche per l''autore e per il processo. ⛔ Utente NULL: sempre false, anche se il cancello emittente per NULL dice true. La regola della scheda pratica (D-3) non e'' qui. Brief: brief-db-email-visibilita-per-ambito. rev 2026-09-25. Rev 2026-10-21 (20261021-42, giro 5 di brief-db-perimetro-una-volta-famiglie-residue): la regola sta in script.fn_scope_email_ambito_perimetro, e questa la compone calcolando le quattro risposte su chi guarda; le policy le calcolano una volta per istruzione e non passano piu'' di qui.';
