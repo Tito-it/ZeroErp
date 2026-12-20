@@ -17,9 +17,10 @@ export compreso. La creazione chiede anche `TUTTO` su `contatto` e su `indirizzo
 `403 E_PERMESSO_NEGATO`. La logica è di `SpecializzazioniService(SPEC_RESELLER)`, sorgente `con_ritiro`; le
 regole del dominio le applica il DB.
 
-`anagrafiche.resellers` è sotto RLS: la lista mostra i reseller delle aziende del perimetro di chi chiama. Chi
-vede più aziende e non ne ha scelta una riceve il rifiuto del perimetro della lista, come per le altre liste col
-perimetro. Il dare e togliere il reseller a un cliente sta in [api_clienti](api_clienti.md).
+`anagrafiche.resellers` è sotto RLS: la lista mostra i reseller delle aziende del perimetro di chi chiama. La lista
+ha il perimetro (`perimetro_emittente`): chi vede più aziende e non ne ha scelta una riceve
+`422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` dal cancello della base view, prima che parta la richiesta. Il cancello vale
+per ogni metodo delle view che dichiarano la lista, cioè lista, **nascita** ed export; il dettaglio e la PATCH no. Il dare e togliere il reseller a un cliente sta in [api_clienti](api_clienti.md).
 
 ## Base URL
 
@@ -51,8 +52,8 @@ perimetro. Il dare e togliere il reseller a un cliente sta in [api_clienti](api_
 | --- | --- | --- | --- |
 | `search` | string | No | Ricerca guidata dal catalogo `anagrafiche.resellers` su `codice`, `ragione_sociale_completa`, `id_fiscale_univoco_cf_piva`, `descrizione` |
 | `attivo` | bool | No | Filtra su `attivo`. Se omesso: nessun filtro |
-| `limit`, `offset` | int | No | Paginazione (default dalla misura della lista, max 200) |
-| `order_by`, `order_dir` | string | No | Ordinamento; senza, quello del preset (per `ragione_sociale_completa`, a parità per `id`) |
+| `limit`, `offset` | int | No | Paginazione (default 25, max 200) |
+| `order_by`, `order_dir` | string | No | Ordinamento; senza, `ragione_sociale_completa` (a parità, `id`). Il preset della lista lo manda il FE |
 
 **Colonne ordinabili:** `codice`, `ragione_sociale_completa`, `id_fiscale_univoco_cf_piva`, `descrizione`,
 `emittente_ragione_sociale`, `attivo`, `obsoleto_dal` (il vuoto, «in uso», dopo ogni data), `data_insert`,
@@ -92,6 +93,9 @@ Risposta: `{"data": {"id": <reseller_id>, "soggetto_ruolo_id": <id>}}`.
 
 `PATCH /api/v1/anagrafiche/resellers/<id>/` con `descrizione`, `attivo` e/o `obsoleto_dal` (data ISO; `null`
 rimette in uso, una data futura programma il ritiro). Altre chiavi o corpo vuoto: `400 E_ANAG_VALIDAZIONE`.
+Inesistente o fuori perimetro: `404 E_ANAG_NOT_FOUND`.
+
+Risposta: `{"data": {"updated": true}}`. Il dettaglio aggiornato, con il giudizio `ritirato`, si rilegge col `GET`.
 
 ## Errori
 
@@ -100,10 +104,12 @@ rimette in uso, una data futura programma il ritiro). Altre chiavi o corpo vuoto
 | `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori contratto, `soggetto_id` assente, PATCH vuota, `descrizione` assente o vuota (NOT NULL), `obsoleto_dal` non è una data |
 | `E_ANAG_DUPLICATO` | 409 | Il soggetto è già reseller dell'azienda (`uq_resellers_ruolo_emittente`) o il codice esiste (`uq_resellers_codice`, sul campo `codice`) |
 | `E_ANAG_NOT_FOUND` | 404 | Reseller inesistente o fuori perimetro |
-| `E_EMITTENTE_NON_RISOLTO` | 400 | Chi crea non ha un'azienda di lavoro (il super admin che non l'ha scelta) |
+| `E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` | 422 | Lista, export o nascita di chi vede più aziende senza averne scelta una |
+| `E_EMITTENTE_NON_RISOLTO` | 400 | La madre non risolve l'azienda di lavoro di chi crea: la difesa del DB, dietro il cancello qui sopra |
 | `E_ATTIVO_BLOCK_SI_RITIRA` | 409 | Spegnimento di un reseller nominato da un billing account o da una fattura: si ritira (campo `obsoleto_dal`) |
 | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409 | Un reseller nuovo per un'azienda ritirata |
 | `E_RUOLO_NATURA_NON_AMMESSA` | 400 | La natura del soggetto non ammette il ruolo `RE` |
-| `E_CODICE_NON_MODIFICABILE`, `E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE`, `E_COLONNA_NON_MODIFICABILE` | 400 | Codice, ruolo e azienda li blocca il DB; la PATCH non li ammette come chiavi |
+| `E_PERMESSO_NEGATO` | 403 | Manca il permesso su `reseller`, o in nascita la scrittura su `contatto` o `indirizzo` |
+| `E_CODICE_NON_MODIFICABILE`, `E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE`, `E_COLONNA_NON_MODIFICABILE` | — | Codice, ruolo e azienda li blocca il DB; da questa API non arrivano, perché la PATCH non li ammette come chiavi (`400 E_ANAG_VALIDAZIONE`) |
 
 Gli stati HTTP vengono dalla classe del codice (`error_policies_generated.py`).
