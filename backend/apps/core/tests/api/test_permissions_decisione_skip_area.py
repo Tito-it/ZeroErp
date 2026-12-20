@@ -10,13 +10,14 @@
 #        - `pagamenti` (saldo, rate, sistemazioni, export): vale lo SKIP. Un
 #          operatore SENZA nessun livello su `pagamenti` le apre — e' cio' che
 #          il commento su quelle view prometteva da mesi senza che fosse vero.
-#        - outbox email: vale l'AREA `config`. Leggere vuole LETTURA, spedire
-#          vuole TUTTO (i livelli sono TUTTO / LETTURA / BLOCCATO): senza, 403.
-#          Nessuno skip la apre.
+#        - outbox email: dal 2026-12-20 (D-30 di brief-db-email-documenti-
+#          stampati) vale l'AZIONE `invia_email`, in lettura e in scrittura, e
+#          nessun livello d'area: senza l'azione 403 anche con TUTTO su
+#          `config`, con l'azione si apre anche con `config` BLOCCATO. Fino a
+#          quel giorno valeva l'area `config` (LETTURA / TUTTO, Tid 2026-09-12).
 #        - il LOG email (`EmailLogOperatoreListView`, sola lettura): vale lo
 #          SKIP dal 2026-09-26 (Tid) — chi vede quale mail lo decide la RLS per
-#          ambito, e un livello d'area sopra sarebbe una seconda regola. Le
-#          bozze restano sotto `config` finche' non esiste `invia_email`.
+#          ambito, e un livello d'area sopra sarebbe una seconda regola.
 #        - `RuoliConfigResolverView`: vale lo SKIP, come i lookup soggetti di
 #          cui e' la configurazione — la apre chi apre un drawer, da qualunque
 #          dominio, senza livello su `anagrafiche`.
@@ -36,8 +37,8 @@
 Indice test (0..N):
  0. test_il_saldo_fattura_si_apre_senza_nessun_livello_su_pagamenti
  1. test_le_quattro_view_pagamenti_non_chiedono_mai_il_livello_d_area
- 2. test_leggere_l_outbox_vuole_lettura_su_config
- 3. test_spedire_una_mail_vuole_scrittura_su_config
+ 2. test_leggere_l_outbox_vuole_l_azione_invia_email
+ 3. test_spedire_una_mail_vuole_l_azione_e_non_l_area
  4. test_la_configurazione_del_resolver_soggetti_si_apre_senza_anagrafiche
  5. test_il_log_email_si_legge_senza_nessun_livello_su_config
  6. test_il_cliente_apre_il_suo_profilo_e_nessun_lookup
@@ -114,22 +115,22 @@ class DecisioneSkipAreaTests(SimpleTestCase):
         mock_resolver.get_livello_oggetto.assert_not_called()
 
     @patch("apps.core.api.permissions.PermissionResolver")
-    def test_leggere_l_outbox_vuole_lettura_su_config(self, mock_resolver):
-        """Nessuno skip apre l'outbox: senza livello su `config` e' 403."""
-        _resolver(mock_resolver, "BLOCCATO")
+    def test_leggere_l_outbox_vuole_l_azione_invia_email(self, mock_resolver):
+        """Le bozze si leggono con `invia_email`: TUTTO su `config` non basta."""
+        _resolver(mock_resolver, "TUTTO")
+        mock_resolver.check_azione.return_value = False
         self.assertFalse(self.perm.has_permission(_mock_request(method="GET"), EmailOutboxListView()))
-        _resolver(mock_resolver, "LETTURA")
-        self.assertTrue(self.perm.has_permission(_mock_request(method="GET"), EmailOutboxListView()))
-        # E l'area chiesta e' proprio `config`, non un'altra.
-        mock_resolver.get_livello_area.assert_called_with(ANY, "config", cache=ANY)
+        mock_resolver.check_azione.assert_called_with(ANY, "invia_email", cache=ANY)
 
     @patch("apps.core.api.permissions.PermissionResolver")
-    def test_spedire_una_mail_vuole_scrittura_su_config(self, mock_resolver):
-        """LETTURA non basta a spedire dall'account aziendale: serve TUTTO."""
-        _resolver(mock_resolver, "LETTURA")
-        self.assertFalse(self.perm.has_permission(_mock_request(method="POST"), EmailOutboxSendView()))
-        _resolver(mock_resolver, "TUTTO")
+    def test_spedire_una_mail_vuole_l_azione_e_non_l_area(self, mock_resolver):
+        """Con l'azione si spedisce anche con `config` BLOCCATO (D-30, D-33)."""
+        _resolver(mock_resolver, "BLOCCATO")
+        mock_resolver.check_azione.return_value = True
         self.assertTrue(self.perm.has_permission(_mock_request(method="POST"), EmailOutboxSendView()))
+        mock_resolver.get_livello_area.assert_not_called()
+        mock_resolver.check_azione.return_value = False
+        self.assertFalse(self.perm.has_permission(_mock_request(method="POST"), EmailOutboxSendView()))
 
     @patch("apps.core.api.permissions.PermissionResolver")
     def test_la_configurazione_del_resolver_soggetti_si_apre_senza_anagrafiche(self, mock_resolver):
@@ -143,9 +144,10 @@ class DecisioneSkipAreaTests(SimpleTestCase):
         """Le proprie mail le legge chiunque: il perimetro lo tiene la RLS.
 
         ⚠️ Nello stesso test la controprova sull'outbox: aprire il log non deve
-        aver aperto le bozze, che restano sotto `config`.
+        aver aperto le bozze, che vogliono l'azione `invia_email`.
         """
         _resolver(mock_resolver, "BLOCCATO")
+        mock_resolver.check_azione.return_value = False
         self.assertTrue(self.perm.has_permission(_mock_request(method="GET"), EmailLogOperatoreListView()))
         mock_resolver.get_livello_area.assert_not_called()
         self.assertFalse(self.perm.has_permission(_mock_request(method="GET"), EmailOutboxListView()))

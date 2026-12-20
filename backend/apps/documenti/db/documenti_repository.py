@@ -1461,9 +1461,24 @@ class DocumentiRepository:
             f"WHERE {' AND '.join(conditions)}"
         )
 
-        return fetch_paged_with_total(
+        # ⭐ La capability «Invia per email» (D-31, lotto H di
+        #    brief-db-email-documenti-stampati): `invia_email_blocco_reason` e
+        #    `_key` dalla superficie del DB `documenti.vw_documenti_generati_
+        #    azioni`, che chiama `script.fn_check_invia_email_documento` per
+        #    riga. ⚠️ Si innesta SOPRA la pagina (BB `sql_lateral_primo_motivo`,
+        #    «costo»): sotto la `COUNT(*) OVER ()` girerebbe per ogni riga
+        #    filtrata, non per le sole mostrate. L'ordine della pagina lo porta
+        #    `_pos`, che si toglie dalle righe.
+        # ⛔ Il permesso `invia_email` non e' un motivo: nasconde l'azione
+        #    (lo decide la UI dal profilo), qui non entra.
+        righe, totale = fetch_paged_with_total(
             f"""
+            SELECT p.*,
+                   az.invia_email_blocco_reason,
+                   az.invia_email_blocco_reason_key
+              FROM (
             SELECT
+                ROW_NUMBER() OVER (ORDER BY {ordinamento}) AS _pos,
                 d.id,
                 d.uid::text AS uid,
                 d.tipo_documento_output_id,
@@ -1499,12 +1514,19 @@ class DocumentiRepository:
             {from_where}
             ORDER BY {ordinamento}
             LIMIT %s OFFSET %s
+                   ) p
+              LEFT JOIN documenti.vw_documenti_generati_azioni az
+                ON az.documento_generato_id = p.id
+             ORDER BY p._pos
             """,  # noqa: S608 — ORDER BY da sql_order_clause su whitelist DOCUMENTI_SORGENTE_ORDER_COLUMNS, WHERE da condizioni letterali + add_ricerca_full_condition (espressioni dichiarate nel repo), valori come parametri
             params + [safe_limit, safe_offset],
             fallback_count_sql=f"SELECT COUNT(*) {from_where}",  # stesso FROM/WHERE della pagina
             fallback_params=params,
             offset=safe_offset,
         )
+        for riga in righe:
+            riga.pop("_pos", None)
+        return righe, totale
 
     # Scopo: Dettaglio documento generato per id, con scope emittente.
     #        Ritorna None se inesistente o fuori scope (il service traduce

@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-20
 
-**Riparte: il team BE/FE, con le richieste del §7** (il giro BE e il giro FE dell'analisi, §6.2 e §6.3). Il giro DB
-è committato (2026-12-20): prima serve il push di Tid.
+**Riparte: il team DB, con le due richieste del §7-bis** (la data del documento; l'ambito in composizione). Il giro
+BE e il giro FE sono **fatti il 2026-12-20**, da committare (§7-bis); le due scelte di posto dello storico le ha
+confermate Tid lo stesso giorno.
 
 Il lato DB è **chiuso e applicato il 2026-12-20**: lotti **A … H**, il preambolo comune del lotto C e la D-33,
 quaranta changeSet `20261219-26 … -65`. Migrazione applicata, pgTAP verdi e doc auto-generata rigenerata da Tid lo
@@ -13,8 +14,8 @@ stato, l'elenco, i limiti della prova sullo scratch e ciò che è emerso scriven
 * ✅ **D-33 presa da Tid il 2026-12-20 (§5-bis.3):** `invia_email` non ha tetto d'area. Si toglie il vincolo sul
   minimo d'area e l'azione è seminata con `BLOCCATO`, che si legge «senza tetto» (`20261219-64`, `-65`). Scritta e
   provata lo stesso giorno.
-* ⚠️ **Il DB è cambiato per primo, e il BE di oggi è rotto su due percorsi** (§7) finché non arriva il suo giro: il
-  secondo invio dopo un fallimento, e la rimozione di un allegato già agganciato a un tentativo.
+* ✅ ~~Il DB è cambiato per primo, e il BE di oggi è rotto su due percorsi~~: sanato dal giro BE del 2026-12-20
+  (§7-bis), che passa ai verbi.
 * ⚠️ **Che cosa la prova sullo scratch non aveva visto** (§5-bis.2): il runner come applicazione sotto la RLS vera
   e il caricatore dei CSV, coperti ora dall'apply e dai pgTAP verdi di Tid. Restano non fatti l'`EXPLAIN` come
   applicazione e la propagazione dell'esito chiamata dal job vero: si vedono nel giro BE.
@@ -77,7 +78,7 @@ poi i lotti A … H (§5).
 | 2-bis | ✅ sessione DB | Il preambolo comune del lotto C in un BB; `-28`, `-29` riscritti, la gemella sul BB (2026-12-20) | nota in testa, §5-bis.3 | — |
 | 3 | ~~sessione DB~~ | ~~`/verifica-db`, in una sessione nuova~~: non fatta, decisione di Tid (2026-12-20) | — | — |
 | 4 | ✅ Tid | Apply, pgTAP verdi, doc auto-generata (2026-12-20). Resta il commit | — | — |
-| 5 | ⏭️ team BE/FE | Il giro BE e il giro FE dell'analisi, con le richieste del §7 | analisi §6.2, §6.3; qui §7 | il commit di Tid |
+| 5 | ⏭️ team BE/FE, **BE e FE fatti il 2026-12-20** (restano due richieste al DB, §7-bis) | Il giro BE e il giro FE dell'analisi, con le richieste del §7 | analisi §6.2, §6.3; qui §7 (7-bis) | — |
 | 6 | sessione DB | Archiviazione di questo brief; l'analisi resta aperta fino al collaudo | — | 5 |
 
 **Decisioni aperte di Tid:** nessuna. Prese: D-33, la (b) (2026-12-20, §5-bis.3); D-28 … D-32, come proposte (2026-12-20, §3-ter); D-11 … D-14, come proposte (2026-12-19), con
@@ -1044,5 +1045,94 @@ dei metodi sono quelli letti nel BE il 2026-12-20 (`email_repository.py`, `email
     della configurazione per questo.
 * Le pagine `manual/` del BE: analisi §7.
 
+### 7-bis. Il giro BE/FE — preso in carico il 2026-12-20
+
+* ⭐ **Il flag `multi_emittente` della lista `config.email_log` resta `t`** (Tid, 2026-12-20, scelta (a)). Con la D-15
+  il super admin senza azienda scelta riceve dal DB le sole mail `SISTEMA`: la stessa lista, senza azienda, è la
+  «vista delle mail di sistema» della D-15b, e la schermata dice «scegli un'azienda per la posta d'azienda». Scartata
+  la (b), il flag a `f`: la lista si sarebbe chiusa con 422 anche sulle mail di sistema. Nessuna richiesta al DB.
+* Il piano, a blocchi: (1) repository sui verbi, nessuna scrittura diretta su outbox, allegati e registro d'azienda;
+  (2) service: conferma → spedizione della riga del registro → `fn_email_chiudi_esito`, una sede con il job; gli
+  allegati `DOCUMENTO` dallo storage dei documenti; ritirati `ALLOWED_MIME_TYPES` e i due settings dei limiti;
+  (3) view: scritture su `invia_email`, letture con `skip_area_check`; `da-documento`, destinatari proposti,
+  dettaglio del registro, filtri dello storico; (4) la capability nella lista dei documenti generati; (5) codici
+  d'errore; (6) test e doc. Poi il giro FE.
+* ⛔ **Richiesta al team DB — la data del documento** (Tid, 2026-12-20). Il template `INVIO_DOCUMENTO` scrive
+  «del {{documento_data}}», ma nessuna fonte dichiarata dà la data di un documento qualunque: `config.sorgenti`
+  dichiara il numero (`label_selector`, reso da `script.fn_sorgente_documento` come `documento_numero`), non la data.
+  Si chiede la gemella: una colonna di catalogo per la data (per esempio `data_selector`, valorizzata per ogni tipo
+  che si stampa) e `script.fn_sorgente_documento` che rende anche `documento_data`, con la stessa regola del numero
+  (NULL se il catalogo non la dichiara; la riga intera cade se la dichiara e la colonna non c'è). Scartate: lo
+  snapshot della stampa (`context_json` non ha una forma comune: un contratto nuovo su ogni context builder) e la
+  data della stampa (`generato_at` è quando si è stampato, non la data del documento).
+  Il BE legge tipo (`config.sorgenti.etichetta`) e numero da lì già oggi; finché la data non arriva, la rotta
+  `da-documento` lascia `{{documento_data}}` scritto com'è nella bozza (`render_template` non tocca una variabile
+  senza valore), e l'operatore lo vede prima di confermare. **Chi cambia per primo: il DB**; il BE aggiunge la colonna alla lettura.
+* ✅ **Giro BE fatto** (2026-12-20, da committare). I sei blocchi del piano sono nel codice: repository sui verbi
+  (`EmailRepository.bozza_*`, `destinatari_proposti`, `dati_invio_documento`), `EmailOutboxService` riscritto,
+  `spedisci_riga_registro` sede unica di conferma e job, BB `contenuto_allegato`, view con `invia_email` e letture
+  `skip_area_check`, rotte `bozze/da-documento/`, `destinatari-proposti/`, `outbox/{id}/allegati/documento/`,
+  `log/{id}/`, filtri dello storico e «solo le mie», capability `invia_email_blocco_reason` nella lista delle
+  stampe, 15 codici con policy e ripieghi. Test dei moduli toccati verdi su DB vero; doc in `api_email.md`,
+  `api_documenti_per_sorgente.md` e nelle guide gestione-mail e documenti-e-stampe.
+* ⭐ **Due scelte del giro FE** (Tid, 2026-12-20). (1) **Il corpo si modifica come testo semplice**: una textarea
+  col testo ricavato dall'HTML del template (paragrafi = righe vuote, a capo = a capo); al salvataggio il FE riscrive
+  l'HTML dal testo e manda tutte e due le forme. Scartati l'editor ricco (una dipendenza nuova, Quill) e il corpo
+  fisso. (2) **Il picker «allega documento» offre le altre stampe dello stesso documento**, con i loro file: la lista
+  delle stampe che c'è già, in modo scelta. Stessa azienda e stessa controparte per costruzione (le controlla
+  comunque il DB).
+* ✅ **Giro FE fatto** (2026-12-20, da committare). Il drawer di composizione `EmailDocumentoDrawer` («Invia per
+  email» nel kebab della lista delle stampe, nascosto senza `invia_email`, spento col motivo del registro
+  `INVIA_EMAIL_DOCUMENTO`): bozza alla nascita, proposti come A/CC, testo semplice, avviso sui `{{campi}}` non resi,
+  allegati dal disco e dalle altre stampe del documento, invio con l'esito (SENT, SIMULATA, READY «in invio»),
+  uscita che annulla. Lo storico in tre punti, sulla stessa lista del registro: scheda «Email» del dialog delle
+  stampe di un documento, «Email inviate» nel kebab della lista clienti, Strumenti › Email con «Solo le mie»;
+  il dettaglio della mail (`GET /core/email/log/{id}/`); l'avviso «scegli un'azienda» al super admin senza
+  azienda. Chiavi i18n (formati, motivi, schermate), `tettoArea.spec.js` riallineato al caso 3 del pgTAP.
+  Spec: `EmailDocumentoDrawer` (6), `corpoEmail` (6); lint, guardie, build e i test dei domini toccati verdi.
+* ✅ **Due scelte di posto fatte nel giro FE**, confermate da Tid il 2026-12-20. (1) Lo storico del documento sta nel **dialog
+  delle stampe** (seconda scheda «Email»), non in una scheda di ogni drawer di vendita come scriveva l'analisi
+  §6.3: è il punto da cui ogni documento arriva alle sue stampe, una sede per tutti. (2) Lo storico della
+  controparte si apre dal **kebab della lista clienti** («Email inviate», un drawer), non da una scheda del
+  `ClienteDrawer`, che oggi non ha schede.
+* ⛔ **Corretto nel giro BE: il default dell'ambito della rotta `da-documento` è `REPARTO`** (D-2 dell'analisi),
+  non `OPERATORE` come l'aveva scritto il giro BE dello stesso giorno. Presidio: il test 9 di
+  `test_email_e_permessi_codici_mirati`.
+* ⛔ **Richiesta al team DB — l'ambito in composizione** (2026-12-20). D-2 vuole «`OPERATORE` a scelta alla
+  composizione», ma la bozza nasce all'apertura del drawer e `config.fn_email_bozza_modifica` non ammette
+  `ambito`. Si chiede che il verbo lo ammetta (`REPARTO`/`OPERATORE`, il reparto ricavato come alla nascita,
+  e `REPARTO` per chi non ha un reparto rifiutato o reso `OPERATORE` con la stessa regola). **Chi cambia per
+  primo: il DB**; poi il drawer offre la scelta (nessun cambio BE: la PATCH passa intera al verbo).
+* ⭐ **Il filtro dello storico per documento prende il codice del tipo** (`sorgente_codice`, il
+  `config.sorgenti.codice_interno`), non l'id (`sorgente_tipo_id`): il FE conosce i codici (`SORGENTE_CODES`), e un
+  id numerico nel FE è un id cablato. Un codice sconosciuto è un 400 sul campo.
+* ✅ **`/verifica` del giro BE/FE** (2026-12-20, sessione di revisione, da committare col giro). Corretto:
+  * *Costo.* Il filtro dello storico per documento confrontava la chiave dentro la query con `IS NOT DISTINCT
+    FROM` sulle due colonne, che non usa un indice: l'`EXISTS` scorreva tutte le stampe del tipo. Ora la chiave si
+    risolve prima (BB `DocumentiRepository.chiave_sorgente`) e si confronta per uguaglianza sulla sola colonna
+    valorizzata. `EXPLAIN` come applicazione: `ix_documenti_generati_sorgente_uid`. Gli altri due piani nuovi
+    (storico per controparte su `ix_email_log_soggetto_ruolo_inviato`; capability innestata sopra la pagina,
+    per chiave primaria) erano già giusti.
+  * *Copia di un BB.* `EmailRepository.sorgente_tipo_id_da_codice` rifaceva `SorgentiRepository.get_sorgente_attiva`:
+    tolta. Un codice di sorgente **spenta** è ora un 400 sul campo come quello sconosciuto.
+  * *Il drawer.* La risposta della nascita arrivata a drawer chiuso, o dopo un cambio di stampa, restava in mano al
+    componente: alla riapertura su un'altra stampa si componeva la mail del documento di prima. Ora quella bozza si
+    annulla. La bozza tornata `DRAFT` dall'invio (tentativi finiti, D-28) era detta «in invio»: ora è un errore, e
+    il drawer resta aperto (chiave `documenti.email.esito_fallita`).
+  * *Il testo.* `testoDaHtml` portava nel testo da modificare il contenuto di uno `<style>` del template, e
+    sollevava su un'entità numerica fuori da Unicode. Il dettaglio della mail poteva mostrare la risposta di una
+    lettura precedente.
+  * *Regola del 2* (ok Tid): `usePostaSenzaAzienda` (l'avviso «scegli un'azienda», era in due liste) e le classi
+    `app-elenco-voci` (l'elenco dei file, era in tre `<style scoped>`), nei cataloghi.
+  * *Test in più.* I filtri della rotta dello storico (codice del tipo, coppia tipo e chiave, «solo le mie»); sul DB
+    vero il primo invio fallito che lascia la bozza `READY` e rifiuta un secondo «invia» (W1, D-28 dal percorso
+    del BE); gli spec 7, 8, 9 del drawer. ⚠️ Presidio di sola forma, dichiarato: il filtro dello storico per un tipo
+    con chiave `id` (il mondo di prova ha un preventivo, chiave `uid`).
+  * *Guide* (`scripts/guide_coinvolte.py` sui file di codice del giro, 32 guide): `gestione-mail` **indietro** di una
+    riga (l'invio fallito a video), aggiornata; `documenti-e-stampe` e `sorgente-polimorfa` **coerenti**; le altre
+    entrano per oggetti generici (soggetti, clienti, emittenti) e il giro non ne tocca il modello.
+  * ⚠️ **Non provato:** il job vero (`send_pending_emails`) che chiude l'esito di una mail di reparto come
+    applicazione (§5-bis.2); il drawer in un browser.
+* ⏭️ **Resta**: la data del documento (richiesta al DB qui sopra) e l'ambito in composizione (idem).
 ---
 {% include-markdown "signature-core.md" %}

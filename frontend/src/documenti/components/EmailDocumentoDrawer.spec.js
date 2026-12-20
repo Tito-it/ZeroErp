@@ -1,0 +1,261 @@
+// @vitest-environment jsdom
+// ------------------------------------------------------------
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Tid (Michele Carlo Titini)
+// Doc: JavaScript
+// Scopo: «Invia per email» una stampa (`EmailDocumentoDrawer`,
+//        brief-db-email-documenti-stampati giro FE): all'apertura nasce la
+//        bozza e il form la mostra (testo dall'HTML); il destinatario proposto
+//        si sceglie; l'invio scrive la bozza SOLO se e' cambiata, con le due
+//        forme del corpo; l'esito si dice dalla bozza che torna; uscire senza
+//        inviare chiede e annulla la bozza.
+// Note: si monta il drawer vero; finti il guscio `AppDrawer` (corpo + Salva
+//       che emette `save`, e la sua uscita che passa da `confermaUscita`), il
+//       client API, le notifiche e la conferma.
+//
+// Indice test:
+//  1. all'apertura nasce la bozza: destinatario, oggetto e testo dal suo HTML
+//  2. la nascita rifiutata chiude il drawer
+//  3. il proposto si sceglie come A; l'invio con modifiche scrive prima la
+//     bozza (testo e HTML riscritto) e poi spedisce
+//  4. invio senza modifiche: nessun PATCH; READY si dice «in invio»
+//  5. destinatario non valido: Invia spento
+//  6. uscire senza inviare chiede, e alla conferma annulla la bozza
+//  7. chiuso mentre la bozza nasce: quella che arriva dopo si annulla, e la
+//     riapertura su un'altra stampa compone la SUA bozza
+//  8. la stampa cambia a drawer aperto: la bozza di prima si annulla
+//  9. la bozza torna DRAFT dopo l'invio: fallita, il drawer resta aperto
+// ------------------------------------------------------------
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+
+const api = vi.hoisted(() => ({
+  creaBozzaDaDocumento: vi.fn(),
+  getBozza: vi.fn(),
+  modificaBozza: vi.fn(),
+  inviaBozza: vi.fn(),
+  annullaBozza: vi.fn(),
+  allegaFileBozza: vi.fn(),
+  allegaDocumentoBozza: vi.fn(),
+  togliAllegatoBozza: vi.fn(),
+  downloadEmailAllegato: vi.fn(),
+}))
+vi.mock('../../core/api/email', () => api)
+
+const notify = vi.hoisted(() => ({
+  success: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(),
+  systemError: vi.fn(), errorConAzioni: vi.fn(),
+}))
+vi.mock('../../core/composables/useNotify', () => ({ useNotify: () => notify }))
+
+const conferma = vi.hoisted(() => ({ ultima: null }))
+vi.mock('../../core/composables/useConfirmAction', () => ({
+  useConfirmAction: () => ({
+    confirmAction: (opzioni) => { conferma.ultima = opzioni },
+  }),
+}))
+vi.mock('../../core/composables/useFileDownload', () => ({
+  useFileDownload: () => ({ download: vi.fn() }),
+}))
+vi.mock('../../stores/auth', () => ({
+  useAuthStore: () => ({ isActionAllowed: () => true, isSuperAdmin: false }),
+}))
+
+const { monta } = await import('../../../test/montaggio')
+const { default: EmailDocumentoDrawer } = await import('./EmailDocumentoDrawer.vue')
+
+// Il guscio: il corpo com'e', un Salva che emette `save`, e un'uscita che
+// passa da `confermaUscita` come quella vera.
+const AppDrawerFinto = defineComponent({
+  name: 'AppDrawerFinto',
+  props: {
+    visible: { type: Boolean, default: false },
+    saveDisabled: { type: Boolean, default: false },
+    confermaUscita: { type: Function, default: (chiudi) => chiudi() },
+  },
+  emits: ['save', 'update:visible'],
+  setup(props, { slots, emit }) {
+    return () => h('div', [
+      slots.default?.(),
+      h('button', { class: 'salva-finto', onClick: () => emit('save') }, 'salva'),
+      h('button', {
+        class: 'esci-finto',
+        onClick: () => props.confermaUscita(() => emit('update:visible', false)),
+      }, 'esci'),
+    ])
+  },
+})
+const Vuoto = defineComponent({ render: () => null })
+
+const BOZZA = {
+  id: 7,
+  stato: 'DRAFT',
+  destinatario: null,
+  destinatari_cc: [],
+  oggetto: 'Preventivo n. P-1 - Acme',
+  corpo_html: '<p>Buongiorno,</p><p>in allegato il preventivo.</p>',
+  corpo_testo: 'Buongiorno, in allegato il preventivo.',
+  allegati: [{ id: 1, origine: 'DOCUMENTO', nome_file: 'P-1.pdf', dimensione_bytes: 1024 }],
+}
+const PROPOSTI = [
+  { parte: 'CONTROPARTE', soggetto_ruolo_id: 3, contatto_id: 11, nominativo: 'Rossi', email: 'rossi@example.invalid', predefinito: true },
+]
+
+const risposta = (data) => Promise.resolve({ data: { data } })
+
+async function apri() {
+  const w = monta(EmailDocumentoDrawer, {
+    visible: false, documentoGeneratoId: 99, sorgenteCode: 'PREVENTIVO', sorgenteId: 5,
+  }, {
+    global: { stubs: { AppDrawer: AppDrawerFinto, PdfDocumentiSorgenteDialog: Vuoto } },
+  })
+  await w.setProps({ visible: true })
+  await flushPromises()
+  return w
+}
+
+async function clic(w, selettore) {
+  await w.find(selettore).trigger('click')
+  await flushPromises()
+}
+
+describe('EmailDocumentoDrawer — la mail di una stampa', () => {
+  beforeEach(() => {
+    Object.values(api).forEach((f) => f.mockReset())
+    Object.values(notify).forEach((f) => f.mockReset())
+    conferma.ultima = null
+    api.creaBozzaDaDocumento.mockImplementation(
+      () => risposta({ bozza: { ...BOZZA }, destinatari_proposti: PROPOSTI }),
+    )
+  })
+
+  it('1. all\'apertura nasce la bozza e il form la mostra', async () => {
+    const w = await apri()
+    expect(api.creaBozzaDaDocumento).toHaveBeenCalledWith(99)
+    expect(w.find('#email-doc-oggetto').element.value).toBe(BOZZA.oggetto)
+    expect(w.find('#email-doc-testo').element.value).toBe('Buongiorno,\n\nin allegato il preventivo.')
+    expect(w.text()).toContain('P-1.pdf')
+    expect(w.text()).toContain('rossi@example.invalid')
+  })
+
+  it('2. la nascita rifiutata chiude il drawer', async () => {
+    api.creaBozzaDaDocumento.mockRejectedValue({ response: { data: { error: { code: 'E_EMAIL_DOCUMENTO_SENZA_FILE', message: 'senza file' } } } })
+    const w = await apri()
+    expect(w.emitted('update:visible')).toEqual([[false]])
+  })
+
+  it('3. il proposto come A; l\'invio scrive la bozza e poi spedisce', async () => {
+    api.modificaBozza.mockImplementation(() => risposta({ ...BOZZA, destinatario: 'rossi@example.invalid' }))
+    api.inviaBozza.mockImplementation(() => risposta({ ...BOZZA, stato: 'SENT' }))
+    const w = await apri()
+    const usaA = w.findAll('button').find((b) => b.text() === 'documenti.email.usa_come_a')
+    await usaA.trigger('click')
+    await w.find('#email-doc-testo').setValue('Ciao,\n\necco il <preventivo>.')
+    await clic(w, '.salva-finto')
+
+    expect(api.modificaBozza).toHaveBeenCalledWith(7, {
+      destinatario: 'rossi@example.invalid',
+      destinatari_cc: [],
+      oggetto: BOZZA.oggetto,
+      corpo_testo: 'Ciao,\n\necco il <preventivo>.',
+      corpo_html: '<p>Ciao,</p><p>ecco il &lt;preventivo&gt;.</p>',
+    })
+    expect(api.inviaBozza).toHaveBeenCalledWith(7)
+    expect(api.modificaBozza.mock.invocationCallOrder[0]).toBeLessThan(api.inviaBozza.mock.invocationCallOrder[0])
+    expect(notify.success).toHaveBeenCalledTimes(1)
+    expect(w.emitted('inviata')).toHaveLength(1)
+    expect(w.emitted('update:visible')).toEqual([[false]])
+  })
+
+  it('4. invio senza modifiche: nessun PATCH; READY e\' «in invio»', async () => {
+    api.creaBozzaDaDocumento.mockImplementation(() => risposta({
+      bozza: { ...BOZZA, destinatario: 'rossi@example.invalid' }, destinatari_proposti: PROPOSTI,
+    }))
+    api.inviaBozza.mockImplementation(() => risposta({ ...BOZZA, stato: 'READY' }))
+    const w = await apri()
+    await clic(w, '.salva-finto')
+    expect(api.modificaBozza).not.toHaveBeenCalled()
+    expect(api.inviaBozza).toHaveBeenCalledWith(7)
+    expect(notify.warn).toHaveBeenCalledTimes(1)
+    expect(notify.success).not.toHaveBeenCalled()
+  })
+
+  it('5. destinatario non valido: Invia spento', async () => {
+    const w = await apri()
+    expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(true)
+    await w.find('#email-doc-a').setValue('non-un-indirizzo')
+    expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(true)
+    await w.find('#email-doc-a').setValue('ok@example.invalid')
+    expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(false)
+  })
+
+  it('6. uscire senza inviare chiede, e alla conferma annulla la bozza', async () => {
+    api.annullaBozza.mockImplementation(() => risposta({ ...BOZZA, stato: 'CANCELLED' }))
+    const w = await apri()
+    await clic(w, '.esci-finto')
+    expect(conferma.ultima?.header).toBeTruthy()
+    expect(api.annullaBozza).not.toHaveBeenCalled()
+    expect(w.emitted('update:visible')).toBeUndefined()
+
+    await conferma.ultima.onAccept()
+    await flushPromises()
+    expect(api.annullaBozza).toHaveBeenCalledWith(7)
+    expect(w.emitted('update:visible')).toEqual([[false]])
+  })
+
+  // La risposta della nascita puo' arrivare a drawer gia' chiuso: quella
+  // bozza non e' di nessuno, e non deve restare in mano al componente.
+  it('7. chiuso mentre la bozza nasce: si annulla, e la riapertura compone la sua', async () => {
+    let arriva
+    api.creaBozzaDaDocumento.mockImplementationOnce(() => new Promise((r) => { arriva = r }))
+    api.annullaBozza.mockImplementation(() => risposta({ ...BOZZA, stato: 'CANCELLED' }))
+    const w = monta(EmailDocumentoDrawer, {
+      visible: true, documentoGeneratoId: 99, sorgenteCode: 'PREVENTIVO', sorgenteId: 5,
+    }, {
+      global: { stubs: { AppDrawer: AppDrawerFinto, PdfDocumentiSorgenteDialog: Vuoto } },
+    })
+    await flushPromises()
+    await w.setProps({ visible: false })
+    arriva({ data: { data: { bozza: { ...BOZZA, id: 7 }, destinatari_proposti: [] } } })
+    await flushPromises()
+    expect(api.annullaBozza).toHaveBeenCalledWith(7)
+
+    api.creaBozzaDaDocumento.mockImplementation(() => risposta({
+      bozza: { ...BOZZA, id: 8, oggetto: 'Ordine n. O-2' }, destinatari_proposti: [],
+    }))
+    await w.setProps({ documentoGeneratoId: 100, visible: true })
+    await flushPromises()
+    expect(api.creaBozzaDaDocumento).toHaveBeenLastCalledWith(100)
+    expect(w.find('#email-doc-oggetto').element.value).toBe('Ordine n. O-2')
+  })
+
+  it('8. la stampa cambia a drawer aperto: la bozza di prima si annulla', async () => {
+    api.annullaBozza.mockImplementation(() => risposta({ ...BOZZA, stato: 'CANCELLED' }))
+    const w = await apri()
+    api.creaBozzaDaDocumento.mockImplementation(() => risposta({
+      bozza: { ...BOZZA, id: 8, oggetto: 'Ordine n. O-2' }, destinatari_proposti: [],
+    }))
+    await w.setProps({ documentoGeneratoId: 100 })
+    await flushPromises()
+    expect(api.annullaBozza).toHaveBeenCalledWith(7)
+    expect(api.creaBozzaDaDocumento).toHaveBeenLastCalledWith(100)
+    expect(w.find('#email-doc-oggetto').element.value).toBe('Ordine n. O-2')
+  })
+
+  // D-28: DRAFT dopo l'invio vuol dire tentativi finiti. Non e' «in invio».
+  it('9. la bozza torna DRAFT dopo l\'invio: fallita, il drawer resta aperto', async () => {
+    api.creaBozzaDaDocumento.mockImplementation(() => risposta({
+      bozza: { ...BOZZA, destinatario: 'rossi@example.invalid' }, destinatari_proposti: PROPOSTI,
+    }))
+    api.inviaBozza.mockImplementation(() => risposta({ ...BOZZA, destinatario: 'rossi@example.invalid', stato: 'DRAFT' }))
+    const w = await apri()
+    await clic(w, '.salva-finto')
+    expect(notify.error).toHaveBeenCalledTimes(1)
+    expect(notify.warn).not.toHaveBeenCalled()
+    expect(w.emitted('inviata')).toBeUndefined()
+    expect(w.emitted('update:visible')).toBeUndefined()
+    expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(false)
+  })
+})

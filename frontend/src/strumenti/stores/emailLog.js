@@ -33,6 +33,9 @@ export const useEmailLogOperatoreStore = storeDellaScheda('strumenti-email-log',
     // Floor temporale standard delle liste (oggi-60gg al 1° del mese).
     data_da: defaultFiltroDataDaString(),
     data_a: null,
+    // «Solo le mie» (l'autore, 2026-12-20): `null` = tutte quelle del mio
+    // perimetro; acceso manda `solo_mie=true`.
+    solo_mie: null,
   },
   // ⭐ Nessun ordinamento di partenza qui (residuo di BE25 (2) di
   //    brief-db-revisione-ui): lo dichiara il preset della lista, il backend

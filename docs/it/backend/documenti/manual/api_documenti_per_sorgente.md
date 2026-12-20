@@ -135,6 +135,16 @@ passava — la lista troncava in silenzio).
 Risposta: envelope di lista `{count, results}` (`pagina_con_totale`, [api.md §Paginazione](../../../dev/api.md)). `422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` con più
 emittenti nello scope e nessun `emittente_fiscale_id`.
 
+⭐ **La capability «Invia per email»** (dal 2026-12-20,
+[brief-db-email-documenti-stampati](../../../dev/work-in-progress/brief-db-email-documenti-stampati.md)):
+ogni riga porta `invia_email_blocco_reason` e `invia_email_blocco_reason_key`, NULL quando la
+stampa si può spedire, letti dalla superficie del DB `documenti.vw_documenti_generati_azioni`
+(azione di riga `INVIA_EMAIL_DOCUMENTO`). Chiavi i18n:
+`documenti.generati.invia_email_reason.azienda_non_scelta`, `…senza_file`. Si innestano
+**sopra la pagina** (la check gira per le sole righe mostrate, BB `sql_lateral_primo_motivo`
+§costo). Il permesso `invia_email` non è un motivo: nasconde l'azione. L'azione apre
+`POST /api/v1/core/email/bozze/da-documento/` ([API Email](../../core/manual/api_email.md)).
+
 ### 3.5 `GET/POST /api/v1/vendite/<dominio>/{id}/documenti/{documento_id}/allegati/`
 
 * **GET** — elenco di **tutti** i file del documento: principale **e** allegati.

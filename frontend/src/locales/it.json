@@ -6178,7 +6178,9 @@
       "ristampa_fedele_hint": "Riproduce il documento com'era: modello e dati di allora.",
       "ristampa_fedele_ok": "Ristampa fedele completata: identica all'originale.",
       "ristampa_fedele_contenuto": "Ristampa fedele nel contenuto: il file differisce dall'originale nei soli byte (motore di stampa diverso).",
-      "ristampa_fedele_error": "Ristampa fedele non riuscita."
+      "ristampa_fedele_error": "Ristampa fedele non riuscita.",
+      "tab_stampe": "Stampe",
+      "tab_email": "Email"
     },
     "emissione": {
       "titolo": "Emissione documento",
@@ -6240,6 +6242,48 @@
     },
     "render_engine_documento": {
       "weasyprint": "WeasyPrint"
+    },
+    "email": {
+      "azione": "Invia per email",
+      "titolo": "Invia per email",
+      "invia": "Invia",
+      "destinatario": "A",
+      "destinatario_vuoto": "Scegli un destinatario fra quelli proposti, o scrivi un indirizzo.",
+      "destinatario_non_valido": "L'indirizzo non è valido.",
+      "proposti": "Destinatari proposti",
+      "predefinito": "Predefinito",
+      "altra_parte": "Altra parte del documento",
+      "usa_come_a": "A",
+      "usa_come_cc": "CC",
+      "cc": "Per conoscenza (CC)",
+      "cc_placeholder": "Scrivi un indirizzo e premi Invio",
+      "cc_non_valido": "L'indirizzo in copia non è valido.",
+      "aggiungi_cc": "Aggiungi in copia",
+      "togli_cc": "Togli dalla copia",
+      "oggetto": "Oggetto",
+      "testo": "Testo",
+      "testo_incompleto": "Il testo contiene campi non compilati, scritti fra doppie graffe (per esempio la data del documento): completali prima di inviare.",
+      "allegati": "Allegati",
+      "allega_file": "Allega file",
+      "allega_da_stampe": "Dalle stampe del documento",
+      "allega": "Allega",
+      "origine_stampa": "Stampa",
+      "origine_file": "File",
+      "togli_allegato": "Togli l'allegato",
+      "nessun_allegato": "Nessun allegato.",
+      "esito_inviata": "Mail inviata.",
+      "esito_simulata": "Mail registrata e non spedita: questo ambiente simula l'invio.",
+      "esito_in_invio": "La mail non è partita al primo tentativo: il sistema riprova da sé, e l'esito si vede nelle mail inviate.",
+      "esito_fallita": "La mail non è partita e il sistema non riprova più: controlla il destinatario e invia di nuovo, oppure annullala.",
+      "abbandona_titolo": "Annulla la mail",
+      "abbandona_messaggio": "La mail non è stata inviata. Uscendo la bozza si annulla, con gli allegati aggiunti.",
+      "abbandona_conferma": "Annulla la mail"
+    },
+    "generati": {
+      "invia_email_reason": {
+        "azienda_non_scelta": "Scegli un'azienda: la mail di un documento parte dall'azienda che lo ha emesso.",
+        "senza_file": "La stampa non ha il file: genera un documento nuovo per spedirlo."
+      }
     }
   },
   "config": {
@@ -6498,7 +6542,13 @@
       "webp": "WebP",
       "gif": "GIF",
       "pdf": "PDF",
-      "css": "CSS"
+      "css": "CSS",
+      "docx": "Word (DOCX)",
+      "doc": "Word (DOC)",
+      "xlsx": "Excel (XLSX)",
+      "xls": "Excel (XLS)",
+      "txt": "Testo (TXT)",
+      "csv": "CSV"
     }
   },
   "lista_config": {
@@ -7179,7 +7229,25 @@
     },
     "email_log": {
       "stato": "Stato",
-      "stato_tutti": "Tutti gli stati"
+      "stato_tutti": "Tutti gli stati",
+      "solo_mie": "Solo le mie"
+    },
+    "email_storico": {
+      "azione": "Email inviate",
+      "titolo": "Email inviate",
+      "titolo_di": "Email inviate a {nome}",
+      "apri": "Apri la mail",
+      "dettaglio_titolo": "Mail",
+      "inviata_il": "Data",
+      "destinatario": "A",
+      "cc": "CC",
+      "tentativi": "Tentativi",
+      "errore": "Errore",
+      "allegati": "Allegati",
+      "scarica": "Scarica",
+      "nessun_allegato": "Nessun allegato.",
+      "vuoto": "Nessuna mail.",
+      "scegli_azienda": "Scegli un'azienda in alto per vedere la posta d'azienda: senza, si vedono solo le mail di sistema."
     }
   },
   "fattura_lookup": {

@@ -433,6 +433,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_DELETE_CONTRATTO_CON_SUCCESSIVI": "Il contratto e' il precedente di altri contratti: non si puo' eliminare.",
     "E_DELETE_DOC_CON_RIGHE": "Il documento ha ancora del contenuto (righe, eccezioni, attivita' o documenti collegati): si puo' eliminare solo una bozza vuota.",
     "E_DELETE_DOC_NON_BOZZA": "Il documento non e' piu' in bozza: si puo' eliminare solo finche' e' in bozza.",
+    "E_DELETE_EMAIL_CON_TENTATIVI": "La mail ha gia' una storia di invio: non si puo' eliminare. Se non serve piu', annullala.",
     "E_DELETE_NOT_ALLOWED": "Cancellazione non permessa su questi dati.",
     "E_DELETE_RIGA_DOC_NON_BOZZA": "Il documento non e' piu' in bozza: le sue righe si possono togliere solo finche' e' in bozza.",
     "E_DELETE_RIGA_DOC_REFERENZIATA": "Questa riga e' gia' stata usata in un reso o in una riconsegna: non si puo' togliere.",
@@ -540,6 +541,9 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_EMAIL_ACCOUNT_NOT_FOUND": "Account email non trovato.",
     "E_EMAIL_ADMIN": "Operazione sulla configurazione email non riuscita.",
     "E_EMAIL_ALLEGATI_LIMITE": "La mail ha gia' il numero massimo di allegati: togline uno per aggiungerne un altro.",
+    "E_EMAIL_ALLEGATO_ALTRA_AZIENDA": "Il documento non si allega: non e' dell'azienda di questa mail.",
+    "E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE": "Il documento non si allega: e' intestato a qualcun altro rispetto a questa mail.",
+    "E_EMAIL_ALLEGATO_DI_UN_TENTATIVO": "L'allegato appartiene a un invio gia' registrato: non si puo' modificare ne' togliere.",
     "E_EMAIL_ALLEGATO_FILE_MANCANTE": "File dell'allegato non disponibile.",
     "E_EMAIL_ALLEGATO_NON_BOZZA": (
         "La mail non e' piu' in bozza: i suoi allegati si possono aggiungere, "
@@ -547,7 +551,18 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     ),
     "E_EMAIL_ALLEGATO_NOT_FOUND": "Allegato non trovato.",
     "E_EMAIL_ALLEGATO_PERCORSO_NON_VALIDO": "Percorso dell'allegato non valido.",
+    "E_EMAIL_ALLEGATO_TROPPO_GRANDE": "Il file e' troppo grande per essere allegato a una mail.",
+    "E_EMAIL_AZIENDA_NON_SCELTA": "Per spedire questo documento scegli prima l'azienda in cui lavorare.",
     "E_EMAIL_BOZZA_NOT_FOUND": "Bozza non trovata.",
+    "E_EMAIL_BOZZA_SENZA_DESTINATARIO": "La mail non ha un destinatario: scrivilo prima di inviarla.",
+    "E_EMAIL_DOCUMENTO_NON_TROVATO": "Documento non trovato.",
+    "E_EMAIL_DOCUMENTO_SENZA_FILE": "Il documento non ha un file da spedire: stampalo di nuovo, poi riprova.",
+    "E_EMAIL_FILE_STAMPA_NON_TROVATO": "Il file della stampa non si trova.",
+    "E_EMAIL_FORMATO_NON_AMMESSO": "Il file non si allega: il suo formato non e' fra quelli ammessi per la posta.",
+    "E_EMAIL_LOG_DELETE_VIETATA": "La mail e' nel registro degli invii: non si elimina.",
+    "E_EMAIL_LOG_DI_SISTEMA": "La mail e' di sistema: il suo esito non si scrive da qui.",
+    "E_EMAIL_LOG_ESITO_CHIUSO": "La mail ha gia' un esito definitivo: non si cambia.",
+    "E_EMAIL_LOG_IMMUTABILE": "La mail e' nel registro degli invii: il suo contenuto non si modifica.",
     "E_EMAIL_LOG_INESISTENTE": (
         "Impossibile registrare l'esito dell'invio: l'email indicata non esiste."
     ),

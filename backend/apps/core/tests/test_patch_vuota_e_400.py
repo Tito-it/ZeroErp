@@ -98,7 +98,7 @@ def _casi() -> list[tuple[str, str, str, Callable[[], Any], Callable[[MagicMock]
         ("famiglia", "apps.vendite.services.famiglie_service.FamiglieDocumentoRepository",
          "update_famiglia", lambda: FamiglieDocumentoService().update_famiglia(1, {}), niente),
         ("bozza email", "apps.core.services.email_outbox_service.EmailRepository",
-         "update_outbox", lambda: EmailOutboxService().update_draft(1), bozza),
+         "bozza_modifica", lambda: EmailOutboxService().update_draft(1), bozza),
         ("pratica", "apps.pratiche.services.pratiche_service.PraticheRepository",
          "update_pratica", lambda: pratiche_service.aggiorna_pratica(1, {}), niente),
         ("operatore", "apps.amm_software.services.amm_software_service.AmmSoftwareRepository",

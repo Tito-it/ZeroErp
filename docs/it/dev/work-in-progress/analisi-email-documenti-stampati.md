@@ -373,8 +373,10 @@ sostituito dalla D-11. Il giro DB per intero, con le correzioni della verifica, 
   (pattern della bozza in creazione).
 * **Il drawer**: destinatari proposti come scelte (predefinito già messo), A/CC, oggetto e testo dal template,
   allegati della stampa già spuntati, upload di altri file, ambito, invio. Flusso a stati con `FormFooter`.
-* **Lo storico**: una scheda «Email» nel drawer di ogni documento di vendita (le mail delle sue stampe) e nella
-  scheda della controparte (le mail di quel ruolo). Il BB `EmailLogLista` riceve i filtri; il dettaglio della
+* **Lo storico**: ~~una scheda «Email» nel drawer di ogni documento di vendita (le mail delle sue stampe) e nella
+  scheda della controparte (le mail di quel ruolo)~~. ⭐ **Superato (Tid, 2026-12-20)**: lo storico del documento
+  è la scheda «Email» del dialog delle stampe, da cui ogni documento arriva alle sue stampe; quello della
+  controparte si apre da «Email inviate» nel kebab della lista clienti ([brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) §7-bis). Il BB `EmailLogLista` riceve i filtri; il dettaglio della
   mail mostra testo e allegati scaricabili.
 * **Strumenti › Email**: la lista di tutte per chi ha `consulta_email_tutte`, col filtro «solo le mie».
 

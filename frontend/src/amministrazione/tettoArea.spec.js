@@ -12,7 +12,10 @@ import { describe, it, expect } from 'vitest'
 import { areaConsenteAzione, livelloConTettoArea } from './tettoArea'
 
 describe('areaConsenteAzione — copia di script.fn_area_consente_azione', () => {
-  it('3) pgTAP: LETTURA non basta a TUTTO, basta a LETTURA; NULL vale no', () => {
+  // ⭐ Dal 2026-12-20 (D-33 di brief-db-email-documenti-stampati) un'azione
+  //    puo' non avere un tetto d'area (minimo BLOCCATO, oggi `invia_email`): ci
+  //    arriva ogni livello dell'area, e un'area NULL resta un no.
+  it('3) pgTAP: LETTURA non basta a TUTTO, basta a LETTURA; al minimo BLOCCATO arriva ogni livello; NULL vale no', () => {
     const esiti = [
       areaConsenteAzione('LETTURA', 'TUTTO'),
       areaConsenteAzione('LETTURA', 'LETTURA'),
@@ -20,8 +23,11 @@ describe('areaConsenteAzione — copia di script.fn_area_consente_azione', () =>
       areaConsenteAzione('BLOCCATO', 'LETTURA'),
       areaConsenteAzione(null, 'TUTTO'),
       areaConsenteAzione('TUTTO', null),
+      areaConsenteAzione('BLOCCATO', 'BLOCCATO'),
+      areaConsenteAzione('TUTTO', 'BLOCCATO'),
+      areaConsenteAzione(null, 'BLOCCATO'),
     ]
-    expect(esiti).toEqual([false, true, true, false, false, false])
+    expect(esiti).toEqual([false, true, true, false, false, false, true, true, false])
   })
 
   it('un valore fuori enum vale no (fail-closed), non un confronto fra undefined', () => {

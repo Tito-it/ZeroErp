@@ -24,7 +24,18 @@
 //
 //        v1: niente azioni di stato (ARCHIVIA/ANNULLA) ne' eliminazione
 //        (trigger DB block_delete su documenti_generati).
-import { nextTick, ref, watch } from 'vue'
+//
+// ⭐ «INVIA PER EMAIL» (2026-12-20, brief-db-email-documenti-stampati): apre
+//    `EmailDocumentoDrawer` sulla stampa. La voce c'e' solo per chi ha
+//    l'azione `invia_email` (il permesso nasconde, non spiega); e' SPENTA col
+//    motivo che la riga porta (azienda non scelta, stampa senza file), letto
+//    dal registro delle azioni di riga (`useAzioneRiga`, riga
+//    INVIA_EMAIL_DOCUMENTO): nessun confronto scritto qui.
+//    ⚠️ Il drawer si importa ASINCRONO: il suo picker riusa questa lista
+//    (`PdfDocumentiSorgenteDialog`), e un import statico chiuderebbe il cerchio.
+// ⭐ MODO SCELTA (`scelta`): niente kebab, e ogni file della riga espansa ha
+//    «Allega», che esce come `scegli-file` col file. E' il picker della mail.
+import { defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDocumentiPerSorgenteStore } from '../stores/documentiPerSorgente'
 import { useDocumentiSorgenteListaStore } from '../stores/documentiSorgenteLista'
@@ -38,6 +49,15 @@ import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
 import { downloadBlob } from '../../core/utils/download'
 import { MANAGE_ICONS } from '../../core/constants'
+import { useActionPermission } from '../../core/composables/useActionPermission'
+import { useAzioneRiga } from '../../core/composables/useAzioneRiga'
+
+const EmailDocumentoDrawer = defineAsyncComponent(() => import('./EmailDocumentoDrawer.vue'))
+
+// La riga di `config.azioni_riga` e l'azione di permesso della mail di una
+// stampa (D-30: `invia_email`, senza tetto d'area).
+const AZIONE_RIGA_INVIA_EMAIL = 'INVIA_EMAIL_DOCUMENTO'
+const AZIONE_INVIA_EMAIL = 'invia_email'
 
 const props = defineProps({
   // ⚠️ Letto UNA volta, alla creazione: sceglie lo store della sorgente
@@ -59,7 +79,10 @@ const props = defineProps({
   // `PdfDocumentiSorgenteDialog`: in modalita' picker ha senso mostrare
   // subito il contenuto completo.
   defaultExpanded: { type: Boolean, default: false },
+  // Modo scelta: niente azioni di riga, «Allega» su ogni file (`scegli-file`).
+  scelta: { type: Boolean, default: false },
 })
+const emit = defineEmits(['scegli-file'])
 
 const { t } = useI18n()
 const notify = useNotify()
@@ -85,6 +108,12 @@ const allegatiLoading = ref(false)
 // Versione dei file per documento: incrementata dopo un append, fa rileggere
 // il dettaglio gia' aperto (`DocumentoFileElenco`, prop `versione`).
 const versioneFile = ref({})
+
+// «Invia per email»: chi puo' spedire, e perche' una riga non si spedisce.
+const { isAllowed: puoInviareEmail } = useActionPermission(AZIONE_INVIA_EMAIL)
+const invioEmail = useAzioneRiga(AZIONE_RIGA_INVIA_EMAIL)
+const emailDocumentoId = ref(null)
+const emailDrawerVisibile = ref(false)
 
 // Scopo: con `defaultExpanded`, apre il dettaglio di tutte le righe di OGNI
 //        pagina caricata. ⚠️ Dopo `nextTick`: `espandiTutte` legge le righe
@@ -148,6 +177,17 @@ function buildRowActions(row) {
       command: () => onRistampaFedele(row.id),
     },
   ]
+  if (puoInviareEmail.value) {
+    const motivo = invioEmail.motivo(row)
+    actions.push({
+      key: 'invia-email',
+      label: t('documenti.email.azione'),
+      icon: MANAGE_ICONS.SEND,
+      disabled: Boolean(motivo),
+      tooltip: motivo || '',
+      command: () => apriEmail(row.id),
+    })
+  }
   if (props.allowAllegati) {
     actions.push({
       key: 'allegati',
@@ -157,6 +197,11 @@ function buildRowActions(row) {
     })
   }
   return actions
+}
+
+function apriEmail(documentoId) {
+  emailDocumentoId.value = documentoId
+  emailDrawerVisibile.value = true
 }
 
 function openAllegati(documentoId) {
@@ -279,7 +324,7 @@ async function onRistampaFedele(documentoId) {
         />
       </template>
 
-      <template #actions="{ data }">
+      <template v-if="!scelta" #actions="{ data }">
         <RowActionsMenu :row="data" :actions="buildRowActions(data)" />
       </template>
 
@@ -291,6 +336,8 @@ async function onRistampaFedele(documentoId) {
           :sorgente-id="sorgenteId"
           :documento-id="data.id"
           :versione="versioneFile[data.id] ?? 0"
+          :scelta="scelta"
+          @scegli="(f) => emit('scegli-file', f)"
         />
       </template>
     </DrawerTabLista>
@@ -306,6 +353,16 @@ async function onRistampaFedele(documentoId) {
       :confirm-label="t('documenti.allegati.conferma')"
       :loading="allegatiLoading"
       @confirm="onAllegatiConferma"
+    />
+
+    <!-- La mail della stampa: montato solo dopo la prima apertura. -->
+    <EmailDocumentoDrawer
+      v-if="emailDocumentoId != null"
+      v-model:visible="emailDrawerVisibile"
+      :documento-generato-id="emailDocumentoId"
+      :sorgente-code="sorgenteCode"
+      :sorgente-id="sorgenteId"
+      :emittente-fiscale-id="emittenteFiscaleId"
     />
   </div>
 </template>
