@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-20
 
-**Riparte: Tid, col via allo sviluppo** del [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md): la seconda verifica critica del 2026-12-20 (§2.7 del brief) ha aperto le scelte D-28 … D-32 (§3-ter), accolte come proposte lo stesso giorno. Le sue D-15 … D-27 (§3-bis) sono accolte come proposte il 2026-12-20. Il brief DB
+**Riparte: il team BE/FE, col giro BE (§6.2) e poi il giro FE (§6.3)**, a partire dalle richieste del §7 del [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md), dopo il commit di Tid. Il giro DB è chiuso e applicato il 2026-12-20 (lotti A … H, pgTAP verdi, doc auto-generata rigenerata; `/verifica-db` non fatta, per decisione di Tid; stato in §5-bis del brief), senza decisioni aperte (la D-33 è presa il 2026-12-20: `invia_email` non ha tetto d'area). ⚠️ Il resto del paragrafo è la storia prima del via: la seconda verifica critica del 2026-12-20 (§2.7 del brief) ha aperto le scelte D-28 … D-32 (§3-ter), accolte come proposte lo stesso giorno. Le sue D-15 … D-27 (§3-bis) sono accolte come proposte il 2026-12-20. Il brief DB
 del giro 1 è scritto il 2026-12-19; le sue D-11 … D-14 sono accolte come proposte lo stesso giorno, e la verifica
 critica dello stesso giorno ne ha corretto una parte e aperto le scelte che restano. Fra queste la regola nuova di
 Tid (D-15): nessuno vede le mail di tutte le aziende, nemmeno il super admin; si lavora dentro un'azienda scelta.
@@ -16,16 +16,17 @@ estendere del §3.1 è ritirata dal 2026-12-03 (D-11), e l'evento del §3.3 nasc
 | 2 | ~~Tid~~ | ~~D-6 … D-10~~: decise il 2026-12-01 (D-6 diversa dalla proposta: destinatari liberi) | §8 | — |
 | 3 | ~~Tid~~ | ~~La fusione con il §1 di [brief-be-endpoint-senza-porta](../work-done/2026/brief-be-endpoint-senza-porta.md)~~: decisa il 2026-12-01; quel brief è chiuso e archiviato, l'outbox aperto all'operatore e l'azione `invia_email` stanno qui | §1.3 | — |
 | 4 | sessione DB | ✅ Il brief DB del giro 1, [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) (2026-12-19); D-11 … D-14 accolte lo stesso giorno; verifica critica fatta lo stesso giorno | §6.1 | — |
-| 4-bis | Tid | ✅ D-15 … D-27 del brief DB, accolte come proposte (2026-12-20); resta il via | brief DB §3-bis | 4 |
-| 5 | team BE/FE | Il giro BE: bozza dal documento, invio con gli allegati della stampa, filtri del registro, porta sull'azione | §6.2 | 4 |
+| 4-bis | Tid | ✅ D-15 … D-27 del brief DB, accolte come proposte (2026-12-20); il via dato lo stesso giorno | brief DB §3-bis | 4 |
+| 4-ter | sessione DB | ✅ Il giro DB scritto, applicato da Tid e coi pgTAP verdi (2026-12-20); `/verifica-db` non fatta, per decisione di Tid. Resta il commit | brief DB §5-bis | 4-bis |
+| 5 | ⏭️ team BE/FE | Il giro BE: bozza dal documento, invio con gli allegati della stampa, filtri del registro, porta sull'azione | §6.2 | 4 |
 | 6 | team BE/FE | Il giro FE: la composizione dalla stampa, lo storico nel documento e nella scheda della controparte | §6.3 | 5 |
 | 7 | team BE/FE + doc | Le guide indietro (§7), nello stesso giro che costruisce | §7 | 4, 5, 6 |
 | 8 | Tid | Il collaudo a video | — | 6 |
 
-**Decisioni aperte di Tid:** nessuna. Prese il 2026-12-20 le D-28 … D-32 del brief DB (§3-ter): una mail fallita la
+**Decisioni aperte di Tid:** nessuna. Presa il 2026-12-20 la D-33 del brief DB (§5-bis.3): `invia_email` non ha tetto d'area, e un minimo d'area `BLOCCATO` dichiara un'azione senza tetto. Prese il 2026-12-20 le D-28 … D-32 del brief DB (§3-ter): una mail fallita la
 riprova il job, la copia degli allegati sul registro solo alla conferma, `invia_email` senza il tetto d'area, il
 super admin senza azienda scelta non ha mail, il testo lo rende il BE. La D-15 del brief DB (2026-12-20) restringe la D-3 di qui all'azienda scelta.
-**Da committare:** questa testata e la seconda verifica del brief DB, con le decisioni (2026-12-20).
+**Da committare:** questa testata insieme al giro DB, dopo `/verifica-db` (2026-12-20).
 
 > **Chi scrive:** sessione BE (`dev/backend-tid`), 2026-12-01, su richiesta di Tid. **A chi:** Tid, poi la
 > sessione DB e il team BE/FE.

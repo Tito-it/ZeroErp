@@ -29,10 +29,11 @@ search:
 - [credenziali_eliminate](tabelle/credenziali_eliminate.md) — (scritta il 06-10-2026)
 - [credenziali_provenienze](tabelle/credenziali_provenienze.md) — (scritta il 25-09-2026)
 - [email_account](tabelle/email_account.md) — La tabella `config.email_account` definisce gli **account SMTP** utilizzati dal sistema per l'invio di email. Ogni unita' organizzativa (reparto) puo' avere il proprio account mittente; un account con `unita_organizzativa_id = NULL` funge da **fallback di sistema**.
-- [email_allegato](tabelle/email_allegato.md) — La tabella `config.email_allegato` traccia i **file allegati** alle email. I file sono salvati su filesystem (non in DB); la tabella contiene solo i metadati e il percorso relativo.
-- [email_log](tabelle/email_log.md) — La tabella `config.email_log` registra **ogni email che il sistema ha provato a mandare**, conservando il corpo esattamente come inviato (dopo eventuali modifiche manuali dall'outbox), lo stato di invio, il contesto e l'ambito di visibilita'.
-- [email_outbox](tabelle/email_outbox.md) — La tabella `config.email_outbox` contiene le **bozze email** preparate dal sistema e modificabili dall'operatore prima dell'invio. Rappresenta il passaggio intermedio tra la generazione automatica dal template e l'invio effettivo.
-- [email_template](tabelle/email_template.md) — La tabella `config.email_template` contiene i **template email parametrizzabili** con variabili `{{...}}`. Ogni template puo' essere specializzato per reparto, tipo prestazione e lingua, con una catena di fallback a 5 livelli.
+- [email_allegato](tabelle/email_allegato.md) — La tabella `config.email_allegato` registra i **file allegati** a una mail. Il file non sta nel database: la riga porta i suoi dati (nome, formato, dimensione) e dove trovarlo.
+- [email_formati_ammessi](tabelle/email_formati_ammessi.md) — La tabella `config.email_formati_ammessi` è la lista dei formati di file che una mail può allegare: ogni riga indica un formato del vocabolario `config.formati_file`.
+- [email_log](tabelle/email_log.md) — La tabella `config.email_log` è il **registro** di ogni mail che il sistema ha provato a mandare: una riga per tentativo d'invio, col testo esattamente come è partito, il destinatario, l'esito e chi può vederla.
+- [email_outbox](tabelle/email_outbox.md) — La tabella `config.email_outbox` contiene le **bozze** delle mail che un operatore prepara, corregge e conferma prima dell'invio. È il passaggio fra il testo proposto dal template e la mail che parte.
+- [email_template](tabelle/email_template.md) — La tabella `config.email_template` contiene i **template email parametrizzabili** con variabili `{{...}}`. Ogni template puo' essere specializzato per tipo di documento, reparto, tipo prestazione e lingua.
 - [erogazioni_fonti](tabelle/erogazioni_fonti.md)
 - [esiti_flussi_pratiche](tabelle/esiti_flussi_pratiche.md) — Vocabolario **data-driven** degli **esiti** dei flussi operativi (il "verdetto" con cui un flusso si chiude, es. `POSITIVO`). Sostituisce l'enum che prima era **cablato** in piu' CHECK (`chk_flussi_esito`, ecc.): il motore fornisce il **meccanismo** (la tabella), i domini seedano i **valori**. Cosi' un dominio puo' aggiungere un esito senza toccare il codice del motore — decisivo per il **bivio-per-esito** (instradamento merce/servizi dello SMISTAMENTO) senza portare semantica di dominio in un CHECK di motore (layering).
 - [esposizioni_componente](tabelle/esposizioni_componente.md)
@@ -154,8 +155,24 @@ search:
 - [fn_applica_imposta_override](funzioni/fn_applica_imposta_override.md) — **Sostituisce le eccezioni di un utente** su una delle tre tabelle (aree, azioni, oggetti) con l'elenco dato, e ritorna quante ne scrive. Ha le regole dei tre verbi, ma **non chiede permessi**: è la primitiva sotto di loro, che chiedono il SUPER_ADMIN.
 - [fn_applica_lega_profilo_identita](funzioni/fn_applica_lega_profilo_identita.md) — Lega un'identità digitale a un profilo di accesso e ritorna l'id del legame. Ha le regole del legame, ma **non chiede permessi**: è la primitiva sotto il verbo [fn_lega_profilo_identita](/dbzero/config/funzioni/fn_lega_profilo_identita), che chiede il SUPER_ADMIN.
 - [fn_applica_scrivi_profilo_accesso](funzioni/fn_applica_scrivi_profilo_accesso.md) — Scrive un profilo di accesso per codice: lo crea, o ne aggiorna descrizione e campi; poi ne sostituisce le aree e le azioni se il chiamante le indica. Ritorna l'id. Ha le regole del profilo, ma **non chiede permessi**: è la primitiva sotto il verbo [fn_scrivi_profilo_accesso](/dbzero/config/funzioni/fn_scrivi_profilo_accesso), che chiede il SUPER_ADMIN.
+- [fn_check_email_allegato_documento](funzioni/fn_check_email_allegato_documento.md)
 - [fn_chiudi_email_sistema](funzioni/fn_chiudi_email_sistema.md)
 - [fn_consuma_token](funzioni/fn_consuma_token.md)
+- [fn_email_bozza_allega_documento](funzioni/fn_email_bozza_allega_documento.md)
+- [fn_email_bozza_allega_file](funzioni/fn_email_bozza_allega_file.md)
+- [fn_email_bozza_annulla](funzioni/fn_email_bozza_annulla.md)
+- [fn_email_bozza_conferma](funzioni/fn_email_bozza_conferma.md) — Conferma una bozza: da quel momento la mail è un tentativo d'invio sul registro, col testo e gli allegati che la bozza ha in quell'istante. Risponde la riga del registro appena nata, che l'applicazione spedisce.
+- [fn_email_bozza_crea](funzioni/fn_email_bozza_crea.md)
+- [fn_email_bozza_da_documento](funzioni/fn_email_bozza_da_documento.md) — Apre la bozza della mail che accompagna un documento stampato: l'operatore la trova già con l'azienda, la controparte, un destinatario proposto e i file della stampa allegati.
+- [fn_email_bozza_guard_limiti_allegati](funzioni/fn_email_bozza_guard_limiti_allegati.md)
+- [fn_email_bozza_modifica](funzioni/fn_email_bozza_modifica.md)
+- [fn_email_bozza_prendi](funzioni/fn_email_bozza_prendi.md)
+- [fn_email_bozza_togli_allegato](funzioni/fn_email_bozza_togli_allegato.md)
+- [fn_email_chiudi_esito](funzioni/fn_email_chiudi_esito.md) — Registra l'esito di un tentativo d'invio di una mail d'azienda, e ne porta le conseguenze dove servono: sul registro, sulla bozza e sulla storia dei documenti stampati che la mail allegava.
+- [fn_email_destinatari_proposti](funzioni/fn_email_destinatari_proposti.md) — Elenca a chi si propone di scrivere la mail di un documento stampato: i contatti con un indirizzo di posta delle parti del documento, col predefinito segnato.
+- [fn_email_esito_propaga](funzioni/fn_email_esito_propaga.md)
+- [fn_email_log_aperto_agli_allegati](funzioni/fn_email_log_aperto_agli_allegati.md)
+- [fn_email_log_scrivi_esito](funzioni/fn_email_log_scrivi_esito.md)
 - [fn_get_aliquota_iva](funzioni/fn_get_aliquota_iva.md) — (latest review 10-02-2026)   La funzione **`config.fn_get_aliquota_iva()`** restituisce l’aliquota IVA applicando l’eventuale override definito in `config.iva_stati` per lo Stato specificato.
 - [fn_get_natura_doc_fiscale_id](funzioni/fn_get_natura_doc_fiscale_id.md) — (rev 2026-08-18)
 - [fn_get_stati_doc_fiscale](funzioni/fn_get_stati_doc_fiscale.md) — (latest review 24-01-2026) La funzione **`config.fn_get_stati_doc_fiscale`** restituisce gli stati validi per **LOTTO** o **FATTURA**, con eventuale filtro sulle **transizioni ammesse**.
@@ -171,7 +188,7 @@ search:
 - [fn_pannello_scrivi](funzioni/fn_pannello_scrivi.md) — (scritta il 25-09-2026)
 - [fn_profilo_super_admin_id](funzioni/fn_profilo_super_admin_id.md) — (18-10-2026 — R-BE-11 del backend, regola del 2, ok di Tid; `brief-db-processi-accensione-per-ambiente` §6.15)
 - [fn_resolve_email_account](funzioni/fn_resolve_email_account.md) — Risolve l'account SMTP da utilizzare per l'invio di una email, dato il reparto (unita' organizzativa) del contesto. Implementa una catena di fallback a 2 livelli per garantire che ci sia sempre un account disponibile.
-- [fn_resolve_email_template](funzioni/fn_resolve_email_template.md) — Risolve il template email da utilizzare per un dato codice, reparto, tipo prestazione e lingua. Implementa una catena di fallback a 5 livelli che permette di specializzare i testi per reparto e tipo pratica mantenendo sempre un default di sistema.
+- [fn_resolve_email_template](funzioni/fn_resolve_email_template.md) — Sceglie il testo di una mail: dato il codice del template e le dimensioni della richiesta (lingua, tipo di documento, reparto, tipo di prestazione) risponde il template più specifico fra quelli che valgono.
 - [fn_scrivi_profilo_accesso](funzioni/fn_scrivi_profilo_accesso.md)
 - [fn_sigla_provincia_ammessa](funzioni/fn_sigla_provincia_ammessa.md)
 - [fn_slega_profilo_identita](funzioni/fn_slega_profilo_identita.md)
@@ -182,7 +199,11 @@ search:
 - [trgfn_area_model_relations_guard_un_livello](funzioni/trgfn_area_model_relations_guard_un_livello.md) — Guard `BEFORE INSERT OR UPDATE` (fase `a10`) di `config.area_model_relations`. Le relazioni fra oggetti hanno due livelli soli: la matrice dei permessi mostra un figlio accanto ai suoi padri, non un albero. Un oggetto che è figlio in una riga non può essere padre in un'altra, e viceversa.
 - [trgfn_comuni_protect_update](funzioni/trgfn_comuni_protect_update.md) — (latest review 29-12-25) Impedire la modifica dei campi chiave di `config.comuni` quando il comune e' gia' utilizzato nello stradario.
 - [trgfn_credenziali_guard_ultimo_super_admin](funzioni/trgfn_credenziali_guard_ultimo_super_admin.md) — (scritta il 25-09-2026)
+- [trgfn_email_allegato_guard_documento](funzioni/trgfn_email_allegato_guard_documento.md)
+- [trgfn_email_allegato_guard_formato](funzioni/trgfn_email_allegato_guard_formato.md)
 - [trgfn_email_allegato_guard_solo_bozza](funzioni/trgfn_email_allegato_guard_solo_bozza.md)
+- [trgfn_email_log_guard_registro](funzioni/trgfn_email_log_guard_registro.md)
+- [trgfn_email_outbox_guard_allegati_documento](funzioni/trgfn_email_outbox_guard_allegati_documento.md)
 - [trgfn_iva_guard_conti_iva](funzioni/trgfn_iva_guard_conti_iva.md) — * **Validazione contestuale**: eseguire controlli sui campi contabili prima di inserire o aggiornare un record in `config.iva`. * **Coerenza dei dati**: evitare associazioni errate tra codici IVA e conti di tipo sbagliato.
 - [trgfn_iva_stati_normalize](funzioni/trgfn_iva_stati_normalize.md) — (latest review 15-01-26) * **Impostare valori di default** per campi mancanti in `config.iva_stati` (ad esempio, assegnare `stato_id` da `config.stati` se `NEW.stato_id` è `NULL`). * **Pulire e normalizzare** ulteriori campi (es. trimming, uppercasing) seguendo le regole di business.
 - [trgfn_parameter_overrides_fk_surrogate_dispatch](funzioni/trgfn_parameter_overrides_fk_surrogate_dispatch.md) — (latest review 02-05-2026)
@@ -218,7 +239,7 @@ search:
 - [vw_codici_postali_lista](views/vw_codici_postali_lista.md)
 - [vw_comuni_lista](views/vw_comuni_lista.md)
 - [vw_email_account_seed](views/vw_email_account_seed.md)
-- [vw_email_in_coda](views/vw_email_in_coda.md) — (latest review 11-09-2026)
+- [vw_email_in_coda](views/vw_email_in_coda.md) — Risponde a una domanda sola: **«questa email è ancora in coda?»**, cioè il processo d'invio la deve ancora prendere in mano.
 - [vw_email_template_seed](views/vw_email_template_seed.md)
 - [vw_province_lista](views/vw_province_lista.md)
 - [vw_regioni_lista](views/vw_regioni_lista.md)

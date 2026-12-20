@@ -1,0 +1,86 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — lotto G: la superficie delle azioni di una stampa
+#   Brief: brief-db-email-documenti-stampati §5 lotto G (la capability per riga).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Il motivo per cui «Invia per email» e' spento su una stampa deve arrivare a chi
+#   disegna la riga insieme alla riga, non al clic. I documenti stampati non avevano
+#   una superficie delle azioni: nasce qui, con la prima.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   documenti.vw_documenti_generati_azioni: una riga per documento stampato che chi
+#   legge vede (security_invoker), con invia_email_blocco_reason e
+#   invia_email_blocco_reason_key, il primo motivo di
+#   script.fn_check_invia_email_documento. NULL = il gesto si puo' proporre.
+#   Sola lettura per l'applicazione.
+#
+# Rollback: la vista si toglie.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/documenti/20261219-59-create-vw-documenti-generati-azioni-mctit.yaml
+
+  - changeSet:
+      id: 20261219-59-create-vw-documenti-generati-azioni
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuova documenti.vw_documenti_generati_azioni: la superficie delle azioni di riga dei
+        documenti stampati, col motivo che spegne «invia per email».
+        Brief: brief-db-email-documenti-stampati, lotto G.
+      preConditions:
+        - onFail: HALT
+        - not:
+            - viewExists:
+                schemaName: documenti
+                viewName: vw_documenti_generati_azioni
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_check_invia_email_documento';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE VIEW documenti.vw_documenti_generati_azioni
+              WITH (security_invoker = true) AS
+              SELECT d.id AS documento_generato_id,
+                     (inv.motivi -> 0) ->> 'reason'     AS invia_email_blocco_reason,
+                     (inv.motivi -> 0) ->> 'reason_key' AS invia_email_blocco_reason_key
+                FROM documenti.documenti_generati d
+               CROSS JOIN LATERAL (SELECT script.fn_check_invia_email_documento(d.id) AS motivi) inv;
+
+              COMMENT ON VIEW documenti.vw_documenti_generati_azioni IS
+                  'Le azioni di riga sui documenti stampati: una riga per documento (documento_generato_id). invia_email_blocco_reason / invia_email_blocco_reason_key: il primo motivo di script.fn_check_invia_email_documento, la check che config.fn_email_bozza_da_documento solleva (AZIENDA_NON_SCELTA, SENZA_FILE). NULL = il gesto si puo'' proporre. E'' la superficie dell''azione INVIA_EMAIL_DOCUMENTO nel registro config.azioni_riga. security_invoker: ognuno vede i documenti del suo perimetro. Si filtra per documento_generato_id; le colonne del documento stanno in documenti.documenti_generati.';
+
+              REVOKE ALL ON TABLE documenti.vw_documenti_generati_azioni FROM PUBLIC;
+
+              DO $porta$
+              BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      -- I default privileges danno all'app anche la scrittura: la
+                      -- vista si legge soltanto.
+                      REVOKE ALL ON TABLE documenti.vw_documenti_generati_azioni FROM zeroerp_app;
+                      GRANT SELECT ON TABLE documenti.vw_documenti_generati_azioni TO zeroerp_app;
+                  END IF;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW IF EXISTS documenti.vw_documenti_generati_azioni;

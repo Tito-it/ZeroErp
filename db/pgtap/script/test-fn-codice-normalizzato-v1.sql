@@ -87,7 +87,7 @@ SELECT is(
               'config.fn_applica_scrivi_profilo_accesso(config.tipo_profilo_accesso,character varying,text,jsonb,jsonb,jsonb)',
               'script.fn_applica_crea_utente_tecnico(text,character varying,character varying)',
               'script.fn_riattiva_utente_tecnico(text,character varying)',
-              'config.fn_resolve_email_template(character varying,integer,integer,character varying)',
+              'config.fn_resolve_email_template(character varying,integer,integer,character varying,bigint)',
               'vendite.fn_canone_periodi(date,date,character varying,smallint,character varying,date,date)',
               'dbops.fn_pgtap_crea_ddt(bigint,bigint,character varying,bigint,bigint,date)',
               'dbops.fn_pgtap_crea_ddt_da_ordine(text,character varying,bigint,numeric,numeric,uuid,character varying,bigint,numeric,jsonb,date,character varying,date,jsonb)',

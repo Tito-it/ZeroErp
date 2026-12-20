@@ -1,86 +1,148 @@
-## Documentazione Concettuale -- Tabella `config.email_outbox`
+## 📘 Documentazione Concettuale – Tabella `config.email_outbox`
 
-> Vedi anche
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
-> [config.email_log](/dbzero/config/tabelle/email_log)
-> [config.email_template](/dbzero/config/tabelle/email_template)
-> [config.email_account](/dbzero/config/tabelle/email_account)
-> [config.email_allegato](/dbzero/config/tabelle/email_allegato)
-> [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche)
+> * [config.email_log](/dbzero/config/tabelle/email_log) — il registro: una riga per ogni tentativo d'invio della bozza
+> * [config.email_allegato](/dbzero/config/tabelle/email_allegato) — gli allegati della bozza
+> * [config.email_template](/dbzero/config/tabelle/email_template) — il testo da cui la bozza nasce
+> * [config.email_account](/dbzero/config/tabelle/email_account) — l'account da cui parte
+> * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — la controparte di cui la mail parla
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_scope_email_ambito](/dbzero/script/funzioni/fn_scope_email_ambito) — chi vede una mail
+> * [script.fn_scope_email_ambito_perimetro](/dbzero/script/funzioni/fn_scope_email_ambito_perimetro) — la regola d'ambito, per leggere e per scrivere
+>
+> Guide:
+>
+> * [Gestione Mail](/guide/gestione-mail) — il modello della posta, i permessi, la mail di un documento
 
 ---
 
 ### 🎯 Scopo Principale
 
-La tabella `config.email_outbox` contiene le **bozze email** preparate dal sistema e modificabili dall'operatore prima dell'invio. Rappresenta il passaggio intermedio tra la generazione automatica dal template e l'invio effettivo.
+La tabella `config.email_outbox` contiene le **bozze** delle mail che un operatore prepara, corregge e conferma prima
+dell'invio. È il passaggio fra il testo proposto dal template e la mail che parte.
 
 ---
 
-### Flusso operativo
+### La bozza si scrive solo dai verbi
 
+Nessuno inserisce o aggiorna una bozza a mano: ogni operazione ha la sua funzione, e ognuna controlla per prima cosa
+il permesso `invia_email` di chi la chiama.
+
+| Operazione | Funzione |
+| --- | --- |
+| nasce una bozza | `config.fn_email_bozza_crea`; per un documento stampato `config.fn_email_bozza_da_documento`, che la compone |
+| si corregge | `config.fn_email_bozza_modifica`: destinatario, copia, oggetto, corpo |
+| si allega e si toglie | `config.fn_email_bozza_allega_file`, `config.fn_email_bozza_allega_documento`, `config.fn_email_bozza_togli_allegato` |
+| si conferma | `config.fn_email_bozza_conferma` |
+| si annulla | `config.fn_email_bozza_annulla` |
+| si chiude con l'esito | `config.fn_email_chiudi_esito`, che scrive il registro e porta la bozza al suo stato |
+
+L'autore della bozza (`creato_da_user_id`) è chi la crea: lo scrive il verbo, non è un campo che si passa.
+
+---
+
+### ⭐ Lo stato parla di consegna, non di redazione
+
+```text
+DRAFT      la bozza si può modificare
+  → READY      confermata: è nato un tentativo sul registro
+      → SENT       il tentativo è riuscito
+      → SIMULATA   l'invio non è stato tentato, di proposito (sviluppo)
+      → DRAFT      il tentativo è fallito senza più riprove: l'operatore corregge e riconferma
+DRAFT → CANCELLED  annullata
 ```
-Template renderizzato
-  → Bozza DRAFT (oggetto e corpo pre-compilati, editabili)
-  → Operatore modifica testo, aggiunge CC, allega file
-  → Conferma → stato READY → invio effettivo → stato SENT
-  → (oppure) invio NON tentato, di proposito → stato SIMULATA
-  → (oppure) invio fallito → torna a DRAFT, perche' l'operatore riprovi
-  → (oppure) Annullamento → stato CANCELLED
-```
 
-Il dialog "Componi email" nel frontend mostra la bozza con editor HTML, permette modifiche e upload allegati.
+La colonna retrocede a `DRAFT` quando la consegna fallisce: descrive la consegna, non la scrittura del testo. Per
+questo ha `SIMULATA`, gemella del valore omonimo del registro: una mail mostrata a video non è stata consegnata, e
+`SENT` direbbe il contrario.
 
-#### ⭐ Questa colonna parla di CONSEGNA, non di redazione
-
-Sembra il ciclo di vita di una bozza — e i nomi lo suggeriscono — ma **non lo e'**: lo dice il ramo che su fallimento dell'invio riporta la bozza a `DRAFT`. Una colonna che retrocede quando la consegna fallisce sta descrivendo la consegna.
-
-⇒ Da qui `SIMULATA` (changeSet `20260911-07`, 2026-09-11): quando la mail viene mostrata invece che spedita, la bozza **non e' stata consegnata**, e scrivere `SENT` direbbe il contrario. E' il gemello del valore omonimo su [config.email_log](/dbzero/config/tabelle/email_log), dove sta la spiegazione per esteso.
-
-⚠️ Le due righe sono legate da `email_log_id`: allargare il vocabolario di una sola delle due le avrebbe fatte dissentire sulla **stessa** spedizione, in modo leggibile a occhio nudo.
+`email_log_id` punta all'**ultimo tentativo**: si scrive alla conferma, e resta anche quando la bozza torna `DRAFT`.
+Finché un tentativo può ancora essere riprovato dal processo d'invio, la bozza resta `READY`.
 
 ---
 
-### Ambito di visibilita'
+### Il destinatario può mancare, finché è una bozza
 
-Come per `email_log`, ogni bozza ha un `ambito` (SISTEMA, REPARTO, OPERATORE) che determina chi puo' vederla e modificarla:
-
-* **SISTEMA**: solo admin -- per email di infrastruttura
-* **REPARTO**: operatori dell'unita' organizzativa -- per comunicazioni del reparto. Richiede `unita_organizzativa_id` NOT NULL (CHECK constraint)
-* **OPERATORE**: solo chi l'ha creata -- per comunicazioni personali. Richiede `creato_da_user_id` NOT NULL (CHECK constraint)
-
-La regola è la stessa di `email_log`, applicata dal database (policy `rls_email_outbox_ambito`, funzione [`script.fn_scope_email_ambito`](/dbzero/script/funzioni/fn_scope_email_ambito)). Vale per leggere, modificare e spedire:
-
-* il proprietario della bozza è **`creato_da_user_id`**, cioè chi l'ha preparata. `auth_user_id` è l'utente di cui la mail parla, e all'invio si copia sul log;
-* «admin» è il super admin; sulle bozze `REPARTO` e `OPERATORE` l'azienda deve essere anche nel perimetro di chi guarda;
-* nessun processo automatico legge le bozze: qui non c'è l'eccezione per `send_pending_emails` che c'è sul log.
+Una bozza nasce anche senza destinatario: l'operatore lo scrive prima di confermare. In `READY`, `SENT` e `SIMULATA`
+il destinatario c'è sempre, e la conferma di una bozza che non lo ha è rifiutata.
 
 ---
 
-### Collegamento a pratica
+### La controparte: di chi parla la mail
 
-Il campo `pratica_id` collega la bozza a una pratica. Quando l'operatore clicca "Nuova comunicazione" dalla scheda pratica, la bozza viene creata con `pratica_id` pre-impostato e il template risolto per tipo prestazione + reparto.
+`soggetto_ruolo_id` è il cliente o il fornitore di cui la mail parla, e serve allo storico della controparte. Non è il
+destinatario: i destinatari sono liberi. Per la mail di un documento la controparte è quella del documento e la scrive
+il verbo. Alla conferma passa sul registro.
 
----
-
-### Cross-reference con email_log
-
-Dopo l'invio effettivo:
-
-* `email_outbox.email_log_id` punta al record di log creato
-* `email_log.email_outbox_id` punta alla bozza di origine
-
-Questa relazione bidirezionale permette di navigare in entrambe le direzioni: dalla bozza al log e viceversa.
+Una mail ha una sola controparte e una sola azienda: gli allegati che citano un documento stampato devono essere di
+quell'azienda e di quella controparte, e il database rifiuta anche il cambio di azienda o di controparte sulla bozza
+che li renderebbe incoerenti.
 
 ---
 
-### Vincoli e regole
+### Chi vede e chi scrive una bozza
 
-* CHECK: `stato IN ('DRAFT', 'READY', 'SENT', 'CANCELLED', 'SIMULATA')` -- `SIMULATA` dal 2026-09-11
-* CHECK: `ambito IN ('SISTEMA', 'REPARTO', 'OPERATORE')`
-* CHECK: se `ambito = 'REPARTO'` allora `unita_organizzativa_id IS NOT NULL`
-* CHECK: se `ambito = 'OPERATORE'` allora `creato_da_user_id IS NOT NULL`
-* Una bozza si **elimina** solo in `DRAFT`. Spedita, simulata, in partenza o annullata resta al suo posto: si annulla, non si cancella
-* FK NO ACTION su account, template, reparto, pratica
-* FK SET NULL su `email_log_id` (cross-reference)
+Ogni bozza ha un `ambito`:
+
+* `SISTEMA`: solo il super admin. Non ha un'azienda;
+* `REPARTO`: chi sta nel reparto della bozza, e il super admin. Vuole il reparto;
+* `OPERATORE`: chi l'ha creata, e il super admin. Vuole l'autore.
+
+Le bozze `REPARTO` e `OPERATORE` sono di un'azienda, e si vedono e si scrivono solo **dentro quell'azienda**: il
+perimetro di chi guarda deve essere di una sola azienda, ed essere quella. Chi ne ha più di una, o tutte come il
+super admin, deve sceglierne una; senza, non vede posta d'azienda, nemmeno la propria.
+
+Chi ha il permesso `consulta_email_tutte` **legge** anche le bozze di reparto e personali dei colleghi, dentro
+l'azienda scelta. Non le scrive: le scritture seguono la sola regola d'ambito.
+
+Nessun processo automatico apre le bozze.
+
+---
+
+### Una bozza si elimina solo se non ha lasciato traccia
+
+Si elimina solo una bozza in `DRAFT` che non ha mai avuto un tentativo. Una bozza con un tentativo sul registro, anche
+tornata `DRAFT`, non si elimina: si annulla. Spedita, simulata, in partenza o annullata resta al suo posto.
+
+---
+
+### Codici errore
+
+* `E_EMAIL_BOZZA_NOT_FOUND` — la bozza non esiste, o chi chiama non la vede: la stessa risposta nei due casi.
+* `E_EMAIL_NON_BOZZA` — la mail non è più in `DRAFT`.
+* `E_EMAIL_BOZZA_SENZA_DESTINATARIO` — si conferma una bozza senza destinatario.
+* `E_EMAIL_ACCOUNT_NON_CONFIGURATO` — alla conferma non c'è un account acceso da cui spedire.
+* `E_DELETE_EMAIL_CON_TENTATIVI` — si elimina una bozza che ha già un tentativo sul registro.
+* `E_EMAIL_ALLEGATO_ALTRA_AZIENDA`, `E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE` — il cambio di azienda o di controparte
+  lascerebbe un documento allegato che non è più della mail.
+
+---
+
+### Test
+
+* `db/pgtap/config/test-email-verbi-bozza-v1.sql` — i verbi: il permesso in ognuno, la nascita, la modifica, gli
+  allegati e i loro limiti, la conferma, l'annullamento.
+* `db/pgtap/config/test-email-esito-v1.sql` — la bozza chiusa dall'esito, e riportata a `DRAFT` sul fallimento.
+* `db/pgtap/config/test-email-colonne-forma-v1.sql` — il destinatario facoltativo in bozza, la controparte.
+* `db/pgtap/config/test-email-guard-solo-bozza.sql` — che cosa si può fare fuori dalla bozza.
+* `db/pgtap/rls/test-rls-email-ambito-reparto-operatore.sql` — l'ambito, l'azienda scelta, la lettura allargata.
+
+---
+
+### Note di migrazione
+
+* 2026-09-06 — l'ambito diventa una regola del database, con l'azienda come seconda dimensione.
+* 2026-09-11 — nasce `SIMULATA`: prima una mail solo mostrata a video risultava `SENT`.
+* 2026-12-20 — con la mail del documento stampato: la controparte, il destinatario facoltativo in bozza, i verbi come
+  unica strada di scrittura, la posta dentro un'azienda scelta anche per il super admin, la lettura allargata.
+
+---
+
+{% include-markdown "signature-core.md" %}

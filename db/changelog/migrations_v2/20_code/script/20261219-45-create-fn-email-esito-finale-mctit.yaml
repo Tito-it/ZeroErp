@@ -1,0 +1,95 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — lotto E: quando un invio ha finito
+#   Brief: brief-db-email-documenti-stampati §2.7 (W17), §3-bis (D-18), §5 lotto E.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   «Tentativi esauriti» e «esito finale» li devono dire tre lettori: la vista della
+#   coda (che cosa il job deve ancora prendere), il guard del registro (una riga chiusa
+#   non cambia piu' esito) e il verbo dell'esito (quando la bozza torna all'operatore,
+#   quando nasce l'evento sul documento). Scritti tre volte divergono alla prima
+#   modifica: stanno qui, una volta.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · script.fn_email_tentativi_esauriti(tentativi, max_tentativi): i tentativi fatti
+#     hanno raggiunto il massimo della riga;
+#   · script.fn_email_esito_finale(stato, tentativi, max_tentativi): la riga non
+#     cambiera' piu' esito. SENT e SIMULATA lo sono sempre; FAILED e RETRY lo sono a
+#     tentativi esauriti; PENDING non lo e' mai;
+#   · pure: IMMUTABLE, nessuna lettura. NULL in ingresso -> NULL: chi le chiama passa
+#     colonne NOT NULL.
+#
+# Rollback: le due funzioni si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261219-45-create-fn-email-esito-finale-mctit.yaml
+
+  - changeSet:
+      id: 20261219-45-create-fn-email-esito-finale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuove script.fn_email_tentativi_esauriti e script.fn_email_esito_finale: la sede unica di
+        «questa riga del registro delle mail non cambiera' piu' esito».
+        Brief: brief-db-email-documenti-stampati, lotto E (W17).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname IN ('fn_email_tentativi_esauriti', 'fn_email_esito_finale');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_email_tentativi_esauriti(
+                  p_tentativi     config.email_log.tentativi%TYPE,
+                  p_max_tentativi config.email_log.max_tentativi%TYPE
+              )
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              RETURN p_tentativi >= p_max_tentativi;
+
+              COMMENT ON FUNCTION script.fn_email_tentativi_esauriti(config.email_log.tentativi%TYPE, config.email_log.max_tentativi%TYPE) IS
+                'Predicato puro: i tentativi di invio fatti hanno raggiunto il massimo della riga del registro (config.email_log.tentativi >= max_tentativi). Sede unica di «tentativi esauriti»: la compone script.fn_email_esito_finale. IMMUTABLE, nessuna lettura; NULL in ingresso -> NULL.';
+
+              CREATE FUNCTION script.fn_email_esito_finale(
+                  p_stato         config.email_log.stato%TYPE,
+                  p_tentativi     config.email_log.tentativi%TYPE,
+                  p_max_tentativi config.email_log.max_tentativi%TYPE
+              )
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              RETURN CASE
+                         WHEN p_stato IN ('SENT', 'SIMULATA') THEN true
+                         WHEN p_stato IN ('FAILED', 'RETRY')
+                              THEN script.fn_email_tentativi_esauriti(p_tentativi, p_max_tentativi)
+                         WHEN p_stato = 'PENDING' THEN false
+                     END;
+
+              COMMENT ON FUNCTION script.fn_email_esito_finale(config.email_log.stato%TYPE, config.email_log.tentativi%TYPE, config.email_log.max_tentativi%TYPE) IS
+                'Predicato puro: una riga del registro delle mail (config.email_log) non cambiera'' piu'' esito. SENT e SIMULATA sono finali sempre; FAILED e RETRY lo sono a tentativi esauriti (script.fn_email_tentativi_esauriti), e prima il processo d''invio li riprende; PENDING non lo e'' mai. Sede unica della regola: la leggono il guard del registro (config.trgfn_email_log_guard_registro), che non lascia cambiare l''esito di una riga finale, e chi deve sapere se una mail e'' ancora in viaggio. Uno stato fuori dal vocabolario -> NULL. IMMUTABLE, nessuna lettura.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_email_esito_finale(character varying, integer, integer);
+              DROP FUNCTION IF EXISTS script.fn_email_tentativi_esauriti(integer, integer);

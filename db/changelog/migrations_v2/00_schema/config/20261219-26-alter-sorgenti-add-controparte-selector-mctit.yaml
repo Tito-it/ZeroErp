@@ -1,0 +1,134 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — lotto A: la controparte nel catalogo delle sorgenti
+#   Brief: brief-db-email-documenti-stampati §2.2, §3 (D-11), §3-bis (D-25), §2.7 (W8, W9).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   «Di chi e' questo documento» non ha una sede: ogni tabella di documento porta piu'
+#   colonne di parte (su una bolla: destinatario, mittente, vettore, conto), e quale sia
+#   la CONTROPARTE non si legge dalla presenza di una colonna. Sulla bolla di vendita e'
+#   il destinatario, su quella d'acquisto il mittente. E' un dato del tipo di documento,
+#   e sta nel catalogo dei tipi, accanto a key_selector e label_selector.
+#
+# ── LA FORMA ────────────────────────────────────────────────────────
+#   * controparte_selector: il NOME della colonna della target_table che porta la
+#     controparte. NULL = il tipo non ha una controparte (inventario, distinta, mail).
+#     La colonna dichiarata e' un ruolo (FK a una colonna verso
+#     anagrafiche.soggetti_ruoli.id) oppure un conto (FK a una colonna verso
+#     anagrafiche.billing_account.id): quale dei due lo dice la FK, non il nome.
+#   * altre_parti_selector: i nomi delle colonne che portano le ALTRE parti del
+#     documento (il vettore della bolla, l'agente dell'ordine). Non sono la controparte:
+#     sono destinatari possibili di una comunicazione. NULL = nessuna. Ogni colonna e'
+#     un ruolo, anche quando la sua FK punta alla specializzazione del ruolo
+#     (anagrafiche.vettori.soggetto_ruolo_id).
+#   * Tutte e due nullable, senza default: i valori li porta il mirror del CSV
+#     (80_data, 20251002-21), che gira dopo. Il NULL e' un valore del modello, non un
+#     «da riempire»: nessun NOT NULL in 90_end.
+#   * I CHECK sono di sola forma (identificatore, lista non vuota e senza ripetizioni
+#     della controparte). Che la colonna esista e abbia la FK giusta non lo puo' dire un
+#     CHECK: lo asserisce config/test-grammatica-catalogo-sorgenti-entita-v1, e a
+#     runtime lo rifiuta script.fn_get_sorgente_controparte_sr_id (E_SORG_CONF).
+#
+# Rollback: le due colonne si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261219-26-alter-sorgenti-add-controparte-selector-mctit.yaml
+
+  - changeSet:
+      id: 20261219-26-alter-sorgenti-add-controparte-selector
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Aggiunge config.sorgenti.controparte_selector (la colonna della target_table che porta la
+        controparte del documento) e altre_parti_selector (le colonne delle altre parti: vettore,
+        agente). I valori dal CSV. Brief: brief-db-email-documenti-stampati, lotto A (D-11, D-25).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                schemaName: config
+                tableName: sorgenti
+            - not:
+                - columnExists:
+                    schemaName: config
+                    tableName: sorgenti
+                    columnName: controparte_selector
+            - not:
+                - columnExists:
+                    schemaName: config
+                    tableName: sorgenti
+                    columnName: altre_parti_selector
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.sorgenti
+                ADD COLUMN controparte_selector character varying(63),
+                ADD COLUMN altre_parti_selector text[];
+
+              ALTER TABLE config.sorgenti
+                ADD CONSTRAINT chk_sorgenti_controparte_selector_identificatore
+                CHECK (controparte_selector IS NULL
+                       OR controparte_selector::text ~ '^[a-z_][a-z0-9_]*$');
+
+              -- La lista: non vuota, una dimensione, ogni voce un identificatore, nessuna voce
+              -- ripetuta, e la controparte non e' anche un'«altra parte».
+              -- ⚠️ array_to_string salta i NULL: la voce NULL la ferma array_position.
+              ALTER TABLE config.sorgenti
+                ADD CONSTRAINT chk_sorgenti_altre_parti_selector_forma
+                CHECK (altre_parti_selector IS NULL
+                       OR (array_ndims(altre_parti_selector) = 1
+                           AND cardinality(altre_parti_selector) > 0
+                           AND array_position(altre_parti_selector, NULL) IS NULL
+                           AND array_to_string(altre_parti_selector, ',')
+                               ~ '^[a-z_][a-z0-9_]*(,[a-z_][a-z0-9_]*)*$'
+                           AND (controparte_selector IS NULL
+                                OR NOT (controparte_selector::text = ANY (altre_parti_selector)))));
+
+              ALTER TABLE config.sorgenti
+                ADD CONSTRAINT chk_sorgenti_parti_sotto_documento
+                CHECK ((controparte_selector IS NULL AND altre_parti_selector IS NULL)
+                       OR target_table IS NOT NULL);
+
+              COMMENT ON COLUMN config.sorgenti.controparte_selector IS
+                  'Il nome della colonna della target_table che porta la CONTROPARTE del documento: '
+                  'di chi e'' il documento, e quindi in quale storico finisce una comunicazione che '
+                  'lo riguarda. La colonna dichiarata e'' un ruolo (una FK a una colonna verso '
+                  'anagrafiche.soggetti_ruoli.id) oppure un conto (verso '
+                  'anagrafiche.billing_account.id, tradotto nel suo ruolo): quale dei due lo dice '
+                  'la FK, non il nome. NULL = il tipo non ha una controparte. Non si legge dalla '
+                  'presenza di una colonna, perche'' i candidati sono piu'' d''uno: sulla bolla di '
+                  'vendita la controparte e'' il destinatario, su quella d''acquisto il mittente. '
+                  'La legge script.fn_get_sorgente_controparte_sr_id, che solleva E_SORG_CONF se la '
+                  'colonna non esiste o non ha quella FK; lo asserisce sul seed '
+                  'config/test-grammatica-catalogo-sorgenti-entita-v1. Il valore sta nel CSV '
+                  '80_data/sql/config/sorgenti.csv.';
+
+              COMMENT ON COLUMN config.sorgenti.altre_parti_selector IS
+                  'I nomi delle colonne della target_table che portano le ALTRE parti del '
+                  'documento, quelle che non sono la controparte: il vettore della bolla, '
+                  'l''agente dell''ordine. Sono destinatari possibili di una comunicazione sul '
+                  'documento, e non decidono di chi e''. Ogni colonna porta un ruolo: una FK a '
+                  'una colonna verso anagrafiche.soggetti_ruoli.id, o verso la colonna di una '
+                  'specializzazione che a sua volta e'' FK di soggetti_ruoli.id '
+                  '(anagrafiche.vettori.soggetto_ruolo_id). NULL = nessuna; la lista non e'' mai '
+                  'vuota e non ripete la controparte. La legge script.fn_get_sorgente_altre_parti. '
+                  'Il valore sta nel CSV 80_data/sql/config/sorgenti.csv, come letterale di array.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE config.sorgenti
+                DROP COLUMN altre_parti_selector,
+                DROP COLUMN controparte_selector;

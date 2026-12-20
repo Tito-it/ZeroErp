@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.azioni_processo`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -35,7 +35,7 @@ Le azioni rappresentano **operazioni puntuali** che richiedono abilitazione espl
 | `area_id` | Area funzionale a cui appartiene l'azione (raggruppamento UI) |
 | `permission_codename` | Chiave tecnica immutabile — riferimento al codename in `django.auth_permission` |
 | `pericolosa` | Flag per azioni critiche: la UI mostra un warning aggiuntivo |
-| `livello_minimo_area` | Il livello d'area che l'operatore deve avere perché l'azione valga: `TUTTO` (default, l'azione scrive) o `LETTURA` (l'azione consulta o esporta). Mai `BLOCCATO`. Dal 04-10-2026 |
+| `livello_minimo_area` | Il livello d'area che l'operatore deve avere perché l'azione valga: `TUTTO` (default, l'azione scrive), `LETTURA` (l'azione consulta o esporta) o `BLOCCATO`, che dichiara un'azione **senza tetto d'area**: vale per chi ce l'ha abilitata, qualunque sia il suo livello sull'area. È il valore delle azioni che stanno in un'area ma le usa chi lavora in altre, come `invia_email` |
 
 **Nota:** `permission_codename` fa le veci di `codice_interno` (chiave tecnica immutabile). Le azioni nascono nel codice Django (`Meta.permissions`) e questa tabella le rende visibili e gestibili nell'interfaccia admin.
 
@@ -103,6 +103,7 @@ l'hanno (brief-db-porte-aperte-dalla-sola-guc, giro 10-quater, 2026-11-27).
    altrimenti negata
 2. E IN OGNI CASO il tetto d'area: l'azione vale solo se il livello
    dell'operatore sull'area dell'azione arriva a livello_minimo_area
+   (minimo BLOCCATO = l'azione non ha tetto: ogni livello arriva)
 ```
 
 Il super admin passa prima di tutto. Un'azione abilitata ma fermata dall'area

@@ -2,7 +2,57 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-20
 
-**Riparte: Tid, col via allo sviluppo.** La seconda verifica critica (2026-12-20, §2.7), fatta sul catalogo e sul
+**Riparte: il team BE/FE, con le richieste del §7** (il giro BE e il giro FE dell'analisi, §6.2 e §6.3). Il giro DB
+è committato (2026-12-20): prima serve il push di Tid.
+
+Il lato DB è **chiuso e applicato il 2026-12-20**: lotti **A … H**, il preambolo comune del lotto C e la D-33,
+quaranta changeSet `20261219-26 … -65`. Migrazione applicata, pgTAP verdi e doc auto-generata rigenerata da Tid lo
+stesso giorno. ⚠️ **`/verifica-db` non è stata fatta, per decisione di Tid (2026-12-20): si procede senza.** Lo
+stato, l'elenco, i limiti della prova sullo scratch e ciò che è emerso scrivendo stanno in **§5-bis**.
+
+* ✅ **D-33 presa da Tid il 2026-12-20 (§5-bis.3):** `invia_email` non ha tetto d'area. Si toglie il vincolo sul
+  minimo d'area e l'azione è seminata con `BLOCCATO`, che si legge «senza tetto» (`20261219-64`, `-65`). Scritta e
+  provata lo stesso giorno.
+* ⚠️ **Il DB è cambiato per primo, e il BE di oggi è rotto su due percorsi** (§7) finché non arriva il suo giro: il
+  secondo invio dopo un fallimento, e la rimozione di un allegato già agganciato a un tentativo.
+* ⚠️ **Che cosa la prova sullo scratch non aveva visto** (§5-bis.2): il runner come applicazione sotto la RLS vera
+  e il caricatore dei CSV, coperti ora dall'apply e dai pgTAP verdi di Tid. Restano non fatti l'`EXPLAIN` come
+  applicazione e la propagazione dell'esito chiamata dal job vero: si vedono nel giro BE.
+
+> ✅ **Fatto il 2026-12-20 — il preambolo comune del lotto C.** `script.fn_sorgente_documento_richiesto`
+> (`20261219-62`), i `-28` e `-29` riscritti sopra, la gemella ricreata sopra nel `-63` (che prende il posto del
+> changeSet del solo commento). Com'è andata, e i due punti in cui differisce da questa nota, in §5-bis.3. Il testo
+> della richiesta resta qui sotto com'era.
+>
+> ⛔ **Da fare prima dell'apply — il preambolo comune del lotto C** (Tid, 2026-12-20, dalla revisione dello schema
+> `script`, [brief-db-revisione-script](brief-db-revisione-script.md) §4.1, EH-12; riletto sui corpi dalla sessione
+> DB lo stesso giorno).
+>
+> * **Il fatto.** `fn_get_sorgente_controparte_sr_id` (`20261219-28`) e `fn_get_sorgente_altre_parti` (`-29`)
+>   ricopiano dalla gemella `fn_get_sorgente_emittente_sr_id` lo stesso preambolo: il controllo del tipo
+>   (`E_SORG_CONF`), `config.fn_sorgente_livelli` col controllo «attiva e con tabella» (`E_SORG_CONF`), la chiave
+>   (`E_SORG_KEY_MISSING`), `script.fn_sorgente_documento`. Tre copie della stessa regola: la regola del 2 è
+>   passata. Le copie divergono già: per il documento che **non esiste** l'emittente solleva
+>   `E_SORG_EMITTENTE_NON_RISOLTO` (fuso con «documento senza emittente»), le due nuove `E_SORG_NOT_FOUND`. La
+>   domanda «il documento esiste?» ha due risposte secondo la parte che si chiede.
+> * **La correzione.** Un BB in `script` che, dati tipo e chiave, fa i tre controlli, risolve il documento e
+>   restituisce codice, tabella (relid, schema, nome) e id; documento inesistente → **un** codice,
+>   `E_SORG_NOT_FOUND`. Le tre funzioni lo chiamano e tengono solo la parte loro: quale colonna, come tradurla.
+>   I `-28` e `-29` non sono applicati né committati: si riscrivono, nessun changeSet di correzione.
+> * **La gemella entra nello stesso giro** (le copie si ritirano con l'estrazione): il lotto H la ricrea già (D-27,
+>   stessa firma), e la ricrea sopra il BB. ⚠️ **Garanzia che cambia:** su un documento inesistente
+>   `fn_get_sorgente_emittente_sr_id` risponderà `E_SORG_NOT_FOUND`; `E_SORG_EMITTENTE_NON_RISOLTO` resta per il
+>   documento senza emittente. Lettori del codice al 2026-12-20: nessuna funzione DB; il pgTAP
+>   `vendite/test-sorgente-testate-due-grammatiche-v1`; nel backend solo i file generati
+>   (`error_policies_generated.py`, `error_messages_fallback.py`). Al team BE/FE si chiede di censire i lettori che
+>   contano su quel codice per il documento inesistente (§7).
+> * **Fuori da questa correzione.** La scelta della colonna resta com'è: l'emittente per presenza in un elenco
+>   scritto nel codice, la controparte per dichiarazione nel catalogo (`controparte_selector`). Dichiarare anche
+>   la colonna dell'emittente nel catalogo è un cambio di modello: resta nel brief della revisione (Q-S-5).
+> * **Presidio.** `test-sorgente-controparte-v1` e il pgTAP della gemella provano lo stesso codice sul documento
+>   inesistente per le tre parti.
+
+⚠️ Il resto di questo paragrafo è la storia prima del via. La seconda verifica critica (2026-12-20, §2.7), fatta sul catalogo e sul
 codice BE dopo le D-15 … D-27, ha trovato diciotto fatti: tredici correggono il testo dei lotti, cinque chiedevano
 una scelta (D-28 … D-32, §3-ter), e Tid le ha accolte tutte come proposte lo stesso giorno. Il giro non è iniziato,
 e nessun changeSet è scritto. Al via la sessione DB parte dal lotto 0 (§6), poi i lotti A … H (§5), letti insieme
@@ -21,20 +71,21 @@ poi i lotti A … H (§5).
 | 1-quater | ✅ Tid | D-15 … D-27, accolte come proposte (2026-12-20) | §3-bis | — |
 | 1-quinquies | ✅ sessione DB | La seconda verifica critica: le correzioni e le scelte (2026-12-20) | §2.7, §3-ter | — |
 | 1-sexies | ✅ Tid | D-28 … D-32, accolte come proposte (2026-12-20) | §3-ter | — |
-| 1-bis | Tid | Il via allo sviluppo | — | — |
-| 2 | sessione DB | Il giro: pgTAP rossi, changeSet per lotti, prova sullo scratch, doc `manual/` e guide | §5, §6 | 1-bis |
-| 3 | sessione DB | `/verifica-db`, in una sessione nuova | — | 2 |
-| 4 | Tid | Apply, `ci_apply`, pgTAP verdi, doc auto-generata, commit | — | 3 |
-| 5 | team BE/FE | Il giro BE e il giro FE dell'analisi, con le richieste del §7 | analisi §6.2, §6.3; qui §7 | 4 |
+| 1-bis | ✅ Tid | Il via allo sviluppo (2026-12-20) | — | — |
+| 1-septies | Tid | ✅ D-33: `invia_email` senza tetto d'area, la (b) — 2026-12-20 | §5-bis.3 | — |
+| 2 | ✅ sessione DB | Il giro: pgTAP rossi, changeSet per lotti, prova sullo scratch, doc `manual/` e guide. Lotti A … H (2026-12-20) | §5, §5-bis, §6 | — |
+| 2-bis | ✅ sessione DB | Il preambolo comune del lotto C in un BB; `-28`, `-29` riscritti, la gemella sul BB (2026-12-20) | nota in testa, §5-bis.3 | — |
+| 3 | ~~sessione DB~~ | ~~`/verifica-db`, in una sessione nuova~~: non fatta, decisione di Tid (2026-12-20) | — | — |
+| 4 | ✅ Tid | Apply, pgTAP verdi, doc auto-generata (2026-12-20). Resta il commit | — | — |
+| 5 | ⏭️ team BE/FE | Il giro BE e il giro FE dell'analisi, con le richieste del §7 | analisi §6.2, §6.3; qui §7 | il commit di Tid |
 | 6 | sessione DB | Archiviazione di questo brief; l'analisi resta aperta fino al collaudo | — | 5 |
 
-**Decisioni aperte di Tid:** nessuna. Prese: D-28 … D-32, come proposte (2026-12-20, §3-ter); D-11 … D-14, come proposte (2026-12-19), con
+**Decisioni aperte di Tid:** nessuna. Prese: D-33, la (b) (2026-12-20, §5-bis.3); D-28 … D-32, come proposte (2026-12-20, §3-ter); D-11 … D-14, come proposte (2026-12-19), con
 la D-12 e la D-13 corrette dalla verifica (§3); la correzione del COMMENT di `fn_get_sorgente_emittente_sr_id` entra
 nel giro (2026-12-19, §5 lotto H); D-15 (a, b, c) … D-27, come proposte (2026-12-20, §3-bis), con la D-11, la D-15c,
 la D-21 e la D-25 corrette dalla seconda verifica (§2.7 W8, W6, W2, W9).
-**Da committare:** la seconda verifica e le sue decisioni (§2.7, §3-ter e i marcatori ⚠️ di questo brief), la testata di
-[analisi-email-documenti-stampati](analisi-email-documenti-stampati.md) e la riga del cantiere in
-`.codex/PROJECT_CONTEXT.md` (2026-12-20). Il resto è già committato.
+**Da committare:** niente finché il giro non è verificato (`/verifica-db`): i file dei lotti A … H (§5-bis.1), le
+guide, le pagine `manual/` e questo brief restano nell'albero di lavoro. Il commit lo decide Tid.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-19, su richiesta di Tid. **A chi:** Tid, poi la sessione DB
 > che costruisce, poi il team BE/FE.
@@ -73,6 +124,12 @@ la D-21 e la D-25 corrette dalla seconda verifica (§2.7 W8, W6, W2, W9).
 > | [configurazione-e-gestione-parametri](../../guide/configurazione-e-gestione-parametri.md) | ⚠️ mancava, trovata dalla seconda verifica per `config.parameters` (D-26): **coerente**, i due parametri nuovi sono parametri tabellari come gli altri (§2.7 W14) |
 > | [gestione-mail](../../guide/gestione-mail.md), dalla seconda verifica | **indietro** anche in §«Allegati» (formati e limiti dal DB: D-14, D-26), §«Coda email e retry» (chi riprova: D-28; la `PENDING` in invio: D-21) e §«Settings Django» (i due limiti). Si aggiornano nel lotto H |
 >
+> **Esito del lotto H (2026-12-20):** `gestione-mail`, `documenti-e-stampe` e `sorgente-polimorfa` aggiornate allo
+> stato del database; le altre restano coerenti. Rilanciato `scripts/guide_coinvolte.py` sugli oggetti del lotto G
+> e del preambolo: escono in più `righe-del-documento`, `modello-documento-di-vendita` e la nota
+> `anagrafiche/_copia-indirizzo` per `config.azioni_riga` (**coerenti**: una riga in più nel registro delle azioni
+> di riga), `integrazione-ai` e `tx_id_implementation_guide` per `config.parameters` (**coerenti**).
+>
 > **Orfano:** `script.fn_scope_email_ambito` (e la sua gemella `_perimetro`): è la regola di chi vede una mail, un
 > concetto del dominio. La guida `gestione-mail` ne descrive il contenuto senza nominarla: il lotto H la aggiunge
 > al suo «Vedi anche». Con la seconda verifica anche `config.vw_email_in_coda`, la sede di «che cosa è in coda»
@@ -92,17 +149,27 @@ la D-21 e la D-25 corrette dalla seconda verifica (§2.7 W8, W6, W2, W9).
   * [x] La seconda verifica critica: correzioni nel brief (§2.7) — 2026-12-20
   * [x] D-28 … D-32, le scelte della seconda verifica (§3-ter) — 2026-12-20
 * **Fase 1 — Il giro DB** (sessione DB, §5)
-  * [ ] Lotto 0: i pgTAP rossi (§6)
-  * [ ] Lotto A: cataloghi e vocabolari
-  * [ ] Lotto B: le colonne
-  * [ ] Lotto C: la controparte del documento
-  * [ ] Lotto D: chi vede le mail, dentro un'azienda scelta
-  * [ ] Lotto E: i guard, e il registro immutabile
-  * [ ] Lotto F: il template per sorgente
-  * [ ] Lotto G: i verbi e la capability
-  * [ ] Lotto H: doc `manual/` e guide
-* **Fase 2 — Verifica e apply** (`/verifica-db`, poi Tid)
-* **Fase 3 — Le richieste al BE/FE** (§7), consegnate con l'apply
+  * [x] Lotto 0: i pgTAP rossi (§6), scritti lotto per lotto insieme ai changeSet — 2026-12-20
+  * [x] Lotto A: cataloghi e vocabolari — 2026-12-20
+  * [x] Lotto B: le colonne — 2026-12-20 (l'`EXPLAIN` come applicazione dello storico si fa col suo lettore, lotto G)
+  * [x] Lotto C: la controparte del documento — 2026-12-20
+  * [x] Lotto D: chi vede le mail, dentro un'azienda scelta — 2026-12-20 (provato con la RLS forzata sullo
+    scratch; l'`EXPLAIN` come applicazione resta al runner di Tid, §5-bis.2)
+  * [x] Lotto E: i guard, e il registro immutabile — 2026-12-20
+  * [x] Lotto F: il template per sorgente — 2026-12-20
+  * [x] Lotto G: i verbi e la capability — 2026-12-20
+  * [x] Il preambolo comune del lotto C (nota in testa) — 2026-12-20
+  * [x] Lotto H: doc `manual/` e guide, il commento della gemella — 2026-12-20
+  * [x] D-33, la (b): `invia_email` senza tetto d'area (`-64`, `-65`, CSV, pgTAP, guide) — 2026-12-20
+* **Fase 2 — Verifica e apply** (Tid)
+  * ~~`/verifica-db` in una sessione nuova~~: non fatta, decisione di Tid — 2026-12-20
+  * [x] Apply, pgTAP come applicazione verdi, doc auto-generata rigenerata (Tid) — 2026-12-20
+  * [x] Commit del giro DB — 2026-12-20
+  * [ ] Push (Tid)
+* **Fase 3 — Le richieste al BE/FE** (§7): ⏭️ qui si riparte
+  * [ ] Giro BE (analisi §6.2, qui §7)
+  * [ ] Giro FE (analisi §6.3, qui §7)
+  * [ ] Archiviazione di questo brief (sessione DB), dopo i due giri
 
 ---
 
@@ -344,6 +411,12 @@ richiesta del §7.
 | `fn_get_emittenti_scope_pk_ids` = `NULL` → «tutte le mail» (D-15) | «il super admin vede la posta di tutte le aziende» | le due policy della mail, `fn_scope_email_ambito`, `dbops.vw_email_da_guardare` | le policy e la composizione si adeguano nel lotto D; la vista del presidio va riletta al lotto 0 (chi la apre senza azienda scelta non vede più niente) |
 | `fk_email_log_outbox ON DELETE SET NULL` (D-19) | «una bozza si cancella anche se ha un tentativo nel registro» | il guard di cancellazione della bozza (`vendite.trgfn_doc_guard_delete_solo_bozza`), il BE | ✅ il BE non cancella mai una bozza, la annulla (seconda verifica, 2026-12-20, §2.7 W15); il guard prende un ramo suo nel lotto B |
 | `trgfn_email_allegato_guard_solo_bozza`: nessun INSERT fuori da una bozza `DRAFT` (D-20, D-29) | «alla storia di una mail spedita non si aggiunge un allegato» | il BE (`copy_allegati_to_log`, che oggi sposta e non inserisce), `test-email-guard-solo-bozza` | ⚠️ aggiunta dalla seconda verifica (§2.7 W4): si ritira per la sola copia alla conferma, nei limiti della D-29; il test si adegua nel lotto E |
+| `email_log`: `UPDATE` e `DELETE` liberi per l'applicazione (R-6, lotto E) | «una riga del registro si corregge o si toglie» | `fn_chiudi_email_sistema`; i pgTAP `test-vw-email-da-guardare` (retrodatava le righe), `test-fn-email-sistema` (richiudeva una riga già consegnata); lato BE `update_log_stato`, `update_log_outbox_link` | ✅ 2026-12-20: i due verbi del BE scrivono solo esito e legame e passano; i due test adeguati. Chi richiude una riga già `SENT`, `SIMULATA` o esaurita riceve `E_EMAIL_LOG_ESITO_CHIUSO`: va censito nel BE (§7) |
+| `trgfn_email_allegato_guard_solo_bozza`: «a bozza `DRAFT` ogni allegato si tocca», «il nuovo tentativo riaggancia» (D-20, lotto E) | «dopo un invio fallito gli allegati si sistemano nella bozza» | il BE (`delete_allegato`, `delete_allegati_by_outbox`, `copy_allegati_to_log`), `test-email-guard-solo-bozza` (caso 9), `test-rls-email-ambito-reparto-operatore` (fixture) | ⚠️ 2026-12-20: i test riscritti; il BE va adeguato (§7), e fino ad allora il secondo invio dopo un fallimento è rifiutato |
+| `script.fn_get_sorgente_emittente_sr_id`: documento inesistente → `E_SORG_EMITTENTE_NON_RISOLTO` (preambolo comune) | «il documento che non c'è e quello senza emittente hanno lo stesso codice» | `vendite.fn_check_commessa_sorgente_emittente_omogeneo` e `vendite.fn_guard_commessa_sorgente_emittente` (non leggono il codice: lo lasciano salire, o lo avvolgono in `WHEN OTHERS`); `test-sorgente-testate-due-grammatiche-v1` caso 14; nessuna vista | ✅ 2026-12-20, censito su scratch e dbdev (`prosrc`, `pg_get_viewdef`): nessun lettore DB del codice; il test adeguato; nel BE solo i file generati (§7) |
+| `chk_azioni_processo_livello_minimo_area` (D-33) | «il minimo d'area di un'azione è `TUTTO` o `LETTURA`», e quindi «con l'area `BLOCCATO` nessuna azione dell'area è concessa» | `script.fn_area_consente_azione`, `script.fn_get_permessi_effettivi_azioni` (e da lì `fn_check_azione_processo`, `fn_get_user_actions_map`, `fn_guard_azione`), `dbops.fn_pgtap_concedi_azione`; nessuna vista; i pgTAP dei permessi; lato BE/FE i lettori del §7 | ✅ 2026-12-20: nessuna funzione ne dipende, confrontano con `<=` e non elencano i due valori; la fixture non apre l'area per un'azione senza tetto, ed è giusto; `test-permessi-tetto-area-v1` adeguato. La seconda frase vale ora per le sole azioni che hanno un tetto |
+| `config.fn_resolve_email_template`: l'identità a quattro argomenti (lotto F) | «la funzione si nomina con quattro argomenti» | `script/test-fn-codice-normalizzato-v1` caso 9 (`regprocedure`); nessuna funzione DB la nomina con la firma | ✅ 2026-12-20: il test adeguato. La **chiamata** a quattro argomenti resta valida |
+| `config.fn_chiudi_email_sistema`: prima lo stato, poi la riga (lotto G) | «uno stato non ammesso è rifiutato anche su una riga che non esiste» | `test-fn-email-sistema` caso 9; nel BE `email_repository.update_log_stato` | ✅ 2026-12-20: stessi codici, cambia quale arriva per primo quando sono sbagliati tutti e due; il test adeguato |
 | `config.vw_email_in_coda`: «una `PENDING` è sempre in coda» (D-21) | «il job prende ogni `PENDING` al primo giro» | `send_pending_emails` (legge la vista, senza `WHERE` sua), `dbops.vw_email_da_guardare`, `test-vw-email-da-guardare` | ⚠️ aggiunta dalla seconda verifica (§2.7 W2): il job non ne dipende, legge ciò che la vista dà; il presidio conta da `data_insert` e resta giusto finché il termine dato dalla conferma sta sotto la sua ora |
 
 ---
@@ -358,10 +431,307 @@ lei.** Lotto A: W8, W9, W12 (e W5 con la D-30). Lotto B: W12, W13. Lotto C: W8. 
 D-31). Lotto E: W4 con la D-29, W15, W17. Lotto G: W1 con la D-28, W2, W10 con la D-32, W11, W14. Lotto H: le
 sezioni in più di `gestione-mail` (testata, «Guide verificate»).
 
+### 5-bis. Lo stato del giro — aggiornato al 2026-12-20
+
+#### 5-bis.1 Che cosa è scritto
+
+Tutti i changeSet sono `20261219-NN`, **applicati da Tid il 2026-12-20** (mentre si scrivevano non lo erano: letto
+`databasechangelog` su scratch e dbdev lo stesso giorno). ⛔ Da qui non si modificano più: una correzione è un changeSet nuovo.
+I numeri li ha dati `scripts/prossimo_changeset.py` fino al `-50`; l'altra sessione DB (reseller) si è fermata a
+`-25`. Dal `-51` sono in progressione, su indicazione di Tid («lavori solo tu», 2026-12-20).
+
+| Lotto | File | Che cosa |
+| --- | --- | --- |
+| A | `00_schema/config/…-26-alter-sorgenti-add-controparte-selector` | `config.sorgenti.controparte_selector` e `altre_parti_selector` coi loro `CHECK` (D-11, D-25) |
+| C | `20_code/script/…-27-create-fn-sorgente-colonna-parte` | che cosa porta una colonna di parte, dalla sua FK a una colonna sola: `RUOLO`, `CONTO` o niente (W8, W9) |
+| C | `20_code/script/…-28-create-fn-get-sorgente-controparte-sr-id` | la gemella: ruolo e conto della controparte di un documento. Riscritto sul preambolo comune (`-62`) |
+| C | `20_code/script/…-29-create-fn-get-sorgente-altre-parti` | vettore, agente: le parti che non sono la controparte (D-25). Riscritto sul preambolo comune (`-62`) |
+| A | `00_schema/config/…-30-alter-email-allegato-chk-origine-documento` | l'origine `DOCUMENTO` |
+| A | `00_schema/documenti/…-31-alter-documenti-generati-eventi-chk-evento-inviato-email` | l'evento `INVIATO_EMAIL` |
+| A | `00_schema/config/…-32-create-email-formati-ammessi` | `config.email_formati_ammessi` (D-14) |
+| A | `90_end/…-33-revoke-app-scrittura-email-formati-ammessi` | sola lettura per l'applicazione; le altre due sedi (§11.8) sono il loop `90_end/ci_apply/20260205-41` e `scripts/sql/provision_zeroerp.sql`, ritoccati |
+| A | `80_data/changelog/…-34-seed-email-formati-ammessi` | il mirror della lista |
+| B | `00_schema/config/…-35-alter-email-outbox-add-soggetto-ruolo-destinatario-in-bozza` | controparte sulla bozza; destinatario facoltativo in `DRAFT` e `CANCELLED` (D-13) |
+| B | `00_schema/config/…-36-alter-email-log-add-soggetto-ruolo-fk-outbox-restrict` | controparte sul registro col suo indice; `fk_email_log_outbox` a `RESTRICT` (D-19) |
+| B | `00_schema/config/…-37-alter-email-allegato-add-documento-generato-file` | il file della stampa sull'allegato, i due `CHECK`, le larghezze (W12) |
+| B | `00_schema/config/…-38-alter-email-template-add-sorgente-tipo` | il tipo di documento sul template, l'unicità allargata (W13) |
+| B | `20_code/vendite/…-39-update-trgfn-doc-guard-delete-solo-bozza-email-con-tentativi` | il ramo della D-19 nel BB condiviso (W15) |
+| — | `20_code/dbops/…-40-create-fn-pgtap-crea-stampa` | fixture: la stampa di un documento col suo modello pubblicato e il PDF |
+| F | `20_code/config/…-41-recreate-fn-resolve-email-template-per-sorgente` | `fn_resolve_email_template` col quinto argomento `p_sorgente_tipo_id DEFAULT NULL`: DROP e CREATE, la chiamata a quattro argomenti resta valida (D-10, D-22) |
+| D | `20_code/script/…-42-create-fn-scope-email-azienda-scelta` | tre funzioni: `fn_scope_email_azienda_scelta` (pura: il perimetro è una sola azienda, ed è quella della mail), `fn_scope_email_consulta_perimetro` (pura: l'azione, un ambito di persone, l'azienda scelta), `fn_scope_email_consulta_tutte` (la risposta dell'azione per l'utente, `COST 5000`) |
+| D | `20_code/script/…-43-update-fn-scope-email-ambito-azienda-scelta` | `fn_scope_email_ambito_perimetro`: le persone dentro l'azienda scelta, super admin compreso; il processo e `SISTEMA` come prima. `fn_scope_email_ambito`: la regola d'ambito **oppure** la consultazione allargata |
+| D | `00_schema/config/…-44-create-policy-email-consulta-tutte-allegati-lettura` | due policy `FOR SELECT` in più su outbox e registro (D-15a); sugli allegati la policy di oggi resta quella delle scritture e ne nasce una di sola lettura |
+
+| E | `20_code/script/…-45-create-fn-email-esito-finale` | `script.fn_email_tentativi_esauriti` e `script.fn_email_esito_finale`: la sede unica di «questa riga non cambierà più esito» (W17) |
+| E | `20_code/config/…-46-create-fn-email-letture-dei-guard-allegati` | le due letture `SECURITY DEFINER` dei guard: `config.fn_email_log_aperto_agli_allegati` (D-29) e la check `config.fn_check_email_allegato_documento` (azienda e controparte, V14) |
+| E | `20_code/config/…-47-update-trgfn-email-allegato-guard-solo-bozza-storia-del-registro` | l'allegato di un tentativo è storia (D-20); la copia sul registro solo prima del primo tentativo (D-29) |
+| E | `20_code/config/…-48-create-trgfn-email-allegato-guard-formato-documento` | tre funzioni trigger: il formato ammesso (D-14), la stampa allegata, e l'altro verso sulla bozza |
+| E | `20_code/config/…-49-create-trgfn-email-log-guard-registro` | il registro immutabile (R-6) |
+| E | `20_code/config/…-50-create-trigger-email-guard-allegati-registro` | i montaggi; il guard «allegati solo in bozza» rimontato da `a10` ad `a05` |
+| G | `20_code/config/…-51-update-vw-email-in-coda-prossimo-tentativo` | `config.vw_email_in_coda`: in coda è la riga senza esito finale (`script.fn_email_esito_finale`) col prossimo tentativo già dovuto, `PENDING` compresa (D-21, W2). Stesse colonne |
+| G | `20_code/config/…-52-create-fn-email-log-scrivi-esito-update-chiudi-sistema` | `config.fn_email_log_scrivi_esito`, il pezzo comune della scrittura dell'esito (D-16); `config.fn_chiudi_email_sistema` ricreata sopra, stessa firma |
+| G | `20_code/config/…-53-create-fn-email-chiudi-esito-propaga` | `config.fn_email_chiudi_esito` (INVOKER: il job o chi ha `invia_email`) e `config.fn_email_esito_propaga` (`SECURITY DEFINER`: la bozza e l'evento `INVIATO_EMAIL`, solo a esito finale; D-12, D-17, D-18, D-28) |
+| G | `20_code/config/…-54-create-fn-email-bozza-crea-modifica-annulla` | `fn_email_bozza_crea`, `fn_email_bozza_prendi` (il BB «la bozza bloccata, o il rifiuto»), `fn_email_bozza_modifica`, `fn_email_bozza_annulla` |
+| G | `20_code/config/…-55-create-fn-email-bozza-allegati` | `fn_email_bozza_guard_limiti_allegati` (D-26), `fn_email_bozza_allega_file`, `fn_email_bozza_allega_documento`, `fn_email_bozza_togli_allegato` |
+| G | `20_code/config/…-56-create-fn-email-bozza-conferma` | `fn_email_bozza_conferma`: registro, copia degli allegati (D-20, D-29) e bozza `READY` in un passo; il tempo riservato (D-21) |
+| G | `20_code/config/…-57-create-fn-email-destinatari-proposti` | `fn_email_destinatari_proposti`: controparte e altre parti dal catalogo (D-25), niente PEC (D-7) |
+| G | `20_code/script/…-58-create-fn-check-invia-email-documento` | la check dell'azione: `AZIENDA_NON_SCELTA` (D-31), `SENZA_FILE` (D-8) |
+| G | `20_code/documenti/…-59-create-vw-documenti-generati-azioni` | la superficie dell'azione di riga: per ogni documento generato, il motivo di blocco |
+| G | `20_code/config/…-60-create-fn-email-bozza-da-documento` | `fn_email_bozza_da_documento`: compone la check, `fn_email_bozza_crea` e `fn_email_bozza_allega_documento` |
+| G | `80_data/changelog/…-61-delete-stati-check-dichiarazioni-email-outbox-eventi` | le sei dichiarazioni di stati senza scrittore che ora uno scrittore ce l'hanno (§2.5) |
+| C | `20_code/script/…-62-create-fn-sorgente-documento-richiesto` | il preambolo comune delle tre funzioni che dicono una parte di un documento (nota in testa) |
+| H | `20_code/script/…-63-update-fn-get-sorgente-emittente-sr-id-preambolo-comune` | la gemella sul preambolo comune; il COMMENT e il commento del corpo corretti (D-27) |
+
+CSV toccati (`80_data/sql`): `config/sorgenti.csv` (due colonne, loader `20251002-21` esteso), `config/azioni_processo.csv`
+(id 45 e 46; `invia_email` con minimo d'area `BLOCCATO`, D-33), `config/formati_file.csv` (id 8 … 13: docx, doc, xlsx, xls, txt, csv), `config/email_formati_ammessi.csv`
+(nuovo, dieci righe), `config/email_template.csv` (colonna `sorgente_tipo_id`, loader `20260329-61` esteso; riga 11
+`INVIO_DOCUMENTO`), `config/parameters.csv` (id 75 `email_allegato_max_mb`, id 76 `email_allegati_max_numero`),
+`config/codici_errore.csv` e `config/messaggi_errore.csv` (`E_DELETE_EMAIL_CON_TENTATIVI`, id 1719; col lotto E
+sette codici, id 1720 … 1726: `E_EMAIL_ALLEGATO_DI_UN_TENTATIVO`, `E_EMAIL_FORMATO_NON_AMMESSO`,
+`E_EMAIL_ALLEGATO_ALTRA_AZIENDA`, `E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE`, `E_EMAIL_LOG_IMMUTABILE`,
+`E_EMAIL_LOG_ESITO_CHIUSO`, `E_EMAIL_LOG_DELETE_VIETATA`),
+`dbops/automazione_seed_primo_impianto.csv` (riga 2: `sorgente_tipo_id` fra le colonne del software).
+Col lotto G: `config/codici_errore.csv` e `config/messaggi_errore.csv` (sette codici, id 1727 … 1733:
+`E_EMAIL_LOG_DI_SISTEMA`, `E_EMAIL_BOZZA_SENZA_DESTINATARIO`, `E_EMAIL_ALLEGATO_TROPPO_GRANDE`,
+`E_EMAIL_FILE_STAMPA_NON_TROVATO`, `E_EMAIL_AZIENDA_NON_SCELTA`, `E_EMAIL_DOCUMENTO_SENZA_FILE`,
+`E_EMAIL_DOCUMENTO_NON_TROVATO`; e la nota «lo solleva anche il database» su sei codici che il BE aveva già),
+`config/parameters.csv` (id 77 `email_invio_attesa_minuti`, 10, con override per azienda),
+`config/azioni_riga.csv` (id 28 `INVIA_EMAIL_DOCUMENTO`), `dbops/stati_check_dichiarazioni.csv` (sei righe tolte).
+Col preambolo: la nota e la causa di `E_SORG_EMITTENTE_NON_RISOLTO`, che non copre più il documento inesistente.
+
+pgTAP: nuovi `script/test-sorgente-controparte-v1` (22, T5), `config/test-email-formati-ammessi-v1` (8),
+`config/test-email-colonne-forma-v1` (21: T4, la D-13 sul `CHECK`, la D-19, l'unicità del template); estesi
+`config/test-grammatica-catalogo-sorgenti-entita-v1` (da 9 a 13: il presidio delle colonne di parte) e
+`documenti/test-documenti-generati-eventi` (da 16 a 17: `INVIATO_EMAIL` con esito `KO`).
+Coi lotti D e F: `config/test-fn-resolve-email-template` (da 12 a 18: T10), `rls/test-rls-email-ambito-reparto-operatore`
+(da 22 a 34: T1 e T1-bis; l'operatore con `consulta_email_tutte` legge e non scrive, il super admin con e senza
+azienda scelta, la riga `SISTEMA`), `script/test-fn-scope-email-ambito-perimetro-v1` (da 14 a 24, riscritto sulla
+regola nuova), `script/test-policy-funzioni-cost-v1` (due voci in più fra le economiche misurate).
+Col lotto E: nuovi `config/test-email-allegato-formato-documento-v1` (18: T2, T3, il formato, l'altro verso) e
+`config/test-email-log-registro-immutabile-v1` (19: T6); riscritto `config/test-email-guard-solo-bozza` (da 13 a
+18: T6-bis, la D-29); adeguati, con la ragione scritta sopra, `dbops/test-vw-email-da-guardare` (la fixture fa
+nascere le righe già retrodatate, non le ritocca), `config/test-fn-email-sistema` (caso 14 su una riga appena
+accodata), `rls/test-rls-email-ambito-reparto-operatore` (la fixture aggancia l'allegato per il percorso vero),
+`script/test-rubinetto-primo-motivo-v1` (da 80 a 82 funzioni sull'helper) e
+`dbops/test-immutabilita-parla-per-prima-v1` (due funzioni in più nell'elenco chiuso).
+Con la D-33: `00_schema/config/20261219-64` (via `chk_azioni_processo_livello_minimo_area`, COMMENT della colonna) e
+`20_code/script/20261219-65` (`script.fn_area_consente_azione`: commento e COMMENT, regola invariata);
+`script/test-permessi-tetto-area-v1` (27: il caso 2 rovesciato, il caso 3 esteso, il 7-bis nuovo) e il caso 35 di
+`test-email-verbi-bozza-v1`; guida dei permessi (§3), scheda `config/manual/azioni_processo.md`, guida della mail.
+
+Col lotto G: nuovi `config/test-email-verbi-bozza-v1` (35 con la D-33: T7, T6-ter, T9, T12, la D-31, i limiti, la conferma, la
+coda, il permesso in prima riga di ogni verbo) e `config/test-email-esito-v1` (26: T8, T8-bis, T6-bis, W11, D-28,
+D-17, D-18); adeguati `config/test-fn-email-sistema` (caso 9: gli stati ammessi si leggono dal pezzo comune) e
+`script/test-rubinetto-primo-motivo-v1` (da 82 a 83).
+Col preambolo e il lotto H: `script/test-sorgente-controparte-v1` (casi 12 e 17: il tipo senza controparte risponde
+vuoto su un documento che c'è, e `E_SORG_NOT_FOUND` su uno che non c'è), `vendite/test-sorgente-testate-due-grammatiche-v1`
+(caso 14: l'emittente di un documento inesistente è `E_SORG_NOT_FOUND`), `script/test-fn-codice-normalizzato-v1`
+(caso 9: la firma a cinque argomenti di `fn_resolve_email_template`; sfuggito al lotto F, trovato dalla regressione).
+
+Doc (lotto H): le guide `gestione-mail`, `documenti-e-stampe`, `sorgente-polimorfa`; le pagine `manual/` riscritte
+secondo lo standard `config/email_outbox`, `email_log`, `email_allegato`, `email_template`,
+`fn_resolve_email_template`, `vw_email_in_coda`; aggiornate `documenti/documenti_generati_eventi`,
+`script/fn_get_sorgente_emittente_sr_id`, `script/fn_scope_email_ambito_perimetro`; nuove `config/email_formati_ammessi`,
+`fn_email_chiudi_esito`, `fn_email_bozza_conferma`, `fn_email_bozza_da_documento`, `fn_email_destinatari_proposti`,
+`script/fn_get_sorgente_controparte_sr_id`, `script/fn_sorgente_documento_richiesto`. ⚠️ **Debito dichiarato:** le
+altre funzioni nuove del giro non hanno una pagina `manual/` (i verbi minori della bozza, i guard del lotto E, le
+funzioni di visibilità del lotto D, `fn_get_sorgente_altre_parti`, `fn_sorgente_colonna_parte`): le descrive il loro
+COMMENT, che la doc auto-generata pubblica.
+
+#### 5-bis.2 La prova, e i suoi limiti
+
+`scripts/prova_changeset.py` sullo scratch (`zeroerp_ruoli`), transazione ritirata, catalogo identico prima e
+dopo. I mirror dei CSV e il giro delle automazioni del seed di primo impianto sono **simulati** con YAML di prova
+(non provano il caricatore di Liquibase). Esiti del 2026-12-20, con i lotti A, B, C in testa: i tre test nuovi
+verdi salvo un caso; i due estesi verdi; nessun rosso nuovo in diciotto test vicini e presidi
+(`test-email-guard-solo-bozza`, i tre `rls/test-rls-email-*`, `test-fn-email-sistema`,
+`test-fn-resolve-email-template`, `test-vw-email-da-guardare`, i tre del seed di primo impianto,
+`test-stati-check-scrittori-v1`, `test-fk-nome-dice-cosa-porta-v1`, `test-catalogo-messaggi-errore-completo`,
+`test-storico-scope-policy-v1`, `test-definer-senza-public-v1`, i due `test-delete-*-bozza`, i test dei permessi).
+
+* ⚠️ **La prova gira da proprietario, non da applicazione.** Il caso 8 di `test-email-formati-ammessi-v1`
+  (una scrittura dell'applicazione risponde 42501) è rosso sullo scratch per questo, come il gemello di
+  `test-documenti-vocabolari-forma-v1`: lo giudica il runner di Tid. Per la stessa ragione i test di RLS della
+  mail, già rossi sullo scratch prima del giro, non dicono niente qui.
+* ⚠️ **La finestra di dev fra migrate e `ci_apply`.** Il trigger del seed di primo impianto di
+  `config.email_template` si rigenera con `sorgente_tipo_id` solo al giro delle automazioni, e i trigger generati
+  di `config.email_formati_ammessi` (audit, `tx_id`, padri esistenti) nascono lì. Dopo l'apply serve
+  `make db-ci-apply`.
+* La mutazione dei test nuovi non è stata provata esplicitamente; il rosso «prima» è il file che si interrompe
+  sugli oggetti mancanti.
+
+* ⚠️ **Lotti D e F (2026-12-20).** Con tutti i lotti scritti in testa: `test-fn-resolve-email-template` 18/18,
+  `test-fn-scope-email-ambito-perimetro-v1` 24/24, `test-policy-funzioni-cost-v1` 4/4,
+  `test-scope-ef-perimetro-una-volta-per-istruzione-v1` 9/9, `test-definer-senza-public-v1` 5/5. La RLS si prova
+  da proprietario solo forzandola: con un YAML di prova che mette `FORCE ROW LEVEL SECURITY` sulle tre tabelle della
+  mail, `rls/test-rls-email-ambito-reparto-operatore` è 34/34 e `test-email-guard-solo-bozza` 13/13. Gli altri test
+  di RLS della mail (`test-rls-email-log-ambito`, `test-fn-email-sistema`, `test-vw-email-da-guardare`) con la RLS
+  forzata si interrompono anche **senza** i lotti, perché le loro fixture passano da funzioni `DEFINER`: non sono
+  giudicabili sullo scratch, li giudica il runner di Tid. Senza forzatura non hanno rossi nuovi.
+* ⚠️ **Lotto E (2026-12-20).** Verdi: i due test nuovi (18/18, 19/19), `test-email-guard-solo-bozza` 18/18
+  (prima del lotto: 10 ok e 8 rossi, cioè il rosso atteso), gli altri adeguati, e con la RLS forzata i quattro
+  della mail che la reggono. Rilanciati tutti i pgTAP che nominano le tre tabelle della mail, l'helper del primo
+  motivo o il trigger della chiave inesistente: nessun rosso nuovo del lotto. `test-padri-esistenti-v1` caso 6 è
+  rosso per `config.email_formati_ammessi` (lotto A): il suo trigger generato nasce in `ci_apply`, come detto sopra.
+* ⚠️ **Non fatto:** l'`EXPLAIN` come applicazione delle policy nuove e dell'indice dello storico (§13.1). Lo
+  scratch non ha un ruolo applicativo sotto cui provarlo coi dati: resta al runner, col lettore del lotto G.
+* ⚠️ **Lotti G, H e preambolo (2026-12-20).** Con tutti i trentotto changeSet in testa, eseguiti per intero:
+  * verdi senza forzatura: `test-email-esito-v1` 26/26, `test-fn-email-sistema` 18/18, `test-vw-email-da-guardare`
+    8/8, `test-stati-check-scrittori-v1` 17/17, `test-azioni-riga-registro-v1` 8/8,
+    `test-catalogo-messaggi-errore-completo` 7/7, `test-definer-senza-public-v1` 5/5, `test-policy-funzioni-cost-v1`
+    4/4, `test-rubinetto-primo-motivo-v1` 7/7, `test-sorgente-controparte-v1` 22/22,
+    `test-sorgente-testate-due-grammatiche-v1` 15/15, gli altri tre che nominano la gemella, `test-fn-codice-normalizzato-v1` 12/12;
+  * verdi con la RLS forzata: `test-email-verbi-bozza-v1` 34/34, `rls/test-rls-email-ambito-reparto-operatore` 34/34,
+    `test-email-guard-solo-bozza` 18/18, `test-email-log-registro-immutabile-v1` 19/19,
+    `test-email-allegato-formato-documento-v1` 18/18;
+  * regressione: i 153 pgTAP che nominano le tabelle e i registri toccati (dopo il lotto G), e i 113 presidi di
+    catalogo sulle funzioni in `dbops/` e `script/` (dopo il preambolo). Rossi non del giro: `test-clienti-garanzia-tipo-catalogo-v1`
+    e `test-veste-revocata-v1`, uguali con e senza i changeSet. Rossi della finestra fra migrate e `ci_apply`:
+    `test-padri-esistenti-v1` caso 6 e `test-automazione-attivo-senza-filtro-nome-v1` caso 1 (la FK
+    `email_template.sorgente_tipo_id` aspetta i suoi trigger `ATTIVO`); **verdi tutti e due** simulando il giro delle
+    due automazioni in coda ai changeSet.
+* ⚠️ **`test-email-esito-v1` non regge la RLS forzata sullo scratch**, ed è un limite della simulazione: forzata sul
+  proprietario, la RLS ferma anche `config.fn_email_esito_propaga`, che è `SECURITY DEFINER` proprio per scavalcarla.
+  Su dbdev le tabelle della mail non hanno `FORCE` e sono del proprietario delle funzioni. **Resta da vedere col
+  runner di Tid, come applicazione:** il job che chiude l'esito di una mail di reparto e riporta la bozza a `DRAFT`,
+  col trigger del perimetro emittente sull'outbox sulla strada.
+* **Cancelli (2026-12-20), verdi sui trentotto changeSet e sui pgTAP toccati:** `guardrail_forme_changeset`,
+  `guardrail_comment_al_presente`, `guardrail_sql_letterali`, `guardrail_run_on_change`,
+  `guardrail_timestamp_senza_fuso`, `guardrail_precondition_seed`, `guardrail_grant_ruolo_batch`,
+  `guardrail_ddl_su_trigger_automazione`, `guardrail_pgtap_preambolo`, `guardrail_pgtap_testo_catalogo`; i CSV
+  ricontati campo per campo. ⚠️ **Rosso atteso, del lato FE:** `scripts/check_i18n_keys.py` segnala sei chiavi dei
+  formati nuovi (§7). Segnala anche nove chiavi `anagrafiche.resellers.col_*`, che non sono di questo giro.
+* ⚠️ **Non provata** la mutazione dei test del lotto G; **non fatto** l'`EXPLAIN` come applicazione (lo storico per
+  controparte, la superficie `vw_documenti_generati_azioni`, che chiama la check per riga).
+* Le due funzioni pure nuove nominate dalle policy stanno fra le «economiche misurate» di
+  `test-policy-funzioni-cost-v1`: circa 0,0019 e 0,0010 ms a chiamata su un milione di chiamate (scratch, da
+  proprietario, 2026-12-20). È un fatto datato: la regola è «pura, senza letture», non il numero.
+
+* **D-33 (2026-12-20), con i quaranta changeSet in testa:** `test-permessi-tetto-area-v1` 27/27 (senza il giro: 25
+  e due rossi, i casi nuovi), `test-permessi-funzioni-risoluzione` 34/34, `test-permessi-riepilogo-aree-v1` 16/16,
+  `test-fn-get-permessi-ereditati-v1` 27/27, `test-email-verbi-bozza-v1` 35/35, `test-rls-email-ambito-reparto-operatore`
+  34/34, `test-email-guard-solo-bozza` 18/18, `test-email-allegato-formato-documento-v1` 18/18, `test-email-esito-v1`
+  26/26; cancelli verdi sui due changeSet e sui due pgTAP. ⚠️ `config/test-porta-override-permessi-v1` è interrotto
+  sullo scratch **con e senza** il giro, allo stesso punto (`E_OVERRIDE_MOTIVO_OBBLIGATORIO` in una fixture): non è
+  del giro, ma legge `livello_minimo_area` e un rosso che c'era già nasconde: va guardato quando Tid lancia i pgTAP.
+
+#### 5-bis.3 Ciò che è emerso scrivendo
+
+* ✅ **D-33, presa da Tid il 2026-12-20: la (b).** `invia_email` non ha tetto d'area. Si toglie
+  `chk_azioni_processo_livello_minimo_area` (`20261219-64`): un `livello_minimo_area` `BLOCCATO` dichiara
+  un'azione **senza tetto**, e `invia_email` è seminata così. Nessuna funzione cambia nella logica: la regola
+  resta `livello_area <= minimo` (`script.fn_area_consente_azione`), e con minimo `BLOCCATO` ogni livello arriva;
+  il `-65` ne aggiorna commento e COMMENT. `consulta_email_tutte` resta a `TUTTO`: la D-30 parlava solo di chi
+  spedisce. È un cambio al modello del tetto d'area (brief-db-permessi-tetto-area R1, 2026-10-04, vietava il
+  valore perché «non vieterebbe niente»: è proprio ciò che ora serve dire), e la guida dei permessi lo racconta.
+  ⚠️ ~~Tre strade: (a) resta `LETTURA`; (b) si toglie il vincolo; (c) l'azione cambia area~~: scartate la (a),
+  che chiedeva a chi spedisce una fattura un livello sull'area della configurazione, e la (c), che riapriva la D-23.
+* **Le due `SECURITY DEFINER` del lotto C** nascono chiuse a PUBLIC e date all'applicazione nel loro changeSet
+  (`test-definer-senza-public-v1` era rosso senza).
+* **`fk_email_log_outbox` non aveva un indice.** Con `RESTRICT` e col conteggio del guard serve:
+  `ix_email_log_email_outbox_id`, nel `-36`.
+* **I due limiti degli allegati** (`ammette_override` deciso scrivendo, W14): `true`, come i gemelli delle stampe;
+  il verbo li legge per l'azienda della mail. Valori di partenza 10 MB e 10 allegati, quelli dei settings del BE.
+* **Il template `INVIO_DOCUMENTO`** dichiara sei variabili: `documento_tipo`, `documento_numero`,
+  `documento_data`, `controparte`, `azienda`, `operatore`. È la lista che il BE deve valorizzare (D-32): entra nel §7.
+* **Il codice della D-19** è `E_DELETE_EMAIL_CON_TENTATIVI` (`CONFLITTO_STATO`), detto dopo
+  `E_DELETE_DOC_NON_BOZZA`.
+* **L'azione nelle policy passa da un involucro** (lotto D). Il brief scriveva
+  `(SELECT script.fn_check_azione_processo(…, 'consulta_email_tutte'))` nella policy: il presidio del costo
+  (`test-policy-funzioni-cost-v1`) la rifiuta, perché `fn_check_azione_processo` ha il costo predefinito e una
+  policy che la nomina può farla valutare per riga. `script.fn_scope_email_consulta_tutte(p_auth_user_id)` la
+  avvolge con `COST 5000`, e rende `false` dove l'azione risponde NULL.
+* **`fn_scope_email_ambito` ora dice «chi VEDE»** (lotto D): la regola d'ambito oppure la consultazione
+  allargata. Prima diceva una cosa sola, e vista e scrittura coincidevano. Chi la usa per decidere una
+  **scrittura** sbaglia: per quello c'è `fn_scope_email_ambito_perimetro`, che le policy di scrittura chiamano.
+  Lettori lato DB: nessuna funzione oltre alle policy; lato BE va censito (§7).
+* **Il super admin senza azienda scelta non vede né scrive posta d'azienda** (D-15, lotto D): vale anche per le
+  bozze sue. Vede e scrive `SISTEMA`, come prima. I test del BE e del FE che lo usano come «quello che vede tutto»
+  cambiano esito (§7).
+* **Gli allegati hanno due policy** (lotto D): quella di oggi, per ogni comando, legge il padre con la regola
+  d'ambito, e quindi chi ha solo la consultazione allargata non inserisce né cancella l'allegato di un collega;
+  quella nuova, `FOR SELECT`, lo lascia leggere. Il ramo del processo vale solo per gli allegati del registro.
+* **Il ripiego sulla lingua `it` del template guarda anche la sorgente** (lotto F): chiesto un template in una
+  lingua che non c'è, il ripiego prende la riga `it` della sorgente prima di quella generica. Le righe con reparto
+  o tipo prestazione restano fuori dal ripiego, com'era.
+* **Lotto E — l'allegato di un tentativo è storia, in ogni stato della bozza.** Con la D-20 non basta ritirare
+  lo spostamento: la riga con `email_log_id` valorizzato non si modifica e non si toglie nemmeno quando la bozza
+  torna `DRAFT` (codice suo, `E_EMAIL_ALLEGATO_DI_UN_TENTATIVO`). ⚠️ **Rompe il BE di oggi su un percorso** (§7):
+  dopo un invio fallito, togliere un allegato già agganciato o premere di nuovo «invia» (che riaggancia) riceve
+  il rifiuto, il secondo **dopo** che la mail è partita. Cambia per primo il DB; il BE passa alla copia.
+* **Lotto E — la porta dell'aggancio era aperta su ogni riga del registro.** Il guard lasciava scrivere su un
+  allegato di bozza qualunque `email_log_id`, anche quello di una mail già partita, e a bozza `DRAFT` anche
+  insieme ad altre modifiche. Ora passa solo la riga **di quella bozza**, a bozza `READY`
+  (`config.fn_email_log_aperto_agli_allegati`): è il percorso di oggi del BE (`update_log_outbox_link`, poi
+  l'aggancio), che resta valido al primo invio.
+* **Lotto E — `a05` per «allegati solo in bozza».** Con due guard di valore accanto (formato, documento), su una
+  mail partita l'operatore avrebbe letto «formato non ammesso» invece di «non è più in bozza».
+* **Lotto E — la check dell'allegato non dà valori.** `config.fn_check_email_allegato_documento` risponde i
+  motivi nella forma del progetto, ma senza valori: del documento di un'altra azienda chi scrive non vede niente,
+  e la frase non lo nomina. La stessa check serve il picker «allega documento» del FE (§12.6).
+* **Lotto E — la cascata dell'id utente si riconosce dall'annidamento** (`pg_trigger_depth()`), non leggendo
+  `django.auth_user`: il ruolo dei job non ha accesso a quello schema, e un lettore sul percorso di un trigger
+  li romperebbe. Limite dichiarato: passa anche un trigger del database che scrivesse quelle colonne.
+* **Lotto E — non fatto, e detto:** il contatore `tentativi` può scendere su una riga non finale (il guard
+  giudica gli stati, non la monotonia). Non falsifica la storia di un invio concluso; allunga i tentativi.
+* **Lotto G — l'autore della bozza non è un campo.** `fn_email_bozza_crea` scrive `creato_da_user_id` dall'utente
+  di sessione e lo stato `DRAFT`, e rifiuta chi prova a passarli: altrimenti l'ambito `OPERATORE` si aggira.
+* **Lotto G — `email_outbox.email_log_id` è l'ultimo tentativo.** Si scrive alla conferma, e resta quando la bozza
+  torna `DRAFT`: è il legame che fa dire al guard di cancellazione «questa bozza ha un tentativo» (D-19).
+* **Lotto G — la conferma copia tutti gli allegati della bozza**, anche dopo un fallimento: il tentativo nuovo ha le
+  sue righe, quello vecchio tiene le sue (D-20). Lo stesso file può quindi essere citato da più righe: per questo
+  i verbi che tolgono o annullano **rendono i percorsi** da cancellare, cioè quelli che nessuna riga cita più.
+* **Lotto G — i limiti stanno nei verbi, non in un trigger** (D-26). Un trigger avrebbe fermato anche la copia sul
+  registro e l'aggancio di oggi del BE. Conseguenza: finché il BE inserisce gli allegati da sé, i limiti del DB non
+  lo fermano; restano i suoi settings.
+* **Lotto G — un parametro in più**, `email_invio_attesa_minuti` (id 77): il tempo riservato alla conferma (D-21).
+  Dieci minuti, con override per azienda. Il presidio della coda guarda «dovuta da più di un'ora»: il termine deve
+  restare sotto quell'ora, e il parametro oggi non ha un tetto.
+* **Lotto G — l'ordine dei rifiuti di `fn_chiudi_email_sistema` cambia.** Prima giudicava lo stato, poi la riga; ora
+  la riga (non trovata, non di sistema) e poi lo stato, che sta nel pezzo comune. Gli stessi codici, nessun lettore
+  DB dell'ordine; nel BE la chiama solo `email_repository.update_log_stato`, che non distingue i due.
+* **Lotto G — `E_EMAIL_LOG_NOT_FOUND` riusato** dal verbo dell'esito: il BE lo aveva già, e la nota del catalogo
+  ora dice che lo solleva anche il database. Lo stesso per altri cinque codici della bozza.
+* **Lotto G — una superficie nuova per l'azione di riga**, `documenti.vw_documenti_generati_azioni`: i documenti
+  generati non ne avevano una. `security_invoker`, sola lettura; chiama la check per riga.
+* **Lotto G — `fn_email_destinatari_proposti` è `VOLATILE`**, perché lo sono `fn_get_contatti` e
+  `fn_get_contatto_default` che compone. È una lettura: lo dice il COMMENT.
+* **Lotto G — il presidio degli stati.** Sei dichiarazioni «stato senza scrittore» (`email_outbox.stato`
+  `CANCELLED`, `READY`, `SENT`, `SIMULATA`; `documenti_generati_eventi.esito` `KO`, `WARN`) ora hanno uno scrittore
+  nel database: il presidio le dà per estinte, e il `-61` le toglie.
+* **Il preambolo comune — due differenze dalla nota in testa.**
+  * *L'ordine dei rifiuti.* Il BB giudica tipo, chiave e documento **prima** della colonna della parte. Prima un
+    tipo senza controparte rispondeva vuoto senza cercare il documento, e una tabella senza colonne d'emittente
+    dava `E_SORG_CONF` anche su un documento inesistente. Ora di un documento che non esiste si dice
+    `E_SORG_NOT_FOUND` in ogni caso. I chiamanti del giro passano sempre documenti veri (`documenti_generati` ha il
+    guard della provenienza). I casi 12 e 17 di `test-sorgente-controparte-v1` sono riscritti di conseguenza.
+  * *I numeri.* La gemella non è più il `-62` del solo commento: il BB è il `-62`, la gemella sul BB il `-63`.
+    I `-28` e `-29` non hanno una preCondition sul BB: sono `plpgsql`, il nome si risolve alla chiamata, e fra
+    cartelle l'ordine dei changeSet non è quello dei numeri.
+  * Il BB è `INVOKER` e prende il nome di chi chiede (`p_chi`), che finisce nel registro degli errori.
+* **I cancelli del pre-commit, passati a fine giro su tutti i trentotto changeSet e sui pgTAP (2026-12-20),** hanno
+  trovato tre difetti dei lotti precedenti, corretti nei file (nessuno applicato) e riprovati:
+  * `-43` (lotto D): le due funzioni d'ambito ricreate coi tipi nudi al posto dei `%TYPE` della revisione
+    precedente. Firma ri-ancorata; l'identità non cambia.
+  * `-46` (lotto E): `config.fn_email_log_aperto_agli_allegati` è `BEGIN ATOMIC` e stava nello stesso blocco `sql:`
+    delle altre istruzioni. Ora ha il suo blocco.
+  * `test-email-verbi-bozza-v1` e `test-email-esito-v1` (lotto G) non mettevano i vincoli a `IMMEDIATE`. Il primo
+    girava con **tutti** i vincoli differiti per tenere in piedi la stampa senza file: ora differisce quel solo
+    vincolo.
+  ⚠️ I cancelli vanno passati lotto per lotto, non alla fine: qui tre lotti erano «chiusi» con una forma che il
+  pre-commit avrebbe rifiutato.
+* **Lotto F, trovato dalla regressione del lotto H:** `script/test-fn-codice-normalizzato-v1` nominava la firma a
+  quattro argomenti di `fn_resolve_email_template` come `regprocedure`. La firma a quattro argomenti resta
+  **chiamabile** (il quinto ha un default), ma non è più l'identità della funzione: va in §4 e in §7.
+* **Una fixture nuova**, `dbops.fn_pgtap_crea_stampa`: la stampa di un documento serviva a più test del giro (T2,
+  T3, T4, T7, T8) e in cinque file esistenti è ricopiata a mano. Quelle copie non sono state toccate: debito
+  dichiarato, fuori da questo giro.
+
 ### Lotto A — Cataloghi e vocabolari (`80_data` dai CSV, `00_schema` per i `CHECK`)
 
 * `config.azioni_processo`: `invia_email`, `consulta_email_tutte`, area `config`, non pericolose (analisi §4.2,
   §4.3). L'area è `config` (D-23); `consulta_email_tutte` nasce, dentro l'azienda scelta (D-15a).
+  ✅ D-33 (2026-12-20): `invia_email` ha minimo d'area `BLOCCATO`, cioè nessun tetto; `consulta_email_tutte` `TUTTO`.
 * `config.sorgenti`: la colonna della controparte e i valori della §2.2 (D-11); la lista delle colonne «altre parti»
   (vettore, agente: D-25), con lo stesso presidio. Serve un presidio che la colonna
   dichiarata esista nella tabella del tipo, e sia una FK verso `soggetti_ruoli` o `billing_account`.
@@ -567,6 +937,69 @@ ammette il percorso attuale del registro, il lotto F tiene la firma a quattro ar
   `email_outbox_service.py` e al repository; gli altri file dell'elenco qui sotto sono scrittori del **registro**.
 * Il BE non cancella righe di `email_outbox` (W15): niente da adeguare per la D-19.
 
+⚠️ **Dal lotto E (2026-12-20), ciò che cambia sotto il BE di oggi all'apply.** Cambia per primo il DB.
+
+* **Il secondo invio dopo un fallimento è rifiutato** finché `copy_allegati_to_log` sposta: l'`UPDATE` di
+  `email_log_id` su allegati già agganciati dà `E_EMAIL_ALLEGATO_DI_UN_TENTATIVO`, e oggi arriva dopo lo SMTP.
+  Percorso: `email_outbox_service.confirm_and_send` → `email_repository.copy_allegati_to_log`. Con la copia
+  (righe nuove col solo `email_log_id`, sulla riga `PENDING` mai tentata) passa.
+* **Un allegato già agganciato non si toglie**, nemmeno a bozza `DRAFT`: `delete_allegato` e
+  `delete_allegati_by_outbox` su quelle righe ricevono lo stesso codice. `_delete_file` non cancella il file.
+* **Il registro**: `update_log_stato` su una riga con esito finale dà `E_EMAIL_LOG_ESITO_CHIUSO`; ogni `UPDATE`
+  di altre colonne e ogni `DELETE` danno `E_EMAIL_LOG_IMMUTABILE` e `E_EMAIL_LOG_DELETE_VIETATA`. Vanno censiti
+  i test Django che ritoccano o cancellano righe di `config.email_log` per costruire una fixture.
+* **Il formato**: un `mime_type` fuori da `config.email_formati_ammessi` dà `E_EMAIL_FORMATO_NON_AMMESSO` dal DB,
+  qualunque cosa dica `ALLOWED_MIME_TYPES`.
+* **Sette codici nuovi** da mappare (classe nel catalogo): `E_EMAIL_ALLEGATO_DI_UN_TENTATIVO`,
+  `E_EMAIL_FORMATO_NON_AMMESSO`, `E_EMAIL_ALLEGATO_ALTRA_AZIENDA`, `E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE`,
+  `E_EMAIL_LOG_IMMUTABILE`, `E_EMAIL_LOG_ESITO_CHIUSO`, `E_EMAIL_LOG_DELETE_VIETATA`; più
+  `E_DELETE_EMAIL_CON_TENTATIVI` del lotto B.
+* Dai lotti D e F: `fn_scope_email_ambito` ora dice «chi vede» (comprende la consultazione allargata): chi la
+  usa per decidere una scrittura va censito; il super admin senza azienda scelta non vede né scrive posta
+  d'azienda, e i test che lo usano come «quello che vede tutto» cambiano; `fn_resolve_email_template` prende un
+  quinto argomento facoltativo, la sorgente; il template `INVIO_DOCUMENTO` aspetta sei variabili
+  (`documento_tipo`, `documento_numero`, `documento_data`, `controparte`, `azienda`, `operatore`).
+
+⚠️ **Dal lotto G e dal preambolo (2026-12-20): i verbi ci sono, e questo è l'elenco di ciò che li aspetta.** I nomi
+dei metodi sono quelli letti nel BE il 2026-12-20 (`email_repository.py`, `email_outbox_service.py`,
+`email_service.py`, `send_pending_emails.py`).
+
+| Oggi nel BE | Diventa | Note |
+| --- | --- | --- |
+| `create_outbox` | `config.fn_email_bozza_crea(p_dati jsonb)` | l'ambito è obbligatorio; stato e autore li scrive il verbo, e passarli è un rifiuto |
+| `update_outbox` | `config.fn_email_bozza_modifica(id, p_dati)` | solo `destinatario`, `destinatari_cc`, `oggetto`, `corpo_html`, `corpo_testo`; un destinatario vuoto diventa NULL |
+| `create_allegato` (upload) | `config.fn_email_bozza_allega_file(outbox, nome, mime, bytes, path)` | formato e limiti li giudica il DB; il file lo scrive prima il BE, e se il verbo rifiuta lo cancella |
+| — (nuovo) | `config.fn_email_bozza_allega_documento(outbox, documento_generato_file_id)` | il picker «allega documento»; idempotente |
+| `delete_allegato` | `config.fn_email_bozza_togli_allegato(allegato_id)` → percorso o NULL | il BE cancella il file **solo** se il verbo rende un percorso |
+| `update_outbox_stato` (annulla), `delete_allegati_by_outbox` | `config.fn_email_bozza_annulla(id)` → percorsi | idem: si cancellano i soli percorsi resi |
+| `confirm_and_send`: `insert_log`, `update_log_outbox_link`, `copy_allegati_to_log`, `update_outbox_stato` | `config.fn_email_bozza_conferma(id)` → id del registro | un passo solo; poi il BE spedisce quella riga e chiude l'esito |
+| `update_log_stato` sulle mail d'azienda, e la chiusura dell'outbox in `confirm_and_send` | `config.fn_email_chiudi_esito(id, stato, errore, inviato_at, account)` | anche dal job; chiude la bozza e scrive l'evento sul documento. Per `SISTEMA` resta `fn_chiudi_email_sistema` |
+| — (nuovo) | `config.fn_email_bozza_da_documento(documento, ambito, oggetto, corpo_html, corpo_testo, template, contesto)` | la rotta `da-documento`: il BE risolve `INVIO_DOCUMENTO` con la sorgente (lotto F), rende le sei variabili e passa oggetto e corpo (D-32) |
+| — (nuovo) | `config.fn_email_destinatari_proposti(documento)` | lettura, per il campo destinatario del drawer |
+
+* **La capability di riga** (§12.5): `documenti.vw_documenti_generati_azioni` dà, per `documento_generato_id`,
+  `invia_email_blocco_reason` e `invia_email_blocco_reason_key`. Le chiavi i18n nuove:
+  `documenti.generati.invia_email_reason.azienda_non_scelta` e `…senza_file`. L'azione è la riga 28 di
+  `config.azioni_riga` (`INVIA_EMAIL_DOCUMENTO`). Il permesso `invia_email` non è un motivo: nasconde l'azione.
+* **Sette codici nuovi del lotto G** da mappare (classe nel catalogo): `E_EMAIL_LOG_DI_SISTEMA`,
+  `E_EMAIL_BOZZA_SENZA_DESTINATARIO`, `E_EMAIL_ALLEGATO_TROPPO_GRANDE`, `E_EMAIL_FILE_STAMPA_NON_TROVATO`,
+  `E_EMAIL_AZIENDA_NON_SCELTA`, `E_EMAIL_DOCUMENTO_SENZA_FILE`, `E_EMAIL_DOCUMENTO_NON_TROVATO`. E sei che il BE
+  ha già e che ora arrivano anche dal DB: `E_EMAIL_BOZZA_NOT_FOUND`, `E_EMAIL_NON_BOZZA`,
+  `E_EMAIL_ALLEGATO_NOT_FOUND`, `E_EMAIL_ACCOUNT_NON_CONFIGURATO`, `E_EMAIL_ALLEGATI_LIMITE`, `E_EMAIL_LOG_NOT_FOUND`.
+* **Sei chiavi i18n da aggiungere ai locales** (`frontend/src/locales/it.json` ed `en.json`, sotto
+  `config.formati_file`, dove ci sono già `png`, `jpeg`, `svg`, `webp`, `gif`, `pdf`, `css`): `docx`, `doc`, `xlsx`,
+  `xls`, `txt`, `csv`. Sono le `etichetta_key` delle righe 8 … 13 di `config/formati_file.csv` (lotto A). Finché
+  mancano, `scripts/check_i18n_keys.py` è rosso, e lo è il pre-commit su un commit che tocca quel CSV.
+* **Il tempo riservato** (`email_invio_attesa_minuti`, 10 minuti): dopo `fn_email_bozza_conferma` il BE ha quel tempo
+  per spedire e chiudere l'esito; oltre, la riga la prende il job. Uno SMTP più lento di così va gestito, o la mail
+  parte due volte.
+* **`E_SORG_EMITTENTE_NON_RISOLTO` non copre più il documento inesistente**: `fn_get_sorgente_emittente_sr_id` su un
+  documento che non c'è risponde `E_SORG_NOT_FOUND`. Censito nel BE il 2026-12-20: il codice compare solo nei file
+  generati (`error_policies_generated.py`, `error_messages_fallback.py`); da confermare che nessun test Django
+  conti su quel codice per il documento inesistente.
+* **`fn_resolve_email_template`**: la chiamata a quattro argomenti resta valida; chi la nomina per firma (un test,
+  una `regprocedure`) la trova con cinque.
+
 * **Censisci gli scrittori dell'outbox, del registro e degli allegati**, e passali ai verbi del lotto G. Quelli già
   noti: `backend/apps/core/db/email_repository.py` (`create_outbox`, `update_outbox`, `update_outbox_stato`,
   `create_allegato`, `delete_allegato`, `delete_allegati_by_outbox`, `copy_allegati_to_log`, `insert_log`,
@@ -593,6 +1026,22 @@ ammette il percorso attuale del registro, il lotto F tiene la firma a quattro ar
 * Con la D-21: il job `send_pending_emails` non prende una `PENDING` che la conferma sta spedendo.
 * Con la D-26: `EMAIL_ATTACHMENT_MAX_SIZE_MB` ed `EMAIL_ATTACHMENT_MAX_COUNT` si leggono dal DB. La capability del lotto G arriva alla lista dei documenti
   generati come colonne di riga (§12.5).
+* **Con la D-33: un'azione può non avere un tetto d'area** (`livello_minimo_area = 'BLOCCATO'`, oggi la sola
+  `invia_email`). Il DB cambia per primo e il BE/FE di oggi **non si rompe**: i lettori confrontano, non elencano i
+  valori. Elenco chiuso dei lettori di `livello_minimo_area` (censiti il 2026-12-20):
+  * `backend/apps/amm_software/db/amm_software_repository.py`: la lettura del profilo del reparto chiama
+    `script.fn_area_consente_azione` (giusta da sola); i permessi effettivi e la lista delle azioni rendono il valore
+    come testo, che ora può essere `BLOCCATO`. Niente da cambiare; i commenti che dicono «il tetto d'area
+    dell'azione» restano veri.
+  * `backend/apps/core/api/me_view.py`: solo la descrizione dello schema, vera anche ora.
+  * `frontend/src/amministrazione/tettoArea.js`: la copia dichiarata della regola confronta i ranghi, e con minimo
+    `BLOCCATO` risponde già «consente». ⚠️ `tettoArea.spec.js` riproduce il caso 3 del pgTAP, che è cresciuto di tre
+    esiti (`BLOCCATO`/`BLOCCATO` sì, `TUTTO`/`BLOCCATO` sì, `NULL`/`BLOCCATO` no): va riallineato.
+  * `OperatorePermessiTab.vue`, `RepartoProfiloEditor.vue`: mostrano il minimo solo nella frase «limitata
+    dall'area», che per un'azione senza tetto non compare mai. Da decidere lato FE se dire a video che l'azione
+    «non dipende dal livello dell'area»: oggi l'admin non lo vede.
+  * Dati, non codice: `invia_email` va abilitata nei profili di chi spedisce; nessun profilo deve più aprire l'area
+    della configurazione per questo.
 * Le pagine `manual/` del BE: analisi §7.
 
 ---

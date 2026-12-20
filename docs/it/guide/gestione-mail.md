@@ -1,6 +1,6 @@
 # Guida – Gestione Mail
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > Destinatari: amministratori di sistema, sviluppatori backend, analisti funzionali
 >
@@ -8,6 +8,8 @@
 >
 > * [Guida Risorse Umane e Accessi](/guide/risorse-umane-e-accessi)
 > * [Guida Gestione Pratiche](/guide/gestione-pratiche)
+> * [Guida Documenti e Stampe](/guide/documenti-e-stampe) — il documento stampato che una mail allega
+> * [Sorgente polimorfa](/guide/sorgente-polimorfa) — da dove viene la controparte di un documento
 > * [Configurare il sistema senza perdere le modifiche agli aggiornamenti](/guide/configurazione-iniziale-e-aggiornamenti) — perché account e template modificati restano come li hai lasciati
 > * [API Email (doc backend)](/backend/core/manual/api_email)
 > * [API Invito Operatore](/backend/core/manual/api_invito_operatore)
@@ -29,6 +31,8 @@ in base al contesto, con fallback sull'account di sistema.
 **Cosa troverai in questa guida:**
 
 * Come funziona il modello email (account, template, outbox, log)
+* Come si spedisce un documento stampato, e a chi
+* Chi vede una mail, e chi può spedirne
 * Come configurare un account SMTP per reparto o per il sistema
 * Come personalizzare i template email (variabili, override per reparto/tipo pratica)
 * La modalita' console per sviluppo (senza SMTP reale)
@@ -45,12 +49,16 @@ in base al contesto, con fallback sull'account di sistema.
 * [config.email_outbox](/dbzero/config/tabelle/email_outbox) — bozze editabili prima dell'invio
 * [I lavori automatici: che natura hanno e per conto di chi girano](/guide/processi-automatici-classe-e-identita) — `send_pending_emails` è un lavoro **di dominio**: gira per conto di un'azienda, non in incognito
 * [config.email_allegato](/dbzero/config/tabelle/email_allegato) — allegati per outbox e log
+* `config.email_formati_ammessi` — i formati di file che una mail può allegare
+* [config.vw_email_in_coda](/dbzero/config/views/vw_email_in_coda) — che cosa è in coda, in una sede sola
 * [config.unita_organizzative](/dbzero/config/tabelle/unita_organizzative) — reparti
 
 Funzioni:
 
 * `config.fn_resolve_email_account(uo_id)` — risolve account SMTP con fallback
-* `config.fn_resolve_email_template(codice, uo_id, tipo_prest_id, lingua)` — risolve template con fallback 5 livelli
+* `config.fn_resolve_email_template(codice, uo_id, tipo_prest_id, lingua, tipo_documento)` — sceglie il testo, vedi [Come si sceglie il testo](#come-si-sceglie-il-testo)
+* [script.fn_scope_email_ambito](/dbzero/script/funzioni/fn_scope_email_ambito) — chi vede una mail
+* i verbi della bozza e dell'esito, vedi [La bozza passa dai verbi del database](#la-bozza-passa-dai-verbi-del-database)
 
 ---
 
@@ -93,8 +101,90 @@ Il sistema supporta due modalita':
 
 * `EmailOutboxService.prepare_draft()` → crea bozza con corpo pre-compilato
 * L'operatore puo' modificare oggetto, corpo, destinatari, allegati
-* Alla conferma: `confirm_and_send()` → crea log + invia
-* Se l'invio fallisce, la bozza torna a DRAFT e l'operatore puo' riprovare
+* Alla conferma nasce la riga del registro, e la mail parte
+* Se l'invio fallisce, il sistema riprova da solo e la bozza resta confermata. Finiti i tentativi,
+  la bozza torna a DRAFT: l'operatore corregge e conferma di nuovo
+
+### La bozza passa dai verbi del database
+
+Una bozza si crea, si modifica, si conferma e si annulla con funzioni del database, una per
+operazione. Ognuna controlla per prima cosa che chi la chiama abbia il permesso di spedire
+(`invia_email`), e lavora sulle sole mail che quella persona vede.
+
+| Operazione | Funzione | Che cosa garantisce |
+| --- | --- | --- |
+| Creare una bozza | `config.fn_email_bozza_crea` | La bozza nasce `DRAFT`, e l'autore è chi la crea |
+| Creare la bozza di un documento stampato | `config.fn_email_bozza_da_documento` | Azienda, controparte, destinatario proposto e allegati vengono dal documento |
+| Modificare | `config.fn_email_bozza_modifica` | Solo destinatario, copia, oggetto e corpo, e solo in `DRAFT` |
+| Allegare un file caricato | `config.fn_email_bozza_allega_file` | Formato ammesso, numero e dimensione entro i limiti |
+| Allegare un documento stampato | `config.fn_email_bozza_allega_documento` | Il file della stampa si cita, non si copia |
+| Togliere un allegato | `config.fn_email_bozza_togli_allegato` | Rende il percorso del file da cancellare, se nessun'altra mail lo usa |
+| Confermare | `config.fn_email_bozza_conferma` | Destinatario obbligatorio; nascono insieme la riga del registro e la copia degli allegati |
+| Annullare | `config.fn_email_bozza_annulla` | La bozza resta, in stato `CANCELLED`; rende i file da cancellare |
+| Registrare l'esito | `config.fn_email_chiudi_esito` | Scrive l'esito sul registro, chiude la bozza e annota il documento |
+
+Una bozza può nascere **senza destinatario**: lo si scrive prima di confermare. Una mail
+confermata, spedita o simulata ha sempre il suo destinatario.
+
+### Il registro non si riscrive
+
+Una riga di `email_log` è la prova di che cosa è stato spedito, a chi e con quale testo. Dopo la
+nascita il database lascia cambiare solo le colonne dell'esito (stato, errore, tentativi, prossimo
+tentativo, data d'invio, account) e il legame con la bozza quando manca. Tutto il resto è fermo.
+
+* Una riga arrivata a un esito finale non cambia più: `SENT`, `SIMULATA`, e `FAILED` quando i
+  tentativi sono finiti.
+* Una riga del registro non si cancella.
+* Una bozza che ha già un tentativo sul registro non si elimina: si annulla.
+* Gli allegati di un tentativo sono storia anche loro. Quando i tentativi finiscono e la bozza
+  torna `DRAFT`, l'operatore aggiunge e toglie allegati **della bozza**; quelli già partiti con il
+  tentativo restano sul registro. La conferma successiva copia sul nuovo tentativo gli allegati
+  che la bozza ha in quel momento.
+
+### La controparte: di chi parla la mail
+
+Bozza e registro hanno una **controparte** (`soggetto_ruolo_id`): il cliente o il fornitore di
+cui la mail parla. Serve allo storico: dalla scheda di un cliente si ritrovano le mail che lo
+riguardano, a chiunque siano state indirizzate. I destinatari restano liberi: la mail di una
+fattura può andare al commercialista del cliente, e resta una mail di quel cliente.
+
+Per la mail di un documento la controparte è quella del documento, e la scrive il database: non
+è un campo che l'operatore compila. Una mail ha una sola controparte: a una mail si allegano solo
+documenti della sua azienda e della sua controparte.
+
+### La mail di un documento stampato
+
+Da un documento già stampato si apre una bozza pronta:
+
+1. il database controlla che il documento si possa spedire (qui sotto);
+2. la bozza nasce con l'azienda e la controparte del documento;
+3. il destinatario proposto è il contatto predefinito della controparte;
+4. si allegano tutti i file della stampa. L'allegato **cita** il file della stampa: non ne fa
+   una copia, e il file di un documento citato da una mail non si cancella;
+5. la bozza nasce del reparto di chi la crea, oppure personale se lo si sceglie o se chi la
+   crea non ha un reparto.
+
+Il testo della mail lo compone l'applicazione dal template `INVIO_DOCUMENTO`.
+
+**Quando un documento non si può spedire.** La lista dei documenti stampati mostra l'azione
+«Invia per email» con il suo motivo di blocco, letto da `documenti.vw_documenti_generati_azioni`:
+
+| Motivo | Che cosa fare |
+| --- | --- |
+| Non si sta lavorando dentro una sola azienda | Scegliere l'azienda in alto |
+| Il documento non ha un file | Rigenerare la stampa |
+
+Il permesso `invia_email` non è un motivo: chi non lo ha non vede l'azione.
+
+**A chi si propone di scrivere.** `config.fn_email_destinatari_proposti` elenca i contatti con
+un indirizzo di posta ordinaria: prima quelli della controparte, col predefinito in testa, poi
+quelli delle altre parti del documento (il vettore di una bolla, l'agente di un ordine). La PEC
+non si propone.
+
+**Che cosa resta sul documento.** Quando l'invio arriva a un esito finale, sulla storia del
+documento stampato nasce un evento `INVIATO_EMAIL`: riuscito se la mail è partita, con un
+avviso se è stata solo simulata, fallito se i tentativi sono finiti senza riuscire. Un tentativo
+che verrà riprovato non lascia eventi.
 
 ---
 
@@ -221,6 +311,7 @@ Il seed iniziale crea questi template in italiano:
 | `RESET_PASSWORD` | Email per reset password dimenticata | `nome`, `azienda`, `link`, `scadenza_ore` |
 | `CAMBIO_PASSWORD_CONFERMA` | Notifica cambio password avvenuto | `nome`, `azienda`, `data_cambio` |
 | `NOTIFICA_GENERICA` | Template generico per notifiche | `oggetto_custom`, `corpo_custom` |
+| `INVIO_DOCUMENTO` | La mail che accompagna un documento stampato | `documento_tipo`, `documento_numero`, `documento_data`, `controparte`, `azienda`, `operatore` |
 
 Le variabili le decide il codice che compone la mail: un template ne usa solo quelle che quel codice passa.
 Nel corpo HTML il valore di una variabile è sempre **testo**: un tag scritto in un nome o in `corpo_custom` si
@@ -254,7 +345,7 @@ rimane se `link` non e' tra le variabili).
 un aggiornamento del programma può migliorarne il testo. Appena ne modifichi oggetto o
 corpo, il template è dell'azienda: gli aggiornamenti successivi non lo riscrivono più.
 Sui template di sistema non si cambiano il codice, la lingua, il reparto, il tipo di
-pratica e le variabili disponibili: sono ciò con cui il programma ritrova il template di
+pratica, il tipo di documento e le variabili disponibili: sono ciò con cui il programma ritrova il template di
 base. Per un testo diverso per un reparto o per una lingua si crea un override (qui
 sotto). Un template non si elimina, né di sistema né override: si disattiva, anche dopo
 aver spedito, e un template spento non viene più scelto.
@@ -286,20 +377,36 @@ Per testi diversi in base al tipo di pratica (es. Reclamo vs Offerta):
 2. Associare il campo **Tipo Prestazione** al tipo desiderato
 3. Opzionalmente associare anche il reparto per un override ancora piu' specifico
 
-### Catena di risoluzione (5 livelli)
+### Creare un override per tipo di documento
 
-Quando il sistema cerca un template, prova nell'ordine:
+Per un testo diverso secondo il documento che si spedisce (la fattura, il preventivo):
 
+1. Creare un template con lo stesso codice (di norma `INVIO_DOCUMENTO`)
+2. Associare il campo **Tipo di documento** al documento desiderato
+3. Opzionalmente associare anche il reparto o il tipo di pratica
+
+### Come si sceglie il testo
+
+Un template ha quattro dimensioni: lingua, tipo di documento, reparto, tipo di pratica. Una
+dimensione lasciata vuota vuol dire «vale per tutti». Un template **vale** per una richiesta
+quando ogni sua dimensione compilata coincide con quella chiesta.
+
+Fra i template che valgono vince il più specifico, guardando le dimensioni in quest'ordine:
+
+```text
+1. la lingua richiesta
+2. il tipo di documento
+3. il reparto
+4. il tipo di pratica
 ```
-1. Reparto + Tipo pratica + Lingua richiesta
-2. Reparto + Lingua richiesta (senza tipo pratica)
-3. Sistema + Tipo pratica + Lingua richiesta
-4. Sistema + Lingua richiesta (senza tipo pratica)
-5. Sistema + Lingua italiana (fallback finale)
-```
 
-Il primo template trovato e attivo viene utilizzato. Se nessuno viene trovato,
-l'invio fallisce con errore.
+Il tipo di documento viene prima del reparto: il testo parla del documento, e il testo generico
+di un reparto non sostituisce quello scritto per la fattura.
+
+Se nella lingua richiesta non c'è niente, si ripiega sull'italiano, e solo sui template senza
+reparto e senza tipo di pratica: prima quello del tipo di documento, poi quello generico.
+
+I template spenti non contano. Se nessuno vale, l'invio fallisce con errore.
 
 ---
 
@@ -310,30 +417,43 @@ Ogni email (bozza e log) ha un **ambito** che determina chi puo' vederla:
 | Ambito | Significato | Chi vede |
 | --- | --- | --- |
 | **SISTEMA** | Email infrastrutturali (inviti, reset, notifiche automatiche) | Solo ADMIN |
-| **REPARTO** | Email del reparto (comunicazioni a clienti/fornitori) | Operatori dell'unita' organizzativa + ADMIN |
-| **OPERATORE** | Email personale dell'operatore | Solo il creatore + ADMIN |
+| **REPARTO** | Email del reparto (comunicazioni a clienti/fornitori) | Operatori dell'unita' organizzativa + ADMIN, dentro l'azienda scelta |
+| **OPERATORE** | Email personale dell'operatore | Solo il creatore + ADMIN, dentro l'azienda scelta |
 
-Le email collegate a una **pratica** (`pratica_id`) sono visibili anche dalla
-scheda pratica, indipendentemente dall'ambito. Questo permette di ricostruire
-la storia comunicativa di una pratica.
+Le email collegate a una **pratica** (`pratica_id`) sono pensate per essere visibili anche dalla
+scheda pratica. Questa regola non è ancora applicata dal database: arriverà con la scheda pratica.
 
-### ⭐ Dal 06-09-2026 questa tabella non è più solo una regola dell'applicazione
+### La regola la applica il database
 
-Fino a settembre l'ambito era una convenzione: a farlo rispettare era il codice
-che leggeva le email. Ora lo fa **il database**, su tutte e due le tabelle — le
-bozze e il registro degli invii.
+L'ambito non è una convenzione dell'applicazione: lo fa rispettare il database, sulle bozze, sul
+registro degli invii e sugli allegati. Chi scrive codice non può dimenticarsi il filtro.
 
-Cambia poco per chi legge la tabella qui sopra, e cambia molto per chi scrive
-codice: non c'è più modo di dimenticarsi il filtro.
+### ⭐ La posta si guarda dentro un'azienda scelta
 
-⚠️ **E si aggiunge una seconda dimensione: l'azienda.** Le email che non sono di
-sistema appartengono a un'azienda, e si vedono solo se quell'azienda è fra
-quelle di chi guarda. Prima l'ambito diceva *quale gruppo di persone*; adesso
-dice anche *di chi è la posta*.
+Le email che non sono di sistema appartengono a un'azienda. Si vedono e si scrivono solo quando
+si sta lavorando **dentro quell'azienda**: una sola, quella scelta in alto.
 
-⛔ Le email di **sistema** (reset password, inviti, alert) restano fuori da
-questa seconda regola, ed è voluto: non appartengono a nessuna azienda, e il
-loro contenuto vale quanto una password. Le legge solo un amministratore.
+* Chi ha una sola azienda in carico lavora già dentro quella: non deve scegliere niente.
+* Chi ne ha più di una, o le ha tutte come l'ADMIN, deve sceglierne una. Finché non la sceglie
+  non vede posta d'azienda, nemmeno le bozze che ha scritto lui.
+* Nessuno vede insieme la posta di più aziende, nemmeno l'ADMIN.
+
+⛔ Le email di **sistema** (reset password, inviti, alert) restano fuori da questa regola, ed è
+voluto: non appartengono a nessuna azienda, e il loro contenuto vale quanto una password. Le
+legge solo un amministratore, senza scegliere un'azienda.
+
+### Due permessi: spedire, e leggere la posta dei colleghi
+
+| Permesso | Che cosa dà |
+| --- | --- |
+| `invia_email` | Creare, modificare, confermare e annullare bozze. Senza, i verbi della bozza rifiutano. Non ha tetto d'area: vale per chi lo ha, anche senza un livello sull'area della configurazione, dove la posta sta |
+| `consulta_email_tutte` | **Leggere** le email di reparto e personali dei colleghi, dentro l'azienda scelta |
+
+`consulta_email_tutte` è un permesso di sola lettura: chi lo ha non modifica le bozze degli
+altri e non ne tocca gli allegati. Non apre le email di sistema.
+
+Vedere un documento non dà la sua mail: la mail segue le regole di questa sezione, qualunque
+documento alleghi.
 
 ### ⚠️ La porta per i percorsi senza utente
 
@@ -355,24 +475,44 @@ email di sistema.
 
 ## Allegati
 
-Le bozze email supportano allegati caricati dall'operatore:
+Una mail porta due specie di allegati:
 
-| Regola | Valore default | Configurabile |
+| Origine | Che cos'è | Dove sta il file |
 | --- | --- | --- |
-| MIME types ammessi | PDF, DOCX, XLSX, XLS, DOC, JPEG, PNG, GIF, TXT, CSV | `ALLOWED_MIME_TYPES` nel codice |
-| Dimensione massima per allegato | 10 MB | `EMAIL_ATTACHMENT_MAX_SIZE_MB` in settings |
-| Numero massimo per email | 10 | `EMAIL_ATTACHMENT_MAX_COUNT` in settings |
+| `UPLOAD` | Un file caricato dall'operatore | Nello storage degli allegati email |
+| `TEMPLATE` | L'allegato di default di un template | Nello storage degli allegati email |
+| `DOCUMENTO` | Un documento stampato | È il file della stampa: l'allegato lo cita, non lo copia |
 
-Gli allegati sono salvati su filesystem in `{EMAIL_ATTACHMENTS_ROOT}/{anno}/{mese}/{uuid}.{ext}`.
-Quando un'email viene inviata, gli allegati vengono collegati anche al record log
-per consultazione storica.
+Le regole le applica il database:
+
+| Regola | Dove si configura |
+| --- | --- |
+| Formati ammessi: PDF, DOCX, DOC, XLSX, XLS, JPEG, PNG, GIF, TXT, CSV | La lista `config.email_formati_ammessi`. L'applicazione la legge soltanto: un formato nuovo arriva con un aggiornamento |
+| Dimensione massima per allegato | Parametro `email_allegato_max_mb` (10 MB alla consegna), anche per azienda |
+| Numero massimo per email | Parametro `email_allegati_max_numero` (10 alla consegna), anche per azienda |
+
+I due limiti li controllano i verbi della bozza, per l'azienda della mail. Il backend li applica
+ancora anche dai suoi settings (`EMAIL_ATTACHMENT_MAX_SIZE_MB`, `EMAIL_ATTACHMENT_MAX_COUNT`).
+
+I file caricati sono salvati su filesystem in `{EMAIL_ATTACHMENTS_ROOT}/{anno}/{mese}/{uuid}.{ext}`.
+Il file lo scrive e lo cancella l'applicazione; il database dice **quando** si può cancellare: i
+verbi che tolgono un allegato o annullano una bozza rendono i percorsi che nessun'altra mail usa
+più.
+
+Un allegato si aggiunge e si toglie solo finché la bozza è `DRAFT`. Alla conferma gli allegati
+della bozza vengono copiati sulla riga del registro: da lì in poi sono parte di ciò che è stato
+spedito, e non cambiano più.
 
 ---
 
 ## Coda email e retry
 
-Le email in coda (stato `PENDING` o `FAILED` con tentativi residui) vengono
-processate dal management command:
+Che cosa è «in coda» lo dice una vista sola, [config.vw_email_in_coda](/dbzero/config/views/vw_email_in_coda):
+le email che non sono arrivate a un esito finale (`PENDING`, e `RETRY` o `FAILED` con tentativi
+residui) e il cui prossimo tentativo è già dovuto. La leggono il command che spedisce e il
+controllo che segnala una coda ferma.
+
+Le processa il management command:
 
 ```bash
 # Processa email in coda
@@ -388,6 +528,16 @@ python manage.py send_pending_emails --limit 10
 Lo sveglia un timer systemd (`zeroerp-send-pending-emails.timer`, vedi
 `backend/deploy/sveglie.json`).
 
+**Una mail appena confermata ha un tempo riservato.** Quando l'operatore conferma una bozza, la
+spedisce subito l'applicazione. Perché il command non la prenda nello stesso momento, e la mail
+non parta due volte, la riga nasce con il prossimo tentativo spostato in avanti di
+`email_invio_attesa_minuti` (parametro, 10 minuti alla consegna). Se l'invio dell'operatore non
+registra un esito entro quel tempo, la mail entra in coda e la prende il command.
+
+**Chi registra l'esito.** `config.fn_email_chiudi_esito` scrive l'esito di una mail d'azienda:
+la può chiamare chi ha `invia_email`, sulle mail che vede, e il command. Per le email di sistema
+resta `config.fn_chiudi_email_sistema`.
+
 **L'account segue l'invio.** Per ogni email il command riparte dall'account
 scritto sul registro, se è ancora acceso. Se è stato spento (un account che ha
 spedito si spegne e non si cancella), o se il registro non ne ha uno, sceglie di
@@ -401,7 +551,9 @@ mail resta `FAILED` col motivo.
 
 ## Sicurezza
 
-* **Filtro nel database** su bozze e registro invii: l'ambito e l'azienda non sono più solo una regola applicativa — vedi [Ambito e visibilità](#ambito-e-visibilita)
+* **Filtro nel database** su bozze, registro invii e allegati: l'ambito e l'azienda scelta — vedi [Ambito e visibilità](#ambito-e-visibilita)
+* **Permesso di spedire** (`invia_email`) controllato dai verbi della bozza, in prima riga
+* **Registro immutabile**: una mail spedita non si riscrive e non si cancella
 * **Password SMTP crittografata** con Fernet (chiavi `DJANGO_FIELD_ENCRYPTION_KEYS`, separate dalla `SECRET_KEY`) — mai in chiaro in DB o API
 * **Ownership check** su tutte le operazioni outbox e allegati — fail-closed se nessun outbox padre
 * **Path traversal guard** su download allegati
@@ -424,6 +576,8 @@ mail resta `FAILED` col motivo.
 | 5 | Comunicazioni ad-hoc da pratica | Operatore scrive al cliente con anteprima |
 | 6 | Storico comunicativo della pratica | Dalla pratica si vedono tutte le email |
 | 7 | Allegati | Documenti inviati insieme alla email |
+| 8 | Invio di un documento stampato | La fattura in PDF al cliente, con la traccia sul documento |
+| 9 | Storico per controparte | Le mail che riguardano un cliente, a chiunque siano state indirizzate |
 
 ### Cosa NON fa il sistema (e perche')
 
@@ -448,8 +602,8 @@ pratiche ZeroErp via API bidirezionale.
 | --- | --- | --- |
 | `MAILERS['default']['BACKEND']` | `console` | Mailer Django (non usato dal service, che parla SMTP per-account). Sostituisce `EMAIL_BACKEND`, deprecato da Django 6.1 |
 | `EMAIL_ATTACHMENTS_ROOT` | `{BASE_DIR}/email_attachments` | Root storage allegati |
-| `EMAIL_ATTACHMENT_MAX_SIZE_MB` | `10` | Dimensione massima allegato in MB |
-| `EMAIL_ATTACHMENT_MAX_COUNT` | `10` | Numero massimo allegati per email |
+| `EMAIL_ATTACHMENT_MAX_SIZE_MB` | `10` | Dimensione massima allegato in MB. La regola del database sta nel parametro `email_allegato_max_mb` |
+| `EMAIL_ATTACHMENT_MAX_COUNT` | `10` | Numero massimo allegati per email. La regola del database sta nel parametro `email_allegati_max_numero` |
 | `FRONTEND_URL` | obbligatoria, nessun default (l'ingresso Nginx, es. `https://backend-dev.tailXXXX.ts.net`) | Base URL per link nelle email (reset, invito, attivazione) |
 
 ---

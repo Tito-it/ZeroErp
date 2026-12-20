@@ -45,6 +45,7 @@ search:
 - [trgfn_template_standard_guard_sola_lettura](funzioni/trgfn_template_standard_guard_sola_lettura.md) — Tiene il **modello standard e le sue versioni in sola lettura per l'applicazione**: li scrive solo il proprietario della tabella, cioè il seed e i changeSet. È montata `BEFORE INSERT OR UPDATE OR DELETE` su `documenti.template_documenti` e su `documenti.template_documenti_versioni`, nella fase `a05`, prima degli altri guard e del default dell'azienda.
 
 ## 🔍 Views
+- [vw_documenti_generati_azioni](views/vw_documenti_generati_azioni.md)
 - [vw_template_asset_utilizzabili](views/vw_template_asset_utilizzabili.md) — Dice quali asset (loghi, firme, immagini, PDF, fogli di stile) si possono usare oggi: una riga per asset. È la sede unica della regola «utilizzabile oggi»: chi deve saperlo legge questa vista, invece di ripeterne le condizioni.
 - [vw_template_personalizzati_scarto](views/vw_template_personalizzati_scarto.md) — Un modello personalizzato da un'azienda non riceve più gli aggiornamenti dello standard da cui è partito. La vista dice, per ogni modello dell'azienda che stampa oggi, quanto è rimasto indietro, così la lista Modelli documento lo può segnalare prima che una stampa si fermi.
 - [vw_template_risoluzione_emittente](views/vw_template_risoluzione_emittente.md) — Dice, per ogni azienda e ogni documento, con che cosa si stampa: l'esito della risoluzione, il modello e la versione. La legge la lista Modelli documento, che così mostra «si usa lo standard» o «nessun predefinito» senza ricalcolare la regola.

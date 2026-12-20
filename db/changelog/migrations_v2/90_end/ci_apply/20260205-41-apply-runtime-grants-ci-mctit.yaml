@@ -675,6 +675,9 @@ databaseChangeLog:
                   'config.formati_file',
                   'documenti.tipi_asset_documento_formati',
                   'documenti.tipi_file_documento_formati',
+                  -- ⭐ Dal 2026-12-20 i FORMATI AMMESSI DALLA MAIL: li possiede il CSV,
+                  --   come gli abbinamenti delle stampe. Forward 90_end/20261219-33.
+                  'config.email_formati_ammessi',
                   -- ⭐ Dal 2026-11-18 il SEED DI PRIMO IMPIANTO e le PORTE DI
                   --   MANUTENZIONE: il registro delle righe di seed lo scrive solo il
                   --   trigger DEFINER, il diario delle porte solo

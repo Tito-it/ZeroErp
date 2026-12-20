@@ -6,147 +6,157 @@ search:
 # Schema `script`
 
 ## ⚙️ Funzioni (manuale)
-- [fn_ambiente_installazione](manual/fn_ambiente_installazione.md)
+- [fn_ambiente_installazione](manual/fn_ambiente_installazione.md) — Dice in che ambiente gira questa installazione, `SVILUPPO` o `PRODUZIONE`, per chi deve **decidere** in base a lui; se l'ambiente non è dichiarato si ferma con un errore.
 - [fn_applica_crea_utente_tecnico](manual/fn_applica_crea_utente_tecnico.md) — Crea l'utente tecnico di un processo automatico per un emittente: l'utente Django con la password inutilizzabile, il soggetto col suo contatto, il ruolo `PROC_AUTO`, l'identità `OPERATORE` tecnica, la riga di perimetro in `config.user_emittenti_fiscali` e il legame del processo. Ha tutte le regole della creazione, raccontate nella pagina del verbo [fn_crea_utente_tecnico](/dbzero/script/funzioni/fn_crea_utente_tecnico), ma **non chiede permessi**.
-- [fn_applica_user_emittenti_scope](manual/fn_applica_user_emittenti_scope.md) — Sposta un operatore da un'azienda all'altra, o toglie l'azienda a un SUPER_ADMIN. Ha le regole dello spostamento e la porta del `DELETE`, ma **non chiede permessi**: è la primitiva sotto il verbo [fn_change_user_emittenti_scope](/dbzero/script/funzioni/fn_change_user_emittenti_scope), che chiede il SUPER_ADMIN.
-- [fn_area_consente_azione](manual/fn_area_consente_azione.md) — (scritta il 04-10-2026)
-- [fn_area_di_oggetto](manual/fn_area_di_oggetto.md) — (scritta il 25-09-2026)
+- [fn_applica_user_emittenti_scope](manual/fn_applica_user_emittenti_scope.md) — Sposta un operatore da un'azienda all'altra, o toglie l'azienda a un SUPER_ADMIN. È la primitiva sotto il verbo `fn_change_user_emittenti_scope`: ha le regole dello spostamento e la porta del `DELETE`, ma non chiede permessi.
+- [fn_area_consente_azione](manual/fn_area_consente_azione.md) — Dice se il livello d'area di un operatore basta per un'azione di processo che chiede un certo livello minimo alla sua area.
+- [fn_area_di_oggetto](manual/fn_area_di_oggetto.md) — Dice a quale area funzionale appartiene un oggetto, nominato con i due pezzi `app_label` e `model_name`.
 - [fn_arrotonda_importo](manual/fn_arrotonda_importo.md) — Arrotondare un importo secondo i **decimali** e il **metodo** configurati, in **un punto solo** per tutto il database.
 - [fn_articolo_riga_contesto](manual/fn_articolo_riga_contesto.md) — È **il lato documento** della regola sugli articoli di una riga: ciò che i motivi leggono e che non dipende dall'articolo. Lo legge una volta e lo restituisce come contesto `jsonb`.
 - [fn_audit_summary](manual/fn_audit_summary.md)
-- [fn_available_actions_commessa](manual/fn_available_actions_commessa.md) — (latest review 16-06-2026) Espone le **capability del ciclo di vita di una commessa** per il detail/stato API: quali azioni di stato l'utente può eseguire e cosa può modificare. Mirror del pattern `fn_available_actions_ordine` / `_offerta` / `_contratto` / `_preventivo`, **senza azioni applicative** (il push è *verso* la commessa, non un'azione della commessa).
-- [fn_available_actions_contratto](manual/fn_available_actions_contratto.md)
-- [fn_available_actions_ddt](manual/fn_available_actions_ddt.md) — (rev 2026-07-09)
+- [fn_available_actions_commessa](manual/fn_available_actions_commessa.md) — La capability della commessa per il dettaglio dell'API: quali passaggi di stato proporre all'operatore, quali spegnere e perché, e se le righe si possono ancora modificare.
+- [fn_available_actions_contratto](manual/fn_available_actions_contratto.md) — La capability del contratto per il dettaglio dell'API: quali passaggi di stato proporre, quali spegnere e perché, che cosa della testata e delle parti collegate si può ancora modificare, e le marche dello stato corrente.
+- [fn_available_actions_ddt](manual/fn_available_actions_ddt.md) — La capability della bolla di vendita per il dettaglio dell'API: quali passaggi di stato proporre, quali spegnere e perché, se la bolla si manda alla commessa o genera un reso, e che cosa si può ancora modificare.
 - [fn_available_actions_documento_interno](manual/fn_available_actions_documento_interno.md) — La capability di un documento interno di magazzino (inventario, rettifica o trasferimento) per il dettaglio dell'API: **quali azioni proporre, quali spegnere e perché, che cosa si può ancora modificare**. È ciò che il drawer legge per disegnare la barra dei pulsanti, senza sapere niente delle regole che ci stanno dietro.
-- [fn_available_actions_inventario](manual/fn_available_actions_inventario.md) — (scritta il 22-09-2026)
-- [fn_available_actions_lotto](manual/fn_available_actions_lotto.md) — (latest review 04-08-2026) Espone le **capability del lotto di fatturazione** per il detail API: quali azioni di governo sono disponibili sul lotto, quali sono **abilitate** e — quando non lo sono — **perché**. Ottava della famiglia `fn_available_actions_*` (ordine, DDT, reso, offerta, preventivo, contratto, commessa): stesso contratto, stessi consumatori frontend.
+- [fn_available_actions_inventario](manual/fn_available_actions_inventario.md) — La capability di un inventario di magazzino per il dettaglio dell'API: quali azioni proporre, quali spegnere e perché, che cosa si può ancora modificare.
+- [fn_available_actions_lotto](manual/fn_available_actions_lotto.md) — La capability del lotto di fatturazione per il dettaglio dell'API: quali azioni proporre sul lotto, quali spegnere e perché.
 - [fn_available_actions_offerta](manual/fn_available_actions_offerta.md) — Le capability di un'offerta commerciale, in un unico oggetto: le azioni disponibili nello stato di oggi, con il motivo di quelle spente, che cosa si può ancora modificare, se si può generare un contratto o un ordine, la modalità del PDF e la nota di stato. Il dettaglio dell'offerta la trasporta così com'è, e l'interfaccia non ricalcola nessuna regola di stato. Un'offerta che non esiste dà un risultato vuoto, che il backend traduce in «non trovata».
-- [fn_available_actions_ordine](manual/fn_available_actions_ordine.md)
-- [fn_available_actions_preventivo](manual/fn_available_actions_preventivo.md)
-- [fn_available_actions_reso](manual/fn_available_actions_reso.md) — (rev 2026-07-13)
-- [fn_available_actions_rettifica](manual/fn_available_actions_rettifica.md) — (scritta il 22-09-2026)
-- [fn_available_actions_trasferimento](manual/fn_available_actions_trasferimento.md) — La capability di un trasferimento interno di magazzino per il dettaglio API: quali azioni proporre, quali spegnere e perché, che cosa si può ancora modificare.
-- [fn_azzera_tentativi_credenziale](manual/fn_azzera_tentativi_credenziale.md) — (scritta il 25-09-2026)
+- [fn_available_actions_ordine](manual/fn_available_actions_ordine.md) — La capability dell'ordine di vendita per il dettaglio dell'API: quali passaggi di stato proporre, quali spegnere e perché, se l'ordine si manda alla commessa o genera una bolla, se si sposta la data di consegna confermata, e che cosa si può ancora modificare.
+- [fn_available_actions_preventivo](manual/fn_available_actions_preventivo.md) — La capability del preventivo per il dettaglio dell'API: quali passaggi di stato proporre, quali spegnere e perché, se il preventivo si smista verso la commessa o verso un ordine, se si crea una revisione, e che cosa si può ancora modificare.
+- [fn_available_actions_reso](manual/fn_available_actions_reso.md) — La capability del reso di vendita per il dettaglio dell'API: quali passaggi di stato proporre, quali spegnere e perché, se il reso si riconsegna, e che cosa si può ancora modificare.
+- [fn_available_actions_rettifica](manual/fn_available_actions_rettifica.md) — La capability di una rettifica di magazzino per il dettaglio dell'API: quali azioni proporre, quali spegnere e perché, che cosa si può ancora modificare.
+- [fn_available_actions_trasferimento](manual/fn_available_actions_trasferimento.md) — La capability di un trasferimento interno di magazzino per il dettaglio dell'API: quali azioni proporre, quali spegnere e perché, che cosa si può ancora modificare.
+- [fn_azzera_tentativi_credenziale](manual/fn_azzera_tentativi_credenziale.md) — Azzera i tentativi sbagliati di una credenziale: i fallimenti di fila sempre, il freno della sola macchina da cui si è entrati oppure di tutte le macchine.
 - [fn_bersaglio_di_riga](manual/fn_bersaglio_di_riga.md) — Dato un errore che riguarda una riga di una tabella, dice **quale cosa** è quella riga, nella forma che il frontend sa leggere: un **bersaglio**, cioè il tipo (un codice di `config.tipi_entita`) e l'id. Il frontend lo mostra col nome tradotto del tipo e, dove può, con un pulsante che apre la riga. Così la frase dell'errore non deve nominare la tabella, che all'operatore non dice niente.
-- [fn_blocca_credenziale](manual/fn_blocca_credenziale.md) — (scritta il 25-09-2026)
+- [fn_blocca_credenziale](manual/fn_blocca_credenziale.md) — Blocca una credenziale per decisione di un amministratore: da quel momento la persona non entra più da nessuna porta (gestionale, portale, shop) e da nessuna macchina.
 - [fn_canale_log_stringa](manual/fn_canale_log_stringa.md) — Dice se il **canale di log fuori transazione** (la connessione `dblink` dei registri) è acceso, e con quale stringa di connessione: restituisce la stringa se il canale è acceso, `NULL` se è spento o non configurato. È la regola unica per chi deve scrivere sul canale.
 - [fn_capability_promo_articolo](manual/fn_capability_promo_articolo.md) — Dice al dettaglio di una promo articolo **che cosa il form può proporre**: lo stato temporale della promo, se si modifica e perché no, quali colonne sono ferme e da quale data si possono scrivere inizio e fine. Il backend la passa al form intatta.
-- [fn_categoria_accesso](manual/fn_categoria_accesso.md)
+- [fn_categoria_accesso](manual/fn_categoria_accesso.md) — Dice in quale lista dell'area Accessi sta una credenziale: «Operatori», «Altri accessi» o «Di sistema».
 - [fn_categorie_accesso](manual/fn_categorie_accesso.md) — Dice la categoria di **tutte** le credenziali in una lettura: `SISTEMA`, `OPERATORE` o `ALTRO`, cioè in quale delle tre liste dell'area Accessi cade ognuna. È la sede unica della regola: `script.fn_categoria_accesso`, che risponde per una credenziale, la legge di qui.
-- [fn_change_user_emittenti_scope](manual/fn_change_user_emittenti_scope.md) — È il **verbo** con cui il SUPER_ADMIN porta un operatore su un'azienda, o la toglie a un SUPER_ADMIN. Dietro c'è il riquadro «Scope emittenti fiscali» del drawer Operatore.
+- [fn_change_user_emittenti_scope](manual/fn_change_user_emittenti_scope.md) — È il verbo con cui il SUPER_ADMIN porta un operatore su un'azienda, o la toglie a un SUPER_ADMIN. Dietro c'è il riquadro «Scope emittenti fiscali» del drawer Operatore.
 - [fn_check_accredito_annullabile](manual/fn_check_accredito_annullabile.md) — (latest review 12-12-2026)
-- [fn_check_almeno_un_super_admin_attivo](manual/fn_check_almeno_un_super_admin_attivo.md) — (latest review 19-04-2026)
+- [fn_check_almeno_un_super_admin_attivo](manual/fn_check_almeno_un_super_admin_attivo.md) — Dice se il sistema ha ancora **almeno un SUPER_ADMIN senza scadenza**: un amministratore che può entrare oggi e potrà entrare domani.
 - [fn_check_annullo_movimento_titolo_iva](manual/fn_check_annullo_movimento_titolo_iva.md) — (rev 2026-08-31 — funzione nata il 2026-08-31)
 - [fn_check_articolo_riga](manual/fn_check_articolo_riga.md) — Dice **perché un articolo non può stare in una riga** di un documento. `[]` vuol dire ammesso; altrimenti un array **ordinato** di motivi `{codice, reason, reason_key, dettaglio, valori}`.
 - [fn_check_articolo_riga_su_contesto](manual/fn_check_articolo_riga_su_contesto.md) — (nasce 2026-10-14, brief-db-articoli-ammessi-per-documento, Lotto 4: A-2, D-6)
-- [fn_check_attivita_riportabile_da_emettere](manual/fn_check_attivita_riportabile_da_emettere.md) — (latest review 26-08-2026)
-- [fn_check_azione_processo](manual/fn_check_azione_processo.md) — (riscritta il 04-10-2026, brief-db-permessi-tetto-area)
+- [fn_check_attivita_riportabile_da_emettere](manual/fn_check_attivita_riportabile_da_emettere.md) — Elenca i motivi che impediscono di riportare «da emettere» un insieme di attività fatturabili; se si può fare su tutte, risponde con un elenco vuoto.
+- [fn_check_azione_processo](manual/fn_check_azione_processo.md) — Risponde sì o no alla domanda: questo utente può eseguire questa azione di processo? È la domanda che fanno il backend e i verbi di scrittura, attraverso `script.fn_guard_azione`.
 - [fn_check_ba_cambio_emittente](manual/fn_check_ba_cambio_emittente.md) — Risponde alla domanda: *«questo billing account può passare da un'azienda all'altra?»*. È la regola del cambio d'azienda sul collegamento (`anagrafiche.emittenti_fiscali_billing_account`): il billing account cambia azienda solo se non ha nessun documento, di qualunque famiglia e in qualunque stato, anche in bozza.
-- [fn_check_ba_visible_for_emittenti](manual/fn_check_ba_visible_for_emittenti.md) — (latest review 18-08-26)
-- [fn_check_blocco_login](manual/fn_check_blocco_login.md) — (riscritta il 25-09-2026)
-- [fn_check_commessa_annullabile](manual/fn_check_commessa_annullabile.md) — (rev 2026-08-21 — funzione rev 2026-07-24)
-- [fn_check_commessa_chiudibile](manual/fn_check_commessa_chiudibile.md) — (rev 2026-08-21 — funzione rev 2026-07-24)
-- [fn_check_commessa_pronta_fatturazione](manual/fn_check_commessa_pronta_fatturazione.md) — (rev 2026-08-21)
+- [fn_check_ba_visible_for_emittenti](manual/fn_check_ba_visible_for_emittenti.md) — Dice se un conto di fatturazione è visibile per un insieme di aziende autorizzate, espresse coi loro soggetto_ruolo. Restituisce sempre vero o falso, senza sollevare errori.
+- [fn_check_blocco_login](manual/fn_check_blocco_login.md) — Dice se un nome può provare ad entrare da una certa macchina. Il backend la chiama prima di verificare la password: se risponde con un errore, la password non viene guardata e il tentativo non conta.
+- [fn_check_commessa_annullabile](manual/fn_check_commessa_annullabile.md) — Elenca i motivi che impediscono di annullare una commessa; se si può annullare, risponde con un elenco vuoto.
+- [fn_check_commessa_chiudibile](manual/fn_check_commessa_chiudibile.md) — Elenca i motivi che impediscono di chiudere una commessa; se si può chiudere, risponde con un elenco vuoto.
+- [fn_check_commessa_pronta_fatturazione](manual/fn_check_commessa_pronta_fatturazione.md) — Elenca i motivi che impediscono a una commessa di dichiararsi pronta per la fatturazione; se può, risponde con un elenco vuoto.
 - [fn_check_contabile_validabile](manual/fn_check_contabile_validabile.md) — Elenca i motivi, ordinati, che impediscono di portare una distinta contabile a `VALIDATA`, il gesto «ho finito di inserire, è pronta da registrare». Risponde un elenco vuoto quando si può.
-- [fn_check_contratto_sovrapposto](manual/fn_check_contratto_sovrapposto.md) — (latest review 20-10-2026)
-- [fn_check_credenziale_bloccabile](manual/fn_check_credenziale_bloccabile.md) — (scritta il 03-10-2026)
-- [fn_check_credenziale_eliminabile](manual/fn_check_credenziale_eliminabile.md) — (scritta il 06-10-2026)
-- [fn_check_ddt_emittibile](manual/fn_check_ddt_emittibile.md) — (creata 2026-07-19 — brief-db-guard-righe-avanzamento-stato §1a-bis Rev 2)
-- [fn_check_ddt_rendibile](manual/fn_check_ddt_rendibile.md) — **Da questa bolla nasce un reso? E se no, perché?**
+- [fn_check_contratto_sovrapposto](manual/fn_check_contratto_sovrapposto.md) — Dice se il periodo di un contratto si sovrappone a un contratto vincolante dello stesso cliente, punto di fornitura, utility e ambito; se il periodo è libero, risponde con un elenco vuoto.
+- [fn_check_credenziale_bloccabile](manual/fn_check_credenziale_bloccabile.md) — Dice perché una credenziale non si può bloccare; se si può, risponde con un elenco vuoto.
+- [fn_check_credenziale_eliminabile](manual/fn_check_credenziale_eliminabile.md) — Dice perché una credenziale non si può eliminare; se si può, risponde con un elenco vuoto.
+- [fn_check_ddt_emittibile](manual/fn_check_ddt_emittibile.md) — Elenca i motivi che impediscono di emettere una bolla; se si può emettere, risponde con un elenco vuoto.
+- [fn_check_ddt_merce](manual/fn_check_ddt_merce.md) — Dice perché una bolla che muove merce non può uscire dal magazzino; se può, o se la bolla non muove merce, risponde con un elenco vuoto.
+- [fn_check_ddt_rendibile](manual/fn_check_ddt_rendibile.md) — Dice perché da una bolla non può nascere un reso; se può, risponde con un elenco vuoto.
 - [fn_check_disponibilita_uscita](manual/fn_check_disponibilita_uscita.md) — **Quanto può uscire.** Dati magazzino, articolo, una quantità positiva e — se ci sono — lotto, seriale, ubicazione, la provenienza di chi chiede e il beneficiario dell'uscita, risponde un elenco **ordinato** di motivi per cui l'uscita non è ammessa: vuoto se è ammessa.
-- [fn_check_documento_escludibile_da_giro](manual/fn_check_documento_escludibile_da_giro.md) — (latest review 2026-09-08)
-- [fn_check_documento_interno_registrabile](manual/fn_check_documento_interno_registrabile.md) — Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
+- [fn_check_documento_escludibile_da_giro](manual/fn_check_documento_escludibile_da_giro.md) — Elenca i motivi che impediscono di togliere un documento dal giro di fatturazione; se il documento si può togliere, risponde con un elenco vuoto.
+- [fn_check_documento_interno_registrabile](manual/fn_check_documento_interno_registrabile.md) — Elenca, in ordine, i motivi che impediscono di registrare un documento interno di magazzino: un inventario, una rettifica o un trasferimento. Se si può, risponde con un elenco vuoto.
 - [fn_check_ente_incasso_ritirabile](manual/fn_check_ente_incasso_ritirabile.md) — **Dice se un canale d'incasso si può ritirare da una certa data.** Risponde `[]` se sì, altrimenti **tutti** i motivi per cui no. Non scrive e non solleva.
 - [fn_check_esclusione_articolo_documento](manual/fn_check_esclusione_articolo_documento.md) — (funzione nata il 2026-10-04, `20261004-43`)
-- [fn_check_famiglia_documento_disattivabile](manual/fn_check_famiglia_documento_disattivabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
-- [fn_check_famiglia_documento_struttura_modificabile](manual/fn_check_famiglia_documento_struttura_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
-- [fn_check_fattura_eliminabile_da_lotto](manual/fn_check_fattura_eliminabile_da_lotto.md) — Elenca i **motivi che impediscono di togliere una fattura da un lotto**. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando la fattura si può togliere.
-- [fn_check_fattura_emettibile](manual/fn_check_fattura_emettibile.md) — Elenca i **motivi per cui una fattura non si può emettere**. Non solleva e non scrive: risponde `[]` se la fattura è emettibile, altrimenti l'elenco ordinato dei motivi. Il guard della fattura, entrando in EMESSA, solleva il **primo**.
-- [fn_check_fatture_con_plafond_consumato](manual/fn_check_fatture_con_plafond_consumato.md) — (funzione nata il 2026-10-04, `20261004-07`)
+- [fn_check_famiglia_documento_disattivabile](manual/fn_check_famiglia_documento_disattivabile.md) — Dice perché una famiglia di documento non si può spegnere; se si può, risponde con un elenco vuoto.
+- [fn_check_famiglia_documento_struttura_modificabile](manual/fn_check_famiglia_documento_struttura_modificabile.md) — Dice perché non si possono più cambiare le colonne che spiegano come il documento di una famiglia porta numero, cliente e serie; se si può, risponde con un elenco vuoto.
+- [fn_check_fattura_eliminabile_da_lotto](manual/fn_check_fattura_eliminabile_da_lotto.md) — Elenca i motivi che impediscono di togliere una fattura da un lotto; se la fattura si può togliere, risponde con un elenco vuoto.
+- [fn_check_fattura_emettibile](manual/fn_check_fattura_emettibile.md) — Elenca i motivi per cui una fattura non si può emettere; se la fattura è emettibile, risponde con un elenco vuoto.
+- [fn_check_fatture_con_plafond_consumato](manual/fn_check_fatture_con_plafond_consumato.md) — Dice se delle fatture hanno già mosso il plafond di una dichiarazione d'intento; se nessuna l'ha mosso risponde con un elenco vuoto, altrimenti con un motivo solo.
+- [fn_check_fatture_con_rettifiche](manual/fn_check_fatture_con_rettifiche.md) — Dice se sulle righe di un insieme di fatture è già stato registrato un accredito; se nessuna riga è rettificata risponde con un elenco vuoto, altrimenti con un motivo solo.
 - [fn_check_importo_in_capienza](manual/fn_check_importo_in_capienza.md) — È la regola della capienza, in un posto solo: un importo ci sta se **riduce** ciò che resta e **non lo scavalca**. Riceve l'importo e il residuo, e risponde vero o falso.
+- [fn_check_indirizzi_documento_cliente](manual/fn_check_indirizzi_documento_cliente.md) — Dice se un documento porta un indirizzo preso dall'anagrafica che non è del suo cliente; se sono tutti del cliente, risponde con un elenco vuoto.
 - [fn_check_indirizzo_duplicato](manual/fn_check_indirizzo_duplicato.md)
-- [fn_check_legame_distinta_chiudibile](manual/fn_check_legame_distinta_chiudibile.md) — Dice **perché un legame di distinta non si chiude a una data**, per via dei suoi prezzi bundle. Restituisce un array di motivi; vuoto vuol dire che, per i prezzi, il legame si chiude (con la conferma, se ce ne sono da chiudere o da togliere). Non solleva: il primo motivo lo sollevano il guard della distinta e il verbo di chiusura, sul campo `valido_al`.
-- [fn_check_listino_cambiabile](manual/fn_check_listino_cambiabile.md) — (nata il 2026-10-11, brief `brief-db-testata-dopo-emissione`, §11, R-DB-4 e D-11 di Tid)
+- [fn_check_legame_distinta_chiudibile](manual/fn_check_legame_distinta_chiudibile.md) — Dice perché un legame di distinta non si chiude a una data, per via dei suoi prezzi bundle; se si chiude, risponde con un elenco vuoto.
+- [fn_check_listino_cambiabile](manual/fn_check_listino_cambiabile.md) — Dice perché il listino di un contratto o di un'offerta commerciale non può passare da un valore a un altro; se può, risponde con un elenco vuoto.
+- [fn_check_listino_congelabile](manual/fn_check_listino_congelabile.md) — Dice perché un'offerta commerciale non si può emettere, o un contratto attivare, per mancanza di una versione di listino con cui partire; se la versione c'è, risponde con un elenco vuoto.
+- [fn_check_listino_documento](manual/fn_check_listino_documento.md) — Dice perché un listino non può essere quello di un documento di una certa utility e di un certo emittente; se può, risponde con un elenco vuoto.
 - [fn_check_listino_riga_rettificabile](manual/fn_check_listino_riga_rettificabile.md)
 - [fn_check_listino_riga_scrivibile](manual/fn_check_listino_riga_scrivibile.md)
-- [fn_check_lotto_annullabile](manual/fn_check_lotto_annullabile.md) — Elenca i **motivi che impediscono l'annullamento** di un lotto di fatturazione. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando l'annullamento è lecito.
-- [fn_check_lotto_fatture_pre_fiscali](manual/fn_check_lotto_fatture_pre_fiscali.md) — (latest review 12-11-2026) Dice se le fatture di un lotto sono ancora **demolibili**, cioè se nessuna ha superato lo stato pre-fiscale. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando tutte le fatture del lotto sono pre-fiscali.
-- [fn_check_lotto_riportabile_a_draft](manual/fn_check_lotto_riportabile_a_draft.md) — Elenca i **motivi che impediscono il ritorno in bozza** di un lotto di fatturazione. Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive. Ritorna `[]` quando il ritorno è lecito.
+- [fn_check_lotto_annullabile](manual/fn_check_lotto_annullabile.md) — Elenca i motivi che impediscono di annullare un lotto di fatturazione; se il lotto si può annullare, risponde con un elenco vuoto.
+- [fn_check_lotto_fatture_pre_fiscali](manual/fn_check_lotto_fatture_pre_fiscali.md) — Dice se le fatture di un lotto si possono ancora cancellare, cioè se nessuna ha superato lo stato pre-fiscale; se sono tutte pre-fiscali risponde con un elenco vuoto, altrimenti con un motivo solo.
+- [fn_check_lotto_riportabile_a_draft](manual/fn_check_lotto_riportabile_a_draft.md) — Elenca i motivi che impediscono di riportare in bozza un lotto di fatturazione; se il ritorno è possibile, risponde con un elenco vuoto.
 - [fn_check_magazzino_ritirabile](manual/fn_check_magazzino_ritirabile.md) — **Dice se un magazzino, o una sua ubicazione, si può ritirare da una certa data.** Risponde `[]` se sì, altrimenti **tutti** i motivi per cui no. Non scrive e non solleva: a sollevare il primo motivo sono i controlli delle due tabelle, quando si scrive la data.
-- [fn_check_operatore_invitabile](manual/fn_check_operatore_invitabile.md)
-- [fn_check_ordine_annullabile](manual/fn_check_ordine_annullabile.md) — Elenca i motivi che impediscono di **annullare** un ordine: merce già uscita con una bolla figlia viva, oppure righe di commessa già `EMESSA`. Un elenco vuoto vuol dire che l'annullamento è lecito.
-- [fn_check_ordine_confermabile](manual/fn_check_ordine_confermabile.md) — (rev 2026-11-03 — il motivo dei soli oneri · funzione nata il 2026-08-29)
-- [fn_check_ordine_data_consegna_confermata](manual/fn_check_ordine_data_consegna_confermata.md) — **La promessa di consegna si cambia ora, da sola?** Sulle righe di un ordine, oppure su una sua riga.
-- [fn_check_ordine_evadibile](manual/fn_check_ordine_evadibile.md) — **Da quest'ordine si genera una bolla di evasione? E se no, perché?**
+- [fn_check_offerta_annullabile](manual/fn_check_offerta_annullabile.md) — Dice perché un'offerta commerciale non si può annullare: ha generato un contratto o un ordine ancora vivo. Se si può annullare, risponde con un elenco vuoto.
+- [fn_check_operatore_invitabile](manual/fn_check_operatore_invitabile.md) — Dice se un operatore può ricevere l'invito che accende la sua veste OPERATORE, e se no perché: restituisce l'esito, il motivo come codice con la sua chiave di traduzione e l'indirizzo email, e non solleva mai.
+- [fn_check_ordine_annullabile](manual/fn_check_ordine_annullabile.md) — Elenca i motivi che impediscono di annullare un ordine: merce già uscita con una bolla figlia viva, oppure righe di commessa già emesse. Un elenco vuoto vuol dire che l'annullamento è lecito.
+- [fn_check_ordine_confermabile](manual/fn_check_ordine_confermabile.md) — Elenca i motivi che impediscono di confermare un ordine di vendita; se si può confermare, risponde con un elenco vuoto.
+- [fn_check_ordine_data_consegna_confermata](manual/fn_check_ordine_data_consegna_confermata.md) — Dice se la promessa di consegna si può cambiare ora, da sola, sulle righe di un ordine oppure su una sua riga.
+- [fn_check_ordine_evadibile](manual/fn_check_ordine_evadibile.md) — Dice se da un ordine si può generare una bolla di evasione e, se no, perché; se si può, risponde con un elenco vuoto.
 - [fn_check_parameter_fk_surrogate](manual/fn_check_parameter_fk_surrogate.md) — (latest review 02-05-2026)
-- [fn_check_preventivo_accettabile](manual/fn_check_preventivo_accettabile.md)
-- [fn_check_preventivo_annullabile](manual/fn_check_preventivo_annullabile.md) — Elenca i motivi che impediscono di **annullare** un preventivo: un ordine vivo già nato da esso, oppure righe già **emesse** in commessa. È la sede unica della regola: la leggono il guard dell'annullo, la porta dei passaggi di stato e la capability del preventivo.
-- [fn_check_preventivo_emettibile](manual/fn_check_preventivo_emettibile.md) — (rev 2026-10-31 — MOTIVO 4, la validità già finita; rev 2026-09-24 — MOTIVO 2, i prezzi non autorizzati; funzione nata il 2026-08-29)
+- [fn_check_preventivo_accettabile](manual/fn_check_preventivo_accettabile.md) — Elenca i motivi che impediscono di accettare un preventivo; se si può accettare, risponde con un elenco vuoto.
+- [fn_check_preventivo_annullabile](manual/fn_check_preventivo_annullabile.md) — Elenca i motivi che impediscono di annullare un preventivo: un ordine vivo già nato da esso, oppure righe già emesse in commessa. Se l'annullo è permesso, risponde con un elenco vuoto.
+- [fn_check_preventivo_emettibile](manual/fn_check_preventivo_emettibile.md) — Elenca i motivi che impediscono di emettere un preventivo; se si può emettere, risponde con un elenco vuoto.
 - [fn_check_prezzi_autorizzati](manual/fn_check_prezzi_autorizzati.md) — (nata il 2026-09-24 — `20260924-20`)
 - [fn_check_prezzi_in_attesa](manual/fn_check_prezzi_in_attesa.md) — (nata il 2026-09-24 — `20260924-33`)
-- [fn_check_registro_chiuso](manual/fn_check_registro_chiuso.md) — **Dice se un articolo, in un magazzino, accetta ancora un movimento di un certo giorno.** Risponde `[]` se sì; altrimenti un motivo solo, che nomina l'inventario che ha chiuso quel giorno.
-- [fn_check_registro_forma_modificabile](manual/fn_check_registro_forma_modificabile.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
-- [fn_check_reso_annullabile](manual/fn_check_reso_annullabile.md) — Elenca i motivi, **ordinati**, che impediscono di **annullare** un reso. Risponde `[]` quando si può. Il verbo e il pulsante la leggono tutti e due: il pulsante «Annulla» si spegne col primo motivo, il verbo lo solleva. Prima di questa funzione il pulsante guardava solo gli accrediti, e il reso ri-spedito o con la merce già ripartita veniva rifiutato al clic, col pulsante acceso.
+- [fn_check_registro_chiuso](manual/fn_check_registro_chiuso.md) — Dice se un articolo, in un magazzino, accetta ancora un movimento di un certo giorno; se no, risponde con un motivo solo, che nomina l'inventario che ha chiuso quel giorno.
+- [fn_check_registro_disattivabile](manual/fn_check_registro_disattivabile.md) — Dice perché un registro di numerazione non si può spegnere; se si può, risponde con un elenco vuoto.
+- [fn_check_registro_forma_modificabile](manual/fn_check_registro_forma_modificabile.md) — Dice perché la forma del numero di un registro non si può più cambiare; se si può, risponde con un elenco vuoto.
+- [fn_check_registro_serie_ammessa](manual/fn_check_registro_serie_ammessa.md) — Dice se un registro di una famiglia di documento può portare una serie; se può, o se la serie non è valorizzata, risponde con un elenco vuoto.
+- [fn_check_reso_annullabile](manual/fn_check_reso_annullabile.md) — Elenca, in ordine, i motivi che impediscono di annullare un reso; se si può, risponde con un elenco vuoto.
+- [fn_check_reso_merce](manual/fn_check_reso_merce.md) — Dice perché un reso che fa rientrare merce non si può confermare; se si può, o se il reso non muove merce, risponde con un elenco vuoto.
 - [fn_check_riga_contabile_eliminabile](manual/fn_check_riga_contabile_eliminabile.md) — Elenca, in ordine, i motivi che impediscono di **eliminare** una riga contabile, cioè portarla ad `attivo = false` oppure cancellarla. Risponde `[]` quando si può: la riga sta in una distinta **`MANUALE` in `BOZZA`**.
 - [fn_check_riga_contabile_eliminabile_su_distinta](manual/fn_check_riga_contabile_eliminabile_su_distinta.md) — Dice se una riga contabile si può **eliminare**, guardando la sua **distinta**. Risponde `[]` quando si può (distinta `MANUALE` in `BOZZA`), altrimenti l'elenco ordinato dei motivi.
 - [fn_check_riga_contabile_lavorabile](manual/fn_check_riga_contabile_lavorabile.md) — Dice se un operatore può **lavorare** una riga contabile, cioè abbinarla, sospenderla, scartarla o riprenderla: `[]` se sì, altrimenti il motivo. La chiamano i due verbi delle decisioni, che ne sollevano il primo motivo, e la superficie [vw_vendite_contabili_righe_azioni](/dbzero/pagamenti/views/vw_vendite_contabili_righe_azioni), che spegne i pulsanti con la stessa frase.
 - [fn_check_riga_contabile_modificabile](manual/fn_check_riga_contabile_modificabile.md) — Dice se un operatore può **correggere i fatti** di una riga contabile (importo, date, riferimento): `[]` se sì, altrimenti l'elenco ordinato dei motivi. La chiamano il verbo, che ne solleva il primo, e la superficie, che spegne «Correggi» con la stessa frase.
 - [fn_check_riga_magazzino](manual/fn_check_riga_magazzino.md) — (rev 2026-11-22 — il lotto dell'azienda; nasce il 2026-09-18 col Lotto 2 del magazzino)
 - [fn_check_riga_ripensabile](manual/fn_check_riga_ripensabile.md) — Dice se una riga contabile si può **ripensare**: `[]` se sì, altrimenti il motivo. È la regola del ripensamento scritta in un posto solo: il verbo [fn_ripensa_righe](/dbzero/pagamenti/funzioni/fn_ripensa_righe) ne solleva il primo motivo, la superficie [vw_vendite_contabili_righe_azioni](/dbzero/pagamenti/views/vw_vendite_contabili_righe_azioni) lo mostra sul pulsante spento, e l'elenco [vw_incassi_da_risolvere](/dbzero/pagamenti/views/vw_incassi_da_risolvere) tiene solo le righe che si ripensano.
-- [fn_check_rinuncia_reversibile](manual/fn_check_rinuncia_reversibile.md) — (creata 2026-07-26 — brief-db-chiusura-riconsegna-reso-definitivo §5.1; rev 2026-12-12)
+- [fn_check_rinuncia_reversibile](manual/fn_check_rinuncia_reversibile.md) — Elenca i motivi che impediscono di riaprire una rinuncia di ri-consegna di una riga di reso; se la rinuncia si può riaprire, risponde con un elenco vuoto.
 - [fn_check_scadenza_di_fattura](manual/fn_check_scadenza_di_fattura.md) — Risponde a **una** domanda di fatto — *«questa rata appartiene a questa fattura?»* — **fuori dalla row security**.
-- [fn_check_scarto_chiudibile](manual/fn_check_scarto_chiudibile.md) — Dice se lo **scarto** di una riga contabile si può chiudere, cioè dire com'è finito il denaro che non era nostro (restituito o spiegato): `[]` se sì, altrimenti il motivo. È la regola scritta in un posto solo: la leggono il verbo [fn_chiudi_scartata](/dbzero/pagamenti/funzioni/fn_chiudi_scartata), che ne solleva il primo motivo, il guard delle colonne, che lascia scrivere l'esito solo dove la check risponde `[]`, la superficie [vw_vendite_contabili_righe_azioni](/dbzero/pagamenti/views/vw_vendite_contabili_righe_azioni) e l'elenco [vw_incassi_da_risolvere](/dbzero/pagamenti/views/vw_incassi_da_risolvere).
+- [fn_check_scarto_chiudibile](manual/fn_check_scarto_chiudibile.md) — Dice perché lo scarto di una riga contabile non si può chiudere, cioè non si può dire com'è finito il denaro che non era nostro; se si può, risponde con un elenco vuoto.
 - [fn_check_sorgente_chiudibile](manual/fn_check_sorgente_chiudibile.md) — Elenca i **motivi che impediscono di chiudere** (annullare) un documento che ha spinto righe in commessa. Funzione **pura**: non scrive e non solleva errori di dominio; ritorna un elenco vuoto quando il documento si può chiudere.
-- [fn_check_totp_recovery_hash](manual/fn_check_totp_recovery_hash.md) — (scritta il 29-09-2026)
-- [fn_check_ultimo_super_admin_attivo](manual/fn_check_ultimo_super_admin_attivo.md)
+- [fn_check_totp_recovery_hash](manual/fn_check_totp_recovery_hash.md) — Dice se un mazzo nuovo di codici di recupero del secondo fattore ha la forma giusta: almeno un codice, tutti testi non vuoti, nessun doppione.
+- [fn_check_ultimo_super_admin_attivo](manual/fn_check_ultimo_super_admin_attivo.md) — Dice se un utente è **l'ultimo SUPER_ADMIN senza scadenza** del sistema: togliergli la garanzia lascerebbe il sistema senza un amministratore che entra oggi e domani.
 - [fn_check_user_can_create_ba](manual/fn_check_user_can_create_ba.md) — `script.fn_check_user_can_create_ba` dice se un utente può creare un billing account: chi lavora per un'azienda sì, un amministratore globale no, finché nel sistema c'è almeno un'azienda accesa.
-- [fn_check_user_emittente_scope](manual/fn_check_user_emittente_scope.md) — (latest review 08-03-2026) La funzione **`script.fn_check_user_emittente_scope`** verifica se un utente ha accesso a uno specifico emittente fiscale. Pensata per i trigger defense-in-depth su tabelle operative (fatture, pagamenti).
+- [fn_check_user_emittente_scope](manual/fn_check_user_emittente_scope.md) — Dice se un utente vede una certa azienda: è la domanda sul perimetro emittente fatta su un'azienda sola, per i verbi, i guard di scrittura e il backend. Restituisce sempre vero o falso, senza sollevare errori.
 - [fn_check_utility_istanza_coerenza](manual/fn_check_utility_istanza_coerenza.md)
-- [fn_check_versione_listino_attivabile](manual/fn_check_versione_listino_attivabile.md)
-- [fn_check_versione_listino_chiudibile](manual/fn_check_versione_listino_chiudibile.md)
-- [fn_check_versione_listino_clonabile](manual/fn_check_versione_listino_clonabile.md)
-- [fn_check_versione_listino_eliminabile](manual/fn_check_versione_listino_eliminabile.md)
+- [fn_check_versione_listino_attivabile](manual/fn_check_versione_listino_attivabile.md) — Dice perché una versione di listino non si può attivare; se si può, risponde con un elenco vuoto.
+- [fn_check_versione_listino_chiudibile](manual/fn_check_versione_listino_chiudibile.md) — Dice perché la fine di una versione di listino non si può portare a una certa data; se si può, risponde con un elenco vuoto.
+- [fn_check_versione_listino_clonabile](manual/fn_check_versione_listino_clonabile.md) — Dice perché una versione di listino non si può copiare in una versione nuova che comincia a una certa data; se si può, risponde con un elenco vuoto.
+- [fn_check_versione_listino_eliminabile](manual/fn_check_versione_listino_eliminabile.md) — Dice perché una versione di listino non si può eliminare; se si può, risponde con un elenco vuoto.
 - [fn_chiave_lucchetto_job_run](manual/fn_chiave_lucchetto_job_run.md) — `script.fn_chiave_lucchetto_job_run` calcola il numero del lucchetto di sessione di una **corsia**: il nome che il backend sceglie per un lavoro che non deve girare due volte insieme, per esempio `run_fatturazione_batch:immediata`.
 - [fn_cliente_dal_billing_account](manual/fn_cliente_dal_billing_account.md) — **Il cliente e la utility di un documento sono quelli del suo billing account.**
 - [fn_clone_catasto_from_parent_by_istanza](manual/fn_clone_catasto_from_parent_by_istanza.md) — (latest review 25-11-26) La funzione **`script.fn_clone_catasto_from_parent_by_istanza(p_istanza_utilities_id)`** gestisce la **clonazione** di un record catastale (`anagrafiche.catasto_unita_immobiliari`) dalla **parent_istanza** verso l’istanza corrente, tipicamente nel flusso di **subentro**.
 - [fn_codice_dominio](manual/fn_codice_dominio.md) — Dice se un errore **catturato** è un errore di dominio, e qual è il suo codice. Riceve lo SQLSTATE e il canale `CONSTRAINT` della diagnostica (`GET STACKED DIAGNOSTICS … RETURNED_SQLSTATE, CONSTRAINT_NAME`) e risponde:
 - [fn_codice_normalizzato](manual/fn_codice_normalizzato.md) — È la **forma di un codice dell'operatore**, scritta in un posto solo: senza spazi ai bordi e in maiuscolo. La usano:
-- [fn_crea_utente_tecnico](manual/fn_crea_utente_tecnico.md) — (latest review 04-09-2026)
-- [fn_credenziale_ha_vesti](manual/fn_credenziale_ha_vesti.md) — (scritta il 06-10-2026)
-- [fn_credenziali](manual/fn_credenziali.md)
+- [fn_crea_utente_tecnico](manual/fn_crea_utente_tecnico.md) — Crea l'utente con cui un processo automatico lavora i documenti di un'azienda: un utente vero, con un perimetro vero, che non può fare login. È il verbo del super admin; la creazione la fa la primitiva `script.fn_applica_crea_utente_tecnico`.
+- [fn_credenziale_ha_vesti](manual/fn_credenziale_ha_vesti.md) — Dice se una credenziale ha almeno una veste, contando anche quelle spente.
+- [fn_credenziali](manual/fn_credenziali.md) — Elenca tutte le credenziali di Django, anche spente e senza alcuna veste, con nome utente, email, nome, cognome, stato e ultimo accesso.
 - [fn_credenziali_con_nome_di_ruolo](manual/fn_credenziali_con_nome_di_ruolo.md) — Elenca le credenziali dell'applicazione (`django.auth_user`) il cui username è `SEED` o il nome di un ruolo del database, senza distinguere maiuscole e minuscole.
-- [fn_current_identita_context](manual/fn_current_identita_context.md) — (latest review 19-04-2026)
-- [fn_data_consegna_ammessa](manual/fn_data_consegna_ammessa.md) — (nata il 2026-10-13, dal collaudo)
+- [fn_current_identita_context](manual/fn_current_identita_context.md) — Legge in una volta le tre GUC della veste di sessione (`app.current_identita_id`, `app.ruolo_applicativo`, `app.soggetto_ruolo_id`) e le restituisce come una riga tipata, con NULL dove una GUC manca.
+- [fn_data_consegna_ammessa](manual/fn_data_consegna_ammessa.md) — Dice se una data di consegna è ammessa rispetto alla data del documento che la prevede: una consegna non viene prima del documento.
 - [fn_data_operativa](manual/fn_data_operativa.md) — Risponde a una domanda sola: **che giorno è, per l'azienda?**
 - [fn_disdetta_cliente](manual/fn_disdetta_cliente.md) — (rev 2026-08-21)
-- [fn_doc_azione_passaggio](manual/fn_doc_azione_passaggio.md)
-- [fn_doc_azioni_permesse](manual/fn_doc_azioni_permesse.md)
-- [fn_doc_colonna_ferma_dal_montaggio](manual/fn_doc_colonna_ferma_dal_montaggio.md) — **Il montaggio da solo**: con il documento in questo stato, un lock «si tocca solo in bozza» della tabella ferma questa colonna?
-- [fn_doc_date_consegna_anteriori](manual/fn_doc_date_consegna_anteriori.md) — (nata il 2026-10-13, dal collaudo)
-- [fn_doc_lock_colonna_bloccata](manual/fn_doc_lock_colonna_bloccata.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 1)
-- [fn_doc_lock_montaggi](manual/fn_doc_lock_montaggi.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 1)
-- [fn_doc_lock_regola](manual/fn_doc_lock_regola.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 1)
-- [fn_doc_passaggio](manual/fn_doc_passaggio.md)
+- [fn_doc_azione_passaggio](manual/fn_doc_azione_passaggio.md) — Dice al backend che cosa chiede il passaggio di un documento dallo stato in cui si trova allo stato richiesto: se il passaggio è nella matrice, se è manuale e quale azione di processo chiede.
+- [fn_doc_azioni_permesse](manual/fn_doc_azioni_permesse.md) — Restituisce i passaggi manuali che l'operatore della sessione può chiedere da uno stato di un documento: quelli vivi nella matrice e di cui ha il permesso.
+- [fn_doc_colonna_ferma_dal_montaggio](manual/fn_doc_colonna_ferma_dal_montaggio.md) — Dice se, con il documento in un certo stato, un blocco «si tocca solo in bozza» montato sulla tabella ferma una colonna.
+- [fn_doc_date_consegna_anteriori](manual/fn_doc_date_consegna_anteriori.md) — Restituisce le date di consegna che vengono prima della data del documento, dalla riga che si scrive oppure da tutte le righe attive di una testata.
+- [fn_doc_lock_colonna_bloccata](manual/fn_doc_lock_colonna_bloccata.md) — È la decisione dei due blocchi «si tocca solo in bozza»: con il documento in un certo stato, dice quale delle colonne che cambiano il montaggio non lascia cambiare.
+- [fn_doc_lock_montaggi](manual/fn_doc_lock_montaggi.md) — È il lettore del montaggio: dice quali blocchi «si tocca solo in bozza» sono montati su una tabella, e che regola dicono i loro argomenti.
+- [fn_doc_lock_regola](manual/fn_doc_lock_regola.md) — È la grammatica dei due blocchi «si tocca solo in bozza»: dagli argomenti di un trigger restituisce la regola che dicono.
+- [fn_doc_passaggio](manual/fn_doc_passaggio.md) — Restituisce la riga viva della matrice di un documento per il passaggio da uno stato a un altro, con le due cose che il modello ci legge: se il passaggio è manuale e quale azione chiede.
 - [fn_doc_riga_modificabile](manual/fn_doc_riga_modificabile.md) — (nata il 2026-10-11, brief `brief-db-testata-dopo-emissione`, §11, R-DB-3)
-- [fn_doc_scrivi_stato](manual/fn_doc_scrivi_stato.md)
-- [fn_doc_stato_codice](manual/fn_doc_stato_codice.md)
-- [fn_doc_stato_id](manual/fn_doc_stato_id.md)
-- [fn_doc_stato_iniziale_id](manual/fn_doc_stato_iniziale_id.md)
-- [fn_doc_stato_modello](manual/fn_doc_stato_modello.md)
-- [fn_doc_terminali_con_uscita_manuale](manual/fn_doc_terminali_con_uscita_manuale.md)
-- [fn_doc_testata_in_stato](manual/fn_doc_testata_in_stato.md) — (nata il 2026-10-10, brief `brief-db-testata-dopo-emissione`, fase 2)
-- [fn_elimina_credenziale](manual/fn_elimina_credenziale.md) — (scritta il 06-10-2026)
+- [fn_doc_scrivi_stato](manual/fn_doc_scrivi_stato.md) — È la seconda metà del verbo di stato: scrive lo stato di un documento attraverso la porta, e passa da tutti i guard di sempre.
+- [fn_doc_stato_codice](manual/fn_doc_stato_codice.md) — Dall'id di uno stato restituisce il suo codice interno, nel vocabolario degli stati di un documento.
+- [fn_doc_stato_id](manual/fn_doc_stato_id.md) — Dal codice interno di uno stato restituisce il suo id, nel vocabolario degli stati di un documento, fra gli stati attivi.
+- [fn_doc_stato_iniziale_id](manual/fn_doc_stato_iniziale_id.md) — Restituisce lo stato in cui nasce un documento, a partire dalla sua testata.
+- [fn_doc_stato_modello](manual/fn_doc_stato_modello.md) — È la mappa dei documenti: per una testata dice quale colonna porta lo stato, qual è il vocabolario degli stati e quale matrice ne elenca i passaggi.
+- [fn_doc_terminali_con_uscita_manuale](manual/fn_doc_terminali_con_uscita_manuale.md) — Restituisce gli stati terminali di un documento da cui la matrice fa ancora uscire un passaggio a mano, ciascuno con la sua destinazione: nessuna riga vuol dire che la configurazione rispetta la regola del terminale.
+- [fn_doc_testata_in_stato](manual/fn_doc_testata_in_stato.md) — Dice al form, per la testata di un documento in uno stato, quali colonne non si cambiano e se la testata si modifica, leggendolo da ciò che il database rifiuterebbe.
+- [fn_e_obsoleto](manual/fn_e_obsoleto.md) — Dice se una voce di catalogo è ritirata oggi, cioè se la sua data di ritiro c'è ed è già raggiunta alla data operativa dell'azienda.
+- [fn_elimina_credenziale](manual/fn_elimina_credenziale.md) — Elimina una credenziale che non ha nessuna veste né storia, per decisione di un SUPER_ADMIN, e ne lascia traccia. È il gesto che il presidio delle credenziali da sanare chiede quando una credenziale non entra da nessuna parte.
 - [fn_ensure_logconn](manual/fn_ensure_logconn.md) — Apre la connessione `dblink` persistente di nome **`logconn`** verso il canale di log, se il canale è acceso e la connessione non è già aperta. Su quella connessione i registri fuori transazione scrivono righe che sopravvivono all'annullamento della transazione di chi le scrive.
 - [fn_esigibilita_iva](manual/fn_esigibilita_iva.md)
 - [fn_esigibilita_iva_documento](manual/fn_esigibilita_iva_documento.md)
 - [fn_fattore_uom_alla_data](manual/fn_fattore_uom_alla_data.md) — Dà il fattore di un'unità per un articolo a una data, o rifiuta: senza fattore la riga non passa (`E_UOM_MISSING`), perché una quantità base inventata è peggio di nessuna.
 - [fn_fine_mese_di](manual/fn_fine_mese_di.md) — L'ultimo giorno del mese di un giorno (il 28, il 29, il 30 o il 31), calcolato sul calendario.
 - [fn_generate_codice](manual/fn_generate_codice.md) — (latest review 04-02-26) * **Generazione di codici configurabili**   Costruisce un codice concatenando un **prefisso**, un **separatore** e una **parte numerica** formattata, letti da **`config.sistema_codici`** in base al `codice_interno` passato in input.
-- [fn_get_auth_user_id_for_email](manual/fn_get_auth_user_id_for_email.md)
-- [fn_get_auth_user_id_for_risorsa_umana](manual/fn_get_auth_user_id_for_risorsa_umana.md) — (nata il 12-09-2026, `20_code/script/20260912-17`)
-- [fn_get_auth_user_stato](manual/fn_get_auth_user_stato.md) — Dire, per un utente dell'anagrafica di Django, **come si chiama** e **se è attivo**. Nient'altro.
+- [fn_get_auth_user_id_for_email](manual/fn_get_auth_user_id_for_email.md) — Dice quale credenziale porta un'email, senza distinguere maiuscole e minuscole; NULL se nessuna. È la sede unica di questa regola, per il database e per il backend.
+- [fn_get_auth_user_id_for_risorsa_umana](manual/fn_get_auth_user_id_for_risorsa_umana.md) — Dice quale credenziale ha una risorsa umana: segue la catena risorsa umana → ruolo del soggetto → veste OPERATORE → credenziale, e restituisce NULL se la risorsa non ha una veste operatore.
+- [fn_get_auth_user_stato](manual/fn_get_auth_user_stato.md) — Dice, per un utente di Django, come si chiama e se è attivo. Se l'utente non c'è, restituisce zero righe.
 - [fn_get_ba_emittente_sr_id](manual/fn_get_ba_emittente_sr_id.md) — `script.fn_get_ba_emittente_sr_id` risponde a «quale azienda fattura questo billing account?»: restituisce il ruolo dell'azienda (`soggetto_ruolo_id`), oppure niente se non si risolve.
-- [fn_get_ba_emittente_sr_id_installazione](manual/fn_get_ba_emittente_sr_id_installazione.md) — Risponde a: **di quale azienda è questo billing account, per l'installazione?**
+- [fn_get_ba_emittente_sr_id_installazione](manual/fn_get_ba_emittente_sr_id_installazione.md) — Dice di quale azienda è un billing account per l'installazione, senza guardare chi sta lavorando: l'azienda del suo collegamento, oppure l'azienda predefinita del sistema.
 - [fn_get_ba_id_da_coppia](manual/fn_get_ba_id_da_coppia.md) — (nata il 2026-10-21, `20261021-24`)
 - [fn_get_ba_nuovo_emittente_sr_id](manual/fn_get_ba_nuovo_emittente_sr_id.md) — Risponde a una domanda:
 - [fn_get_catasto_source_by_istanza](manual/fn_get_catasto_source_by_istanza.md) — La funzione **`script.fn_get_catasto_source_by_istanza(p_istanza_utilities_id)`** recupera il record catastale **"sorgente"** da utilizzare come base per una **clonazione** in caso di **subentro**.
@@ -154,124 +164,137 @@ search:
 - [fn_get_contatti](manual/fn_get_contatti.md) — (latest review 25-03-26) * **Selezione univoca per tipo**   Per ogni `tipo_contatto_id` vengono restituiti **al più** un record, che rappresenta il contatto “migliore” in base al contesto richiesto.
 - [fn_get_contatto_default](manual/fn_get_contatto_default.md) — (latest review 25-03-26) La funzione **`script.fn_get_contatto_default`** restituisce **il contatto “di default”** per un determinato **soggetto** e, opzionalmente, per un determinato:
 - [fn_get_conto_bancario_predefinito](manual/fn_get_conto_bancario_predefinito.md) — (latest review 25-03-26)
-- [fn_get_credenziale_per_email](manual/fn_get_credenziale_per_email.md)
-- [fn_get_deve_cambiare_password](manual/fn_get_deve_cambiare_password.md) — (scritta il 25-09-2026)
-- [fn_get_emittenti_scope_pk_ids](manual/fn_get_emittenti_scope_pk_ids.md)
-- [fn_get_emittenti_scope_sr_ids](manual/fn_get_emittenti_scope_sr_ids.md) — (latest review 02-05-2026 — wrapper su `_pk_ids`)
+- [fn_get_credenziale_per_email](manual/fn_get_credenziale_per_email.md) — Dice quale credenziale porta un'email, con il suo username e le sue vesti. Serve all'amministratore che crea un operatore o invita una persona e deve decidere se riusare l'accesso che quella persona ha già.
+- [fn_get_deve_cambiare_password](manual/fn_get_deve_cambiare_password.md) — Dice se una credenziale deve cambiare la password al prossimo accesso.
+- [fn_get_emittenti_scope_pk_ids](manual/fn_get_emittenti_scope_pk_ids.md) — Restituisce le aziende (chiavi di `anagrafiche.emittenti_fiscali`) che un utente vede: è la sede unica delle regole del perimetro emittente dell'operatore, per le policy, i verbi, i guard e il backend.
+- [fn_get_emittenti_scope_sr_ids](manual/fn_get_emittenti_scope_sr_ids.md) — Restituisce il perimetro emittente di un utente espresso coi soggetto_ruolo delle aziende invece che con le loro chiavi. Non ha regole proprie: le chiede tutte a `fn_get_emittenti_scope_pk_ids` e traduce il risultato.
 - [fn_get_entita_ruolo_detail](manual/fn_get_entita_ruolo_detail.md) — * **Dati entita' per ruolo**: dato un `soggetto_ruolo_id`, recupera automaticamente il tipo ruolo e interroga la tabella/vista configurata in `tipi_ruoli.entita_tabella`.
-- [fn_get_fattura_intestazione](manual/fn_get_fattura_intestazione.md) — (rev 2026-08-22)
-- [fn_get_identita_sr_perimetro](manual/fn_get_identita_sr_perimetro.md) — (nata il 2026-10-21, `20261021-29`)
+- [fn_get_fattura_intestazione](manual/fn_get_fattura_intestazione.md) — Dice di chi è e a chi è una fattura, fuori dalla row security: risponde con l'emittente e il cliente della fattura, nient'altro.
+- [fn_get_identita_ba_perimetro](manual/fn_get_identita_ba_perimetro.md) — Il perimetro della veste `CLIENTE`: i conti del cliente della veste con l'azienda della veste, se la veste è utilizzabile oggi; altrimenti nessun conto.
+- [fn_get_identita_sr_perimetro](manual/fn_get_identita_sr_perimetro.md) — Il perimetro di chi guarda da fornitore: il soggetto della sua veste, se la veste è fra quelle ammesse dalla policy ed è utilizzabile oggi; altrimenti nessuno.
 - [fn_get_indirizzi_by_ruolo](manual/fn_get_indirizzi_by_ruolo.md) — (latest review 25-03-26) Restituisce gli **indirizzi** associati a uno specifico `soggetto_ruolo`, con filtro opzionale per **istanza utility**, producendo per ciascuno:
 - [fn_get_indirizzi_by_soggetto](manual/fn_get_indirizzi_by_soggetto.md) — (latest review 15-02-26) Restituisce tutti gli **indirizzi** associati direttamente a un **soggetto** (`anagrafiche.indirizzi_soggetti`), utilizzando come sorgente la vista `anagrafiche.vw_indirizzi_resolved_soggetto` per ottenere un output **uniforme e human-readable**.
 - [fn_get_indirizzo](manual/fn_get_indirizzo.md) — *(latest review 25-03-26)* La funzione **`script.fn_get_indirizzo`** restituisce **uno o più indirizzi tecnici** associati a un determinato **`soggetto_ruolo`**, filtrando per **tipo di indirizzo** identificato dal **codice interno** (`config.tipi_indirizzi.codice_interno`) e opzionalmente per **istanza utility** (`anagrafiche.istanze_utilities.id`).
 - [fn_get_indirizzo_by_soggetto](manual/fn_get_indirizzo_by_soggetto.md) — (latest review 23-12-25) Restituisce **il miglior indirizzo disponibile** per un soggetto, filtrato per **tipo indirizzo** (codice interno), con **fallback configurabile** sulla matrice `config.tipi_soggetto_dettaglio_tipi_indirizzo`.
 - [fn_get_messaggio](manual/fn_get_messaggio.md) — * **Centralizzare i testi**   Conservare tutti i messaggi (errori, avvisi, info) in tabella, evitando hard‑coding in trigger, procedure o sorgenti SQL. * **Internazionalizzazione avanzata con fallback**   Selezionare dinamicamente la lingua di output in base a:
-- [fn_get_operatore_detail](manual/fn_get_operatore_detail.md)
+- [fn_get_operatore_detail](manual/fn_get_operatore_detail.md) — Restituisce la riga di dettaglio di un operatore per il drawer dell'amministrazione: credenziale, soggetto, rapporto, aziende e override, più le azioni che il drawer può offrire, ciascuna col suo motivo quando è spenta.
 - [fn_get_or_create_soggetto_ruolo](manual/fn_get_or_create_soggetto_ruolo.md) — (latest review 09-12-25) La funzione **`script.fn_get_or_create_soggetto_ruolo`** è una **factory di dominio** per garantire l’esistenza di un legame tra:
-- [fn_get_override_scaduti](manual/fn_get_override_scaduti.md) — (latest review 08-03-2026) La funzione **`script.fn_get_override_scaduti`** restituisce tutti gli override utente la cui data `valido_al` e scaduta. Unisce le 3 tabelle override (aree, oggetti, azioni) in un unico risultato.
+- [fn_get_override_scaduti](manual/fn_get_override_scaduti.md) — Elenca le eccezioni ai permessi (override su aree, azioni e oggetti) già scadute, con una descrizione leggibile e i giorni passati dalla scadenza.
 - [fn_get_parameter_di_sessione](manual/fn_get_parameter_di_sessione.md) — (18-10-2026 — decisioni D-13a e D-13b di Tid, richiesta del backend R-BE-13 in `brief-db-processi-accensione-per-ambiente` §6.12)
 - [fn_get_parameter_full](manual/fn_get_parameter_full.md)
-- [fn_get_permessi_effettivi_azioni](manual/fn_get_permessi_effettivi_azioni.md) — (scritta il 04-10-2026)
-- [fn_get_permessi_effettivi_oggetti](manual/fn_get_permessi_effettivi_oggetti.md) — (scritta il 04-10-2026)
-- [fn_get_permessi_riepilogo_aree](manual/fn_get_permessi_riepilogo_aree.md) — (scritta il 06-10-2026)
-- [fn_get_profili_accesso_applicabili](manual/fn_get_profili_accesso_applicabili.md) — (latest review 04-05-2026 — modello legacy `profili_reparto_*` dismesso)
+- [fn_get_permessi_effettivi_azioni](manual/fn_get_permessi_effettivi_azioni.md) — Dice, per un operatore e per ogni azione di processo, se l'azione la può eseguire e, quando non può per colpa dell'area, che è l'area a fermarla.
+- [fn_get_permessi_effettivi_oggetti](manual/fn_get_permessi_effettivi_oggetti.md) — Dice, per un operatore e per ogni oggetto (una tabella, un modello), che livello ha davvero su quell'oggetto, e se un override sull'oggetto è stato fermato dall'area.
+- [fn_get_permessi_ereditati_aree](manual/fn_get_permessi_ereditati_aree.md) — Dice, per un operatore e per ogni area, il livello che avrebbe dal solo profilo, e quale profilo glielo dà.
+- [fn_get_permessi_ereditati_azioni](manual/fn_get_permessi_ereditati_azioni.md) — Dice, per un operatore e per ogni azione di processo, se il solo profilo gliela concede, e quale profilo lo decide.
+- [fn_get_permessi_riepilogo_aree](manual/fn_get_permessi_riepilogo_aree.md) — Il riepilogo dei permessi per area di un gruppo di operatori, di solito quelli di una pagina della lista operatori: per ciascuno e per ogni area attiva, il livello, quante eccezioni ha e quante voci l'area sta fermando.
+- [fn_get_profili_accesso_applicabili](manual/fn_get_profili_accesso_applicabili.md) — Elenca i profili d'accesso che valgono per un utente, ciascuno con la sua priorità: il profilo personale, quello del reparto e quello del tipo di veste.
 - [fn_get_record_id_as_of](manual/fn_get_record_id_as_of.md) — * **Recupero rapido dell’ID in uno snapshot**: ottenere solo l’identificativo del record (`id`) valido alla data/ora specificata, senza dover deserializzare tutto il JSON. * **Ottimizzazione delle query**: operazione leggera nel caso serva solo l’ID, utile per controlli o join condizionali su storico.
 - [fn_get_search_detail](manual/fn_get_search_detail.md) — * **Dettaglio per tipo ruolo**: la funzione usa un `CASE` sul `codice_interno` del tipo ruolo (immutabile, protetto da `trgfn_lock_columns`) per costruire sezioni specifiche. Gestisce CL (cliente), FO (fornitore) con logica diretta, e delega tutti gli altri ruoli a `fn_get_entita_ruolo_detail`.
-- [fn_get_setup_status](manual/fn_get_setup_status.md)
+- [fn_get_setup_status](manual/fn_get_setup_status.md) — Restituisce in un solo oggetto lo stato di setup fra operatori e aziende: quante aziende sono attive, quanti operatori ci sono, quanti sono assegnati a un'azienda e quanti no. La legge il backend per il banner dell'amministrazione degli operatori.
 - [fn_get_sistemazione_di_contabile](manual/fn_get_sistemazione_di_contabile.md) — Dice se una **distinta contabile è nata da un atto di sistemazione**, e quale: un id, letto **fuori dalla row security**.
 - [fn_get_snapshot_as_of](manual/fn_get_snapshot_as_of.md) — (latest review 02-02-26) * **Recupero storico/flessibile**: ottenere lo stato di un record in un preciso istante, combinando storicizzazione e serializzazione diretta. * **Robustezza**: ogni errore di query viene tracciato con contesto completo, e l'esecuzione viene interrotta per evitare inconsistenze.
 - [fn_get_soggetto_dati_by_ruolo](manual/fn_get_soggetto_dati_by_ruolo.md) — * **Aggregazione trasversale**: combina in un unico record le informazioni che altrimenti richiederebbero join multipli su 8 tabelle (soggetti_ruoli, soggetti, tipi_ruoli, tipi_soggetto_dettaglio, tipi_soggetto, titoli_cortesia, dati_societari, forme_giuridiche, province).
+- [fn_get_sorgente_controparte_sr_id](manual/fn_get_sorgente_controparte_sr_id.md) — Dato un documento indicato col suo tipo e la sua chiave, risponde alla domanda **«di chi è?»**: la controparte, come ruolo, e il suo conto quando il documento lo ha.
 - [fn_get_sorgente_emittente_sr_id](manual/fn_get_sorgente_emittente_sr_id.md) — Dato un documento indicato con le colonne della provenienza (il tipo e la chiave del documento, `sorgente_id` oppure `sorgente_uid`), risponde alla domanda **«chi lo emette?»**, nella convenzione del soggetto-ruolo dell'emittente.
-- [fn_get_stato_push_segment](manual/fn_get_stato_push_segment.md) — (creata 2026-07-19 — brief-db-push-commessa-gia-inviato §4b, rilievo ORD0000227)
-- [fn_get_stato_testata_documento](manual/fn_get_stato_testata_documento.md) — **Rispondere a una domanda sola: la testata di questo documento esiste ancora, e in che stato è?**
+- [fn_get_stato_push_segment](manual/fn_get_stato_push_segment.md) — Classifica una riga di documento rispetto alle attività di commessa: libera (nessuna attività viva), allocata (attività vive, non tutte fatturate) o emessa (attività vive tutte fatturate).
+- [fn_get_stato_testata_documento](manual/fn_get_stato_testata_documento.md) — Risponde a una domanda sola, senza passare dalla RLS: la testata di questo documento esiste ancora, e in che stato è?
 - [fn_get_stradario](manual/fn_get_stradario.md) — * **Ricerca locale per comune**   Se viene specificato `p_comune_id`, esegue una query filtrata sul comune indicato, restituendo tutte le vie e toponomastiche che contengono la stringa `p_indirizzo` nel loro nome.
 - [fn_get_testata_id_di_riga](manual/fn_get_testata_id_di_riga.md) — **Rispondere a una domanda sola: di quale documento è questa riga?**
-- [fn_get_totp_device](manual/fn_get_totp_device.md) — (scritta il 29-09-2026)
-- [fn_get_uo_id_for_user](manual/fn_get_uo_id_for_user.md) — (latest review 19-04-2026)
-- [fn_get_user_actions_map](manual/fn_get_user_actions_map.md) — (riscritta il 04-10-2026, brief-db-permessi-tetto-area)
+- [fn_get_totp_device](manual/fn_get_totp_device.md) — Restituisce lo stato del dispositivo del secondo fattore di una persona, sempre in una riga, anche quando il dispositivo non c'è.
+- [fn_get_uo_id_for_user](manual/fn_get_uo_id_for_user.md) — Dato un utente, restituisce l'unità organizzativa del suo rapporto di lavoro come operatore, oppure nulla se non ne ha una.
+- [fn_get_user_actions_map](manual/fn_get_user_actions_map.md) — Restituisce in una sola chiamata tutte le azioni di processo attive di un operatore, ciascuna con la risposta sì o no. Alimenta le azioni abilitate di `/me/` e la dashboard.
 - [fn_get_user_emittenti_scope](manual/fn_get_user_emittenti_scope.md) — Dice al drawer dell'operatore **com'è assegnato un utente** e **che cosa gli si può scegliere**. Ritorna sempre una riga, anche per un utente senza assegnazione. Il drawer non deduce niente da sé: spegne le scelte e il Salva da questa risposta.
-- [fn_get_user_object_permissions_map](manual/fn_get_user_object_permissions_map.md) — (riscritta il 04-10-2026, brief-db-permessi-tetto-area)
-- [fn_get_user_permissions_map](manual/fn_get_user_permissions_map.md)
-- [fn_get_user_profile](manual/fn_get_user_profile.md) — - **Profilo utente completo in una chiamata** - **Payload JSONB stabile ed estendibile** - **Riuso delle funzioni di dominio** per soggetto e mappe permessi - **Riduzione query interne**: dalla revisione `20260410-16` la lettura di   `auth_user + identita_digitali + risorse_umane + lookup qualifica/UO`   viene eseguita in una sola `SELECT`
+- [fn_get_user_object_permissions_map](manual/fn_get_user_object_permissions_map.md) — Restituisce in una sola chiamata il livello effettivo di un operatore su ogni oggetto del catalogo degli override. Alimenta i permessi per oggetto di `/me/`.
+- [fn_get_user_permissions_map](manual/fn_get_user_permissions_map.md) — Restituisce in una sola chiamata il livello d'accesso di un operatore su ogni area funzionale attiva. Alimenta i permessi d'area di `/me/` e la dashboard.
+- [fn_get_user_profile](manual/fn_get_user_profile.md) — Restituisce in una chiamata il profilo dell'utente collegato, nella veste della sua sessione: credenziale, veste, soggetto, rapporto di lavoro ed emittente dell'operatore, permessi e obbligo di cambiare la password.
 - [fn_get_vie_discendenti](manual/fn_get_vie_discendenti.md) — (rev 2026-08-21)
-- [fn_gruppi_di_commessa_nel_lotto](manual/fn_gruppi_di_commessa_nel_lotto.md) — (latest review 2026-09-08)
-- [fn_gruppi_trascinati_da_uscita](manual/fn_gruppi_trascinati_da_uscita.md) — (latest review 2026-09-08)
-- [fn_guard_azione](manual/fn_guard_azione.md) — (scritta il 24-09-2026)
+- [fn_gruppi_di_commessa_nel_lotto](manual/fn_gruppi_di_commessa_nel_lotto.md) — Dice quali documenti di un lotto di fatturazione sono alimentati da una commessa: risponde con l'elenco ordinato, senza doppioni, delle chiavi dei gruppi fatturabili, vuoto se non ne alimenta nessuno.
+- [fn_gruppi_trascinati_da_uscita](manual/fn_gruppi_trascinati_da_uscita.md) — Dice quali altri documenti del lotto verrebbero via insieme a quello che si toglie dal giro: risponde con l'elenco ordinato delle loro chiavi, vuoto quando l'uscita non trascina nessuno.
+- [fn_guard_azione](manual/fn_guard_azione.md) — Il guard con cui il database applica un'azione di processo: si chiama nella prima riga di un verbo di scrittura, e se chi agisce non ha l'azione il verbo si ferma prima di toccare qualunque cosa.
 - [fn_guard_campi_ammessi](manual/fn_guard_campi_ammessi.md) — Il controllo dei **campi facoltativi** che una porta di scrittura riceve tutti insieme: devono essere un oggetto, e ogni campo deve stare nella lista che la porta ammette.
-- [fn_guard_livello](manual/fn_guard_livello.md) — (scritta il 25-09-2026)
-- [fn_guard_livello_area](manual/fn_guard_livello_area.md) — È il guard con cui un verbo di scrittura chiede che **chi agisce abbia almeno un certo livello su un'area funzionale**, senza un oggetto. Si chiama nella prima riga del verbo: se il livello non basta, il verbo si ferma prima di toccare qualunque cosa.
-- [fn_guard_passaggio](manual/fn_guard_passaggio.md)
-- [fn_guard_soggetto_pf_pura](manual/fn_guard_soggetto_pf_pura.md) — (latest review 18-04-2026)
-- [fn_guard_soggetto_ruolo](manual/fn_guard_soggetto_ruolo.md) — (latest review 05-12-25) - **Verifica esistenza**     Controlla se esiste già un’associazione tra il soggetto e il codice interno del ruolo in `anagrafiche.soggetti_ruoli`.
-- [fn_guard_super_admin](manual/fn_guard_super_admin.md) — (scritta il 25-09-2026)
-- [fn_guard_utente_stesso](manual/fn_guard_utente_stesso.md) — (scritta il 29-09-2026)
+- [fn_guard_livello](manual/fn_guard_livello.md) — Il guard con cui un verbo di scrittura chiede che chi agisce abbia almeno un certo livello su un oggetto: si chiama nella prima riga del verbo, e se il livello non basta il verbo si ferma prima di toccare qualunque cosa.
+- [fn_guard_livello_area](manual/fn_guard_livello_area.md) — Il guard con cui un verbo di scrittura chiede che chi agisce abbia almeno un certo livello su un'area funzionale, senza un oggetto: si chiama nella prima riga del verbo, e se il livello non basta il verbo si ferma prima di toccare qualunque cosa.
+- [fn_guard_passaggio](manual/fn_guard_passaggio.md) — La prima riga del verbo di stato di un documento: controlla il permesso del passaggio chiesto, prima che il verbo scriva qualunque cosa.
+- [fn_guard_soggetto_pf_pura](manual/fn_guard_soggetto_pf_pura.md) — Verifica che un soggetto sia una persona fisica pura, cioè che possa avere la veste di operatore interno: deve avere il codice fiscale e non deve avere la partita IVA.
+- [fn_guard_soggetto_ruolo](manual/fn_guard_soggetto_ruolo.md) — Verifica che un legame soggetto–ruolo esista e sia del ruolo atteso, e, se il chiamante lo nomina, dello stesso soggetto; se tutto torna restituisce l'id del legame che ha ricevuto.
+- [fn_guard_super_admin](manual/fn_guard_super_admin.md) — Il guard con cui un verbo di scrittura chiede che chi agisce sia un super admin: si chiama nella prima riga del verbo, e se la risposta è no il verbo si ferma prima di toccare qualunque cosa.
+- [fn_guard_utente_stesso](manual/fn_guard_utente_stesso.md) — Il controllo in prima riga dei verbi che toccano le cose proprie di una credenziale: chi agisce dev'essere la credenziale su cui si agisce, altrimenti `E_PERMESSO_NEGATO`.
 - [fn_guard_utility_tipo_ruolo](manual/fn_guard_utility_tipo_ruolo.md) — (latest review 27-11-2026) `script.fn_guard_utility_tipo_ruolo` valida la coerenza tra `utility_id` e `tipo_ruolo_id`: passa solo se `config.utilities_tipi_ruolo` ha la coppia con una riga accesa e valida oggi. Un'utility **senza righe** non è ammessa per **nessun** tipo di ruolo: la matrice è chiusa, come nella tendina `anagrafiche.fn_lookup_utilities_per_ba`.
-- [fn_has_identita_attiva](manual/fn_has_identita_attiva.md) — (latest review 19-04-2026)
-- [fn_identita_super_admin_senza_scadenza](manual/fn_identita_super_admin_senza_scadenza.md)
+- [fn_has_identita_attiva](manual/fn_has_identita_attiva.md) — Dice se una credenziale ha, fra le sue vesti, una veste del ruolo applicativo dato che sia utilizzabile oggi.
+- [fn_identita_super_admin_senza_scadenza](manual/fn_identita_super_admin_senza_scadenza.md) — Dice se un'identità è un super admin che non scade: è la regola dell'anti-lockout, per cui il sistema deve avere sempre almeno un amministratore così.
 - [fn_imponibile_riga](manual/fn_imponibile_riga.md) — (funzione nata il 2026-09-28, `20260928-16`)
-- [fn_imposta_deve_cambiare_password](manual/fn_imposta_deve_cambiare_password.md) — (scritta il 25-09-2026)
-- [fn_imposta_totp_obbligatorio](manual/fn_imposta_totp_obbligatorio.md) — (scritta il 29-09-2026)
+- [fn_imposta_deve_cambiare_password](manual/fn_imposta_deve_cambiare_password.md) — Accende o spegne l'obbligo di cambiare la password al prossimo accesso di una credenziale; se la credenziale non ha ancora una riga in `config.credenziali`, la crea.
+- [fn_imposta_totp_obbligatorio](manual/fn_imposta_totp_obbligatorio.md) — Accende o spegne l'obbligo del secondo fattore per una persona, per decisione di un amministratore.
 - [fn_indirizzi_obbligatori_mancanti](manual/fn_indirizzi_obbligatori_mancanti.md) — (rev 2026-07-11)
-- [fn_is_proprietario_tabella](manual/fn_is_proprietario_tabella.md) — (scritta il 25-09-2026)
-- [fn_is_super_admin](manual/fn_is_super_admin.md) — (latest review 20-04-2026 — filtro OPERATORE)
-- [fn_is_super_admin_account](manual/fn_is_super_admin_account.md) — (scritta il 29-09-2026)
+- [fn_is_proprietario_tabella](manual/fn_is_proprietario_tabella.md) — Risponde a una domanda sola: chi sta eseguendo questa istruzione è il proprietario della tabella?
+- [fn_is_super_admin](manual/fn_is_super_admin.md) — Dice se l'utente, **nella sessione in cui sta lavorando**, ha il bypass totale dei permessi: è super admin solo se entra con la veste OPERATORE e la sua credenziale ha un profilo `SUPER_ADMIN` attivo.
+- [fn_is_super_admin_account](manual/fn_is_super_admin_account.md) — Dice se una persona ha il profilo `SUPER_ADMIN` **sulla sua credenziale**, senza guardare da quale porta sta entrando.
 - [fn_job_run_end](manual/fn_job_run_end.md) — (latest review 15-12-2026 — registrazione run job headless)
 - [fn_job_run_start](manual/fn_job_run_start.md) — (latest review 15-12-2026 — registrazione run job headless)
 - [fn_list_parameters_for_user](manual/fn_list_parameters_for_user.md)
-- [fn_livello_con_tetto_area](manual/fn_livello_con_tetto_area.md) — (scritta il 04-10-2026)
+- [fn_livello_con_tetto_area](manual/fn_livello_con_tetto_area.md) — Dato il livello dell'eccezione su un oggetto e il livello della sua area, restituisce il più restrittivo dei due: l'eccezione sull'oggetto può togliere, non aggiungere.
 - [fn_log](manual/fn_log.md) — (rev 2026-08-21)
 - [fn_log_and_raise_error](manual/fn_log_and_raise_error.md) — (last review 24-04-2026)
 - [fn_log_error_only](manual/fn_log_error_only.md) — (latest review 23-11-25) * **Logging “silenzioso”**: inserisce una riga in `dbops.error_log` con contesto ricco, ma **non** solleva eccezioni. * **Separazione delle responsabilità**: differenzia chiaramente i casi di **solo tracciamento** da quelli di **error handling critico** (per cui usare `fn_log_and_raise_error`).
-- [fn_login_attesa_secondi](manual/fn_login_attesa_secondi.md) — (scritta il 25-09-2026)
-- [fn_login_freno_passo](manual/fn_login_freno_passo.md) — (scritta il 25-09-2026)
-- [fn_login_parametri](manual/fn_login_parametri.md) — (scritta il 25-09-2026)
-- [fn_magazzino_documenti_aperti](manual/fn_magazzino_documenti_aperti.md) — **Elenca i documenti che possono ancora far entrare o uscire merce da un magazzino.** Con un'ubicazione, solo quelli che la nominano.
+- [fn_login_attesa_secondi](manual/fn_login_attesa_secondi.md) — Calcola quanti secondi deve aspettare il prossimo tentativo di una credenziale che ha sbagliato tante volte di fila.
+- [fn_login_freno_passo](manual/fn_login_freno_passo.md) — Dice come cambia il freno su una provenienza dopo un evento che conta: un accesso sbagliato da una macchina, o una domanda d'iscrizione accettata da un indirizzo IP.
+- [fn_login_parametri](manual/fn_login_parametri.md) — Legge in una volta sola i cinque numeri della protezione del login, dal valore di default dei parametri di sistema.
+- [fn_magazzino_documenti_aperti](manual/fn_magazzino_documenti_aperti.md) — Elenca i documenti che possono ancora far entrare o uscire merce da un magazzino; con un'ubicazione, solo quelli che la nominano.
 - [fn_mese_di](manual/fn_mese_di.md) — Il primo giorno del mese di un giorno: il **mese di competenza** di una data, calcolato sul calendario.
 - [fn_mesi_del_tratto](manual/fn_mesi_del_tratto.md) — I mesi di calendario che un tratto di giorni tocca, dal mese del primo giorno a quello dell'ultimo, compresi: una riga per mese, in ordine, con il primo giorno (`mese`) e l'ultimo (`fine_mese`).
 - [fn_mesi_dopo](manual/fn_mesi_dopo.md) — Un giorno spostato di un certo numero di mesi di calendario, in avanti o indietro (un numero negativo va indietro).
 - [fn_nome_utente_di_sessione](manual/fn_nome_utente_di_sessione.md) — Dà il **nome** di chi sta lavorando, quello che il database scrive accanto a una scrittura: `user_insert` e `user_update` delle tabelle, le colonne «chi l'ha fatto» che un trigger timbra (la conferma del regime fiscale, l'archiviazione, l'uscita di un documento dal giro di fatturazione), la versione nello storico. Tutti lo leggono da qui, invece di scrivere la regola da sé.
 - [fn_norm_testo](manual/fn_norm_testo.md) — (rev 2026-08-21)
 - [fn_norm_via](manual/fn_norm_via.md) — (rev 2026-08-21)
-- [fn_notify_permessi_catalogo](manual/fn_notify_permessi_catalogo.md) — (scritta il 04-10-2026)
+- [fn_notify_permessi_catalogo](manual/fn_notify_permessi_catalogo.md) — Avvisa il backend che i permessi sono cambiati, perché svuoti la cache dei permessi di tutti gli utenti.
 - [fn_parameter_fk_surrogate_regola](manual/fn_parameter_fk_surrogate_regola.md) — Dice quale regola di `config.parameter_fk_surrogate` governa un codice di parametro, e ne restituisce l'id: al massimo una. Vuoto (`NULL`) vuol dire che nessuna regola lo governa, e il parametro non è soggetto alla verifica.
 - [fn_parametro_obbligatorio_di_sessione](manual/fn_parametro_obbligatorio_di_sessione.md) — **Il valore di un parametro di cui chi lo chiede non può fare a meno.** Legge il parametro `p_code` con la cascata degli override (utente, gruppi, azienda attiva, chi chiede, valore predefinito), col contesto preso dalla sessione, come [`script.fn_get_parameter_di_sessione`](/dbzero/script/manual/fn_get_parameter_di_sessione). In più, non accetta un valore che manca.
+- [fn_password_inutilizzabile](manual/fn_password_inutilizzabile.md) — Restituisce una password con cui non si entra: la credenziale esiste, ma non si autentica con una password finché qualcuno non la sceglie.
 - [fn_pgtap_emittente_operatore](manual/fn_pgtap_emittente_operatore.md) — Restituisce l'**emittente fiscale su cui l'operatore del contesto può scrivere**.
 - [fn_pgtap_emittente_sr_operatore](manual/fn_pgtap_emittente_sr_operatore.md) — (rev 2026-08-21)
 - [fn_pgtap_set_contesto_operatore](manual/fn_pgtap_set_contesto_operatore.md) — (rev 2026-08-21)
+- [fn_porta_dell_indirizzo](manual/fn_porta_dell_indirizzo.md) — Dice da quale porta arriva una richiesta: porta l'indirizzo nella forma canonica e lo confronta con le porte accese. Rende la porta, la sua azienda, la chiave dell'indirizzo, l'url pubblico e il percorso, oppure nessuna riga.
+- [fn_porta_indirizzo_canonico](manual/fn_porta_indirizzo_canonico.md) — Porta l'indirizzo di una porta (un host, o un host più un percorso) nella forma canonica, quella su cui si confrontano le porte. Rende niente se l'indirizzo non ha la forma di un indirizzo di porta.
 - [fn_porta_manutenzione_aperta](manual/fn_porta_manutenzione_aperta.md) — Risponde a una domanda sola: **la porta di manutenzione `p_chiave` è aperta per questa sessione?** Una porta di manutenzione è una GUC che un trigger di protezione riconosce, per lasciar passare a mano una correzione che il dominio rifiuta: una bonifica, un refuso, una cancellazione forward-only. La funzione è il punto unico in cui si decide chi la può aprire e in cui resta la traccia di ciò che ha forzato.
-- [fn_predicato_soggetto_ruolo_visibile](manual/fn_predicato_soggetto_ruolo_visibile.md) — (latest review 10-10-2026)
+- [fn_porta_url_canonico](manual/fn_porta_url_canonico.md) — Porta l'indirizzo pubblico di una porta, quello che si mette in un link, nella sua forma: schema, host, porta di rete se serve, percorso. Rende niente se il risultato non è un indirizzo di porta.
+- [fn_predicato_soggetto_ruolo_visibile](manual/fn_predicato_soggetto_ruolo_visibile.md) — Decide chi si vede nella ricerca universale per un tipo di ruolo, e lo scrive una volta sola per la lista e per il dettaglio, che così non possono dare due risposte diverse sullo stesso soggetto.
 - [fn_prima_chiave_estranea](manual/fn_prima_chiave_estranea.md)
 - [fn_regime_fiscale_documento](manual/fn_regime_fiscale_documento.md)
-- [fn_registra_tentativo_login](manual/fn_registra_tentativo_login.md) — (riscritta il 25-09-2026)
+- [fn_registra_tentativo_login](manual/fn_registra_tentativo_login.md) — Registra com'è andato un tentativo di accesso, dopo la verifica della password: azzera dopo un successo, conta e frena dopo un errore.
 - [fn_resolve_codice_postale](manual/fn_resolve_codice_postale.md) — Risolve il `codice_postale_id` con logica di fallback a due livelli. Unica source of truth per la logica CAP (prima nel watcher Vue).
 - [fn_resolve_emittente_fiscale_id](manual/fn_resolve_emittente_fiscale_id.md) — Risponde a **una** domanda di fatto, *«di chi è questa riga?»*, **fuori dalla row security**: dato un modo e un valore, restituisce l'id dell'emittente fiscale, oppure `NULL` se il riferimento non porta a nessun emittente.
-- [fn_resolve_emittente_for_user](manual/fn_resolve_emittente_for_user.md)
+- [fn_resolve_emittente_for_user](manual/fn_resolve_emittente_for_user.md) — Restituisce l'emittente fiscale **di chi agisce**: l'azienda scelta in alto nella sessione, se è valida per l'utente, altrimenti l'emittente configurato dell'utente, oppure nulla.
 - [fn_resolve_emittente_sr_id](manual/fn_resolve_emittente_sr_id.md) — La stessa domanda del gemello fiscale, *«di chi è questa riga?»*, **fuori dalla row security**, con la risposta nell'altra convenzione: il **soggetto-ruolo** dell'emittente, oppure `NULL` se il riferimento non porta a nessun emittente. Il doppio binario fra id dell'emittente fiscale e soggetto-ruolo è una scelta dichiarata del progetto.
-- [fn_resolve_indirizzo_documento](manual/fn_resolve_indirizzo_documento.md) — (latest review 02-08-2026)
-- [fn_resolve_livello_area](manual/fn_resolve_livello_area.md) — (latest review 04-05-2026 — modello legacy `profili_reparto_*` dismesso)
-- [fn_resolve_livello_oggetto](manual/fn_resolve_livello_oggetto.md) — (riscritta il 04-10-2026, brief-db-permessi-tetto-area)
+- [fn_resolve_indirizzo_documento](manual/fn_resolve_indirizzo_documento.md) — Dice da dove prende l'indirizzo di un certo tipo un documento intestato a un soggetto, e ne restituisce la fotografia con la sua origine.
+- [fn_resolve_livello_area](manual/fn_resolve_livello_area.md) — Dice il livello d'accesso di un operatore su un'area funzionale: tutto, lettura o bloccato.
+- [fn_resolve_livello_oggetto](manual/fn_resolve_livello_oggetto.md) — Dice il livello d'accesso di un operatore su un oggetto (una tabella, un modello): tutto, lettura o bloccato. La leggono il guard dei verbi di scrittura (`fn_guard_livello`) e il controllo dei permessi del backend.
+- [fn_riattiva_utente_tecnico](manual/fn_riattiva_utente_tecnico.md) — Riaccende l'utente tecnico di un processo per un'azienda, quando esiste ed è spento: il gesto con cui l'amministratore rimette al lavoro un processo fermo. Non crea niente: quello lo fa `script.fn_crea_utente_tecnico`.
 - [fn_ricalcola_prezzo_padre_da_componenti](manual/fn_ricalcola_prezzo_padre_da_componenti.md)
-- [fn_sblocca_credenziale](manual/fn_sblocca_credenziale.md) — (scritta il 25-09-2026)
-- [fn_scope_ba_ownership](manual/fn_scope_ba_ownership.md) — La funzione **`script.fn_scope_ba_ownership`** implementa la policy di scope `BA_OWNERSHIP` del catalogo `config.scope_policy`: dice se una veste di cliente può vedere uno specifico conto (`billing_account`).
-- [fn_scope_coda_lavori_perimetro](manual/fn_scope_coda_lavori_perimetro.md) — **Chi guarda può vedere questo lavoro della coda?** È la regola della policy `rls_coda_lavori_ef_perimetro` su `dbops.coda_lavori`, e ne è la sede unica:
-- [fn_scope_ef_perimetro](manual/fn_scope_ef_perimetro.md) — (nata il 2026-10-18; firma attuale da `20261018-24`)
-- [fn_scope_ef_whitelist](manual/fn_scope_ef_whitelist.md) — (rev 2026-06-01 — refactor RLS: delega alla canonica)
-- [fn_scope_ef_whitelist_via_asset](manual/fn_scope_ef_whitelist_via_asset.md) — (rev 2026-09-15 — Lotto 1 del magazzino)
-- [fn_scope_ef_whitelist_via_commessa](manual/fn_scope_ef_whitelist_via_commessa.md) — (rev 2026-07-20)
-- [fn_scope_ef_whitelist_via_efba](manual/fn_scope_ef_whitelist_via_efba.md) — (rev 2026-06-01 — Ondata 2)
-- [fn_scope_ef_whitelist_via_evento_asset](manual/fn_scope_ef_whitelist_via_evento_asset.md) — (rev 2026-09-15 — Lotto 1 del magazzino)
-- [fn_scope_ef_whitelist_via_fattura](manual/fn_scope_ef_whitelist_via_fattura.md) — (rev 2026-06-01)
-- [fn_scope_ef_whitelist_via_inventario](manual/fn_scope_ef_whitelist_via_inventario.md) — (rev 2026-09-15 — Lotto 1 del magazzino)
-- [fn_scope_ef_whitelist_via_listino](manual/fn_scope_ef_whitelist_via_listino.md) — (latest review 05-09-2026)
-- [fn_scope_ef_whitelist_via_magazzino](manual/fn_scope_ef_whitelist_via_magazzino.md) — (rev 2026-09-15 — Lotto 1 del magazzino)
-- [fn_scope_ef_whitelist_via_movimento](manual/fn_scope_ef_whitelist_via_movimento.md) — (rev 2026-09-15 — Lotto 1 del magazzino)
-- [fn_scope_ef_whitelist_via_rettifica](manual/fn_scope_ef_whitelist_via_rettifica.md) — (rev 2026-09-15 — Lotto 1 del magazzino)
-- [fn_scope_ef_whitelist_via_sr](manual/fn_scope_ef_whitelist_via_sr.md) — (rev 2026-06-01)
-- [fn_scope_ef_whitelist_via_trasferimento](manual/fn_scope_ef_whitelist_via_trasferimento.md) — (rev 2026-09-15 — Lotto 1 del magazzino)
-- [fn_scope_email_ambito_perimetro](manual/fn_scope_email_ambito_perimetro.md) — (nata il 2026-10-21, `20261021-41`)
-- [fn_scope_fornitore_ownership](manual/fn_scope_fornitore_ownership.md) — (latest review 18-04-2026)
-- [fn_scope_identita_processo](manual/fn_scope_identita_processo.md) — (latest review 05-09-2026)
-- [fn_scope_note_magazzino_ef_perimetro](manual/fn_scope_note_magazzino_ef_perimetro.md) — (rev 2026-10-21, `20261021-25`)
+- [fn_sblocca_credenziale](manual/fn_sblocca_credenziale.md) — Toglie il blocco dell'amministratore da una credenziale. È l'unica strada: il blocco non scade da solo e il reset della password non lo toglie.
+- [fn_scope_ba_ownership](manual/fn_scope_ba_ownership.md) — Dice se una veste di cliente vede un certo conto di fatturazione: è la funzione della regola `BA_OWNERSHIP` nel registro `config.scope_policy`, e compone i due building block che le policy del cliente usano direttamente.
+- [fn_scope_ba_perimetro](manual/fn_scope_ba_perimetro.md) — Il confronto delle policy della veste `CLIENTE`: il conto della riga sta fra i conti della veste che guarda?
+- [fn_scope_coda_lavori_perimetro](manual/fn_scope_coda_lavori_perimetro.md) — La regola di visibilità della coda dei lavori: chi guarda può vedere questo lavoro? È la sede unica della regola della policy `rls_coda_lavori_ef_perimetro` su `dbops.coda_lavori`.
+- [fn_scope_ef_perimetro](manual/fn_scope_ef_perimetro.md) — Dice se l'azienda di una riga sta nel perimetro di chi guarda: è il confronto che le policy con l'azienda usano per ogni riga. Il perimetro non lo calcola: lo riceve già calcolato.
+- [fn_scope_ef_whitelist](manual/fn_scope_ef_whitelist.md) — Dice se un utente vede una certa azienda, passando la domanda a `fn_check_user_emittente_scope`: è la funzione della regola `EF_WHITELIST` nel registro `config.scope_policy`.
+- [fn_scope_ef_whitelist_via_asset](manual/fn_scope_ef_whitelist_via_asset.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente di un **asset**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
+- [fn_scope_ef_whitelist_via_commessa](manual/fn_scope_ef_whitelist_via_commessa.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente di una **commessa**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
+- [fn_scope_ef_whitelist_via_efba](manual/fn_scope_ef_whitelist_via_efba.md) — Dice se un **billing account** è nel perimetro dell'utente, cioè se l'azienda del conto è fra quelle che l'utente vede. È la stessa composizione delle policy del conto, scritta per la domanda su un conto solo.
+- [fn_scope_ef_whitelist_via_evento_asset](manual/fn_scope_ef_whitelist_via_evento_asset.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente di un **evento di un asset**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
+- [fn_scope_ef_whitelist_via_fattura](manual/fn_scope_ef_whitelist_via_fattura.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente di una **fattura**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
+- [fn_scope_ef_whitelist_via_inventario](manual/fn_scope_ef_whitelist_via_inventario.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente di un **inventario**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
+- [fn_scope_ef_whitelist_via_listino](manual/fn_scope_ef_whitelist_via_listino.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente di un **listino**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
+- [fn_scope_ef_whitelist_via_magazzino](manual/fn_scope_ef_whitelist_via_magazzino.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente di un **magazzino**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
+- [fn_scope_ef_whitelist_via_movimento](manual/fn_scope_ef_whitelist_via_movimento.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente di una riga del **registro dei movimenti**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
+- [fn_scope_ef_whitelist_via_rettifica](manual/fn_scope_ef_whitelist_via_rettifica.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente di una **rettifica**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
+- [fn_scope_ef_whitelist_via_sr](manual/fn_scope_ef_whitelist_via_sr.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente indicata col suo **soggetto-ruolo**, la forma in cui fatture, lotti e altri documenti scrivono l'emittente. È un adattatore: traduce il soggetto-ruolo nell'azienda e chiede la risposta alla regola del perimetro.
+- [fn_scope_ef_whitelist_via_trasferimento](manual/fn_scope_ef_whitelist_via_trasferimento.md) — Dice se l'utente ha nel proprio perimetro l'azienda emittente di un **trasferimento**. È un adattatore: chiede l'emittente al risolutore e la risposta alla regola del perimetro, senza logica propria.
+- [fn_scope_email_ambito_perimetro](manual/fn_scope_email_ambito_perimetro.md) — La regola dell'ambito delle email: chi guarda può vedere e scrivere una mail con questo ambito, questa azienda, questo reparto e questo autore? Ne è la sede unica, usata dalle policy delle bozze e del registro delle mail spedite.
+- [fn_scope_fornitore_ownership](manual/fn_scope_fornitore_ownership.md) — Dice se una veste di fornitore è il fornitore indicato: è la funzione della regola `FORNITORE_OWNERSHIP` nel registro `config.scope_policy`, e compone i due building block che le policy del fornitore usano direttamente.
+- [fn_scope_identita_processo](manual/fn_scope_identita_processo.md) — Dice se un utente è l'identità tecnica viva di un processo. Serve a chi deve decidere se una macchina può leggere qualcosa: le mail di sistema per chi le spedisce, i lavori di sistema per chi drena la coda.
+- [fn_scope_note_cliente_perimetro](manual/fn_scope_note_cliente_perimetro.md) — Lo smistatore delle note di vendita per la veste `CLIENTE`: la nota è appesa a un documento di un conto della veste che guarda?
+- [fn_scope_note_ef_perimetro](manual/fn_scope_note_ef_perimetro.md) — Lo smistatore delle note di vendita per l'operatore: l'azienda del documento a cui la nota è appesa sta nel perimetro di chi guarda?
+- [fn_scope_note_magazzino_ef_perimetro](manual/fn_scope_note_magazzino_ef_perimetro.md) — Lo smistatore delle note di magazzino per l'operatore: l'azienda del documento a cui la nota è appesa sta nel perimetro di chi guarda?
+- [fn_scope_sr_perimetro](manual/fn_scope_sr_perimetro.md) — Il confronto delle policy del fornitore: il soggetto della riga è quello della veste che guarda?
 - [fn_scrivi_riga_da_jsonb](manual/fn_scrivi_riga_da_jsonb.md)
 - [fn_search_soggetti_universale](manual/fn_search_soggetti_universale.md) — * **Ricerca per tipo ruolo**: il parametro `p_tipo_ruolo_id` e' obbligatorio. Il dropdown frontend mostra solo i ruoli accessibili all'utente corrente.
 - [fn_search_stradario](manual/fn_search_stradario.md) — (latest review 13-03-2026) Ricerca vie (stradario) per autocomplete frontend. L'utente seleziona un comune e cerca una via nel comune selezionato.
@@ -280,37 +303,44 @@ search:
 - [fn_snapshot_indirizzo_soggetto](manual/fn_snapshot_indirizzo_soggetto.md) — (latest review 02-08-2026)
 - [fn_sorgente_chiave_id](manual/fn_sorgente_chiave_id.md) — Il lettore della **forma canonica** di una chiave di documento scritta come testo, per i tipi riconosciuti dall'**id**: riporta il testo al suo tipo intero, se è scritto esattamente come lo scrive il database, e altrimenti risponde vuoto.
 - [fn_sorgente_chiave_uuid](manual/fn_sorgente_chiave_uuid.md) — Il lettore della **forma canonica** di una chiave di documento scritta come testo, per i tipi riconosciuti dall'**uid**: riporta il testo al suo tipo uuid, se è scritto esattamente come lo scrive il database, e altrimenti risponde vuoto.
+- [fn_sorgente_documento_richiesto](manual/fn_sorgente_documento_richiesto.md) — Dato il tipo di un documento e la sua chiave, risponde il documento e la tabella in cui vive, oppure si ferma con un errore. È per chi non può proseguire senza il documento.
 - [fn_sqlstate_di_ambiente](manual/fn_sqlstate_di_ambiente.md) — (latest review 16-10-2026)
-- [fn_stato_abortito_id](manual/fn_stato_abortito_id.md)
-- [fn_stato_accettazione_id](manual/fn_stato_accettazione_id.md)
-- [fn_stato_cessazione_id](manual/fn_stato_cessazione_id.md)
-- [fn_stato_emissione_id](manual/fn_stato_emissione_id.md)
+- [fn_stato_abortito_id](manual/fn_stato_abortito_id.md) — Restituisce l'id dello stato d'annullo di un documento, cioè lo stato che il suo vocabolario marca con la colonna `is_abortito`.
+- [fn_stato_accettazione_id](manual/fn_stato_accettazione_id.md) — Restituisce l'id dello stato di accettazione di un documento, cioè lo stato che il suo vocabolario marca con la colonna `accettazione`.
+- [fn_stato_cessazione_id](manual/fn_stato_cessazione_id.md) — Restituisce l'id dello stato di cessazione di un documento, cioè lo stato che il suo vocabolario marca con la colonna `cessazione`.
+- [fn_stato_emissione_id](manual/fn_stato_emissione_id.md) — Restituisce l'id dello stato di emissione di un documento, cioè lo stato che il suo vocabolario marca con la colonna `emissione`.
 - [fn_stato_id_da_iso2](manual/fn_stato_id_da_iso2.md) — (18-10-2026 — decisione D-1 di Tid)
-- [fn_stato_per_colonna_id](manual/fn_stato_per_colonna_id.md)
-- [fn_stato_proposto_id](manual/fn_stato_proposto_id.md) — (18-10-2026 — decisione D-1 di Tid, richiesta del backend in `brief-db-processi-accensione-per-ambiente` §6.11)
-- [fn_stato_rifiuto_id](manual/fn_stato_rifiuto_id.md)
-- [fn_stato_scadenza_id](manual/fn_stato_scadenza_id.md)
-- [fn_stato_veste](manual/fn_stato_veste.md)
-- [fn_storia_datata_chiusura](manual/fn_storia_datata_chiusura.md) — È **la regola della chiusura** di una riga che vale per i suoi giorni (un legame di distinta, una conversione di unità), in una sede sola. Una riga così non si corregge: si chiude spostando la fine (`valido_al`), e se ne apre un'altra. Dalle date della riga e dal giorno rende tre cose:
+- [fn_stato_iniziale_id](manual/fn_stato_iniziale_id.md) — Restituisce l'id dello stato in cui un documento nasce, letto dal suo vocabolario degli stati con la colonna `iniziale`.
+- [fn_stato_per_colonna_id](manual/fn_stato_per_colonna_id.md) — La logica comune dei lettori degli stati con un significato: dato un documento e una colonna sì/no del suo vocabolario degli stati, restituisce l'id dello stato che quella colonna marca.
+- [fn_stato_proposto_id](manual/fn_stato_proposto_id.md) — Restituisce l'id della nazione (`config.stati`) che si propone quando chi scrive non la dice, letta dal parametro `STATO_PROPOSTO_ISO2`.
+- [fn_stato_rifiuto_id](manual/fn_stato_rifiuto_id.md) — Restituisce l'id dello stato di rifiuto di un documento, cioè lo stato che il suo vocabolario marca con la colonna `rifiuto`: quello in cui arriva quando il cliente dice no.
+- [fn_stato_scadenza_id](manual/fn_stato_scadenza_id.md) — Restituisce l'id dello stato di scadenza di un documento, cioè lo stato che il suo vocabolario marca con la colonna `scadenza`: quello in cui arriva quando la sua validità finisce senza risposta del cliente.
+- [fn_stato_veste](manual/fn_stato_veste.md) — Lo stato di una veste, calcolato solo a DB: accesa, revocata, invitata con l'email partita o non partita, oppure spenta senza inviti. Lo leggono la lista «Altri accessi» e lo stato accessi della scheda di cliente e fornitore.
+- [fn_storia_datata_chiusura](manual/fn_storia_datata_chiusura.md) — È la regola della chiusura di una riga che vale per i suoi giorni, come un legame di distinta o una conversione di unità, in una sede sola.
 - [fn_subentro_cliente](manual/fn_subentro_cliente.md) — (latest review 01-03-26)
-- [fn_tabelle_che_trattengono](manual/fn_tabelle_che_trattengono.md)
+- [fn_tabelle_che_trattengono](manual/fn_tabelle_che_trattengono.md) — Date una tabella e alcune sue righe, dice quali tabelle le trattengono con un legame che ne rifiuta la cancellazione.
 - [fn_tipo_contatto_proposto_id](manual/fn_tipo_contatto_proposto_id.md) — **Il tipo di contatto che si propone quando chi crea un soggetto non lo dice.** Ritorna l'id di `config.tipi_contatti` indicato dal parametro `TIPO_CONTATTO_PROPOSTO`, che contiene il **codice interno** del tipo (in dotazione `PRINCIPALE`).
 - [fn_togli_chiavi_null](manual/fn_togli_chiavi_null.md) — **Alla nascita, un campo mandato a `null` vale come un campo non mandato**: la colonna prende il suo valore predefinito. La funzione riceve i campi e restituisce gli stessi campi, senza quelli a `null`.
-- [fn_totp_conferma_device](manual/fn_totp_conferma_device.md) — (scritta il 29-09-2026)
-- [fn_totp_consuma_recovery](manual/fn_totp_consuma_recovery.md) — (scritta il 29-09-2026)
-- [fn_totp_disabilita_device](manual/fn_totp_disabilita_device.md) — (scritta il 29-09-2026)
-- [fn_totp_obbligatorio](manual/fn_totp_obbligatorio.md) — (scritta il 29-09-2026)
-- [fn_totp_registra_device](manual/fn_totp_registra_device.md) — (scritta il 29-09-2026)
-- [fn_totp_registra_uso](manual/fn_totp_registra_uso.md) — (scritta il 29-09-2026)
-- [fn_totp_ricifra_segreto](manual/fn_totp_ricifra_segreto.md) — (scritta il 01-10-2026)
-- [fn_totp_rigenera_recovery](manual/fn_totp_rigenera_recovery.md) — (scritta il 29-09-2026)
+- [fn_totp_conferma_device](manual/fn_totp_conferma_device.md) — Chiude la configurazione del secondo fattore: il backend ha verificato il primo codice, e il dispositivo diventa attivo.
+- [fn_totp_consuma_recovery](manual/fn_totp_consuma_recovery.md) — Fa entrare una persona senza telefono con un codice di recupero, che dopo non vale più.
+- [fn_totp_disabilita_device](manual/fn_totp_disabilita_device.md) — Disattiva il secondo fattore di una persona cancellando il dispositivo: segreto e codici di recupero spariscono.
+- [fn_totp_obbligatorio](manual/fn_totp_obbligatorio.md) — Risponde a una domanda sola: questa persona deve usare il secondo fattore, e perché?
+- [fn_totp_registra_device](manual/fn_totp_registra_device.md) — Comincia la configurazione del secondo fattore: registra il segreto, cifrato dal backend, e i codici di recupero, come hash, con il dispositivo da confermare.
+- [fn_totp_registra_uso](manual/fn_totp_registra_uso.md) — Fa valere un codice del secondo fattore una volta sola.
+- [fn_totp_ricifra_segreto](manual/fn_totp_ricifra_segreto.md) — Tiene leggibile il segreto del secondo fattore quando il backend cambia le chiavi di cifratura.
+- [fn_totp_rigenera_recovery](manual/fn_totp_rigenera_recovery.md) — Sostituisce i codici di recupero del secondo fattore con un mazzo nuovo: i vecchi, usati o no, non valgono più.
+- [fn_url_porta_principale](manual/fn_url_porta_principale.md) — Rende l'url pubblico della porta principale di un'azienda: da lì partono i link ai clienti che non nascono da una richiesta, come l'invito di una veste `CLIENTE`.
+- [fn_username_di_default](manual/fn_username_di_default.md) — Sceglie lo username di una credenziale che nessuno ha scelto, come quella che nasce da un'iscrizione o dall'invito di una veste: l'email stessa, o un nome derivato dall'email se quella non va bene.
 - [fn_utente_di_sessione](manual/fn_utente_di_sessione.md) — Dà l'utente della richiesta: l'id che il backend scrive nella sessione (`app.current_user_id`) a ogni chiamata autenticata. Ogni funzione, vista e policy RLS del database che ha bisogno di sapere chi sta agendo lo legge da qui, invece di convertire il valore da sé.
 - [fn_valida_codice_fiscale](manual/fn_valida_codice_fiscale.md) — Risponde a una domanda: **il codice fiscale italiano è formalmente valido?** Rende `true` o `false`, mai un errore.
 - [fn_valida_partita_iva](manual/fn_valida_partita_iva.md) — Verificare **formalmente** la correttezza di una Partita IVA italiana (11 cifre) calcolando il **check digit** con l’algoritmo di Luhn modificato, restituendo:
 - [fn_validate_cf_piva_it](manual/fn_validate_cf_piva_it.md) — * **Centralizzazione Validazioni**: Unico punto per verificare CF e P.IVA in accordo ai formati configurati. * **Dinamicità**: I formati (alfanumerico, numerico, lunghezza) sono letti da `config.tipi_soggetto_dettaglio` e possono variare per Stato. * **Estendibilità**: Aggiunta futura di funzioni con suffissi di Stato, es. `_FR`, `_DE`, `_UK`.
-- [fn_veste_di_riferimento](manual/fn_veste_di_riferimento.md)
-- [fn_veste_di_sistema](manual/fn_veste_di_sistema.md)
-- [fn_veste_utilizzabile](manual/fn_veste_utilizzabile.md)
+- [fn_validita_finita](manual/fn_validita_finita.md) — Dice se una validità è finita: la sua fine c'è ed è già passata rispetto alla data operativa.
+- [fn_veste_della_sessione](manual/fn_veste_della_sessione.md) — Rivalida la veste di una sessione aperta: rende la veste se è della credenziale ed è utilizzabile oggi, nessuna riga altrimenti. Il backend la chiede a ogni richiesta autenticata, prima di scrivere le GUC della sessione.
+- [fn_veste_di_riferimento](manual/fn_veste_di_riferimento.md) — Fra le vesti di un tipo che una credenziale porta, dice quella che si guarda: l'accesa, altrimenti la spenta più recente. Restituisce l'id della veste, vuoto se la credenziale non ha vesti di quel tipo.
+- [fn_veste_di_sistema](manual/fn_veste_di_sistema.md) — Dice se una veste è di una macchina: vero per una veste `API_CLIENT` (un sistema terzo) o col flag `tecnica` (l'utente tecnico di un processo automatico). Tutto il resto è una persona: il complemento, non una seconda lista.
+- [fn_veste_utilizzabile](manual/fn_veste_utilizzabile.md) — Dice se una veste vale oggi: accesa, nelle sue date, col soggetto attivo e, per l'operatore umano, col rapporto di lavoro in corso. È la sola sede della regola: chi deve decidere se una veste lascia entrare, vede dei dati o tiene accesa la credenziale chiede a questa funzione, e non riscrive le condizioni.
+- [fn_vesti_della_porta](manual/fn_vesti_della_porta.md) — Dice quali vesti una porta apre a una credenziale: le vesti `CLIENTE` sull'azienda della porta e le vesti `FORNITORE_PORTALE`, purché utilizzabili oggi. Il login le offre, e controlla con questa funzione la veste scelta.
 - [log](manual/log.md) — (rev 2026-08-21)
 - [trgfn_audit_data_user_generic](manual/trgfn_audit_data_user_generic.md) — * **Audit automatico su INSERT e UPDATE**   Assicura che ogni inserimento e modifica sia registrato con timestamp (`data_update`) e utente reale (`user_update` / `user_insert`). * **Centralizzare la logica di audit**   Un'unica trigger function per tutte le tabelle, evitando duplicazione di logica. * **Tracciare l'utente reale (JWT)**   Utilizza la GUC `app.jwt_user` impostata dal middleware Django per registrare   l'utente che ha effettuato la chiamata API, non il ruolo DB della connessione.
 - [trgfn_canale_origine_immutable](manual/trgfn_canale_origine_immutable.md) — (latest review 20-04-2026)
@@ -325,18 +355,21 @@ search:
 - [trgfn_config_sistema_codici_sync_gen_codice](manual/trgfn_config_sistema_codici_sync_gen_codice.md) — La funzione `script.trgfn_config_sistema_codici_sync_gen_codice()` mantiene **sincronizzati** trigger e trigger function per la **generazione automatica dei codici/numero** in base a `config.sistema_codici`.
 - [trgfn_default_emittente_fiscale](manual/trgfn_default_emittente_fiscale.md) — > Brief: `brief-db-emittente-di-default-un-bb-solo` (decisione di Tid, 2026-09-15). > ChangeSet `20260915-36` (la funzione), `-37 … -40` (le quattro copie di vendite > ritirate), `-42 … -46` (i sette montaggi nuovi).
 - [trgfn_delete_block_by_guc](manual/trgfn_delete_block_by_guc.md) — La funzione trigger **generica** del blocco delle cancellazioni: rifiuta il `DELETE` di una riga, salvo che la sessione del migratore abbia acceso un interruttore di manutenzione (una **GUC**). Il framework la monta sulle tabelle di `dbops.automation_delete_block`, con un trigger `BEFORE DELETE` per riga.
-- [trgfn_doc_guard_emittente_ba](manual/trgfn_doc_guard_emittente_ba.md) — **Un documento di vendita è emesso dall'azienda del suo cliente.**
+- [trgfn_doc_guard_emittente_ba](manual/trgfn_doc_guard_emittente_ba.md) — Controlla che un documento sia emesso dall'azienda del suo cliente: l'emittente scritto sul documento deve essere quello che il suo billing account risolve.
 - [trgfn_doc_guard_listino_con_righe](manual/trgfn_doc_guard_listino_con_righe.md) — (nato il 2026-10-11, brief `brief-db-testata-dopo-emissione`, §11, R-DB-4)
+- [trgfn_doc_guard_listino_documento](manual/trgfn_doc_guard_listino_documento.md) — Rifiuta un contratto o un'offerta il cui listino non è della utility o dell'azienda emittente del documento.
 - [trgfn_doc_righe_guard_data_consegna](manual/trgfn_doc_righe_guard_data_consegna.md) — (nato il 2026-10-13, dal collaudo)
-- [trgfn_doc_stato_iniziale](manual/trgfn_doc_stato_iniziale.md)
-- [trgfn_doc_stato_solo_dal_verbo](manual/trgfn_doc_stato_solo_dal_verbo.md)
+- [trgfn_doc_stato_iniziale](manual/trgfn_doc_stato_iniziale.md) — Fa nascere ogni documento nel suo stato iniziale: se lo stato non è detto lo mette, se è lo stato iniziale lo lascia passare, se è un altro stato rifiuta la creazione.
+- [trgfn_doc_stato_solo_dal_verbo](manual/trgfn_doc_stato_solo_dal_verbo.md) — La porta dello stato: la colonna di stato di un documento del modello si cambia solo dalla scrittura del suo verbo.
+- [trgfn_doc_terminale_senza_uscita_manuale](manual/trgfn_doc_terminale_senza_uscita_manuale.md) — Impedisce di configurare un passaggio a mano che esca da uno stato terminale: da uno stato che il vocabolario marca `terminale` non si esce a mano.
 - [trgfn_doc_testata_guard_data_consegna_righe](manual/trgfn_doc_testata_guard_data_consegna_righe.md) — (nato il 2026-10-13, dal collaudo)
-- [trgfn_guard_emittente_scope](manual/trgfn_guard_emittente_scope.md) — (rev 2026-09-04 — chiuso il ramo «nessun utente in sessione → passa»: il criterio è `row_security_active()`. Prima: rev 2026-08-22, la **risoluzione** esce dal guard e passa a una `SECURITY DEFINER`, chiudendo un fail-open, e arrivano le modalità `ente_incasso` e `contabile`; rev 2026-06-01, modalità `fiscale` PK e delega alla canonica `fn_check_user_emittente_scope`) La trigger function **`script.trgfn_guard_emittente_scope`** implementa il defense-in-depth: blocca INSERT/UPDATE se l'utente corrente non ha visibilità sull'emittente fiscale della riga.
+- [trgfn_guard_emittente_scope](manual/trgfn_guard_emittente_scope.md) — Guard di scrittura del perimetro emittente: una riga entra o cambia solo se l'utente in sessione può lavorare per l'azienda a cui la riga appartiene. È un building block, montato prima dell'inserimento e della modifica di ogni tabella che ha un padrone fra le aziende.
+- [trgfn_guard_riferimento_stesso_emittente](manual/trgfn_guard_riferimento_stesso_emittente.md) — Guard di scrittura: il riferimento che una riga nomina, per esempio un lotto o un seriale, deve essere della stessa azienda della riga. È un building block, montato prima dell'inserimento e della modifica sulle righe di magazzino che nominano un lotto o un seriale, sui prelievi delle righe di DDT e sugli eventi di un asset (il magazzino di partenza e quello di arrivo).
 - [trgfn_guard_utility_tipo_ruolo_by_cols](manual/trgfn_guard_utility_tipo_ruolo_by_cols.md) — La funzione **`script.trgfn_guard_utility_tipo_ruolo_by_cols()`** e` una trigger function generica che applica il controllo utility/ruolo su tabelle con colonne configurabili.
 - [trgfn_listini_righe_comp_guard_coerenza_bom](manual/trgfn_listini_righe_comp_guard_coerenza_bom.md)
 - [trgfn_lock_columns](manual/trgfn_lock_columns.md) — La trigger function generica che **impedisce di cambiare le colonne protette** di una tabella: per ogni colonna che un UPDATE modifica, rifiuta con il codice d'errore dichiarato per quella colonna.
 - [trgfn_note_validate_generic](manual/trgfn_note_validate_generic.md) — La trigger function `script.trgfn_note_validate_generic` valida le note ancorate a una riga di documento (`anchor_tipo = 'RIGA'`): la riga indicata da `target_riga_id` deve appartenere davvero alla testata indicata da `target_id`.
-- [trgfn_notify_permessi_catalogo](manual/trgfn_notify_permessi_catalogo.md) — (scritta il 04-10-2026)
+- [trgfn_notify_permessi_catalogo](manual/trgfn_notify_permessi_catalogo.md) — È la funzione dei trigger di avviso sulle tabelle del **catalogo dei permessi**: a ogni scrittura su una di esse avvisa il backend che deve svuotare la cache dei permessi.
 - [trgfn_prevent_modification_generic](manual/trgfn_prevent_modification_generic.md) — Il building block «rifiuta sempre»: montato su una tabella, vieta le operazioni del suo evento a chiunque, owner compreso. Non decide niente: la sola presenza del trigger è la regola.
 - [trgfn_qta_from_operativa](manual/trgfn_qta_from_operativa.md) — Calcola la quantità base di una riga di documento di vendita: la quantità operativa, scritta nell'unità che l'operatore ha scelto, per il fattore verso l'unità base dell'articolo. `quantita` è una colonna calcolata: la scrive solo questo trigger.
 - [trgfn_righe_default_fonte_qta](manual/trgfn_righe_default_fonte_qta.md) — > **Ultimo aggiornamento**: 31 ottobre 2026
@@ -358,9 +391,10 @@ search:
 - [vw_indirizzo_completo](manual/vw_indirizzo_completo.md) — * **Denormalizzazione per letture rapide**: aggregare in un’unica view i dati di stradario, comune, provincia, codice postale e via, semplificando le query di selezione degli indirizzi. * **Pulizia e consistenza**: fornire campi già formattati e pronti per essere utilizzati nelle normalizzazioni e nelle funzionalità GIS. * **Riutilizzabilità**: rendere disponibile un’unica sorgente per join di indirizzi completi, evitando duplicazione di codice SQL.
 - [vw_ita_province_regioni](manual/vw_ita_province_regioni.md) — La vista `script.vw_ita_province_regioni` fornisce una **mappatura completa** tra province italiane, eventuali province accisa associate, regioni e stato di appartenenza, includendo i codici ISTAT e altre informazioni estratte dal campo JSON `extra_country`.
 - [vw_lotto_documento_righe](manual/vw_lotto_documento_righe.md) — (latest review 2026-09-08)
-- [vw_override_operatore_area](manual/vw_override_operatore_area.md) — (scritta il 06-10-2026)
+- [vw_override_operatore_area](manual/vw_override_operatore_area.md) — Mette in fila le eccezioni ai permessi (override) scritte per ogni operatore, una riga per eccezione, e a ognuna dà l'area in cui cade.
 - [vw_pratica_doc_sorgente](manual/vw_pratica_doc_sorgente.md) — Per ogni pratica, il documento che ne rappresenta lo stato vivo, con il suo descrittore normalizzato: una riga per pratica, il documento **più vivo** fra tutti i suoi collegamenti (`ROOT` e `COLLEGATO`) in `pratiche.pratiche_sorgenti`, con fase, esito e flag terminale letti da `script.vw_stato_sorgente`.
-- [vw_stati_doc_ddt_merce_partita](manual/vw_stati_doc_ddt_merce_partita.md) — (latest review 2026-11-14)
-- [vw_stati_estesi](manual/vw_stati_estesi.md) — La vista `script.vw_stati_estesi` fornisce un accesso **arricchito** ai dati della tabella `config.stati`, estraendo e presentando in colonne dedicate alcune informazioni aggiuntive memorizzate nel campo JSON `extra_country`.
+- [vw_stati_doc_ddt_merce_partita](manual/vw_stati_doc_ddt_merce_partita.md) — Dice, per ogni stato della bolla, se in quello stato la merce è partita: una riga per stato del vocabolario, con il sì/no `merce_partita`.
+- [vw_stati_doc_reso_merce_rientrata](manual/vw_stati_doc_reso_merce_rientrata.md) — Dice, per ogni stato del reso, se in quello stato la merce è rientrata: una riga per stato del vocabolario, con il sì/no `merce_rientrata`.
+- [vw_stati_estesi](manual/vw_stati_estesi.md) — Proietta le nazioni di `config.stati` portando in colonne proprie tre informazioni che la tabella tiene nel campo `extra_country`: il codice ISTAT, il codice catastale e lo stato d'utilizzo.
 - [vw_stato_sorgente](manual/vw_stato_sorgente.md) — Lo stato di un documento nel vocabolario comune: la union dei resolver di dominio, una riga per documento con fase, esito e flag terminale. È l'**unica superficie** da cui il motore delle pratiche legge lo stato di un documento: nessun selettore di resolver, nessun ramo scritto nel motore.
 - [vw_stradario_esteso](manual/vw_stradario_esteso.md) — * **Aggregazione logica**: unire in un’unica sorgente i dati di via, toponomastica e stato, evitando join ripetuti nei client e nelle applicazioni. * **Pulizia dati**: fornire alias chiari (`id_via`, `id_toponomastica`, `tipo_toponimo`, `sigla_stato`, `nome_strada`) per facilitare l’interpretazione dei risultati. * **Performance**: ridurre il carico di join runtime raggruppando più tabelle in un’unica view materializzata (se necessario).

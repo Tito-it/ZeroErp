@@ -1,6 +1,6 @@
 # Guida — Documenti e Stampe
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, operatori configuratori.
 >
@@ -12,7 +12,7 @@
 > * [documenti.template_asset](/dbzero/documenti/tabelle/template_asset) — loghi e allegati di un'azienda
 > * [documenti.documenti_generati](/dbzero/documenti/tabelle/documenti_generati) — il registro dei PDF prodotti
 > * [documenti.documenti_generati_file](/dbzero/documenti/tabelle/documenti_generati_file) — i file dei PDF
-> * [documenti.documenti_generati_eventi](/dbzero/documenti/tabelle/documenti_generati_eventi) — la storia di ogni documento generato: emissione, download, allegati, ristampe
+> * [documenti.documenti_generati_eventi](/dbzero/documenti/tabelle/documenti_generati_eventi) — la storia di ogni documento generato: emissione, download, allegati, ristampe, invii per email
 > * [documenti.render_engine_documento](/dbzero/documenti/tabelle/render_engine_documento) — i motori di render
 > * [documenti.formati_pagina](/dbzero/documenti/tabelle/formati_pagina), [documenti.orientamenti_pagina](/dbzero/documenti/tabelle/orientamenti_pagina), [documenti.formati_template](/dbzero/documenti/tabelle/formati_template) — formato e orientamento della pagina, formato del contenuto di una versione
 > * [vendite.fatture_stampa_coda](/dbzero/vendite/tabelle/fatture_stampa_coda) — la coda della stampa massiva delle fatture
@@ -31,6 +31,7 @@
 > **Vedi anche** — guide correlate:
 >
 > * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — gli indirizzi congelati sui documenti
+> * [Gestione Mail](/guide/gestione-mail) — come si spedisce un documento stampato, e chi vede la mail
 > * [Le righe del documento](/guide/righe-del-documento) — che cos'è una nota, dove sta e quando si stampa
 
 ---
@@ -299,6 +300,24 @@ ricontrolla che il modello sia adatto al documento: è la stessa regola del §3.
 La **ristampa fedele** di un documento già generato usa la versione registrata sul documento,
 anche se oggi non stamperebbe più: è la prova di com'era, non una stampa nuova.
 
+### 6.1 Spedire un documento generato
+
+Un documento generato si spedisce per email dalla sua riga, con l'azione «Invia per email». Le
+regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
+[Guida Gestione Mail](/guide/gestione-mail); qui c'è ciò che riguarda il documento.
+
+* **L'azione e il suo blocco.** `documenti.vw_documenti_generati_azioni` dice, per ogni
+  documento generato, se l'invio è bloccato e perché: non si sta lavorando dentro una sola
+  azienda, oppure il documento non ha un file. Chi non ha il permesso di spedire non vede
+  l'azione.
+* **La mail cita il file, non lo copia.** L'allegato punta al file della stampa: ciò che parte è
+  il PDF registrato, con il suo hash.
+* **La mail è della controparte del documento.** Azienda e controparte della mail vengono dal
+  documento. A una mail non si allega il documento di un'altra azienda o di un'altra controparte.
+* **La storia lo ricorda.** Quando l'invio arriva a un esito finale, sul documento nasce un
+  evento `INVIATO_EMAIL`: riuscito, con avviso (mail solo simulata, in sviluppo) o fallito
+  (tentativi finiti). L'evento porta il riferimento alla mail.
+
 ---
 
 ## 7. La coda di stampa delle fatture
@@ -373,6 +392,8 @@ configura o genera.
 | Gli elenchi fissi del modulo non si cambiano dall'interfaccia | L'applicazione li legge soltanto: una voce nuova arriva con il codice che la usa |
 | Un modello, una versione o un'azienda che hanno stampato si possono spegnere | Le stampe sono storia: non tengono accesi i loro padri, e un'azienda che spegne i suoi modelli torna allo standard |
 | Un asset si usa solo se è utilizzabile oggi | La regola «acceso e valido oggi» ha una sede nel database |
+| Una mail allega solo documenti della sua azienda e della sua controparte | Il database lo verifica quando si allega, e di nuovo se la mail cambia azienda o controparte |
+| L'invio per email di un documento lascia traccia | A esito finale il database scrive l'evento `INVIATO_EMAIL` sulla storia del documento |
 
 ---
 
@@ -398,7 +419,8 @@ documenti/
 ├── vw_template_versioni_stampabili    — i modelli che possono stampare oggi
 ├── vw_template_risoluzione_emittente  — per ogni azienda e documento, con che cosa si stampa
 ├── vw_template_personalizzati_scarto  — lo scarto delle copie dal loro standard
-└── vw_template_asset_utilizzabili     — gli asset che si possono usare oggi
+├── vw_template_asset_utilizzabili     — gli asset che si possono usare oggi
+└── vw_documenti_generati_azioni       — per ogni documento generato, se l'invio per email è bloccato e perché
 ```
 
 I formati di file (tipo MIME ed estensione) sono il vocabolario `config.formati_file`. I parametri

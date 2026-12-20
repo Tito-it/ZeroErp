@@ -1,0 +1,104 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ALLEGATO CHE E' UN FILE DI UNA STAMPA
+#   config.email_allegato.documento_generato_file_id   (nuova, FK documenti.documenti_generati_file)
+#   config.email_allegato.file_path                    (non piu' obbligatorio)
+#   chk_email_allegato_file_uno_solo, chk_email_allegato_origine_file
+#   config.email_allegato.mime_type, nome_file         (larghi quanto quelli della stampa)
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Allegare una stampa a una mail non ne fa una copia: l'allegato indica il
+#   file che la stampa conserva, e la mail spedisce quello. Cosi' cio' che il
+#   destinatario riceve e' il documento emesso, non un suo duplicato che puo'
+#   divergere, e il file di una stampa citato da una mail non si cancella
+#   (RESTRICT). Un allegato ha quindi una sede sola: il percorso del file
+#   caricato, oppure il file della stampa, mai tutti e due e mai nessuno; e
+#   l'origine DOCUMENTO dice esattamente «e' un file di una stampa».
+#   Tipo e nome del file prendono la larghezza che hanno sul file della
+#   stampa, o un nome lungo che la stampa accetta la mail lo rifiuterebbe.
+# -- NOTE -----------------------------------------------------------------
+#   · Nome, tipo e dimensione restano scritti sull'allegato anche per
+#     l'origine DOCUMENTO: sono cio' che la mail ha dichiarato di spedire.
+#   · Nessuna vista legge mime_type o nome_file (pg_depend): il cambio di tipo
+#     non ha dipendenti da ricreare.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261219-37-alter-email-allegato-add-documento-generato-file-mctit.yaml
+
+  - changeSet:
+      id: 20261219-37-alter-email-allegato-add-documento-generato-file
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'allegato email che indica un file di una stampa emessa, con la sua forma.
+      preConditions:
+        - onFail: HALT
+        - not:
+            - columnExists:
+                schemaName: config
+                tableName: email_allegato
+                columnName: documento_generato_file_id
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.email_allegato
+                  ADD COLUMN documento_generato_file_id BIGINT
+                      CONSTRAINT fk_email_allegato_documento_generato_file
+                      REFERENCES documenti.documenti_generati_file (id)
+                      ON UPDATE RESTRICT ON DELETE RESTRICT,
+                  ALTER COLUMN file_path DROP NOT NULL,
+                  ALTER COLUMN mime_type TYPE VARCHAR(120),
+                  ALTER COLUMN nome_file TYPE TEXT,
+                  ADD CONSTRAINT chk_email_allegato_file_uno_solo
+                      CHECK (num_nonnulls(file_path, documento_generato_file_id) = 1),
+                  ADD CONSTRAINT chk_email_allegato_origine_file
+                      CHECK ((origine = 'DOCUMENTO') = (num_nonnulls(documento_generato_file_id) = 1));
+
+              CREATE INDEX ix_email_allegato_documento_generato_file_id
+                  ON config.email_allegato (documento_generato_file_id);
+
+              COMMENT ON COLUMN config.email_allegato.documento_generato_file_id IS
+                  'Il file di una stampa emessa che la mail allega, per l''origine DOCUMENTO: la mail lo indica e lo legge dove la stampa lo conserva, senza copiarlo. NULL per le altre origini, che hanno il percorso in file_path.';
+              COMMENT ON COLUMN config.email_allegato.file_path IS
+                  'Percorso relativo nello storage del file caricato (es. email_attachments/2026/03/uuid.pdf), per le origini UPLOAD e TEMPLATE. NULL per l''origine DOCUMENTO, il cui file sta nella stampa.';
+              COMMENT ON COLUMN config.email_allegato.nome_file IS
+                  'Nome del file come lo riceve il destinatario (es. guida-utente.pdf). Per l''origine DOCUMENTO e'' il nome del file della stampa quando l''allegato nasce.';
+              COMMENT ON COLUMN config.email_allegato.mime_type IS
+                  'Il tipo MIME dell''allegato, uno di quelli dei formati che la mail ammette.';
+              COMMENT ON CONSTRAINT chk_email_allegato_file_uno_solo ON config.email_allegato IS
+                  'Un allegato ha una sede sola: il percorso del file caricato oppure il file di una stampa.';
+              COMMENT ON CONSTRAINT chk_email_allegato_origine_file ON config.email_allegato IS
+                  'L''origine DOCUMENTO e il file di una stampa vanno insieme: l''una senza l''altro non esiste.';
+              COMMENT ON CONSTRAINT fk_email_allegato_documento_generato_file ON config.email_allegato IS
+                  'Il file di una stampa non si cancella finche'' una mail lo allega.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- ⚠️ Rifiutato dal database se esiste un allegato di origine DOCUMENTO, o un
+              --   nome o un tipo piu' lunghi delle vecchie larghezze.
+              DROP INDEX IF EXISTS config.ix_email_allegato_documento_generato_file_id;
+              ALTER TABLE config.email_allegato
+                  DROP CONSTRAINT IF EXISTS chk_email_allegato_origine_file,
+                  DROP CONSTRAINT IF EXISTS chk_email_allegato_file_uno_solo,
+                  ALTER COLUMN nome_file TYPE VARCHAR(255),
+                  ALTER COLUMN mime_type TYPE VARCHAR(100),
+                  ALTER COLUMN file_path SET NOT NULL,
+                  DROP COLUMN IF EXISTS documento_generato_file_id;
+              COMMENT ON COLUMN config.email_allegato.file_path IS
+                  'Percorso relativo nello storage (es. email_attachments/2026/03/uuid.pdf).';
+              COMMENT ON COLUMN config.email_allegato.nome_file IS
+                  'Nome originale del file (es. guida-utente.pdf).';
+              COMMENT ON COLUMN config.email_allegato.mime_type IS NULL;

@@ -120,17 +120,22 @@ un operatore potrebbe non poter eseguire azioni critiche.
 
 Esempi:
 
-| Azione                         | Area      | Descrizione                 |
-| ------------------------------ | --------- | --------------------------- |
-| `vendite.genera_fatture_lotti` | vendite   | Generazione massiva fatture |
-| `vendite.genera_fattura`       | vendite   | Generazione singola fattura |
-| `vendite.approva_fattura`      | vendite   | Approvazione fattura        |
-| `vendite.emetti_fattura`       | vendite   | Emissione fattura           |
-| `pagamenti.approva_rimessa`    | pagamenti | Approvazione rimessa        |
+| Azione                 | Area      | Descrizione                                  |
+| ---------------------- | --------- | -------------------------------------------- |
+| `genera_fatture_lotti` | vendite   | Generazione delle fatture da un lotto        |
+| `numera_fatture_lotti` | vendite   | Numerazione delle fatture di un lotto        |
+| `emetti_ddt`           | vendite   | Emissione o annullo di una bolla             |
+| `registra_distinta`    | pagamenti | Registrazione contabile di una distinta      |
+| `registra_magazzino`   | magazzino | Inventario, rettifica, trasferimento interno |
 
-Le azioni nascono nel codice Django (`Meta.permissions`) e vengono registrate
-automaticamente in `auth_permission`. La tabella `config.azioni_processo`
-le elenca per renderle visibili e gestibili nell'interfaccia admin.
+Le azioni sono righe di `config.azioni_processo`, la sola sede del catalogo:
+non hanno un legame con i permessi di Django (`auth_permission`). Ognuna ha un
+**codename** unico in tutto il catalogo, scritto senza il nome dell'area
+davanti, l'**area** a cui appartiene e il **livello minimo d'area** che chiede
+(il tetto, §3). Il backend chiede un'azione per codename: la dichiara la view
+per il metodo che la richiede, oppure la porta la riga del passaggio di stato
+di un documento (§7.4). Un'azione che non serve più non si cancella: si spegne
+(`attivo = false`), e il catalogo tiene la sua storia.
 
 ### 2.4 Ereditarieta' dal reparto
 
@@ -196,8 +201,17 @@ solo concessa o negata):
    livello dell'area dell'azione arriva al **livello minimo** che l'azione
    dichiara (`config.azioni_processo.livello_minimo_area`). Il minimo e'
    `TUTTO` per le azioni che scrivono, e puo' essere `LETTURA` per una di
-   sola consultazione; non puo' essere `BLOCCATO`. Con l'area `BLOCCATO`
-   nessuna azione dell'area e' concessa.
+   sola consultazione. Con l'area `BLOCCATO` nessuna di queste azioni e'
+   concessa.
+
+⭐ **Un'azione puo' non avere un tetto.** Alcune azioni stanno in un'area ma
+le usa chi lavora in altre: spedire una mail (`invia_email`) sta nell'area
+della configurazione, dove sta la posta, ma lo fa chi lavora sulle vendite,
+sugli acquisti, sul magazzino, e non ha un livello su quell'area. Per queste
+azioni il minimo dichiarato e' `BLOCCATO`, che si legge «nessun tetto»:
+l'azione vale per chi ce l'ha abilitata (override o profilo), qualunque sia
+il suo livello sull'area, anche chiusa. Non e' un'azione «per tutti»: resta
+negata a chi non ce l'ha. E non e' mai «limitata dall'area».
 
 Il tetto vale **da qualunque parte venga** il valore specifico: override
 individuale o profilo.
@@ -632,16 +646,19 @@ il resolver deve sapere per conto di **quale veste** si sta risolvendo.
   rispettando la finestra temporale `valido_dal`/`valido_al`. Default
   sicuro: `BLOCCATO`.
 * **Risoluzione livello su oggetto (model).** L'override sul singolo
-  model (`user_override_oggetti`) prevale su quello sull'area: un
-  operatore puo' avere `TUTTO` sull'area Anagrafiche ma `LETTURA` solo
-  sul model `clienti`. Se non esiste override sul model, delega alla
-  risoluzione sull'area.
+  model (`user_override_oggetti`) vale al posto del livello dell'area, ma
+  sotto il suo tetto (§3): puo' solo **restringere**. Un operatore puo'
+  avere `TUTTO` sull'area Anagrafiche e `LETTURA` solo sul model
+  `clienti`; un override `TUTTO` sui `clienti` con l'area in `LETTURA`
+  vale `LETTURA`. Se non esiste override sul model, vale il livello
+  dell'area.
 * **Verifica azione di processo.** Prima gli override individuali
   sull'azione (`user_override_azioni`), poi la configurazione dal
   profilo (`profili_accesso_azioni`); in assenza di entrambi l'azione
-  e' negata.
-* **SUPER_ADMIN bypass.** Se l'identita dell'utente ha un binding al
-  profilo `SUPER_ADMIN` (id 9100), la risoluzione restituisce `TUTTO`
+  e' negata. Anche concessa, l'azione passa solo se l'area arriva al
+  livello minimo che l'azione dichiara (§3).
+* **SUPER_ADMIN bypass.** Se l'identita dell'utente ha un binding attivo a
+  un profilo di tipo `SUPER_ADMIN`, la risoluzione restituisce `TUTTO`
   su ogni area e ogni azione senza consultare il resto della catena.
   L'helper `script.fn_is_super_admin(auth_user_id)` espone il check in
   un'unica query STABLE. Il profilo e' di una **persona**: non si lega mai
@@ -921,9 +938,20 @@ risoluzione (§7.3). I **punti di applicazione** sono due.
 > Struttura completa: [fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope)
 
 La funzione `script.fn_check_user_emittente_scope(p_auth_user_id, p_emittente_id)`
-verifica se un utente e' autorizzato a operare su un dato emittente fiscale. E' la
-**sede unica** della regola: la delegano sia il write-guard sia le policy RLS in
-lettura, quindi correggerla qui la propaga a entrambi i lati.
+verifica se un utente e' autorizzato a operare su un dato emittente fiscale. La
+usano il write-guard (§7.2) e i verbi che chiedono «questa riga e' nel perimetro?»
+su un documento preciso.
+
+La **sede delle regole** pero' non e' lei: e'
+[fn_get_emittenti_scope_pk_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_pk_ids),
+che calcola il perimetro dell'utente (super admin, veste di operatore, aziende
+assegnate, azienda scelta nella sessione). `fn_check_user_emittente_scope` lo
+compone con [fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro),
+il confronto dell'azienda col perimetro. Le **policy RLS** non la chiamano: fanno
+la stessa composizione da se', col perimetro calcolato una volta per istruzione.
+Una regola del perimetro si corregge quindi in `fn_get_emittenti_scope_pk_ids`, e
+arriva a tutti e due i lati; una correzione scritta solo in
+`fn_check_user_emittente_scope` arriverebbe al guard e ai verbi, non alle policy.
 
 I rami, nell'ordine:
 
@@ -1018,21 +1046,29 @@ Per scenari in cui il DB deve risolvere i permessi autonomamente (trigger guard,
 funzioni di validazione), esistono funzioni SQL che risolvono la catena (le
 stesse che chiama il backend: non sono una copia):
 
-> [fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) — risolve il livello effettivo di un utente su un'area (override area -> profilo reparto -> BLOCCATO)
+* [fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) — il livello effettivo di un utente su un'area
+* [fn_resolve_livello_oggetto](/dbzero/script/funzioni/fn_resolve_livello_oggetto) — il livello su un singolo model, sotto il tetto dell'area dell'oggetto
+* [fn_check_azione_processo](/dbzero/script/funzioni/fn_check_azione_processo) — se un'azione di processo e' concessa, sotto il tetto dell'area dell'azione
 
-> [fn_resolve_livello_oggetto](/dbzero/script/funzioni/fn_resolve_livello_oggetto) — risolve il livello per un singolo model (override oggetto, sotto il tetto dell'area dell'oggetto)
+Si chiamano con l'utente e l'area, l'oggetto o il codename dell'azione. Le
+prime due restituiscono il livello (`TUTTO`, `LETTURA`, `BLOCCATO`), la terza
+un si' o un no. Tutte e tre applicano la catena del §3, nello stesso ordine:
 
-> [fn_check_azione_processo](/dbzero/script/funzioni/fn_check_azione_processo) — verifica se un'azione di processo e' abilitata per un utente (override -> profilo -> negata, sotto il tetto dell'area)
+1. il **controllo di contesto**: una sessione che non e' di veste operatore
+   non ha livelli;
+2. l'**identita' operatore attiva**: senza, il livello e' `BLOCCATO` e
+   l'azione e' negata;
+3. il **super admin**, che ha tutto;
+4. l'**override individuale** valido alla data operativa;
+5. l'**ereditato** dal profilo della sola veste `OPERATORE` (ad hoc, di
+   reparto o di portale, in quest'ordine di priorita'), che danno
+   `script.fn_get_permessi_ereditati_aree` / `_azioni`;
+6. il **default sicuro**: `BLOCCATO`, o azione negata.
 
-**Esempio di uso:** le funzioni si invocano passando l'identificativo
-dell'utente e l'area o il codename dell'azione. La prima restituisce
-la stringa del livello effettivo (`TUTTO`, `LETTURA`, `BLOCCATO`),
-utile per stampe di audit o decisioni condizionali in altre
-funzioni/trigger; la seconda restituisce un booleano per verificare
-l'abilitazione di un'azione di processo. Entrambe applicano la stessa
-catena del backend (override individuale → profilo reparto → default
-sicuro), cosi' la regola resta unica indipendentemente dal livello
-che la consulta.
+Per l'oggetto e l'azione il risultato passa poi sotto il tetto dell'area. Le
+due catene col tetto le leggono da `fn_get_permessi_effettivi_oggetti` e
+`fn_get_permessi_effettivi_azioni` (§3); i guard dei verbi le usano tramite
+`fn_guard_livello`, `fn_guard_livello_area` e `fn_guard_azione` (§7.4).
 
 ### 7.4 Il permesso nel verbo di scrittura
 
@@ -1792,11 +1828,18 @@ override ha un motivo»): una voce tolta tiene il suo ultimo motivo nella storia
 Spiegano rifiuti altrimenti incomprensibili, e vale la pena conoscerle prima di
 diagnosticarli:
 
-* **Anti-lockout sull'ultimo `SUPER_ADMIN`.** Il trigger
-  `trgfn_profili_accesso_bindings_guard_ultimo_super_admin` impedisce di disattivare
-  o eliminare l'ultimo binding `SUPER_ADMIN` attivo — errore
-  `E_PROFILO_ULTIMO_SUPER_ADMIN`. Il sistema non resta senza amministratori
-  raggiungibili.
+* **Anti-lockout sull'ultimo `SUPER_ADMIN`.** Il sistema tiene sempre almeno
+  un amministratore **senza scadenza**: una veste `SUPER_ADMIN` utilizzabile
+  oggi, senza data di fine sulla veste e sul rapporto di lavoro, con la
+  credenziale non bloccata. Lo presidiano quattro guard, uno per ogni strada
+  da cui la garanzia si perde (il legame al profilo, la veste, il rapporto di
+  lavoro, il blocco della credenziale): una scrittura che lascerebbe il
+  sistema senza un amministratore così si rifiuta con
+  `E_PROFILO_ULTIMO_SUPER_ADMIN`. Le scritture che migliorano la garanzia
+  passano sempre. La regola per intero sta nella nota
+  [«Resta sempre almeno un SUPER_ADMIN che non scade»](/dbzero/anagrafiche/_ultimo-super-admin)
+  e nella guida [Risorse umane e accessi](/guide/risorse-umane-e-accessi),
+  §«L'ultimo amministratore non scade».
 * **Piu' vesti, un solo accesso.** Un `auth_user` puo' avere insieme un'identita'
   `OPERATORE` e una `CLIENTE` attive (es. un dipendente che e' anche cliente
   B2B della sua azienda), o due vesti `CLIENTE` su due aziende. Il login resta possibile finche' **almeno una** veste e'

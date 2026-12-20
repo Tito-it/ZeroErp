@@ -24,6 +24,14 @@
 -- 11)  codice inesistente → NULL
 -- 12)  codice in minuscolo → trovato: config.email_template salva il codice
 --       in maiuscolo (CODICE_MAIUSCOLO), la ricerca lo normalizza (20261104-38)
+--   Il tipo di documento (le righe per tipo nascono nel setup: i casi 1-12
+--   girano con loro presenti, e rendono cio' che rendevano)
+-- 13)  chiesto il preventivo, che ha il suo testo → quello del preventivo
+-- 14)  chiesto l'ordine, che non ne ha → il ripiego senza tipo
+-- 15)  ⭐ senza tipo chiesto, il testo del preventivo non esce
+-- 16)  preventivo e reparto insieme → vince il tipo di documento
+-- 17)  preventivo in inglese: prima la lingua, il testo inglese senza tipo
+-- 18)  preventivo in una lingua che non c'e' → l'italiano del preventivo
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -43,7 +51,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(12);
+SELECT plan(18);
 
 -- ============================================================
 -- 0. Setup: raccolta riferimenti e creazione template di test
@@ -120,6 +128,19 @@ VALUES
     ('_PGTAP_TEST_INATTIVO', NULL, NULL, 'it',
      'Non usare', '<p>Inattivo</p>',
      '[]'::jsonb, false);
+
+-- Il testo per tipo di documento: il preventivo ha il suo, l'ordine no.
+CREATE TEMP TABLE tmp_tpl_sorg AS
+SELECT (SELECT s.id FROM config.sorgenti s WHERE s.codice_interno = 'PREVENTIVO')     AS preventivo,
+       (SELECT s.id FROM config.sorgenti s WHERE s.codice_interno = 'ORDINE_VENDITA') AS ordine;
+
+INSERT INTO config.email_template
+    (codice, sorgente_tipo_id, unita_organizzativa_id, tipo_prestazione_id, lingua,
+     oggetto, corpo_html, variabili_disponibili, attivo)
+VALUES
+    ('_PGTAP_TEST_TPL', (SELECT preventivo FROM tmp_tpl_sorg), NULL, NULL, 'it',
+     'Oggetto preventivo it', '<p>Corpo preventivo it</p>',
+     '["nome"]'::jsonb, true);
 
 -- ============================================================
 -- 1) codice NULL → NULL
@@ -257,6 +278,54 @@ SELECT is(
     (config.fn_resolve_email_template(' _pgtap_test_tpl '))->>'oggetto',
     'Oggetto sistema it',
     'fn_resolve: il codice in minuscolo e con spazi trova lo stesso template'
+);
+
+-- ============================================================
+-- 13-18) Il tipo di documento
+--
+-- ⚠️ I casi 9 e seguenti hanno spento o tolto righe di reparto: qui il
+--   reparto si chiede solo dove il caso lo dice, e la riga «reparto + it» c'e'.
+-- ============================================================
+SELECT is(
+    (config.fn_resolve_email_template(
+        '_PGTAP_TEST_TPL', NULL, NULL, 'it', (SELECT preventivo FROM tmp_tpl_sorg)))->>'oggetto',
+    'Oggetto preventivo it',
+    'fn_resolve: chiesto il preventivo, esce il testo del preventivo'
+);
+
+SELECT is(
+    (config.fn_resolve_email_template(
+        '_PGTAP_TEST_TPL', NULL, NULL, 'it', (SELECT ordine FROM tmp_tpl_sorg)))->>'oggetto',
+    'Oggetto sistema it',
+    'fn_resolve: chiesto un tipo senza testo suo, esce il ripiego senza tipo'
+);
+
+SELECT is(
+    (config.fn_resolve_email_template('_PGTAP_TEST_TPL', NULL, NULL, 'it'))->>'oggetto',
+    'Oggetto sistema it',
+    'fn_resolve: senza tipo chiesto, il testo del preventivo non esce'
+);
+
+SELECT is(
+    (config.fn_resolve_email_template(
+        '_PGTAP_TEST_TPL', (SELECT uo_id FROM tmp_tpl_ctx), NULL, 'it',
+        (SELECT preventivo FROM tmp_tpl_sorg)))->>'oggetto',
+    'Oggetto preventivo it',
+    'fn_resolve: tipo di documento e reparto insieme, vince il tipo di documento'
+);
+
+SELECT is(
+    (config.fn_resolve_email_template(
+        '_PGTAP_TEST_TPL', NULL, NULL, 'en', (SELECT preventivo FROM tmp_tpl_sorg)))->>'oggetto',
+    'Subject system en',
+    'fn_resolve: prima la lingua chiesta, anche su una riga senza tipo'
+);
+
+SELECT is(
+    (config.fn_resolve_email_template(
+        '_PGTAP_TEST_TPL', NULL, NULL, 'fr', (SELECT preventivo FROM tmp_tpl_sorg)))->>'oggetto',
+    'Oggetto preventivo it',
+    'fn_resolve: lingua assente, il ripiego italiano e'' quello del tipo di documento'
 );
 
 SELECT * FROM finish();

@@ -1,0 +1,187 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHI LEGGE TUTTE LE MAIL DELL'AZIENDA, E CHI NE TOCCA GLI ALLEGATI
+#   rls_email_outbox_consulta_tutte   (nuova, FOR SELECT)
+#   rls_email_log_consulta_tutte      (nuova, FOR SELECT)
+#   rls_email_allegato_lettura        (nuova, FOR SELECT)
+#   rls_email_allegato_ambito         (per tutti i comandi: ora chiede la regola d'ambito sul padre)
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Chi ha l'azione consulta_email_tutte legge le mail di reparto e personali
+#   dei colleghi, dentro l'azienda in cui lavora: e' una lettura. Due policy
+#   di sola lettura si aggiungono a quelle d'ambito, che restano la regola di
+#   chi scrive; le policy dello stesso comando si sommano, quindi leggere
+#   resta permesso a chi poteva gia'.
+#   La policy degli allegati chiedeva soltanto che il padre «si vedesse»: con
+#   la lettura allargata, chi vede la bozza di un collega ne avrebbe anche
+#   scritto gli allegati. Ora si divide: leggere un allegato segue la lettura
+#   del padre, com'era; scriverlo chiede sul padre la regola d'ambito, quella
+#   delle scritture, senza il ramo dell'azione.
+# -- NOTE -----------------------------------------------------------------
+#   · Le risposte su chi guarda (l'azione, il perimetro, il super admin, il
+#     reparto, il processo) stanno in sottoquery non correlate: una volta per
+#     istruzione, anche dentro l'EXISTS sul padre.
+#   · L'EXISTS sul padre attraversa comunque le policy del padre: la regola
+#     d'ambito scritta li' dentro e' cio' che toglie il ramo della lettura
+#     allargata alle scritture.
+#   · Sul registro il padre ammette il processo d'invio, sulla bozza no: come
+#     nelle policy dei padri.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261219-44-create-policy-email-consulta-tutte-allegati-lettura-mctit.yaml
+
+  - changeSet:
+      id: 20261219-44-create-policy-email-consulta-tutte-allegati-lettura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le policy di sola lettura per chi consulta tutte le mail dell'azienda; gli allegati si leggono col padre e si scrivono con la regola d'ambito del padre.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_policy
+               WHERE polrelid = 'config.email_allegato'::regclass AND polname = 'rls_email_allegato_ambito'
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_policy
+               WHERE polname IN ('rls_email_outbox_consulta_tutte', 'rls_email_log_consulta_tutte',
+                                 'rls_email_allegato_lettura')
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p WHERE p.oid = to_regprocedure('script.fn_scope_email_consulta_perimetro(boolean, bigint[], character varying, bigint)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_email_outbox_consulta_tutte ON config.email_outbox
+                  AS PERMISSIVE FOR SELECT
+                  USING (
+                      (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+                      AND script.fn_scope_email_consulta_perimetro(
+                              (SELECT script.fn_scope_email_consulta_tutte(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_consulta_tutte'))),
+                              (SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_consulta_tutte'))),
+                              ambito,
+                              emittente_fiscale_id));
+
+              CREATE POLICY rls_email_log_consulta_tutte ON config.email_log
+                  AS PERMISSIVE FOR SELECT
+                  USING (
+                      (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+                      AND script.fn_scope_email_consulta_perimetro(
+                              (SELECT script.fn_scope_email_consulta_tutte(script.fn_utente_di_sessione('config.email_log.rls_email_log_consulta_tutte'))),
+                              (SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_log.rls_email_log_consulta_tutte'))),
+                              ambito,
+                              emittente_fiscale_id));
+
+              CREATE POLICY rls_email_allegato_lettura ON config.email_allegato
+                  AS PERMISSIVE FOR SELECT
+                  USING (
+                      (email_log_id IS NOT NULL AND EXISTS (
+                          SELECT 1 FROM config.email_log l WHERE l.id = email_allegato.email_log_id))
+                      OR (email_outbox_id IS NOT NULL AND EXISTS (
+                          SELECT 1 FROM config.email_outbox o WHERE o.id = email_allegato.email_outbox_id)));
+
+              ALTER POLICY rls_email_allegato_ambito ON config.email_allegato
+                  USING (
+                      (email_log_id IS NOT NULL AND EXISTS (
+                          SELECT 1
+                            FROM config.email_log l
+                           WHERE l.id = email_allegato.email_log_id
+                             AND script.fn_scope_email_ambito_perimetro(
+                                     (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     (SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     (SELECT script.fn_scope_identita_processo(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'), 'send_pending_emails')),
+                                     (SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     (SELECT script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito')),
+                                     l.ambito,
+                                     l.emittente_fiscale_id,
+                                     l.unita_organizzativa_id,
+                                     l.creato_da_user_id)))
+                      OR (email_outbox_id IS NOT NULL AND EXISTS (
+                          SELECT 1
+                            FROM config.email_outbox o
+                           WHERE o.id = email_allegato.email_outbox_id
+                             AND script.fn_scope_email_ambito_perimetro(
+                                     (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     (SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     false,
+                                     (SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     (SELECT script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito')),
+                                     o.ambito,
+                                     o.emittente_fiscale_id,
+                                     o.unita_organizzativa_id,
+                                     o.creato_da_user_id))))
+                  WITH CHECK (
+                      (email_log_id IS NOT NULL AND EXISTS (
+                          SELECT 1
+                            FROM config.email_log l
+                           WHERE l.id = email_allegato.email_log_id
+                             AND script.fn_scope_email_ambito_perimetro(
+                                     (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     (SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     (SELECT script.fn_scope_identita_processo(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'), 'send_pending_emails')),
+                                     (SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     (SELECT script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito')),
+                                     l.ambito,
+                                     l.emittente_fiscale_id,
+                                     l.unita_organizzativa_id,
+                                     l.creato_da_user_id)))
+                      OR (email_outbox_id IS NOT NULL AND EXISTS (
+                          SELECT 1
+                            FROM config.email_outbox o
+                           WHERE o.id = email_allegato.email_outbox_id
+                             AND script.fn_scope_email_ambito_perimetro(
+                                     (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     (SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     false,
+                                     (SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito'))),
+                                     (SELECT script.fn_utente_di_sessione('config.email_allegato.rls_email_allegato_ambito')),
+                                     o.ambito,
+                                     o.emittente_fiscale_id,
+                                     o.unita_organizzativa_id,
+                                     o.creato_da_user_id))));
+
+              COMMENT ON POLICY rls_email_outbox_consulta_tutte ON config.email_outbox IS
+                  'Sola lettura: chi ha l''azione consulta_email_tutte legge le bozze di reparto e personali dei colleghi, dentro l''azienda in cui lavora. Gate OPERATORE fail-closed. La regola e'' script.fn_scope_email_consulta_perimetro; l''azione e il perimetro si calcolano una volta per istruzione. Si somma a rls_email_outbox_ambito, che resta la regola di chi scrive: questa policy non apre nessuna scrittura.';
+              COMMENT ON POLICY rls_email_log_consulta_tutte ON config.email_log IS
+                  'Sola lettura: chi ha l''azione consulta_email_tutte legge nel registro le mail di reparto e personali dei colleghi, dentro l''azienda in cui lavora. Gate OPERATORE fail-closed. La regola e'' script.fn_scope_email_consulta_perimetro; l''azione e il perimetro si calcolano una volta per istruzione. Si somma a rls_email_log_ambito, che resta la regola di chi scrive.';
+              COMMENT ON POLICY rls_email_allegato_lettura ON config.email_allegato IS
+                  'Sola lettura: un allegato si vede se si vede la sua mail, il registro (email_log_id) o la bozza (email_outbox_id). Ogni EXISTS attraversa le policy di lettura del padre, compresa quella di chi consulta tutte le mail. Un allegato senza padri non lo vede nessuno.';
+              COMMENT ON POLICY rls_email_allegato_ambito ON config.email_allegato IS
+                  'Chi scrive un allegato (e chi lo legge per questa strada): serve la regola d''ambito sul padre, il registro (email_log_id) o la bozza (email_outbox_id), cioe'' script.fn_scope_email_ambito_perimetro sulle colonne del padre. Non basta vedere il padre: chi lo vede solo perche'' consulta tutte le mail dell''azienda non ne tocca gli allegati. In OR sui due padri, perche'' all''invio la riga li porta entrambi; sul registro passa anche il processo d''invio, sulla bozza no. Stessa regola in USING e WITH CHECK. La lettura piu'' larga e'' rls_email_allegato_lettura.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP POLICY IF EXISTS rls_email_allegato_lettura ON config.email_allegato;
+              DROP POLICY IF EXISTS rls_email_log_consulta_tutte ON config.email_log;
+              DROP POLICY IF EXISTS rls_email_outbox_consulta_tutte ON config.email_outbox;
+              ALTER POLICY rls_email_allegato_ambito ON config.email_allegato
+                  USING ((((email_log_id IS NOT NULL) AND (EXISTS ( SELECT 1
+                 FROM config.email_log l
+                WHERE (l.id = email_allegato.email_log_id)))) OR ((email_outbox_id IS NOT NULL) AND (EXISTS ( SELECT 1
+                 FROM config.email_outbox o
+                WHERE (o.id = email_allegato.email_outbox_id))))))
+                  WITH CHECK ((((email_log_id IS NOT NULL) AND (EXISTS ( SELECT 1
+                 FROM config.email_log l
+                WHERE (l.id = email_allegato.email_log_id)))) OR ((email_outbox_id IS NOT NULL) AND (EXISTS ( SELECT 1
+                 FROM config.email_outbox o
+                WHERE (o.id = email_allegato.email_outbox_id))))));
+              COMMENT ON POLICY rls_email_allegato_ambito ON config.email_allegato IS
+                  'Un allegato si vede se si vede la sua mail: il log (email_log_id) O la bozza (email_outbox_id). In OR e non «uno per riga», perche'' all''invio il backend attacca l''allegato anche al log e la riga porta entrambi i padri. ⭐ Ogni EXISTS attraversa la policy del padre (rls_email_log_ambito, rls_email_outbox_ambito): la regola dell''ambito resta in script.fn_scope_email_ambito e qui non si ricopia, gate OPERATORE compreso. Un allegato senza padri non lo vede nessuno. Stessa regola in USING e WITH CHECK. Chiude il debito id 60 di dbops.rls_perimetro_debito. Brief: brief-db-email-visibilita-per-ambito, D-4.';

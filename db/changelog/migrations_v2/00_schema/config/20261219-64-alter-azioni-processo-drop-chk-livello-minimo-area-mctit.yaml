@@ -1,0 +1,78 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — D-33: un'azione puo' non avere un tetto d'area
+#   Brief: brief-db-email-documenti-stampati, §3-bis (D-30, D-33).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   L'azione invia_email sta nell'area «config» perche' li' sta la posta, ma la usa chi
+#   lavora sulle vendite, sugli acquisti, sul magazzino: chi spedisce una fattura non ha,
+#   e non deve avere, un livello sull'area della configurazione. Il tetto d'area e' la
+#   regola sbagliata per un'azione trasversale: va potuta dichiarare SENZA tetto.
+#
+#   Il modello lo sa gia' dire. La regola e' «il livello d'area arriva al minimo»
+#   (script.fn_area_consente_azione, livello_area <= minimo, enum TUTTO < LETTURA <
+#   BLOCCATO): con minimo BLOCCATO ogni livello d'area arriva, anche l'area chiusa.
+#   Era proprio il motivo del CHECK: «un minimo BLOCCATO non vieterebbe niente». Quello
+#   che era un valore senza senso diventa il modo di dichiarare «questa azione non ha
+#   tetto»: si toglie il CHECK, nessuna funzione cambia.
+#
+# ── ⚠️ GARANZIA RITIRATA ────────────────────────────────────────────
+#   «Il minimo d'area di un'azione e' TUTTO o LETTURA» non vale piu': puo' essere
+#   BLOCCATO. Di conseguenza «con l'area BLOCCATO nessuna azione dell'area e' concessa»
+#   vale solo per le azioni CHE HANNO un tetto. Chi dichiara il valore e' il solo seed
+#   (CSV 80_data/sql/config/azioni_processo.csv): la tabella resta in sola lettura per
+#   l'applicazione.
+#
+# Rollback: il CHECK e i COMMENT di prima. ⚠️ Con una riga a BLOCCATO il CHECK non si
+#   rimette: prima si riporta il CSV.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261219-64-alter-azioni-processo-drop-chk-livello-minimo-area-mctit.yaml
+
+  - changeSet:
+      id: 20261219-64-alter-azioni-processo-drop-chk-livello-minimo-area
+      author: mctit
+      failOnError: true
+      comment: >
+        config.azioni_processo: via il CHECK chk_azioni_processo_livello_minimo_area. Un
+        livello_minimo_area BLOCCATO dichiara un'azione senza tetto d'area.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_constraint c
+               WHERE c.conrelid = 'config.azioni_processo'::regclass
+                 AND c.conname = 'chk_azioni_processo_livello_minimo_area'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.azioni_processo
+                  DROP CONSTRAINT chk_azioni_processo_livello_minimo_area;
+
+              COMMENT ON COLUMN config.azioni_processo.livello_minimo_area IS
+                  'Il livello d''area che l''operatore deve avere perche'' l''azione valga: l''area e'' un tetto, e un''azione abilitata (override o profilo) sotto un''area piu'' restrittiva di questo minimo resta negata. TUTTO (default) = l''azione scrive e vuole l''area aperta; LETTURA = l''azione non scrive (consultazione, export) e le basta l''area in lettura; BLOCCATO = l''azione NON HA tetto d''area: vale per chi ce l''ha abilitata, qualunque sia il suo livello sull''area, anche chiusa. E'' il valore delle azioni trasversali, che stanno in un''area ma le usa chi lavora in altre. ⚠️ L''enum e'' ordinato TUTTO < LETTURA < BLOCCATO: l''area consente se livello_area <= minimo, e la regola sta in script.fn_area_consente_azione. Valore dal CSV 80_data/sql/config/azioni_processo.csv.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE config.azioni_processo
+                  ADD CONSTRAINT chk_azioni_processo_livello_minimo_area
+                  CHECK (livello_minimo_area <> 'BLOCCATO'::config.livello_accesso);
+
+              COMMENT ON COLUMN config.azioni_processo.livello_minimo_area IS
+                  'Il livello d''area che l''operatore deve avere perche'' l''azione valga (D-4): l''area e'' un tetto, e un''azione abilitata (override o profilo) sotto un''area piu'' restrittiva di questo minimo resta negata. TUTTO (default) = l''azione scrive e vuole l''area aperta; LETTURA = l''azione non scrive (consultazione, export) e le basta l''area in lettura. BLOCCATO non e'' ammesso: non vieterebbe niente (chk_azioni_processo_livello_minimo_area). ⚠️ L''enum e'' ordinato TUTTO < LETTURA < BLOCCATO: l''area consente se livello_area <= minimo, e la regola sta in script.fn_area_consente_azione. Valore dal CSV 80_data/sql/config/azioni_processo.csv. Brief: brief-db-permessi-tetto-area R1.';
+
+              COMMENT ON CONSTRAINT chk_azioni_processo_livello_minimo_area ON config.azioni_processo IS
+                  'Un minimo d''area BLOCCATO non vieterebbe niente: il minimo e'' TUTTO o LETTURA. Brief: brief-db-permessi-tetto-area R1.';
