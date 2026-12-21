@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_audit_summary`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -40,7 +40,9 @@ legge, e lo storico non porta nessuna colonna in più.
 Chi chiama passa il **codice** della sorgente e l'id della **versione** (non l'id della riga originale). La sorgente si
 cerca fra quelle attive di `dbops.audit_sources`, che dicono in quale tabella di storico leggere e quale colonna porta l'id
 della riga originale. Le versioni della stessa riga si mettono in fila per `valid_from` (a parità, per id), e la
-precedente è quella che viene subito prima.
+precedente è quella che viene subito prima. «Stessa riga» vuol dire stesso id **e stesso schema** (`origine_schema`): in
+una tabella di storico condivisa da due madri omonime, per esempio gli ordini d'acquisto e di vendita, la versione
+dell'altra madre con lo stesso id non entra nella fila.
 
 La prima versione di una riga non ha una precedente: il diff mostra allora tutti i campi, col valore di prima vuoto.
 
@@ -72,16 +74,6 @@ trigger le riscrive, e un loro cambio è un cambio vero.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **La versione precedente non distingue la madre.** Una tabella di storico può essere condivisa fra due madri omonime di
-  schemi diversi (per esempio gli ordini d'acquisto e di vendita). La fila delle versioni si fa sull'id della riga, senza
-  `origine_schema`: su una tabella condivisa la «versione precedente» può essere una versione dell'altra madre con lo
-  stesso id, e il diff confronta due righe diverse. Oggi le sorgenti dell'audit puntano a tabelle di storico non
-  condivise, ma nessun vincolo di `dbops.audit_sources` lo impone.
-
----
-
 ### Codici errore
 
 * `E_AUDIT_SUMMARY_PARAM_NON_VALIDO` — il codice della sorgente è vuoto, o l'id della versione è vuoto o non positivo.
@@ -94,6 +86,8 @@ trigger le riscrive, e un loro cambio è un cambio vero.
 
 * `db/pgtap/script/test-fn-audit-summary.sql` — i rifiuti sui parametri, la sorgente e la versione inesistenti, la forma
   della risposta su una versione esistente.
+* `db/pgtap/storico/test-storico-origine-schema-v1.sql` — la versione precedente è della stessa madre, e la prima versione
+  di una madre non eredita quella dell'altra.
 * `db/pgtap/storico/test-audit-summary-colonne-tecniche-v1.sql` — due versioni diverse solo nelle tecniche danno
   «0 modifiche»; un cambio di `user_insert` esce, col valore di prima e quello di dopo.
 * `db/pgtap/storico/test-audit-summary-colonne-generate-v1.sql` — due versioni diverse solo nella generata danno
@@ -108,6 +102,7 @@ trigger le riscrive, e un loro cambio è un cambio vero.
 * 2026-11-29 — le colonne escluse si leggono da `script.fn_colonne_tecniche`: `data_insert` e `user_insert` tornano nel
   diff.
 * 2026-12-01 — le colonne escluse si leggono da `script.fn_colonne_fuori_confronto`, con le generate della madre.
+* 2026-12-21 — la fila delle versioni si fa anche per `origine_schema`.
 
 ---
 

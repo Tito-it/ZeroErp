@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_snapshot_as_of`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,6 +34,10 @@ Chi chiama dice lo schema e il nome della tabella madre, l'id della riga, il nom
 storico porta quell'id, e l'istante. La tabella di storico ha lo stesso nome della madre, nello schema `storico`. Fra le
 versioni della riga vale quella nata prima o nell'istante e chiusa dopo, o ancora aperta; a parità, la più recente.
 
+⭐ Conta solo la versione **dello schema chiesto** (`origine_schema`). Una tabella di storico può essere condivisa da due
+madri omonime di schemi diversi (i DDT, gli ordini e le loro righe, d'acquisto e di vendita), e due documenti possono
+avere lo stesso id: chiedendo un ordine di vendita non si riceve mai la versione di quello d'acquisto.
+
 L'istante è un `timestamptz`: un istante preciso, che non dipende dal fuso della sessione.
 
 ---
@@ -51,12 +55,7 @@ senza una versione valida, in quell'istante il documento non era un fatto (in bo
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Non distingue le madri omonime.** La lettura della versione cerca solo l'id della riga, senza `origine_schema`. Una
-  tabella di storico condivisa da due madri omonime di schemi diversi (i DDT, gli ordini e le loro righe, d'acquisto e di
-  vendita) porta le versioni di entrambe: chiedendo un ordine di vendita si può avere la versione dell'ordine d'acquisto
-  con lo stesso id. Lo schema chiesto serve solo al ripiego sulla riga di oggi e ai messaggi. Il filtro su
-  `origine_schema`, come quello di `script.trgfn_storico_generic`, è deciso e non ancora fatto.
-* **Nessun lettore di produzione**: nessun oggetto del database né il backend la chiama; la chiamano due test.
+* **Nessun lettore di produzione**: nessun oggetto del database né il backend la chiama; la chiamano i test.
 
 ---
 
@@ -74,12 +73,15 @@ senza una versione valida, in quell'istante il documento non era un fatto (in bo
   la riga di oggi (21); una tabella di classe C senza versioni dà la riga di oggi (22).
 * `db/pgtap/config/test-stradario-riclassificazione-unico.sql` — dopo una riclassificazione, la via letta a un istante di
   prima porta il valore di prima (7).
+* `db/pgtap/storico/test-storico-origine-schema-v1.sql` — due documenti omonimi con lo stesso id: ognuno riceve la sua
+  versione.
 
 ---
 
 ### Note di migrazione
 
 * 2026-09-20 — l'istante passa da `timestamp`, che il corpo rivestiva col fuso della sessione, a `timestamptz`.
+* 2026-12-21 — la versione si cerca anche per `origine_schema`.
 
 ---
 

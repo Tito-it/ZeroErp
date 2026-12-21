@@ -26,6 +26,7 @@
 | PRIMARY KEY | pk_sistema_codici | id |
 | UNIQUE | uq_sistema_codici_codice_interno | codice_interno |
 | UNIQUE | uq_sistema_codici_prefisso | prefisso |
+| UNIQUE | uq_sistema_codici_schema_tabella_nome_tabella | schema_tabella, nome_tabella |
 
 ## 📑 Indici
 | Nome | Definizione |
@@ -33,6 +34,7 @@
 | pk_sistema_codici | `CREATE UNIQUE INDEX pk_sistema_codici ON config.sistema_codici USING btree (id)` |
 | uq_sistema_codici_codice_interno | `CREATE UNIQUE INDEX uq_sistema_codici_codice_interno ON config.sistema_codici USING btree (codice_interno)` |
 | uq_sistema_codici_prefisso | `CREATE UNIQUE INDEX uq_sistema_codici_prefisso ON config.sistema_codici USING btree (prefisso)` |
+| uq_sistema_codici_schema_tabella_nome_tabella | `CREATE UNIQUE INDEX uq_sistema_codici_schema_tabella_nome_tabella ON config.sistema_codici USING btree (schema_tabella, nome_tabella)` |
 
 ## 🚨 Trigger
 | Nome | Timing | Evento | Azione |

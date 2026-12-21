@@ -25,19 +25,18 @@ BEGIN
     -- Scopo:
     --   Risolve livello accesso area per un'area funzionale.
     --
-    -- Catena (context-aware dal 21-04-2026):
+    -- Catena:
     --   0. Gate GUC: se app.ruolo_applicativo popolata e
     --      != OPERATORE -> BLOCCATO (fail-closed).
     --   1. Assenza identita OPERATORE attiva -> BLOCCATO
-    --   2. fn_is_super_admin -> TUTTO
+    --   2. fn_is_super_admin -> TUTTO, su un'area del catalogo;
+    --      un'area che il catalogo non ha -> BLOCCATO, anche a lui
     --   3. Override utente area (se valido temporalmente)
     --   4. Ereditato dal profilo: fn_get_permessi_ereditati_aree
     --      (sola veste OPERATORE; AD_HOC 1 > REPARTO 2 > PORTALE 3)
     --   5. Default -> BLOCCATO
-    -- Rev 20260925-83: il passo 4 non riscrive lo spareggio, lo
-    -- legge dal building block (sede unica, D-2) — e con esso la
-    -- veste OPERATORE (D-1): prima contavano i profili di tutte le
-    -- vesti dell'utente.
+    -- Il passo 4 non riscrive lo spareggio: lo legge dal building
+    -- block, sede unica, e con esso la sola veste OPERATORE.
     -- =========================================================
 
     -- 0. Gate contesto GUC (fail-closed su non-OPERATORE).
@@ -57,12 +56,19 @@ BEGIN
         RETURN 'BLOCCATO'::config.livello_accesso;
     END IF;
 
-    -- 2. Super admin? Bypass totale.
+    -- 2. Super admin: tutto, su cio' che esiste. Un'area fuori
+    --    catalogo la chiede un chiamante rotto, e deve vedersi da
+    --    ogni operatore.
     IF script.fn_is_super_admin(p_auth_user_id) THEN
-        RETURN 'TUTTO'::config.livello_accesso;
+        IF EXISTS (SELECT 1
+                     FROM config.aree_funzionali af
+                    WHERE af.schema_db = p_area_schema_db) THEN
+            RETURN 'TUTTO'::config.livello_accesso;
+        END IF;
+        RETURN 'BLOCCATO'::config.livello_accesso;
     END IF;
 
-    -- 3. Override utente area (invariato).
+    -- 3. Override utente area.
     SELECT uoa.livello
       INTO v_livello
       FROM config.user_override_aree uoa
@@ -94,7 +100,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.fn_resolve_livello_area(p_auth_user_id integer, p_area_schema_db character varying)
-IS 'Risolve il livello di accesso di un utente su un''area. Catena: gate di contesto (app.ruolo_applicativo valorizzata e diversa da OPERATORE -> BLOCCATO), identita'' OPERATORE attiva, super admin -> TUTTO, override utente valido, ereditato dal profilo (script.fn_get_permessi_ereditati_aree: sola veste OPERATORE, AD_HOC > REPARTO > PORTALE), default BLOCCATO. Rev 20260925-83 (brief-db-pgtap-permessi-ereditati, D-1 e D-2): il passo 4 non riscrive lo spareggio e non conta piu'' i profili delle altre vesti dell''utente.';
+IS 'Risolve il livello di accesso di un utente su un''area, per schema_db. Catena: gate di contesto (app.ruolo_applicativo valorizzata e diversa da OPERATORE -> BLOCCATO), identita'' OPERATORE attiva, super admin -> TUTTO se l''area e'' in config.aree_funzionali, override utente valido, ereditato dal profilo (script.fn_get_permessi_ereditati_aree: sola veste OPERATORE, AD_HOC > REPARTO > PORTALE), default BLOCCATO. Un''area che il catalogo non ha e'' BLOCCATO per tutti, super admin compreso: la chiede un chiamante rotto.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 # Guida — Numerazione dei documenti e codici automatici
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: chiunque debba capire come nasce un numero o un codice in ZeroErp: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -67,6 +67,11 @@ prefisso = BAC     separatore = /     cifre = 7      →     BAC/0001234
 **Chi lo usa, oggi** — clienti, soggetti, fornitori, vettori, PSP, reseller, istanze di utility,
 pratiche, preventivi, contratti, offerte commerciali, lotti di fatturazione.
 Dodici voci, e nessun documento di vendita.
+
+⛔ **Le cifre sono un limite, non un suggerimento.** Quando il contatore supera quelle
+configurate, il codice non si compone e l'inserimento si ferma con un messaggio che dice
+quale generatore e quante cifre: un numero tagliato sarebbe uguale a un codice già dato.
+Si alzano le cifre nella configurazione. Una tabella, inoltre, ha un generatore solo.
 
 ⭐ **Questa tabella descrive solo cose che genera davvero**: nessuna riga per i
 documenti che si numerano sui registri. Una riga che non conta più niente

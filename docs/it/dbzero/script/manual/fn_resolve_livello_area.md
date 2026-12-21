@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_resolve_livello_area`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -36,10 +36,10 @@ Dice il livello d'accesso di un operatore su un'area funzionale: tutto, lettura 
 
 1. **Contesto**: se la sessione dichiara una veste che non è OPERATORE, BLOCCATO.
 2. **Identità**: senza una veste OPERATORE attiva, BLOCCATO.
-3. **Super admin**: TUTTO.
+3. **Super admin**: TUTTO, su ogni area che il catalogo `config.aree_funzionali` ha.
 4. **Override individuale**: se l'operatore ha un override sull'area valido alla data operativa, vale quello.
 5. **Ereditato dal profilo**: il livello che dà il profilo più specifico della sola veste OPERATORE (personale, poi reparto, poi tipo di veste), da `fn_get_permessi_ereditati_aree`.
-6. **Default**: BLOCCATO.
+6. **Default**: BLOCCATO. Ci arriva anche un'area che il catalogo non ha, per chiunque, super admin compreso: un nome d'area sbagliato nel chiamante si vede con qualunque utente.
 
 La data che decide se un override vale è la data operativa, non la data di sistema: un test o un ricalcolo che sposta la data operativa vede gli override di quel giorno.
 
@@ -54,7 +54,7 @@ Il livello d'area decide che cosa l'operatore può fare, non quali righe vede: n
 ### ⚠️ Che cosa oggi non copre
 
 * **La stessa catena è scritta anche nella mappa d'area di `/me/`** (`fn_get_user_permissions_map`), che la ricalcola da sé invece di leggerla: le due copie oggi coincidono, ma una correzione fatta qui non arriva là da sola. Per gli oggetti e le azioni la catena ha invece una sede unica.
-* **Un'area che il catalogo non ha** risulta BLOCCATO per un operatore normale e TUTTO per il super admin, che scavalca la catena prima di guardare l'area: un nome d'area sbagliato nel chiamante si vede solo provando con un operatore normale.
+* **Il ritiro di un'area non entra nella catena.** Un'area a catalogo ma spenta (`attivo` falso) si risolve come una accesa, per tutti: per un'azione, invece, il ritiro nega.
 * **Una veste di contesto con un valore che non è un ruolo applicativo** non dà BLOCCATO come le altre vesti non OPERATORE: la lettura del contesto si interrompe con un errore grezzo di conversione.
 
 ---
@@ -62,6 +62,7 @@ Il livello d'area decide che cosa l'operatore può fare, non quali righe vede: n
 ### Test
 
 * `db/pgtap/script/test-permessi-funzioni-risoluzione.sql`: la catena passo per passo.
+* `db/pgtap/script/test-permessi-tetto-area-v1.sql`: il super admin è BLOCCATO su un'area fuori catalogo e ha TUTTO su una che c'è.
 * `db/pgtap/script/test-fn-get-permessi-ereditati-v1.sql`: l'ereditato della sola veste OPERATORE, uguale a ciò che la catena legge.
 * `db/pgtap/script/test-fn-resolve-regression-operatore.sql`: il livello di operatori noti.
 
@@ -72,6 +73,7 @@ Il livello d'area decide che cosa l'operatore può fare, non quali righe vede: n
 * 2026-04-21 — entra il controllo della veste di contesto: una sessione in un'altra veste non riceve i permessi da operatore.
 * 2026-05-04 — i profili si leggono dal modello generale dei profili d'accesso, al posto dei profili di reparto separati.
 * 2026-09-25 — l'ereditato si legge dalla sua sede, e conta solo la veste OPERATORE: prima contavano i profili di tutte le vesti dell'utente.
+* 2026-12-21 — il super admin ha TUTTO solo sulle aree a catalogo.
 
 ---
 

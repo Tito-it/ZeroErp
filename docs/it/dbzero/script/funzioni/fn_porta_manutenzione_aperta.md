@@ -33,14 +33,15 @@ BEGIN
     --     diario.
     IF p_chiave IS NULL OR p_tabella IS NULL OR p_operazione IS NULL THEN
         PERFORM script.fn_log_and_raise_error(
-            'script', 'fn_porta_manutenzione_aperta', 'E_GENERICO',
+            'database', 'script.fn_porta_manutenzione_aperta', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
             jsonb_build_object(
                 'detail',     'Parametri obbligatori mancanti',
                 'chiave',     p_chiave,
                 'tabella',    p_tabella::text,
                 'operazione', p_operazione),
             NULL::uuid,
-            'Parametri obbligatori mancanti (chiave, tabella, operazione).');
+            'script.fn_porta_manutenzione_aperta',
+            'chiave, tabella e operazione sono obbligatorie');
     END IF;
 
     IF lower(btrim(COALESCE(current_setting(p_chiave, true), ''))) NOT IN ('on', 'true', '1') THEN
@@ -66,19 +67,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_porta_manutenzione_aperta(p_chiave text, p_tabella regclass, p_operazione text, p_riga_id text)
-IS 'La porta di manutenzione p_chiave e'' aperta per questa sessione? true solo se la GUC e''
-accesa (on, true o 1, senza maiuscole) e la sessione e'' del migratore
-(dbops.fn_sessione_del_migratore, che legge session_user). Per l''applicazione la porta resta
-chiusa anche con la GUC accesa, e il guard che la chiede decide come se la GUC non ci fosse.
-Quando la porta si apre lascia una riga in dbops.porte_manutenzione_passaggi (chiave, tabella, id
-della riga, operazione, ruolo di login). Si chiama nel punto in cui il controllo rifiuterebbe,
-cosi'' il diario dice che cosa la porta ha forzato. La chiamano i trigger delle porte di
-manutenzione: script.trgfn_lock_columns, script.trgfn_delete_block_by_guc,
-script.trgfn_seed_primo_impianto, vendite.trgfn_event_log_append_only,
-vendite.trgfn_logs_guard_delete, vendite.trgfn_attivita_fatturabili_guard_commessa,
-anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update. Le porte che una funzione apre per
-se'' non passano di qui. Parametri obbligatori mancanti: E_GENERICO. SECURITY DEFINER,
-search_path pg_catalog.';
+IS 'La porta di manutenzione p_chiave e'' aperta per questa sessione? true solo se la GUC e'' accesa (on, true o 1, senza maiuscole) e la sessione e'' del migratore (dbops.fn_sessione_del_migratore, che legge session_user). Per l''applicazione la porta resta chiusa anche con la GUC accesa, e il guard che la chiede decide come se la GUC non ci fosse. Quando la porta si apre lascia una riga in dbops.porte_manutenzione_passaggi (chiave, tabella, id della riga, operazione, ruolo di login). Si chiama nel punto in cui il controllo rifiuterebbe, cosi'' il diario dice che cosa la porta ha forzato. La chiamano i trigger delle porte di manutenzione: script.trgfn_lock_columns, script.trgfn_delete_block_by_guc, script.trgfn_seed_primo_impianto, vendite.trgfn_event_log_append_only, vendite.trgfn_logs_guard_delete, vendite.trgfn_attivita_fatturabili_guard_commessa, anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update. Le porte che una funzione apre per se'' non passano di qui. Chiave, tabella e operazione sono obbligatorie: senza, E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path pg_catalog.';
 ```
 
 </div>

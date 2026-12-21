@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -223,7 +223,11 @@ regola rifiuta, in scrittura, un override piu' permissivo della sua area: il
 livello dell'area puo' cambiare dopo. Il pannello permessi dell'operatore
 mostra queste voci con l'etichetta «limitata dall'area».
 
-ℹ️ Il **super admin** e' un bypass totale e precede il tetto. Restano prima
+ℹ️ Il **super admin** precede il tetto e passa su tutto cio' che il catalogo
+ha. Un'area che `config.aree_funzionali` non ha, un'azione che
+`config.azioni_processo` non ha e un'azione **ritirata** (`attivo = false`)
+sono negate anche a lui: un nome sbagliato in un chiamante si vede con
+qualunque utente, e un'azione spenta e' spenta per tutti. Restano prima
 di tutto anche il controllo di contesto (una sessione che non e' di veste
 operatore non ha livelli) e l'identita' operatore attiva.
 
@@ -659,7 +663,8 @@ il resolver deve sapere per conto di **quale veste** si sta risolvendo.
   livello minimo che l'azione dichiara (§3).
 * **SUPER_ADMIN bypass.** Se l'identita dell'utente ha un binding attivo a
   un profilo di tipo `SUPER_ADMIN`, la risoluzione restituisce `TUTTO`
-  su ogni area e ogni azione senza consultare il resto della catena.
+  su ogni area a catalogo, e concede ogni azione a catalogo non ritirata,
+  senza consultare il resto della catena.
   L'helper `script.fn_is_super_admin(auth_user_id)` espone il check in
   un'unica query STABLE. Il profilo e' di una **persona**: non si lega mai
   all'identita' tecnica di un processo (`E_SUPER_ADMIN_SU_VESTE_TECNICA`), e
@@ -1723,7 +1728,7 @@ erDiagram
 **Modello identita:**
 
 * **Bridge identita** → `anagrafiche.identita_digitali` (1 auth_user ↔ N vesti attive), con `ruolo_applicativo` per ogni identita e l'azienda sulla veste del cliente; le vesti del cliente sono sotto il perimetro dell'azienda
-* **Bypass SUPER_ADMIN** → binding AD_HOC al profilo `SUPER_ADMIN` (id 9100) + helper `script.fn_is_super_admin`; il resolver ritorna TUTTO su ogni area/azione
+* **Bypass SUPER_ADMIN** → binding AD_HOC al profilo `SUPER_ADMIN` (id 9100) + helper `script.fn_is_super_admin`; il resolver ritorna TUTTO su ogni area a catalogo, e concede ogni azione a catalogo non ritirata
 * **Propagazione identita** → `JwtAuditAuthentication` + JWT claim `identita_id`; popola GUC `app.current_identita_id`, `app.ruolo_applicativo`, `app.soggetto_ruolo_id` (tripla tutto-o-niente)
 
 **Override individuali (invariati):**

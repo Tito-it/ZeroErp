@@ -22,7 +22,7 @@
 --   «resolver/mappa/limitato»: la mappa = resolver puntuale (R8 i) e la provenienza
 --   del pannello (R8 j) si provano in OGNI caso, non in uno a parte.
 --
--- Elenco test (plan 27):
+-- Elenco test (plan 31):
 --   La forma
 --    1) azioni_processo.livello_minimo_area: livello_accesso NOT NULL DEFAULT TUTTO
 --    2) un minimo BLOCCATO e' ammesso: dichiara un'azione SENZA tetto d'area
@@ -57,6 +57,13 @@
 --   La fixture dei pgTAP
 --   23) fn_pgtap_concedi_azione apre l'area AL MINIMO dell'azione (LETTURA, non TUTTO)
 --   24) ...e non scavalca un override d'area che il test ha scritto: RAISE
+--   Cio' che il catalogo non ha, o ha ritirato (20261221-01, -02)
+--   24-a) super admin, codename fuori catalogo: negata, non limitata
+--   24-b) super admin, azione ritirata (attivo = false): negata, e la riga lo dice
+--         (un'azione con override o profili non si ritira: lo ferma il guard dei
+--         figli, quindi il caso di un altro operatore non si costruisce)
+--   24-c) super admin, area fuori catalogo: BLOCCATO; l'area a catalogo: TUTTO
+--   24-d) riaccesa l'azione, il super admin la ha di nuovo
 --   Il contesto (in coda: cambia la veste di sessione)
 --   25) veste CLIENTE: azioni negate e oggetti BLOCCATO, nei resolver e nelle mappe
 --   26) ...e la provenienza non segna limitato cio' che e' negato dal gate
@@ -68,7 +75,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(27);
+SELECT plan(31);
 
 -- ============================================================
 -- Fixture — catalogo: due azioni e due oggetti, con area e minimo noti
@@ -409,6 +416,39 @@ SELECT throws_like(
     $$ SELECT dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _t_fix), 'pgtap_tetto_scrive') $$,
     '%chiusa da un override d''area del test%',
     '24) ...e non scavalca un override d''area scritto dal test: RAISE');
+
+-- ============================================================
+-- 24-a … 24-d Cio' che il catalogo non ha, o ha ritirato: negato a tutti
+-- ============================================================
+CREATE FUNCTION pg_temp.una(p_user integer, p_codename text) RETURNS text LANGUAGE sql STABLE
+AS $$
+    SELECT format('%s|%s|%s|%s', COALESCE(e.attivo::text, 'fuori'), e.abilitata_specifica, e.abilitata, e.limitata_da_area)
+      FROM script.fn_get_permessi_effettivi_azioni(p_user, p_codename) e
+$$;
+
+SELECT is(pg_temp.una(pg_temp.op('S'), 'pgtap_codename_che_non_esiste')
+    || ' ' || script.fn_check_azione_processo(pg_temp.op('S'), 'pgtap_codename_che_non_esiste')::text,
+    'fuori|f|f|f false',
+    '24-a) super admin, codename fuori catalogo: negata, e non per l''area');
+
+-- Un'azione che nessuno ha: si puo' ritirare.
+INSERT INTO config.azioni_processo (area_id, permission_codename, descrizione, livello_minimo_area, attivo)
+SELECT af.id, 'pgtap_tetto_ritirata', 'Fixture pgTAP tetto d''area', 'TUTTO', false
+  FROM config.aree_funzionali af WHERE af.schema_db = 'vendite';
+
+SELECT is(pg_temp.una(pg_temp.op('S'), 'pgtap_tetto_ritirata')
+    || ' ' || script.fn_check_azione_processo(pg_temp.op('S'), 'pgtap_tetto_ritirata')::text,
+    'false|f|f|f false',
+    '24-b) super admin, azione ritirata: negata, e la riga dice attivo = false');
+
+SELECT is(script.fn_resolve_livello_area(pg_temp.op('S'), 'pgtap_area_che_non_esiste')::text
+    || '|' || script.fn_resolve_livello_area(pg_temp.op('S'), 'vendite')::text,
+    'BLOCCATO|TUTTO',
+    '24-c) super admin: BLOCCATO su un''area che il catalogo non ha, TUTTO su una che ha');
+
+UPDATE config.azioni_processo SET attivo = true WHERE permission_codename = 'pgtap_tetto_ritirata';
+SELECT is(pg_temp.una(pg_temp.op('S'), 'pgtap_tetto_ritirata'), 'true|t|t|f',
+    '24-d) riaccesa, il super admin la ha di nuovo');
 
 -- ============================================================
 -- 25-26 Il contesto (in coda: cambia la veste di sessione)

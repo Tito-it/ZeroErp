@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_sync_stato_iso2`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_stato_id_da_iso2](/dbzero/script/funzioni/fn_stato_id_da_iso2) — la strada opposta, dal codice ISO2 all'id
+> * [config.trgfn_stati_propaga_codice_iso2](/dbzero/config/funzioni/trgfn_stati_propaga_codice_iso2) — l'altra metà: il cambio sullo stato raggiunge le copie
 
 ---
 
@@ -32,14 +33,15 @@ qualunque tabella con quelle due colonne.
 In quelle due tabelle `stato_iso2` è obbligatoria: una riga senza stato, o con uno stato che non
 esiste, resta senza codice e viene rifiutata dal vincolo della colonna.
 
+Questa funzione allinea la copia quando si scrive la riga che la porta. Quando invece cambia il codice dello stato, la
+copia la aggiorna `config.trgfn_stati_propaga_codice_iso2`, che sta su `config.stati`.
+
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Test
 
-* La copia si aggiorna solo quando si scrive la riga che la porta: se cambia il codice ISO2 di uno
-  stato in `config.stati`, le righe che lo copiano restano col codice vecchio finché qualcuno non le
-  riscrive.
-* Nessun pgTAP la prova.
+* `db/pgtap/config/test-stati-propaga-codice-iso2-v1.sql` — la copia nasce allineata allo stato della riga, e segue il
+  cambio del suo codice.
 
 ---
 

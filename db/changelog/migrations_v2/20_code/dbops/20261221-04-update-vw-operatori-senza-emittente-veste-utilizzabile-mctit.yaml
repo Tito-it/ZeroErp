@@ -1,0 +1,75 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNA REGOLA SOLA PER «OPERATORE DA ASSEGNARE»
+#   dbops.vw_operatori_senza_emittente. Brief: brief-db-revisione-script §4.2, giro 1b, A2-1 (Q-S-3).
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Il banner di setup (script.fn_get_setup_status) e questa vista rispondevano
+#   alla stessa domanda con due regole: il banner contava anche i super admin, la
+#   vista giudicava la veste dal solo attivo. La regola sta qui, e il banner la
+#   legge (20261221-05): una persona, con la veste OPERATORE utilizzabile oggi e
+#   l'account acceso, non super admin, senza azienda.
+#   Gli utenti tecnici escono: la loro azienda la presidia
+#   dbops.vw_emittenti_non_serviti. L'account spento non entra nell'applicazione:
+#   il banner lo escludeva gia', e la regola comune lo tiene. Si legge con
+#   script.fn_get_auth_user_stato: una vista non nomina django.*.
+#
+# -- CHE COSA NON CAMBIA -------------------------------------------------------
+#   Colonne, ordine, security_invoker, GRANT.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261221-04-update-vw-operatori-senza-emittente-veste-utilizzabile-mctit.yaml
+
+  - changeSet:
+      id: 20261221-04-update-vw-operatori-senza-emittente-veste-utilizzabile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.vw_operatori_senza_emittente: persone con la veste utilizzabile oggi e l'account acceso; via gli utenti tecnici.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW dbops.vw_operatori_senza_emittente
+              WITH (security_invoker = true) AS
+              SELECT DISTINCT idg.auth_user_id,
+                     sr.id                      AS soggetto_ruolo_id,
+                     s.id                       AS soggetto_id,
+                     s.ragione_sociale_completa AS operatore,
+                     idg.attivo                 AS identita_attiva
+                FROM anagrafiche.identita_digitali idg
+                JOIN anagrafiche.soggetti_ruoli sr ON sr.id = idg.soggetto_ruolo_id
+                JOIN anagrafiche.soggetti s        ON s.id = sr.soggetto_id
+               CROSS JOIN LATERAL script.fn_get_auth_user_stato(idg.auth_user_id) au
+               WHERE idg.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
+                 AND NOT idg.tecnica
+                 AND script.fn_veste_utilizzabile(idg.id)
+                 AND au.is_active
+                 AND NOT script.fn_is_super_admin(idg.auth_user_id)
+                 AND NOT EXISTS (SELECT 1
+                                   FROM config.user_emittenti_fiscali uef
+                                  WHERE uef.auth_user_id = idg.auth_user_id);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON VIEW dbops.vw_operatori_senza_emittente
+              IS 'Gli operatori configurati a META'': una persona con la veste OPERATORE utilizzabile oggi (script.fn_veste_utilizzabile) e l''account acceso, NON super admin, e nessuna riga in config.user_emittenti_fiscali. Col perimetro fail-closed queste persone non vedono NULLA, e il difetto non si annuncia: nessun errore, solo schermate vuote. DEVE restare a zero righe. E'' la sede della regola: il banner di setup (script.fn_get_setup_status, operatori_non_assegnati) conta le persone di questa vista. Il super admin e'' escluso di proposito (il suo perimetro passa da fn_is_super_admin); gli utenti tecnici anche: la loro azienda la guarda dbops.vw_emittenti_non_serviti. Per assegnare l''azienda mancante si usa la funzione di dominio script.fn_change_user_emittenti_scope(auth_user_id, ARRAY[ef_id]), non un INSERT a mano.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: la versione precedente sta nel changeSet che l'aveva scritta.
+              SELECT 1;

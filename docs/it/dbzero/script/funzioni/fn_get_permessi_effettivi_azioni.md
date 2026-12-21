@@ -17,8 +17,7 @@ CREATE OR REPLACE FUNCTION script.fn_get_permessi_effettivi_azioni(p_auth_user_i
  LANGUAGE plpgsql
  STABLE
 AS $function$
--- Scopo: la catena delle azioni di processo di un operatore, col tetto d'area
---   (brief-db-permessi-tetto-area). Sede unica: la leggono
+-- Scopo: la catena delle azioni di processo di un operatore, col tetto d'area. Sede unica: la leggono
 --   fn_check_azione_processo, fn_get_user_actions_map e il pannello permessi.
 DECLARE
     v_ctx_ruolo    anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
@@ -53,7 +52,7 @@ BEGIN
          WHERE p_permission_codename IS NULL
         UNION ALL
         -- Una sola azione (resolver puntuale): la riga c'e' anche per un
-        -- codename fuori catalogo, e li' vale il default.
+        -- codename fuori catalogo, e li' e' negata a tutti.
         SELECT q.codename, ap.id, ap.area_id, ap.attivo, ap.livello_minimo_area
           FROM (VALUES (p_permission_codename)) q(codename)
           LEFT JOIN config.azioni_processo ap
@@ -69,10 +68,14 @@ BEGIN
                   JOIN config.aree_funzionali af ON af.id = v.v_area_id) d
     ),
     specifiche AS (
-        -- 3. La catena senza tetto: override valido -> profilo -> negata.
+        -- 3. La catena senza tetto. Un'azione fuori catalogo o ritirata e'
+        -- negata a tutti, super admin compreso: chi la chiede e' un
+        -- chiamante rotto, e deve vedersi da ogni operatore. Poi super
+        -- admin, override valido, profilo, negata.
         SELECT v.*, l.l_livello,
                CASE
                    WHEN NOT v_has_identita THEN false
+                   WHEN v.v_attivo IS NOT TRUE THEN false
                    WHEN v_is_super          THEN true
                    ELSE COALESCE(uoa.abilitata, e.abilitata, false)
                END AS s_specifica
@@ -90,7 +93,7 @@ BEGIN
         -- 4. Il tetto: il super admin lo precede, tutti gli altri lo subiscono.
         SELECT s.*,
                CASE
-                   WHEN v_is_super THEN true
+                   WHEN v_is_super THEN s.s_specifica
                    ELSE s.s_specifica
                         AND script.fn_area_consente_azione(s.l_livello, s.v_minimo)
                END AS s_effettiva
@@ -105,7 +108,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_permessi_effettivi_azioni(p_auth_user_id integer, p_permission_codename character varying)
-IS 'Le azioni di processo effettive di un operatore, col tetto d''area (brief-db-permessi-tetto-area, D-1…D-4). Per ogni azione: abilitata_specifica (la catena senza tetto: gate di contesto, identita'' OPERATORE attiva, super admin, override valido, ereditato dal profilo con script.fn_get_permessi_ereditati_azioni, default negata), livello_area (script.fn_resolve_livello_area sull''area dell''azione), livello_minimo_area, abilitata (= specifica E script.fn_area_consente_azione; il super admin precede il tetto) e limitata_da_area (specifica si'', area no: l''override o il profilo e'' dormiente, D-3). p_permission_codename NULL -> tutto il catalogo, attive e no; valorizzato -> una riga, anche per un codename fuori catalogo (negata). Sede UNICA della catena delle azioni: la leggono script.fn_check_azione_processo, script.fn_get_user_actions_map e il pannello permessi (backend). plpgsql, STABLE, INVOKER.';
+IS 'Le azioni di processo effettive di un operatore, col tetto d''area. Per ogni azione: abilitata_specifica (la catena senza tetto: gate di contesto, identita'' OPERATORE attiva, azione a catalogo e attiva, super admin, override valido, ereditato dal profilo con script.fn_get_permessi_ereditati_azioni, default negata), livello_area (script.fn_resolve_livello_area sull''area dell''azione), livello_minimo_area, abilitata (= specifica E script.fn_area_consente_azione; il super admin precede il tetto) e limitata_da_area (specifica si'', area no: l''override o il profilo e'' dormiente). Un''azione fuori catalogo o ritirata (config.azioni_processo.attivo = false) e'' negata a tutti, super admin compreso. p_permission_codename NULL -> tutto il catalogo, attive e no, con attivo che lo dice; valorizzato -> una riga, anche per un codename fuori catalogo. Sede UNICA della catena delle azioni: la leggono script.fn_check_azione_processo, script.fn_get_user_actions_map e il pannello permessi del backend. INVOKER.';
 ```
 
 </div>

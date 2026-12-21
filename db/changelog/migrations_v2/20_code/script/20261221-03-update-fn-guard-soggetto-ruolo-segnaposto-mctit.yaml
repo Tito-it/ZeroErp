@@ -1,0 +1,116 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEL RUOLO DICE I VALORI GIUSTI
+#   script.fn_guard_soggetto_ruolo. Brief: brief-db-revisione-script §4.2, giro 1b, A1-3 e §8.1.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   E_COD_INT_RUOLO ha un segnaposto e riceveva per primo la parola
+#   «codice_interno»: la frase non diceva il codice cercato. E_SOGGETTI_RUOLI ne
+#   ha tre (id, soggetto, id del ruolo) e nel ramo dell'id mancante riceveva il
+#   codice del ruolo al posto del suo id, nell'altro un quarto valore di troppo.
+#   Il ruolo si risolve per primo, cosi' il suo id c'e' in tutti e due i casi; i
+#   due rami che dicevano lo stesso rifiuto diventano uno.
+#
+# -- CHE COSA NON CAMBIA -------------------------------------------------------
+#   Firma, risultato, codici d'errore e casi rifiutati. Via il LIMIT 1: il codice
+#   interno ha uq_tipi_ruoli_codice_interno. La chiamano i trigger dei ruoli di
+#   anagrafiche.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261221-03-update-fn-guard-soggetto-ruolo-segnaposto-mctit.yaml
+
+  - changeSet:
+      id: 20261221-03-update-fn-guard-soggetto-ruolo-segnaposto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_guard_soggetto_ruolo: i valori di E_COD_INT_RUOLO e di E_SOGGETTI_RUOLI nell'ordine del catalogo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_guard_soggetto_ruolo(
+                  p_soggetto_id       anagrafiche.soggetti_ruoli.soggetto_id%TYPE,
+                  p_soggetto_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE,
+                  p_cd_int_ruolo      config.tipi_ruoli.codice_interno%TYPE)
+              RETURNS anagrafiche.soggetti_ruoli.id%TYPE
+              LANGUAGE plpgsql
+              VOLATILE
+              AS $function$
+              DECLARE
+                  v_tipo_ruolo_id config.tipi_ruoli.id%TYPE;
+              BEGIN
+                  -- Scopo: la riga di anagrafiche.soggetti_ruoli p_soggetto_ruolo_id e'
+                  --   del ruolo atteso e, se il chiamante lo passa, del soggetto atteso.
+                  -- Se torna, restituisce l'id ricevuto; altrimenti solleva.
+
+                  -- 1) Il ruolo atteso esiste.
+                  SELECT r.id
+                    INTO v_tipo_ruolo_id
+                    FROM config.tipi_ruoli r
+                   WHERE r.codice_interno = p_cd_int_ruolo;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'script.fn_guard_soggetto_ruolo',
+                          'E_COD_INT_RUOLO',
+                          jsonb_build_object('codice_interno', p_cd_int_ruolo),
+                          NULL::uuid,
+                          coalesce(p_cd_int_ruolo::text, 'NULL')
+                      );
+                  END IF;
+
+                  -- 2) La riga c'e', del ruolo e del soggetto attesi. Un id assente o non
+                  --    positivo non trova niente, ed e' lo stesso rifiuto.
+                  IF NOT EXISTS (
+                      SELECT 1
+                        FROM anagrafiche.soggetti_ruoli sr
+                       WHERE sr.id            = p_soggetto_ruolo_id
+                         AND sr.tipo_ruolo_id = v_tipo_ruolo_id
+                         AND (p_soggetto_id IS NULL OR sr.soggetto_id = p_soggetto_id)
+                  ) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'script.fn_guard_soggetto_ruolo',
+                          'E_SOGGETTI_RUOLI',
+                          jsonb_build_object(
+                              'soggetto_ruolo_id', p_soggetto_ruolo_id,
+                              'soggetto_id',       p_soggetto_id,
+                              'ruolo_id',          v_tipo_ruolo_id,
+                              'codice_interno',    p_cd_int_ruolo
+                          ),
+                          NULL::uuid,
+                          coalesce(p_soggetto_ruolo_id::text, 'NULL'),
+                          coalesce(p_soggetto_id::text, 'NULL'),
+                          v_tipo_ruolo_id::text
+                      );
+                  END IF;
+
+                  RETURN p_soggetto_ruolo_id;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_guard_soggetto_ruolo(anagrafiche.soggetti_ruoli.soggetto_id%TYPE, anagrafiche.soggetti_ruoli.id%TYPE, config.tipi_ruoli.codice_interno%TYPE)
+              IS 'Verifica che p_soggetto_ruolo_id sia una riga di anagrafiche.soggetti_ruoli del ruolo atteso (p_cd_int_ruolo, il codice_interno di config.tipi_ruoli) e, se p_soggetto_id e'' valorizzato, di quel soggetto. Se torna restituisce p_soggetto_ruolo_id, e non scrive niente. Un codice di ruolo che il catalogo non ha solleva E_COD_INT_RUOLO; un id assente, inesistente, di un altro ruolo o di un altro soggetto solleva E_SOGGETTI_RUOLI. La chiamano i trigger delle tabelle di ruolo di anagrafiche.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: la versione precedente sta nel changeSet che l'aveva scritta.
+              SELECT 1;

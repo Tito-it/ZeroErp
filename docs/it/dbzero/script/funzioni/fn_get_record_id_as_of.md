@@ -30,8 +30,7 @@ BEGIN
 -- p_table: nome della tabella originaria (e storica)
 -- p_id: PK del record originario, passato come TEXT
 -- p_fk_col: nome della colonna FK in storico (es. 'soggetto_id')
--- p_as_of: istante di validita' desiderato (timestamptz, rev 20260920-06:
---          prima era timestamp castato col fuso di sessione)
+-- p_as_of: istante di validita' desiderato
 -- Output
 -- v_id: ID TEXT del record valido a p_as_of, cercato solo nello storico
 -- Se non esiste snapshot valido, restituisce NULL
@@ -52,15 +51,17 @@ BEGIN
   IF v_pk_type IS NULL THEN
     PERFORM script.fn_log_and_raise_error(
       'database',
-      'fn_get_record_id_as_of',
+      'script.fn_get_record_id_as_of',
       'E_QUERY_FAILED_SCHEMA_TABLE',
       jsonb_build_object('table', v_full_table, 'fk_column', p_fk_col),
       NULL::uuid,
-       v_full_table, p_fk_col
+       v_hist_schema, v_hist_table
     );
   END IF;
 
-  -- 1) Cerca l'id nello storico valido per la data
+  -- 1) Cerca l'id nello storico valido per la data. Due madri omonime
+  --    scrivono nella stessa shadow: la versione e' quella dello schema
+  --    chiesto.
   BEGIN
     EXECUTE format(
       'SELECT %I::text
@@ -68,19 +69,20 @@ BEGIN
         WHERE %I = $1::%s
           AND valid_from <= $2
           AND (valid_to > $2 OR valid_to IS NULL)
+          AND origine_schema = $3
         ORDER BY valid_from DESC
         LIMIT 1',
       v_id_hist, v_hist_schema, v_hist_table, p_fk_col, v_pk_type
     )
     INTO v_id
-    USING p_id, p_as_of;
+    USING p_id, p_as_of, p_schema;
 
   -- Se non trovato, v_id rimane NULL
   -- Se errore, loggo e rilancio
   EXCEPTION WHEN OTHERS THEN
     PERFORM script.fn_log_and_raise_error(
       'database',
-      'fn_get_record_id_as_of',
+      'script.fn_get_record_id_as_of',
       'E_QUERY_FAILED',
       jsonb_build_object(
         'table',     v_full_table,
@@ -102,11 +104,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_record_id_as_of(p_schema text, p_table text, p_id text, p_fk_col text, p_as_of timestamp with time zone)
-IS 'Restituisce l''ID TEXT di un record valido a p_as_of esclusivamente dallo storico;
-  se non esiste snapshot valido, restituisce NULL. ⭐ rev 2026-09-20 (20260920-06):
-  p_as_of e'' timestamptz — prima era timestamp castato col TimeZone della sessione
-  chiamante (gemella di fn_get_snapshot_as_of, 20260920-05). Documento
-  valutazione-modello-di-dominio-db, V-3.';
+IS 'L''id, come testo, della versione dello storico (storico.<p_table>, colonna p_fk_col, origine_schema = p_schema) valida all''istante p_as_of; NULL se a quella data non ce n''e'' una: non ripiega sulla riga corrente, a differenza di script.fn_get_snapshot_as_of. Lo schema conta perche'' due madri omonime scrivono nella stessa shadow. Una shadow o una colonna inesistenti sollevano E_QUERY_FAILED_SCHEMA_TABLE, un errore nella query E_QUERY_FAILED.';
 ```
 
 </div>

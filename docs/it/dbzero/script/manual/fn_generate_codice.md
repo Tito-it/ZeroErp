@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_generate_codice`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,6 +37,8 @@ si chiama come lo schema, la tabella e la colonna, col suffisso `_seq`.
 
 * Un tipo con la generazione spenta (`usa_sequenza` falso) dà un risultato vuoto, senza errore: il codice lo scrive chi
   inserisce.
+* Quando il numero ha più cifre di quelle configurate la funzione **si ferma** con `E_CODICE_CIFRE_ESAURITE`: completarlo a
+  sinistra lo taglierebbe, e il codice sarebbe uguale a uno già dato. Si alza `lunghezza_numero` nella configurazione.
 * La sequenza la crea il sincronizzatore quando la riga di configurazione nasce o cambia: questa funzione non la crea,
   e se manca solleva.
 * «Nessun separatore» è la stringa vuota, non il NULL: la colonna non ammette il NULL, che renderebbe vuoto l'intero
@@ -46,10 +48,6 @@ si chiama come lo schema, la tabella e la colonna, col suffisso `_seq`.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Oltre le cifre previste il codice si ripete.** Quando il numero della sequenza ha più cifre di quelle configurate,
-  il completamento a sinistra **tronca** il numero invece di allungarlo: il codice composto è uguale a uno già emesso,
-  senza errore. Il rifiuto, quando arriva, è quello grezzo del vincolo di unicità della colonna, dove c'è. Né la sequenza
-  né la configurazione hanno un tetto. L'errore quando le cifre non bastano è deciso e non ancora fatto.
 * **Nomi solo minuscoli.** Il nome della sequenza si compone quotando a parte schema, tabella e colonna: regge solo con
   nomi in minuscolo, mentre `nome_tabella` e `nome_colonna` sono testo libero.
 
@@ -59,6 +57,8 @@ si chiama come lo schema, la tabella e la colonna, col suffisso `_seq`.
 
 * `E_SEQUENZA_NON_CONFIGURATA` — il tipo non ha una riga in `config.sistema_codici`; oppure la riga ha la generazione
   accesa ma senza schema, tabella o colonna; oppure la sequenza del tipo non esiste.
+* `E_CODICE_CIFRE_ESAURITE` — il numero della sequenza non sta nelle cifre configurate; la frase dice il generatore, il
+  numero e le cifre.
 
 ---
 
@@ -70,6 +70,8 @@ si chiama come lo schema, la tabella e la colonna, col suffisso `_seq`.
   vuota, perché il codice composto non diventi NULL.
 * `db/pgtap/anagrafiche/test-vettori-gen-codice.sql` — un vettore inserito senza codice riceve un codice col prefisso e
   le cifre della sua configurazione.
+* `db/pgtap/config/test-sistema-codici-cifre-e-tabella-v1.sql` — l'ultimo numero che sta nelle cifre si compone, il
+  successivo si rifiuta.
 
 ---
 

@@ -30,8 +30,7 @@ AS $function$
    -- p_table: nome della tabella originaria (e storica)
    -- p_id: PK del record originario, passato come TEXT
    -- p_fk_col: nome della colonna FK in storico (es. 'soggetto_id')
-   -- p_as_of: istante di validita' desiderato (timestamptz, rev 20260920-05:
-   --          prima era timestamp e il corpo lo castava col fuso di sessione)
+   -- p_as_of: istante di validita' desiderato
    -- Output
    -- v_snapshot: JSONB del record al momento p_as_of
    -- Se non esiste, restituisce NULL
@@ -56,17 +55,19 @@ AS $function$
    IF v_pk_type IS NULL THEN
      PERFORM script.fn_log_and_raise_error(
        'database',
-       'fn_get_snapshot_as_of',
+       'script.fn_get_snapshot_as_of',
        'E_QUERY_FAILED_SCHEMA_TABLE',
-       jsonb_build_object('table', v_full_table),
+       jsonb_build_object('table', v_full_table, 'fk_column', p_fk_col),
        NULL::uuid,
-       p_schema, p_table
+       v_hist_schema, v_hist_table
      );
    END IF;
 
 
    -------------------------------
-   -- 1) Prova a leggere dallo storico
+   -- 1) Prova a leggere dallo storico. Due madri omonime (acquisti.ddt e
+   --    vendite.ddt) scrivono nella stessa shadow: la versione e' quella
+   --    dello schema chiesto.
    -------------------------------
    BEGIN
      EXECUTE format(
@@ -75,16 +76,17 @@ AS $function$
          WHERE %I = $1::%s
            AND valid_from <= $2
            AND (valid_to > $2 OR valid_to IS NULL)
+           AND origine_schema = $3
          ORDER BY valid_from DESC
          LIMIT 1',
       v_hist_schema, v_hist_table, p_fk_col, v_pk_type
      )
      INTO v_snapshot
-     USING p_id, p_as_of;
+     USING p_id, p_as_of, p_schema;
    EXCEPTION WHEN OTHERS THEN
      PERFORM script.fn_log_and_raise_error(
        'database',
-       'fn_get_snapshot_as_of',
+       'script.fn_get_snapshot_as_of',
        'E_QUERY_FAILED',
        jsonb_build_object(
          'table',       v_full_table,
@@ -132,7 +134,7 @@ AS $function$
    EXCEPTION WHEN OTHERS THEN
      PERFORM script.fn_log_and_raise_error(
        'database',
-       'fn_get_snapshot_as_of',
+       'script.fn_get_snapshot_as_of',
        'E_QUERY_FAILED',
        jsonb_build_object(
          'schema',     p_schema,
@@ -152,7 +154,7 @@ AS $function$
  $function$
 
 COMMENT ON FUNCTION script.fn_get_snapshot_as_of(p_schema text, p_table text, p_id text, p_fk_col text, p_as_of timestamp with time zone)
-IS 'Il JSONB di un record al momento p_as_of (timestamptz): la versione dello storico (storico.<p_table>, colonna p_fk_col) valida in quell''istante; se non c''è, la riga corrente della tabella operativa, senza la colonna id. Per una madre in classe E del registro dello storico (config.storico_set_storicizza: i documenti, storicizzati dall''emissione) il ripiego sulla riga corrente non vale: senza una versione valida alla data risponde NULL, perché a quella data il documento non era un fatto (in bozza, o non ancora nato). Una shadow o una colonna inesistenti sollevano E_QUERY_FAILED_SCHEMA_TABLE, un errore nelle query E_QUERY_FAILED (script.fn_log_and_raise_error).';
+IS 'Il JSONB di un record al momento p_as_of: la versione dello storico (storico.<p_table>, colonna p_fk_col, origine_schema = p_schema) valida in quell''istante; se non c''è, la riga corrente della tabella operativa, senza la colonna id. Lo schema conta perché due madri omonime scrivono nella stessa shadow. Per una madre in classe E del registro dello storico (config.storico_set_storicizza: i documenti, storicizzati dall''emissione) il ripiego sulla riga corrente non vale: senza una versione valida alla data risponde NULL, perché a quella data il documento non era un fatto (in bozza, o non ancora nato). Una shadow o una colonna inesistenti sollevano E_QUERY_FAILED_SCHEMA_TABLE, un errore nelle query E_QUERY_FAILED (script.fn_log_and_raise_error).';
 ```
 
 </div>

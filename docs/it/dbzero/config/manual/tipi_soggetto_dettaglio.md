@@ -1,5 +1,7 @@
 # 📚 Tabella `config.tipi_soggetto_dettaglio`
 
+> **Ultimo aggiornamento**: 21 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 Approfondimento Tabelle:   
@@ -26,8 +28,8 @@ La tabella **`config.tipi_soggetto_dettaglio`** definisce le **tipologie dettagl
 
 * **FK →** `config.tipi_soggetto(tipo_soggetto_id)`
   Definisce la macro-tipologia.
-* **FK →** `config.stati(codice_iso2)`
-  Specifica il Paese di riferimento per il formato.
+* **FK →** `config.stati(id)`, con `stato_id`
+  Specifica il Paese di riferimento per il formato. `stato_iso2` è la copia del suo codice, allineata quando si scrive la riga e quando il codice cambia sullo stato.
 * **Estensione su** `anagrafiche.soggetti.tipo_soggetto_dettaglio_id`
   Associa ogni soggetto al dettaglio corretto, eliminata la colonna `tipo_soggetto`, è stato aggiunto in `anagrafiche.soggetti` la colonna `tipo_soggetto_dettaglio_id`.
 

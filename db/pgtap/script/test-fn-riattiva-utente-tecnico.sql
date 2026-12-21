@@ -11,7 +11,7 @@
 -- Test: la sostituzione di un utente tecnico e' percorribile (DB-6, DB-8)
 -- Brief: brief-db-processi-automatici-residui-be.md, DB-6 e DB-8
 --
--- Elenco test (plan 11):
+-- Elenco test (plan 17):
 --  1) i codici nuovi sono a catalogo, con la classe giusta
 --  2) ⭐ processo inesistente: dice «non trovato», non «non eleggibile» (DB-8)
 --  3) ⛔ IL CASO DEL BE: legame spento + rifare l'utente -> si ferma PARLANDO
@@ -25,6 +25,13 @@
 -- 10) quel verbo, anagrafiche.fn_togli_revoca_veste, rende true se ha tolto il
 --     segno e false se non c'era: lo prova il proprietario, l'app non lo esegue
 --     (90_end/20261210-60)
+-- 10-bis) l'utente tecnico acceso senza azienda non e' una persona da assegnare:
+--     tace dbops.vw_operatori_senza_emittente, parla dbops.vw_emittenti_non_serviti
+-- 10-ter) ⛔ e senza l'azienda non si riattiva
+-- 11) ⛔ il processo ritirato non si riattiva: la stessa regola della creazione
+-- 12) ⛔ senza il legame col processo la coppia e' rotta: si ferma,
+--     12-bis) e l'utente resta spento (nessuna scrittura a meta')
+-- 13) ⛔ e senza la veste tecnica pure (20261221-08)
 --
 -- ⭐ Il contesto e' un SUPER_ADMIN costruito dal test (rev 2026-11-25,
 --   brief-db-accessi-area-clienti giro 1): la riattivazione e' il gesto
@@ -71,7 +78,7 @@ CREATE TEMP TABLE _sa AS SELECT * FROM dbops.fn_pgtap_crea_operatore_umano('pgTA
 CREATE TEMP TABLE _op AS SELECT * FROM dbops.fn_pgtap_crea_operatore_umano('pgTAP-OP-riattiva', false);
 SELECT script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _sa));
 
-SELECT plan(11);
+SELECT plan(17);
 
 -- ============================================================
 -- 1. I codici, e la loro classe
@@ -298,6 +305,85 @@ SELECT is(
     (SELECT prima FROM _tolto) || '|' || anagrafiche.fn_togli_revoca_veste((SELECT identita_id FROM _tec)),
     'true|false',
     '10. fn_togli_revoca_veste rende true se ha tolto il segno, false se non c''era'
+);
+
+-- ============================================================
+-- 11-13. Cio' che non si riattiva: il processo ritirato, la coppia rotta
+-- ============================================================
+-- Un secondo utente tecnico, spento, per la stessa azienda: il processo di
+-- prova del 6 diventa eleggibile, riceve il suo utente, poi si ritira.
+-- La finestra differita: il soggetto nasce prima del suo contatto.
+SET CONSTRAINTS ALL DEFERRED;
+CREATE TEMP TABLE _nuovo AS
+SELECT dbops.fn_pgtap_fixture_crea_utente_tecnico('PGTAP-PROC-SENZA-UTENTE',
+           (SELECT emittente_codice FROM _tec), NULL) AS auth_user_id;
+SET CONSTRAINTS ALL IMMEDIATE;
+
+-- L'azienda si toglie a utente spento, l'unico modo che la tabella ammette fuori
+-- dal verbo; poi l'utente si riaccende, e resta acceso senza perimetro.
+CREATE TEMP TABLE _uef AS
+SELECT uef.emittente_fiscale_id FROM config.user_emittenti_fiscali uef
+ WHERE uef.auth_user_id = (SELECT auth_user_id FROM _nuovo);
+UPDATE django.auth_user SET is_active = false WHERE id = (SELECT auth_user_id FROM _nuovo);
+DELETE FROM config.user_emittenti_fiscali WHERE auth_user_id = (SELECT auth_user_id FROM _nuovo);
+UPDATE django.auth_user SET is_active = true WHERE id = (SELECT auth_user_id FROM _nuovo);
+SELECT is(
+    (SELECT format('%s|%s|%s',
+                   script.fn_veste_utilizzabile(idg.id),
+                   EXISTS (SELECT 1 FROM dbops.vw_operatori_senza_emittente v
+                            WHERE v.auth_user_id = idg.auth_user_id),
+                   EXISTS (SELECT 1 FROM dbops.vw_emittenti_non_serviti s
+                            WHERE s.processo_codice = 'PGTAP-PROC-SENZA-UTENTE'
+                              AND s.emittente_fiscale_id = (SELECT emittente_fiscale_id FROM _uef)))
+       FROM anagrafiche.identita_digitali idg
+      WHERE idg.auth_user_id = (SELECT auth_user_id FROM _nuovo)),
+    't|f|t',
+    '10-bis. un utente tecnico acceso senza azienda: tace la vista delle persone, parla quella delle aziende non servite'
+);
+SELECT throws_like(
+    format($$SELECT script.fn_riattiva_utente_tecnico('PGTAP-PROC-SENZA-UTENTE', %L)$$,
+           (SELECT emittente_codice FROM _tec)),
+    'Nessun utente tecnico da riattivare per il processo PGTAP-PROC-SENZA-UTENTE%',
+    '10-ter. ... e senza l''azienda non si riattiva'
+);
+INSERT INTO config.user_emittenti_fiscali (auth_user_id, emittente_fiscale_id)
+SELECT n.auth_user_id, u.emittente_fiscale_id FROM _nuovo n, _uef u;
+
+UPDATE dbops.processi_identita SET attivo = false WHERE auth_user_id = (SELECT auth_user_id FROM _nuovo);
+UPDATE django.auth_user        SET is_active = false WHERE id = (SELECT auth_user_id FROM _nuovo);
+
+UPDATE dbops.processi SET obsoleto_dal = script.fn_data_operativa() WHERE codice = 'PGTAP-PROC-SENZA-UTENTE';
+SELECT throws_ok(
+    format($$SELECT script.fn_riattiva_utente_tecnico('PGTAP-PROC-SENZA-UTENTE', %L)$$,
+           (SELECT emittente_codice FROM _tec)),
+    'P0001',
+    'Il processo PGTAP-PROC-SENZA-UTENTE non puo'' avere un utente tecnico.',
+    '11. il processo ritirato non si riattiva, come non si crea'
+);
+UPDATE dbops.processi SET obsoleto_dal = NULL WHERE codice = 'PGTAP-PROC-SENZA-UTENTE';
+
+DELETE FROM dbops.processi_identita WHERE auth_user_id = (SELECT auth_user_id FROM _nuovo);
+SELECT throws_like(
+    format($$SELECT script.fn_riattiva_utente_tecnico('PGTAP-PROC-SENZA-UTENTE', %L)$$,
+           (SELECT emittente_codice FROM _tec)),
+    'Nessun utente tecnico da riattivare per il processo PGTAP-PROC-SENZA-UTENTE%',
+    '12. senza il legame col processo la coppia e'' rotta: si ferma invece di rispondere «fatto»'
+);
+SELECT is(
+    (SELECT au.is_active FROM django.auth_user au WHERE au.id = (SELECT auth_user_id FROM _nuovo)),
+    false,
+    '12-bis. ... e l''utente resta spento'
+);
+
+INSERT INTO dbops.processi_identita (processo_id, auth_user_id, attivo)
+SELECT p.id, n.auth_user_id, false
+  FROM dbops.processi p, _nuovo n WHERE p.codice = 'PGTAP-PROC-SENZA-UTENTE';
+DELETE FROM anagrafiche.identita_digitali WHERE auth_user_id = (SELECT auth_user_id FROM _nuovo);
+SELECT throws_like(
+    format($$SELECT script.fn_riattiva_utente_tecnico('PGTAP-PROC-SENZA-UTENTE', %L)$$,
+           (SELECT emittente_codice FROM _tec)),
+    'Nessun utente tecnico da riattivare per il processo PGTAP-PROC-SENZA-UTENTE%',
+    '13. ... e senza la veste tecnica pure'
 );
 
 SELECT * FROM finish();

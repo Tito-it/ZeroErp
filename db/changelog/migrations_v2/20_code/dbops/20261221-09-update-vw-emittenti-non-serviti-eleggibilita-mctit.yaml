@@ -1,0 +1,63 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE AZIENDE NON SERVITE LEGGONO L'ELEGGIBILITA' DALLA SUA SEDE
+#   dbops.vw_emittenti_non_serviti. Brief: brief-db-revisione-script §4.2, giro 1b, A2-2.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   La regola «quale processo vuole un utente tecnico» era ricopiata nella WHERE:
+#   ora e' script.fn_processo_ammette_utente_tecnico (20261221-06). Stesse righe,
+#   stesse colonne. La vista resta senza security_invoker, com'e' dal vivo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261221-09-update-vw-emittenti-non-serviti-eleggibilita-mctit.yaml
+
+  - changeSet:
+      id: 20261221-09-update-vw-emittenti-non-serviti-eleggibilita
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.vw_emittenti_non_serviti: i processi che vogliono un utente tecnico da script.fn_processo_ammette_utente_tecnico.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW dbops.vw_emittenti_non_serviti AS
+              SELECT p.codice AS processo_codice,
+                     p.canale,
+                     ef.id     AS emittente_fiscale_id,
+                     ef.codice AS emittente_codice
+                FROM dbops.processi p
+               CROSS JOIN anagrafiche.emittenti_fiscali ef
+               WHERE script.fn_processo_ammette_utente_tecnico(p.classe, p.canale, p.obsoleto_dal)
+                 AND ef.attivo
+                 AND NOT EXISTS (SELECT 1
+                                   FROM dbops.processi_identita pi
+                                   JOIN config.user_emittenti_fiscali uef
+                                     ON uef.auth_user_id = pi.auth_user_id
+                                  WHERE pi.processo_id = p.id
+                                    AND pi.attivo
+                                    AND uef.emittente_fiscale_id = ef.id);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON VIEW dbops.vw_emittenti_non_serviti
+              IS 'Coppie (processo che vuole un utente tecnico, emittente fiscale attivo) per cui quell''utente NON esiste. DEVE restare VUOTA. Copre un guasto che non assomiglia a un errore: senza l''utente il lavoro parte, la RLS mostra zero righe e il run chiude con «FATTO, 0 elaborate», e quell''emittente non viene mai lavorato. Non concede niente: il perimetro lo decide una persona creando l''utente. Quali processi: script.fn_processo_ammette_utente_tecnico (vivi, DOMINIO, su un canale che nessuna persona accoda); i processi CODA girano con l''identita'' dell''operatore che li accoda.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: la versione precedente sta nel changeSet che l'aveva scritta.
+              SELECT 1;

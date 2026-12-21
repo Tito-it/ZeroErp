@@ -1,0 +1,69 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# QUALE PROCESSO PUO' AVERE UN UTENTE TECNICO: UNA REGOLA, UNA SEDE
+#   script.fn_processo_ammette_utente_tecnico, building block nuovo.
+#   Brief: brief-db-revisione-script §4.2, giro 1b, A2-2.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   La regola (processo vivo, DOMINIO, su un canale che nessuna persona accoda)
+#   era scritta nella creazione dell'utente tecnico e in due viste di dbops; la
+#   riattivazione non la chiedeva affatto. Con la riattivazione le copie
+#   sarebbero state quattro: qui diventa una, e le tre si ritirano nello stesso
+#   giro (20261221-07 … -10).
+#
+# -- LA FORMA ------------------------------------------------------------------
+#   Riceve i valori della riga, non il codice del processo: le viste la chiamano
+#   su ogni riga che hanno gia' in mano. STABLE come script.fn_e_obsoleto, che
+#   legge la data operativa. BEGIN ATOMIC: le dipendenze sono nel catalogo.
+#   Il canale CODA resta fuori: li' l'identita' la porta l'operatore che accoda.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261221-06-create-fn-processo-ammette-utente-tecnico-mctit.yaml
+
+  - changeSet:
+      id: 20261221-06-create-fn-processo-ammette-utente-tecnico
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_processo_ammette_utente_tecnico: il processo e' vivo, DOMINIO e su un canale che nessuna persona accoda.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_processo_ammette_utente_tecnico(
+                  p_classe       dbops.processi.classe%TYPE,
+                  p_canale       dbops.processi.canale%TYPE,
+                  p_obsoleto_dal dbops.processi.obsoleto_dal%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              PARALLEL SAFE
+              BEGIN ATOMIC
+                  SELECT COALESCE(p_classe = 'DOMINIO'
+                                  AND p_canale IN ('PGAGENT', 'COMMAND', 'CODA_AUTOMATICA')
+                                  AND NOT script.fn_e_obsoleto(p_obsoleto_dal), false);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_processo_ammette_utente_tecnico(dbops.processi.classe%TYPE, dbops.processi.canale%TYPE, dbops.processi.obsoleto_dal%TYPE)
+              IS 'Un processo di dbops.processi puo'' avere un utente tecnico? true se e'' vivo (script.fn_e_obsoleto), di classe DOMINIO e su un canale che nessuna persona accoda: PGAGENT, COMMAND, CODA_AUTOMATICA. Il canale CODA no: li'' l''identita'' la porta l''operatore che accoda, e una tecnica cancellerebbe il suo nome. Riceve i valori della riga; un valore assente che serve a decidere vale no. Sede unica della regola: la leggono script.fn_applica_crea_utente_tecnico, script.fn_riattiva_utente_tecnico, dbops.vw_emittenti_non_serviti e dbops.vw_processi_dominio_senza_identita.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: la versione precedente sta nel changeSet che l'aveva scritta.
+              SELECT 1;

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.forme_giuridiche`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -93,7 +93,7 @@ Il modello prevede sia:
 * `stato_id` (FK stabile e normalizzata)
 * `stato_iso2` (dato comodo e leggibile)
 
-Con un trigger di sync (come già avviene su `config.tipi_soggetto_dettaglio`), `stato_iso2` può essere mantenuto coerente rispetto a `stato_id`.
+`stato_iso2` è una copia, e la tengono due trigger: [script.trgfn_sync_stato_iso2](/dbzero/script/funzioni/trgfn_sync_stato_iso2) quando si scrive la riga, [config.trgfn_stati_propaga_codice_iso2](/dbzero/config/funzioni/trgfn_stati_propaga_codice_iso2) quando cambia il codice dello stato. Lo stesso vale per `config.tipi_soggetto_dettaglio`.
 
 > Scopo: evitare dati incoerenti e supportare import/migrazioni per-paese.
 

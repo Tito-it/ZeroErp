@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_e_obsoleto`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,8 +37,8 @@ server, e la data di ritiro stessa è già un giorno di ritiro.
 ### Test
 
 * `test-emittente-ritirato-v1.sql`, `test-conto-bancario-ritirato-v1.sql` — ritirata oggi sì, con una data futura no.
-* `test-processo-vivo-v1.sql` — i lettori del ritiro dei processi chiamano questa funzione e non guardano la sola
-  presenza della data.
+* `test-processo-vivo-v1.sql` — i lettori del ritiro dei processi chiamano questa funzione, direttamente o con
+  `script.fn_processo_ammette_utente_tecnico`, e non guardano la sola presenza della data.
 
 ---
 

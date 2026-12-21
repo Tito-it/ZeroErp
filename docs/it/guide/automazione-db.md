@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -971,6 +971,10 @@ Il trigger viene applicato alla tabella target come `BEFORE INSERT OR UPDATE OF 
 * Campi alfanumerici: `NULL` o stringa vuota
 
 Il nome della sequenza è **sempre derivato** come `<schema>.<tabella>_<colonna>_seq`.
+
+⛔ **Quando le cifre finiscono, il generatore si ferma.** Un numero che non sta in `lunghezza_numero` solleva `E_CODICE_CIFRE_ESAURITE`: tagliarlo ripeterebbe un codice già dato. Si alza `lunghezza_numero` nella configurazione, e la generazione riprende.
+
+⛔ **Una tabella ha un generatore solo.** Funzione e trigger generati portano il nome della tabella, e due righe di configurazione sulla stessa tabella si sovrascriverebbero: la coppia `schema_tabella`, `nome_tabella` è unica.
 
 ### 7.3 Naming oggetti generati
 
