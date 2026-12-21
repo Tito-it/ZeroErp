@@ -182,9 +182,10 @@ Il testo della mail lo compone l'applicazione dal template `INVIO_DOCUMENTO`, ri
 sorgente del documento (vedi [Creare un override per tipo di documento](#creare-un-override-per-tipo-di-documento)):
 tipo, numero e data del documento vengono dal catalogo delle sorgenti (`config.sorgenti.etichetta`,
 `script.fn_sorgente_documento`), controparte e azienda dalla loro ragione sociale, l'operatore è
-chi apre la bozza. ⚠️ La **data del documento** il database la rende, ma l'applicazione non la
-passa ancora al modello: fino ad allora `{{documento_data}}` resta scritto nella bozza, il drawer
-lo segnala, e l'operatore lo corregge prima di inviare.
+chi apre la bozza. La **data del documento** arriva al modello nel formato delle date di stampa
+(giorno-mese-anno). ⚠️ Un tipo di documento che non ha una data la rende vuota: allora
+`{{documento_data}}` resta scritto nella bozza, il drawer lo segnala, e l'operatore lo corregge
+prima di inviare.
 
 **Quando un documento non si può spedire.** La lista dei documenti stampati mostra l'azione
 «Invia per email» con il suo motivo di blocco, letto da `documenti.vw_documenti_generati_azioni`:
@@ -211,8 +212,10 @@ che verrà riprovato non lascia eventi.
 **Il drawer di composizione** («Invia per email», dal menu di riga della lista delle stampe):
 
 * all'apertura **nasce la bozza**, di reparto (la vedono i colleghi del reparto; chi non ha un
-  reparto la riceve personale). La scelta fra reparto e personale il database la accetta, ma nel
-  drawer non c'è ancora;
+  reparto la riceve personale);
+* **chi la vede**: la scelta fra «il reparto» e «solo io», accesa per chi ha scritto la bozza. Ogni
+  scelta è scritta subito, e a video va l'ambito della bozza che torna: chi non ha un reparto e
+  sceglie il reparto resta personale, e il drawer lo dice;
 * **destinatari**: il campo «A» parte dal contatto predefinito; i proposti si usano come «A» o
   «CC» con un clic, e un indirizzo si può scrivere a mano (non entra nei contatti);
 * **oggetto e testo** dal modello. Il testo si modifica **semplice**: paragrafi separati da una

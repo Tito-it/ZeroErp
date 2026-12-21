@@ -32,11 +32,17 @@
 // ⛔ Formati, limiti, azienda e controparte degli allegati li giudica il DB:
 //    qui non c'e' un elenco di MIME ammessi, il rifiuto arriva col suo
 //    messaggio.
-// ⚠️ L'ambito e' quello di default della rotta, REPARTO (D-2: la vedono i
-//    colleghi; chi non ha un reparto la riceve personale dal verbo). La scelta
-//    «personale» in composizione aspetta il DB: il verbo di modifica della
-//    bozza non ammette `ambito`, e la bozza nasce all'apertura (richiesta nel
-//    brief §7-bis).
+// ⭐ L'AMBITO SI SCEGLIE IN COMPOSIZIONE (D-36 … D-39, 2026-12-21). La bozza
+//    nasce con quello di default della rotta, REPARTO (D-2: la vedono i
+//    colleghi); l'AUTORE la passa a personale e indietro, e ogni scelta e'
+//    scritta subito (un PATCH del solo `ambito`, come un allegato). Reparto e
+//    account li decide il database.
+// ⛔ L'ambito a video e' quello della bozza che TORNA, mai quello chiesto: chi
+//    non ha un reparto e chiede REPARTO resta personale (D-37), e lo si dice.
+// ⚠️ La scelta e' spenta per chi non e' l'autore: e' cortesia, la regola la fa
+//    il verbo (`E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE`). Oggi il drawer compone solo
+//    bozze appena nate, quindi dell'operatore; il confronto serve il giorno in
+//    cui una bozza si riprende.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
@@ -44,12 +50,14 @@ import Textarea from 'primevue/textarea'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
+import SelectButton from 'primevue/selectbutton'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import PdfDocumentiSorgenteDialog from './PdfDocumentiSorgenteDialog.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
 import { useFileDownload } from '../../core/composables/useFileDownload'
 import { useNotify } from '../../core/composables/useNotify'
+import { useAuthStore } from '../../stores/auth'
 import {
   allegaDocumentoBozza, allegaFileBozza, annullaBozza, creaBozzaDaDocumento,
   downloadEmailAllegato, getBozza, inviaBozza, modificaBozza, togliAllegatoBozza,
@@ -76,10 +84,11 @@ const notify = useNotify()
 const { execute } = useApiHandler()
 const { confirmAction } = useConfirmAction()
 const { download } = useFileDownload()
+const auth = useAuthStore()
 
 // Una variabile del template che il backend non ha potuto rendere resta
-// scritta `{{nome}}` (oggi la data del documento, richiesta al DB): va detto
-// prima che parta.
+// scritta `{{nome}}` (la data, per un documento il cui tipo non ne ha una):
+// va detto prima che parta.
 const VARIABILE_NON_RESA = /\{\{\s*[\w.]+\s*\}\}/
 
 const bozza = ref(null)
@@ -119,6 +128,41 @@ function payloadDaForm(f) {
 }
 
 const allegati = computed(() => bozza.value?.allegati || [])
+
+// ── Ambito ───────────────────────────────────────────────────────────────────
+
+// I due ambiti che si scelgono (D-39). Una bozza con un altro ambito (SISTEMA)
+// non ha la scelta: il verbo la rifiuterebbe.
+const AMBITO_REPARTO = 'REPARTO'
+const AMBITO_PERSONALE = 'OPERATORE'
+const opzioniAmbito = computed(() => [
+  { value: AMBITO_REPARTO, label: t('documenti.email.ambito_reparto') },
+  { value: AMBITO_PERSONALE, label: t('documenti.email.ambito_personale') },
+])
+const ambitoSceglibile = computed(
+  () => opzioniAmbito.value.some((o) => o.value === bozza.value?.ambito),
+)
+const sonoAutore = computed(() => {
+  const io = auth.user?.utente?.auth_user_id ?? null
+  return io != null && bozza.value?.creato_da_user_id === io
+})
+
+// Scopo: scrive subito l'ambito scelto e mostra quello della bozza che torna.
+//        Il form resta quello che l'operatore sta scrivendo. Un rifiuto lo
+//        dice il toast di `execute`, e l'ambito a video non si muove.
+async function onAmbito(scelto) {
+  // `null` e' il clic sull'opzione gia' accesa: non c'e' un ambito vuoto.
+  if (!scelto || !bozza.value || scelto === bozza.value.ambito) return
+  lavoro.value = true
+  try {
+    const b = await execute(() => modificaBozza(bozza.value.id, { ambito: scelto }))
+    if (!b) return
+    applicaBozza(b)
+    if (b.ambito !== scelto) notify.info(t('documenti.email.ambito_senza_reparto'))
+  } finally {
+    lavoro.value = false
+  }
+}
 const destinatarioValido = computed(() => isEmailValid(form.value.destinatario.trim()))
 const testoIncompleto = computed(
   () => VARIABILE_NON_RESA.test(form.value.testo) || VARIABILE_NON_RESA.test(form.value.oggetto),
@@ -469,6 +513,24 @@ function confermaUscita(chiudi) {
         <Message v-if="testoIncompleto" severity="warn" :closable="false">
           {{ t('documenti.email.testo_incompleto') }}
         </Message>
+
+        <!-- Chi vede la mail: il reparto o solo chi la scrive. `allow-empty`
+             spento: un ambito c'e' sempre. -->
+        <div v-if="ambitoSceglibile" class="form-field">
+          <label>{{ t('documenti.email.ambito') }}</label>
+          <SelectButton
+            :model-value="bozza.ambito"
+            :options="opzioniAmbito"
+            option-label="label"
+            option-value="value"
+            :allow-empty="false"
+            :disabled="!sonoAutore || lavoro"
+            @update:model-value="onAmbito"
+          />
+          <small class="app-field-hint">
+            {{ sonoAutore ? t('documenti.email.ambito_hint') : t('documenti.email.ambito_solo_autore') }}
+          </small>
+        </div>
       </div>
 
       <div class="app-drawer-section">

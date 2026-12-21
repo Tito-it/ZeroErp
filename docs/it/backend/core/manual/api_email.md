@@ -437,13 +437,17 @@ controparte dal documento, reparto (`REPARTO` senza reparto diventa `OPERATORE`)
 destinatario predefinito della controparte e **tutti i file della stampa** come allegati
 `DOCUMENTO` (citati, non copiati).
 
-⚠️ `documento_data` aspetta il DB: il catalogo delle sorgenti non dichiara la data del
-documento (richiesta al team DB, brief §7-bis). Finche' non arriva, `{{documento_data}}`
-resta scritto nella bozza e l'operatore lo corregge prima di confermare.
+`documento_data` (dal 2026-12-21, D-34) e' la data del documento che il catalogo delle
+sorgenti dichiara (`script.fn_sorgente_documento.documento_data`), resa nel formato delle
+date di stampa (`format_date`, `DD-MM-YYYY`). ⚠️ Un tipo di documento senza data la rende
+NULL: la variabile non si passa vuota, `{{documento_data}}` resta scritto nella bozza e
+l'operatore lo corregge prima di confermare.
 
 Risposta: `{"bozza": {...}, "destinatari_proposti": [...]}` (vedi sotto). Rifiuti del DB:
 `E_EMAIL_DOCUMENTO_NON_TROVATO` (404), `E_EMAIL_DOCUMENTO_SENZA_FILE` (409),
-`E_EMAIL_AZIENDA_NON_SCELTA` (409: il super admin senza azienda scelta, D-31).
+`E_EMAIL_AZIENDA_NON_SCELTA` (409: il super admin senza azienda scelta, D-31),
+`E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` (500, tecnico: un `ambito` che non e' `REPARTO` ne'
+`OPERATORE`; dal 2026-12-21 al posto di `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`, ritirato).
 
 ### Destinatari proposti
 
@@ -477,11 +481,23 @@ GET   /api/v1/core/email/outbox/{id}/
 PATCH /api/v1/core/email/outbox/{id}/
 ```
 
-GET include lista allegati. PATCH (`config.fn_email_bozza_modifica`) accetta: `oggetto`,
+GET include lista allegati. La bozza porta `ambito`, `unita_organizzativa_id` (il reparto, NULL
+se personale) e `creato_da_user_id` (l'autore: il drawer ci accende la scelta dell'ambito).
+PATCH (`config.fn_email_bozza_modifica`) accetta: `oggetto`,
 `corpo_html`, `corpo_testo`, `destinatari_cc`, `destinatario` (vuoto = NULL: una bozza puo'
-non averlo ancora); un campo fuori elenco e' `E_CAMPO_NON_AMMESSO` dal verbo. Restano del
-backend due regole della rotta: `destinatari_cc` e' una lista di stringhe, e un PATCH senza
+non averlo ancora), `ambito`; un campo fuori elenco e' `E_CAMPO_NON_AMMESSO` dal verbo. Restano
+del backend due regole della rotta: `destinatari_cc` e' una lista di stringhe, e un PATCH senza
 campi e' un 400 (`E_OUTBOX`).
+
+**L'ambito in composizione** (dal 2026-12-21, D-36 … D-39). `ambito` vale `REPARTO` o
+`OPERATORE` (minuscole ammesse, come nella `POST` che fa nascere la bozza: il backend le porta in
+maiuscolo), e lo cambia **solo l'autore** della bozza: un altro riceve
+`E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE` (403), super admin compreso. Un `SISTEMA` chiesto, o una
+bozza `SISTEMA` da cambiare, e' `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` (tecnico: il drawer non lo
+propone). Reparto e account non si passano: li ricalcola il database come alla nascita
+(`config.fn_email_ambito_bozza`). ⚠️ La risposta e' la bozza **riletta**, e il suo `ambito` e'
+quello vero: chi non ha un reparto e chiede `REPARTO` resta `OPERATORE` (D-37), senza errore.
+Il client mostra l'ambito della risposta, non quello chiesto.
 
 Bozza inesistente (o fuori perimetro) esce con `E_EMAIL_BOZZA_NOT_FOUND`, HTTP
 **404**: le due cose escono uguali, di proposito. Una bozza che non e' piu' `DRAFT`
@@ -664,6 +680,8 @@ bozza e dai guard del registro; arrivano all'envelope con la classe del catalogo
 | `E_EMAIL_BOZZA_NOT_FOUND` | 404 | bozza inesistente o fuori perimetro |
 | `E_EMAIL_NON_BOZZA` | 409 | la mail non e' piu' in bozza: modifica, invio, annullo, allegati |
 | `E_CAMPO_NON_AMMESSO` | 400 | un campo fuori elenco nella creazione o nella modifica della bozza |
+| `E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE` | 403 | l'ambito di una bozza lo cambia solo chi l'ha scritta (D-36) |
+| `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` | 500 | errore tecnico: un ambito che non e' `REPARTO` ne' `OPERATORE`, chiesto o gia' sulla bozza (D-39). Dal 2026-12-21 sostituisce `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`, ritirato |
 | `E_EMAIL_BOZZA_SENZA_DESTINATARIO` | 400 | conferma di una bozza senza destinatario |
 | `E_EMAIL_ACCOUNT_NON_CONFIGURATO` | 500 | nessun account email acceso da cui spedire |
 | `E_EMAIL_TEMPLATE_NON_CONFIGURATO` | 500 | nessun template per l'invio, dopo il ripiego (codice del backend) |
