@@ -12,6 +12,8 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-21 (chiusa la scala di `vendite_contabili_righe.importo`, già nel DB: la voce passa all'archivio).
+>
 > Ultima revisione: 2026-12-14 (i debiti di `brief-db-accessi-area-clienti` sono chiusi col loro brief: la voce
 > tiene D-M6 e il collaudo, il pezzo chiuso passa all'archivio).
 >
@@ -330,22 +332,8 @@
   `E_CONTABILE_EMITTENTE_OBBLIGATORIO` in mezzo alla pipeline. La strada è che
   la madre dei fondi passi `p_emittente_fiscale_id` dall'emittente della
   **fattura**. Da decidere con Tid, un changeSet
-- **La scala di `vendite_contabili_righe.importo`** (DB, **P-8**, ereditata il
-  2026-09-18 dalla chiusura di `work-done/2026/brief-db-distinta-ricerca-rate.md`,
-  §4-bis.10): la colonna è `numeric` **senza scala** (`20260213-10`), quindi una
-  riga con quattordici decimali — la sottrazione in virgola mobile di un client —
-  entra com'è, e il guard di capienza la rifiuta su un importo che *era* lo
-  spazio. Il FE arrotonda ai centesimi dal 17-09, ma la regola vale per
-  **qualunque** client. Raccomandazione scritta nel brief: un
-  `CHECK (importo = round(importo, 2))` che **rifiuta** (AGENTS.md: «non
-  normalizzare silenziosamente»), non un typmod `numeric(18,2)` che arrotonda
-  in silenzio; `fatture_scadenze.importo` resta `numeric(18,6)` come i totali di
-  documento. Un changeSet `00_schema` con `expectedResult: 0` sulle righe che
-  non passerebbero. ✅ **DECISA da Tid il 2026-09-18 sera: strada A, il
-  `CHECK` che rifiuta.** Da domanda a lavoro del team DB (`pagamenti`,
-  un changeSet); nessun impatto BE/FE — il FE arrotonda già ai centesimi
 - **Su quale documento si può registrare un incasso** (DB, **Q-4**, ereditata
-  il 2026-09-18 dallo stesso brief, registro del 18-09): Tid vuole nel picker
+  il 2026-09-18 da `work-done/2026/brief-db-distinta-ricerca-rate.md`, registro del 18-09): Tid vuole nel picker
   delle rate «solo le definitive, inviate a SDI — ma faremo poi». È un
   predicato di **dominio** e la sede è **una**, a DB, letta dalla lista **e**
   dal guard della riga: oggi `trgfn_vendite_contabili_righe_guard_rata` non

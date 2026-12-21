@@ -3,6 +3,7 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
+> Ultima revisione: 2026-12-21 (incassi: il brief riletto sul catalogo, il cantiere è costruito e resta il collaudo a video; archiviato il piano della ricerca rate; chiusa la scala dell'importo).
 > Ultima revisione: 2026-12-20, notte (reseller: il giro DB di §6.6.8, `20261219-66` … `-71`, applicato e committato; riparte il BE/FE).
 > Ultima revisione: 2026-12-20 (revisione dello schema `script`: analisi critica del piano dei giri, brief corretto; tutte le decisioni Q-S-1 … Q-S-22 prese, riparte Tid col via al giro 1a).
 > Ultima revisione: 2026-12-20 (revisione dello schema `script`: aperto il brief col censimento delle nove aree; tolte le righe di due brief già archiviati il 2026-12-10, righe del documento e test di ruolo delle policy).
@@ -349,7 +350,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **La porta dell'esito ancora aperta** [DB]
 - **`zeroerp_log` in CI non ha `USAGE` su `dbops`: ogni test Django lavora con `tx_id = uuid_nil`** [DB+CI]
 - **La distinta del fondo fattura fuori lotto** [DB]
-- **La scala di `vendite_contabili_righe.importo`** [DB]
 - **Su quale documento si può registrare un incasso** [DB]
 - **«Riavvia» un servizio dall'interfaccia** [DB + deploy + BE]
 - **Il Giornale eventi non è multi-emittente** [DB]

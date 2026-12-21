@@ -1,5 +1,33 @@
 # Cantiere contabili di pagamento — posting e abbinamento rata ↔ incasso
 
+## ⏭️ Chi riparte — aggiornato al 2026-12-21
+
+**Riparte: Tid**, col collaudo a video. Il cantiere è costruito (DB, backend e frontend): registrazione, abbinamento alla
+rata, perimetro per azienda, code di lavoro, sistemazioni. Restano gli sviluppi che lo usano, nessuno iniziato.
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | Tid, con un operatore | Il collaudo a video. Un difetto trovato apre un brief nuovo | [copione](collaudo-in-app-incassi-distinte-e-sistemazioni.md) | — |
+| 2 | team BE/FE | Lo scadenzario: la pagina, coi crediti da rimborsare (D8 b). La rotta `GET /pagamenti/rate/` c'è | §3.4 | il via di Tid |
+| 3 | team BE/FE | Le scadenze nel portale clienti: manca l'endpoint, le policy di lettura del cliente ci sono | §3.3 | il via di Tid |
+| 4 | sessione DB | Il blocco `2.4 DatiPagamento` del payload FatturaPA | §3.2 | la ripresa del cantiere SDI |
+| 5 | da assegnare | L'import del flusso bancario (D6) e l'abbinamento automatico (D4) | §4-bis | il via di Tid |
+| 6 | sessione DB, poi BE | R-16.2 e R-16.3: chi può chiedere una transizione, e la regola del contenuto fermo in una sede sola | §2-bis, D16-D18 | un lavoro che riapra quegli oggetti |
+
+**Decisioni aperte di Tid:** il riferimento di pagamento in fattura (§3.6), ancora una proposta.
+**Residui che stanno altrove**, nel [registro](registro-residui-aperti.md): su quale documento si può registrare un incasso
+(Q-4, aspetta SDI).
+**Da committare:** niente.
+
+> ⚠️ **Come si legge il resto.** Il modello in vigore sta nella guida [gestione-dei-pagamenti](/guide/gestione-dei-pagamenti).
+> Questo documento conserva le **decisioni** col loro perché (§2-bis, §3-bis) e ciò che resta da fare (§3, §4-bis). Le misure
+> del terreno in §1, §1-bis, §2 e §7 sono di agosto 2026, prima della costruzione: ognuna porta in testa il suo esito.
+>
+> **Guide verificate** (2026-12-21): `gestione-dei-pagamenti`, coerente. `fatturazione` e `termini-di-pagamento` non sono state
+> rilette: questo giro aggiorna il solo brief, nessun oggetto cambia.
+
+---
+
 > ⭐ **Dal 2026-08-09 questo non è più un promemoria: è il brief del cantiere
 > «contabili di pagamento».** Nato il 02-08 come elenco di cose lasciate
 > indietro, dichiarava di sé *«non è un piano e non contiene decisioni»*. Ora le
@@ -33,6 +61,8 @@
 > tutt'altro mestiere. I due nomi si somigliano e chi li confonde progetta la
 > cosa sbagliata.
 >
+> ⚠️ **L'ordine qui sopra** al 2026-12-21: il passo 1 è costruito; 2 e 3 aspettano la ripresa di SDI (§3.2).
+>
 > **Fonti**: `brief-db-generazione-scadenze-fattura.md` §6 e §7 (chiuso),
 > `dbzero/vendite/manual/fatture_scadenze.md`, `guide/gestione-dei-pagamenti.md`.
 >
@@ -55,6 +85,9 @@
 > | §1-bis **B-2** | «postare una riga non abbinata produrrebbe una violazione NOT NULL (23502)» è **falso**: il trigger di mirror ha **già** il guard e solleva un `P0001`. 🔴 Il difetto vero è un altro — solleva `E_GENERICO`, come **tutte e quattro** le funzioni di `pagamenti` |
 > | §7 | La «metà fondi» della slice 1 **è fatta** (Fasi A/B/C/E/F applicate il 15-16/08), e con essa cade il riquadro rosso sulla sua scadenza. ⭐ **La dipendenza si è invertita**: ora è la **Fase D** del cantiere fondi ad aspettare il processo rimborsi di `pagamenti` (§4-bis **D8 b**) |
 >
+> ✅ **Tutto chiuso**: quel piano è eseguito e archiviato, e i centri di riscossione sono cinque, seminati da CSV. Il
+> capoverso che segue è storia.
+>
 > 🔴 E aggiunge **cinque difetti nuovi** che questo brief non conosce, tre dei
 > quali **bloccano la slice 1** — il più grave: `pagamenti.centri_riscossione`
 > **non può contenere più di due righe**, quindi il passo 3 di §2-bis D9-d-1
@@ -63,6 +96,9 @@
 ---
 
 ## 1. Il pezzo mancante, in una frase
+
+> ✅ **Superato** (riletto il 2026-12-21): `scadenza_id` esiste su `pagamenti.vendite_contabili_righe` e su
+> `pagamenti.vendite_movimenti`, con la chiave esterna. L'incasso si aggancia alla rata.
 
 **Un incasso è agganciato alla fattura, non alla rata.**
 
@@ -80,6 +116,12 @@ anello mancante, ed è la ragione per cui vanno riprese insieme e in quest'ordin
 ---
 
 ## 1-bis. 🔴 Il pezzo mancante è **due**, non uno (rimisurazione 2026-08-09)
+
+> ✅ **Superato** (riletto il 2026-12-21). La registrazione è `pagamenti.fn_posta_contabile`, che crea il movimento e porta la
+> riga a `POSTATA` nella stessa transazione (B-1). Lo stato della riga è legato ai dati da
+> `trgfn_vendite_contabili_righe_guard_stato_dati` (B-2). La lettura è filtrata per azienda (B-3, §4). Una riga registrata
+> senza fattura oggi è ammessa: è un incasso `DA_ATTRIBUIRE` (Q8 (d)), e il suo movimento non ha fattura. Il testo sotto
+> resta per il ragionamento.
 
 Il promemoria del 02-08 dice «manca l'aggancio alla rata». È vero, e **non è
 tutto**: manca anche il gradino prima.
@@ -232,6 +274,11 @@ che nessuno lo fermi. Dettaglio e conseguenze in §4.
 
 ## 2. Stato di partenza, misurato
 
+> ⚠️ **È la fotografia di agosto 2026, prima della costruzione.** Al 2026-12-21, letto dal catalogo: `compensazioni` è diventata
+> `sistemazioni`; `centri_riscossione` ha cinque righe di seme (BANCA, POSTE e CASSA oltre ai due interni); gli stati di riga
+> sono otto, con `DA_ATTRIBUIRE`; la row security è attiva su sei tabelle; i codici di errore, l'app Django e le pagine del
+> frontend esistono. Lo schema `contabilita` resta vuoto e fuori perimetro.
+
 > 🔴 **La tabella del 02-08 era in tre punti sbagliata** e va letta nella
 > versione qui sotto. La causa dell'errore è annotata in §5 perché è una trappola
 > ripetibile, non una svista.
@@ -355,7 +402,7 @@ prima della scrittura.*
 > rata** per gestire un importo sbagliato. Il caso «una riga arrivata da fuori,
 > da spalmare» esiste solo con l'**import** (D6), che non è in perimetro.
 
-**Cosa comporta:**
+**Cosa comporta** (✅ costruito; la quadratura è la capienza di D14-c, che segnala e si forza):
 
 - guard di **quadratura**: Σ delle righe abbinate a una rata ≤ importo della
   rata. ⚠️ Serve in ogni caso: **è un costo del problema, non della scelta**.
@@ -881,6 +928,9 @@ corregge perché è successo.
 
 #### d) ⚠️ Due difetti trovati verificando, da sanare nella slice 1
 
+> ✅ **Sanati tutti e due** (riletto il 2026-12-21): i centri hanno CSV e loader, con BANCA, POSTE e CASSA; lo stato della
+> distinta è `NOT NULL`.
+
 **D9-d-1 — 🔴 I centri di riscossione non sono seminati: sono stati inseriti a
 mano.**
 
@@ -982,6 +1032,11 @@ più accadere.
 ---
 
 ### D5 ✅ Il perimetro dei soldi non attribuiti si deriva **dal conto di incasso**
+
+> ✅ **Costruita** (riletta il 2026-12-21). `enti_incasso.soggetto_ruolo_conto_bancario_id` è obbligatoria; un conto di incasso
+> appartiene a un solo soggetto su tutte e due le porte (`ex_src_bancari_conto_incasso_un_solo_soggetto`,
+> `ex_scb_conto_incasso_un_solo_soggetto`); ogni distinta ha la sua azienda. Le mancanze elencate sotto sono di agosto. Resta la
+> configurazione dei canali reali, che è un dato.
 
 **Il problema.** Quando 1.000 € arrivano in banca non hanno ancora una fattura, e
 il perimetro dell'operatore si risolve **dalla fattura**. Applicare la regola
@@ -1096,6 +1151,10 @@ solo **esporla** dove si sceglie il conto — richiesta BE-11 nel piano DB.
 
 ### 3.0 🔴 Posting riga contabile → movimento — **nuovo, 2026-08-09**
 
+> ✅ **Fatta**: `pagamenti.fn_posta_contabile`. Rispetto al testo sotto, registrare chiude sempre la distinta e una `SOSPESA`
+> si registra come incasso da attribuire; un errore si corregge **ripensando** la riga (`fn_ripensa_righe`), non con una
+> distinta di segno opposto scritta a mano (Q8 (d), riquadro in testa a §2-bis).
+
 Aggiunto alla rimisurazione. È il gradino che mancava sotto la 3.1: senza, la
 metà «incasso» del modello non produce mai un movimento e il saldo finanziario
 resta finto.
@@ -1122,6 +1181,9 @@ stato `STORNATA` è **ritirato**. Nessuna domanda residua.
 
 ### 3.1 🔴 Riconciliazione rata ↔ incasso — è il prerequisito di tutto il resto
 
+> ✅ **Fatta**: l'aggancio è sulla riga, e il residuo per rata si legge da `pagamenti.fn_get_saldi_rate`. L'abbinamento
+> automatico resta fuori (D4, §4-bis).
+
 L'unico lavoro **strutturale** dell'elenco (insieme alla 3.0, che ne è il
 gradino). Le altre tre voci si sbloccano da sole quando questa atterra.
 
@@ -1146,6 +1208,11 @@ Restano da definire in fase di scrittura:
 
 ### 3.2 ⏸️ Blocco `2.4 DatiPagamento` del payload FatturaPA
 
+> ⏸️ **Ancora da fare** (riletto il 2026-12-21: `fn_prepare_sdi_payload` non nomina né `DatiPagamento` né le scadenze). Il
+> cantiere SDI è sospeso da Tid dal 2026-08-05. Alla ripresa c'è una domanda da sciogliere: che cosa si scrive quando il totale a
+> pagare e la sua rata sono **negativi** per un riporto più grande della fattura. È nel
+> [registro](registro-residui-aperti.md), voce «Builder XML SDI».
+
 **Ora possibile**, perché le rate esistono. Verificato il 02-08 e
 **riconfermato il 09-08**: `fn_prepare_sdi_payload` **non nomina mai** né
 `DatiPagamento` né le scadenze — il blocco non è generato.
@@ -1164,6 +1231,10 @@ renderebbe esatto l'abbinamento automatico (D4). Da tenere presente scrivendolo.
 
 ### 3.3 ⏸️ Portale clienti — `GET /api/portale/scadenze/`
 
+> ⏸️ **Ancora da fare, e il prerequisito è caduto** (riletto il 2026-12-21). La 3.1 c'è, e la veste `CLIENTE` legge già le rate e
+> i movimenti delle proprie fatture (policy `rls_fatture_scadenze_ba_ownership` e `rls_vendite_movimenti_ba_ownership`). Manca
+> l'endpoint. ⚠️ Con quella veste `in_lavorazione` è sempre zero, perché il cliente non vede le distinte: non va mostrato.
+
 Endpoint previsto e mai scritto (al 09-08 `apps/portale/` lo nomina solo in un
 commento di `urls.py`/`views.py`, fra i «futuri endpoint MVP»). Senza la 3.1
 mostrerebbe **il piano rate e basta**, senza poter dire quali rate siano già
@@ -1171,6 +1242,10 @@ pagate: su un portale rivolto al cliente è un difetto grave, perché la domanda
 che il cliente si fa è esattamente quella.
 
 ### 3.4 ⏸️ Lista scadenze / scadenzario
+
+> ⏸️ **Stato al 2026-12-21**: la rotta `GET /pagamenti/rate/` e la lista `pagamenti.rate` ci sono, usate dalla scelta delle rate
+> nella distinta. Manca la pagina: nessuna voce del router la apre. I capoversi che dicono «non esiste alcuna lista scadenze»,
+> «richiede la 3.1» e «non esiste una rotta scadenze paginata» sono di agosto.
 
 > **2026-12-17 (Tid): lo scadenzario mostra anche i crediti da rimborsare**, cioè le rate negative con un residuo, come quella di
 > una nota di credito sotto la soglia minima. È la D8 (b) di §4-bis, rimandata qui. Oggi nessun elenco li mostra: «Eccedenze» tiene
@@ -1242,6 +1317,10 @@ lista.
 
 ### 3.5 ⏸️ `sepa_mandati` — pezzo di modello orfano (nuovo, 2026-08-09)
 
+> ✅ **Chiusa** (riletta il 2026-12-21): la tabella è nella guida `gestione-dei-pagamenti`, è descritta con i conti in
+> [gestione-conti-bancari](/guide/gestione-conti-bancari) e ha la sua pagina `manual/`. L'incasso con addebito diretto SEPA
+> resta uno sviluppo futuro.
+
 `pagamenti.sepa_mandati` esiste con vincoli, stati (`IN_VALIDAZIONE`/`ATTIVO`/…),
 formato UMR, snapshot IBAN e **due indici unici parziali** sul mandato attivo per
 `(billing_account, schema)` e `(istanza_utility, schema)`.
@@ -1258,6 +1337,9 @@ alla 3.0/3.1.
 ---
 
 ### 3.6 💡 Riferimento di pagamento in fattura — **proposta**, non ancora decisa
+
+> 💡 **Ancora una proposta** al 2026-12-21: nessuna funzione e nessun documento la usa. Decide Tid; il momento naturale è la
+> ripresa del blocco `2.4` (§3.2).
 
 > Aggiunta il 2026-08-09 su richiesta di Tid, ragionando su D4. **È una
 > proposta**: sta qui perché è a cavallo fra due attività (l'abbinamento
@@ -1421,6 +1503,10 @@ una colonna **bloccata** (`E_FONDO_ATTO_IMMUTABILE`), la generazione è
 *create-only*, e un atto esistente in qualunque stato blocca ogni nuova proposta.
 
 #### 🔴 Ma la scelta lascia un caso senza destinazione, e va saputo adesso
+
+> ✅ **La destinazione c'è**: il residuo che cambia segno entra in `pagamenti.vw_eccedenze_da_sistemare`, e si chiude con una
+> sistemazione (D15). La regola «il fondo non insegue» vale; in più, se la sorgente non è ancora definitiva e viene pagata prima del
+> trasferimento, un fondo automatico **cade intero**, non si riduce (guida, «Il fondo fattura visto dagli incassi»).
 
 Se il fondo nasce a 20 e **poi** il cliente paga 11, la sorgente ha ricevuto 31
 contro un documento da 20. Il fondo non si tocca (è la decisione), quindi restano
@@ -2036,8 +2122,8 @@ decisioni — si prendono quando un cantiere le incontra, non prima.
 | | Residuo | Cosa c'è oggi | La decisione da prendere |
 | --- | --- | --- | --- |
 | **R-16.1** ✅ chiusa da Q11 (a) e Q20 (a), 2026-12-13 … 15 (riquadro in testa a §2-bis) | I **fatti** di una riga sotto una distinta **finale** restano modificabili da SQL | Sotto `CHIUSA`/`ANNULLATA` il guard del contenuto (porta 2) **tace di proposito**: la sede è `guard_distinta_finale`, che ferma stato e nuove righe ma lascia «le altre scritture su una riga già lì». Quindi l'`importo` di una riga `POSTATA` — col suo movimento — si cambia da SQL. Nessun verbo del BE lo fa | Fatti immutabili sotto una finale, **per ogni origine**? È la stessa classe di D12-d (immutabile ha tre porte) portata sui fatti della riga. Brief figlio §8 |
-| **R-16.2** | «Chi può chiedere» una transizione vive nel BE, non nella matrice | Le due matrici (`transizioni_stati_contabile{,_riga}`, seed `20260821-31`) hanno `meta = {"manuale": false}` su ogni riga; il vocabolario dei richiedibili sta in `STATI_*_RICHIEDIBILI` (Python) e BE-5 lo interseca con la matrice | Seminare `manuale`, `action_key`, `label_key` (il `CHECK ck_transizioni_*_meta_ui` è già pronto) e far leggere al BE **solo** la matrice — la forma degli otto domini con `fn_available_actions_*`. Brief figlio §10.2-2 |
-| **R-16.3** | Il motivo 3 («contenuto fermo sotto `VALIDATA`») è scritto **tre volte** | `fn_check_riga_contabile_eliminabile` (motivo 3), `trgfn_vendite_contabili_righe_guard_contenuto` porta 2 (sull'`INSERT` non c'è una riga da passare alla check) e `contenuto_modificabile` nel BE (`BOZZA ∧ MANUALE`). Copie **dichiarate** e legate da test (pgTAP 7 vs 9-10; presidio BE sui codici) | Una `script.fn_check_contabile_contenuto_modificabile(p_contabile_id)` come sede unica, che check, guard e BE **leggono**. Brief figlio §10.3 A-5 |
+| **R-16.2** ⏸️ aperto al 2026-12-21: tutte le righe delle due matrici hanno ancora `manuale` falso | «Chi può chiedere» una transizione vive nel BE, non nella matrice | Le due matrici (`transizioni_stati_contabile{,_riga}`, seed `20260821-31`) hanno `meta = {"manuale": false}` su ogni riga; il vocabolario dei richiedibili sta in `STATI_*_RICHIEDIBILI` (Python) e BE-5 lo interseca con la matrice | Seminare `manuale`, `action_key`, `label_key` (il `CHECK ck_transizioni_*_meta_ui` è già pronto) e far leggere al BE **solo** la matrice — la forma degli otto domini con `fn_available_actions_*`. Brief figlio §10.2-2 |
+| **R-16.3** 🟡 ridotto, riletto il 2026-12-21: la regola sta in `script.fn_check_riga_contabile_eliminabile_su_distinta`, che riceve la **distinta** e non la riga. Restano due copie: la porta 2 del guard del contenuto e `contenuto_modificabile` nel BE. Per la porta 2 la ragione «sull'`INSERT` non c'è una riga» non basta più | Il motivo 3 («contenuto fermo sotto `VALIDATA`») è scritto **tre volte** | `fn_check_riga_contabile_eliminabile` (motivo 3), `trgfn_vendite_contabili_righe_guard_contenuto` porta 2 (sull'`INSERT` non c'è una riga da passare alla check) e `contenuto_modificabile` nel BE (`BOZZA ∧ MANUALE`). Copie **dichiarate** e legate da test (pgTAP 7 vs 9-10; presidio BE sui codici) | Una `script.fn_check_contabile_contenuto_modificabile(p_contabile_id)` come sede unica, che check, guard e BE **leggono**. Brief figlio §10.3 A-5 |
 
 ---
 
@@ -2048,8 +2134,10 @@ decisioni — si prendono quando un cantiere le incontra, non prima.
 > «quale fattura?» ma «quale rata?»*. Per esteso — fatti verificati,
 > prerequisiti DB e piano — in
 > [brief-db-distinta-ricerca-rate.md](../work-done/2026/brief-db-distinta-ricerca-rate.md) (DB,
-> P-1…P-5) e [piano-be-fe-distinta-ricerca-rate.md](piano-be-fe-distinta-ricerca-rate.md)
+> P-1…P-5) e [piano-be-fe-distinta-ricerca-rate.md](../work-done/2026/piano-be-fe-distinta-ricerca-rate.md)
 > (BE/FE, pezzi A…D). Qui la sintesi, perché questa resta la sede.
+> ✅ **Tutto committato** (riletto il 2026-12-21); P-6 e P-7 consegnati il 2026-09-18. P-8, la scala dell'importo, è
+> nel DB col `CHECK` `chk_vendite_contabili_righe_importo_centesimi`. Resta il collaudo a video. Le due note qui sotto sono di settembre.
 > ✅ **Il pezzo B (D19-b) è scritto e committato il 2026-09-17**; A, C, D
 > aspettano i prerequisiti DB (P-1, P-2, P-4).
 > ✅ **2026-09-17 sera/notte — tutti e quattro i pezzi sono scritti**, sul DB
@@ -2124,6 +2212,11 @@ Qui ci si ferma a **non farlo peggiorare**.
 
 Sopravvivono a questo promemoria e valgono per chiunque tocchi l'area.
 
+> ✅ **Il primo e il terzo limite sono superati** (riletto il 2026-12-21). Lo stato di pagamento della rata si **calcola** da
+> `pagamenti.fn_get_saldi_rate`: «scaduta» e «da incassare» sono dati veri, purché si guardi il **residuo** e non l'incassato (§3.4).
+> Lo scope emittente c'è in lettura e in scrittura: row security su canali, distinte, righe, legami coi lotti, movimenti e
+> sistemazioni, e il blocco in scrittura su distinta, riga e movimento. Restano validi «prossima rata» e «incassato non è postato».
+
 **Non esiste uno stato di pagamento della rata.** Finché è così, nessuna colonna
 «scaduta / insoluta / da incassare», nessuna colorazione di sollecito, nessun
 filtro «da incassare»: su una fattura già incassata sarebbero **tutti falsi**.
@@ -2186,6 +2279,11 @@ colonne che servono — è la ragione per cui esistono.
 ---
 
 ## 4-bis. Le domande ancora aperte
+
+> **Al 2026-12-21** restano aperte **D4** e **D6**, e di D8 la sola (b), che è nello scadenzario (§3.4). Il canale ha già il
+> formato del flusso e `regole_match`, ma nessuna funzione li legge. I «perché restano fuori» parlano della slice 1, che è
+> chiusa: la colonna del conto e l'abbinamento manuale ora ci sono, quindi quegli ostacoli sono caduti. Per D4 vale ancora
+> «propone, non decide».
 
 Non bloccano il disegno: si decidono entrando nella slice che le riguarda. Sono
 qui perché una domanda non scritta si ripresenta come sorpresa.
@@ -2359,7 +2457,7 @@ esiste un movimento vero tutto il resto si progetta al buio.
   **`SELECT count(*)`, tabella per tabella** — la stima è per il planner, non per
   una decisione di progetto. *La misura è un programma e può avere il suo
   difetto.*
-- 🔴 **Il terreno di prova è quasi vuoto: 2 rate, 0 movimenti, 0 contabili.**
+- 🔴 **Il terreno di prova è quasi vuoto: 2 rate, 0 movimenti, 0 contabili** (misura del 2026-08-09).
   Nessuna misura sui dati veri potrà smentire un'ipotesi sbagliata di disegno, e
   i pgTAP dovranno costruirsi ogni fixture da zero. Vale in particolare la
   trappola già registrata altrove: *un ramo si verifica dal percorso che lo
@@ -2372,28 +2470,38 @@ esiste un movimento vero tutto il resto si progetta al buio.
 
 ## 6. Dove guardare quando si riprende
 
+> Aggiornata il 2026-12-21: tolte dalla lettura le righe di funzioni ritirate, aggiunte quelle nate col cantiere.
+
 | Cosa | Dove |
 | --- | --- |
 | Il modello pagamenti esistente | [gestione-dei-pagamenti.md](/guide/gestione-dei-pagamenti) |
 | Le rate: struttura, formula, cosa NON sono | [dbzero/vendite/manual/fatture_scadenze.md](/dbzero/vendite/manual/fatture_scadenze) |
 | Il catalogo dei termini | [dbzero/config/manual/termini_pagamento.md](/dbzero/config/manual/termini_pagamento) |
-| Il residuo per fattura, già pronto (⚠️ §1-bis) | `pagamenti.fn_get_saldo_fattura` |
+| La registrazione, e la correzione di una riga registrata | `pagamenti.fn_posta_contabile` · `pagamenti.fn_ripensa_righe` |
+| Il residuo per rata | `pagamenti.fn_get_saldi_rate` (il nucleo) · `pagamenti.fn_get_saldo_rata` |
+| Le eccedenze e il loro registro | `pagamenti.vw_eccedenze_da_sistemare` · `pagamenti.sistemazioni` |
+| Gli incassi registrati da attribuire | `pagamenti.vw_incassi_da_risolvere` |
+| Endpoint ed errori | [api_pagamenti.md](../../backend/pagamenti/manual/api_pagamenti.md) |
+| Il residuo per fattura | `pagamenti.fn_get_saldi_fatture` (il nucleo) · `pagamenti.fn_get_saldo_fattura` |
 | Il saldo in lavorazione | `pagamenti.fn_get_saldo_fattura_contabili` |
 | Il punto d'ingresso della testata | `pagamenti.fn_get_or_create_vendite_contabile` |
-| La bilancia dei due saldi (il buco logico) | `vendite.fn_genera_fondi_fattura_source` — ⚠️ la serratura sta sulla **differenza**, non su `saldo`: §2-bis D1-bis |
-| Chi crea davvero righe contabili oggi | `vendite.fn_ricalcola_totali_fattura` → `fn_sync_contabili_fondo_fattura` — ed è **l'unica** funzione del DB che scrive `vendite_contabili_righe` |
+| La bilancia dei due saldi | `vendite.fn_genera_fondi_fattura_source` — ⚠️ la serratura sta sulla **differenza**, non su `saldo`: §2-bis D1-bis |
+| Chi crea righe contabili | a mano `pagamenti.fn_crea_riga_contabile`; per i fondi `vendite.fn_ricalcola_totali_fattura` → `fn_sync_contabili_fondo_fattura`; anche la conferma di una sistemazione e il ripensamento |
 | Dove `vendite.fatture.minimo` viene **scritto** | `vendite.fn_ricalcola_totali_fattura` (soglie su `anagrafiche.emittenti_fiscali_utilities`) |
 | L'anagrafica conti (uso `INCASSO`, predefinito unico) | `anagrafiche.soggetti_ruoli_conti_bancari` + `conti_bancari` |
 | Il risolutore azienda → conto | `script.fn_get_conto_bancario_predefinito` → `anagrafiche.vw_conti_bancari_per_ruolo` |
 | Il precedente che punta già al conto | `pagamenti.sepa_mandati.soggetto_ruolo_conto_id` |
 | Come sono nate le rate (cantiere chiuso) | `work-done/2026/brief-db-generazione-scadenze-fattura.md` |
 | Atomicità: una azione = una unità di lavoro | [api.md §Atomicità](/dev/api) + `linee-guida-sql` §5b |
-| ⚠️ Il guscio vuoto che sembra il posting | `vendite.fn_sync_pagamento_fondo_fattura` — vedi §1-bis. ✅ **Deciso il 2026-08-15: si ritira** (`DROP`), il difetto è che esiste |
 | Il meccanismo dei fondi, cantiere a parte | [brief-db-fondo-fattura-ricalcolo-e-governo.md](../work-done/2026/brief-db-fondo-fattura-ricalcolo-e-governo.md) — dal 2026-08-15 ha il suo **piano** in §8: la Fase A è la metà «fondi» della slice 1 |
 
 ---
 
 ## 7. Il cantiere, in tre slice
+
+> ✅ **Le tre slice sono costruite** (riletto il 2026-12-21): il piano DB e quello BE/FE sono in `work-done/2026/`, e la
+> [revisione dello schema](../work-done/2026/brief-db-revisione-pagamenti.md) che ha portato le scritture sui verbi è archiviata
+> dal 2026-12-18. Prerequisiti e avvertenze qui sotto sono di agosto e sono risolti. Resta il collaudo a video.
 
 L'ordine non è una preferenza: ogni slice rende **vera** una cosa che la
 successiva dà per scontata.
@@ -2458,9 +2566,10 @@ stub vuoti.
 
 | Data | Cosa è cambiato |
 | --- | --- |
+| **2026-12-21** | Brief riletto sul catalogo e sul codice. Aggiunto il blocco «Chi riparte». Marcate come superate le misure di agosto (§1, §1-bis, §2, §7) e chiuse 3.0, 3.1, 3.5, D5, D9-d. Aggiornati 3.2, 3.3 (prerequisito caduto), 3.4, 3.6, §4, §4-bis, la tabella di §6, R-16.2 e R-16.3 (ridotto). Nessuna decisione cambiata. Il piano BE/FE della ricerca rate (D19) è archiviato |
 | **2026-12-17** | Marcate le decisioni completate (D14-c, R-16.1, Q-A/γ) e revocate (C-4, D20-b, parte di D3-a e di D12-d; D20-c in parte) dalla revisione di `pagamenti`: riquadro in testa a §2-bis. D8 chiusa a metà: la (b), dove si vede un credito da rimborsare, va allo scadenzario (§3.4) |
 | **2026-09-17** (notte) | ✅ **D19 scritta per intero** (§2-bis): DB consegnato e applicato (P-1…P-5, terza forma di P-3 col nucleo `fn_get_saldi_rate`), BE/FE A-C-D scritti sui prerequisiti (B già committato). D19-e non è più «da verificare»: la NC ha una rata negativa. §3.4: lo scadenzario ha la sua rotta (`rate/`) e gli manca solo la view. Rilettura critica della stessa notte nel piano §9 (lo spazio in centesimi, i fatti comuni = 400, la lista che ricarica su PARZIALE, `FanOutItemErrore.eccezione` con l'ok di Tid). Residui DB: P-6 (esclusione sul saldo documento), P-7 (natura su `vw_rate_fuori_capienza`), P-8 (scala di `importo`) |
-| **2026-09-15** (2) | ⭐ **D19 — la distinta cerca le rate** (§2-bis): secondo giro in-app di Tid sul drawer della distinta; quattro pezzi (lookup fattura ricco · destinazione visibile sulla riga · picker delle rate = primo consumatore dello scadenzario · N rate → N righe con esito parziale) e la decisione sulla **nota di credito con una rata** (D19-e, da verificare). Brief DB [brief-db-distinta-ricerca-rate.md](../work-done/2026/brief-db-distinta-ricerca-rate.md) (P-1…P-5) e piano [piano-be-fe-distinta-ricerca-rate.md](piano-be-fe-distinta-ricerca-rate.md). §3.4 annotata: la rotta rate paginata nasce qui. Nessun codice |
+| **2026-09-15** (2) | ⭐ **D19 — la distinta cerca le rate** (§2-bis): secondo giro in-app di Tid sul drawer della distinta; quattro pezzi (lookup fattura ricco · destinazione visibile sulla riga · picker delle rate = primo consumatore dello scadenzario · N rate → N righe con esito parziale) e la decisione sulla **nota di credito con una rata** (D19-e, da verificare). Brief DB [brief-db-distinta-ricerca-rate.md](../work-done/2026/brief-db-distinta-ricerca-rate.md) (P-1…P-5) e piano [piano-be-fe-distinta-ricerca-rate.md](../work-done/2026/piano-be-fe-distinta-ricerca-rate.md). §3.4 annotata: la rotta rate paginata nasce qui. Nessun codice |
 | **2026-09-15** | ✅ **Il brief figlio di D16-D18 è chiuso e archiviato** ([work-done](../work-done/2026/brief-db-riga-manuale-nasce-abbinata-ed-elimina-riga.md)): DB applicato (14/09) e verde in CI, BE/FE mergiati (PR #1589) con la Q-H decisa (il doppio tempo della capienza anche in modifica), copione riscritto. La prova a video (C-2) vive nel copione di collaudo. Qui entrano i **tre residui di modello** in §2-bis D16-D18 (R-16.1 fatti sotto una finale, R-16.2 `meta` delle matrici, R-16.3 sede unica del motivo 3): decisioni, non passi |
 | **2026-09-14** | ⭐ **Il primo collaudo in-app, e tre decisioni** (§2-bis, D16-D18; per esteso in [brief-db-riga-manuale-nasce-abbinata-ed-elimina-riga.md](../work-done/2026/brief-db-riga-manuale-nasce-abbinata-ed-elimina-riga.md)). Caricando la prima contabile Tid ha trovato che l'interfaccia diceva **il contrario del modello**: la riga nasceva `DA_ABBINARE` per default (lo stato dell'ignoto, cioè dell'import) mentre D1-ter dice che chi digita scrive già la riga giusta — **D16**: nasce con la destinazione, l'eccezione si **dichiara**; nessun gesto di eliminazione esisteva e l'unico offerto era `SCARTATA` **col cestino**, che sulla manuale **rompe la quadratura** (D12-e conta anche le scartate) — **D17**: `attivo = false` su manuale in bozza, check + guard su disattivazione e `DELETE`; e **niente** presidiava «finché è validata il contenuto non cambia» (D14-a-bis) — **D18**, proposta. Risposta a «il pagamento si scrive con la validazione?»: **no, con la registrazione** — e il copione di collaudo salta il passo di validazione (§4.1). ⭐ Lato DB D16 costa zero: il contratto era già pinnato dal pgTAP dell'abbinamento |
 | **2026-08-24** (2) | ⭐ **Nota nuova in §3.4: il vincolo che teneva chiuso lo scadenzario è caduto** — emersa parlando con Tid mentre si chiudeva Q-8 del piano BE/FE, e **nessuno l'aveva messa a piano**. §3.4 diceva che lo scadenzario richiede la 3.1 *«perché senza stato di pagamento ogni sua colonna sarebbe falsa»*: la 3.1 adesso c'è (posting dal lotto 4, rata dal lotto 5, `fn_get_saldo_rata` per singola rata), quindi «scaduto» e «insoluto» sono **derivabili** e lo scadenzario è passato da **impossibile** a **possibile e non fatto**. ⛔ Resta fuori dal cantiere incassi — è un cantiere suo, e gli mancano ancora la rotta scadenze **paginata** (qui nasce solo un *lookup* delle rate di una fattura) e i suoi seed. ⚠️ Due avvertenze scritte per quando si aprirà: i numeri devono venire dalla **base unica dei saldi** e mai da una query propria (uno scadenzario è la porta dei solleciti: un numero sbagliato lì diventa una telefonata a chi ha già pagato), e **«incassato» non è «a posto»** — una rata coperta da un giro interno è regolata anche se in banca non è entrato niente, quindi si guarda il **residuo** |
