@@ -18,6 +18,46 @@
 
 ## Le voci chiuse
 
+### La distinta del fondo fattura fuori lotto — uscita il 2026-12-21
+
+Chiusa dalla revisione di `pagamenti` (`work-done/2026/brief-db-revisione-pagamenti-storia.md`, S-B8, giro 2) con
+`20261213-13`, applicato su dbdev il 2026-12-14: `vendite.fn_sync_contabili_fondo_fattura` diventa DEFINER, prende
+l'emittente dalla fattura figlia (`script.fn_resolve_emittente_fiscale_id('fattura', …)`) e lo passa alla distinta
+come `p_emittente_fiscale_id`; la distinta del fondo non cade più sull'azienda di chi ricalcola. Il brief diceva «la
+si chiude, se Tid lo conferma»; la voce era rimasta nel registro. Trovata chiusa verificando le voci sulla doc
+auto-generata.
+
+- **La distinta del fondo fattura fuori lotto** (DB, ereditata il 2026-09-17
+  dalla chiusura di `work-done/2026/brief-db-distinta-numerata-sul-registro.md`,
+  §4-bis.19): `fn_sync_contabili_fondo_fattura` passa `p_lotto_id = NULL` se la
+  fattura non è in nessun lotto, e la distinta del fondo cade al **livello 3**
+  di `fn_get_emittente_distinta` (l'emittente di chi agisce) invece che a
+  quello della fattura — per l'admin globale in «tutti» è un
+  `E_CONTABILE_EMITTENTE_OBBLIGATORIO` in mezzo alla pipeline. La strada è che
+  la madre dei fondi passi `p_emittente_fiscale_id` dall'emittente della
+  **fattura**. Da decidere con Tid, un changeSet
+
+### Il prefisso accorciato, cinque tabelle su otto — uscite il 2026-12-21
+
+Dai residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`. `20261221-39` (revisione dello schema
+`script`, D-7, `work-in-progress/brief-db-revisione-script.md` §4.4, committato in `d97340618`) rinomina col nome
+intero della tabella i trigger di `offerte_eccezioni`, `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp` e
+`contrighe_comp`. Nel registro restano `tfhe`, `listrighe_comp` e `stiva_movimenti`.
+
+- **il prefisso accorciato su otto tabelle** (§9.3, decisione di Tid del 2026-12-06): `offerte_eccezioni`,
+  `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp`, `contrighe_comp`, `tfhe`, `listrighe_comp`,
+  `stiva_movimenti`. Il prefisso ordina dopo il nome intero, quindi non cambia chi parla sull'immutabilità.
+  Prendono il nome intero quando un cantiere riapre i loro trigger (`uom_conversioni` chiuso dal `20261207-47`);
+
+### `SGT-0000121` con `cliente_pa = 'S'` — uscita il 2026-12-18
+
+Tolta dal registro con `418f08b8e` (il drawer del soggetto mostra i flag fiscali anche quando il valore d'apertura è
+«S», così l'operatore lo riporta a «N»), senza passare dall'archivio; la sua riga nell'indice di PROJECT_CONTEXT è
+rimasta fino al 2026-12-21. Il testo com'era:
+
+- **`SGT-0000121` con `cliente_pa = 'S'`** (§8.1): un privato, il caso della segnalazione. Il guard lo rifiuterà
+  alla prossima modifica dei flag o della natura. Da riportare a `N` a mano (Tid).
+
 ### La scala di `vendite_contabili_righe.importo` — uscita il 2026-12-21
 
 Chiusa dalla revisione di `pagamenti` (`work-done/2026/brief-db-revisione-pagamenti-storia.md` §15.3, S-C8) con
