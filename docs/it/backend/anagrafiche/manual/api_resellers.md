@@ -108,7 +108,7 @@ Risposta: `{"data": {"updated": true}}`. Il dettaglio aggiornato, con il giudizi
 | `E_EMITTENTE_NON_RISOLTO` | 400 | La madre non risolve l'azienda di lavoro di chi crea: la difesa del DB, dietro il cancello qui sopra |
 | `E_ATTIVO_BLOCK_SI_RITIRA` | 409 | Spegnimento di un reseller nominato da un billing account o da una fattura: si ritira (campo `obsoleto_dal`) |
 | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409 | Un reseller nuovo per un'azienda ritirata |
-| `E_RUOLO_NATURA_NON_AMMESSA` | 400 | La natura del soggetto non ammette il ruolo `RE` |
+| `E_RUOLO_NATURA_NON_AMMESSA` | 400 | La natura del soggetto non ammette il ruolo `RE`: una macro-tipologia fuori dalla matrice, oppure un **privato** (il reseller non lo ammette, la ditta individuale sì: D-R-32). Lo giudica il DB; il form della nascita non lo propone (`config-resolver`, [api_soggetti](api_soggetti.md)) |
 | `E_PERMESSO_NEGATO` | 403 | Manca il permesso su `reseller`, o in nascita la scrittura su `contatto` o `indirizzo` |
 | `E_CODICE_NON_MODIFICABILE`, `E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE`, `E_COLONNA_NON_MODIFICABILE` | — | Codice, ruolo e azienda li blocca il DB; da questa API non arrivano, perché la PATCH non li ammette come chiavi (`400 E_ANAG_VALIDAZIONE`) |
 

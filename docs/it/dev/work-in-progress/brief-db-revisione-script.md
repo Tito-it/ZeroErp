@@ -509,7 +509,8 @@ Nessuna nel giro 0. Le note per i giri dopo:
   (TECNICO) esce da `script.fn_job_run_end` quando l'id della corsa non esiste. Elenco chiuso dei file:
   `backend/apps/core/services/error_policies_generated.py` (si rigenera con `manage.py genera_error_policies`, dopo
   l'apply), `backend/apps/core/services/error_messages_fallback.py` (una riga a mano, senza segnaposto: «La corsa non
-  esiste: non si può chiudere.»). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
+  esiste: non si può chiudere.»). ✅ Tutti e due fatti il 2026-12-20 notte dal giro BE/FE del reseller, che ha
+  rigenerato il modulo ([brief-db-reseller](brief-db-reseller.md) §6.6.9; da committare). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
   della chiusura; i test di `backend/apps/core/tests/db/` chiudono corse vere e non cambiano;
 * G-4 (giro 1b): un codice nuovo nel catalogo degli errori. Il BE rigenera le policy;
 * Q-S-13 (aggiunta il 2026-12-20, notte): il cambio password obbligato si accende quando la password la imposta un

@@ -66,12 +66,14 @@
    del resolver risponde 5. Con una soglia sua, piu' bassa, il resolver
    proporrebbe soggetti non filtrati. Sul DB vero la configurazione del resolver
    non era mai passata: il filtro per nature castava a `bigint[]` un codice.
-   Le nature dal BB del DB `anagrafiche.fn_nature_ammesse_per_ruolo` (R-A-2,
-   2026-12-09), per il resolver e per il lookup dei ruoli per natura. Lo stesso
+   Le nature dal BB del DB `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`
+   (la matrice e il privato; R-A-2 del 2026-12-09, D-R-32 del 2026-12-20), per
+   il resolver e per il lookup dei ruoli per natura. Lo stesso
    ruolo con le righe della matrice tutte spente e' VINCOLATO e non ammette
    nessuna natura: elenco vuoto, nessun tipo, e il lookup non lo propone (fino
    al 2026-12-09 il BE lo leggeva come libero, Q-A2-a). Senza nessuna riga e'
-   libero: tutte le nature delle macro-tipologie, nell'ordine dell'enum.
+   libero: tutte le nature che hanno una natura di dettaglio, nell'ordine
+   dell'enum.
 
 9. test_ricerca_soggetti_cerca_dove_il_catalogo_dice
    La ricerca universale (lista 113) sulla funzione: i campi arrivano dal BB
@@ -644,8 +646,12 @@ class RicercaFullDbTests(unittest.TestCase):
             pass
 
     # Scopo: la ricerca universale cerca dove il catalogo dice (test 9). Il
-    #        soggetto e' un RE: nessuna entita' d'esistenza, si vede se esiste
+    #        soggetto e' un VE: nessuna entita' d'esistenza, si vede se esiste
     #        (come nel pgTAP `script/test-search-universale-campi-ricerca-v1`).
+    #        ⚠️ Fino al 2026-12-20 era un RE: da allora il reseller ha la sua
+    #        entita' d'esistenza (`anagrafiche.resellers`), e un ruolo RE senza
+    #        la riga di reseller la ricerca non lo mostra (brief-db-reseller
+    #        §6.6.8).
     #        ⚠️ Si chiede se QUEL soggetto-ruolo c'e', non quante righe tornano.
     def test_ricerca_soggetti_cerca_dove_il_catalogo_dice(self):
         from apps.core.db.search_repository import SearchRepository
@@ -657,7 +663,7 @@ class RicercaFullDbTests(unittest.TestCase):
                 cur.execute(
                     "SELECT dbops.fn_pgtap_crea_soggetto_ruolo("
                     "  dbops.fn_pgtap_crea_soggetto_pg('ZQRICUNIV ricerca universale BE'),"
-                    "  'RE'::character varying)"
+                    "  'VE'::character varying)"
                 )
                 sr_id = cur.fetchone()[0]
                 cur.execute(
@@ -919,8 +925,9 @@ class RicercaFullDbTests(unittest.TestCase):
                 for natura in dominio:
                     ruoli = LookupRepository().list_tipi_ruoli_per_natura(natura)
                     self.assertNotIn("CL", [r["codice_interno"] for r in ruoli], natura)
-                # Le righe del cliente TOLTE: il ruolo e' libero e ammette ogni
-                # macro-tipologia, cioe' le nature di `config.tipi_soggetto`
+                # Le righe del cliente TOLTE: il ruolo e' libero (il cliente
+                # ammette il privato) e ammette ogni natura di dettaglio, cioe'
+                # le nature di `config.tipi_soggetto` che ne hanno una,
                 # nell'ordine dell'enum — lette dal DB, non scritte qui.
                 cur.execute(
                     "DELETE FROM config.tipi_ruoli_nature_ammesse trna "
@@ -931,7 +938,9 @@ class RicercaFullDbTests(unittest.TestCase):
                 self.assertGreater(cur.rowcount, 0)
                 cur.execute(
                     "SELECT array_agg(DISTINCT natura_soggetto ORDER BY natura_soggetto)::text[] "
-                    "  FROM config.tipi_soggetto"
+                    "  FROM config.tipi_soggetto ts "
+                    " WHERE EXISTS (SELECT 1 FROM config.tipi_soggetto_dettaglio tsd "
+                    "                WHERE tsd.tipo_soggetto_id = ts.id)"
                 )
                 tutte = list(cur.fetchone()[0])
                 config = SoggettiRepository().get_config_resolver("CL")

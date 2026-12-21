@@ -1,8 +1,10 @@
 # Brief DB — Il reseller: il codice, il legame col billing account nel tempo, il reseller della fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-20 notte, dopo l'apply del giro di §6.6.8
+## ⏭️ Chi riparte — aggiornato al 2026-12-21, dopo la revisione del giro di §6.6.9 e D-R-36 (§6.6.10)
 
-**Riparte: il team BE/FE**, dopo la PR di Tid verso `Tito-dev`, con la sua metà di D-R-32 (§6.6.8, «La richiesta al BE», cinque punti): il codice nuovo `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`, la sua `reason_key` nei locali (fino ad allora `check_i18n_keys` è rosso, ed è atteso), il resolver della nascita del ruolo sul BB nuovo, che esclude i privati dal form. Il giro DB (`20261219-66` … `-71` e i CSV) è applicato da Tid il 2026-12-20 notte: pgTAP verdi, verifica eseguita, doc auto-generata rigenerata, committato su `dev/db-tid`. Poi l'archiviazione (passo 8).
+**Riparte: Tid**, col commit su `dev/backend-tid` del giro BE/FE di §6.6.9, rivisto il 2026-12-21, e con la decisione aperta su `-70`. **Poi il team DB** con D-R-36 (§6.6.10): nessun ruolo nasce su un soggetto senza natura, nemmeno per un ruolo libero. Poi il team BE/FE con la lista dei soggetti (§6.6.10), e l'archiviazione (passo 8).
+*Prima, 2026-12-20 notte:* **ripartiva Tid**, col commit su `dev/backend-tid` del giro BE/FE di §6.6.9 (la metà BE/FE di D-R-32, passo 5-quinquies: fatta e provata, test del blocco verdi) e con la decisione aperta su `-70`. Poi la sessione DB con l'archiviazione (passo 8), che vuole la suite intera.
+*Prima, 2026-12-20 notte:* **ripartiva il team BE/FE**, dopo la PR di Tid verso `Tito-dev`, con la sua metà di D-R-32 (§6.6.8, «La richiesta al BE», cinque punti): il codice nuovo `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`, la sua `reason_key` nei locali (fino ad allora `check_i18n_keys` è rosso, ed è atteso), il resolver della nascita del ruolo sul BB nuovo, che esclude i privati dal form. Il giro DB (`20261219-66` … `-71` e i CSV) è applicato da Tid il 2026-12-20 notte: pgTAP verdi, verifica eseguita, doc auto-generata rigenerata, committato su `dev/db-tid`. Poi l'archiviazione (passo 8).
 *Prima, 2026-12-20 notte:* ripartiva Tid, con l'apply del giro scritto e provato sullo scratch dalla sessione DB.
 *Prima, 2026-12-20 sera:* ripartiva la sessione DB col giro (via di Tid; range `20261219-66` … `-70`, poi `-71` per l'iscrizione): D-R-33 (a), D-R-34 (a) e D-R-35 decise (§6.6.8), il form della nascita esclude i privati. Il branch `dev/db-tid` è allineato a `Tito-dev` col giro BE/FE di §6.6.6 (PR #518).
 *Prima, 2026-12-20 sera:* **ripartiva il team DB**, dopo la PR di Tid verso `Tito-dev` del giro BE/FE di §6.6.6 (lista, nascita, dettaglio e ritiro dei reseller, le 9 chiavi delle intestazioni; test del blocco verdi, committato il 2026-12-20 su `dev/backend-tid`), con due richieste: `config.tipi_ruoli.entita_tabella` per `RE` (§6.6.6), perché la ricerca universale apra il drawer del reseller, fino ad allora `RE` dalla ricerca apre la lista filtrata; e D-R-32 (§6.6.7), un privato non può essere reseller. Poi il team BE/FE con la sua metà di D-R-32, e l'archiviazione (passo 8).
@@ -31,17 +33,22 @@ corretto sulla RLS.
 | 5-quater-bis | ✅ Tid | D-R-33 (a), D-R-34 (a), D-R-35, il form esclude i privati, il via al giro (2026-12-20 sera) | §6.6.8 | 5-quater |
 | 5-quater-ter | ✅ sessione DB | Il giro (2026-12-20 notte, scritto e provato): `entita_tabella` ed `entita_esistenza` per `RE`; D-R-32 nella forma decisa (nascita, cambio di natura, il BB letto dal form, i reseller già nati da un privato) | §6.6.6, §6.6.7, §6.6.8 | 5-quater-bis |
 | 5-quater-quater | ✅ Tid | Apply di `20261219-66` … `-71` coi CSV, `ci_apply`, pgTAP verdi, verifica, doc auto-generata, commit (2026-12-20 notte) | §6.6.8 | 5-quater-ter |
-| 5-quinquies | team BE/FE | La metà BE/FE di D-R-32: il codice nuovo, il resolver della nascita sulle nature di dettaglio, l'elenco dei ruoli per natura | §6.6.7, §6.6.8 | 5-quater-quater |
+| 5-quinquies | ✅ team BE/FE | La metà BE/FE di D-R-32: il codice nuovo, il resolver della nascita sulle nature di dettaglio, l'elenco dei ruoli per natura, la ricerca del soggetto nel form (2026-12-20 notte, da committare) | §6.6.7, §6.6.8, §6.6.9 | 5-quater-quater |
+| 5-sexies | Tid | Il commit su `dev/backend-tid` del giro di §6.6.9, rivisto il 2026-12-21 | §6.6.9 | 5-quinquies |
+| 5-septies | ✅ Tid | D-R-36: nessun ruolo su un soggetto senza natura (2026-12-21) | §6.6.10 | — |
+| 5-octies | team DB | D-R-36 a DB: il guard della nascita del ruolo rifiuta il soggetto senza natura per ogni ruolo; il censimento dei ruoli già nati così; la guida | §6.6.10 | 5-septies |
+| 5-novies | team BE/FE | La lista dei soggetti mostra il soggetto senza natura (`LEFT JOIN`), perché si possa completare | §6.6.10 | 5-octies |
 | 6 | ✅ Tid | D-R-16: fornitore, venditore e distributore per azienda; vettore, PSP e istituto di credito no (2026-12-19) | §7.1 | — |
 | 6-bis | ✅ Tid | D-R-17 … D-R-23: venditore e distributore, la vista, il ritiro per azienda, il fornitore, le vesti, le viste da proprietario (2026-12-19) | §7.3, §7.4 | — |
 | 6-ter | ✅ sessione DB | Il censimento prima del giro 2: guide, `FO`/`VE`/`DI`, lettori di `resellers.obsoleto_dal`, policy (2026-12-19) | §7.5 | — |
 | 6-quater | ✅ Tid | D-R-24 … D-R-28: un reseller per azienda; fornitore, venditore e distributore dopo (2026-12-19) | §7.5, §7.6 | 6-ter |
 | 7 | ✅ sessione DB | Il giro 2: il reseller per azienda, scritto e provato; rivisto da `/verifica-db` (2026-12-19) | §7.6, §7.7 | 6-quater |
 | 7-bis | Tid | ✅ Apply di `20261219-01` … `-23` (con i CSV del giro), pgTAP verdi, verifica, doc auto-generata, commit (2026-12-19) | §7.6, §7.7 | 7 |
-| 8 | sessione DB | Archiviazione in `work-done/` | — | 5-quinquies, 7 |
+| 8 | sessione DB | Archiviazione in `work-done/` | — | 5-novies, 7 |
 
-**Decisioni aperte di Tid:** se il controllo di `-70` gira a ogni migrazione (§6.6.8, «La verifica», 2026-12-20). Prese: D-R-33 (a), il flag `privato_ammesso` su `config.tipi_ruoli` composto con `fn_natura_e_privato` in un BB; D-R-34 (a), lo stesso `E_RUOLO_NATURA_NON_AMMESSA` alla nascita; D-R-35, nessun reseller da un privato, il controllo resta nella migrazione; il form della nascita esclude i privati (2026-12-20 sera, §6.6.8); D-R-32, un privato (`fn_natura_e_privato`) non può essere reseller, la ditta individuale sì (2026-12-20 sera, §6.6.7); D-R-31, la stampa della fattura per ora non mostra il reseller (2026-12-19, §6.6.4); D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
-**Da committare:** niente. Il giro di §6.6.8 (changeSet `20261219-66` … `-71`, i CSV, il mirror, i pgTAP, la doc, la doc auto-generata e le guide) e questo brief sono committati il 2026-12-20 notte su `dev/db-tid`, da portare in PR.
+**Decisioni aperte di Tid:** se il controllo di `-70` gira a ogni migrazione (§6.6.8, «La verifica», 2026-12-20). Prese: D-R-36, nessun ruolo nasce su un soggetto senza natura, nemmeno per un ruolo libero (2026-12-21, §6.6.10); D-R-33 (a), il flag `privato_ammesso` su `config.tipi_ruoli` composto con `fn_natura_e_privato` in un BB; D-R-34 (a), lo stesso `E_RUOLO_NATURA_NON_AMMESSA` alla nascita; D-R-35, nessun reseller da un privato, il controllo resta nella migrazione; il form della nascita esclude i privati (2026-12-20 sera, §6.6.8); D-R-32, un privato (`fn_natura_e_privato`) non può essere reseller, la ditta individuale sì (2026-12-20 sera, §6.6.7); D-R-31, la stampa della fattura per ora non mostra il reseller (2026-12-19, §6.6.4); D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
+**Da committare:** il giro BE/FE di §6.6.9 (2026-12-20 notte, `dev/backend-tid`; l'elenco dei file in §6.6.9, «Per Tid») e questo brief.
+*Prima:* niente. Il giro di §6.6.8 (changeSet `20261219-66` … `-71`, i CSV, il mirror, i pgTAP, la doc, la doc auto-generata e le guide) e questo brief sono committati il 2026-12-20 notte su `dev/db-tid`, da portare in PR.
 *Prima:* il giro di §6.6.8 e questo brief, in attesa dell'apply. Prima ancora, questo brief con l'analisi di §6.6.8 (2026-12-20 sera, `dev/db-tid`).
 *Prima:* niente. Il giro BE/FE di §6.6.6, D-R-32 (§6.6.7) e questo brief sono committati il 2026-12-20 sera su `dev/backend-tid` e mergiati in `Tito-dev` (PR #518).
 *Prima:* niente da committare. Il giro DB di §6.6.5 e questo brief sono committati il 2026-12-20 su `dev/db-tid`, da portare in PR. Il giro BE/FE di §6.6.1 è mergiato (PR #513); il giro 2, i due brief e la doc sono committati il 2026-12-19; il giro 1 lo era già.
@@ -879,6 +886,115 @@ gira una volta), il punto 6 della richiesta al BE, `uso-di-obsoleto` fra le guid
 Da decidere (Tid): `-70` con `runAlways: true`, perché un flag spento più avanti su un ruolo che ha già privati
 fermi la migrazione invece di lasciare righe che il modello non ammette. Non coperto da un pgTAP: un ruolo vincolato
 **solo** dal flag su un soggetto senza natura (`E_RUOLO_NATURA_TIPO_DET_NULL`); oggi il reseller ha anche la matrice.
+
+#### 6.6.9 La metà BE/FE di D-R-32 (sessione BE/FE, `dev/backend-tid`, 2026-12-20 notte)
+
+La richiesta di §6.6.8 («La richiesta al BE, dopo l'apply»), punto per punto.
+
+| # | Che cosa è fatto |
+| --- | --- |
+| 1 | `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`: policy rigenerata dal catalogo (`CONFLITTO_STATO`; `genera_error_policies --check` pulito) e ripiego in `error_messages_fallback.py` |
+| 2 | La `reason_key` `anagrafiche.soggetti.cambio_natura_blocco.ruoli` in `it.json` ed `en.json`, coi parametri `{ruolo}` e `{ruoli}` del dettaglio. `check_i18n_keys` torna pulito. La frase la compone il BB dei motivi (`fraseMotivo`), senza altro codice: il motivo indica `tipo_soggetto_dettaglio_id`, quindi spegne la natura nella tendina |
+| 3 | `SoggettiRepository.get_config_resolver` chiede `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo` e tiene le righe con `ammessa`, per natura di dettaglio: non filtra più per macro-tipologia. `nature_ammesse` resta nella risposta come riassunto (le nature con almeno una natura di dettaglio ammessa, nell'ordine dell'enum), dallo stesso BB |
+| 3 | **La ricerca del soggetto esistente** (`SoggettoResolver.vue`): il soggetto trovato si giudica sulla sua natura di dettaglio contro `tipi_soggetto_dettaglio` del resolver, non più sulla natura. Il privato resta in elenco **spento col motivo** («Tipo soggetto non ammesso per questo ruolo») e non si sceglie: è la forma che il componente aveva già per la natura non ammessa, e chi cerca vede perché non può sceglierlo |
+| 4 | `LookupRepository.list_tipi_ruoli_per_natura` passa al BB nuovo e resta **per natura**: l'endpoint riceve l'enum, e il wrapper del FE (`lookupTipiRuoliPerNatura`) non ha chiamanti, quindi nessuno conosce la natura di dettaglio. Il reseller compare per `PF` (la ditta individuale). Nel BE `fn_nature_ammesse_per_ruolo` non la legge più nessuno |
+| 5 | Nessun codice: `SearchDrawer` legge già `entita_id` per `RE` (§6.6.6). **Un lettore fuori dall'elenco**: `test_ricerca_full_db`, test 9, faceva nascere un ruolo `RE` senza la riga di `resellers` e dall'apply era rosso (con `entita_esistenza` la ricerca non lo mostra): passa a `VE`, come i pgTAP della ricerca |
+| 6 | L'iscrizione prende le nature dal resolver del punto 3, senza modifiche. Allineati i testi: `api_iscrizione.md`, `api_soggetti.md` (la risposta del `config-resolver` riscritta sulle nature di dettaglio), `api_lookup_dedicati.md`, `api_resellers.md`, i commenti in `views_lookup.py`, `views_ruoli_config.py`, `test_ricerca_full_db.py`, `IscrizioneView.spec.js`; la voce `SoggettoResolver` del catalogo BB frontend |
+
+**Due codici di altri brief nella stessa rigenerazione.** Il modulo delle policy si rigenera intero dal catalogo, e il
+catalogo in git porta altri due codici nuovi che il BE non aveva ancora registrato: `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`
+([brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) §7) e `E_JOB_RUN_NON_TROVATA`
+([brief-db-revisione-script](brief-db-revisione-script.md), G-6). Sono entrati nel modulo generato, e hanno preso il loro
+ripiego qui, perché il cancello «ogni codice vivo ha un ripiego» non ammette il modulo a metà. Il resto delle due
+richieste (chi li solleva, come li tratta il BE) resta nei loro brief.
+
+**Le guide** (`scripts/guide_coinvolte.py --oggetti` sulle due funzioni e sulla check, 2026-12-20 notte; nessun orfano):
+[soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) §«La compatibilità natura ↔ ruolo» **coerente**
+(dice già «il modulo propone solo le nature che la funzione ammette»: ora è vero anche per il BE);
+[gestione-degli-indirizzi](../../guide/gestione-degli-indirizzi.md) e le note `_cambio-di-natura`, `_dati-societari`,
+`_indirizzi-obbligatori`, `_tipo-indirizzo-ammesso`, `_titolo-iva-per-natura` **coerenti**: il giro legge la check, non
+la cambia.
+
+**La prova.** BE: `test_config_resolver` (10, mock: le due query sul BB nuovo, nessuna sulla matrice); sul DB vero
+(`ZEROERP_TEST_DB_E2E=1`) `test_reseller_db` coi due casi nuovi (il resolver di `RE` propone le nature che il BB ammette
+e nessun privato, la persona fisica resta fra le nature, e col flag acceso, caso costruito, il privato torna; la
+nascita su un privato è `E_RUOLO_NATURA_NON_AMMESSA`), `test_specializzazioni_db`, `test_iscrizione_da_se_db`,
+`test_dati_fiscali_societari_db`, `test_cambio_natura_soggetto_db`, `test_ricerca_full_db`, i due cancelli dei codici
+(`test_error_policies_divergenza_db`, `test_error_policies_classi`): 80 verdi. FE: `SoggettoResolver.spec.js` (nuovo, 3:
+stessa natura `PF`, il privato spento e la ditta no; lo spento non si sceglie; nessuna natura ammessa, tutti spenti),
+`IscrizioneView`, `cambioNatura`, `SpecializzazioneDrawer` verdi (23); `check_i18n_keys`, eslint, `npm run guards` e
+ruff puliti. mypy non lanciato. Non provato a video.
+
+**Corretto dalla revisione (`/verifica`, 2026-12-21)**, nel `SoggettoResolver`:
+
+* Un ruolo che oggi non ammette **nessuna** natura lasciava «Crea nuovo» con **tutte** le nature (`tipiAmmessiIds`
+  rendeva `null` sull'elenco vuoto, e `SoggettoForm` leggeva il vuoto come «nessun filtro»): il DB rifiutava al
+  salvataggio. Era lo stesso difetto corretto il 2026-12-09 sul BE, rimasto nel passaggio fra i due componenti, e il
+  giro del 2026-12-20 lo aveva trovato senza toccarlo. Ora il resolver passa l'elenco vuoto, `SoggettoForm` lo legge
+  come «nessun tipo» (`null` resta «nessun filtro»; il resolver è l'unico che passa la prop), e «Crea nuovo» è spento
+  col motivo (chiave nuova `resolver.nessuna_natura_ammessa`).
+* Il giudizio sui soggetti trovati si scriveva all'arrivo della ricerca: se la ricerca tornava prima della config del
+  ruolo, restavano tutti spenti fino alla ricerca successiva. Ora è calcolato, e si rifà quando la config arriva.
+
+Prova: `SoggettoResolver.spec.js` (5) e `SoggettoForm.spec.js` (9, il caso 9 nuovo); i tre casi nuovi sono rossi col
+codice di prima. Spec di `anagrafiche` (218), `check_i18n_keys`, `check_classi_morte`, eslint e `npm run guards`
+puliti; i test BE del blocco rilanciati sul DB vero (86 verdi), `genera_error_policies --check` allineato. ruff non
+lanciato (in questa sessione non c'è; nessun file Python toccato dalla revisione).
+
+**Per Tid, dalla revisione** (non toccato):
+
+* Il soggetto **senza natura** (`soggetti.tipo_soggetto_dettaglio_id` è nullable): per un ruolo libero il guard lo
+  ammette (caso A), ma il resolver lo mostrerebbe spento, perché il `config-resolver` non porta `vincolato`. Oggi non
+  ci arriva: `list_soggetti` lo esclude dalla lista con la `JOIN` sulla natura, quindi non si vede affatto, né qui né
+  nella lista dei soggetti. **Deciso il 2026-12-21: D-R-36, §6.6.10.**
+* Config del ruolo non caricata (errore di rete, inghiottito dal `catch`): la ricerca mostra ogni soggetto spento con
+  «Tipo soggetto non ammesso», che non è il motivo vero.
+
+**Per Tid.** Il commit su `dev/backend-tid`: `backend/apps/anagrafiche/db/soggetti_repository.py`,
+`apps/core/db/lookup_repository.py`, `apps/core/api/views_lookup.py`, `apps/anagrafiche/api/views_ruoli_config.py`,
+`apps/core/services/error_policies_generated.py`, `error_messages_fallback.py`, i test
+(`anagrafiche/tests/api/test_config_resolver.py`, `anagrafiche/tests/db/test_reseller_db.py`,
+`core/tests/db/test_ricerca_full_db.py`); il FE (`anagrafiche/components/SoggettoResolver.vue` e il suo spec nuovo,
+`anagrafiche/components/SoggettoForm.vue` e il suo spec, dalla revisione del 2026-12-21,
+`anagrafiche/views/IscrizioneView.spec.js`, i due locali); la doc (`api_soggetti.md`, `api_iscrizione.md`,
+`api_resellers.md`, `api_lookup_dedicati.md`, il catalogo BB frontend), `.codex/PROJECT_CONTEXT.md`, questo brief e le
+due righe «fatto» nei brief della mail e della revisione di `script`.
+
+#### 6.6.10 D-R-36 — nessun ruolo su un soggetto senza natura (decisione di Tid, 2026-12-21)
+
+**La decisione.** Un soggetto senza natura (`anagrafiche.soggetti.tipo_soggetto_dettaglio_id` vuoto) non riceve
+nessun ruolo, nemmeno un ruolo libero. Prima riceve la natura, poi i ruoli. Cambia il modello: fino a oggi il guard
+lo rifiutava solo per un ruolo vincolato (dalla matrice o da `privato_ammesso = false`).
+
+**Perché.** Senza natura la regola «natura ↔ ruolo» non ha niente da giudicare, e il ruolo nato così resta fuori da
+ogni controllo successivo finché la natura non arriva. Scartato: usare la partita IVA del soggetto come indizio del
+privato. «Privato» lo dice la natura (`anagrafiche.fn_natura_e_privato`: «dice la natura, non i dati del soggetto»),
+e una seconda sede sui dati tratterebbe da privato la ditta individuale con la partita IVA non ancora scritta. Per il
+reseller il caso era già chiuso: è vincolato, e il soggetto senza natura lo rifiuta `E_RUOLO_NATURA_TIPO_DET_NULL`.
+
+**La richiesta al team DB** (`dev/db-tid`; nessun ripiego BE/FE nell'attesa):
+
+1. `anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa`: il soggetto senza natura si rifiuta **prima** del caso
+   «ruolo libero», per ogni ruolo. Il codice c'è già, `E_RUOLO_NATURA_TIPO_DET_NULL`; al team DB decidere se la sua
+   frase e la sua nota a catalogo, scritte per il ruolo vincolato, reggono per ogni ruolo. Se il codice cambia nome o
+   ne nasce uno nuovo, il BE vuole policy e ripiego: lo dice il brief, e dice chi cambia per primo.
+2. Le altre strade su cui un ruolo nasce (i verbi di nascita, `fn_registra_iscrizione`, le madri dei ruoli per
+   azienda del giro 2): il guard le copre tutte se passano da `soggetti_ruoli`; da censire.
+3. I ruoli **già nati** su un soggetto senza natura: da censire, e la migrazione dice che cosa ne fa (come `-70` per
+   i reseller nati da un privato).
+4. La colonna `vincolato` di `fn_nature_dettaglio_ammesse_per_ruolo`: serviva a dire «il soggetto senza natura non
+   si giudica». Con D-R-36 quel lettore cade: da decidere se la colonna resta.
+5. Le guide: [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) oggi dice «un ruolo
+   vincolato dalla matrice non si assegna» al soggetto senza natura, e va portata a «nessun ruolo»; il pgTAP del caso
+   (ruolo libero, soggetto senza natura: rifiuto).
+
+**Per il BE/FE, dopo l'apply.** Il `SoggettoResolver` è già allineato: il soggetto senza natura non ha una natura fra
+quelle ammesse e resta spento, per ogni ruolo. Il `config-resolver` non deve portare `vincolato`. Resta la lista:
+`SoggettiRepository.list_soggetti` (e il dettaglio) uniscono la natura con una `JOIN`, quindi il soggetto senza
+natura oggi non si vede e non si può completare. Passa a `LEFT JOIN`, con le colonne della natura vuote; da
+verificare, prima di scrivere, i lettori della lista che danno la natura per presente. Il motivo mostrato nel
+resolver («Tipo soggetto non ammesso per questo ruolo») per il soggetto senza natura non è quello giusto: vuole la
+frase del codice del punto 1.
 
 ---
 

@@ -55,15 +55,17 @@ class LookupTipiRuoliPerNaturaView(DomainAPIView):
                 name="natura_soggetto", type=str, required=False,
                 description=(
                     "La natura (enum PF, PG, ENTE). Assente: tutti i tipi ruolo. Presente: i tipi "
-                    "ruolo che oggi ammettono almeno una macro-tipologia di quella natura, dal BB "
-                    "del DB anagrafiche.fn_nature_ammesse_per_ruolo (la regola del guard)."
+                    "ruolo che oggi ammettono almeno una natura di dettaglio di quella natura, dal BB "
+                    "del DB anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo (la regola del guard: "
+                    "la matrice e il privato)."
                 ),
             ),
         ],
         responses={200: risposta_lookup("TipiRuoliPerNaturaResponse")},
     )
     # Scopo: Restituisce i tipi ruolo ammessi per la natura, dal BB del DB
-    #        `anagrafiche.fn_nature_ammesse_per_ruolo` (R-A-2, 2026-12-09).
+    #        `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo` (R-A-2,
+    #        2026-12-09; D-R-32 di brief-db-reseller, 2026-12-20).
     def get(self, request: Request) -> JsonResponse:
         natura = request.query_params.get("natura_soggetto") or None
         repo = LookupRepository()

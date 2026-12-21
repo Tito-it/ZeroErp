@@ -1077,6 +1077,7 @@
     "back_to_search": "Back to search",
     "already_role": "Already registered as {ruolo}",
     "natura_blocked": "Subject type not allowed for this role",
+    "nessuna_natura_ammessa": "This role currently allows no subject type",
     "open": "Search or create subject",
     "change": "Change subject",
     "no_results": "No subject found",
@@ -6881,7 +6882,8 @@
         "titoli_iva_altri_emittenti": "The chosen nature does not allow {titoli} VAT exemption declarations in force with other companies, not visible from here: an administrator, or the company that received them, must close them.",
         "dati_societari": "The chosen nature has no company data: delete it before the change.",
         "indirizzi": "The chosen nature does not allow {indirizzi} addresses of the party: delete them before the change.",
-        "indirizzi_ruolo": "The chosen nature does not allow {indirizzi} addresses of the {ruolo} role: delete them from the role before the change."
+        "indirizzi_ruolo": "The chosen nature does not allow {indirizzi} addresses of the {ruolo} role: delete them from the role before the change.",
+        "ruoli": "The chosen nature is not allowed for the party's {ruolo} role (roles that do not allow it: {ruoli}): the change cannot be made while the party has these roles."
       },
       "dati_societari_elimina_blocco": {
         "natura_li_richiede": "The party's legal nature requires company data: to delete it, first change the nature to one that does not require it."
