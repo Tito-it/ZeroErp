@@ -23,6 +23,7 @@ from apps.core.api.payload_validators import (
     qp_int_optional,
 )
 from apps.core.api.success_responses import success_response
+from apps.anagrafiche.api._schema_soggetti import SOGGETTO_CREATE_REQUEST, SOGGETTO_UPDATE_REQUEST
 from apps.anagrafiche.api.schema_indirizzo import campi_indirizzo_madre
 from apps.anagrafiche.oggetti_permesso import (
     FIGLI_DEL_SOGGETTO,
@@ -93,22 +94,7 @@ class SoggettiView(DomainAPIView):
         return success_response(pagina_con_totale(results, total))
 
     @extend_schema(
-        request=inline_serializer(name="SoggettoCreateReq", fields={
-            "tipo_soggetto_dettaglio_id": serializers.IntegerField(),
-            "cognome": serializers.CharField(required=False),
-            "nome": serializers.CharField(required=False),
-            "ragione_sociale": serializers.CharField(required=False),
-            "codice_fiscale": serializers.CharField(),
-            "partita_iva": serializers.CharField(required=False),
-            # Gli indirizzi del soggetto, alla madre plurale del DB
-            # `fn_crea_indirizzi_soggetto`; `auto_clone` (assente = vero) copia
-            # il primo sui tipi obbligatori che mancano.
-            "indirizzi": serializers.ListField(
-                child=inline_serializer(name="SoggettoCreateIndirizzo", fields=campi_indirizzo_madre()),
-                required=False,
-            ),
-            "auto_clone": serializers.BooleanField(required=False, default=True),
-        }),
+        request=SOGGETTO_CREATE_REQUEST,
         responses={200: inline_serializer(name="SoggettoCreateResp", fields={"data": serializers.DictField()})},
     )
     # Scopo: Crea soggetto completo (PF o PG + contatto + indirizzo).
@@ -141,32 +127,7 @@ class SoggettiDetailView(DomainAPIView):
         ))
 
     @extend_schema(
-        request=inline_serializer(name="SoggettoUpdateReq", fields={
-            "cognome": serializers.CharField(required=False),
-            "nome": serializers.CharField(required=False),
-            "codice_fiscale": serializers.CharField(required=False),
-            # Regime fiscale della controparte (I0/D8, 2026-08-29): 'S' o 'N'.
-            # Saliti da `anagrafiche.clienti`, che li teneva su una riga per
-            # fornitura. Non sono un codice IVA e non entrano nel risolutore.
-            "cliente_pa": serializers.CharField(required=False),
-            "split_payment": serializers.CharField(required=False),
-            # Col cambio di natura (R-7, brief-db-fornitore-privato-indirizzi
-            # §13.4): gli indirizzi che la natura nuova chiede, scritti dopo la
-            # riga nella stessa transazione. Senza la natura sono un 400.
-            "indirizzi": serializers.ListField(
-                child=inline_serializer(name="SoggettoUpdateIndirizzo", fields=campi_indirizzo_madre()),
-                required=False,
-            ),
-            "indirizzi_ruoli": serializers.ListField(
-                child=inline_serializer(name="SoggettoUpdateIndirizziRuolo", fields={
-                    "soggetto_ruolo_id": serializers.IntegerField(),
-                    "indirizzi": serializers.ListField(
-                        child=inline_serializer(name="SoggettoUpdateIndirizzoRuolo", fields=campi_indirizzo_madre()),
-                    ),
-                }),
-                required=False,
-            ),
-        }),
+        request=SOGGETTO_UPDATE_REQUEST,
         responses={200: inline_serializer(name="SoggettoUpdateResp", fields={"data": serializers.DictField()})},
     )
     # Scopo: Aggiorna campi soggetto. Gli indirizzi li scrive solo col cambio
