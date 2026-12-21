@@ -973,14 +973,14 @@ id,lista_id,codice,etichetta,etichetta_estesa,campo_sorgente,tipo_colonna,tipo_d
 977,88,azioni,Azioni,NULL,NULL,azione,string,NULL,70,999,center,NULL,99,f,f,f,f,f,t,2026-09-27 00:00:00,SEED,common.col_azioni,100,VISTA,f
 978,89,rev,Rev,Numero di revisione,rev,identificatore,numeric,NULL,70,10,center,Identificazione,1,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_rev,100,VISTA,f
 979,89,numero,Numero,Numero o codice del documento della revisione,numero,informazione,string,NULL,140,20,left,Identificazione,1,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_numero,40,VISTA,f
-980,89,data,Data,Data del documento: del preventivo o di emissione dell offerta (vuota in bozza),data,informazione,date,date_short,110,30,center,Identificazione,1,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_data,80,VISTA,f
+980,89,data,Data,Data del preventivo,data,informazione,date,date_short,110,30,center,Identificazione,1,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_data,80,VISTA,f
 981,89,stato,Stato,Stato della revisione,stato_descrizione,informazione,string,NULL,130,40,center,Stato,2,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_stato,90,VISTA,f
 982,89,attiva,Attiva,Revisione viva: non superata da una successiva e non abortita,is_attiva,informazione,boolean,yesno,90,50,center,Stato,2,f,f,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_attiva,70,VISTA,f
 983,89,totale,Totale,Totale del documento,totale_documento,informazione,numeric,currency_eur,130,60,right,Importi,3,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_totale,75,VISTA,f
 984,89,stato_codice_interno,Cod. Stato,Codice interno dello stato per la severita del Tag FE,stato_codice_interno,informazione,string,NULL,80,130,left,Stato,2,f,f,f,f,f,t,2026-09-27 00:00:00,SEED,NULL,5,VISTA,f
 985,90,rev,Rev,Numero di revisione,revisione_numero,identificatore,numeric,NULL,70,10,center,Identificazione,1,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_rev,100,VISTA,f
 986,90,numero,Numero,Numero o codice del documento della revisione,codice,informazione,string,NULL,140,20,left,Identificazione,1,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_numero,40,VISTA,f
-987,90,data,Data,Data del documento: del preventivo o di emissione dell offerta (vuota in bozza),data_emissione,informazione,date,date_short,110,30,center,Identificazione,1,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_data,80,VISTA,f
+987,90,data,Data,Data dell offerta,data,informazione,date,date_short,110,30,center,Identificazione,1,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_data,80,VISTA,f
 988,90,stato,Stato,Stato della revisione,stato_descrizione,informazione,string,NULL,130,40,center,Stato,2,f,t,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_stato,90,VISTA,f
 989,90,attiva,Attiva,Revisione viva: non superata da una successiva e non abortita,is_attiva,informazione,boolean,yesno,90,50,center,Stato,2,f,f,t,f,f,t,2026-09-27 00:00:00,SEED,vendite.revisioni.col_attiva,70,VISTA,f
 990,90,stato_codice_interno,Cod. Stato,Codice interno dello stato per la severita del Tag FE,stato_codice_interno,informazione,string,NULL,80,130,left,Stato,2,f,f,f,f,f,t,2026-09-27 00:00:00,SEED,NULL,5,VISTA,f
@@ -1290,3 +1290,4 @@ id,lista_id,codice,etichetta,etichetta_estesa,campo_sorgente,tipo_colonna,tipo_d
 1294,128,codice_fiscale,Codice fiscale,Campo grezzo del soggetto — a video vale id_fiscale (col. 1287),codice_fiscale,informazione,string,NULL,140,70,left,extra,20,t,f,t,f,f,f,2026-12-20 00:00:00,SEED,common.codice_fiscale,50,VISTA,f
 1295,128,partita_iva,Partita IVA,Campo grezzo del soggetto — a video vale id_fiscale (col. 1287),partita_iva,informazione,string,NULL,140,80,left,extra,20,t,f,t,f,f,f,2026-12-20 00:00:00,SEED,common.partita_iva,50,VISTA,f
 1296,128,data_update,Aggiornamento,Data ultimo aggiornamento del reseller,data_update,informazione,date,date_short,110,140,center,extra,20,t,t,t,f,f,t,2026-12-20 00:00:00,SEED,anagrafiche.resellers.col_data_update,50,VISTA,f
+1297,6,data,Data,Data dell offerta,data,informazione,date,date_short,110,25,center,Identificazione,1,t,t,t,f,f,t,2026-12-21 00:00:00,SEED,vendite.offerte.col_data,60,VISTA,f

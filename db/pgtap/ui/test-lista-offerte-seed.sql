@@ -8,7 +8,7 @@
 --        + append CSV (lista_definizione/colonna/preset/preset_colonna) +
 --        priorita (20260603-08) abbiano prodotto lo stato atteso nel DB.
 --
--- Indice test (1..16):
+-- Indice test (1..17):
 --   1.  Vista vw_offerte_commerciali_lista espone ragione_sociale_completa
 --   2.  Vista e' security_invoker=on (RLS-ready)
 --   3.  Lista vendite.offerte presente e attiva in lista_definizione
@@ -18,13 +18,15 @@
 --   7.  Tutti i campo_sorgente del catalogo esistono nella vista o nella sintesi della lineage (anti-typo, gemello B2)
 --   8.  Preset offerte_default presente e acceso
 --   9.  Preset: pagina_dimensione NULL (lo standard), ambito=sistema
---   10. Esattamente 12 colonne visibili nel preset offerte_default
+--   10. Esattamente 16 colonne visibili nel preset offerte_default
 --   11. Colonna codice ha fissata=true nel preset (identificatore)
 --   12. priorita di dominio applicata (data_emissione=50, ragione_sociale=95, stato=90)
 --   13. Anti-regressione sensibile: nessuna colonna offerte sensibile=true
 --   14. stato_codice_interno nel catalogo (per Tag severity FE)
 --   15. is_scaduta nel catalogo (tipo_dato=boolean) per badge scaduta FE
 --   16. is_scaduta esposta dalla vista (materializzata, non piu' solo FE)
+--   17. La colonna `data` e' la data del documento, non l'istante di emissione:
+--       nella lista delle offerte e in quella delle loro revisioni
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -43,7 +45,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(16);
+SELECT plan(17);
 
 -- 1. Vista espone ragione_sociale_completa
 SELECT ok(
@@ -182,7 +184,8 @@ SELECT ok(
 --     ogni utente vede alla prima apertura, cioe' una SCELTA. Se cresce
 --     da solo, e' un cambio di schermata che nessuno ha deciso — ed e'
 --     esattamente cio' che vogliamo vedere rosso.
---     ⚠️ Aggiornato da 12 a 15 (le stesse tre colonne del 5). Chi cambia
+--     ⚠️ Aggiornato da 12 a 15 (le stesse tre colonne del 5), e a 16 il
+--     2026-12-21 con `data`, visibile come nelle altre liste documento. Chi cambia
 --     la vista di default aggiorna QUESTO numero, di proposito.
 SELECT is(
     (
@@ -194,8 +197,8 @@ SELECT is(
            AND lp.codice = 'offerte_default'
            AND lpc.visibile = TRUE
     ),
-    15,
-    '10. Preset offerte_default: esattamente 15 colonne visibili'
+    16,
+    '10. Preset offerte_default: esattamente 16 colonne visibili'
 );
 
 -- 11. codice fissata=true
@@ -271,6 +274,20 @@ SELECT ok(
            AND column_name  = 'is_scaduta'
     ),
     '16. Vista vw_offerte_commerciali_lista espone is_scaduta (materializzata)'
+);
+
+-- 17. `data` legge la data del documento. `data_emissione` e' l'istante del
+--     passaggio di stato, vuoto in bozza: sotto il codice `data` sarebbe un'altra cosa.
+SELECT results_eq(
+    $q$ SELECT ld.codice::TEXT, lc.campo_sorgente::TEXT, lc.tipo_dato::TEXT, lc.ordinabile
+          FROM ui.lista_colonna lc
+          JOIN ui.lista_definizione ld ON ld.id = lc.lista_id
+         WHERE ld.codice IN ('vendite.offerte', 'vendite.offerta_revisioni')
+           AND lc.codice = 'data' AND lc.attivo
+         ORDER BY ld.codice $q$,
+    $v$ VALUES ('vendite.offerta_revisioni'::TEXT, 'data'::TEXT, 'date'::TEXT, TRUE),
+               ('vendite.offerte'::TEXT, 'data'::TEXT, 'date'::TEXT, TRUE) $v$,
+    '17. Offerte e revisioni: la colonna `data` legge la data del documento, ordinabile'
 );
 
 SELECT * FROM finish();
