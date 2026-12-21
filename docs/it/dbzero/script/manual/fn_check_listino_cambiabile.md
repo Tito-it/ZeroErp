@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_listino_cambiabile`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -64,7 +64,8 @@ leggono dalla tabella delle righe di quella testata. Un altro valore è un error
 
 Ogni motivo porta il codice, il motivo, un **dettaglio** col campo da accendere (`listino_id`), il documento, i due
 listini e il conteggio, e i **valori** della frase: l'etichetta del documento e quante righe o eccezioni lo trattengono.
-I motivi non portano una reason_key: oggi li legge solo il guard.
+La **reason_key** è `vendite.documenti.listino_reason.con_righe` per il primo motivo e
+`vendite.documenti.listino_reason.rimozione_con_eccezioni` per il secondo.
 
 ---
 
@@ -79,7 +80,7 @@ I motivi non portano una reason_key: oggi li legge solo il guard.
 ### Test
 
 * `test-testata-dopo-emissione-rdb-v1.sql` — su un contratto in bozza con righe un altro listino è rifiutato, e con
-  un'esclusione togliere il listino è rifiutato.
+  un'esclusione togliere il listino è rifiutato; i due motivi portano la loro reason_key.
 * `test-righe-adesione-v1.sql` — anche l'adesione ferma la rimozione del listino.
 * `test-rubinetto-primo-motivo-v1.sql` — il guard solleva il primo motivo.
 
@@ -90,6 +91,7 @@ I motivi non portano una reason_key: oggi li legge solo il guard.
 * 2026-10-11 — nasce portando nel database due regole che vivevano solo nel backend del contratto, ed estendendole
   all'offerta, che ha le stesse righe.
 * 2026-10-19 — il selettore passa ai codici delle sorgenti: l'offerta si chiama `OFFERTA_COMMERCIALE`.
+* 2026-12-21 — i due motivi portano la reason_key.
 
 ---
 

@@ -1,0 +1,80 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNDICI POLICY EMITTENTE: IL COMMENT DICE COME RISOLVONO L'EMITTENTE OGGI
+#   Nove di vendite, due di pratiche.
+#   Brief: brief-db-revisione-script §4.3. Via di Tid, 2026-12-21.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   I COMMENT dicevano che la policy risale con un adattatore
+#   script.fn_scope_ef_whitelist_via_*. Le policy non passano piu' di li' (la
+#   forma viva: script.fn_scope_ef_perimetro col perimetro in sottoquery e
+#   l'emittente di script.fn_resolve_emittente_fiscale_id), e gli adattatori che
+#   nominavano sono ritirati da 20261221-30. Il modo e la chiave scritti qui sono
+#   quelli dell'espressione viva (pg_policy, 2026-12-21).
+#
+#   Solo COMMENT: nessuna policy cambia. Nessuna fase tardiva scrive questi testi.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261221-33-comment-policy-ef-whitelist-senza-adattatore-mctit.yaml
+
+  - changeSet:
+      id: 20261221-33-comment-policy-ef-whitelist-senza-adattatore
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il COMMENT di undici policy ef_whitelist descrive la forma viva, senza gli adattatori ritirati.
+        Brief: brief-db-revisione-script §4.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_listini_versioni_ef_whitelist ON vendite.listini_versioni IS
+                'L''operatore vede e scrive solo le versioni dei listini il cui emittente è nel suo perimetro, passando dal listino padre. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''listino'', listino_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione. La tabella non ha una colonna emittente: una versione non può appartenere a un''azienda diversa dal proprio listino. listino_id è NOT NULL, quindi un padre assente non esiste.';
+
+              COMMENT ON POLICY rls_ddt_righe_componenti_ef_whitelist ON vendite.ddt_righe_componenti IS
+                'Perimetro emittente dei componenti di riga della bolla: risale di due livelli, dalla riga alla bolla. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''ddt_riga'', riga_ddt_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione.';
+
+              COMMENT ON POLICY rls_resi_righe_accrediti_ef_whitelist ON vendite.resi_righe_accrediti IS
+                'Perimetro emittente degli accrediti di riga del reso: risale di due livelli, dalla riga al reso. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''reso_riga'', resi_riga_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione.';
+
+              COMMENT ON POLICY rls_resi_righe_riconsegne_ef_whitelist ON vendite.resi_righe_riconsegne IS
+                'Perimetro emittente delle riconsegne di riga del reso: risale di due livelli, dalla riga al reso. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''reso_riga'', resi_riga_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione.';
+
+              COMMENT ON POLICY rls_resi_righe_rinunce_ef_whitelist ON vendite.resi_righe_rinunce IS
+                'Perimetro emittente delle rinunce di riga del reso: risale di due livelli, dalla riga al reso. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''reso_riga'', resi_riga_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione.';
+
+              COMMENT ON POLICY rls_offerte_commerciali_ecc_comp_ef_whitelist ON vendite.offerte_commerciali_eccezioni_componenti IS
+                'Perimetro emittente dei componenti di eccezione dell''offerta: risale di due livelli, dall''eccezione all''offerta. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''offerta_eccezione'', eccezione_offerta_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione.';
+
+              COMMENT ON POLICY rls_fatture_sdi_eventi_ef_whitelist ON vendite.fatture_sdi_eventi IS
+                'Perimetro emittente degli eventi SDI: risale di due livelli, dall''invio SDI alla fattura. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''fattura_sdi'', fattura_sdi_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione.';
+
+              COMMENT ON POLICY rls_allegati_flussi_ef_whitelist ON pratiche.allegati_flussi IS
+                'Perimetro emittente degli allegati di flusso: risale di due livelli, dal flusso alla pratica. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''flusso'', flusso_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione. La chiave è flusso_id, non pratica_id: sono entrambe bigint e scambiarle non darebbe errore.';
+
+              COMMENT ON POLICY rls_note_flussi_ef_whitelist ON pratiche.note_flussi IS
+                'Perimetro emittente delle note di flusso: risale di due livelli, dal flusso alla pratica. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''flusso'', flusso_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione.';
+
+              COMMENT ON POLICY rls_attivita_fatturabili_ef_whitelist ON vendite.attivita_fatturabili IS
+                'Perimetro emittente del lavoro fatturabile: risale da commessa_id (NOT NULL), come rls_commesse_ef_whitelist, e non da billing_account_id, perché la riga è il giornale della commessa. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''commessa'', commessa_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione.';
+
+              COMMENT ON POLICY rls_commesse_attivita_log_ef_whitelist ON vendite.commesse_attivita_log IS
+                'Perimetro emittente del diario delle righe di commessa: risale dalla riga. L''emittente lo dà script.fn_resolve_emittente_fiscale_id(''commessa_attivita'', commessa_attivita_id), il confronto script.fn_scope_ef_perimetro col perimetro dell''operatore calcolato una volta per istruzione. La chiave è la riga, non la commessa: sono entrambe bigint e scambiarle non darebbe errore.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: solo COMMENT.
+              SELECT 1;

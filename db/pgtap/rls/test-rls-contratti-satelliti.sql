@@ -18,7 +18,7 @@
 --   7) ⛔ SCRITTURA: A non puo' appendere una riga al contratto di B
 --   8) ⛔ senza veste non vede NIENTE — fail-closed
 --   9) ⭐ nessuna riga visibile il cui CONTRATTO non lo e'
---  10) ⚠️ l'adattatore a DUE livelli (riga -> contratto) risale davvero
+--  10) ⚠️ il risolutore a DUE livelli (riga -> contratto) risale davvero
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ QUESTA E' LA PRIMA FAMIGLIA CON IL BILLING ACCOUNT OBBLIGATORIO, ed e' la
@@ -47,7 +47,7 @@
 -- ⛔ NIENTE riga di `contratti_righe_componenti` nella fixture: pretende una
 --   distinta base (`catalogo.articoli_componenti`), che su un database
 --   ricostruito dai changelog non esiste. Il suo perimetro passa dallo stesso
---   adattatore `_via_contratto_riga` che il test 10 interroga direttamente.
+--   risolutore (`contratto_riga`) che il test 10 interroga direttamente.
 --   *Non serve una riga per chiedere a una funzione se dice il vero.*
 -- ------------------------------------------------------------
 
@@ -206,13 +206,13 @@ BEGIN
      WHERE NOT EXISTS (SELECT 1 FROM vendite.contratti k WHERE k.id = r.contratto_id);
     PERFORM set_config('pgtap.orfane', v_n::text, true);
 
-    -- La risalita a due livelli, chiesta all'adattatore.
+    -- La risalita a due livelli, chiesta al risolutore.
     PERFORM set_config('pgtap.riga2',
-        script.fn_scope_ef_whitelist_via_contratto_riga(
-            v_a.auth_user_id, (SELECT riga_id FROM _righe WHERE lato = 'A'))::text
+        script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('contratto_riga', (SELECT riga_id FROM _righe WHERE lato = 'A')))::text
         || '/' ||
-        script.fn_scope_ef_whitelist_via_contratto_riga(
-            v_a.auth_user_id, (SELECT riga_id FROM _righe WHERE lato = 'B'))::text,
+        script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('contratto_riga', (SELECT riga_id FROM _righe WHERE lato = 'B')))::text,
         true);
 
     -- ⛔ La scrittura sul contratto altrui.
@@ -271,7 +271,7 @@ SELECT is(current_setting('pgtap.orfane', true), '0',
           '9. nessuna riga visibile il cui CONTRATTO non lo e'': il satellite non e'' piu'' permissivo della testata');
 
 SELECT is(current_setting('pgtap.riga2', true), 'true/false',
-          '10. l''adattatore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');
+          '10. il risolutore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');
 
 SELECT * FROM finish();
 

@@ -19,7 +19,7 @@
 --   7) ⛔ SCRITTURA: A non puo' appendere un'eccezione all'offerta di B
 --   8) ⛔ senza veste non vede NIENTE — fail-closed
 --   9) ⭐ nessuna eccezione visibile la cui OFFERTA non lo e'
---  10) ⚠️ l'adattatore a DUE livelli (eccezione -> offerta) risale davvero
+--  10) ⚠️ il risolutore a DUE livelli (eccezione -> offerta) risale davvero
 --  11) ⭐ e nemmeno passando dal PADRE partizionato `vendite.note` — la via
 --        che aggirava le policy delle partizioni, chiusa dal passo 8
 --
@@ -52,7 +52,7 @@
 --
 -- ⛔ NIENTE riga di `offerte_commerciali_eccezioni_componenti`: pretende una
 --   distinta base, che su un database ricostruito non esiste. Il suo perimetro
---   passa dall'adattatore che il test 10 interroga direttamente.
+--   passa dal risolutore che il test 10 interroga direttamente.
 -- ------------------------------------------------------------
 
 -- ⚠️ Rev 2026-10-07 (brief-db-offerta-emissione-ed-erogazione §C.9, giro B3): la riga
@@ -227,11 +227,11 @@ BEGIN
     PERFORM set_config('pgtap.orfane', v_n::text, true);
 
     PERFORM set_config('pgtap.ecc2',
-        script.fn_scope_ef_whitelist_via_offerta_eccezione(
-            v_a.auth_user_id, (SELECT eccezione_id FROM _ecc WHERE lato = 'A'))::text
+        script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('offerta_eccezione', (SELECT eccezione_id FROM _ecc WHERE lato = 'A')))::text
         || '/' ||
-        script.fn_scope_ef_whitelist_via_offerta_eccezione(
-            v_a.auth_user_id, (SELECT eccezione_id FROM _ecc WHERE lato = 'B'))::text,
+        script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('offerta_eccezione', (SELECT eccezione_id FROM _ecc WHERE lato = 'B')))::text,
         true);
 
     -- ⛔ La scrittura sull'offerta altrui.
@@ -291,7 +291,7 @@ SELECT is(current_setting('pgtap.orfane', true), '0',
           '9. nessuna eccezione visibile la cui OFFERTA non lo e'': il satellite non e'' piu'' permissivo della testata');
 
 SELECT is(current_setting('pgtap.ecc2', true), 'true/false',
-          '10. l''adattatore a due livelli risale davvero: vero sull''eccezione di A, falso su quella di B');
+          '10. il risolutore a due livelli risale davvero: vero sull''eccezione di A, falso su quella di B');
 
 -- ⭐ Era `= 1` — il buco dichiarato — fino al passo 8, che ha dato al padre
 --   partizionato le sue tre policy. Ora e' un'asserzione di difesa.

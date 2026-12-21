@@ -1,0 +1,67 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# RITIRO DI SEI FUNZIONI DI script SENZA CHIAMANTI
+#   Brief: brief-db-revisione-script §3.4 e §4.3 (fn_get_vie_discendenti: Q-S-20).
+#   Via di Tid, 2026-12-21.
+#
+# -- CHE COSA SI RITIRA, E DOVE STA LA RISPOSTA ----------------------------------
+#   - fn_log (due overload): facciate di script.fn_log_error_only, che si chiama
+#     direttamente;
+#   - fn_get_vie_discendenti: la risalita del registro delle fusioni delle vie;
+#     non resisteva a un ciclo (Q-S-20: si ritira invece di correggerla). Il
+#     registro storico.stradario_trasformazioni resta;
+#   - fn_get_stradario: le vie si cercano con script.fn_search_stradario e
+#     script.fn_search_stradario_generale;
+#   - fn_resolve_codice_postale: nessun form la usa;
+#   - fn_get_indirizzi_by_soggetto: un filtro su
+#     anagrafiche.vw_indirizzi_resolved_soggetto, che si legge direttamente;
+#   - fn_get_override_scaduti: nessun processo la legge.
+#
+# -- CENSIMENTO (2026-12-21, scratch e dbdev) -----------------------------------
+#   Nessuna dipendenza in pg_depend, nessun corpo di funzione, nessun file del
+#   backend, nessun seed, nessun changeSet di 70, 80, 85 e 90. Le chiamavano tre
+#   pgTAP, adeguati nello stesso giro.
+#
+#   Tipi scritti per esteso: sono quelli della firma viva. IF EXISTS: il ritiro e'
+#   idempotente.
+#   Rollback: forward-only (le definizioni restano nella storia del repo).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261221-31-drop-fn-script-senza-chiamanti-mctit.yaml
+
+  - changeSet:
+      id: 20261221-31-drop-fn-script-senza-chiamanti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritiro di fn_log (due overload), fn_get_vie_discendenti, fn_get_stradario,
+        fn_resolve_codice_postale, fn_get_indirizzi_by_soggetto e fn_get_override_scaduti, che nessuno
+        chiama. Brief: brief-db-revisione-script §4.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_log(text, text, text, jsonb);
+              DROP FUNCTION IF EXISTS script.fn_log(text, text, text, jsonb, uuid);
+              DROP FUNCTION IF EXISTS script.fn_get_vie_discendenti(integer);
+              DROP FUNCTION IF EXISTS script.fn_get_stradario(integer, text);
+              DROP FUNCTION IF EXISTS script.fn_resolve_codice_postale(integer, integer);
+              DROP FUNCTION IF EXISTS script.fn_get_indirizzi_by_soggetto(uuid);
+              DROP FUNCTION IF EXISTS script.fn_get_override_scaduti(integer);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: le definizioni restano nella storia del repo.
+              SELECT 1;

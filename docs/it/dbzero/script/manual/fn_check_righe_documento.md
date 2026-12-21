@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_righe_documento`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -59,14 +59,6 @@ Il contesto del documento si legge una volta; per ogni riga cambia solo il tipo 
 documento che non è un'offerta commerciale né un contratto solleva `E_DOC_TIPO_NON_GESTITO`.
 
 `STABLE`, `SECURITY INVOKER`: legge le righe sotto le policy di chi chiama.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* Quando la riga è fuori per l'erogazione o per la tipologia, il `motivo_riga` viene da
-  `script.fn_check_riga_erogazione` ed è **senza `reason_key`**: l'interfaccia non sa tradurre il
-  motivo di dettaglio.
 
 ---
 

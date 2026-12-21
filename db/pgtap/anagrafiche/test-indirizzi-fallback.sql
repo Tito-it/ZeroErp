@@ -8,7 +8,7 @@
 --   - Fallback fn_get_indirizzo per SEDEOP → SEDELEG
 --   - Coerenza funzioni/vista resolved:
 --       script.fn_get_indirizzi_by_ruolo
---       script.fn_get_indirizzi_by_soggetto
+--       anagrafiche.vw_indirizzi_resolved_soggetto
 --       anagrafiche.vw_indirizzi_resolved_all
 -- ------------------------------------------------------------
 
@@ -50,7 +50,7 @@ SELECT plan(14);
 --  8) fn_get_indirizzo(SEDEOP) applica fallback a SEDELEG
 --  9) fn_get_indirizzi_by_ruolo allineata a vw_indirizzi_resolved_base scope=RUOLO
 -- 10) fn_get_indirizzi_by_ruolo include SEDELEG del ruolo test
--- 11) fn_get_indirizzi_by_soggetto allineata a vw_indirizzi_resolved_base scope=SOGGETTO
+-- 11) vw_indirizzi_resolved_soggetto allineata a vw_indirizzi_resolved_base scope=SOGGETTO
 -- 12) vw_indirizzi_resolved_all ha source valorizzato nel dominio RUOLO/SOGGETTO
 -- 13) vw_indirizzi_resolved_all espone SEDELEG del ruolo test con source=RUOLO
 -- 14) Coerenza cardinalita viste: ALL = RUOLO + SOGGETTO
@@ -316,14 +316,13 @@ SELECT is(
 );
 
 -- =========================================================
--- 10) fn_get_indirizzi_by_soggetto: set coerente con vista base scope=SOGGETTO
+-- 10) vw_indirizzi_resolved_soggetto: set coerente con vista base scope=SOGGETTO
 -- =========================================================
 SELECT results_eq(
     $$
     SELECT f.tipo_indirizzo_codice, f.indirizzo_id
-    FROM script.fn_get_indirizzi_by_soggetto(
-      (SELECT soggetto_id FROM tmp_gestore_guard)
-    ) f
+    FROM anagrafiche.vw_indirizzi_resolved_soggetto f
+    WHERE f.soggetto_id = (SELECT soggetto_id FROM tmp_gestore_guard)
     ORDER BY f.tipo_indirizzo_codice, f.indirizzo_id
     $$,
     $$
@@ -333,7 +332,7 @@ SELECT results_eq(
       AND r.soggetto_id = (SELECT soggetto_id FROM tmp_gestore_guard)
     ORDER BY r.tipo_indirizzo_codice, r.indirizzo_id
     $$,
-    'fn_get_indirizzi_by_soggetto: risultato allineato a vw_indirizzi_resolved_base (scope=SOGGETTO)'
+    'vw_indirizzi_resolved_soggetto: risultato allineato a vw_indirizzi_resolved_base (scope=SOGGETTO)'
 );
 
 -- =========================================================

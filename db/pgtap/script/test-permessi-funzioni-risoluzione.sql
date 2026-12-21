@@ -12,9 +12,9 @@
 --
 -- Test: tutte le funzioni di risoluzione permessi e trigger
 -- rev 2026-10-27 (brief-modello-documento-vendita §15, giro 11): reset_lotto_draft e'
---   ritirata (Q-F1: «riporta in bozza» chiede numera_fatture_lotti). Test 30: i codename
+--   ritirata (Q-F1: «riporta in bozza» chiede numera_fatture_lotti). Test 28: i codename
 --   della sezione I ancora vivi sono due, e reset_lotto_draft e' spenta.
--- ⚠️ Attesa cambiata: test 30 (3 attivi -> 2 attivi + reset_lotto_draft spenta).
+-- ⚠️ Attesa cambiata: test 28 (3 attivi -> 2 attivi + reset_lotto_draft spenta).
 --       defense-in-depth guard emittente scope.
 --
 -- Migrazione Fase 7 Chunk A (2026-04-29):
@@ -31,7 +31,7 @@
 --       -> DELETE del binding (helper pg_temp.unset_admin). Un SA
 --          di presidio COSTRUITO al setup garantisce che il SA del
 --          test non sia mai l'unico -> guard anti-lockout non scatta.
---     UPDATE rau SET ruolo_sistema='DISABILITATO' (test 29)
+--     UPDATE rau SET ruolo_sistema='DISABILITATO' (test 27)
 --       -> UPDATE id.attivo = false (helper pg_temp.set_disabilitato).
 --     Ripristino -> UPDATE id.attivo = true (pg_temp.unset_disabilitato).
 --     ⚠️ Rev 2026-10-02 (brief-db-be-fe-area-accessi R-DB-1): fino a quel
@@ -49,7 +49,6 @@
 --   script.fn_get_emittenti_scope  [DISMESSA 2026-08-18: il test 13 ora
 --     verifica che NON esista piu'],
 --   script.fn_check_user_emittente_scope,
---   script.fn_get_override_scaduti,
 --   script.fn_get_emittenti_scope_sr_ids,
 --   script.trgfn_guard_emittente_scope (+ 2 trigger).
 --
@@ -73,24 +72,22 @@
 -- 17) fn_check_user_emittente_scope: emittente in whitelist → true
 -- 18) fn_check_user_emittente_scope: emittente fuori whitelist → false
 -- 19) fn_get_emittenti_scope_pk_ids (erede guarded): con whitelist → array contiene emittente
--- 20) fn_get_override_scaduti(0): override scaduto trovato
--- 21) fn_get_override_scaduti(30): override recente escluso da tolleranza
--- 22) Trigger function trgfn_guard_emittente_scope esiste
--- 23) Trigger su vendite.fatture esiste (BEFORE INSERT OR UPDATE)
--- 24) Trigger su pagamenti.vendite_movimenti esiste
--- 25) Integrazione: fn_check blocca emittente fuori scope
--- 26) fn_get_emittenti_scope_sr_ids: OPERATIVO con whitelist → array con sr_id
--- 27) fn_get_emittenti_scope_sr_ids: ADMIN → NULL
--- 28) fn_get_emittenti_scope_sr_ids: OPERATIVO senza whitelist → NULL
--- 29) fn_get_emittenti_scope_sr_ids: veste operatore spenta → array vuoto
--- 30) Seed: 3 nuovi codename azioni_processo esistono
--- 31) fn_get_user_object_permissions_map: nessun override → il livello d'area
--- 32) fn_get_user_object_permissions_map: override attivo → il livello dell'override
--- 33) fn_get_user_object_permissions_map: override scaduto → torna l'area
--- 34) fn_get_user_object_permissions_map: override futuro → l'area
+-- 20) Trigger function trgfn_guard_emittente_scope esiste
+-- 21) Trigger su vendite.fatture esiste (BEFORE INSERT OR UPDATE)
+-- 22) Trigger su pagamenti.vendite_movimenti esiste
+-- 23) Integrazione: fn_check blocca emittente fuori scope
+-- 24) fn_get_emittenti_scope_sr_ids: OPERATIVO con whitelist → array con sr_id
+-- 25) fn_get_emittenti_scope_sr_ids: ADMIN → NULL
+-- 26) fn_get_emittenti_scope_sr_ids: OPERATIVO senza whitelist → NULL
+-- 27) fn_get_emittenti_scope_sr_ids: veste operatore spenta → array vuoto
+-- 28) Seed: 3 nuovi codename azioni_processo esistono
+-- 29) fn_get_user_object_permissions_map: nessun override → il livello d'area
+-- 30) fn_get_user_object_permissions_map: override attivo → il livello dell'override
+-- 31) fn_get_user_object_permissions_map: override scaduto → torna l'area
+-- 32) fn_get_user_object_permissions_map: override futuro → l'area
 --
 -- ⚠️ Rev 2026-10-04 (brief-db-permessi-tetto-area, 20261004-55 → -58): l'area e' un
---   TETTO. I test 8, 12 e 31-34 provavano «il piu' specifico vince» sotto un'area
+--   TETTO. I test 8, 12 e 29-32 provavano «il piu' specifico vince» sotto un'area
 --   BLOCCATO (il default dell'operatore costruito): riscritti sulla regola nuova,
 --   con l'area aperta dal test. La regola stessa (area chiusa + override che
 --   allarga) la prova test-permessi-tetto-area-v1. La mappa degli oggetti non da'
@@ -114,7 +111,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(34);
+SELECT plan(32);
 
 -- ============================================================================
 -- rev 2026-09-23 (brief-db-fixture-che-costruiscono-giro-2, lotto 2).
@@ -509,7 +506,7 @@ SELECT is(
 SELECT pg_temp.unset_admin((SELECT identita_id FROM tmp_ctx));
 
 -- 16) OPERATIVO senza whitelist → FALSE (fail-closed, P-2a 2026-08-18)
---     ⚠️ Diceva `true`. Vedi la nota al test 28: non e' una fixture da
+--     ⚠️ Diceva `true`. Vedi la nota al test 26: non e' una fixture da
 --     riallineare, e' il contratto che e' cambiato.
 SELECT is(
     script.fn_check_user_emittente_scope(
@@ -562,42 +559,10 @@ SELECT ok(
 );
 
 -- ============================================================
--- F. fn_get_override_scaduti
--- ============================================================
-
--- Inserisce override scaduto (valido_dal = 30 gg fa, valido_al = 10 gg fa)
-INSERT INTO config.user_override_aree
-    (auth_user_id, area_id, livello, valido_dal, valido_al, meta)
-SELECT user_id, area_id, 'LETTURA'::config.livello_accesso,
-       script.fn_data_operativa() - 30, script.fn_data_operativa() - 10,
-       '{"test_scope":"pgtap_funzioni_risoluzione"}'::jsonb
-FROM tmp_ctx;
-
--- 20) Tolleranza 0 → trova override scaduto
-SELECT ok(
-    EXISTS (
-        SELECT 1 FROM script.fn_get_override_scaduti(0)
-        WHERE auth_user_id = (SELECT user_id FROM tmp_ctx)
-          AND tipo_override = 'user_override_aree'
-    ),
-    '20) fn_get_override_scaduti(0): override scaduto trovato'
-);
-
--- 21) Tolleranza 30 → non trova (scaduto solo da 10 giorni)
-SELECT ok(
-    NOT EXISTS (
-        SELECT 1 FROM script.fn_get_override_scaduti(30)
-        WHERE auth_user_id = (SELECT user_id FROM tmp_ctx)
-          AND tipo_override = 'user_override_aree'
-    ),
-    '21) fn_get_override_scaduti(30): override recente escluso da tolleranza'
-);
-
--- ============================================================
 -- G. trgfn_guard_emittente_scope + trigger
 -- ============================================================
 
--- 22) Trigger function esiste
+-- 20) Trigger function esiste
 SELECT ok(
     EXISTS (
         SELECT 1
@@ -606,10 +571,10 @@ SELECT ok(
         WHERE n.nspname = 'script'
           AND p.proname = 'trgfn_guard_emittente_scope'
     ),
-    '22) Trigger function script.trgfn_guard_emittente_scope esiste'
+    '20) Trigger function script.trgfn_guard_emittente_scope esiste'
 );
 
--- 23) Trigger su vendite.fatture esiste (BEFORE INSERT OR UPDATE)
+-- 21) Trigger su vendite.fatture esiste (BEFORE INSERT OR UPDATE)
 SELECT ok(
     EXISTS (
         SELECT 1
@@ -624,10 +589,10 @@ SELECT ok(
           AND (t.tgtype::int & 4)  > 0  -- INSERT
           AND (t.tgtype::int & 16) > 0  -- UPDATE
     ),
-    '23) Trigger vendite.fatture: BEFORE INSERT OR UPDATE esiste'
+    '21) Trigger vendite.fatture: BEFORE INSERT OR UPDATE esiste'
 );
 
--- 24) Trigger su pagamenti.vendite_movimenti esiste
+-- 22) Trigger su pagamenti.vendite_movimenti esiste
 SELECT ok(
     EXISTS (
         SELECT 1
@@ -640,10 +605,10 @@ SELECT ok(
           AND t.tgname  = 'trg_vendite_movimenti_z10_guard_emittente_scope_ins_upd'
           AND NOT t.tgisinternal
     ),
-    '24) Trigger pagamenti.vendite_movimenti esiste'
+    '22) Trigger pagamenti.vendite_movimenti esiste'
 );
 
--- 25) Integrazione: fn_check blocca emittente fuori scope
+-- 23) Integrazione: fn_check blocca emittente fuori scope
 --     La whitelist e' gia inserita (emittente_id in scope).
 SELECT set_config('app.current_user_id',
     (SELECT user_id::text FROM tmp_ctx), true);
@@ -654,7 +619,7 @@ SELECT is(
         (SELECT emittente_ko_id FROM tmp_ctx)
     ),
     false,
-    '25) Integrazione: fn_check blocca emittente fuori scope (catena trigger)'
+    '23) Integrazione: fn_check blocca emittente fuori scope (catena trigger)'
 );
 
 -- ============================================================
@@ -662,17 +627,17 @@ SELECT is(
 --    (whitelist presente da sezione E, utente OPERATIVO)
 -- ============================================================
 
--- 26) OPERATIVO con whitelist → array contiene soggetto_ruolo_id
+-- 24) OPERATIVO con whitelist → array contiene soggetto_ruolo_id
 SELECT ok(
     (SELECT emittente_sr_id FROM tmp_ctx) = ANY(
         script.fn_get_emittenti_scope_sr_ids(
             (SELECT user_id FROM tmp_ctx)
         )
     ),
-    '26) fn_get_emittenti_scope_sr_ids: OPERATIVO con whitelist → array con sr_id'
+    '24) fn_get_emittenti_scope_sr_ids: OPERATIVO con whitelist → array con sr_id'
 );
 
--- 27) ADMIN → NULL (nessuna restrizione)
+-- 25) ADMIN → NULL (nessuna restrizione)
 SELECT pg_temp.set_admin((SELECT identita_id FROM tmp_ctx));
 
 SELECT is(
@@ -680,7 +645,7 @@ SELECT is(
         (SELECT user_id FROM tmp_ctx)
     ),
     NULL::bigint[],
-    '27) fn_get_emittenti_scope_sr_ids: ADMIN → NULL'
+    '25) fn_get_emittenti_scope_sr_ids: ADMIN → NULL'
 );
 
 SELECT pg_temp.unset_admin((SELECT identita_id FROM tmp_ctx));
@@ -694,7 +659,7 @@ CREATE TEMP TABLE tmp_op_senza AS
 SELECT o.auth_user_id AS user_id
   FROM dbops.fn_pgtap_crea_operatore_umano('risoluzione-senza-azienda', false) o;
 
--- 28) OPERATIVO senza whitelist → '{}' (fail-closed, P-2a 2026-08-18)
+-- 26) OPERATIVO senza whitelist → '{}' (fail-closed, P-2a 2026-08-18)
 --     ⚠️ Diceva `NULL`, cioe' «nessuna restrizione». Nella convenzione a tre
 --     stati NULL = TUTTO e '{}' = NIENTE: un operatore senza riga finiva
 --     dalla parte che apre, ed era indistinguibile da un super admin.
@@ -706,10 +671,10 @@ SELECT is(
         (SELECT user_id FROM tmp_op_senza)
     ),
     '{}'::bigint[],
-    '28) fn_get_emittenti_scope_sr_ids: OPERATIVO senza whitelist → ''{}'' (P-2a)'
+    '26) fn_get_emittenti_scope_sr_ids: OPERATIVO senza whitelist → ''{}'' (P-2a)'
 );
 
--- 29) veste OPERATORE spenta → array vuoto (nessun accesso)
+-- 27) veste OPERATORE spenta → array vuoto (nessun accesso)
 SELECT pg_temp.set_disabilitato((SELECT identita_id FROM tmp_ctx));
 
 SELECT is(
@@ -717,7 +682,7 @@ SELECT is(
         (SELECT user_id FROM tmp_ctx)
     ),
     '{}'::bigint[],
-    '29) fn_get_emittenti_scope_sr_ids: veste operatore spenta → array vuoto'
+    '27) fn_get_emittenti_scope_sr_ids: veste operatore spenta → array vuoto'
 );
 
 SELECT pg_temp.unset_disabilitato((SELECT identita_id FROM tmp_ctx));
@@ -726,7 +691,7 @@ SELECT pg_temp.unset_disabilitato((SELECT identita_id FROM tmp_ctx));
 -- I. Seed azioni_processo — nuovi codename
 -- ============================================================
 
--- 30) Verifica che i 3 nuovi codename esistano
+-- 28) Verifica che i 3 nuovi codename esistano
 SELECT is(
     (SELECT string_agg(permission_codename || ':' || attivo::text, ' ' ORDER BY permission_codename)
        FROM config.azioni_processo
@@ -737,7 +702,7 @@ SELECT is(
             )
     ),
     'reset_lotto_draft:false reset_lotto_fattura_draft:true run_commesse_push:true',
-    '30) Seed: i codename della sezione I presenti; reset_lotto_draft ritirata (giro 11, Q-F1)'
+    '28) Seed: i codename della sezione I presenti; reset_lotto_draft ritirata (giro 11, Q-F1)'
 );
 
 -- ============================================================
@@ -756,7 +721,7 @@ FROM tmp_ctx
 ON CONFLICT ON CONSTRAINT uq_user_override_aree_user_area
 DO UPDATE SET livello = EXCLUDED.livello, valido_dal = script.fn_data_operativa(), valido_al = NULL;
 
--- 31) Nessun override attivo → il livello d'area (non piu' {})
+-- 29) Nessun override attivo → il livello d'area (non piu' {})
 DELETE FROM config.user_override_oggetti
  WHERE auth_user_id = (SELECT user_id FROM tmp_ctx);
 
@@ -765,10 +730,10 @@ SELECT is(
         (SELECT user_id FROM tmp_ctx)
     ) ->> 'vendite.fattura',
     'TUTTO',
-    '31) fn_get_user_object_permissions_map: nessun override → il livello d''area'
+    '29) fn_get_user_object_permissions_map: nessun override → il livello d''area'
 );
 
--- 32) Override attivo → chiave presente
+-- 30) Override attivo → chiave presente
 INSERT INTO config.user_override_oggetti
     (auth_user_id, app_label, model_name, livello, meta)
 SELECT user_id, 'vendite', 'fattura', 'LETTURA'::config.livello_accesso,
@@ -780,10 +745,10 @@ SELECT is(
         (SELECT user_id FROM tmp_ctx)
     ) ->> 'vendite.fattura',
     'LETTURA',
-    '32) fn_get_user_object_permissions_map: override attivo → il livello dell''override'
+    '30) fn_get_user_object_permissions_map: override attivo → il livello dell''override'
 );
 
--- 33) Override scaduto → escluso
+-- 31) Override scaduto → escluso
 UPDATE config.user_override_oggetti
    SET valido_dal = script.fn_data_operativa() - 30,
        valido_al  = script.fn_data_operativa() - 1
@@ -796,10 +761,10 @@ SELECT is(
         (SELECT user_id FROM tmp_ctx)
     ) ->> 'vendite.fattura',
     'TUTTO',
-    '33) fn_get_user_object_permissions_map: override scaduto → torna l''area'
+    '31) fn_get_user_object_permissions_map: override scaduto → torna l''area'
 );
 
--- 34) Override futuro → escluso
+-- 32) Override futuro → escluso
 UPDATE config.user_override_oggetti
    SET valido_dal = script.fn_data_operativa() + 1,
        valido_al  = script.fn_data_operativa() + 30
@@ -812,7 +777,7 @@ SELECT is(
         (SELECT user_id FROM tmp_ctx)
     ) ->> 'vendite.fattura',
     'TUTTO',
-    '34) fn_get_user_object_permissions_map: override futuro → l''area'
+    '32) fn_get_user_object_permissions_map: override futuro → l''area'
 );
 
 SELECT * FROM finish();

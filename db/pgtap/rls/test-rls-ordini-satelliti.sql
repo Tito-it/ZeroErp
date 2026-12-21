@@ -29,7 +29,7 @@
 --  8) ⭐ la veste CLIENTE: vede la riga del suo ordine (nato da ADMIN: il
 --        canale non conta), non quella dell'altro cliente, e nessuna riga il
 --        cui ordine non vede
---  9) ⚠️ l'adattatore a DUE livelli (riga -> ordine) risale davvero
+--  9) ⚠️ il risolutore a DUE livelli (riga -> ordine) risale davvero
 -- 10) ⭐ la veste CLIENTE legge solo le note da stampare del suo ordine, dalla
 --        partizione note_ordini e dal padre vendite.note; l'operatore le
 --        legge tutte e due
@@ -152,7 +152,7 @@ SELECT 'ORDINE_VENDITA', o.ordine_id, 'DOCUMENTO', x.posizione, x.testo, x.in_st
 --   dai changelog. Costruirne una e' una catena che non appartiene a questa
 --   slice, e usarne una esistente renderebbe il file verde qui e saltato la'.
 --   ⭐ La risalita a due livelli si prova meglio in un altro modo: il test 9
---   interroga direttamente l'adattatore `_via_ordine_riga`, che e' la cosa da
+--   interroga direttamente il risolutore (`ordine_riga`), che e' la cosa da
 --   verificare. Non serve una riga per chiedere a una funzione se dice il vero.
 
 -- ============================================================
@@ -222,15 +222,15 @@ BEGIN
      WHERE NOT EXISTS (SELECT 1 FROM vendite.ordini o WHERE o.id = r.ordine_id);
     PERFORM set_config('pgtap.orfane', v_n::text, true);
 
-    -- ⚠️ La risalita a DUE livelli, chiesta all'adattatore invece che alle
+    -- ⚠️ La risalita a DUE livelli, chiesta al risolutore invece che alle
     --   righe: e' lui che i componenti useranno, e la sua risposta non dipende
     --   da quali distinte base la macchina contiene.
     PERFORM set_config('pgtap.riga2',
-        script.fn_scope_ef_whitelist_via_ordine_riga(
-            v_a.auth_user_id, (SELECT riga_id FROM _righe WHERE lato = 'A'))::text
+        script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('ordine_riga', (SELECT riga_id FROM _righe WHERE lato = 'A')))::text
         || '/' ||
-        script.fn_scope_ef_whitelist_via_ordine_riga(
-            v_a.auth_user_id, (SELECT riga_id FROM _righe WHERE lato = 'B'))::text,
+        script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('ordine_riga', (SELECT riga_id FROM _righe WHERE lato = 'B')))::text,
         true);
 
     -- ⛔ La scrittura sull'ordine altrui.
@@ -304,7 +304,7 @@ SELECT is(current_setting('pgtap.cliente', true), '1/0/0',
           '8. la veste CLIENTE vede la riga del suo ordine nato da ADMIN, non quella di B, e nessuna riga il cui ordine non vede');
 
 SELECT is(current_setting('pgtap.riga2', true), 'true/false',
-          '9. l''adattatore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');
+          '9. il risolutore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');
 
 SELECT is(current_setting('pgtap.note_operatore', true) || ' | ' || current_setting('pgtap.note_cliente', true),
           '2/2 | Nota pgTAP da stampare / Nota pgTAP da stampare',

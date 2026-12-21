@@ -19,7 +19,7 @@
 --   8) ⛔ senza veste non vede NIENTE — fail-closed
 --   9) ⭐ il satellite non e' MAI piu' permissivo della testata: nessuna riga
 --         visibile il cui DDT non lo sia
---  10) ⚠️ l'adattatore a DUE livelli (riga -> DDT) risale davvero
+--  10) ⚠️ il risolutore a DUE livelli (riga -> DDT) risale davvero
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ PERCHE' QUESTO TEST E' PIU' CORTO DI QUELLO DEGLI ORDINI.
@@ -48,7 +48,7 @@
 --   sono. Costruirne una e' una catena che non appartiene a questa slice, e
 --   usarne una esistente renderebbe il file verde su dbdev e saltato in CI.
 --   ⭐ La risalita a due livelli si prova meglio in un altro modo: il test 10
---   interroga direttamente l'adattatore `_via_ddt_riga`, che e' la cosa da
+--   interroga direttamente il risolutore (`ddt_riga`), che e' la cosa da
 --   verificare. Non serve una riga per chiedere a una funzione se dice il vero.
 --
 -- ⛔ LA FIXTURE SI COSTRUISCE, non si cerca: due aziende con
@@ -204,15 +204,15 @@ BEGIN
      WHERE NOT EXISTS (SELECT 1 FROM vendite.ddt d WHERE d.id = r.ddt_id);
     PERFORM set_config('pgtap.orfane', v_n::text, true);
 
-    -- ⚠️ La risalita a DUE livelli, chiesta all'adattatore invece che ai
+    -- ⚠️ La risalita a DUE livelli, chiesta al risolutore invece che ai
     --   componenti: e' lui che `ddt_righe_componenti` usa, e la sua risposta non
     --   dipende da quali distinte base la macchina contiene.
     PERFORM set_config('pgtap.riga2',
-        script.fn_scope_ef_whitelist_via_ddt_riga(
-            v_a.auth_user_id, (SELECT riga_id FROM _righe WHERE lato = 'A'))::text
+        script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('ddt_riga', (SELECT riga_id FROM _righe WHERE lato = 'A')))::text
         || '/' ||
-        script.fn_scope_ef_whitelist_via_ddt_riga(
-            v_a.auth_user_id, (SELECT riga_id FROM _righe WHERE lato = 'B'))::text,
+        script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('ddt_riga', (SELECT riga_id FROM _righe WHERE lato = 'B')))::text,
         true);
 
     -- ⛔ La scrittura sul DDT altrui: deve fermarla il WITH CHECK, non solo
@@ -265,7 +265,7 @@ SELECT is(current_setting('pgtap.orfane', true), '0',
           '9. nessuna riga visibile il cui DDT non lo e'': il satellite non e'' piu'' permissivo della testata');
 
 SELECT is(current_setting('pgtap.riga2', true), 'true/false',
-          '10. l''adattatore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');
+          '10. il risolutore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');
 
 SELECT * FROM finish();
 

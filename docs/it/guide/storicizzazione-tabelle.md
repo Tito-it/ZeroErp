@@ -234,8 +234,7 @@ operatore, privilegi, proprietario delle shadow).
   riga di mappa senza più madre. Deve restare vuota.
 * **Non tutto ciò che sta in `storico` è una shadow.** `comune_trasformazioni` e
   `stradario_trasformazioni` sono i **registri delle fusioni** di comuni e vie
-  (scritti da `fn_admin_merge_*`; li legge solo `fn_get_vie_discendenti`, che oggi nessuno
-  chiama): non hanno una
+  (scritti da `fn_admin_merge_*`; oggi nessuno li legge): non hanno una
   madre, non hanno il trigger e non entrano nella mappa. Una shadow orfana — una
   tabella di storico la cui madre non esiste più — non è ammessa: va cancellata, e
   con lei i suoi resti (trigger rimasti sul nome vecchio, righe di mappa,

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_riga_erogazione`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,6 +51,11 @@ Il campo del secondo motivo dice che cosa correggere: la **fonte** se l'articolo
 quell'erogazione con un'altra fonte, l'**erogazione** altrimenti. Il campo viaggia nel
 `dettaglio`, insieme all'articolo e ai valori giudicati.
 
+Ogni motivo porta anche la `reason_key` con cui l'interfaccia lo traduce:
+`vendite.righe.articolo_reason.tipologia_fuori_utility` il primo,
+`vendite.righe.articolo_reason.erogazione_fuori_perimetro` il secondo. Così arriva intero anche
+attraverso le check che lo compongono coi motivi dell'articolo.
+
 ---
 
 ### Che cosa non giudica
@@ -68,17 +73,6 @@ altro documento è un errore di chi chiama, `E_DOC_TIPO_NON_GESTITO`.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **I motivi non hanno la chiave di traduzione.** I due motivi portano codice, `reason`,
-  `dettaglio` e `valori`, ma non la `reason_key`. Le check che li raccolgono insieme ai motivi
-  dell'articolo promettono per ogni motivo la sua chiave: per questi due non c'è, e chi mostra
-  il motivo all'operatore non sa tradurlo. Il guard non ne risente, perché solleva per codice.
-* **Il commento dell'oggetto** nomina l'offerta col codice vecchio (`OFFERTA`): la funzione
-  accetta solo `OFFERTA_COMMERCIALE`, e con l'altro solleva `E_DOC_TIPO_NON_GESTITO`.
-
----
-
 ### Codici errore
 
 * `E_RIGA_TIPOLOGIA_FUORI_UTILITY`, `E_RIGA_EROGAZIONE_FUORI_PERIMETRO` — non li solleva: sono
@@ -90,7 +84,8 @@ altro documento è un errore di chi chiama, `E_DOC_TIPO_NON_GESTITO`.
 ### Test
 
 * `db/pgtap/vendite/test-righe-erogazione-da-articolo-v1.sql` — il perimetro dell'articolo
-  (tipologia, altrimenti natura) e la tipologia che l'utility non prevede, coi loro campi.
+  (tipologia, altrimenti natura) e la tipologia che l'utility non prevede, coi loro campi e le
+  loro chiavi di traduzione.
 * `db/pgtap/vendite/test-grammatica-eccezioni-codice-sorgente-v1.sql` — il documento nominato
   col codice della sorgente.
 * `db/pgtap/script/test-rubinetto-primo-motivo-v1.sql` — il guard solleva il primo motivo di
@@ -103,6 +98,7 @@ altro documento è un errore di chi chiama, `E_DOC_TIPO_NON_GESTITO`.
 * 2026-10-07 — nasce: il perimetro di erogazione e fonte è la tipologia dell'articolo.
 * 2026-10-19 — l'offerta si nomina `OFFERTA_COMMERCIALE`, il codice della sorgente (prima
   `OFFERTA`).
+* 2026-12-21 — i due motivi portano la `reason_key`.
 
 ---
 

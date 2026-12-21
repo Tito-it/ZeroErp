@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_indirizzi_resolved_soggetto`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,6 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_get_indirizzi_by_soggetto](/dbzero/script/funzioni/fn_get_indirizzi_by_soggetto) — gli indirizzi di un soggetto, letti da qui
 > * [script.fn_get_indirizzo_by_soggetto](/dbzero/script/funzioni/fn_get_indirizzo_by_soggetto) — l'indirizzo di un tipo, l'ultimo livello del ripiego
 > * [script.fn_snapshot_indirizzo_soggetto](/dbzero/script/funzioni/fn_snapshot_indirizzo_soggetto) — la fotografia dell'indirizzo del soggetto sui documenti
 

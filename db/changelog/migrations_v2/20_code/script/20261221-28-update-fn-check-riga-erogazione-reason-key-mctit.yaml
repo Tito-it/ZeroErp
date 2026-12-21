@@ -1,0 +1,171 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA CHECK DELL'EROGAZIONE DI RIGA: OGNI MOTIVO PORTA LA SUA reason_key
+#   script.fn_check_riga_erogazione: i due motivi portano la chiave di traduzione.
+#   Brief: brief-db-revisione-script §4.2, D-3. Via di Tid, 2026-12-21.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Le check che raccolgono questi motivi (script.fn_check_articolo_riga,
+#   fn_check_riga_documento_su_contesto, fn_check_righe_documento) promettono per
+#   ogni motivo la reason_key; questi due arrivavano senza, e l'interfaccia non
+#   sapeva tradurli. Le chiavi vendite.righe.articolo_reason.tipologia_fuori_utility
+#   ed erogazione_fuori_perimetro sono gia' nei locales (07e77d46b).
+#
+# -- IL CORPO ------------------------------------------------------------------
+#   Dal vivo (pg_proc, 2026-12-21, identico su dbdev e scratch): cambiano le sole
+#   due righe della reason_key. Firma ancorata come in 20261019-21; attributi dal
+#   vivo: STABLE, INVOKER, nessun SET. Proprietario e GRANT restano (CREATE OR
+#   REPLACE). Il COMMENT e' riscritto al presente: nominava OFFERTA, che la
+#   funzione rifiuta.
+#
+# id-senza-type: ammesso — p_documento_id e' polimorfo: l'id di un contratto o di
+#   un'offerta, secondo p_documento. Nessuna colonna sola dietro.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261221-28-update-fn-check-riga-erogazione-reason-key-mctit.yaml
+
+  - changeSet:
+      id: 20261221-28-update-fn-check-riga-erogazione-reason-key
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_check_riga_erogazione: i due motivi portano la reason_key. Brief:
+        brief-db-revisione-script §4.2 (D-3).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_check_riga_erogazione(
+                  p_documento       config.sorgenti.codice_interno%TYPE,
+                  p_documento_id    bigint,
+                  p_articolo_id     catalogo.articoli.id%TYPE,
+                  p_tipo_eccezione  vendite.contratti_righe.tipo_eccezione%TYPE,
+                  p_tipo_erogazione vendite.contratti_righe.tipo_erogazione%TYPE,
+                  p_fonte           vendite.contratti_righe.fonte_quantita_attesa%TYPE)
+              -- l'array dei motivi: nessuna colonna dietro
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+
+              -- ⚠️ p_documento e' il codice della sorgente (CONTRATTO |
+              --   OFFERTA_COMMERCIALE), ancorato a config.sorgenti.codice_interno
+              --   (grammatica unica dei tipi di documento, lotto 1). p_documento_id
+              --   nudo DICHIARATO: un id polimorfo (due testate).
+              DECLARE
+                  v_utility   vendite.contratti.utility_id%TYPE;
+                  v_tipologia catalogo.articoli.listino_tipologia_id%TYPE;
+                  v_campo     text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dire perche' una riga di contratto o di offerta NON puo' avere
+                  --   questo articolo con questa erogazione e questa fonte. '[]' =
+                  --   ammessa. Non solleva: lo fa il guard
+                  --   script.trgfn_righe_guard_erogazione_perimetro, che la CHIAMA.
+                  --   Sui VALORI della riga: la chiama un guard BEFORE ROW.
+                  --
+                  -- Motivi (il primo e' quello che il guard solleva):
+                  --   1. TIPOLOGIA_FUORI_UTILITY: l'articolo ha una tipologia che la
+                  --      utility del documento non prevede
+                  --      (config.listini_tipologie_utilities) — campo articolo_id;
+                  --   2. EROGAZIONE_FUORI_PERIMETRO: la combinazione non e' fra quelle
+                  --      dell'articolo (vendite.fn_articolo_erogazioni) — campo
+                  --      fonte_quantita_attesa se l'erogazione e' ammessa con un'altra
+                  --      fonte, tipo_erogazione altrimenti.
+                  --   L'ESCLUSIONE non si giudica (nasce vuota). Erogazione o fonte
+                  --   mancanti: nessun motivo qui, parlano il guard d'obbligo e i CHECK.
+                  -- =========================================================
+
+                  IF p_documento IS NULL OR p_documento NOT IN ('OFFERTA_COMMERCIALE', 'CONTRATTO') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'script.fn_check_riga_erogazione',
+                          'E_DOC_TIPO_NON_GESTITO',
+                          jsonb_build_object('documento', p_documento),
+                          NULL::uuid,
+                          COALESCE(p_documento, '<null>'));
+                  END IF;
+
+                  IF p_tipo_eccezione = 'ESCLUSIONE'::vendite.tipo_eccezione_contratto THEN
+                      RETURN jsonb_build_array();
+                  END IF;
+
+                  -- La utility del documento (sotto RLS: un documento che non si vede non
+                  -- da' utility, e il motivo 1 tace — il documento lo rifiuta altrove).
+                  IF p_documento = 'CONTRATTO' THEN
+                      SELECT c.utility_id INTO v_utility FROM vendite.contratti c WHERE c.id = p_documento_id;
+                  ELSE
+                      SELECT o.utility_id INTO v_utility FROM vendite.offerte_commerciali o WHERE o.id = p_documento_id;
+                  END IF;
+
+                  SELECT a.listino_tipologia_id INTO v_tipologia
+                    FROM catalogo.articoli a
+                   WHERE a.id = p_articolo_id;
+
+                  -- 1. La tipologia dell'articolo dev'essere fra quelle della utility.
+                  IF v_tipologia IS NOT NULL AND v_utility IS NOT NULL
+                     AND NOT EXISTS (
+                         SELECT 1 FROM config.listini_tipologie_utilities ltu
+                          WHERE ltu.utility_id = v_utility
+                            AND ltu.tipologia_id = v_tipologia
+                            AND ltu.attivo) THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_RIGA_TIPOLOGIA_FUORI_UTILITY',
+                          'reason',     'TIPOLOGIA_FUORI_UTILITY',
+                          'reason_key', 'vendite.righe.articolo_reason.tipologia_fuori_utility',
+                          'dettaglio',  jsonb_build_object('campo', 'articolo_id',
+                                                           'articolo_id', p_articolo_id,
+                                                           'tipologia_id', v_tipologia,
+                                                           'utility_id', v_utility),
+                          -- Frase chiusa: niente da infilare nei segnaposto.
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  IF p_tipo_erogazione IS NULL OR p_fonte IS NULL THEN
+                      RETURN jsonb_build_array();
+                  END IF;
+
+                  -- 2. La combinazione dev'essere fra quelle dell'articolo.
+                  SELECT CASE WHEN bool_or(ae.tipo_erogazione = p_tipo_erogazione)
+                              THEN 'fonte_quantita_attesa' ELSE 'tipo_erogazione' END
+                    INTO v_campo
+                    FROM vendite.fn_articolo_erogazioni(p_articolo_id) ae
+                  HAVING NOT bool_or(ae.tipo_erogazione = p_tipo_erogazione
+                                     AND ae.fonte_quantita_attesa = p_fonte);
+                  IF FOUND THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_RIGA_EROGAZIONE_FUORI_PERIMETRO',
+                          'reason',     'EROGAZIONE_FUORI_PERIMETRO',
+                          'reason_key', 'vendite.righe.articolo_reason.erogazione_fuori_perimetro',
+                          'dettaglio',  jsonb_build_object('campo', v_campo,
+                                                           'articolo_id', p_articolo_id,
+                                                           'tipo_erogazione', p_tipo_erogazione,
+                                                           'fonte_quantita_attesa', p_fonte),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  RETURN jsonb_build_array();
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_check_riga_erogazione(config.sorgenti.codice_interno%TYPE, bigint, catalogo.articoli.id%TYPE, vendite.contratti_righe.tipo_eccezione%TYPE, vendite.contratti_righe.tipo_erogazione%TYPE, vendite.contratti_righe.fonte_quantita_attesa%TYPE) IS
+                'Check pura: i motivi per cui una riga di contratto (p_documento = CONTRATTO) o di offerta (OFFERTA_COMMERCIALE) non può avere questo articolo con questa erogazione e questa fonte della quantità. ''[]'' = ammessa. Giudica i valori della riga: la chiama un guard BEFORE ROW. Si ferma al primo motivo; ognuno porta codice, reason, reason_key, dettaglio e valori, e il campo da correggere sta in dettaglio.campo. Motivi in ordine: 1) E_RIGA_TIPOLOGIA_FUORI_UTILITY (reason TIPOLOGIA_FUORI_UTILITY, reason_key vendite.righe.articolo_reason.tipologia_fuori_utility, campo articolo_id): l''articolo ha una tipologia di listino che la utility del documento non prevede (config.listini_tipologie_utilities); 2) E_RIGA_EROGAZIONE_FUORI_PERIMETRO (reason EROGAZIONE_FUORI_PERIMETRO, reason_key vendite.righe.articolo_reason.erogazione_fuori_perimetro): la combinazione non è fra quelle di vendite.fn_articolo_erogazioni; campo fonte_quantita_attesa se l''erogazione è ammessa con un''altra fonte, tipo_erogazione altrimenti. L''ESCLUSIONE non si giudica; con erogazione o fonte mancanti il secondo motivo non si cerca (parlano il guard d''obbligo e i CHECK). Un altro p_documento: E_DOC_TIPO_NON_GESTITO. Il primo motivo lo solleva script.trgfn_righe_guard_erogazione_perimetro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' quello di 20261019-21.
+              SELECT 1;

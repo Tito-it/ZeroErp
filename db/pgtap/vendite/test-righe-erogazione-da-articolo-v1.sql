@@ -56,6 +56,8 @@
 --    8) erogazione fuori perimetro: E_RIGA_EROGAZIONE_FUORI_PERIMETRO / tipo_erogazione
 --    9) erogazione ammessa, fonte no: … / fonte_quantita_attesa
 --   10) tipologia fuori utility: E_RIGA_TIPOLOGIA_FUORI_UTILITY / articolo_id
+--   10-bis) i due motivi della check portano la reason_key
+--   10-ter) la check d'articolo, che compone il primo, ha la chiave in ogni motivo
 --   11) l'ESCLUSIONE non si giudica sul perimetro (parla solo il listino, A-5)
 --   L'UPDATE
 --   12) cambia la sola erogazione: la fonte si riallinea a quella dell'articolo
@@ -80,7 +82,7 @@ BEGIN;
 SET CONSTRAINTS ALL IMMEDIATE;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(23);
+SELECT plan(25);
 
 -- Scopo: canali strutturati di uno statement che deve fallire: «codice / campo».
 CREATE OR REPLACE FUNCTION pg_temp.canali(p_sql text)
@@ -226,6 +228,27 @@ SELECT is(pg_temp.canali(pg_temp.agg('C', 'CONSUMO', 'FISSA')),
 SELECT is(pg_temp.canali(pg_temp.agg('P', NULL, NULL)),
     'E_RIGA_TIPOLOGIA_FUORI_UTILITY / articolo_id',
     '10) tipologia (PRODOTTI) che la utility (ENE) non prevede: rifiutata, campo articolo_id');
+
+-- Il motivo si legge anche senza il guard (la lista del form, le check che lo
+-- raccolgono): senza reason_key l'interfaccia non sa tradurlo.
+SELECT is(
+    (SELECT string_agg(m ->> 'reason_key', ' ' ORDER BY x.n)
+       FROM (VALUES (1, 'P', 'CANONE', 'FISSA'), (2, 'M2', 'CANONE', 'FISSA')) AS x(n, sigla, erog, fonte)
+      CROSS JOIN LATERAL jsonb_array_elements(
+            script.fn_check_riga_erogazione('CONTRATTO', (SELECT id FROM tmp_eda_ctr), pg_temp.art(x.sigla),
+                'AGGIUNTA'::vendite.tipo_eccezione_contratto, x.erog, x.fonte)) AS m),
+    'vendite.righe.articolo_reason.tipologia_fuori_utility '
+    'vendite.righe.articolo_reason.erogazione_fuori_perimetro',
+    '10-bis) i due motivi della check portano la reason_key');
+
+SELECT is(
+    (SELECT bool_or(m ->> 'codice' = 'E_RIGA_TIPOLOGIA_FUORI_UTILITY')::text || '|'
+            || bool_and(m ->> 'reason_key' IS NOT NULL)::text
+       FROM jsonb_array_elements(script.fn_check_articolo_riga(
+                'CONTRATTO', (SELECT id FROM tmp_eda_ctr), pg_temp.art('P'), NULL,
+                'AGGIUNTA'::vendite.tipo_eccezione_contratto)) AS m),
+    'true|true',
+    '10-ter) la check d''articolo porta il motivo della tipologia, e ogni suo motivo ha la chiave');
 
 -- ⛔ rev 2026-10-13 (brief-db-articoli-ammessi-per-documento, Lotto 3b, A-5):
 --   l'ESCLUSIONE modifica una riga del listino, e questo contratto un listino

@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -301,7 +301,7 @@ diversi, e confonderli è il difetto più facile da non vedere:
 | `p_tx_id` | **chi indaga** (il filo verso il giornale della stessa transazione) | ⛔ **`NULL::uuid`**, e il log prende la transazione in corso. Mai `NEW.tx_id`, `OLD.tx_id` o il `tx_id` letto da una riga: è la scrittura **precedente** di quella riga, perché un guard che scatta prima del trigger del `tx_id` vede ancora il valore vecchio. Un involucro (una funzione che riceve `p_tx_id` e lo passa al log) inoltra il suo `p_tx_id`, e chi lo chiama gli passa `NULL::uuid`, come al log |
 
 ⛔ **Il `tx_id` di un errore è la transazione in cui l'errore succede** (Tid, 2026-11-29). Vale anche per
-`fn_log_error_only`, `fn_raise_primo_motivo_se_presente` e `script.fn_log`, tutte col `tx_id` al quinto
+`fn_log_error_only` e `fn_raise_primo_motivo_se_presente`, tutte e due col `tx_id` al quinto
 argomento. Presidio: `scripts/guardrail_forme_changeset.py`, regole `log-tx-id-della-riga` (sui changeSet
 dal `20261128-34`) e `involucro-tx-id-della-riga` (dal `20261204-12`). Dal 2026-12-04 nessuna funzione viva
 passa più un `tx_id` di riga, né al log né a un involucro: la forma sbagliata può tornare solo con un
