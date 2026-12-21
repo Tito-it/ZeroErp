@@ -1396,12 +1396,22 @@ Usato per adattare ricerca soggetti e form di creazione al ruolo target
 }
 ```
 
-`nature_ammesse` e `tipi_soggetto_dettaglio` sono le macro-tipologie che il ruolo ammette oggi, dal BB del
-DB `anagrafiche.fn_nature_ammesse_per_ruolo` (la stessa regola del guard che giudica il ruolo quando nasce;
-R-A-2 di brief-db-accessi-area-clienti, 2026-12-09). Un ruolo senza righe nella matrice
-`config.tipi_ruoli_nature_ammesse` le ammette tutte; un ruolo con righe, anche spente o scadute, è vincolato.
-**Un elenco vuoto vuol dire «nessuna natura ammessa»**, non «nessun filtro». ⚠️ Fino al 2026-12-09 il BE
-leggeva la matrice da sé, e con le righe tutte spente rendeva ogni natura (dall'enum).
+`tipi_soggetto_dettaglio` sono le **nature di dettaglio** che il ruolo ammette oggi, dal BB del DB
+`anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo` (la stessa regola del guard che giudica il ruolo quando
+nasce): la matrice `config.tipi_ruoli_nature_ammesse` per la macro-tipologia **e** il flag
+`config.tipi_ruoli.privato_ammesso` per il privato (D-R-32 di brief-db-reseller, 2026-12-20). Il reseller
+ammette la ditta individuale e non il privato. Un ruolo senza righe nella matrice e che ammette il privato le
+ammette tutte; un ruolo con righe, anche spente o scadute, è vincolato.
+**Un elenco vuoto vuol dire «nessuna natura ammessa»**, non «nessun filtro».
+
+`nature_ammesse` è il riassunto: le nature (l'enum) che hanno almeno una natura di dettaglio ammessa,
+nell'ordine dell'enum. ⚠️ Non è la regola: «`PF` ammessa» non dice che il privato lo sia. Chi giudica un
+soggetto confronta il suo `tipo_soggetto_dettaglio_id` con `tipi_soggetto_dettaglio`, come fa la ricerca del
+`SoggettoResolver`, che mostra spento col motivo il soggetto di una natura non ammessa.
+
+⚠️ Fino al 2026-12-20 il BE leggeva la sola matrice (`fn_nature_ammesse_per_ruolo`) e filtrava le nature di
+dettaglio per macro-tipologia: per il reseller proponeva il privato, che il DB rifiutava al salvataggio. Fino
+al 2026-12-09 leggeva la matrice da sé, e con le righe tutte spente rendeva ogni natura (dall'enum).
 
 ### Campi aggiunti nel refactor 27-04-2026
 
@@ -1510,6 +1520,8 @@ I motivi possibili, nell'ordine in cui la funzione li valuta:
 | `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` | Come sopra, ma di altri emittenti (non visibili per RLS) |
 | `E_CAMBIO_NATURA_CON_DATI_SOCIETARI` | Il soggetto ha i dati societari e la natura nuova non li prevede: si eliminano prima (§14) |
 | `E_CAMBIO_NATURA_INDIRIZZI_NON_AMMESSI` | Indirizzi di un tipo che la natura nuova non ammette |
+| `E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI` | Indirizzi di un ruolo del soggetto, di un tipo che la natura nuova non ammette: si eliminano dal ruolo prima (`dettaglio.indirizzi` quanti, `dettaglio.ruolo` il ruolo) |
+| `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI` | Un ruolo del soggetto, acceso o spento, non ammette la natura nuova: la regola della nascita del ruolo (`anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, la matrice e il privato). Morde dentro la stessa macro-tipologia: la ditta individuale reseller che diventa privato. `dettaglio.ruoli` quanti, `dettaglio.ruolo` il primo; campo `tipo_soggetto_dettaglio_id`, quindi la natura resta spenta (D-R-34 di brief-db-reseller, 2026-12-20) |
 
 Il cambio **non pulisce niente**: i motivi si tolgono a mano. Forma giuridica, sesso e indirizzi
 obbligatori non sono motivi: li giudicano i guard sullo stato finale, al PATCH.

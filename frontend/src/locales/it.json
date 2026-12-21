@@ -1077,6 +1077,7 @@
     "back_to_search": "Torna alla ricerca",
     "already_role": "Gia' registrato come {ruolo}",
     "natura_blocked": "Tipo soggetto non ammesso per questo ruolo",
+    "nessuna_natura_ammessa": "Questo ruolo oggi non ammette nessun tipo di soggetto",
     "open": "Cerca o crea soggetto",
     "change": "Cambia soggetto",
     "no_results": "Nessun soggetto trovato",
@@ -6881,7 +6882,8 @@
         "titoli_iva_altri_emittenti": "La natura scelta non ammette {titoli} titoli IVA in vigore presentati ad altre aziende, che da qui non si vedono: deve chiuderli un amministratore, o l'azienda che li ha ricevuti.",
         "dati_societari": "La natura scelta non ha dati societari: vanno eliminati prima del cambio.",
         "indirizzi": "La natura scelta non ammette {indirizzi} indirizzi del soggetto: vanno eliminati prima del cambio.",
-        "indirizzi_ruolo": "La natura scelta non ammette {indirizzi} indirizzi del ruolo {ruolo}: vanno eliminati dal ruolo prima del cambio."
+        "indirizzi_ruolo": "La natura scelta non ammette {indirizzi} indirizzi del ruolo {ruolo}: vanno eliminati dal ruolo prima del cambio.",
+        "ruoli": "La natura scelta non è ammessa per il ruolo {ruolo} del soggetto (ruoli che non la ammettono: {ruoli}): il cambio non si può fare finché il soggetto ha questi ruoli."
       },
       "dati_societari_elimina_blocco": {
         "natura_li_richiede": "La natura del soggetto richiede i dati societari: per eliminarli si cambia prima la natura in una che non li prevede."

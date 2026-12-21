@@ -1019,7 +1019,8 @@ dei metodi sono quelli letti nel BE il 2026-12-20 (`email_repository.py`, `email
 * **Un codice nuovo dopo l'apply (`20261220-15`, 2026-12-20):** `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`, classe
   `TECNICO`, sollevato da `config.fn_email_bozza_da_documento` quando l'ambito non è `REPARTO` né `OPERATORE`.
   La policy generata (`backend/apps/core/services/error_policies_generated.py`, dal suo generatore) e il ripiego in
-  `backend/apps/core/services/error_messages_fallback.py`. L'ambito mancante resta `E_VALIDAZIONE`. La rotta
+  `backend/apps/core/services/error_messages_fallback.py` (✅ tutti e due fatti il 2026-12-20 notte dal giro BE/FE del
+  reseller, che ha rigenerato il modulo: [brief-db-reseller](brief-db-reseller.md) §6.6.9; da committare). L'ambito mancante resta `E_VALIDAZIONE`. La rotta
   `da-documento` passa solo `REPARTO` o `OPERATORE`.
 * **Sei chiavi i18n da aggiungere ai locales** (`frontend/src/locales/it.json` ed `en.json`, sotto
   `config.formati_file`, dove ci sono già `png`, `jpeg`, `svg`, `webp`, `gif`, `pdf`, `css`): `docx`, `doc`, `xlsx`,
