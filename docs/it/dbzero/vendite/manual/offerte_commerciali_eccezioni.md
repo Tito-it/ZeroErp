@@ -14,7 +14,7 @@
 
 ### 🎯 Scopo Principale
 
-> **Ultimo aggiornamento**: 31 ottobre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 
 `vendite.offerte_commerciali_eccezioni` contiene le **eccezioni puntuali al listino**
@@ -33,7 +33,7 @@ intenzionale di `offerta_id` al posto di `contratto_id`.
 > applica quindi anche all'offerta (guida §6/§11.3), e il push ne trasporta lo
 > stato 1:1 sul contratto. Una guard riga generica
 > [`script.trgfn_righe_guard_pending('offerta_id')`](/dbzero/script/funzioni/trgfn_righe_guard_pending)
-> (trigger `trg_offerte_eccezioni_a10_guard_pending_upd`) congela i campi struttura
+> (trigger `trg_offerte_commerciali_eccezioni_a10_guard_pending_upd`) congela i campi struttura
 > mentre lo stato è `PENDING`.
 
 La simmetria strutturale garantisce che `fn_push_offerta_a_contratto` sia una
@@ -96,7 +96,7 @@ Per la matrice completa e la semantica di ogni valore vedi la documentazione di
 [`vendite.contratti_righe`](/dbzero/vendite/tabelle/contratti_righe).
 
 > **Refactor 2026-05-31** (specularita'): l'offerta ha ora anche il default-fonte,
-> trigger `trg_offerte_eccezioni_a10_default_fonte_qta_ins_upd` →
+> trigger `trg_offerte_commerciali_eccezioni_a10_default_fonte_qta_ins_upd` →
 > `script.trgfn_righe_default_fonte_qta` (funzione **generica** condivisa con
 > `contratti_righe`). Su INSERT imposta `fonte_quantita_attesa` dal `tipo_erogazione`
 > se NULL (backstop al NOT NULL); su UPDATE la resetta se il cambio tipo rende la
@@ -118,7 +118,7 @@ Per la matrice completa e la semantica di ogni valore vedi la documentazione di
   2026-10-05 (era `(18,8)`): la scala del fattore dell'articolo e della riga del
   contratto in cui il push lo copia.
 - `quantita` — **DERIVATA** (UoM base): la calcola il trigger
-  `trg_offerte_eccezioni_a10_qta_from_operativa_ins_upd` →
+  `trg_offerte_commerciali_eccezioni_a10_qta_from_operativa_iu` →
   `script.trgfn_qta_from_operativa('true','false','quantita','fonte_quantita_attesa')`
   (stessa configurazione di `contratti_righe`).
   ⭐ **Dal 2026-10-08 è calcolata per intero**: con una fonte a valle
@@ -154,7 +154,7 @@ Avere `qta_operativa` valorizzata gia' a monte rende la copia 1:1 di
 ### Una riga che si fattura dice come si eroga (2026-10-04)
 
 Come sul contratto: ogni riga che non è `ESCLUSIONE` vuole `tipo_erogazione`.
-Il trigger `trg_offerte_eccezioni_a10_guard_erogazione_obbligatoria_ins_upd`
+Il trigger `trg_offerte_commerciali_eccezioni_a10_guard_erogazione_obbl_iu`
 (→ [`trgfn_righe_guard_erogazione_obbligatoria`](/dbzero/script/funzioni/trgfn_righe_guard_erogazione_obbligatoria))
 rifiuta la riga che la lascia vuota → `E_RIGA_EROGAZIONE_OBBLIGATORIA`, col campo
 `tipo_erogazione`; dietro c'è il vincolo
@@ -200,7 +200,7 @@ documento, o lo nominano con la sua etichetta.
 ⭐ **I due rifiuti `_a05_` hanno il prefisso lungo del nome della tabella**
 (`trg_offerte_commerciali_eccezioni_a05_…`): fra i trigger `BEFORE ROW` parla
 per primo il nome minore, e i trigger generati da `ci_apply` su questa tabella
-hanno quel prefisso. Con il prefisso corto dei trigger scritti a mano
+hanno quel prefisso, come quelli scritti a mano. Con un prefisso più corto
 (`trg_offerte_eccezioni_…`) «fuori bozza» parlerebbe dopo il lock di colonna.
 
 La lista del drawer, coi verbi che il DB ammette, è

@@ -10,7 +10,7 @@
 -- Semantica attesa (il contratto, non l'implementazione):
 --   - un kit in OVERRIDE coi suoi componenti non da' motivi, e nemmeno un OVERRIDE
 --     su un articolo semplice (i componenti non li ha per costruzione);
---   - tolti i componenti al kit forzato: un motivo, che nomina offerta e articolo;
+--   - il kit forzato senza componenti: un motivo, che nomina offerta e articolo;
 --     un kit in AGGIUNTA senza componenti ne da' un altro (l'altro tipo col prezzo
 --     negoziato, compreso dalla check);
 --   - «Emetti» e' spento con quel motivo, e l'emissione e' rifiutata con quel codice;
@@ -146,8 +146,13 @@ SELECT is(
     '[]'::jsonb,
     '2) il kit forzato coi suoi componenti e l''OVERRIDE semplice: nessun motivo');
 
-DELETE FROM vendite.offerte_commerciali_eccezioni_componenti
- WHERE eccezione_offerta_id = (SELECT ecc_k2 FROM _off);
+-- I componenti sono obbligatori e non si tolgono da soli dalla riga
+-- (script.trgfn_componenti_guard_obbligatorio): il kit forzato senza componenti
+-- e' una riga rifatta di cui nessuno chiama la init.
+DELETE FROM vendite.offerte_commerciali_eccezioni WHERE id = (SELECT ecc_k2 FROM _off);
+INSERT INTO vendite.offerte_commerciali_eccezioni (offerta_id, articolo_id, tipo_eccezione,
+    prezzo_unitario, attivo, qta_operativa)
+SELECT o.id, pg_temp.art('K2'), 'OVERRIDE', 1, true, 1.00 FROM _off o;
 
 -- Il kit aggiunto, senza componenti (nessuno chiama la init).
 INSERT INTO vendite.offerte_commerciali_eccezioni (offerta_id, articolo_id, tipo_eccezione,

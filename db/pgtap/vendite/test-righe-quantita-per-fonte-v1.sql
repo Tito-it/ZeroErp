@@ -285,9 +285,9 @@ SELECT is(
       WHERE t.tgrelid IN ('vendite.contratti_righe'::regclass,
                           'vendite.offerte_commerciali_eccezioni'::regclass)
         AND NOT t.tgisinternal
-        AND t.tgname ~ '_a10_guard_(erogazione_perimetro_upd|quantita)'),
+        AND t.tgname ~ '_a10_guard_(erogazione_perim(etro_upd|_u)$|quantita)'),
     'guard_erogazione_perimetro_upd:false guard_quantita_per_fonte_ins_upd:true '
-    || 'guard_erogazione_perimetro_upd:false guard_quantita_per_fonte_ins_upd:true',
+    || 'guard_erogazione_perim_u:false guard_quantita_fonte_iu:true',
     '11) il guard sulle due tabelle: BEFORE INSERT OR UPDATE senza colonne, dopo il perimetro');
 
 SELECT is(

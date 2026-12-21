@@ -1059,8 +1059,7 @@ class ContrattiRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositor
     #     componente al cambio quantita padre
     #   - su `contratti_righe_componenti`:
     #     trg_contratti_righe_componenti_a10_guard_pending_upd
-    #     -> script.trgfn_componenti_guard_pending (generico dal 2026-05-26,
-    #     sostituisce trgfn_contratti_righe_componenti_guard_pending):
+    #     -> script.trgfn_righe_guard_pending (lo stesso guard delle righe):
     #     immutabilita' su righe con `stato_approvazione_prezzo = PENDING`
 
     # Scopo: Init componenti BoM per una riga padre composita. Wrapper

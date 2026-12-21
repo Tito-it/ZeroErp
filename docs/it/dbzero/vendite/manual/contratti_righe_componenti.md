@@ -83,6 +83,8 @@ La migration `20260511-31` ha rinominato la colonna `quantita_fissa` → `quanti
 |---|---|---|---|
 | `_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-05) | BEFORE INS/UPD/DLT | `_a05_` | `vendite.trgfn_doc_righe_lock_fuori_bozza('CONTRATTO', 'riga_contratto_id', 'DRAFT', 'RIGA')` |
 | `_a10_guard_bom_coerenza_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_guard_coerenza_bom` |
+| `_a10_guard_obbligatorio_upd_dlt` | BEFORE UPD/DLT | `_a10_` | `script.trgfn_componenti_guard_obbligatorio` |
+| `_a10_guard_pending_upd` | BEFORE UPD | `_a10_` | `script.trgfn_righe_guard_pending('riga_contratto_id', 'COMPONENTE')` |
 | `_m50_calcola_quantita_ins_upd` | BEFORE INS/UPD | `_m50_` | `script.trgfn_componenti_calcola_quantita` |
 | `_audit_data_user_ins_upd` | BEFORE INS/UPD | — | `script.trgfn_audit_data_user_generic` |
 | `_gen_tx_id_ins_upd` | BEFORE INS/UPD | — | `dbops.trgfn_tx_id_managed` |

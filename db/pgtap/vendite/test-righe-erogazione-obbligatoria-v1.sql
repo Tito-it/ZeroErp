@@ -248,7 +248,7 @@ SELECT ok(
        FROM pg_trigger t
       WHERE t.tgrelid = 'vendite.offerte_commerciali_eccezioni'::regclass
         AND NOT t.tgisinternal
-        AND t.tgname = 'trg_offerte_eccezioni_a10_guard_erogazione_obbligatoria_ins_upd'
+        AND t.tgname = 'trg_offerte_commerciali_eccezioni_a10_guard_erogazione_obbl_iu'
         AND t.tgfoid = to_regprocedure('script.trgfn_righe_guard_erogazione_obbligatoria()')),
     '4) guard montato sull''offerta: lo stesso');
 

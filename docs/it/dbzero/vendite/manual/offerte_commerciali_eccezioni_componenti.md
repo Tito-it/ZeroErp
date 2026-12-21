@@ -17,7 +17,7 @@
 > • [vendite.fn_offerta_eccezione_componenti_init](/dbzero/vendite/funzioni/fn_offerta_eccezione_componenti_init) — popola i componenti dopo INSERT eccezione
 > • [vendite.fn_offerta_eccezione_componenti_preview](/dbzero/vendite/funzioni/fn_offerta_eccezione_componenti_preview) — preview read-only per il drawer
 > • [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto) — copia i componenti su contratti_righe_componenti al push
-> • [script.trgfn_componenti_guard_pending](/dbzero/script/funzioni/trgfn_componenti_guard_pending) — guard L3 generico (TG_ARGV[0] = `'eccezione_offerta_id'`)
+> • [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — guard del prezzo in attesa, montato con `('eccezione_offerta_id', 'COMPONENTE')`
 > • [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — guard BoM
 > • [script.trgfn_componenti_ricalcola_padre](/dbzero/script/funzioni/trgfn_componenti_ricalcola_padre) — aggiorna prezzo eccezione padre
 > • [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — calcola quantita componente
@@ -55,7 +55,7 @@ offerte, con le differenze intenzionali elencate di seguito.
 | `user_update` | nullable | `NOT NULL` — differenza **voluta**: e' la regola delle colonne di audit, il push non la copia |
 | `stato_approvazione_prezzo` | Popolato in fase di negoziazione contratto | **Trasportato 1:1 dal push** offerta→contratto (NULL ammesso) |
 | `pratica_approvazione_prezzo_id` | Collegato al workflow L3 contratto | **Trasportato 1:1 dal push** (NULL ammesso) |
-| Guard pending | `trgfn_componenti_guard_pending('riga_contratto_id')` | `trgfn_componenti_guard_pending('eccezione_offerta_id')` |
+| Guard pending | `trgfn_righe_guard_pending('riga_contratto_id', 'COMPONENTE')` | `trgfn_righe_guard_pending('eccezione_offerta_id', 'COMPONENTE')` |
 
 La simmetria strutturale garantisce che `fn_push_offerta_a_contratto` (rev3) copi i
 componenti con una singola INSERT senza conversioni di colonne.
@@ -85,8 +85,8 @@ componenti con una singola INSERT senza conversioni di colonne.
 |---|---|---|---|
 | `_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-05) | BEFORE INS/UPD/DLT | `_a05_` | `vendite.trgfn_doc_righe_lock_fuori_bozza('OFFERTA', 'eccezione_offerta_id', 'BOZZA', 'RIGA')` |
 | `_a10_guard_bom_coerenza_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_guard_coerenza_bom` |
-| `_a10_guard_obbligatorio_upd` | BEFORE UPD | `_a10_` | `script.trgfn_componenti_guard_obbligatorio` |
-| `_a10_guard_pending_upd` | BEFORE UPD | `_a10_` | `script.trgfn_componenti_guard_pending('eccezione_offerta_id')` |
+| `_a10_guard_obbl_ud` | BEFORE UPD/DLT | `_a10_` | `script.trgfn_componenti_guard_obbligatorio` |
+| `_a10_pending_upd` | BEFORE UPD | `_a10_` | `script.trgfn_righe_guard_pending('eccezione_offerta_id', 'COMPONENTE')` |
 | `_a10_prezzo_obbligatorio_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_check_prezzo_obbligatorio` |
 | `_m50_calcola_quantita_ins_upd` | BEFORE INS/UPD | `_m50_` | `script.trgfn_componenti_calcola_quantita` |
 | `_audit_data_user_ins_upd` | BEFORE INS/UPD | — | `script.trgfn_audit_data_user_generic` |

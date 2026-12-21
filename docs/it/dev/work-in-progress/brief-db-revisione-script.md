@@ -2,9 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-21
 
-**Riparte Tid: dà l'ordine dei building block** (riga 5) e risponde alle tre domande aperte del §8.1. D-3 e il ritiro dei
-morti senza dipendenze (righe 2-bis e 4) sono chiusi (2026-12-21): `20261221-28` … `-34` applicati, pgTAP verdi col
-runner, doc auto-generata rigenerata, committati.
+**Riparte la sessione DB col resto della riga 5**, nell'ordine suo, prima tutto il DB e poi il BE (Tid, 2026-12-21).
+Restano a Tid le tre domande del §8.1, con la proposta della sessione DB accanto a ciascuna.
+*Prima, 2026-12-21:* D-21 con D-1, D-7 e Q-S-14 (riga 5-bis) è chiuso: `20261221-35` … `-39` verificati da un'altra
+sessione, applicati, pgTAP verdi col runner, doc auto-generata rigenerata. D-3 e il ritiro dei morti senza dipendenze (righe 2-bis e 4) sono chiusi: `20261221-28` … `-34`
+applicati, pgTAP verdi col runner, doc auto-generata rigenerata, committati.
 *Prima, 2026-12-21:* ripartiva la sessione DB con D-3. La metà BE/FE del giro 1b e le chiavi di D-3 sono committate (`07e77d46b`, riga 3-bis, §7) e sono nel branch DB. L'area spenta (Q-S-23, riga 3-ter) è applicata e committata (2026-12-21).
 Il giro 1b è applicato (2026-12-21): 21 changeSet, `20261221-01` … `-21`, e due righe di catalogo per
 `E_CODICE_CIFRE_ESAURITE`; pgTAP verdi col runner, `/verifica-db` fatta, doc auto-generata rigenerata, committato.
@@ -29,7 +31,8 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 | 3-bis | ✅ team BE/FE | La richiesta del giro 1b (`vuole_identita` chiesta al DB e la copia ritirata, le policy rigenerate, il ripiego di `E_CODICE_CIFRE_ESAURITE`, i due testi), le chiavi di D-3 e le due segnalazioni dell'area C2; in più, il ritiro della scorciatoia del super admin (`07e77d46b`, 2026-12-21) | §7 | — |
 | 3-ter | ✅ Tid | Q-S-23, l'area spenta: applicato `20261221-22`, `-23`, `-24`, `script/test-permessi-tetto-area-v1.sql` verde col runner, doc auto-generata rigenerata, commit (2026-12-21) | §4.5, fase 5 | — |
 | 4 | ✅ Tid | Il ritiro dei morti che non dipendono da niente: applicato `20261221-30` … `-34`, pgTAP verdi col runner, doc auto-generata rigenerata, commit (2026-12-21) | §4.3, fase 5 | — |
-| 5 | sessione DB / Tid | Building block e sedi uniche (l'ordine lo dà Tid) | §4.4, fase 5 | il via; per Q-S-1 la richiesta al BE (§7) |
+| 5 | sessione DB | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21) | §4.4, fase 5 | per Q-S-1 la richiesta al BE (§7) |
+| 5-bis | Tid | D-21 con D-1, D-7 e Q-S-14: `20261221-35` … `-39` e tre righe di catalogo, scritti, verificati, applicati, pgTAP verdi col runner, doc rigenerata (2026-12-21) | §4.4, fase 5 | commit |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 4, 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
@@ -74,6 +77,11 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 > `contratto-guc-app` e le linee guida §10.3 parlano degli adattatori come famiglia, e tredici restano;
 > `riclassificazione-vie` descrive la fusione delle vie, non la risalita ritirata. Le altre nominano oggetti che non cambiano. Nessuna
 > contraddetta.
+> D-21 (2026-12-21): sugli oggetti toccati lo script dà 7 guide e nessuna nota. **Indietro**, aggiornate nello stesso
+> giro: `gestione-listini` §6.1 (il guard unico), `gestione-preventivi` (quando parla `E_DOC_COMPONENTE_OBBLIGATORIO`) e
+> `distinta-dei-kit`, che lo script non trovava: non diceva che un obbligatorio non si toglie dal documento. **Coerenti**:
+> `righe-del-documento` (una riga in attesa si sposta e non si modifica), `gestione-contratti`,
+> `gestione-offerte-commerciali`, `gestione-ordini`, `gestione-ddt`. Nessuna contraddetta.
 
 ⚠️ Il DDL e il corpo di ogni oggetto si prendono dal catalogo o dalla doc auto-generata, non dagli YAML. Gli id delle
 scoperte (`A1-n`, `B-n`…) rimandano all'allegato
@@ -104,8 +112,10 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le fasi 1-3
   * [x] Ritiro dei morti che non dipendono da niente (§4.3, primo elenco): [x] scritto, [x] provato sullo scratch,
     [x] pgTAP, pagine e guide (2026-12-21), [x] applicato da Tid, [x] pgTAP col runner, [x] doc rigenerata (2026-12-21)
   * [ ] Q-S-1: il BB del perimetro, i 13 adattatori vivi, il registro (dopo la richiesta al BE, §7)
-  * [ ] Il guard del prezzo in attesa sui componenti, D-21 con D-1 e D-7 (dopo il censimento di chi scrive, §4.4), e
-    il guard di Q-S-14 sulla cancellazione del componente obbligatorio, che sta sulle stesse tabelle
+  * [x] Il guard del prezzo in attesa sui componenti, D-21 con D-1 e D-7, e il guard di Q-S-14 sulla cancellazione del
+    componente obbligatorio, che sta sulle stesse tabelle: [x] censito chi scrive, [x] scritto, [x] provato sullo
+    scratch, [x] pagine e guide, [x] verifica critica, [x] applicato da Tid, [x] pgTAP col runner, [x] doc rigenerata
+    (2026-12-21)
   * [ ] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
   * [ ] Le altre sedi uniche del §3.3
   * [ ] La misura di Q-S-2 (il costo della veste di sessione nelle policy) e l'allineamento delle 7 funzioni
@@ -457,11 +467,38 @@ team BE/FE (§7).
   È un cambio di modello: revoca il §4.4 di `work-done/2026/sviluppo-multi-face-auth.md` (2026-04-18), che ha creato
   `config.scope_policy` e `config.identita_scope_bindings` (`20260418-50`, `-51`) come sede generale degli scope. Il
   giro ha la sezione «Garanzie ritirate» per le due tabelle. Il BE ne ha due lettori (§7).
-* **D-21, il prezzo in attesa sui componenti**, con D-1 e D-7. Tocca i componenti di tutti i documenti di vendita:
-  poggia su un pezzo comune già fatto (`trgfn_righe_guard_pending`), quindi il fermo dei temi trasversali lo ammette.
-  Passare da denylist ad allowlist è una stretta: prima di scrivere si censisce chi scrive sui componenti col prezzo
-  in attesa (il verbo che approva il prezzo, i ricalcoli), perché ogni colonna fuori dall'elenco diventa un rifiuto.
-  D-7, i prefissi dei trigger delle stesse tabelle, entra qui.
+* **D-21, il prezzo in attesa sui componenti**, con D-1, D-7 e Q-S-14. ✅ Chiuso il 2026-12-21: verificato da un'altra
+  sessione, applicato da Tid, pgTAP verdi col runner, doc rigenerata. Poggia su un pezzo comune già fatto (`trgfn_righe_guard_pending`), quindi il fermo dei temi trasversali lo
+  ammette.
+
+  | ChangeSet | Che cosa |
+  | --- | --- |
+  | `20261221-35` | `script.trgfn_righe_guard_pending` serve anche i componenti: il secondo argomento del montaggio, `RIGA` (se manca) o `COMPONENTE`, sceglie il codice; un altro valore è un errore di montaggio |
+  | `20261221-36` | i cinque montaggi sui componenti passano a quel guard, e le quattro copie si ritirano. Si fermano in più `listino_versione_id`, `listino_riga_id`, `prezzo_resolver_context` |
+  | `20261221-37` | `script.trgfn_componenti_guard_obbligatorio` anche in `DELETE`: la cascata passa perché la riga non c'è più (`fn_get_testata_id_di_riga`, fuori dalla RLS) |
+  | `20261221-38` | i suoi cinque montaggi, `BEFORE DELETE OR UPDATE OF attivo`, col documento e la colonna |
+  | `20261221-39` | D-7: 27 trigger di componenti ed eccezioni d'offerta rinominati col nome intero della tabella |
+
+  Catalogo: il messaggio di `E_DOC_COMPONENTE_OBBLIGATORIO` dice «non si toglie», e due spiegazioni non nominano più le
+  funzioni ritirate. In `automation_lock_columns.csv` la nota di `tipo_eccezione` segue i nomi nuovi dei trigger.
+  * **Chi scrive sui componenti** (censito il 2026-12-21): nel DB una sola `UPDATE`, `trgfn_componenti_propaga_qta`, su
+    `quantita`, che era già ferma. Nel BE `update_componente`, che scrive la provenienza insieme al prezzo, già fermo.
+    Altri due scrivono solo `attivo`, che era già ferma: `delete_componente` (spegne) e l'accensione dopo la init in
+    `preventivi_repository`. `purge_componenti_riga`, che cancella i componenti di una riga, non ha chiamanti.
+  * **Garanzie ritirate**: nessuna. Le colonne ferme prima restano ferme.
+  * **pgTAP**: nuovo `vendite/test-componenti-prezzo-in-attesa-e-obbligatorio-v1` (13 casi sulle cinque famiglie). Undici
+    test adeguati ai nomi nuovi; `test-offerta-emissione-kit-con-componenti-v1` toglieva a mano i componenti
+    obbligatori, che ora non si può: rifà la riga.
+  * **Prova**: dal proprietario, in `ROLLBACK`: 87 pgTAP che toccano queste tabelle o i loro presidi, nessun rosso nuovo;
+    dopo le correzioni della verifica rilanciati i 60 più vicini, stesso esito. La RLS la copre solo il runner.
+  * **Chi parla per primo**: su un obbligatorio in attesa di prezzo ora risponde l'obbligo e non l'attesa, su tutte e
+    cinque le famiglie; prima solo sulle offerte. L'obbligo vale sempre, l'attesa finisce (caso 8).
+  * **`/verifica-db`** (2026-12-21, altra sessione): nessun difetto nei due guard. Corretti il `COMMENT` di un trigger
+    delle offerte che nominava un gemello rinominato (`-39`), il nome storico del montaggio sulle offerte (`-36`), tre
+    colonne che il test non provava, le tabelle dei trigger di ordini, DDT e contratti, le guide qui sopra in testata.
+  * **Fuori dal giro**: un componente facoltativo in attesa di prezzo si può ancora cancellare in bozza, come la riga in
+    attesa. Il guard di `listini_righe_componenti` (`trg_listrighe_comp_a10_…`) tiene il prefisso corto: gira comunque
+    dopo gli altri `a10` e prima dell'audit.
 * **Q-S-5, Q-S-8, Q-S-10** (accolte): `emittente_selector` nel catalogo, `fn_get_testata_id_di_riga` dal catalogo, il
   BB del «proposto da parametro».
 * **EH-2**: `:A:<articolo>` della segment key entra in `fn_segment_key` come parametro; oggi lo compone un chiamante.
@@ -630,6 +667,12 @@ Nessuna nel giro 0. Le note per i giri dopo:
 
   Il nodo `vendite.documenti.listino_reason` nasce con queste due chiavi. ✅ **Le quattro chiavi sono scritte** in
   `it.json` e `en.json` (`07e77d46b`, 2026-12-21), e il DB ha scritto D-3 lo stesso giorno (`20261221-28`, `-29`);
+* D-21 e Q-S-14 (2026-12-21): nessun percorso del BE si rompe. **Dopo l'apply**, due file da allineare al catalogo:
+  `backend/apps/core/services/error_policies_generated.py` (generato: si rigenera) e
+  `backend/apps/core/services/error_messages_fallback.py`, riga 529 (`E_DOC_COMPONENTE_OBBLIGATORIO`, il testo nuovo) e
+  riga 277 (`E_COMPONENTE_PREZZO_PENDENTE` parla ancora di emissione). `purge_componenti_riga` in
+  `backend/apps/vendite/db/_componenti_repo_mixin.py` non ha chiamanti e ora sarebbe rifiutata sugli obbligatori: si
+  ritira;
 * Q-S-4 e Q-S-2 cambiano contratti letti dal backend: se decisi, la richiesta al team BE/FE si scrive col percorso intero;
 * Q-S-1 (aggiunta il 2026-12-20, mancava): il BE chiama un adattatore vivo, `fn_scope_ef_whitelist_via_sr`, in
   `pagamenti_repository.py` (riga 1969 al 2026-12-20), e ha i modelli Django delle due tabelle del registro in
@@ -724,18 +767,22 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
   toglievano. L'esito è nel §4.5.
 * `fn_get_permessi_effettivi_oggetti` (verifica del 2026-12-21): il super admin riceve `TUTTO` anche su un oggetto che
   il catalogo non ha, mentre ogni altro operatore è `BLOCCATO`. È lo stesso tema di Q-S-7, che nomina azioni e aree.
-  **Domanda per Tid**: la regola vale anche per gli oggetti?
+  **Domanda per Tid**: la regola vale anche per gli oggetti? *Proposta della sessione DB:* sì, fuori catalogo è
+  `BLOCCATO` per tutti, perché un nome sbagliato si vede subito e non solo quando prova un operatore normale.
 * `vendite.fn_componi_numero_documento` (verifica del 2026-12-21): ha lo stesso difetto di G-4, sul numero dei
   documenti. Il progressivo si completa con `lpad`, che taglia le cifre oltre `lunghezza_numero` del registro. La
   chiama solo `vendite.fn_assegna_numero_documento`. **Domanda per Tid**: si ferma come il generatore dei codici, e in
-  quale giro?
+  quale giro? *Proposta della sessione DB:* si ferma con un errore, come i codici, ed è il primo giro della ripresa:
+  un numero doppio su un documento fiscale è il danno più serio dei tre.
 * ✅ `fn_check_listino_cambiabile`: motivi senza `reason_key`, come D-3; scritto nello stesso giro (`20261221-29`).
 * La ricerca (`fn_search_soggetti_universale`, `fn_search_stradario`): `%` e `_` del termine fanno da jolly; va con F-1.
 * D-21, più largo del censimento: **nessuna** delle quattro copie del guard del prezzo in attesa blocca
-  `listino_versione_id`, `listino_riga_id` e `prezzo_resolver_context`.
+  `listino_versione_id`, `listino_riga_id` e `prezzo_resolver_context`. ✅ Chiuso con `20261221-35` e `-36`, applicati il
+  2026-12-21 (§4.4).
 * EH-1 ha una gemella fuori da `script` (verifica del 2026-12-20): la madre `anagrafiche.fn_annulla_movimento_titolo_iva`
   solleva ancora `E_TITOLO_IVA_ANNULLO_INCOERENTE` nei suoi due guard di parametro (id assente o non positivo, motivo
-  vuoto), prima di chiamare la check. Q-S-21 nomina solo la check: estendere la decisione alla madre lo dice Tid. Il
+  vuoto), prima di chiamare la check. Q-S-21 nomina solo la check: estendere la decisione alla madre lo dice Tid. *Proposta della sessione DB:* sì, la
+  madre usa l'errore di parametro come la check; il rifiuto resta, cambia il codice, e la ricaduta sul BE va nel §7. Il
   catalogo è allineato a ciò che il codice fa oggi.
 
 ### 8.2 Guide: residui di forma, per il giro dei metadati

@@ -1,0 +1,79 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEL COMPONENTE OBBLIGATORIO ANCHE SULLA CANCELLAZIONE
+#   Brief: brief-db-revisione-script §4.4 (Q-S-14, D-7). Via di Tid, 2026-12-21.
+#
+#   Cinque montaggi di script.trgfn_componenti_guard_obbligatorio, BEFORE DELETE OR
+#   UPDATE OF attivo, col documento e la colonna FK. I nomi prendono il prefisso
+#   intero della tabella (linee-guida-trigger, «La fase»); i nomi di prima si tolgono
+#   tutti con IF EXISTS. Fuori bozza parla prima il lucchetto a05. Su un obbligatorio in
+#   attesa di prezzo ora parla l'obbligo prima dell'attesa, come gia' sulle offerte: vale
+#   sempre, l'attesa finisce.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261221-38-remount-componenti-guard-obbligatorio-mctit.yaml
+
+  - changeSet:
+      id: 20261221-38-remount-componenti-guard-obbligatorio
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il guard del componente obbligatorio scatta anche sulla cancellazione, nelle cinque tabelle dei componenti.
+        Brief: brief-db-revisione-script §4.4.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_prevrighe_comp_a10_guard_obbligatorio_upd ON vendite.preventivi_righe_componenti;
+              DROP TRIGGER IF EXISTS trg_preventivi_righe_componenti_a10_guard_obbligatorio_upd_dlt ON vendite.preventivi_righe_componenti;
+              CREATE TRIGGER trg_preventivi_righe_componenti_a10_guard_obbligatorio_upd_dlt
+                  BEFORE DELETE OR UPDATE OF attivo ON vendite.preventivi_righe_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_componenti_guard_obbligatorio('PREVENTIVO', 'riga_preventivo_id');
+
+              DROP TRIGGER IF EXISTS trg_ordrighe_comp_a10_guard_obbligatorio_upd ON vendite.ordini_righe_componenti;
+              DROP TRIGGER IF EXISTS trg_ordini_righe_componenti_a10_guard_obbligatorio_upd_dlt ON vendite.ordini_righe_componenti;
+              CREATE TRIGGER trg_ordini_righe_componenti_a10_guard_obbligatorio_upd_dlt
+                  BEFORE DELETE OR UPDATE OF attivo ON vendite.ordini_righe_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_componenti_guard_obbligatorio('ORDINE_VENDITA', 'riga_ordine_id');
+
+              DROP TRIGGER IF EXISTS trg_ddtrighe_comp_a10_guard_obbligatorio_upd ON vendite.ddt_righe_componenti;
+              DROP TRIGGER IF EXISTS trg_ddt_righe_componenti_a10_guard_obbligatorio_upd_dlt ON vendite.ddt_righe_componenti;
+              CREATE TRIGGER trg_ddt_righe_componenti_a10_guard_obbligatorio_upd_dlt
+                  BEFORE DELETE OR UPDATE OF attivo ON vendite.ddt_righe_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_componenti_guard_obbligatorio('DDT_VENDITA', 'riga_ddt_id');
+
+              DROP TRIGGER IF EXISTS trg_contrighe_comp_a10_guard_obbligatorio_upd ON vendite.contratti_righe_componenti;
+              DROP TRIGGER IF EXISTS trg_contratti_righe_componenti_a10_guard_obbligatorio_upd_dlt ON vendite.contratti_righe_componenti;
+              CREATE TRIGGER trg_contratti_righe_componenti_a10_guard_obbligatorio_upd_dlt
+                  BEFORE DELETE OR UPDATE OF attivo ON vendite.contratti_righe_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_componenti_guard_obbligatorio('CONTRATTO', 'riga_contratto_id');
+
+              DROP TRIGGER IF EXISTS trg_offerte_commerciali_eccezioni_componenti_a10_obbligatorio_u ON vendite.offerte_commerciali_eccezioni_componenti;
+              DROP TRIGGER IF EXISTS trg_oce_comp_a10_guard_obbligatorio_upd ON vendite.offerte_commerciali_eccezioni_componenti;
+              DROP TRIGGER IF EXISTS trg_offerte_commerciali_eccezioni_componenti_a10_guard_obbl_ud ON vendite.offerte_commerciali_eccezioni_componenti;
+              CREATE TRIGGER trg_offerte_commerciali_eccezioni_componenti_a10_guard_obbl_ud
+                  BEFORE DELETE OR UPDATE OF attivo ON vendite.offerte_commerciali_eccezioni_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_componenti_guard_obbligatorio('OFFERTA_COMMERCIALE', 'eccezione_offerta_id');
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: le definizioni di prima restano nella storia del repo.
+              SELECT 1;

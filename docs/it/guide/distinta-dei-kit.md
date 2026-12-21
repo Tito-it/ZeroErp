@@ -1,6 +1,6 @@
 # Guida — La distinta dei kit
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori del catalogo, sviluppatori backend/frontend, DBA
 >
@@ -26,6 +26,7 @@
 > * [script.fn_storia_datata_chiusura](/dbzero/script/funzioni/fn_storia_datata_chiusura) — la regola della chiusura, la stessa delle unità di misura
 > * [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) — i campi del legame che non si cambiano
 > * [script.trgfn_prevent_modification_generic](/dbzero/script/funzioni/trgfn_prevent_modification_generic) — un legame non si cancella
+> * [script.trgfn_componenti_guard_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_guard_obbligatorio) — un componente obbligatorio non si toglie dal documento
 > * [catalogo.fn_chiudi_legame_distinta](/dbzero/catalogo/funzioni/fn_chiudi_legame_distinta) — la chiusura di un legame insieme ai suoi prezzi
 > * [script.fn_check_legame_distinta_chiudibile](/dbzero/script/funzioni/fn_check_legame_distinta_chiudibile) — perché un legame, per i suoi prezzi, non si chiude
 > * [vendite.fn_prezzi_legame_oltre_la_fine](/dbzero/vendite/funzioni/fn_prezzi_legame_oltre_la_fine) — i prezzi che una chiusura tocca
@@ -58,7 +59,7 @@ Ogni riga della distinta è un **legame** fra il kit e uno dei suoi componenti, 
 | --- | --- |
 | **il kit e il componente** | quale articolo sta dentro quale |
 | **il coefficiente** | quante unità del componente per un'unità del kit: nei documenti la quantità del componente è sempre la quantità del kit per il coefficiente |
-| **obbligatorio** | il componente non può avere prezzo zero |
+| **obbligatorio** | nel documento il componente non può avere prezzo zero, e non si spegne né si cancella da solo: esce soltanto con la riga del kit |
 | **l'esposizione in fattura** | come il componente si vede sotto il kit: nascosto, descrittivo o valorizzato (la guida [Fatturazione](/guide/fatturazione)). È solo presentazione: tutti i componenti entrano comunque nei documenti |
 | **il periodo** | il primo e l'ultimo giorno in cui il legame vale; l'ultimo è facoltativo |
 
