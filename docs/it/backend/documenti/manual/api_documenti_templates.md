@@ -28,7 +28,7 @@ Gli endpoint template/versioni hanno `area_funzionale = "documenti"`
 (id area=11, schema_db=`documenti`). Il livello area si applica con la
 catena standard TUTTO/LETTURA/BLOCCATO; lo scope dati e' applicato in
 repository tramite `PermissionResolver.get_emittenti_pk_ids` (whitelist
-`emittenti_fiscali.id`): admin globale e superuser vedono tutto, gli
+`emittenti_fiscali.id`): il `SUPER_ADMIN` vede tutto, gli
 operatori vedono i template dei propri emittenti **più i modelli standard**
 (condizione `t.standard OR t.emittente_fiscale_id = ANY(whitelist)`); con
 whitelist vuota si vedono i soli standard. Le mutazioni admin usano
@@ -678,10 +678,10 @@ scritta a mano, con un flag «registrato» anch'esso a mano. Il registro e' di p
 
 - **Scope operatore**: tutti gli endpoint applicano lo scope emittente
   via `PermissionResolver.get_emittenti_pk_ids(user)`. Operatore con
-  emittenti assegnati vede solo i template dei propri emittenti; admin
-  globale/superuser vedono tutto. I modelli standard sono visibili a
-  tutti, anche con whitelist vuota (che mostra i soli standard). Utente non
-  autenticato (corner case: bypass auth): scope = `[]`, cioè i soli standard.
+  emittenti assegnati vede solo i template dei propri emittenti; il
+  `SUPER_ADMIN` vede tutto. I modelli standard sono visibili a
+  tutti, anche con whitelist vuota (che mostra i soli standard). Utente
+  assente o anonimo: `E_SCOPE_SENZA_UTENTE`, un rifiuto e non una lista vuota.
 - **Lookup vs scope**: il filtro query `emittente_fiscale_id` si applica
   *dentro* lo scope. Un operatore che chiede `?emittente_fiscale_id=999`
   fuori dal proprio scope ottiene comunque lista vuota (no
@@ -751,7 +751,7 @@ scritta a mano, con un flag «registrato» anch'esso a mano. Il registro e' di p
   cambiarla equivale a creare un template diverso.
 - **Scope emittente in create**: l'`emittente_fiscale_id` del payload
   deve appartenere alla whitelist `PermissionResolver.get_emittenti_pk_ids`
-  dell'utente. Admin globale + superuser bypassano (la FK DB blocca id
+  dell'utente. Il `SUPER_ADMIN` non ha restrizione (la FK DB blocca id
   inesistenti). Operatore fuori scope -> `400 E_DOCUMENTI_VALIDATION`
   (no `403`/`404`: l'utente conosce gia' il proprio scope dal `/me/`).
 - **JWT obbligatorio** su tutte le 13 rotte di `/api/v1/documenti/` (template,

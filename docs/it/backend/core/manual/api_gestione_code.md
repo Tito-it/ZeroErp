@@ -337,8 +337,7 @@ sono incluse (lì non c'è niente di nascosto da dichiarare).
   altrui = **404** indistinguibile da inesistente (no leak). Il polling dei giri
   (`/vendite/fatturazione/run/<id>/`) **non** restringe ai miei: due colleghi
   della stessa azienda seguono il giro condiviso via dedup.
-- **`code_manage`** (azione di processo, area `strumenti` — seed §6 del brief,
-  id atteso 28): sblocca il dettaglio e le azioni su job altrui, e
+- **`code_manage`** (azione di processo, area `strumenti`): sblocca il dettaglio e le azioni su job altrui, e
   l'archiviazione. `?ambito=tutti` **non** lo richiede. Al SUPER_ADMIN
   la dà il DB, come ogni azione non ritirata di un'area accesa.
 - **Niente race col worker**: annulla/requeue ri-verificano stato E scope
@@ -354,7 +353,7 @@ sono incluse (lì non c'è niente di nascosto da dichiarare).
 | `E_JOB_NON_ANNULLABILE` | 409 | annulla su job non più PENDING |
 | `E_JOB_NON_RIACCODABILE` | 409 | requeue su job non riaccodabile (né ERRORE né IN_CORSO stantio) |
 | `E_JOB_NON_TROVATO` | 404 sul singolo, **riga fallita** nel giro di massa | riga inesistente o fuori perimetro emittente (stesso codice sulle due code: la **condizione** è la stessa, non il dominio) |
-| `E_PERMESSO_NEGATO` | 403 | archivia/ripristina senza `code_manage`/SUPER_ADMIN |
+| `E_PERMESSO_NEGATO` | 403 | archivia/ripristina senza `code_manage` |
 | `E_VALIDATION_INPUT` | 400 | `ids` assente/vuoto, non interi positivi, o oltre 200 |
 | `E_CODA_ARCHIVIAZIONE_NON_AMMESSA` | **riga fallita** nel giro (409 se fosse sola) | archiviazione di una riga ancora VIVA (`PENDING`/`IN_CORSO`). Lo solleva il **trigger**, con la sua frase a catalogo |
 | `E_VALIDATION_INPUT` | 400 | `extra_tentativi` fuori range 1..10; `data_da`/`data_a` non `YYYY-MM-DD`, `solo_vivi`/`archiviate` non booleani, `lotto_id` non intero |
@@ -398,7 +397,7 @@ sono incluse (lì non c'è niente di nascosto da dichiarare).
   sta invece in `backend/deploy/sveglie.json`: vedi
   [sveglie_processi.md](sveglie_processi.md).
 - Seed `config.aree_funzionali` area `strumenti` + azione
-  `config.azioni_processo` `code_manage` su quell'area (team DB, brief §6).
+  `config.azioni_processo` `code_manage` su quell'area.
 
 ## Note di migrazione
 

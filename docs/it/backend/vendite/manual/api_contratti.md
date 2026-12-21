@@ -355,7 +355,7 @@ avrà — quello del payload, o quello che ha (cascata user →
 categoria_cliente → group → emittente). Sconto/maggiorazione oltre soglia →
 403 retryable con `E_PRICING_SCONTO_ECCESSIVO`/`E_PRICING_MAGGIORAZIONE_ECCESSIVA`.
 Il tipo ammesso è solo `PERCENTUALE`: `VALORE_FISSO` è rifiutato prima (400
-`E_VENDITE_VALIDATION`), non «saltato». Superuser bypass.
+`E_VENDITE_VALIDATION`), non «saltato». La soglia vale per tutti, `SUPER_ADMIN` compreso.
 
 ### Cambio stato `POST /api/v1/vendite/contratti/<id>/cambia-stato/`
 

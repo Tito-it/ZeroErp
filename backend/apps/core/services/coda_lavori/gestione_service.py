@@ -14,7 +14,7 @@
 #           accodato da me, per le due code (BE9) — nessuna seconda logica di
 #           scope (I-1);
 #         - il salto a "tutti i job / job altrui" richiede SUPER_ADMIN o
-#           l'azione di processo `code_manage` (D-A; seed area core, brief §6);
+#           l'azione di processo `code_manage` (D-A; area `strumenti`);
 #         - l'enforcement delle azioni è SEMPRE a livello BE (I-3): il FE
 #           nasconde, qui si blinda (0 righe fuori scope = 404, no leak).
 #        La coda stampa è di area vendite: l'accesso al suo repository avviene
@@ -50,7 +50,7 @@ from apps.core.services.processi import (
 from apps.core.services.service_errors import E_VALIDATION_INPUT, ServiceError
 
 # Azione di processo che sblocca la vista cross-utente e le azioni su job
-# altrui (D-A). Sta a catalogo sull'area `core`; il SUPER_ADMIN la riceve dal
+# altrui (D-A). Sta a catalogo sull'area `strumenti`; il SUPER_ADMIN la riceve dal
 # DB come ogni azione non ritirata di un'area accesa.
 AZIONE_CODE_MANAGE = "code_manage"
 

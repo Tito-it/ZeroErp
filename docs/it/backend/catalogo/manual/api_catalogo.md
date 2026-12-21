@@ -357,7 +357,7 @@ conversione di `/core/parameters/defaults/`.
   video `null` e' indistinguibile da «non c'e' un default configurato» e un seed
   che punta a un'aliquota disattivata sparirebbe senza lasciare traccia.
 - Override per utente/gruppo/emittente fiscale applicato dal `ParameterService`
-  con il context standard (superuser bypass).
+  con il contesto standard, uguale per ogni utente.
 
 📌 **Il rename e' del 2026-08-31** (`DEFAULT_IVA_ID` → `DEFAULT_IVA`): e' il
 terzo dei quattro passi che `linee-guida-sql §6b` descrive per i parametri che

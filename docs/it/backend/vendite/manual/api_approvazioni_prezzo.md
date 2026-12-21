@@ -65,7 +65,7 @@ offerta sono speculari (cambiano tabella riga e codice not-found,
 - Metodo: `POST`
 - Path (preventivi): `/api/v1/vendite/righe/{riga_id}/approva-prezzo/`
   (contratti: `/righe-contratto/...`; offerte: `/eccezioni-offerta/...`)
-- Auth: `vendite` + `post_permission = "approva_prezzo_override"` (oppure superuser)
+- Auth: `vendite` + `post_permission = "approva_prezzo_override"`
 - Header: `Idempotency-Key` non preteso (`handle_post_json` senza `require_idempotency_key`: nessun replay)
 - Body JSON:
   - `nota` (string, opzionale) — registrata come nota INTERNA sulla pratica
@@ -97,7 +97,7 @@ offerta sono speculari (cambiano tabella riga e codice not-found,
 - Metodo: `POST`
 - Path (preventivi): `/api/v1/vendite/righe/{riga_id}/rifiuta-prezzo/`
   (contratti: `/righe-contratto/...`; offerte: `/eccezioni-offerta/...`)
-- Auth: `vendite` + `post_permission = "approva_prezzo_override"` (oppure superuser)
+- Auth: `vendite` + `post_permission = "approva_prezzo_override"`
 - Header: `Idempotency-Key` non preteso
 - Body JSON:
   - `motivazione` (string, opzionale) — registrata come nota INTERNA con prefisso "Rifiutato override prezzo. Motivo: ..."
@@ -126,7 +126,7 @@ offerta sono speculari (cambiano tabella riga e codice not-found,
 
 - Metodo: `GET`
 - Path: `/api/v1/vendite/approvazioni-prezzo/`
-- Auth: `vendite` + `get_permission = "approva_prezzo_override"` (oppure superuser): la coda è una pagina operativa per approver, non una lista consultiva
+- Auth: `vendite` + `get_permission = "approva_prezzo_override"`: la coda è una pagina operativa per approver, non una lista consultiva
 - Throttling: `is_search_endpoint = True`
 - Cancello perimetro emittente (`lista_codice = "vendite.approvazioni_prezzo"`): può rispondere `422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE`
 - Query params:
@@ -178,7 +178,7 @@ Poiché la coda pretende già `approva_prezzo_override`, `PERMESSO_MANCANTE` è 
 | `action_reason`     | Quando                                                                      | Effetto FE                                                                         |
 | ------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `null`              | Tutto OK: utente HA permesso + riga linkata                                 | Bottoni Approva/Rifiuta abilitati                                                  |
-| `PERMESSO_MANCANTE` | Utente senza azione `approva_prezzo_override` (e non superuser)             | Bottoni disabilitati + tooltip i18n `approvazioni_prezzo.reason_permesso_mancante` |
+| `PERMESSO_MANCANTE` | Utente senza azione `approva_prezzo_override` (`SUPER_ADMIN` la riceve dal DB) | Bottoni disabilitati + tooltip i18n `approvazioni_prezzo.reason_permesso_mancante` |
 | `RIGA_NON_LINKATA`  | Chiave riga della sorgente assente nel meta, o `sorgente` sconosciuta        | Bottoni disabilitati + tooltip i18n `approvazioni_prezzo.reason_riga_non_linkata`  |
 
 - Errori:

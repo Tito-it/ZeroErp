@@ -3,7 +3,7 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-21
 
 **Riparte la sessione DB: con D-3 (riga 2-bis), appena le chiavi del FE sono nel branch, e al via di Tid col resto della
-fase 5 (riga 4).** La metà BE/FE del giro 1b e le chiavi di D-3 sono fatte (2026-12-21, riga 3-bis, §7), da committare. L'area spenta (Q-S-23, riga 3-ter) è applicata e committata (2026-12-21).
+fase 5 (riga 4).** La metà BE/FE del giro 1b e le chiavi di D-3 sono committate (`07e77d46b`, 2026-12-21, riga 3-bis, §7): manca il merge verso il branch DB. L'area spenta (Q-S-23, riga 3-ter) è applicata e committata (2026-12-21).
 Il giro 1b è applicato (2026-12-21): 21 changeSet, `20261221-01` … `-21`, e due righe di catalogo per
 `E_CODICE_CIFRE_ESAURITE`; pgTAP verdi col runner, `/verifica-db` fatta, doc auto-generata rigenerata, committato.
 Le domande per Tid nate dal giro sono nel §8.1. L'esito voce per voce è nel
@@ -22,9 +22,9 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 | --- | --- | --- | --- | --- |
 | 1 | ✅ Tid | Tutte le decisioni del §5, Q-S-1 … Q-S-22 (2026-12-20) | §5 | — |
 | 2 | ✅ Tid | Giro 1a: applicato `20261220-01` … `-14`, pgTAP del §4.2 verdi col runner, doc auto-generata rigenerata, commit (2026-12-20 notte). Il rosso di `test-fn-get-uo-id-for-user` col runner app (caso 6, `UPDATE` diretto di `identita_digitali`, che l'app non ha) è corretto dalla `/verifica-db` del reseller: la veste si invecchia con `dbops.fn_pgtap_imposta_veste`, 7/7 | §4.2, fase 4 | — |
-| 2-bis | sessione DB | D-3, i `reason_key` di due check: le quattro chiavi del FE sono scritte (2026-12-21) | §4.2, §7, fase 4 | il commit e il merge delle chiavi |
+| 2-bis | sessione DB | D-3, i `reason_key` di due check: le quattro chiavi del FE sono committate (`07e77d46b`, 2026-12-21) | §4.2, §7, fase 4 | il push e il merge di `dev/backend-tid` |
 | 3 | ✅ Tid | Giro 1b: applicato `20261221-01` … `-21`, pgTAP del §4.2 verdi col runner, `/verifica-db` fatta, doc auto-generata rigenerata, commit (2026-12-21) | §4.2, fase 4 | — |
-| 3-bis | ✅ team BE/FE | La richiesta del giro 1b (`vuole_identita` chiesta al DB e la copia ritirata, le policy rigenerate, il ripiego di `E_CODICE_CIFRE_ESAURITE`, i due testi), le chiavi di D-3 e le due segnalazioni dell'area C2 (2026-12-21) | §7 | il commit di Tid |
+| 3-bis | ✅ team BE/FE | La richiesta del giro 1b (`vuole_identita` chiesta al DB e la copia ritirata, le policy rigenerate, il ripiego di `E_CODICE_CIFRE_ESAURITE`, i due testi), le chiavi di D-3 e le due segnalazioni dell'area C2; in più, il ritiro della scorciatoia del super admin (`07e77d46b`, 2026-12-21) | §7 | — |
 | 3-ter | ✅ Tid | Q-S-23, l'area spenta: applicato `20261221-22`, `-23`, `-24`, `script/test-permessi-tetto-area-v1.sql` verde col runner, doc auto-generata rigenerata, commit (2026-12-21) | §4.5, fase 5 | — |
 | 4 | sessione DB | Il ritiro dei morti che non dipendono da niente | §4.3, fase 5 | il via |
 | 5 | sessione DB / Tid | Building block e sedi uniche (l'ordine lo dà Tid) | §4.4, fase 5 | il via; per Q-S-1 la richiesta al BE (§7) |
@@ -457,7 +457,8 @@ richiesta al BE), B-3, C1-3, C1-4, F-4, e i resi senza guard d'ammissione (area 
 qualunque dei tre changeSet, un rosso. Gli otto test che leggono le tre funzioni danno lo stesso esito con e senza (uno,
 `config/test-email-verbi-bozza-v1.sql`, ha sullo scratch un rosso che c'era già). Le prove girano dal proprietario, come il
 runner di quel test. Guida `architettura-permessi-e-autorizzazioni` aggiornata (§3, §4.1, il bypass del super admin).
-Nessuna richiesta al BE: firme e colonne sono le stesse.
+Nessuna richiesta al BE: firme e colonne sono le stesse. Il BE e il FE però facevano passare il super admin senza chiedere
+al DB: la scorciatoia è ritirata nel giro BE/FE dello stesso giorno (§7).
 
 ### 4.6 La mappa: ogni scoperta verificata ha un giro
 
@@ -587,7 +588,7 @@ Nessuna nel giro 0. Le note per i giri dopo:
   Le frasi a catalogo dei quattro codici, in `config.messaggi_errore`, sono il testo di partenza dell'etichetta.
 
   Il nodo `vendite.documenti.listino_reason` nasce con queste due chiavi. ✅ **Le quattro chiavi sono scritte** in
-  `it.json` e `en.json` (2026-12-21, da committare). Il DB scrive D-3 quando sono nel branch;
+  `it.json` e `en.json` (`07e77d46b`, 2026-12-21). Il DB scrive D-3 quando sono nel branch;
 * Q-S-4 e Q-S-2 cambiano contratti letti dal backend: se decisi, la richiesta al team BE/FE si scrive col percorso intero;
 * Q-S-1 (aggiunta il 2026-12-20, mancava): il BE chiama un adattatore vivo, `fn_scope_ef_whitelist_via_sr`, in
   `pagamenti_repository.py` (riga 1969 al 2026-12-20), e ha i modelli Django delle due tabelle del registro in
@@ -603,10 +604,10 @@ Nessuna nel giro 0. Le note per i giri dopo:
   `backend/apps/core/services/error_policies_generated.py` (si rigenera con `manage.py genera_error_policies`, dopo
   l'apply), `backend/apps/core/services/error_messages_fallback.py` (una riga a mano, senza segnaposto: «La corsa non
   esiste: non si può chiudere.»). ✅ Tutti e due fatti il 2026-12-20 notte dal giro BE/FE del reseller, che ha
-  rigenerato il modulo ([brief-db-reseller](brief-db-reseller.md) §6.6.9; da committare). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
+  rigenerato il modulo ([brief-db-reseller](brief-db-reseller.md) §6.6.9; `39a9ac8cf`). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
   della chiusura; i test di `backend/apps/core/tests/db/` chiudono corse vere e non cambiano;
 * **Giro 1b (2026-12-21): richiesta al BE, il DB è già cambiato** (applicato il 2026-12-21). ✅ **Fatta lo stesso
-  giorno**, test del blocco verdi, da committare. Due esiti da sapere:
+  giorno**, test del blocco verdi, committata (`07e77d46b`). Due esiti da sapere:
   * il processo **ritirato** risponde «non ne vuole», come i verbi: si passa `p.obsoleto_dal` e non `NULL`. La frase del
     drawer dei processi («lo avvia una persona, oppure non tocca i dati di nessuna azienda») sarebbe stata falsa per un
     ritirato: ne ha una sua, `amministrazione.processi.identita_ritirato`, scelta su `vivo`;
@@ -625,6 +626,10 @@ Nessuna nel giro 0. Le note per i giri dopo:
   riservate a lui (`IsAdminZeroERP`, le voci `adminOnly`). Prova: `test_permessi_super_admin_db.py` (nuovo). Quattro file
   di test configuravano male il resolver ed erano verdi per la scorciatoia: corretti. Guide aggiornate:
   `configurazione-liste`, `risorse-umane-e-accessi`; `architettura-permessi-e-autorizzazioni` ora è coerente.
+  **Doc API riletta contro il codice (2026-12-21, dopo il commit).** Aggiornate `zeroerp_permission.md` (il flusso),
+  `api_user_profile.md` (aree spente e azioni ritirate nelle mappe di `/me/`), `api_resi.md` (il rifiuto della riapertura
+  dopo l'accredito) e `api_gestione_code.md`. Tolto da altre 14 pagine il superuser Django, che non concede niente dal
+  2026-11-24; due di queste (`api_preventivi.md`, `api_contratti.md`) davano per esente dalla soglia di sconto chi non lo è.
   Un'area spenta la riaccende solo il CSV col migrate, non il super admin dall'applicazione (guida, §4.1): è il modello
   di prima, invariato;
 
@@ -661,7 +666,7 @@ Nessuna nel giro 0. Le note per i giri dopo:
   l'accensione lì. Se il censimento non ne trova, lo dice: allora l'interruttore non ha chi lo accende e torna a Tid;
 * B-12, nell'allegato: il filtro del backend sopra la RLS dei billing account ha il NULL capovolto rispetto al DB. È una
   segnalazione per il team BE/FE, da girare con la richiesta del giro che tocca il perimetro.
-* ✅ dal giro 0, area C2 (fatte il 2026-12-21, da committare): la frase di `righe_rettificate` era rovesciata, in
+* ✅ dal giro 0, area C2 (fatte il 2026-12-21, `07e77d46b`): la frase di `righe_rettificate` era rovesciata, in
   `it.json` e in `en.json` (su righe del lotto è già registrato un accredito: la frase non nomina un altro documento, perché il check scatta all'accredito, prima che la nota di credito esista); il commento stantio di
   `resi_service.riapri_riconsegna` dava per dormiente il divieto dopo l'accredito.
 

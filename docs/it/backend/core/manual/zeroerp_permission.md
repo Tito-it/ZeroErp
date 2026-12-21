@@ -28,13 +28,9 @@ Nello stesso file stanno altre tre permission class, descritte in fondo
 
 ```text
 1. Utente non autenticato?                  → nega (DRF: 401 E_NOT_AUTHENTICATED)
-2. (⛔ «is_super_admin → OK» ritirato il 2026-12-21: lo decide il DB nei passi
-   sotto, con TUTTO sulle aree accese e ogni azione non ritirata; un'area
-   spenta o fuori catalogo è chiusa anche al SUPER_ADMIN)
-   (⛔ «is_superuser Django → OK» ritirato il 2026-11-24, D-J di brief-db-porte-aperte-dalla-sola-guc)
-4. ViewSet con <action>_permission?         → check_azione() via PermissionResolver
-5. APIView (nessuna action) con <method>_permission? → check_azione()
-6. CRUD standard:
+2. ViewSet con <action>_permission?         → check_azione() via PermissionResolver
+3. APIView (nessuna action) con <method>_permission? → check_azione()
+4. CRUD standard:
    a. Determina required (view/add/change/delete)
    b. Azione sconosciuta (required = None)? → nega (fail-closed)
    c. Risolvi area funzionale
@@ -44,6 +40,12 @@ Nello stesso file stanno altre tre permission class, descritte in fondo
    e. Risolvi livello (oggetto se c'e' un model, altrimenti area)
    f. Verifica required ∈ LIVELLO_MAP[livello]
 ```
+
+Nessun passo guarda chi è l'utente: al `SUPER_ADMIN` risponde il DB, con `TUTTO`
+sulle aree accese e ogni azione non ritirata. Un'area spenta o fuori catalogo e
+un'azione ritirata o fuori catalogo sono chiuse anche a lui (dal 2026-12-21; prima
+passava senza che si chiedesse niente). Il superuser Django non concede niente dal
+2026-11-24 (D-J di `brief-db-porte-aperte-dalla-sola-guc`).
 
 Ogni diniego dopo l'autenticazione diventa un `PermissionDenied` DRF → **403**
 `E_PERMISSION_DENIED`.
