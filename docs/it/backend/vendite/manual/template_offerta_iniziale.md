@@ -25,7 +25,10 @@ Shape del context ([vedi sorgente](../../../../../backend/apps/vendite/services/
 > da collegare nelle prossime iterazioni», che erano finiti — per copia — su
 > quattro template PUBBLICATI e quindi su documenti diretti al cliente.
 
-- `offerta` — testata: `codice`, `validita_dal/al`, `data_emissione`,
+- `offerta` — testata: `codice`, `validita_dal/al`, `data` e `data_iso` (la data del
+  documento, dal 2026-12-21: c'e' dalla bozza. ⚠️ L'esempio qui sotto stampa ancora
+  `data_emissione`: il passaggio del modello a `offerta.data` e' una forma dei dati nuova,
+  brief-db-email-documenti-stampati §7-quinquies), `data_emissione`,
   `stato.{codice,descrizione}`, `emittente_fiscale.{codice,ragione_sociale}`,
   `utility_ref.{codice,descrizione}`, `listino.{codice,descrizione,versione_codice,prezzi_bloccati}`
   (`prezzi_bloccati`, booleano: `false` = i prezzi seguono il listino),

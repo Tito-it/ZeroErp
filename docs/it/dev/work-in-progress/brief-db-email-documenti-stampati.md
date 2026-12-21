@@ -3,8 +3,8 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-21
 
 **Riparte: la sessione DB**, con le due richieste del §7-quinquies (le righe del catalogo liste per la data
-dell'offerta: lista 6 e lista 90). Il secondo giro BE/FE (§7-quater) è **fatto il 2026-12-21, da committare
-(Tid)**: i nove punti chiusi, con un solo scarto dal testo, la whitelist della lista 90 (§7-quinquies, punto 2).
+dell'offerta: lista 6 e lista 90). Il secondo giro BE/FE (§7-quater) è **fatto e committato il 2026-12-21
+(`131413f70`)**: i nove punti chiusi, con un solo scarto dal testo, la whitelist della lista 90 (§7-quinquies, punto 2).
 
 Il giro DB del §7-ter è **applicato e committato il
 2026-12-21**: dodici changeSet `20261220-16 … -27`, i CSV e la baseline B-7; migrazione, pgTAP verdi e doc auto-generata
@@ -93,8 +93,8 @@ poi i lotti A … H (§5).
 | 5-ter | ✅ Tid | D-34 … D-40 accolte come proposte, e il via al giro (2026-12-21) | §7-ter | — |
 | 5-quater | ✅ sessione DB | Il giro: la data dell'offerta, la data nel catalogo, l'ambito in composizione; dodici changeSet, pgTAP, CSV, guide e `manual/` (2026-12-21) | §7-ter.3 | — |
 | 5-quinquies | ✅ Tid | `/verifica-db`, apply, pgTAP verdi, doc auto-generata, commit (2026-12-21) | §7-ter.3 | — |
-| 5-sexies | ✅ team BE/FE, **fatto il 2026-12-21, da committare** | La data dell'offerta, `documento_data` nella mail, l'ambito nel drawer, i codici nuovi | §7-quater, esito al §7-quinquies | — |
-| 5-septies | ⏭️ sessione DB | Le righe del catalogo liste per la data dell'offerta (liste 6 e 90) | §7-quinquies | il commit di 5-sexies |
+| 5-sexies | ✅ team BE/FE, **fatto e committato il 2026-12-21** (`131413f70`) | La data dell'offerta, `documento_data` nella mail, l'ambito nel drawer, i codici nuovi | §7-quater, esito al §7-quinquies | — |
+| 5-septies | ⏭️ sessione DB | Le righe del catalogo liste per la data dell'offerta (liste 6 e 90) | §7-quinquies | — |
 | 6 | sessione DB | Archiviazione di questo brief; l'analisi resta aperta fino al collaudo | — | 5-septies |
 
 **Decisioni aperte di Tid:** nessuna. Prese: D-34 … D-40, come proposte (2026-12-21, §7-ter); D-33, la (b) (2026-12-20, §5-bis.3); D-28 … D-32, come proposte (2026-12-20, §3-ter); D-11 … D-14, come proposte (2026-12-19), con
@@ -188,7 +188,7 @@ B-7 e questo brief. I lotti A … H, il giro BE/FE e
   * [x] Giro BE (analisi §6.2, qui §7) — 2026-12-20
   * [x] Giro FE (analisi §6.3, qui §7) — 2026-12-20
   * [x] Secondo giro DB: data dell'offerta, data nel catalogo, ambito in composizione (§7-ter) — 2026-12-21
-  * [x] Secondo giro BE/FE (§7-quater, esito al §7-quinquies) — 2026-12-21, da committare (Tid)
+  * [x] Secondo giro BE/FE (§7-quater, esito al §7-quinquies) — 2026-12-21, committato (`131413f70`)
   * [ ] Le righe del catalogo liste per la data dell'offerta (sessione DB, §7-quinquies): ⏭️ qui si riparte
   * [ ] Archiviazione di questo brief (sessione DB), dopo i due giri
 
@@ -1107,7 +1107,7 @@ dei metodi sono quelli letti nel BE il 2026-12-20 (`email_repository.py`, `email
   Il BE legge tipo (`config.sorgenti.etichetta`) e numero da lì già oggi; finché la data non arriva, la rotta
   `da-documento` lascia `{{documento_data}}` scritto com'è nella bozza (`render_template` non tocca una variabile
   senza valore), e l'operatore lo vede prima di confermare. **Chi cambia per primo: il DB**; il BE aggiunge la colonna alla lettura.
-* ✅ **Giro BE fatto** (2026-12-20, da committare). I sei blocchi del piano sono nel codice: repository sui verbi
+* ✅ **Giro BE fatto** (2026-12-20, committato in `637e6dbbe`). I sei blocchi del piano sono nel codice: repository sui verbi
   (`EmailRepository.bozza_*`, `destinatari_proposti`, `dati_invio_documento`), `EmailOutboxService` riscritto,
   `spedisci_riga_registro` sede unica di conferma e job, BB `contenuto_allegato`, view con `invia_email` e letture
   `skip_area_check`, rotte `bozze/da-documento/`, `destinatari-proposti/`, `outbox/{id}/allegati/documento/`,
@@ -1120,7 +1120,7 @@ dei metodi sono quelli letti nel BE il 2026-12-20 (`email_repository.py`, `email
   fisso. (2) **Il picker «allega documento» offre le altre stampe dello stesso documento**, con i loro file: la lista
   delle stampe che c'è già, in modo scelta. Stessa azienda e stessa controparte per costruzione (le controlla
   comunque il DB).
-* ✅ **Giro FE fatto** (2026-12-20, da committare). Il drawer di composizione `EmailDocumentoDrawer` («Invia per
+* ✅ **Giro FE fatto** (2026-12-20, committato in `637e6dbbe`). Il drawer di composizione `EmailDocumentoDrawer` («Invia per
   email» nel kebab della lista delle stampe, nascosto senza `invia_email`, spento col motivo del registro
   `INVIA_EMAIL_DOCUMENTO`): bozza alla nascita, proposti come A/CC, testo semplice, avviso sui `{{campi}}` non resi,
   allegati dal disco e dalle altre stampe del documento, invio con l'esito (SENT, SIMULATA, READY «in invio»),
@@ -1145,7 +1145,7 @@ dei metodi sono quelli letti nel BE il 2026-12-20 (`email_repository.py`, `email
 * ⭐ **Il filtro dello storico per documento prende il codice del tipo** (`sorgente_codice`, il
   `config.sorgenti.codice_interno`), non l'id (`sorgente_tipo_id`): il FE conosce i codici (`SORGENTE_CODES`), e un
   id numerico nel FE è un id cablato. Un codice sconosciuto è un 400 sul campo.
-* ✅ **`/verifica` del giro BE/FE** (2026-12-20, sessione di revisione, da committare col giro). Corretto:
+* ✅ **`/verifica` del giro BE/FE** (2026-12-20, sessione di revisione, committata col giro in `637e6dbbe`). Corretto:
   * *Costo.* Il filtro dello storico per documento confrontava la chiave dentro la query con `IS NOT DISTINCT
     FROM` sulle due colonne, che non usa un indice: l'`EXISTS` scorreva tutte le stampe del tipo. Ora la chiave si
     risolve prima (BB `DocumentiRepository.chiave_sorgente`) e si confronta per uguaglianza sulla sola colonna
@@ -1365,7 +1365,7 @@ Il DB cambia per primo. Fino al giro BE nulla si rompe: l'offerta creata senza d
 
 ### 7-quinquies. L'esito del secondo giro BE/FE, e le richieste al DB — 2026-12-21
 
-Fatto dal team BE/FE il 2026-12-21, **da committare (Tid)**. Nessun file del DB toccato.
+Fatto dal team BE/FE il 2026-12-21, **committato** (`131413f70`). Nessun file del DB toccato.
 
 **Esito per punto del §7-quater**
 

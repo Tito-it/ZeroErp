@@ -445,7 +445,9 @@ l'operatore lo corregge prima di confermare.
 
 Risposta: `{"bozza": {...}, "destinatari_proposti": [...]}` (vedi sotto). Rifiuti del DB:
 `E_EMAIL_DOCUMENTO_NON_TROVATO` (404), `E_EMAIL_DOCUMENTO_SENZA_FILE` (409),
-`E_EMAIL_AZIENDA_NON_SCELTA` (409: il super admin senza azienda scelta, D-31).
+`E_EMAIL_AZIENDA_NON_SCELTA` (409: il super admin senza azienda scelta, D-31),
+`E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` (500, tecnico: un `ambito` che non e' `REPARTO` ne'
+`OPERATORE`; dal 2026-12-21 al posto di `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`, ritirato).
 
 ### Destinatari proposti
 
@@ -479,7 +481,9 @@ GET   /api/v1/core/email/outbox/{id}/
 PATCH /api/v1/core/email/outbox/{id}/
 ```
 
-GET include lista allegati. PATCH (`config.fn_email_bozza_modifica`) accetta: `oggetto`,
+GET include lista allegati. La bozza porta `ambito`, `unita_organizzativa_id` (il reparto, NULL
+se personale) e `creato_da_user_id` (l'autore: il drawer ci accende la scelta dell'ambito).
+PATCH (`config.fn_email_bozza_modifica`) accetta: `oggetto`,
 `corpo_html`, `corpo_testo`, `destinatari_cc`, `destinatario` (vuoto = NULL: una bozza puo'
 non averlo ancora), `ambito`; un campo fuori elenco e' `E_CAMPO_NON_AMMESSO` dal verbo. Restano
 del backend due regole della rotta: `destinatari_cc` e' una lista di stringhe, e un PATCH senza
