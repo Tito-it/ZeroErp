@@ -39,13 +39,13 @@ sqlparse==0.6.1
     #   django
 types-bleach==6.4.0.20260728
     # via -r ../requirements-dev.in
-types-html5lib==1.1.11.20260518
+types-html5lib==1.1.11.20261218
     # via types-bleach
 types-markdown==3.11.4.20261217
     # via -r ../requirements-dev.in
-types-openpyxl==3.1.5.20261216
+types-openpyxl==3.1.5.20261220
     # via -r ../requirements-dev.in
-types-pyyaml==6.0.12.20261217
+types-pyyaml==6.0.12.20261220
     # via
     #   django-stubs
     #   djangorestframework-stubs
