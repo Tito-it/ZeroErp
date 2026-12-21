@@ -20,7 +20,7 @@
 --   anagrafiche.fn_check_cambio_natura_soggetto (motivo
 --   E_CAMBIO_NATURA_RUOLI_NON_AMMESSI), anagrafiche.fn_nature_proponibili_soggetto,
 --   anagrafiche.fn_registra_iscrizione.
--- ChangeSet: 20261219-66 … -71.
+-- ChangeSet: 20261219-66 … -71; 20261221-26, -27 (via la colonna vincolato).
 -- Brief: brief-db-reseller §6.6.7, §6.6.8.
 --
 -- Elenco test (plan 18):
@@ -29,8 +29,8 @@
 --    2) il seed: il reseller non ammette il privato
 --   Il building block (costruito sul gestore, GE: flag e matrice riscritti qui)
 --    3) SQL BEGIN ATOMIC, STABLE, INVOKER; l'app la esegue
---    4) flag acceso, nessuna matrice: ogni natura ammessa, il ruolo non vincolato
---    5) flag spento, nessuna matrice: tutte tranne il privato, il ruolo vincolato
+--    4) flag acceso, nessuna matrice: ogni natura ammessa
+--    5) flag spento, nessuna matrice: tutte tranne il privato
 --    6) flag spento e matrice della sola persona giuridica: solo le sue nature
 --    7) flag spento e matrice della persona fisica: la ditta individuale si', il privato no
 --    8) tipo di ruolo NULL: libero, come la matrice
@@ -118,24 +118,24 @@ SELECT (SELECT tr.id FROM config.tipi_ruoli tr WHERE tr.codice_interno = 'GE') A
        script.fn_data_operativa() AS oggi;
 
 -- Le nature di dettaglio che il ruolo ammette, in una stringa:
--- codice_interno:ammessa:vincolato, in ordine di id.
+-- codice_interno:ammessa, in ordine di id.
 CREATE OR REPLACE FUNCTION pg_temp.nature(p_tipo_ruolo_id integer) RETURNS text
 LANGUAGE sql AS $$
-    SELECT string_agg(d.codice_interno || ':' || n.ammessa || ':' || n.vincolato, ',' ORDER BY d.id)
+    SELECT string_agg(d.codice_interno || ':' || n.ammessa, ',' ORDER BY d.id)
       FROM anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(p_tipo_ruolo_id, (SELECT oggi FROM _f)) n
       JOIN config.tipi_soggetto_dettaglio d ON d.id = n.tipo_soggetto_dettaglio_id
 $$;
 
--- L'atteso, dal catalogo delle nature: p_ammessa dice quali, il ruolo e' vincolato o no.
+-- L'atteso, dal catalogo delle nature: p_ammessa dice quali.
 -- Il booleano passa da ::text, come nella concatenazione di pg_temp.nature: 'true',
 -- non il 'f' dell'output di format e concat_ws.
-CREATE OR REPLACE FUNCTION pg_temp.atteso(p_ammessa text, p_vincolato boolean) RETURNS text
+CREATE OR REPLACE FUNCTION pg_temp.atteso(p_ammessa text) RETURNS text
 LANGUAGE plpgsql AS $$
 DECLARE v_out text;  -- la stringa attesa, nessuna colonna
 BEGIN
     EXECUTE format(
-        'SELECT string_agg(d.codice_interno || '':'' || (%s) || '':'' || %L, '','' ORDER BY d.id)
-           FROM config.tipi_soggetto_dettaglio d', p_ammessa, p_vincolato::text)
+        'SELECT string_agg(d.codice_interno || '':'' || (%s), '','' ORDER BY d.id)
+           FROM config.tipi_soggetto_dettaglio d', p_ammessa)
        INTO v_out;
     RETURN v_out;
 END $$;
@@ -196,25 +196,25 @@ SELECT is(
     '3) SQL BEGIN ATOMIC, STABLE, INVOKER, eseguibile dall''app');
 
 UPDATE config.tipi_ruoli SET privato_ammesso = true WHERE id = (SELECT ge FROM _f);
-SELECT is(pg_temp.nature((SELECT ge FROM _f)), pg_temp.atteso('true', false),
-    '4) flag acceso, nessuna matrice: ogni natura ammessa, il ruolo non vincolato');
+SELECT is(pg_temp.nature((SELECT ge FROM _f)), pg_temp.atteso('true'),
+    '4) flag acceso, nessuna matrice: ogni natura ammessa');
 
 UPDATE config.tipi_ruoli SET privato_ammesso = false WHERE id = (SELECT ge FROM _f);
 SELECT is(pg_temp.nature((SELECT ge FROM _f)),
-    pg_temp.atteso('NOT anagrafiche.fn_natura_e_privato(d.id)', true),
-    '5) flag spento, nessuna matrice: tutte le nature tranne il privato, il ruolo vincolato');
+    pg_temp.atteso('NOT anagrafiche.fn_natura_e_privato(d.id)'),
+    '5) flag spento, nessuna matrice: tutte le nature tranne il privato');
 
 SELECT pg_temp.riga('PG');
-SELECT is(pg_temp.nature((SELECT ge FROM _f)), pg_temp.atteso($$d.tipo_soggetto_id = 'PG'$$, true),
+SELECT is(pg_temp.nature((SELECT ge FROM _f)), pg_temp.atteso($$d.tipo_soggetto_id = 'PG'$$),
     '6) flag spento e matrice della sola persona giuridica: solo le sue nature');
 
 DELETE FROM config.tipi_ruoli_nature_ammesse m WHERE m.tipo_ruolo_id = (SELECT ge FROM _f);
 SELECT pg_temp.riga('PF');
 SELECT is(pg_temp.nature((SELECT ge FROM _f)),
-    pg_temp.atteso($$d.tipo_soggetto_id = 'PF' AND NOT anagrafiche.fn_natura_e_privato(d.id)$$, true),
+    pg_temp.atteso($$d.tipo_soggetto_id = 'PF' AND NOT anagrafiche.fn_natura_e_privato(d.id)$$),
     '7) flag spento e matrice della persona fisica: la ditta individuale si'', il privato no');
 
-SELECT is(pg_temp.nature(NULL), pg_temp.atteso('true', false),
+SELECT is(pg_temp.nature(NULL), pg_temp.atteso('true'),
     '8) tipo di ruolo NULL: libero, come la matrice');
 
 -- ============================================================

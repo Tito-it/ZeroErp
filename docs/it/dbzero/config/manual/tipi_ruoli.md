@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tipi_ruoli`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 >  👀 **Vedi anche** 
 
@@ -43,8 +43,21 @@ un'attività: la ditta individuale lo può essere, il privato no. Si cambia dal 
 Non si legge da solo: lo compone con la matrice delle macro-tipologie
 (`config.tipi_ruoli_nature_ammesse`) `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, la
 regola che chiedono il guard della nascita del ruolo, il cambio di natura del soggetto, la
-domanda d'iscrizione e il backend. Un ruolo che non ammette il privato è vincolato anche senza
-righe di matrice. Il flag spento dopo non tocca i ruoli che esistono.
+domanda d'iscrizione e il backend. Un ruolo che non ammette il privato e non ha righe di matrice
+ammette ogni natura tranne il privato. Il flag spento dopo non tocca i ruoli che esistono.
+
+---
+
+### La natura del soggetto: `natura_richiesta`
+
+Il flag dice se il ruolo nasce solo su un soggetto che ha la natura. È acceso di default, quindi
+un tipo di ruolo creato dal pannello, che nasce senza matrice, non si dà a un soggetto senza
+natura (`E_RUOLO_NATURA_TIPO_DET_NULL`). È spento solo per il processo automatico
+(`PROC_AUTO`): il suo soggetto non è un'anagrafica. Si cambia dal seed.
+
+Lo legge solo il guard della nascita del ruolo,
+`anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa`. Un valore cambiato non tocca i ruoli che
+esistono.
 
 ---
 

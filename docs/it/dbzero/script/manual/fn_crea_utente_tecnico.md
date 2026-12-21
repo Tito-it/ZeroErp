@@ -71,8 +71,8 @@ forma normalizzata, e due grafie dello stesso codice danno lo stesso utente.
 | Pezzo | Che cosa è |
 | --- | --- |
 | utente Django | password **inutilizzabile**: nessuno può entrare al posto del processo |
-| soggetto | un soggetto dedicato, col suo contatto di riferimento; tipo di contatto e stato sono quelli proposti dalla configurazione |
-| ruolo del soggetto | di tipo `PROC_AUTO`, il tipo riservato ai processi |
+| soggetto | un soggetto dedicato, senza natura, col suo contatto di riferimento; tipo di contatto e stato sono quelli proposti dalla configurazione |
+| ruolo del soggetto | di tipo `PROC_AUTO`, il tipo riservato ai processi, l'unico che non chiede la natura (`config.tipi_ruoli.natura_richiesta`) |
 | veste | `OPERATORE` col flag `tecnica`, accesa da subito |
 | perimetro | la riga in `config.user_emittenti_fiscali`: quell'azienda e basta |
 | legame | la riga in `dbops.processi_identita` |

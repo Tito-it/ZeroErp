@@ -17,6 +17,7 @@
 | entita_colonna_codice | text | YES |  |
 | entita_esistenza | text | YES |  |
 | privato_ammesso | boolean | NO | true |
+| natura_richiesta | boolean | NO | true |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

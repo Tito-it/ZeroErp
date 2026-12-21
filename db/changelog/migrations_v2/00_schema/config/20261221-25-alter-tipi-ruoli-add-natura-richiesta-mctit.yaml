@@ -1,0 +1,63 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL TIPO DI RUOLO DICE SE CHIEDE LA NATURA DEL SOGGETTO
+#   config.tipi_ruoli.natura_richiesta boolean NOT NULL DEFAULT true.
+#   Brief: brief-db-reseller §6.6.10, §6.6.11 (D-R-36 e D-R-37 (a) di Tid, 2026-12-21).
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Un soggetto senza natura non riceve ruoli: prima la natura, poi i ruoli.
+#   Fino a qui il rifiuto dipendeva dalla matrice: un tipo di ruolo senza righe,
+#   come quello appena creato dal pannello, accettava il soggetto senza natura.
+#   Fa eccezione il ruolo del processo automatico (PROC_AUTO): il suo soggetto
+#   nasce senza natura per scelta, perche' un processo non e' un'anagrafica
+#   (brief-db-processi-automatici-identita-e-perimetro, R-9). L'eccezione sta nel
+#   catalogo, come privato_ammesso, e non nel corpo del guard.
+#
+# -- IL VALORE -----------------------------------------------------------------
+#   Default true: chi crea un tipo di ruolo senza nominare la colonna e'
+#   protetto. Il false di PROC_AUTO sta nel CSV di seed
+#   (80_data/sql/config/tipi_ruoli.csv, mirror 20250812-02). Il guard che la
+#   legge cambia in -26.
+# ------------------------------------------------------------
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261221-25-alter-tipi-ruoli-add-natura-richiesta-mctit.yaml
+  - changeSet:
+      id: 20261221-25-alter-tipi-ruoli-add-natura-richiesta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.tipi_ruoli.natura_richiesta: il ruolo nasce solo su un soggetto con la natura.
+        Default true; false per il processo automatico, dal CSV di seed.
+        Brief: brief-db-reseller §6.6.11 (D-R-36, D-R-37).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                schemaName: config
+                tableName: tipi_ruoli
+            - not:
+                - columnExists:
+                    schemaName: config
+                    tableName: tipi_ruoli
+                    columnName: natura_richiesta
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.tipi_ruoli
+                  ADD COLUMN natura_richiesta boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.tipi_ruoli.natura_richiesta IS
+                  'Il ruolo nasce solo su un soggetto che ha la natura (anagrafiche.soggetti.tipo_soggetto_dettaglio_id). false: il soggetto senza natura lo riceve, e la matrice delle nature e privato_ammesso giudicano solo chi una natura ce l''ha. E'' il caso del processo automatico (PROC_AUTO), il cui soggetto non e'' un''anagrafica. La legge anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa quando il ruolo nasce; cambiarla non tocca i ruoli che esistono. Il valore sta nel seed.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: ALTER TABLE config.tipi_ruoli DROP COLUMN IF EXISTS natura_richiesta;
