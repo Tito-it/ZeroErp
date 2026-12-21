@@ -2,9 +2,18 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-21
 
-**Riparte: la sessione DB**, con le due richieste del §7-quinquies (le righe del catalogo liste per la data
-dell'offerta: lista 6 e lista 90). Il secondo giro BE/FE (§7-quater) è **fatto e committato il 2026-12-21
-(`131413f70`)**: i nove punti chiusi, con un solo scarto dal testo, la whitelist della lista 90 (§7-quinquies, punto 2).
+**Riparte: Tid**, col commit e la migrazione delle righe del catalogo liste (§7-sexies), **insieme** alla metà BE della
+lista 90.
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | DB | ✅ righe delle liste 6 e 90, scritte e provate il 2026-12-21, da committare | §7-sexies | — |
+| 2 | BE/FE | la whitelist della lista 90, sullo stesso ramo e prima del merge | §7-sexies, «La metà BE» | 1 |
+| 3 | Tid | migrazione, pgTAP col runner, doc auto-generata | §7-sexies | 1; il merge aspetta anche 2 |
+| 4 | Tid | suite intera, poi archiviazione del brief | — | 2, 3 |
+
+Decisioni aperte di Tid: nessuna. Il secondo giro BE/FE (§7-quater) è **fatto e committato il 2026-12-21
+(`131413f70`)**: esito nel §7-quinquies.
 
 Il giro DB del §7-ter è **applicato e committato il
 2026-12-21**: dodici changeSet `20261220-16 … -27`, i CSV e la baseline B-7; migrazione, pgTAP verdi e doc auto-generata
@@ -1439,6 +1448,43 @@ rilanciato verde il suo modulo; vitest di `vendite` e `documenti` verde dopo la 
   punto 2) è una forma nuova: `CONTEXT_VERSION` del builder sale nello stesso giro del changeSet del modello.
 * Il drawer della mail confronta l'autore della bozza con l'utente (`creato_da_user_id`): oggi compone solo bozze
   appena nate, quindi dell'operatore. La regola resta del verbo.
+
+### 7-sexies. Le righe del catalogo liste per la data dell'offerta — 2026-12-21
+
+**Scritte e provate, da applicare e da committare.** Nessun changeSet nuovo: cambiano i CSV, li ricaricano i mirror
+`runOnChange` che ci sono.
+
+**Decisioni di Tid (2026-12-21).** Lista 90: la colonna `data` **cambia sorgente** (la proposta del §7-quinquies, punto 2;
+scartata la colonna nuova). Lista 6: la colonna `data` è **visibile** nella vista standard, come in preventivi, contratti,
+ordini e bolle.
+
+| File | Che cosa |
+| --- | --- |
+| `80_data/sql/ui/lista_colonna.csv` | riga nuova `1297` (lista 6, `data`, ordine 25, priorità 60, `vendite.offerte.col_data`); riga `987` (lista 90): `campo_sorgente` da `data_emissione` a `data`; descrizione delle righe `980` (lista 89) e `987`, che dicevano «di emissione dell'offerta (vuota in bozza)» |
+| `80_data/sql/ui/lista_preset_colonna.csv` | `1297` nel preset 6, dopo «Rev» e prima di «Cliente», visibile |
+| `db/pgtap/ui/test-lista-offerte-seed.sql` | caso 10: 16 colonne visibili; caso 17 nuovo: nelle due liste `data` legge la data del documento |
+
+L'ordinamento di partenza della lista 6 resta `validita_dal`: nessuno ha chiesto di cambiarlo.
+
+**La metà BE** (la sessione DB non tocca `backend/`):
+
+1. `vendite/db/offerte_repository.py`, `OFFERTA_REVISIONI_ORDER_COLUMNS`: entra `"data": "v.data"`, esce `data_emissione`;
+   coi commenti sopra la costante, che descrivono l'attesa;
+2. `vendite/tests/db/test_revisioni_lista.py`, **caso 8** (`test_offerta_data_emissione_senza_direzione_va_asc`): ordina per
+   `data_emissione` e diventa rosso; passa a `data`. ⚠️ Non era nell'elenco del §7-quinquies;
+3. `vendite/tests/db/test_offerta_data_documento_db.py`, caso 4;
+4. `docs/it/backend/vendite/manual/api_offerte.md`, `order_by` e `order_dir` delle revisioni.
+
+⚠️ **Fino al punto 1** `core/tests/test_liste_configurabili_seed.py` è rosso su `vendite.offerta_revisioni` (solo lì: la
+lista 6 è a posto), e dove il CSV è già caricato ordinare le revisioni per data risponde 400.
+
+**Prove (2026-12-21).** I due CSV per intero, simulati con un upsert, e i 35 pgTAP di `db/pgtap/ui`, sullo scratch in
+`ROLLBACK`: nessun rosso nuovo; `test-lista-offerte-seed` ha 2 rossi senza le righe e 17 verdi con le righe. Sette file hanno
+rossi uguali con e senza (si gira da proprietario). La sequenza di `ui.lista_colonna` dello scratch è avanzata a 1297:
+`setval` non torna indietro. **Non coperti:** il caricatore vero dei CSV e il runner come applicazione.
+
+**Guide verificate:** `configurazione-liste` e `gestione-offerte-commerciali` **coerenti** (la seconda descrive già `data` come
+data del documento e `data_emissione` come istante).
 
 ---
 {% include-markdown "signature-core.md" %}
