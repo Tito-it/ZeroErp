@@ -1,8 +1,9 @@
 # Brief DB — Il reseller: il codice, il legame col billing account nel tempo, il reseller della fattura
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-21, col giro DB di D-R-36 applicato (§6.6.11)
+## ⏭️ Chi riparte — aggiornato al 2026-12-21, con la lista dei soggetti fatta (§6.6.12)
 
-**Riparte: il team BE/FE**, dopo la PR di Tid verso `Tito-dev`, con la lista dei soggetti (passo 5-novies; la richiesta in §6.6.10 e, corretta, in fondo a §6.6.11). Poi l'archiviazione (passo 8). Il giro DB `20261221-25` … `-27` coi CSV è applicato il 2026-12-21: pgTAP verdi, doc auto-generata rigenerata, committato su `dev/db-tid`. Il giro BE/FE di §6.6.9 è committato e mergiato (`39a9ac8cf`, PR #523).
+**Riparte: Tid**, con la PR da `dev/backend-tid` del giro BE/FE di §6.6.12 (la lista dei soggetti, passo 5-novies: fatta, provata e committata il 2026-12-21). Poi la sessione DB con l'archiviazione (passo 8), che vuole la suite intera.
+*Prima, 2026-12-21:* **ripartiva il team BE/FE**, dopo la PR di Tid verso `Tito-dev`, con la lista dei soggetti (passo 5-novies; la richiesta in §6.6.10 e, corretta, in fondo a §6.6.11). Poi l'archiviazione (passo 8). Il giro DB `20261221-25` … `-27` coi CSV è applicato il 2026-12-21: pgTAP verdi, doc auto-generata rigenerata, committato su `dev/db-tid`. Il giro BE/FE di §6.6.9 è committato e mergiato (`39a9ac8cf`, PR #523).
 *Prima, 2026-12-21:* **ripartiva Tid**, col commit su `dev/backend-tid` del giro BE/FE di §6.6.9, rivisto il 2026-12-21, e con la decisione aperta su `-70`. **Poi il team DB** con D-R-36 (§6.6.10): nessun ruolo nasce su un soggetto senza natura, nemmeno per un ruolo libero. Poi il team BE/FE con la lista dei soggetti (§6.6.10), e l'archiviazione (passo 8).
 *Prima, 2026-12-20 notte:* **ripartiva Tid**, col commit su `dev/backend-tid` del giro BE/FE di §6.6.9 (la metà BE/FE di D-R-32, passo 5-quinquies: fatta e provata, test del blocco verdi) e con la decisione aperta su `-70`. Poi la sessione DB con l'archiviazione (passo 8), che vuole la suite intera.
 *Prima, 2026-12-20 notte:* **ripartiva il team BE/FE**, dopo la PR di Tid verso `Tito-dev`, con la sua metà di D-R-32 (§6.6.8, «La richiesta al BE», cinque punti): il codice nuovo `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`, la sua `reason_key` nei locali (fino ad allora `check_i18n_keys` è rosso, ed è atteso), il resolver della nascita del ruolo sul BB nuovo, che esclude i privati dal form. Il giro DB (`20261219-66` … `-71` e i CSV) è applicato da Tid il 2026-12-20 notte: pgTAP verdi, verifica eseguita, doc auto-generata rigenerata, committato su `dev/db-tid`. Poi l'archiviazione (passo 8).
@@ -41,17 +42,19 @@ corretto sulla RLS.
 | 5-septies-ter | ✅ Tid | D-R-37 (a), D-R-38, D-R-39 e il via al giro (2026-12-21) | §6.6.11 | 5-septies-bis |
 | 5-octies | ✅ sessione DB | D-R-36 a DB: il flag `natura_richiesta`, il guard, via `vincolato`; pgTAP, guida (2026-12-21) | §6.6.10, §6.6.11 | 5-septies-ter |
 | 5-octies-bis | ✅ Tid | Apply di `20261221-25` … `-27` coi CSV, `ci_apply`, pgTAP verdi, doc auto-generata, commit (2026-12-21) | §6.6.11 | 5-octies |
-| 5-novies | team BE/FE | La lista dei soggetti mostra il soggetto senza natura (`LEFT JOIN`), perché si possa completare, ma non quello dei processi automatici | §6.6.10, §6.6.11 | 5-octies-bis |
+| 5-novies | ✅ team BE/FE | La lista dei soggetti mostra il soggetto senza natura (`LEFT JOIN`), perché si possa completare, ma non quello dei processi automatici (2026-12-21) | §6.6.10, §6.6.11, §6.6.12 | 5-octies-bis |
+| 5-novies-bis | Tid | La PR da `dev/backend-tid` del giro di §6.6.12, committato il 2026-12-21 | §6.6.12 | 5-novies |
 | 6 | ✅ Tid | D-R-16: fornitore, venditore e distributore per azienda; vettore, PSP e istituto di credito no (2026-12-19) | §7.1 | — |
 | 6-bis | ✅ Tid | D-R-17 … D-R-23: venditore e distributore, la vista, il ritiro per azienda, il fornitore, le vesti, le viste da proprietario (2026-12-19) | §7.3, §7.4 | — |
 | 6-ter | ✅ sessione DB | Il censimento prima del giro 2: guide, `FO`/`VE`/`DI`, lettori di `resellers.obsoleto_dal`, policy (2026-12-19) | §7.5 | — |
 | 6-quater | ✅ Tid | D-R-24 … D-R-28: un reseller per azienda; fornitore, venditore e distributore dopo (2026-12-19) | §7.5, §7.6 | 6-ter |
 | 7 | ✅ sessione DB | Il giro 2: il reseller per azienda, scritto e provato; rivisto da `/verifica-db` (2026-12-19) | §7.6, §7.7 | 6-quater |
 | 7-bis | Tid | ✅ Apply di `20261219-01` … `-23` (con i CSV del giro), pgTAP verdi, verifica, doc auto-generata, commit (2026-12-19) | §7.6, §7.7 | 7 |
-| 8 | sessione DB | Archiviazione in `work-done/` | — | 5-novies, 7 |
+| 8 | sessione DB | Archiviazione in `work-done/` | — | 5-novies-bis, 7 |
 
 **Decisioni aperte di Tid:** nessuna. Prese: D-R-37 (a), il flag `natura_richiesta` su `config.tipi_ruoli`, spento solo per `PROC_AUTO`; D-R-38, la colonna `vincolato` si toglie; D-R-39, `-70` non gira più, e i ruoli già nati non si ricontrollano: da qui in poi decide il guard (2026-12-21, §6.6.11); D-R-36, nessun ruolo nasce su un soggetto senza natura, nemmeno per un ruolo libero (2026-12-21, §6.6.10); D-R-33 (a), il flag `privato_ammesso` su `config.tipi_ruoli` composto con `fn_natura_e_privato` in un BB; D-R-34 (a), lo stesso `E_RUOLO_NATURA_NON_AMMESSA` alla nascita; D-R-35, nessun reseller da un privato, il controllo resta nella migrazione; il form della nascita esclude i privati (2026-12-20 sera, §6.6.8); D-R-32, un privato (`fn_natura_e_privato`) non può essere reseller, la ditta individuale sì (2026-12-20 sera, §6.6.7); D-R-31, la stampa della fattura per ora non mostra il reseller (2026-12-19, §6.6.4); D-R-29 (b), il reseller si dà solo dopo la nascita del cliente, nel form; D-R-30 (a), il DB resta com'è (2026-12-19); D-R-27 e D-R-28, fornitore, venditore e distributore per azienda, al momento opportuno; D-R-24 (a); D-R-25, un reseller per azienda, cambio di modello su D-R-10 e D-R-3; D-R-26 cade (2026-12-19, notte); D-R-10 … D-R-23 (2026-12-19); D-R-4 (2026-11-28); D-R-0, che supera D-R-2 e D-R-5, D-R-1, D-R-3, D-R-6, D-R-7, D-R-8 e D-R-9 (2026-12-16).
-**Da committare:** niente. Il giro DB di §6.6.11 e questo brief sono committati il 2026-12-21 su `dev/db-tid`, da portare in PR.
+**Da committare:** niente. Il giro BE/FE di §6.6.12 e questo brief sono committati il 2026-12-21 su `dev/backend-tid`, da portare in PR.
+*Prima:* niente. Il giro DB di §6.6.11 e questo brief sono committati il 2026-12-21 su `dev/db-tid`, da portare in PR.
 *Prima:* il giro BE/FE di §6.6.9 (2026-12-20 notte, `dev/backend-tid`; l'elenco dei file in §6.6.9, «Per Tid») e questo brief.
 *Prima:* niente. Il giro di §6.6.8 (changeSet `20261219-66` … `-71`, i CSV, il mirror, i pgTAP, la doc, la doc auto-generata e le guide) e questo brief sono committati il 2026-12-20 notte su `dev/db-tid`, da portare in PR.
 *Prima:* il giro di §6.6.8 e questo brief, in attesa dell'apply. Prima ancora, questo brief con l'analisi di §6.6.8 (2026-12-20 sera, `dev/db-tid`).
@@ -953,7 +956,7 @@ lanciato (in questa sessione non c'è; nessun file Python toccato dalla revision
   ci arriva: `list_soggetti` lo esclude dalla lista con la `JOIN` sulla natura, quindi non si vede affatto, né qui né
   nella lista dei soggetti. **Deciso il 2026-12-21: D-R-36, §6.6.10.**
 * Config del ruolo non caricata (errore di rete, inghiottito dal `catch`): la ricerca mostra ogni soggetto spento con
-  «Tipo soggetto non ammesso», che non è il motivo vero.
+  «Tipo soggetto non ammesso», che non è il motivo vero. **✅ Corretto il 2026-12-21, §6.6.12.**
 
 **Per Tid.** Il commit su `dev/backend-tid`: `backend/apps/anagrafiche/db/soggetti_repository.py`,
 `apps/core/db/lookup_repository.py`, `apps/core/api/views_lookup.py`, `apps/anagrafiche/api/views_ruoli_config.py`,
@@ -1098,6 +1101,54 @@ natura vuota.
 | [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md) | **contraddetta, cambio di modello già deciso** (D-R-36), ✅ **aggiornata il 2026-12-21**: la natura che manca e §«La compatibilità natura ↔ ruolo» |
 | [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md) | **coerente** con D-R-37 (a): il processo «non e una persona», il suo ruolo è `PROC_AUTO`. Alla lettera, D-R-36 la contraddirebbe |
 | [automazione-db](../../guide/automazione-db.md), [generazione-cliente](../../guide/generazione-cliente.md), [gestione-dei-contatti](../../guide/gestione-dei-contatti.md); note `_cambio-di-natura`, `_guard-di-ruolo`, `_soggetto-acceso` | **coerenti**: nessuna parla del soggetto senza natura che riceve un ruolo. Lo stesso [processi-automatici-classe-e-identita](../../guide/processi-automatici-classe-e-identita.md) e [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md), trovate per `fn_crea_utente_tecnico` |
+
+#### 6.6.12 La lista dei soggetti (sessione BE/FE, `dev/backend-tid`, 2026-12-21)
+
+La richiesta di §6.6.10, corretta in fondo a §6.6.11.
+
+| Dove | Che cosa è fatto |
+| --- | --- |
+| `SoggettiRepository.list_soggetti` e `get_soggetto` | `LEFT JOIN` sulla natura: il soggetto senza natura si vede e si apre, con tipo e natura vuoti. Fuori resta chi **non ha natura** e ha un ruolo con `natura_richiesta = false`, in un predicato solo per lista (export compreso) e dettaglio: il soggetto di un processo resta un 404, come prima |
+| `SoggettoResolver.vue` | Il soggetto senza natura è spento con la frase del guard, che nomina il ruolo (chiave nuova `resolver.natura_mancante`) |
+| `SoggettoDrawer.vue` | Completando la natura si toglie il nome dell'altra famiglia (vedi sotto) |
+| Doc | `api_soggetti.md` (lista, dettaglio, `config-resolver`), la voce `SoggettoResolver` del catalogo BB frontend |
+
+**I lettori della lista.** Elenco ed export (le celle escono vuote, provato in csv e xlsx), il `SoggettoResolver`, lo
+store del FE, il tool dell'assistente (`cerca_soggetti` porta `natura` a `null`). Del dettaglio: la scheda, il tool
+`dettaglio_soggetto`, il cambio di natura del PATCH. Nessuno conta sulla natura presente.
+
+**Trovati lavorando, e corretti:**
+
+* **Il nome del soggetto completato.** `ragione_sociale_completa` è una colonna generata e la ragione sociale vince su
+  cognome e nome. Un soggetto senza natura con la ragione sociale scritta, completato come persona fisica, restava col
+  nome di prima, e il form di una persona non mostra più quel campo. Il drawer, solo quando la natura passa da vuota a
+  scritta, toglie il nome dell'altra famiglia. Vale per il drawer: un altro chiamante del PATCH deve mandarlo da sé.
+* **La ricerca del soggetto nella pratica.** `PraticaDrawer` monta il resolver senza un ruolo: la config non si chiede,
+  e ogni soggetto trovato era spento con «Tipo soggetto non ammesso per questo ruolo». Senza un ruolo ora non si giudica.
+* `api_soggetti.md` descriveva ancora `tipi_modificabili_ids`, ritirato il 2026-11-15: ora dice `nature_proponibili`.
+
+**Guide** (`scripts/guide_coinvolte.py`, 2026-12-21): [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md)
+**coerente** (prima la natura, poi i ruoli; il processo automatico non è un'anagrafica). Le altre trovate nominano le
+stesse tabelle per materie che il giro non tocca: **coerenti** per assenza.
+
+**La prova.** Sul DB vero `test_soggetto_senza_natura_db` (nuovo, 6: lista e ordinamento nei due versi, filtro, soggetto
+di processo, chi ha la natura e il ruolo di processo, natura completata con gli indirizzi chiesti, export); tre mutanti
+(`JOIN`, il flag ignorato, la natura ignorata) lo fanno diventare rosso. Con lui i test vicini di `anagrafiche` e
+dell'assistente (236 verdi) e l'export (10). FE: gli spec di `anagrafiche` (225), fra cui `SoggettoResolver.spec.js`
+(tre casi nuovi) e `SoggettoDrawer.senzaNatura.spec.js` (nuovo, 4). eslint sui componenti del soggetto, `npm run guards`,
+`check_i18n_keys`, `check_classi_morte` e mypy sul repository puliti; ruff non lanciato (non c'è su questa macchina).
+**Non provato a video.**
+
+**La config del ruolo non letta** (il residuo di §6.6.9; via di Tid, 2026-12-21, a cui era capitato a video): se la
+lettura falliva, il resolver spegneva ogni soggetto con «Tipo soggetto non ammesso» e lasciava «Crea nuovo» con tutte le
+nature. Ora un avviso lo dice (`resolver.config_non_letta`) col pulsante «Riprova»; fino ad allora i soggetti non si
+scelgono, senza un motivo falso, e «Crea nuovo» è spento col motivo vero. Lo stesso mentre la config è in lettura. E ogni
+apertura riparte senza la config di quella prima.
+
+**Per Tid.** Il commit su `dev/backend-tid`: `backend/apps/anagrafiche/db/soggetti_repository.py`,
+`backend/apps/anagrafiche/tests/db/test_soggetto_senza_natura_db.py`; in `frontend/src/anagrafiche/components/`
+`SoggettoResolver.vue` col suo spec, `SoggettoDrawer.vue`, `SoggettoDrawer.senzaNatura.spec.js`; i due locali;
+`api_soggetti.md`, il catalogo BB frontend, `.codex/PROJECT_CONTEXT.md`, questo brief.
 
 ---
 

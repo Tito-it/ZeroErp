@@ -1081,6 +1081,8 @@
     "back_to_search": "Back to search",
     "already_role": "Already registered as {ruolo}",
     "natura_blocked": "Subject type not allowed for this role",
+    "natura_mancante": "The {ruolo} role can only be assigned to a subject whose subject type is set",
+    "config_non_letta": "The subject types allowed for this role could not be loaded",
     "nessuna_natura_ammessa": "This role currently allows no subject type",
     "open": "Search or create subject",
     "change": "Change subject",

@@ -8,12 +8,14 @@ import { useI18n } from 'vue-i18n'
 import { DRAWER_WIDTH, MANAGE_ICONS, READONLY_MODELS, RICERCA, STATUS_ICONS } from '../../core/constants'
 import { termineCorto } from '../../core/utils/listParams'
 import { listSoggetti, getConfigResolver, listSoggettoContatti } from '../api/anagrafiche'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { useFigliSoggetto } from '../composables/useFigliSoggetto'
 import SoggettoDrawer from './SoggettoDrawer.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import InputText from 'primevue/inputtext'
 import SoggettoMessageBanner from '../../core/components/SoggettoMessageBanner.vue'
 import Button from 'primevue/button'
+import Message from 'primevue/message'
 
 
 
@@ -31,6 +33,8 @@ const emit = defineEmits(['update:visible', 'soggetto-selezionato', 'soggetto-cr
 const selectedSoggetto = ref(null)
 const configResolver = ref(null)
 const configLoading = ref(false)
+// La config del ruolo non si e' potuta leggere: si dice, e si riprova.
+const configErrore = ref(false)
 
 // Sotto-drawer creazione soggetto (delega a SoggettoDrawer)
 const creaDrawerVisible = ref(false)
@@ -114,14 +118,34 @@ const nessunaNaturaAmmessa = computed(() => tipiAmmessiIds.value?.length === 0)
 //    ammette la persona fisica ma non il privato, e un privato si poteva
 //    scegliere per poi vederlo rifiutato dal DB al salvataggio (D-R-32 di
 //    brief-db-reseller §6.6.8).
+// ⭐ Il soggetto SENZA natura non riceve nessun ruolo (D-R-36, 2026-12-21), e
+//    ha il suo motivo: non e' il tipo a non andare, manca. E' la frase di
+//    `E_RUOLO_NATURA_TIPO_DET_NULL`, il rifiuto del guard.
+// ⛔ Senza un ruolo (il resolver della pratica) non c'e' niente da giudicare:
+//    si sceglie ogni soggetto. Fino al 2026-12-21 li' erano tutti spenti con
+//    «Tipo soggetto non ammesso per questo ruolo».
 const suggestions = computed(() => {
   const ammessi = new Set(tipiAmmessiIds.value ?? [])
   const ruoloCodice = props.tipoRuoloCodice
+  const ruolo = configResolver.value?.tipo_ruolo_descrizione || ruoloCodice
+  // ⚠️ Config del ruolo in lettura o non letta: il soggetto non si sceglie, ma
+  //    SENZA un motivo sulla sua natura, che nessuno ha giudicato. Fino al
+  //    2026-12-21 diceva «Tipo soggetto non ammesso» anche qui.
+  const nonGiudicato = !!ruoloCodice && !configResolver.value
+  // Il motivo per cui il soggetto non si sceglie, o null.
+  const motivoNatura = (s) => {
+    if (!ruoloCodice) return null
+    if (s.tipo_soggetto_dettaglio_id == null) return t('resolver.natura_mancante', { ruolo })
+    if (nonGiudicato) return null
+    return ammessi.has(s.tipo_soggetto_dettaglio_id) ? null : t('resolver.natura_blocked')
+  }
   return trovati.value.map(s => {
     const ruoloTrovato = (s.ruoli || []).find(r => r.codice === ruoloCodice)
+    const motivo = motivoNatura(s)
     return {
       ...s,
-      _naturaBloccata: !ammessi.has(s.tipo_soggetto_dettaglio_id),
+      _motivoNatura: motivo,
+      _bloccato: nonGiudicato || !!motivo,
       _ruoloDuplicato: !!ruoloTrovato,
       _ruoloDescrizione: ruoloTrovato?.descrizione,
     }
@@ -130,8 +154,10 @@ const suggestions = computed(() => {
 
 // Scopo: perche' «Crea nuovo» e' spento, o niente. Chi non scrive i figli
 //        della nascita (D-SO-17), oppure un ruolo che oggi non ammette nessuna
-//        natura: il form non avrebbe un tipo da proporre.
+//        natura: il form non avrebbe un tipo da proporre. O la config non si e'
+//        letta: il form proporrebbe ogni natura, e il DB rifiuterebbe.
 const motivoCrea = computed(() => motivoNascita.value
+  || (configErrore.value ? t('resolver.config_non_letta') : undefined)
   || (nessunaNaturaAmmessa.value ? t('resolver.nessuna_natura_ammessa') : undefined))
 // Default tipo soggetto (pre-seleziona nel SoggettoDrawer):
 // 1) backend risolve via config.parameters DEFAULT_TIPO_SOGGETTO_DETTAGLIO_<RUOLO>
@@ -142,8 +168,28 @@ const tipoDefaultId = computed(() => {
   return configResolver.value?.default_tipo_soggetto_dettaglio_id ?? dettagli[0].id
 })
 
-// Carica config resolver all'apertura
-watch(() => props.visible, async (val) => {
+// Scopo: legge la config del ruolo, all'apertura e dal «Riprova» dell'avviso.
+//        Parte da vuota: quella di un altro ruolo non giudica questo.
+// ⚠️ BB `useFetchVersion`: la risposta di un'apertura lasciata non sovrascrive.
+const configFv = useFetchVersion()
+async function caricaConfig() {
+  const mia = configFv.tag()
+  configResolver.value = null
+  configErrore.value = false
+  configLoading.value = !!props.tipoRuoloCodice
+  if (!props.tipoRuoloCodice) return
+  try {
+    const res = await getConfigResolver(props.tipoRuoloCodice)
+    if (configFv.isCurrent(mia)) configResolver.value = res.data.data
+  } catch {
+    if (configFv.isCurrent(mia)) configErrore.value = true
+  } finally {
+    if (configFv.isCurrent(mia)) configLoading.value = false
+  }
+}
+
+// Ogni apertura riparte da zero.
+watch(() => props.visible, (val) => {
   if (!val) return
   // «Crea nuovo» dipende dai livelli sui figli: si rileggono (D-SO-17).
   aggiornaPermessi()
@@ -152,26 +198,14 @@ watch(() => props.visible, async (val) => {
   trovati.value = []
   searched.value = false
 
-  configLoading.value = true
-  try {
-    if (props.tipoRuoloCodice) {
-      const res = await getConfigResolver(props.tipoRuoloCodice)
-      configResolver.value = res.data.data
-    } else {
-      configResolver.value = null
-    }
-  } catch {
-    configResolver.value = null
-  } finally {
-    configLoading.value = false
-  }
+  caricaConfig()
 })
 
 // Scopo: selezione di una riga della lista inline. Natura bloccata = non
 // selezionabile; ruolo duplicato = solo avviso (lo stesso soggetto puo' avere
 // piu' istanze dello stesso ruolo).
 function onPick(s) {
-  if (!s || s._naturaBloccata) return
+  if (!s || s._bloccato) return
   selectedSoggetto.value = s
 }
 
@@ -237,6 +271,14 @@ async function onSoggettoCreatoDaDrawer(data) {
     @update:visible="(v) => emit('update:visible', v)"
     @cancel="emit('annullato')"
   >
+    <!-- Senza la config non si sa quali tipi il ruolo ammette: niente si sceglie
+         e niente si crea, finche' non la si rilegge. -->
+    <Message v-if="configErrore" severity="warn" :closable="false">
+      <div>{{ t('resolver.config_non_letta') }}</div>
+      <Button :label="t('common.retry')" :icon="MANAGE_ICONS.RELOAD"
+        size="small" class="mt-025" @click="caricaConfig" />
+    </Message>
+
     <div class="form-field">
       <label>{{ t('resolver.search_label') }}</label>
       <span class="p-input-icon-right resolver-search">
@@ -256,7 +298,7 @@ async function onSoggettoCreatoDaDrawer(data) {
           :key="option.id"
           class="resolver-suggestion"
           :class="{
-            'resolver-blocked': option._naturaBloccata,
+            'resolver-blocked': option._bloccato,
             'resolver-picked': selectedSoggetto && selectedSoggetto.id === option.id
           }"
           role="option"
@@ -280,9 +322,9 @@ async function onSoggettoCreatoDaDrawer(data) {
             <i :class="STATUS_ICONS.ERRORE" />
             {{ t('resolver.already_role', { ruolo: option._ruoloDescrizione || tipoRuoloCodice }) }}
           </div>
-          <div v-else-if="option._naturaBloccata" class="resolver-warning">
+          <div v-else-if="option._motivoNatura" class="resolver-warning">
             <i :class="STATUS_ICONS.ESCLUSO" />
-            {{ t('resolver.natura_blocked') }}
+            {{ option._motivoNatura }}
           </div>
         </li>
       </ul>
@@ -314,7 +356,7 @@ async function onSoggettoCreatoDaDrawer(data) {
     <div class="resolver-create-link">
       <span v-tooltip.bottom="motivoCrea" class="app-action-tooltip-wrap">
         <Button :label="t('resolver.create_new')" :icon="MANAGE_ICONS.ADD"
-          :disabled="!!motivoCrea" text severity="primary" @click="passaACreazione" />
+          :disabled="!!motivoCrea || configLoading" :loading="configLoading" text severity="primary" @click="passaACreazione" />
       </span>
     </div>
 

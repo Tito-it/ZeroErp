@@ -80,6 +80,13 @@ Restituisce l'elenco paginato dei soggetti con ricerca full-text e filtro per ti
 }
 ```
 
+**Il soggetto senza natura** è in elenco, con `tipo_descrizione`, `tipo_soggetto_dettaglio_id` e
+`natura_soggetto` a `null`: va visto per completarlo, perché finché la natura manca non riceve ruoli
+(`E_RUOLO_NATURA_TIPO_DET_NULL`). Non c'è invece il soggetto di un processo automatico, cioè chi **non ha
+natura** e ha un ruolo di un tipo che non la chiede (`config.tipi_ruoli.natura_richiesta = false`): non è
+un'anagrafica. La stessa regola vale per l'export e per il dettaglio (§3, dove è un 404). Dal 2026-12-21
+(D-R-36 di brief-db-reseller): prima il soggetto senza natura non compariva.
+
 ### Esempio
 
 ```bash
@@ -290,7 +297,9 @@ scope emittente dell'operatore. `contatti`, `indirizzi` e `conti_bancari` escono
     "tipo_soggetto_dettaglio_id": 1,
     "tipo_descrizione": "Privato",
     "natura_soggetto": "PF",
-    "tipi_modificabili_ids": [1, 2],
+    "nature_proponibili": [
+      { "tipo_soggetto_dettaglio_id": 1, "ammessa": true, "motivo_codice": null, "motivi": [] }
+    ],
     "contatti": [
       {
         "id": 1,
@@ -348,7 +357,7 @@ dati del conto); `titoli_iva` la forma della lista titoli IVA
 
 | Campo | Tipo | Descrizione |
 | --- | --- | --- |
-| `tipi_modificabili_ids` | int[] | ID dei `tipi_soggetto_dettaglio` ammessi in edit per questo soggetto (stessa natura del corrente). Il frontend filtra la dropdown con questa lista invece di ricostruire la regola `natura_soggetto`. |
+| `nature_proponibili` | object[] | Ogni natura di dettaglio col suo esito, da `anagrafiche.fn_nature_proponibili_soggetto` (la stessa check del guard): `tipo_soggetto_dettaglio_id`, `ammessa`, `motivo_codice` (il primo), `motivi` (tutti, nella forma di §13). Il frontend mostra la tendina da questa lista, le non ammesse spente col motivo. |
 | `non_editable_fields` | string[] | Lista dei campi anagrafici NON modificabili nello stato corrente (es. `["codice_fiscale", "partita_iva", "stato_id"]`), dal DB (`dbops.fn_non_editable_fields`). Il frontend spegne CF, P.IVA e stato da questa lista. Vuoto = niente bloccato. |
 | `can_correggere_id_fiscale` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | La finestra di correzione dell'identificativo fiscale (dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_correzione_id_fiscale` (`E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`, `_ALTRA_AZIENDA`, `_GERARCHIA_CONTI`). È la **frase** che il form mostra sotto i tre campi spenti; **quali** campi sono spenti lo dice `non_editable_fields` (un campo vuoto si riempie anche a finestra chiusa, e senza il livello `TUTTO` i campi sono spenti senza un motivo qui). |
 | `can_verifica_soggetto` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | «Verifica» (§15, dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_verifica_soggetto` (`E_SOGGETTO_VERIFICA_FUORI_AZIENDA`: l'azienda di chi agisce non ha un conto del soggetto). Il livello `TUTTO` sul cliente la check non lo giudica: lo applica il verbo, e il frontend nasconde il gesto senza. Ha senso solo con `da_verificare` vero. |
@@ -397,7 +406,7 @@ natura) serve anche `TUTTO` su `indirizzo`, o è `403 E_PERMESSO_NEGATO`.
 | `sesso` | string | `M`, `F`, `X`; vuoto = `NULL`. Lo giudica il guard secondo `sesso_policy` (vedi la creazione) |
 | `data_nascita`, `comune_nascita_id` | string (ISO) / int | Dati di nascita (PF) |
 | `cliente_pa`, `split_payment` | string | `S` / `N` (minuscole e spazi normalizzati). Ammessi solo dove la natura lo dice (`cliente_pa_ammesso`, `split_payment_ammesso` del lookup dei tipi): altrimenti `E_CLIENTE_PA_NON_AMMESSO` / `E_SPLIT_PAYMENT_NON_AMMESSO` (400, `error.fields` = il flag) |
-| `tipo_soggetto_dettaglio_id` | int | La natura di dettaglio (fra i `tipi_modificabili_ids`). Cosa la natura nuova ammette — flag, forma giuridica, titoli IVA in vigore — lo giudicano i guard del DB |
+| `tipo_soggetto_dettaglio_id` | int | La natura di dettaglio (quelle `ammessa` di `nature_proponibili`). Cosa la natura nuova ammette — flag, forma giuridica, titoli IVA in vigore — lo giudicano i guard del DB |
 | `dati_societari` | object | La sezione dati societari, **stato intero**: crea o aggiorna la riga col verbo `anagrafiche.fn_scrivi_dati_societari`. Chiavi: `forma_giuridica_id`, `id_prov_iscri_rea`, `iscrizione_rea`, `capitale_sociale`, `socio_unico`, `liquidazione`, `destinatario_fe`, `pec_fatturazione`, `codice_sdi`, `data_costituzione`. Una chiave assente vale `null` |
 | `indirizzi` | array | Solo **col** `tipo_soggetto_dettaglio_id` (dal 2026-11-18, R-7 di brief-db-fornitore-privato-indirizzi): gli indirizzi del soggetto che la natura nuova chiede (`indirizzi_mancanti` di §13), nella forma della creazione (§7.2), **senza** la copia negli obbligatori |
 | `indirizzi_ruoli` | array | Come `indirizzi`, per i ruoli: `[{"soggetto_ruolo_id": int, "indirizzi": [...]}]`. Il ruolo dev'essere del soggetto |
@@ -1407,7 +1416,8 @@ ammette tutte; un ruolo con righe, anche spente o scadute, è vincolato.
 `nature_ammesse` è il riassunto: le nature (l'enum) che hanno almeno una natura di dettaglio ammessa,
 nell'ordine dell'enum. ⚠️ Non è la regola: «`PF` ammessa» non dice che il privato lo sia. Chi giudica un
 soggetto confronta il suo `tipo_soggetto_dettaglio_id` con `tipi_soggetto_dettaglio`, come fa la ricerca del
-`SoggettoResolver`, che mostra spento col motivo il soggetto di una natura non ammessa.
+`SoggettoResolver`, che mostra spento col motivo il soggetto di una natura non ammessa. Il soggetto senza
+natura ha un motivo suo, che nomina il ruolo: prima la natura, poi i ruoli (D-R-36, 2026-12-21).
 
 ⚠️ Fino al 2026-12-20 il BE leggeva la sola matrice (`fn_nature_ammesse_per_ruolo`) e filtrava le nature di
 dettaglio per macro-tipologia: per il reseller proponeva il privato, che il DB rifiutava al salvataggio. Fino

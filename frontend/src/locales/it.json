@@ -1081,6 +1081,8 @@
     "back_to_search": "Torna alla ricerca",
     "already_role": "Gia' registrato come {ruolo}",
     "natura_blocked": "Tipo soggetto non ammesso per questo ruolo",
+    "natura_mancante": "Il ruolo {ruolo} si assegna solo a un soggetto con il tipo soggetto indicato",
+    "config_non_letta": "Non è stato possibile leggere i tipi di soggetto ammessi per questo ruolo",
     "nessuna_natura_ammessa": "Questo ruolo oggi non ammette nessun tipo di soggetto",
     "open": "Cerca o crea soggetto",
     "change": "Cambia soggetto",
