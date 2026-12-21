@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -231,7 +231,7 @@ L'accesso applicativo e governato da **due livelli** complementari: il primo dec
 
 Il primo livello decide **cosa puo fare** l'utente. E il campo `identita_digitali.ruolo_applicativo` a determinare il comportamento nella catena di risoluzione permessi:
 
-* **`OPERATORE` con binding `SUPER_ADMIN`**: bypass completo — accede a tutto senza verifiche
+* **`OPERATORE` con binding `SUPER_ADMIN`**: ha tutto su ogni area accesa e ogni azione non ritirata. Un'area spenta è chiusa anche a lui
 * **`OPERATORE`**: eredita i permessi dal profilo del suo reparto, con eventuali override individuali
 * **veste non utilizzabile oggi** (spenta, fuori dalle sue date, con il soggetto spento o con il rapporto chiuso): bloccata su ogni endpoint protetto. Una veste spenta resta del suo tipo, con `attivo = false`
 

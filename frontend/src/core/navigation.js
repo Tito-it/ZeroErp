@@ -508,7 +508,7 @@ export const DOMAIN_MENUS = {
       icon: NAV_ICONS.PERSONALIZZAZIONI_LISTE,
       to: '/config/personalizzazioni-liste',
       // La voce e' visibile solo a chi ha almeno una delle 2 azioni di
-      // processo Blocco F (oppure all'admin che bypassa). Tenant admin
+      // processo Blocco F (il SUPER_ADMIN le ha dal DB). Tenant admin
       // non autorizzati non la vedono nemmeno (defense-in-depth UI).
       requireAnyAction: ['ui_preset_manage', 'ui_permesso_manage'],
     }
@@ -549,7 +549,7 @@ export function isMenuItemAllowed(item, auth) {
   if (item.adminOnly && !auth.isSuperAdmin) return false
   if (item.requireArea && auth.isAreaBlocked(item.requireArea)) return false
   if (Array.isArray(item.requireAnyAction) && item.requireAnyAction.length > 0) {
-    if (!auth.isSuperAdmin && !item.requireAnyAction.some(action => auth.isActionAllowed(action))) {
+    if (!item.requireAnyAction.some(action => auth.isActionAllowed(action))) {
       return false
     }
   }

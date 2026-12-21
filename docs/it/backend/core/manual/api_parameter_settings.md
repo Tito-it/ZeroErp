@@ -23,13 +23,12 @@ utente > categoria cliente > gruppo > emittente fiscale > sessione > funzione > 
 
 La risoluzione e' gestita dalla funzione DB `script.fn_get_parameter_full()`. La lista completa con tutti i livelli e' fornita da `script.fn_list_parameters_for_user()`.
 
-**Tre profili di accesso:**
+**Due profili di accesso** (il superuser Django non ne è uno: vale come ogni altro utente):
 
 | Profilo | Cosa puo' fare |
 |---------|----------------|
 | Utente | Vede tutti i parametri, crea/modifica/elimina solo i propri override (`scope=user`, `django_user_id = self`) |
-| Amministratore (`IsAdminZeroERP`: superuser o binding SUPER_ADMIN) | Come utente + override `scope=emittente` e `scope=categoria_cliente` |
-| Superuser | Nessun trattamento speciale nella risoluzione: vede i propri override, gruppi ed emittente reali come ogni altro utente |
+| Amministratore (`IsAdminZeroERP`: binding `SUPER_ADMIN`) | Come utente + override `scope=emittente` e `scope=categoria_cliente` |
 
 ---
 
@@ -53,7 +52,7 @@ La risoluzione e' gestita dalla funzione DB `script.fn_get_parameter_full()`. La
 }
 ```
 - Regole:
-  - Risoluzione con override user → categoria cliente → group → emittente → default, identica per ogni utente (superuser compreso); la categoria cliente qui non viene passata, quindi quel livello non scatta
+  - Risoluzione con override user → categoria cliente → group → emittente → default, identica per ogni utente (`SUPER_ADMIN` compreso); la categoria cliente qui non viene passata, quindi quel livello non scatta
   - Codici non trovati vengono esclusi dal risultato (nessun errore)
   - Limite massimo 20 codici per richiesta (protezione DOS): i successivi vengono ignorati
 - Uso frontend: il composable `useParameterDefaults` (tabella «Frontend» in fondo)

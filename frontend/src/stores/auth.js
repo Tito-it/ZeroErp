@@ -519,7 +519,7 @@ export const useAuthStore = defineStore('auth', () => {
   //   - non adminOnly: solo operatori interni (OPERATORE). I portali e lo
   //     shop hanno namespace dedicati /portale/ e /shop/ e non vedono i
   //     domini operativi.
-  //   - BLOCCATO: nascosto a tutti (tranne SUPER_ADMIN via bypass DB).
+  //   - BLOCCATO: nascosto a tutti. Un'area spenta lo e' anche per il SUPER_ADMIN.
   // I domini adminOnly hanno il loro guard — non applicare il check livello.
   const visibleDomains = computed(() => {
     return DOMAINS.filter(d => {
@@ -535,9 +535,10 @@ export const useAuthStore = defineStore('auth', () => {
   const permessiArea = computed(() => user.value?.permessi_area || {})
 
   // Livello accesso per area funzionale (TUTTO | LETTURA | BLOCCATO).
-  // SUPER_ADMIN ha bypass totale su tutte le aree (pattern identico a isActionAllowed).
+  // ⛔ Nessuna scorciatoia per il SUPER_ADMIN (ritirata il 2026-12-21, Q-S-23 di
+  //    brief-db-revisione-script): la mappa gli porta gia' TUTTO sulle aree
+  //    accese, e un'area spenta, che nella mappa non c'e', e' chiusa anche a lui.
   function getLivelloArea(schemaDb) {
-    if (isSuperAdmin.value) return LIVELLO_ACCESSO.TUTTO
     return permessiArea.value[schemaDb] || LIVELLO_ACCESSO.BLOCCATO
   }
 
@@ -583,9 +584,9 @@ export const useAuthStore = defineStore('auth', () => {
   // Popolata da /me/ campo azioni_abilitate (fn_get_user_actions_map)
   const azioniAbilitate = computed(() => user.value?.azioni_abilitate || {})
 
-  // Scopo: Azione di processo abilitata? SUPER_ADMIN ha bypass totale, default false.
+  // Scopo: Azione di processo abilitata? Default false. Al SUPER_ADMIN la mappa
+  //        le porta tutte, meno quelle ritirate o di un'area spenta.
   function isActionAllowed(codename) {
-    if (isSuperAdmin.value) return true
     return azioniAbilitate.value[codename] === true
   }
 

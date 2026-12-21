@@ -105,6 +105,9 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
   PARZIALMENTE_EVASO, l'accredito torna FACOLTATIVA. Body
   `{righe?: [{resi_riga_id, qta}]}`; omesse = tutte le rinunce del reso, scalate
   dalle più recenti (LIFO, a DB). Risposta `{reso_id, righe_riaperte}`.
+  Rifiuto 409 `E_RESO_RINUNCIA_ACCREDITO_ESEGUITO` se sulla riga è già registrato
+  un accredito: scatta all'accredito, prima che esista la nota di credito, e
+  annullare l'accredito riapre la strada.
 
 ### Righe
 

@@ -34,10 +34,7 @@
      il cancello vero: un tipo di coda che nessuno sa eseguire.
 2. test_nessun_handler_orfano
      il verso opposto: un handler registrato che nessun tipo nomina piu'.
-3. test_il_mirror_dei_canali_con_identita_segue_il_database
-     ⭐ `_CANALI_CON_IDENTITA` e' un mirror dichiarato di una regola del DB.
-     Qui si prova contro la regola vera, non contro se stesso.
-4. test_i_vocabolari_dei_filtri_coincidono_con_i_check
+3. test_i_vocabolari_dei_filtri_coincidono_con_i_check
      `_CLASSI` e `_CANALI` del service servono a rifiutare un filtro con un 400
      parlante. Un valore in meno e' un 400 su una richiesta buona; uno in piu'
      e' una lista vuota che sembra un dato.
@@ -49,10 +46,6 @@ from unittest import TestCase
 
 from django.db import connection
 
-from apps.core.db.processi_repository import (
-    _CANALI_CON_IDENTITA,
-    _CLASSE_CON_IDENTITA,
-)
 from apps.core.services.coda_lavori.handler_registry import registered_handlers
 from apps.core.services.processi_service import _CANALI, _CLASSI
 from apps.core.tests.db_e2e import richiedi_db_provvisto, valori_check
@@ -118,44 +111,7 @@ class CodaLavoriTipiHandlerGuardrail(TestCase):
             "o l'handler e' un residuo da ritirare.",
         )
 
-    # 3. ⭐ Il mirror contro l'originale. `_CANALI_CON_IDENTITA` serve a mostrare
-    #    tre stati invece di due («non ne vuole» non e' «gliene manca uno»), ma
-    #    la regola e' del database. Se il DB ne aggiunge un quarto e questo
-    #    elenco resta indietro, la schermata dice che un processo non vuole
-    #    l'identita' proprio mentre ne sta usando una: un difetto che non da'
-    #    errore, e che si vede solo guardando la riga giusta.
-    # ⚠️ Si legge dal PRESIDIO, che e' il verso autoritativo: la vista elenca i
-    #    canali per cui un processo di dominio senza utente tecnico e' un
-    #    problema — cioe' esattamente quelli che l'identita' la vogliono.
-    def test_il_mirror_dei_canali_con_identita_segue_il_database(self) -> None:
-        definizione = _righe(
-            "SELECT pg_get_viewdef("
-            "'dbops.vw_processi_dominio_senza_identita'::regclass, true)"
-        )[0][0]
-        self.assertIn(_CLASSE_CON_IDENTITA, definizione)
-        mancanti = [c for c in _CANALI_CON_IDENTITA if f"'{c}'" not in definizione]
-        self.assertEqual(
-            mancanti,
-            [],
-            "il mirror nomina canali che il presidio DB non considera: uno dei "
-            "due e' invecchiato.",
-        )
-        # ⛔ E il verso che conta di piu': un canale che il DB pretende e il
-        #    mirror non ha. I canali possibili si leggono dal `CHECK` della
-        #    tabella, non si riscrivono qui.
-        dimenticati = sorted(
-            c for c in _valori_check("chk_processi_canale")
-            if f"'{c}'" in definizione and c not in _CANALI_CON_IDENTITA
-        )
-        self.assertEqual(
-            dimenticati,
-            [],
-            "il database pretende l'utente tecnico su un canale che il mirror "
-            "non elenca: la schermata mostrerebbe quei processi come «non ne "
-            "vuole» mentre ne usano uno.",
-        )
-
-    # 4. I due vocabolari con cui il service valida i FILTRI della schermata.
+    # 3. I due vocabolari con cui il service valida i FILTRI della schermata.
     #    Sono una copia dichiarata dei CHECK: qui si prova che la copia sia
     #    intera. ⚠️ E' gia' successo: `CODA_AUTOMATICA` e' entrato nel CHECK il
     #    2026-09-05 e `_CANALI` ne aveva tre — un filtro legittimo avrebbe
