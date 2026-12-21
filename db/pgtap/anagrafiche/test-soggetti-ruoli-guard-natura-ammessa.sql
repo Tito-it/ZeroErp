@@ -13,7 +13,7 @@
 --   - Soggetto PF + ruolo RIS_UMANA: OK
 --   - Soggetto PF + ruolo CL: OK (PF ammesso per CL)
 --   - Soggetto ENC + ruolo CL: OK (ENC ammesso per CL)
---   - Soggetto senza tipo_det + ruolo GE: FALLISCE (tipo_det NULL)
+--   Il soggetto senza natura sta in test-ruolo-natura-richiesta-v1.
 --
 -- Nota: per ogni soggetto viene creato almeno un contatto
 --       per rispettare i vincoli/trigger esistenti.

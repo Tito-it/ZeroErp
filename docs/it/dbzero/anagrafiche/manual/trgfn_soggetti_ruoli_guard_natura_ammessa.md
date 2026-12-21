@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,7 +8,7 @@
 >
 > * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — la tabella su cui è montato
 > * [config.tipi_ruoli_nature_ammesse](/dbzero/config/tabelle/tipi_ruoli_nature_ammesse) — la matrice dei tipi di ruolo per macro-tipologia
-> * [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli) — il flag `privato_ammesso`
+> * [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli) — i flag `natura_richiesta` e `privato_ammesso`
 > * [config.tipi_soggetto_dettaglio](/dbzero/config/tabelle/tipi_soggetto_dettaglio) — da cui si risale alla macro-tipologia del soggetto
 > * [config.tipi_soggetto](/dbzero/config/tabelle/tipi_soggetto) — le macro-tipologie
 >
@@ -24,7 +24,21 @@
 
 `anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa` rifiuta un ruolo che la natura del soggetto non
 ammette: un ruolo che vale solo per le persone giuridiche non si dà a un privato, quello della risorsa umana
-non si dà a una società, il reseller non si dà a un privato (la ditta individuale sì).
+non si dà a una società, il reseller non si dà a un privato (la ditta individuale sì). Rifiuta anche ogni ruolo
+che chiede la natura a un soggetto che non ne ha ancora una.
+
+---
+
+### ⭐ Prima la natura, poi i ruoli
+
+Un soggetto senza natura non riceve ruoli, nemmeno uno senza righe di matrice, come un tipo di ruolo appena
+creato dal pannello. Lo decide il solo flag `config.tipi_ruoli.natura_richiesta`, acceso di default: senza
+natura non c'è niente da confrontare con la matrice.
+
+Il flag è spento solo per `PROC_AUTO`, il ruolo dei processi automatici. Il loro soggetto nasce senza natura per
+scelta: un processo non è un'anagrafica, e le nature di persona giuridica pretendono partita IVA e codice
+fiscale. Col flag spento, il soggetto senza natura riceve il ruolo qualunque sia la matrice; chi una natura ce
+l'ha si giudica come per ogni altro ruolo.
 
 ---
 
@@ -37,14 +51,12 @@ natura di dettaglio: il guard le chiede la riga della natura del soggetto, e non
 flag da sé. La stessa funzione la leggono la regola del cambio di natura, la domanda d'iscrizione e il
 backend.
 
-* **Un tipo di ruolo senza righe nella matrice è libero**: lo può avere qualunque soggetto, anche senza
-  natura.
+* **Un tipo di ruolo senza righe nella matrice è libero**: lo può avere un soggetto di qualunque natura.
 * **Un tipo di ruolo con righe nella matrice** ammette solo le macro-tipologie che hanno una riga attiva e
   valida nel giorno operativo. Basta una riga qualunque, anche spenta o scaduta, perché il tipo non sia più
   libero: un tipo le cui righe sono tutte spente non lo ammette più nessuno.
-* **Un tipo di ruolo che non ammette il privato** è vincolato anche senza righe di matrice: ammette ogni
-  natura tranne il privato.
-* **Un soggetto senza natura** non può avere un ruolo vincolato: non c'è niente da confrontare.
+* **Un tipo di ruolo che non ammette il privato**, se non ha righe di matrice, ammette ogni natura tranne il
+  privato.
 
 ---
 
@@ -62,10 +74,7 @@ che è reseller non diventa privato. Il guard non ha bisogno di rigirare.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **La natura vuota come passaggio.** Un soggetto portato a nessuna natura e poi a una natura di un'altra
-  macro-tipologia tiene i suoi ruoli senza che nessuno li ricontrolli: il guard scatta solo quando si scrive
-  il ruolo.
-* **Una riga della matrice che si spegne o scade**, o il flag del privato che si spegne, non tocca i ruoli
+* **Una riga della matrice che si spegne o scade**, o un flag del tipo di ruolo che cambia, non tocca i ruoli
   che già ci sono: vale per i ruoli che nascono dopo, e per i cambi di natura.
 
 ---
@@ -75,8 +84,8 @@ che è reseller non diventa privato. Il guard non ha bisogno di rigirare.
 * `E_RUOLO_NATURA_NON_AMMESSA` — la natura del soggetto non è ammessa dal tipo di ruolo: la macro-tipologia
   non è nella matrice, o il soggetto è un privato e il ruolo non lo ammette (campo `tipo_ruolo_id`; nella frase
   il ruolo e la natura di dettaglio).
-* `E_RUOLO_NATURA_TIPO_DET_NULL` — il tipo di ruolo è vincolato e il soggetto non ha natura (campo
-  `tipo_soggetto_dettaglio_id`).
+* `E_RUOLO_NATURA_TIPO_DET_NULL` — il soggetto non ha natura e il tipo di ruolo la chiede (campo
+  `tipo_soggetto_dettaglio_id`; nella frase il ruolo).
 
 ---
 
@@ -84,7 +93,10 @@ che è reseller non diventa privato. Il guard non ha bisogno di rigirare.
 
 * `db/pgtap/anagrafiche/test-soggetti-ruoli-guard-natura-ammessa.sql` — persona giuridica ammessa e persona
   fisica rifiutata per il gestore, il contrario per la risorsa umana, persona fisica ed ente ammessi per il
-  cliente, il soggetto senza natura rifiutato.
+  cliente.
+* `db/pgtap/anagrafiche/test-ruolo-natura-richiesta-v1.sql` — su un tipo di ruolo creato nel test, senza matrice:
+  il soggetto senza natura rifiutato da ogni strada, col flag spento ammesso anche con la matrice; il ruolo dei
+  processi che nasce senza natura.
 * `db/pgtap/anagrafiche/test-nature-ammesse-per-ruolo-v1.sql` (8-12) — il guard chiede alla funzione e non
   legge la matrice; col ruolo vincolato dalla sola riga spenta rifiuta, senza righe passa.
 * `db/pgtap/anagrafiche/test-reseller-non-privato-v1.sql` (9-13) — il reseller su un privato rifiutato da ogni
@@ -95,6 +107,8 @@ che è reseller non diventa privato. Il guard non ha bisogno di rigirare.
 
 ### Note di migrazione
 
+* 2026-12-21 — il soggetto senza natura si giudica dal flag `natura_richiesta` (`20261221-25`, `-26`): prima un
+  ruolo senza matrice lo accettava.
 * 2026-12-20 — il guard chiede `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo` (`20261219-68`): entra il
   privato, e la frase dice la natura di dettaglio invece della macro-tipologia.
 

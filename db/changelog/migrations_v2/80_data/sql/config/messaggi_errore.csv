@@ -93,7 +93,7 @@ E_FULFILL_NOT_FOUND,it,"Mancano i legami fulfillment. Tabella %s id %s , con tab
 E_ARTICOLO_MISMATCH,it,"Articolo non corrispondente.Tabella %s id %s , con tabella %s id %s. ",83,NULL,NULL
 E_UOM_MISMATCH,it,"Unità di misura non corrispondente.Tabella %s id %s  Uom %s, con tabella %s id %s UOM %s. ",84,NULL,NULL
 E_RUOLO_NATURA_NON_AMMESSA,it,Il ruolo %s non è ammesso per un soggetto di natura %s.,200,"La natura del soggetto non rientra tra quelle previste per il ruolo: la persona fisica, la persona giuridica o l'ente non è fra quelli ammessi, oppure il soggetto è un privato e il ruolo non ammette i privati (per esempio il reseller).","Assegnare il ruolo a un soggetto di una natura ammessa, oppure chiedere di aggiornare le nature ammesse per il ruolo."
-E_RUOLO_NATURA_TIPO_DET_NULL,it,Il ruolo %s si assegna solo a un soggetto con il tipo soggetto indicato.,201,"Il ruolo ammette solo alcune nature, e il soggetto non ha il tipo soggetto.","Indicare il tipo soggetto del soggetto, poi assegnare il ruolo."
+E_RUOLO_NATURA_TIPO_DET_NULL,it,Il ruolo %s si assegna solo a un soggetto con il tipo soggetto indicato.,201,"Un ruolo si assegna solo a un soggetto di cui si sa la natura (privato, ditta individuale, società, ente), e questo soggetto non ha il tipo soggetto.","Indicare il tipo soggetto del soggetto, poi assegnare il ruolo."
 E_COLONNA_NON_MODIFICABILE,it,Colonna non modificabile: %s,12,NULL,NULL
 E_ARGOMENTI_A_COPPIE,it,Passare gli argomenti a coppie,13,NULL,NULL
 E_DEFAULT_CONTATTO_MISSING,it,Tipo contatto DEFAULT non trovato in config.tipi_contatti. Impossibile creare contatto fallback.,1,NULL,NULL

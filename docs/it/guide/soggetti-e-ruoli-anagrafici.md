@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -230,11 +230,14 @@ assegna l'Agenzia delle entrate e si scrive a mano, e se il codice è già di un
 il controllo dei duplicati, non il calcolo. Un comune che il catalogo non sa codificare ferma il
 calcolo (`E_CF_CALCOLO_LUOGO_SENZA_CODICE`): il codice si scrive a mano.
 
-La natura sul soggetto può mancare, ma solo finché non la si scrive: **una natura scritta non si
+La natura sul soggetto può mancare, ma solo finché non la si scrive, e fino ad allora il soggetto
+non riceve ruoli: **una natura scritta non si
 toglie** (`E_CAMBIO_NATURA_VERSO_NESSUNA`), per nessuno. Senza natura i controlli che dipendono da
 lei tacciono, tranne quelli su un dato fiscale che la natura dovrebbe ammettere: un flag del
 regime PA acceso o un titolo IVA vigente sono rifiutati (`E_DATO_FISCALE_SENZA_TIPO_SOGGETTO`), e
-un ruolo vincolato dalla matrice non si assegna (`E_RUOLO_NATURA_TIPO_DET_NULL`).
+un ruolo non si assegna (`E_RUOLO_NATURA_TIPO_DET_NULL`): prima la natura, poi i ruoli. Fa
+eccezione il processo automatico, il cui soggetto non è un'anagrafica e resta senza natura (la
+regola sta in [La compatibilità natura ↔ ruolo](#la-compatibilita-natura-ruolo)).
 
 **Il sesso non ha mai un valore di comodo.** Lo sceglie chi lo vede: `M` o `F`, oppure `X`
 quando serve ma non si può stabilire (un dato storico, un codice fiscale estero o non
@@ -541,7 +544,13 @@ I soggetti usano un UUID come chiave, perché sono entità che possono passare f
 
 ### La compatibilità natura ↔ ruolo
 
-Non ogni ruolo si assegna a ogni natura. Due cose lo dicono:
+**Prima la natura, poi i ruoli.** Un soggetto senza natura non riceve nessun ruolo
+(`E_RUOLO_NATURA_TIPO_DET_NULL`), nemmeno uno aperto a tutte le nature: lo dice il flag
+`natura_richiesta` di [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli), acceso su ogni ruolo
+che nasce. È spento solo per il processo automatico (`PROC_AUTO`): il suo soggetto non è
+un'anagrafica, e non ha partita IVA né codice fiscale da dare a una natura.
+
+E non ogni ruolo si assegna a ogni natura. Due cose lo dicono:
 
 * la matrice [config.tipi_ruoli_nature_ammesse](/dbzero/config/tabelle/tipi_ruoli_nature_ammesse)
   dice, per ogni ruolo, quali **macro-tipologie** lo possono ricoprire;
@@ -552,8 +561,7 @@ Non ogni ruolo si assegna a ogni natura. Due cose lo dicono:
 
 Le compone una funzione sola,
 [anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_dettaglio_ammesse_per_ruolo),
-che per un ruolo e un giorno dà ogni natura di dettaglio con il suo esito, e se il ruolo è
-vincolato (dalla matrice o dal flag). La matrice la legge, per lei,
+che per un ruolo e un giorno dà ogni natura di dettaglio con il suo esito. La matrice la legge, per lei,
 [anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo).
 [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa)
 la chiede quando il ruolo nasce, da qualunque strada (`E_RUOLO_NATURA_NON_AMMESSA`, col ruolo e la
@@ -565,10 +573,10 @@ nature che la funzione ammette.
 
 * Una riga della matrice vale se è attiva e valida alla data operativa.
 * Un ruolo **senza nessuna riga** nella matrice è aperto a ogni macro-tipologia. Basta una riga,
-  anche spenta o scaduta, perché il ruolo sia vincolato: un ruolo con le righe tutte spente non
+  anche spenta o scaduta, perché non lo sia più: un ruolo con le righe tutte spente non
   ammette nessuna natura.
-* Il flag si compone con la matrice: un ruolo che non ammette il privato è vincolato anche senza
-  righe, e ammette ogni natura tranne il privato.
+* Il flag del privato si compone con la matrice: un ruolo che non ammette il privato e non ha righe
+  ammette ogni natura tranne il privato.
 * Una configurazione cambiata non tocca i ruoli che esistono: vale quando il ruolo nasce e quando
   la natura cambia.
 

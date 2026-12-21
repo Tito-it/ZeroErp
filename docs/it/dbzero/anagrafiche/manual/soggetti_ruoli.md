@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti_ruoli`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -103,9 +103,9 @@ il database non gli dà nessuna regola.
 * **Un soggetto che ha lavorato non si spegne.** Il ruolo non ha uno stato, il soggetto non si spegne finché
   ha un ruolo, e un ruolo nominato da un documento non si cancella: per un soggetto con un documento lo
   spegnimento è chiuso.
-* **La natura ammessa si giudica solo quando si scrive il ruolo.** Un cambio di natura del soggetto non la
-  ricontrolla: restando nella stessa macro-tipologia non serve, ma un soggetto portato alla natura vuota e poi
-  a una natura di un'altra famiglia tiene ruoli che quella famiglia non ammette.
+* **Una configurazione cambiata non tocca i ruoli che esistono.** La natura si giudica quando il ruolo nasce e
+  quando la natura del soggetto cambia (`anagrafiche.fn_check_cambio_natura_soggetto`), non quando cambiano la
+  matrice o i flag del tipo di ruolo.
 
 ---
 
@@ -120,7 +120,9 @@ il database non gli dà nessuna regola.
 ### Test
 
 * `db/pgtap/anagrafiche/test-soggetti-ruoli-guard-natura-ammessa.sql` — le nature ammesse e rifiutate per tipo
-  di ruolo, e il soggetto senza natura.
+  di ruolo.
+* `db/pgtap/anagrafiche/test-ruolo-natura-richiesta-v1.sql` — il soggetto senza natura non riceve ruoli, tranne
+  quello dei processi automatici.
 * `db/pgtap/anagrafiche/test-istanza-dello-stesso-soggetto-v1.sql` — il soggetto del ruolo che non si cambia
   (test 17) e la domanda «ruolo di un altro soggetto» (test 2).
 * `db/pgtap/anagrafiche/test-emittente-soggetto-immutabile-v1.sql` — la catena emittente, ruolo, soggetto, che

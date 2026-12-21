@@ -351,10 +351,9 @@ SELECT pg_temp.agisci((SELECT auth_user_id FROM _sa));
 DO $lega$ BEGIN PERFORM config.fn_lega_profilo_identita((SELECT profilo_id FROM _p), (SELECT identita_id FROM _u)); END $lega$;
 SELECT is(pg_temp.obbligo((SELECT auth_user_id FROM _u)), 'true|PROFILO', '33) PROFILO vince su SOGGETTO');
 
--- In fondo: il ruolo cliente senza matrice delle nature, che il modello ammette
--- («matrice assente = libero»), accetta anche un soggetto senza natura.
-DELETE FROM config.tipi_ruoli_nature_ammesse
- WHERE tipo_ruolo_id = (SELECT id FROM config.tipi_ruoli WHERE codice_interno = 'CL');
+-- In fondo: il ruolo cliente che non chiede la natura, che il modello ammette
+-- (config.tipi_ruoli.natura_richiesta), accetta anche un soggetto senza natura.
+UPDATE config.tipi_ruoli SET natura_richiesta = false WHERE codice_interno = 'CL';
 SELECT pg_temp.agisci((SELECT auth_user_id FROM _em));
 
 -- L'ente senza partita IVA: la natura costruita sopra, senza indirizzi ne' dati societari pretesi.

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -57,7 +57,8 @@ Non c'è una regola scritta per natura nel codice: ogni regola legge un campo de
 
 Anche gli indirizzi obbligatori, i titoli IVA e i ruoli ammessi dipendono dalla natura, nelle loro tabelle.
 
-La natura **può mancare**. Un soggetto senza natura non ha una regola da leggere: i guard di CF e P.IVA, del
+La natura **può mancare**, ma senza natura il soggetto non riceve ruoli (salvo quello dei processi
+automatici). Un soggetto senza natura non ha una regola da leggere: i guard di CF e P.IVA, del
 formato e del sesso tacciono. Il regime PA no: un flag a `S` senza natura è rifiutato, perché cambia la fattura.
 
 ---

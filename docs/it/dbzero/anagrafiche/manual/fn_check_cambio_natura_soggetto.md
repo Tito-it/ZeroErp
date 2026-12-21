@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_cambio_natura_soggetto`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -73,14 +73,10 @@ visibilità: un documento di un'altra azienda blocca, e il motivo ne dice solo i
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Il passaggio per la natura vuota aggira i due motivi che non si tolgono.** Verso nessuna natura la
-  funzione guarda solo i titoli IVA, e da nessuna natura non guarda né la macro-tipologia né i documenti.
-  Due salvataggi, anche nella stessa transazione (prima la natura vuota, poi quella nuova), portano una
-  società a privato o una ditta con documenti a privato senza nessuno dei due rifiuti. Gli altri motivi
-  restano: si giudicano sulla natura d'arrivo.
-* **La natura vuota non ha ruoli da giudicare.** Il motivo dei ruoli (`E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`)
-  guarda la natura d'arrivo, e verso nessuna natura il cambio è già rifiutato. Il passaggio per la natura
-  vuota, quando c'era, lasciava un ruolo ammesso solo per le persone giuridiche su una persona fisica.
+* **La prima natura di chi non ne ha mai avuta una.** Da nessuna natura la funzione non guarda né la
+  macro-tipologia né i documenti, che hanno bisogno di una natura di partenza; gli altri motivi si giudicano
+  sulla natura d'arrivo. Il caso non si costruisce svuotando la natura, perché una natura scritta non si
+  svuota. E chi non ha natura non riceve ruoli, tranne quello dei processi automatici.
 
 ---
 

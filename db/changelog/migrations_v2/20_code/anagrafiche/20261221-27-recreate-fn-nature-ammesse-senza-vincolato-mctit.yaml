@@ -1,0 +1,155 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE NATURE AMMESSE DA UN RUOLO: VIA LA COLONNA vincolato
+#   anagrafiche.fn_nature_ammesse_per_ruolo(tipo ruolo, oggi)
+#     -> (tipo_soggetto_id, ammessa)
+#   anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(tipo ruolo, oggi)
+#     -> (tipo_soggetto_dettaglio_id, tipo_soggetto_id, ammessa)
+#   Brief: brief-db-reseller §6.6.11 (D-R-38 di Tid, 2026-12-21).
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   vincolato diceva una cosa sola a un lettore solo: al guard della nascita del
+#   ruolo, se il soggetto senza natura andava rifiutato. Da -26 lo dice
+#   config.tipi_ruoli.natura_richiesta. Nessun altro la legge: nel database la
+#   check del cambio di natura e l'iscrizione guardano ammessa, e il backend
+#   nomina le colonne che prende (ammessa e le due chiavi).
+#   La regola di §5f (un RETURNS TABLE non perde colonne) protegge chi chiama per
+#   posizione: qui non ce n'e', censito in database, backend e pgTAP. La colonna
+#   tolta e' l'ultima.
+#   La preCondition pretende che nessun corpo plpgsql la legga ancora (§11.14):
+#   e' vera dopo -26. Le due funzioni stesse non contano, perche' una
+#   BEGIN ATOMIC ha prosrc vuoto.
+#
+# -- LA FORMA ------------------------------------------------------------------
+#   Cambia il tipo restituito: DROP + CREATE. La seconda dipende dalla prima
+#   (BEGIN ATOMIC, pg_depend): si tolgono in ordine inverso e si ricreano
+#   insieme, in un changeSet solo. Nient'altro dipende da loro; i chiamanti
+#   plpgsql le risolvono all'esecuzione. Ogni BEGIN ATOMIC sta da solo nel suo
+#   sql: (§5c). Attributi come prima: STABLE, INVOKER. L'EXECUTE a zeroerp_app lo
+#   ridanno i privilegi di default dello schema e il loop dei grant di 90_end.
+#   I corpi vengono da 20261208-82 e 20261219-67, uguali al vivo su scratch e
+#   dbdev (2026-12-21).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261221-27-recreate-fn-nature-ammesse-senza-vincolato-mctit.yaml
+
+  - changeSet:
+      id: 20261221-27-recreate-fn-nature-ammesse-senza-vincolato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        fn_nature_ammesse_per_ruolo e fn_nature_dettaglio_ammesse_per_ruolo senza la colonna
+        vincolato, che non ha piu' lettori. Brief: brief-db-reseller §6.6.11 (D-R-38).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+               WHERE p.prosrc LIKE '%fn_nature%ammesse_per_ruolo%'
+                 AND p.prosrc LIKE '%.vincolato%';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(
+                  config.tipi_ruoli.id%TYPE,
+                  config.tipi_ruoli_nature_ammesse.valido_dal%TYPE);
+              DROP FUNCTION IF EXISTS anagrafiche.fn_nature_ammesse_per_ruolo(
+                  config.tipi_ruoli_nature_ammesse.tipo_ruolo_id%TYPE,
+                  config.tipi_ruoli_nature_ammesse.valido_dal%TYPE);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_nature_ammesse_per_ruolo(
+                  p_tipo_ruolo_id config.tipi_ruoli_nature_ammesse.tipo_ruolo_id%TYPE,
+                  p_oggi          config.tipi_ruoli_nature_ammesse.valido_dal%TYPE)
+              RETURNS TABLE(
+                  tipo_soggetto_id config.tipi_soggetto.id%TYPE,
+                  ammessa          boolean)   -- un giudizio sulla coppia: nessuna colonna
+              LANGUAGE sql
+              STABLE
+              BEGIN ATOMIC
+                  SELECT ts.id,
+                         NOT r.vincolato
+                         OR EXISTS (
+                                SELECT 1
+                                  FROM config.tipi_ruoli_nature_ammesse m
+                                 WHERE m.tipo_ruolo_id    = p_tipo_ruolo_id
+                                   AND m.tipo_soggetto_id = ts.id
+                                   AND m.attivo
+                                   AND (m.valido_dal IS NULL OR m.valido_dal <= p_oggi)
+                                   AND (m.valido_al  IS NULL OR m.valido_al  >= p_oggi))
+                    FROM config.tipi_soggetto ts
+                   CROSS JOIN (
+                         SELECT EXISTS (
+                                    SELECT 1
+                                      FROM config.tipi_ruoli_nature_ammesse m
+                                     WHERE m.tipo_ruolo_id = p_tipo_ruolo_id) AS vincolato) r
+                   ORDER BY ts.id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(
+                  p_tipo_ruolo_id config.tipi_ruoli.id%TYPE,
+                  p_oggi          config.tipi_ruoli_nature_ammesse.valido_dal%TYPE)
+              RETURNS TABLE(
+                  tipo_soggetto_dettaglio_id config.tipi_soggetto_dettaglio.id%TYPE,
+                  tipo_soggetto_id           config.tipi_soggetto_dettaglio.tipo_soggetto_id%TYPE,
+                  ammessa                    boolean)   -- un giudizio sulla coppia: nessuna colonna
+              LANGUAGE sql
+              STABLE
+              BEGIN ATOMIC
+                  SELECT tsd.id,
+                         tsd.tipo_soggetto_id,
+                         n.ammessa
+                         AND (r.privato_ammesso
+                              OR NOT anagrafiche.fn_natura_e_privato(tsd.id))
+                    FROM config.tipi_soggetto_dettaglio tsd
+                    JOIN anagrafiche.fn_nature_ammesse_per_ruolo(p_tipo_ruolo_id, p_oggi) n
+                      ON n.tipo_soggetto_id = tsd.tipo_soggetto_id
+                   CROSS JOIN (
+                         SELECT COALESCE(
+                                    (SELECT tr.privato_ammesso
+                                       FROM config.tipi_ruoli tr
+                                      WHERE tr.id = p_tipo_ruolo_id),
+                                    true) AS privato_ammesso) r
+                   ORDER BY tsd.id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_nature_ammesse_per_ruolo(
+                  config.tipi_ruoli_nature_ammesse.tipo_ruolo_id%TYPE,
+                  config.tipi_ruoli_nature_ammesse.valido_dal%TYPE)
+              IS 'Le nature (macro-tipologie di config.tipi_soggetto) che il tipo di ruolo ammette il giorno passato, secondo config.tipi_ruoli_nature_ammesse: una riga per ogni macro-tipologia. ammessa e'' vera se il ruolo e'' libero, cioe'' senza nessuna riga di matrice, altrimenti solo se c''e'' una riga per la coppia attiva e valida il giorno passato: basta una riga, anche spenta o scaduta, perche'' il ruolo non sia piu'' libero. Tipo di ruolo NULL o senza righe: ogni natura ammessa. Il giorno lo passa il chiamante. Sede unica della lettura della matrice. Nel database la chiama solo anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo, che la compone col flag del privato: guard, check del cambio di natura e iscrizione chiedono a quella. La risposta per macro-tipologia non sa del privato. Gemella di anagrafiche.fn_tipo_indirizzo_ammesso_per_ruolo, che giudica la matrice dei tipi di indirizzo.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(
+                  config.tipi_ruoli.id%TYPE,
+                  config.tipi_ruoli_nature_ammesse.valido_dal%TYPE)
+              IS 'Le nature di dettaglio (config.tipi_soggetto_dettaglio) che il tipo di ruolo ammette il giorno passato, una riga per natura. ammessa e'' vera se la macro-tipologia della natura e'' ammessa dalla matrice (anagrafiche.fn_nature_ammesse_per_ruolo) e, quando il ruolo non ammette il privato (config.tipi_ruoli.privato_ammesso = false), la natura non e'' un privato (anagrafiche.fn_natura_e_privato): la ditta individuale resta ammessa. Tipo di ruolo NULL o inesistente: ogni natura ammessa. Il soggetto senza natura non e'' una riga di questo elenco: se il ruolo lo accetta lo dice config.tipi_ruoli.natura_richiesta. Il giorno lo passa il chiamante. Sede unica della domanda: la chiamano il guard anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa (il ruolo che nasce), la check anagrafiche.fn_check_cambio_natura_soggetto (la natura nuova di un soggetto coi suoi ruoli), il verbo anagrafiche.fn_registra_iscrizione (la natura dichiarata, per il ruolo cliente) e il backend, per le nature che propone.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: le due firme di prima sono in 20261208-82 e 20261219-67.
+              SELECT 1;

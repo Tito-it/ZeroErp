@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -48,14 +48,11 @@ ammette il privato.
 
 ### Un elenco, non un sì o un no
 
-Rende una riga per ogni natura di dettaglio, con la sua macro-tipologia e due colonne:
+Rende una riga per ogni natura di dettaglio, con la sua macro-tipologia e la colonna **`ammessa`**: la natura
+passa tutte e due le regole. Chi propone le nature prende quelle ammesse.
 
-* **`ammessa`**: la natura passa tutte e due le regole;
-* **`vincolato`**: il ruolo pone un vincolo, perché ha almeno una riga di matrice (anche spenta o scaduta) oppure
-  perché non ammette il privato. È uguale su tutte le righe.
-
-Chi propone le nature prende quelle con `ammessa`. Chi giudica un soggetto senza natura guarda `vincolato`: un
-soggetto senza natura non può avere un ruolo vincolato.
+Il soggetto **senza natura** non è in questo elenco. Se il ruolo lo accetta lo dice
+`config.tipi_ruoli.natura_richiesta`, che legge il guard della nascita del ruolo.
 
 Il tipo di ruolo vuoto, o inesistente, è libero come per la matrice: il flag vale `true`, e ogni natura è
 ammessa. Il giorno lo passa il chiamante; tutti i lettori passano il giorno operativo.
@@ -93,6 +90,8 @@ reseller fosse già nato su un privato. Se ne avesse trovato uno, si sarebbe fer
 
 ### Note di migrazione
 
+* 2026-12-21 — perde la colonna `vincolato` (`20261221-27`): la leggeva solo il guard, per il soggetto senza
+  natura.
 * 2026-12-20 — nasce (`20261219-67`), quando il privato smette di poter essere reseller. Prende il posto di
   `anagrafiche.fn_nature_ammesse_per_ruolo` nei suoi lettori, che rileggevano la sola macro-tipologia.
 

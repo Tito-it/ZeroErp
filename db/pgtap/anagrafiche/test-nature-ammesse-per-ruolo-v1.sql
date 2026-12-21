@@ -4,8 +4,8 @@
 --
 -- Le nature che un ruolo ammette: la matrice config.tipi_ruoli_nature_ammesse
 -- letta in un posto solo.
---   anagrafiche.fn_nature_ammesse_per_ruolo                    20261208-82
---   anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa       20261208-83 (la legge dal BB)
+--   anagrafiche.fn_nature_ammesse_per_ruolo                    20261208-82, 20261221-27
+--   anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa       20261208-83 (la legge dal BB), 20261221-26
 --   anagrafiche.fn_registra_iscrizione                          20261208-84 (la natura dichiarata)
 -- Brief: brief-db-accessi-area-clienti §5.15.16 (R-A-2, Q-A2-a).
 --
@@ -21,9 +21,9 @@
 --   La forma
 --    1) SQL BEGIN ATOMIC, STABLE, INVOKER; l'app la esegue
 --   Il building block
---    2) il ruolo senza righe: ogni macro-tipologia ammessa, non vincolato, una riga per macro-tipologia
---    3) una riga attiva e valida: ammessa solo la sua natura, il ruolo vincolato su ogni riga
---    4) la sola riga spenta: vincolato, nessuna natura ammessa (il controesempio del BE)
+--    2) il ruolo senza righe: ogni macro-tipologia ammessa, una riga per macro-tipologia
+--    3) una riga attiva e valida: ammessa solo la sua natura
+--    4) la sola riga spenta: il ruolo non torna libero, nessuna natura ammessa (il controesempio del BE)
 --    5) una riga che vale da domani: oggi no, domani si'
 --    6) una riga scaduta ieri: oggi no, ieri si'
 --    7) tipo di ruolo NULL: libero
@@ -68,19 +68,19 @@ EXCEPTION WHEN OTHERS THEN
     RETURN COALESCE(NULLIF(v_codice, ''), SQLSTATE);
 END $$;
 
--- Le nature del gestore, in una stringa: natura:ammessa:vincolato, in ordine.
+-- Le nature del gestore, in una stringa: natura:ammessa, in ordine.
 CREATE OR REPLACE FUNCTION pg_temp.nature(p_tipo_ruolo_id integer, p_oggi date) RETURNS text
 LANGUAGE sql AS $$
-    SELECT string_agg(n.tipo_soggetto_id || ':' || n.ammessa || ':' || n.vincolato, ',' ORDER BY n.tipo_soggetto_id)
+    SELECT string_agg(n.tipo_soggetto_id || ':' || n.ammessa, ',' ORDER BY n.tipo_soggetto_id)
       FROM anagrafiche.fn_nature_ammesse_per_ruolo(p_tipo_ruolo_id, p_oggi) n
 $$;
 
 CREATE TEMP TABLE _f AS
 SELECT (SELECT tr.id FROM config.tipi_ruoli tr WHERE tr.codice_interno = 'GE') AS ruolo,
        script.fn_data_operativa() AS oggi,
-       (SELECT string_agg(ts.id || ':true:false', ',' ORDER BY ts.id) FROM config.tipi_soggetto ts) AS tutte_libere,
-       (SELECT string_agg(ts.id || ':false:true', ',' ORDER BY ts.id) FROM config.tipi_soggetto ts) AS nessuna,
-       (SELECT string_agg(ts.id || ':' || (ts.id = 'PF') || ':true', ',' ORDER BY ts.id)
+       (SELECT string_agg(ts.id || ':true', ',' ORDER BY ts.id) FROM config.tipi_soggetto ts) AS tutte_libere,
+       (SELECT string_agg(ts.id || ':false', ',' ORDER BY ts.id) FROM config.tipi_soggetto ts) AS nessuna,
+       (SELECT string_agg(ts.id || ':' || (ts.id = 'PF'), ',' ORDER BY ts.id)
           FROM config.tipi_soggetto ts) AS solo_pf;
 
 -- Una riga di matrice del gestore, con un id esplicito alto.
@@ -117,19 +117,19 @@ SELECT is(
 SELECT is(
     pg_temp.nature((SELECT ruolo FROM _f), (SELECT oggi FROM _f)),
     (SELECT tutte_libere FROM _f),
-    '2. il ruolo senza righe: ogni macro-tipologia ammessa, il ruolo non vincolato');
+    '2. il ruolo senza righe: ogni macro-tipologia ammessa');
 
 SELECT pg_temp.riga('PF', true);
 SELECT is(
     pg_temp.nature((SELECT ruolo FROM _f), (SELECT oggi FROM _f)),
     (SELECT solo_pf FROM _f),
-    '3. una riga attiva e valida: ammessa solo la sua natura, il ruolo vincolato');
+    '3. una riga attiva e valida: ammessa solo la sua natura');
 
 UPDATE config.tipi_ruoli_nature_ammesse SET attivo = false WHERE tipo_ruolo_id = (SELECT ruolo FROM _f);
 SELECT is(
     pg_temp.nature((SELECT ruolo FROM _f), (SELECT oggi FROM _f)),
     (SELECT nessuna FROM _f),
-    '4. la sola riga spenta: il ruolo resta vincolato e non ammette nessuna natura');
+    '4. la sola riga spenta: il ruolo non torna libero e non ammette nessuna natura');
 
 UPDATE config.tipi_ruoli_nature_ammesse
    SET attivo = true, valido_dal = (SELECT oggi + 1 FROM _f)
