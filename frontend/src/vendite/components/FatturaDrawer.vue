@@ -40,6 +40,7 @@ import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import AccessoBloccatoPanel from '../../core/components/AccessoBloccatoPanel.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
+import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
 import DrawerEntityHeader from '../../core/components/DrawerEntityHeader.vue'
 import NaturaDocTag from '../../core/components/NaturaDocTag.vue'
 import PuntoEstensione from '../../core/components/PuntoEstensione.vue'
@@ -54,7 +55,6 @@ import ScadenzeSintesi from '../../core/components/ScadenzeSintesi.vue'
 import PdfDocumentiSorgenteDialog from '../../documenti/components/PdfDocumentiSorgenteDialog.vue'
 import DocumentoCollegamentiBar from '../_shared/lineage/DocumentoCollegamentiBar.vue'
 import VenditeNoteDrawer from '../_shared/note/VenditeNoteDrawer.vue'
-import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useContatoreNote } from '../../core/composables/useContatoreNote'
 import { useDrawerClose } from '../../core/composables/useDrawerClose'
 import { useDrawerDetailLoad } from '../../core/composables/useDrawerDetailLoad'
@@ -62,7 +62,7 @@ import { useDrawerTabLista } from '../../core/composables/useDrawerTabLista'
 import { useEntitaCambiata } from '../../core/composables/useEntitaCambiata'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
-import { useDocumentiPerSorgenteStore } from '../../documenti/stores/documentiPerSorgente'
+import { useAnteprimaDocumento } from '../../documenti/composables/useAnteprimaDocumento'
 import { SORGENTE_CODES } from '../../documenti/constants'
 import {
   DRAWER_WIDTH,
@@ -76,7 +76,6 @@ import { NAV_ICONS } from '../../core/navigation'
 import { displayDate } from '../../core/utils/date'
 import { formatCurrency, formatNumber, formatQuantita } from '../../core/utils/format'
 import { statoDocFiscaleSeverity } from '../../core/utils/severity'
-import { downloadBlob } from '../../core/utils/download'
 import { exportRigheLista, getFatturaDettaglio } from '../api/fatture'
 import { useFatturaRigheStore } from '../stores/fatturaRighe'
 import GiornaleEntitaTab from '../_shared/giornale/GiornaleEntitaTab.vue'
@@ -93,8 +92,6 @@ const onClose = useDrawerClose(emit)
 const { loadDetailOrClose } = useDrawerDetailLoad(onClose)
 // I contributi al punto si caricano ora, non quando il punto si monta.
 precaricaPunto(PUNTI_ESTENSIONE.FATTURA_DRAWER_SEZIONI)
-const { execute } = useApiHandler()
-const docStore = useDocumentiPerSorgenteStore()
 
 // Livello oggetto: `vendite.fattura` è in `config.area_model_overrides` e il
 // BE dichiara `model_permission` sia sul dettaglio sia sulle note — il drawer
@@ -388,11 +385,10 @@ const utilityLabel = computed(() => {
 // in sola lettura, come nel `LottoDrawer` (C-8).
 
 // Scopo: anteprima PDF sincrona on-the-fly («Vedi stampa», brief §4): render
-//        della fattura corrente via motore documentale, download immediato.
-async function anteprimaFattura() {
-  docStore.setSorgente(SORGENTE_CODES.FATTURA, props.fatturaId)
-  const result = await execute(() => docStore.anteprima({}))
-  if (result) downloadBlob(result.blob, result.fileName)
+//        della fattura corrente via motore documentale, mostrato a video.
+const { fileDaVedere, vediAnteprima } = useAnteprimaDocumento()
+function anteprimaFattura() {
+  vediAnteprima(SORGENTE_CODES.FATTURA, props.fatturaId)
 }
 
 const drawerActions = computed(() => [
@@ -754,6 +750,7 @@ const drawerActions = computed(() => [
          FATTURA). Niente `allow-allegati` hardcoded: l'append è una capability
          governata dagli stati (`pdf_allow_allegati`), non una decisione del
          drawer — stessa porta del `LottoDrawer`. -->
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
     <PdfDocumentiSorgenteDialog
       v-model:visible="pdfDialog"
       :sorgente-code="SORGENTE_CODES.FATTURA"

@@ -922,6 +922,7 @@ attiva) via helper condiviso
 | `POST` | `/api/v1/vendite/contratti/<id>/documenti/anteprima/` | Render PDF temporaneo, non persistito |
 | `POST` | `/api/v1/vendite/contratti/<id>/documenti/genera/` | Persiste PDF + record DB + evento `GENERATO` (per contratti già ATTIVI: ristampe successive all'attivazione) |
 | `GET` | `/api/v1/vendite/contratti/<id>/documenti/<documento_id>/file/` | Download PDF principale + evento `SCARICATO` |
+| `GET` | `/api/v1/vendite/contratti/<id>/documenti/<documento_id>/file/<file_id>/` | Un file preciso (principale o allegato) + evento `SCARICATO` |
 | `GET` | `/api/v1/vendite/contratti/<id>/documenti/<documento_id>/allegati/` | Lista files del documento (principale + allegati) |
 | `POST` | `/api/v1/vendite/contratti/<id>/documenti/<documento_id>/allegati/` | Append allegati multipart su documento esistente |
 
@@ -940,25 +941,23 @@ Payload opzionale per `anteprima/` e `genera/`:
 }
 ```
 
-Se `template_documento_id` non e' indicato, il service usa il template
-`is_default=true` per `(sorgente=CONTRATTO, emittente_fiscale_id,
-tipo_documento_output_id)`. Il context builder backend e'
+Se `template_documento_id` non e' indicato, il modello lo sceglie il DB ([api_documenti_per_sorgente](../../documenti/manual/api_documenti_per_sorgente.md) §3.2). Il context builder backend e'
 `CONTRATTO`; il template iniziale e' documentato in
 [template_contratto_iniziale](template_contratto_iniziale.md).
 
 **Endpoint `allegati/` (nuovi 2026-05-28)**:
 
-- GET: ritorna `{"data": {"principale": {...}, "allegati": [{...}, {...}]}}`.
-  Consumato dal row-expand di `DocumentiGeneratiSorgenteList` per popolare
-  `filesPerDoc`
+- GET: ritorna `{"data": {"results": [{...}], "total_count": n}}`, principale e
+  allegati insieme, distinti da `is_principale`. Lo legge `DocumentoFileElenco`,
+  il dettaglio di riga della lista delle stampe
 - POST: multipart con campo ripetuto `allegati`. Modalità append
   post-attivazione. Non rigenera il PDF principale, aggiunge solo file
   secondari al documento esistente. MIME/size validati dal service
 
 ### Regole stampa contratto
 
-- In stato `DRAFT`, il frontend usa `anteprima/`: il PDF viene renderizzato ma
-  non viene persistito in `documenti.documenti_generati`.
+- In stato `DRAFT`, il frontend usa `anteprima/`: il PDF viene renderizzato e
+  mostrato a video, ma non viene persistito in `documenti.documenti_generati`.
 - La transizione `DRAFT → ATTIVO` passa ora per l'endpoint dedicato
   `POST /<id>/emetti/` (multipart), che in `transaction.atomic()` cambia
   stato (con freeze `listino_versione_id` via trigger, a prezzi bloccati) e persiste il PDF

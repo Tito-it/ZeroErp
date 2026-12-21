@@ -29,11 +29,16 @@
 //     l'ambito della bozza che torna; il testo che sta scrivendo resta
 // 11. chi non ha un reparto e chiede il reparto resta personale: lo si dice
 // 12. chi non e' l'autore ha la scelta spenta; una bozza SISTEMA non ce l'ha
+// 13. aperto dentro un documento emesso (catena in sola lettura): il corpo e'
+//     vivo e «Invia» c'e'. ⚠️ Col guscio VERO: quello finto non legge la
+//     catena, e il difetto del 2026-12-21 passava con dodici casi verdi
+// 14. «Vedi» apre l'allegato a video; un Word non ce l'ha, si scarica soltanto
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref, watch } from 'vue'
 import { flushPromises } from '@vue/test-utils'
+import { READONLY_KEY } from '../../core/composables/useReadonlyMode'
 
 const api = vi.hoisted(() => ({
   creaBozzaDaDocumento: vi.fn(),
@@ -321,5 +326,67 @@ describe('EmailDocumentoDrawer — la mail di una stampa', () => {
     )
     const sistema = await apri()
     expect(scelta(sistema).exists()).toBe(false)
+  })
+
+  it('13. aperto da un documento in sola lettura si compone e si invia', async () => {
+    // Il Drawer di PrimeVue senza teleport ne' animazione: resta vero `AppDrawer`.
+    const DrawerNudo = defineComponent({
+      props: { visible: { type: Boolean, default: false } },
+      emits: ['after-show', 'update:visible'],
+      setup(props, { slots, emit }) {
+        watch(() => props.visible, (v) => { if (v) emit('after-show') }, { flush: 'post' })
+        return () => (props.visible ? h('div', [slots.default?.(), slots.footer?.()]) : null)
+      },
+    })
+    api.creaBozzaDaDocumento.mockImplementation(() => risposta({
+      bozza: { ...BOZZA, destinatario: 'rossi@example.invalid' }, destinatari_proposti: [],
+    }))
+    api.inviaBozza.mockImplementation(() => risposta({ ...BOZZA, stato: 'SENT' }))
+    const w = monta(EmailDocumentoDrawer, {
+      visible: false, documentoGeneratoId: 99, sorgenteCode: 'PREVENTIVO', sorgenteId: 5,
+    }, {
+      provide: { [READONLY_KEY]: ref(true) },
+      global: { stubs: { Drawer: DrawerNudo, PdfDocumentiSorgenteDialog: Vuoto } },
+    })
+    await w.setProps({ visible: true })
+    await flushPromises()
+
+    expect(w.find('#email-doc-oggetto').exists()).toBe(true)
+    expect(w.find('.app-readonly').exists()).toBe(false)
+    const invia = w.findAll('.app-form-footer button')
+      .find((b) => b.text().includes('documenti.email.invia'))
+    expect(invia).toBeTruthy()
+    await invia.trigger('click')
+    await flushPromises()
+    expect(api.inviaBozza).toHaveBeenCalledWith(7)
+  })
+
+  it('14. «Vedi» legge l\'allegato; un Word si scarica soltanto', async () => {
+    api.creaBozzaDaDocumento.mockImplementation(() => risposta({
+      bozza: {
+        ...BOZZA,
+        allegati: [
+          { id: 1, origine: 'DOCUMENTO', nome_file: 'P-1.pdf', mime_type: 'application/pdf', dimensione_bytes: 10 },
+          { id: 2, origine: 'UPLOAD', nome_file: 'lettera.docx', mime_type: 'application/msword', dimensione_bytes: 10 },
+        ],
+      },
+      destinatari_proposti: [],
+    }))
+    const blob = new Blob(['%PDF'], { type: 'application/pdf' })
+    api.downloadEmailAllegato.mockResolvedValue({ data: blob })
+    const Dialogo = defineComponent({ name: 'DialogoFinto', props: ['file'], render: () => null })
+    const w = monta(EmailDocumentoDrawer, {
+      visible: true, documentoGeneratoId: 99, sorgenteCode: 'PREVENTIVO', sorgenteId: 5,
+    }, {
+      global: { stubs: { AppDrawer: AppDrawerFinto, PdfDocumentiSorgenteDialog: Vuoto, AnteprimaFileDialog: Dialogo } },
+    })
+    await flushPromises()
+    const vedi = w.findAll('button[aria-label="core.anteprima_file.vedi"]')
+    expect(vedi).toHaveLength(1)
+    await vedi[0].trigger('click')
+    const file = w.findComponent(Dialogo).props('file')
+    expect(file.nome).toBe('P-1.pdf')
+    expect(await file.carica()).toBe(blob)
+    expect(api.downloadEmailAllegato).toHaveBeenCalledWith(1)
   })
 })

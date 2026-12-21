@@ -359,7 +359,10 @@ Admin vede tutti gli ambiti. Filtri: `search`, `stato`, `ambito`, `pratica_id`,
 `order_by` (default `data_insert`), `order_dir` (default `desc`). Risposta paginata
 come le altre liste admin. `search`: le colonne le decide il catalogo della lista
 `config.email_log`; sotto 3 caratteri il termine non filtra (e' un registro, non
-configurazione — fino al 2026-09-24 filtrava da un carattere).
+configurazione — fino al 2026-09-24 filtrava da un carattere). Ogni riga porta
+`allegati_count`, il numero di file partiti con quel tentativo (dal 2026-12-21, la colonna
+«Allegati»): conta le righe del registro, non quelle della bozza, e `order_by=allegati_count`
+ordina su di lui.
 
 Il dettaglio include `corpo_inviato_html` e `corpo_inviato_testo` (corpo esattamente
 come inviato, anche se la bozza e' stata modificata prima dell'invio).
@@ -614,7 +617,8 @@ Una lettura: `skip_area_check`, l'allegato lo decide la RLS (quella della bozza 
 del registro a cui e' legato), cosi' lo scarica anche chi consulta lo storico. Un allegato
 `DOCUMENTO` si legge dallo storage dei documenti, gli altri dal disco delle mail col guard
 anti-path-traversal (BB `contenuto_allegato` / `percorso_allegato`, gli stessi dell'invio).
-Risposta con `Content-Disposition: attachment`.
+Risposta con `Content-Disposition: attachment`. Il frontend usa la stessa rotta per «Vedi» e per «Scarica»; nessun
+evento, nemmeno su un allegato `DOCUMENTO`.
 
 ---
 
@@ -644,7 +648,8 @@ giorni dell'azienda), e i **filtri dello storico** (2026-12-20):
 Sono filtri, non permessi: vedere il documento non da' la sua mail (D-4). Poi `limit`
 (default 25, max 200), `offset`, `order_by` (default `data_insert`), `order_dir`. Risposta
 `{"count", "results"}`; ogni riga porta anche `creato_da_user_id`, `soggetto_ruolo_id`,
-`email_outbox_id`. `search` e' la ricerca della lista `config.email_log` (stessa query).
+`email_outbox_id` e `allegati_count` (il numero degli allegati partiti, come sulla porta
+dell'admin). `search` e' la ricerca della lista `config.email_log` (stessa query).
 
 Il **dettaglio** (`/log/{id}/`) da' la riga intera (testo inviato, esito, tentativi,
 account, template) e i suoi **allegati**, che sono storia (D-20). Fuori perimetro:

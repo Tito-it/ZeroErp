@@ -209,7 +209,11 @@ che verrà riprovato non lascia eventi.
 
 ### A video
 
-**Il drawer di composizione** («Invia per email», dal menu di riga della lista delle stampe):
+**Il drawer di composizione** si apre da due punti: «Invia per email», nel menu di riga della
+lista delle stampe, e la domanda «Vuoi inviarlo per email?» che segue un'emissione riuscita
+(preventivo, offerta, contratto, ordine, bolla). La domanda la riceve solo chi può spedire e lavora
+dentro un'azienda scelta; «Non ora» non cambia niente, la stampa si spedisce anche dopo. Il drawer
+funziona anche sopra un documento in sola lettura: la mail non modifica il documento.
 
 * all'apertura **nasce la bozza**, di reparto (la vedono i colleghi del reparto; chi non ha un
   reparto la riceve personale);
@@ -223,7 +227,8 @@ che verrà riprovato non lascia eventi.
   testo: grassetti e link del modello non sopravvivono a una modifica. Un campo del modello
   rimasto `{{…}}` lo segnala un avviso;
 * **allegati**: quelli della stampa ci sono già; se ne aggiungono dal disco o **dalle altre
-  stampe dello stesso documento**, e si tolgono. Ogni aggiunta e rimozione è già scritta;
+  stampe dello stesso documento**, e si tolgono. PDF, immagini e testi si **vedono** senza
+  scaricarli, qui e nel dettaglio di una mail inviata; gli altri formati si scaricano. Ogni aggiunta e rimozione è già scritta;
   formato, peso e numero li giudica il database, col suo messaggio;
 * **Invia** scrive destinatari, oggetto e testo (se cambiati) e spedisce. L'esito si dice
   subito: partita, registrata e non spedita (ambiente che simula), oppure **in invio** se il

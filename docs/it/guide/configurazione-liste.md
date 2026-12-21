@@ -433,6 +433,7 @@ la cella (`CellaConfigurabile`), a meno che la view non fornisca uno slot
 | `yesno` | etichetta **Sì / No** (building block `SiNoTag`); `null` resta vuoto | ⭐ **è la resa di un booleano in lista**: una colonna booleana è una riga di `ui.lista_colonna` con questo formato, non uno slot riscritto nella view. Un `tipo_dato = boolean` **senza** formato prende la stessa resa, così un booleano dimenticato non esce mai come `true`/`false` grezzi |
 | `predefinito` | la puntina del predefinito (building block `PredefinitoSegno`) sulla voce scelta; sul falso e sul `null` niente | ⭐ **è la resa del booleano che dice quale voce è la scelta fra le altre** (il magazzino predefinito, il modello di documento, la porta principale dell'azienda): una sola per gruppo, quindi non un «Sì» su una riga e un «No» su tutte le altre. L'export scrive comunque «Sì»/«No» (aggiornato il 2026-12-04) |
 | `natura_doc` | la natura del documento come tag (`NaturaDocTag`) | |
+| `allegati` | la graffetta col numero degli allegati (building block `AllegatiSpia`); a zero niente | per una colonna numerica che conta gli allegati di una voce, come la colonna «Allegati» della lista delle mail. L'export scrive il numero (dal 2026-12-21) |
 | *(vuoto o altro)* | il valore com'è | |
 
 #### 5.2.2 Vincoli automatici e colonne composte

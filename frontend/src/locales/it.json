@@ -1595,6 +1595,7 @@
     "email_stato": "Stato",
     "email_errore": "Errore",
     "email_emittente": "Emittente",
+    "email_allegati": "Allegati",
     "email_inviato_at": "Inviato il",
     "email_account": "Account",
     "email_account_title": "Account email",
@@ -6263,6 +6264,9 @@
     },
     "email": {
       "azione": "Invia per email",
+      "dopo_emissione": "Il documento è stato generato. Vuoi inviarlo per email?",
+      "dopo_emissione_si": "Prepara la mail",
+      "dopo_emissione_no": "Non ora",
       "titolo": "Invia per email",
       "invia": "Invia",
       "destinatario": "A",
@@ -7257,6 +7261,16 @@
       "stato_tutti": "Tutti gli stati",
       "solo_mie": "Solo le mie"
     },
+    "anteprima_file": {
+      "titolo": "Anteprima",
+      "vedi": "Vedi",
+      "scarica": "Scarica",
+      "errore": "Non è stato possibile leggere il file.",
+      "non_visibile": "Questo formato non si può vedere qui: scaricalo per aprirlo.",
+      "pdf_non_disegnabile": "Questo browser non mostra i PDF dentro la pagina: scaricalo per aprirlo.",
+      "troncato": "Si vede solo l'inizio del file: scaricalo per leggerlo tutto."
+    },
+    "allegati_spia": "1 allegato | {n} allegati",
     "email_storico": {
       "azione": "Email inviate",
       "titolo": "Email inviate",
@@ -7268,7 +7282,6 @@
       "tentativi": "Tentativi",
       "errore": "Errore",
       "allegati": "Allegati",
-      "scarica": "Scarica",
       "nessun_allegato": "Nessun allegato.",
       "vuoto": "Nessuna mail.",
       "scegli_azienda": "Scegli un'azienda in alto per vedere la posta d'azienda: senza, si vedono solo le mail di sistema."

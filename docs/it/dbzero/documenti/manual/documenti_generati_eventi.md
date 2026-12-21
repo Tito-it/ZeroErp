@@ -35,7 +35,8 @@ Gli eventi si aggiungono e basta: non si modificano e non si cancellano. Una cor
 `evento_tipo` ammette, con un `CHECK`:
 
 * `GENERATO` — la stampa è stata emessa e il suo PDF salvato;
-* `SCARICATO` — il PDF salvato è stato scaricato; si registra a ogni scaricamento, l'anteprima no;
+* `SCARICATO` — il PDF salvato è stato scaricato o aperto a video; si registra a ogni lettura del file. L'anteprima
+  di una bozza no: non c'è ancora un file salvato;
 * `ALLEGATO_AGGIUNTO` — dopo l'emissione si sono aggiunti degli allegati alla stampa;
 * `RISTAMPA_FEDELE` — la stampa è stata riprodotta dal contesto congelato e dalla versione registrata. Non è
   un'emissione: non nasce una riga nuova in `documenti_generati`;

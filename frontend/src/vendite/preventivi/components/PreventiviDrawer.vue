@@ -47,6 +47,7 @@ import RiepilogoIvaTable from '../../../core/components/RiepilogoIvaTable.vue'
 import DocumentoIndirizziSection from '../../_shared/indirizzi/DocumentoIndirizziSection.vue'
 import DocumentoCollegamentiBar from '../../_shared/lineage/DocumentoCollegamentiBar.vue'
 import EntityPdfButton from '../../../documenti/components/EntityPdfButton.vue'
+import EmailDopoEmissione from '../../../documenti/components/EmailDopoEmissione.vue'
 import { SORGENTE_CODES } from '../../../documenti/constants'
 import VenditeNoteDrawer from '../../_shared/note/VenditeNoteDrawer.vue'
 import PreventivoEmissioneDialog from './dialogs/PreventivoEmissioneDialog.vue'
@@ -764,6 +765,8 @@ const acceptDialogVisible = ref(false)
 // l'emissione orchestra atomic state + genera documento + allegati lato BE
 // (refactor 2026-05-28, mirror del flusso offerta `ApiOffertaEmetti`).
 const emissioneDialogVisible = ref(false)
+// «Vuoi inviarlo per email?» a emissione riuscita (BB `EmailDopoEmissione`).
+const emailDopoEmissione = ref(null)
 const emissioneLoading = ref(false)
 // Dialog Smistamento: aperta dal pulsante in barra azioni (2026-07-25). Era un
 // pannello in coda al contenuto del drawer — le azioni di processo stanno in
@@ -873,6 +876,8 @@ async function handleEmissioneConferma({ files }) {
   if (result !== null) {
     emissioneDialogVisible.value = false
     await loadDetail()
+    // Prima di `saved`, che chiude questo drawer e con lui la mail.
+    await emailDopoEmissione.value?.proponi(result.documento)
     emit('saved', result)
   }
 }
@@ -1267,6 +1272,12 @@ const drawerActions = computed(() => {
     :preventivo="detail"
     :loading="emissioneLoading"
     @confirm="handleEmissioneConferma"
+  />
+  <EmailDopoEmissione
+    ref="emailDopoEmissione"
+    :sorgente-code="SORGENTE_CODES.PREVENTIVO"
+    :sorgente-id="effectivePreventivoId"
+    :emittente-fiscale-id="detail?.emittente_fiscale_id ?? null"
   />
 
   <!-- Dialog accettazione preventivo (EMESSO → ACCETTATO): componente condiviso

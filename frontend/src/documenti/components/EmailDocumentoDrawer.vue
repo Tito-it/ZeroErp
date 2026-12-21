@@ -43,7 +43,7 @@
 //    il verbo (`E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE`). Oggi il drawer compone solo
 //    bozze appena nate, quindi dell'operatore; il confronto serve il giorno in
 //    cui una bozza si riprende.
-import { computed, ref, watch } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
@@ -52,11 +52,15 @@ import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import SelectButton from 'primevue/selectbutton'
 import AppDrawer from '../../core/components/AppDrawer.vue'
+import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
+import ScaricaFileButton from '../../core/components/ScaricaFileButton.vue'
+import VediFileButton from '../../core/components/VediFileButton.vue'
 import PdfDocumentiSorgenteDialog from './PdfDocumentiSorgenteDialog.vue'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
 import { useFileDownload } from '../../core/composables/useFileDownload'
 import { useNotify } from '../../core/composables/useNotify'
+import { READONLY_KEY } from '../../core/composables/useReadonlyMode'
 import { useAuthStore } from '../../stores/auth'
 import {
   allegaDocumentoBozza, allegaFileBozza, annullaBozza, creaBozzaDaDocumento,
@@ -78,6 +82,13 @@ const props = defineProps({
   emittenteFiscaleId: { type: [Number, null], default: null },
 })
 const emit = defineEmits(['update:visible', 'inviata'])
+
+// ⛔ LA SOLA LETTURA DEL DOCUMENTO NON E' DELLA MAIL (2026-12-21). Il drawer si
+//    apre da dentro un documento emesso, che chiude il suo corpo e lo dice alla
+//    catena: ereditandola il form era spento e «Invia» non c'era, proprio sui
+//    documenti che si spediscono. La mail e' un altro oggetto: chi la spedisce
+//    lo decidono l'azione `invia_email`, senza tetto d'area (D-33), e il verbo.
+provide(READONLY_KEY, ref(false))
 
 const { t } = useI18n()
 const notify = useNotify()
@@ -101,6 +112,9 @@ const caricamento = ref(false)
 const lavoro = ref(false)
 const pickerVisibile = ref(false)
 const fileInput = ref(null)
+// L'allegato da vedere (`AnteprimaFileDialog`); `null` = dialog chiuso.
+// ⚠️ Prima del `watch` immediato, che passa da `azzera`.
+const fileDaVedere = ref(null)
 
 function formVuoto() {
   return { destinatario: '', cc: [], oggetto: '', testo: '' }
@@ -229,6 +243,7 @@ function azzera() {
   fotografia.value = null
   ccNuovo.value = ''
   pickerVisibile.value = false
+  fileDaVedere.value = null
 }
 
 watch(
@@ -330,6 +345,13 @@ async function togliAllegato(allegato) {
     if (ok !== null) await ricaricaBozza()
   } finally {
     lavoro.value = false
+  }
+}
+
+function vediAllegato(allegato) {
+  fileDaVedere.value = {
+    nome: allegato.nome_file,
+    carica: async () => (await downloadEmailAllegato(allegato.id)).data,
   }
 }
 
@@ -565,14 +587,8 @@ function confermaUscita(chiudi) {
             />
             <span class="app-elenco-voce__nome">{{ a.nome_file }}</span>
             <span class="app-text-muted">{{ formatSize(a.dimensione_bytes) }}</span>
-            <Button
-              :icon="MANAGE_ICONS.DOWNLOAD"
-              text
-              rounded
-              size="small"
-              v-tooltip.top="t('documenti.lista.action_download')"
-              @click="scaricaAllegato(a)"
-            />
+            <VediFileButton :nome="a.nome_file" :mime="a.mime_type" @click="vediAllegato(a)" />
+            <ScaricaFileButton @click="scaricaAllegato(a)" />
             <Button
               :icon="MANAGE_ICONS.TOGLI"
               text
@@ -588,6 +604,8 @@ function confermaUscita(chiudi) {
         <div v-else class="app-text-muted">{{ t('documenti.email.nessun_allegato') }}</div>
       </div>
     </template>
+
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
 
     <PdfDocumentiSorgenteDialog
       v-if="sorgenteId != null"

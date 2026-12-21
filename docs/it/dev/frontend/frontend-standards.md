@@ -2702,6 +2702,13 @@ la puntina `MANAGE_ICONS.PREDEFINITO` col tooltip «Predefinito», nel colore
 Fino al 2026-11-26 lo stesso fatto aveva quattro rese diverse: la puntina verde in due
 drawer (con due classi scoped), un Tag «Predefinito», un Tag «Sì» e un Badge «Default».
 
+### Allegati — la spia col numero
+
+Che una voce abbia allegati lo dice `<AllegatiSpia :numero="n" />`: la graffetta
+`MANAGE_ICONS.ALLEGATI` col numero, e «2 allegati» per chi non vede. A zero non rende
+niente. In una `<ListaConfigurabile>` è **`formato = allegati`** su una colonna che conta
+(oggi `allegati_count` della lista delle mail), non uno slot (2026-12-21).
+
 ### Stati pratica
 
 | Stato | Severity | Colore |

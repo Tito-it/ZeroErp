@@ -40,8 +40,10 @@ import { useI18n } from 'vue-i18n'
 import { useDocumentiPerSorgenteStore } from '../stores/documentiPerSorgente'
 import { useDocumentiSorgenteListaStore } from '../stores/documentiSorgenteLista'
 import { useDrawerTabLista } from '../../core/composables/useDrawerTabLista'
+import { messaggioErroreDownload } from '../../core/composables/useFileDownload'
 import { useNotify } from '../../core/composables/useNotify'
 import DrawerTabLista from '../../core/components/DrawerTabLista.vue'
+import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
 import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import DocumentoEmissioneDialog from './DocumentoEmissioneDialog.vue'
 import DocumentoFileElenco from './DocumentoFileElenco.vue'
@@ -49,15 +51,14 @@ import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
 import { downloadBlob } from '../../core/utils/download'
 import { MANAGE_ICONS } from '../../core/constants'
+import { AZIONE_INVIA_EMAIL } from '../constants'
 import { useActionPermission } from '../../core/composables/useActionPermission'
 import { useAzioneRiga } from '../../core/composables/useAzioneRiga'
 
 const EmailDocumentoDrawer = defineAsyncComponent(() => import('./EmailDocumentoDrawer.vue'))
 
-// La riga di `config.azioni_riga` e l'azione di permesso della mail di una
-// stampa (D-30: `invia_email`, senza tetto d'area).
+// La riga di `config.azioni_riga` della mail di una stampa.
 const AZIONE_RIGA_INVIA_EMAIL = 'INVIA_EMAIL_DOCUMENTO'
-const AZIONE_INVIA_EMAIL = 'invia_email'
 
 const props = defineProps({
   // ⚠️ Letto UNA volta, alla creazione: sceglie lo store della sorgente
@@ -161,6 +162,14 @@ function buildRowActions(row) {
   const conFile = haFile(row)
   const actions = [
     {
+      key: 'vedi',
+      label: t('core.anteprima_file.vedi'),
+      icon: MANAGE_ICONS.INSPECT,
+      disabled: !conFile,
+      tooltip: conFile ? '' : t('documenti.lista.download_non_disponibile'),
+      command: () => vediStampa(row),
+    },
+    {
       key: 'download',
       label: t('documenti.lista.action_download'),
       icon: MANAGE_ICONS.DOWNLOAD,
@@ -231,13 +240,26 @@ async function onAllegatiConferma(payload) {
   }
 }
 
+// La stampa da vedere (`AnteprimaFileDialog`): l'originale conservato, lo
+// stesso file di «Scarica originale». `null` = dialog chiuso.
+const fileDaVedere = ref(null)
+function vediStampa(row) {
+  fileDaVedere.value = {
+    nome: row.titolo || '',
+    carica: () => {
+      azioni.setSorgente(props.sorgenteCode, props.sorgenteId)
+      return azioni.download(row.id)
+    },
+  }
+}
+
 async function onDownload(documentoId) {
   try {
     azioni.setSorgente(props.sorgenteCode, props.sorgenteId)
     const { blob, fileName } = await azioni.download(documentoId)
     downloadBlob(blob, fileName)
   } catch (err) {
-    notify.error(t('documenti.genera_pdf.download_error'))
+    notify.error(await messaggioErroreDownload(err) || t('documenti.genera_pdf.download_error'))
     console.error('download', err)
   }
 }
@@ -259,7 +281,7 @@ async function onRistampaFedele(documentoId) {
       notify.success(t('documenti.lista.ristampa_fedele_ok'))
     }
   } catch (err) {
-    notify.error(t('documenti.lista.ristampa_fedele_error'))
+    notify.error(await messaggioErroreDownload(err) || t('documenti.lista.ristampa_fedele_error'))
     console.error('ristampaFedele', err)
   }
 }
@@ -354,6 +376,8 @@ async function onRistampaFedele(documentoId) {
       :loading="allegatiLoading"
       @confirm="onAllegatiConferma"
     />
+
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
 
     <!-- La mail della stampa: montato solo dopo la prima apertura. -->
     <EmailDocumentoDrawer

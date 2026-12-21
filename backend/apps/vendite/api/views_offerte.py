@@ -607,7 +607,7 @@ class ApiOffertaRevisioni(DomainAPIView):
             ),
             OpenApiParameter(name="limit", type=int, required=False),
             OpenApiParameter(name="offset", type=int, required=False),
-            *parametri_ordinamento("revisione_numero | data_emissione.", senza="revisione_numero", verso="asc; desc sulle date"),
+            *parametri_ordinamento("revisione_numero | codice | data | stato_descrizione.", senza="revisione_numero", verso="asc"),
         ],
         responses={200: inline_serializer(
             name="VenditeOffertaRevisioniListResp",

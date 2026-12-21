@@ -23,6 +23,7 @@ import Button from 'primevue/button'
 import SelectButton from 'primevue/selectbutton'
 import SelectButtonGravita from '../../core/components/SelectButtonGravita.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
+import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
 import DrawerEntityHeader from '../../core/components/DrawerEntityHeader.vue'
 import DrawerActionsBar from '../../core/components/DrawerActionsBar.vue'
 import BersaglioAzioni from '../../core/components/BersaglioAzioni.vue'
@@ -40,9 +41,8 @@ import FatturaDrawer from './FatturaDrawer.vue'
 import NumerazioneDataDialog from './NumerazioneDataDialog.vue'
 import AppDialog from '../../core/components/AppDialog.vue'
 import Textarea from 'primevue/textarea'
-import { useDocumentiPerSorgenteStore } from '../../documenti/stores/documentiPerSorgente'
+import { useAnteprimaDocumento } from '../../documenti/composables/useAnteprimaDocumento'
 import { SORGENTE_CODES } from '../../documenti/constants'
-import { downloadBlob } from '../../core/utils/download'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useNotify } from '../../core/composables/useNotify'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
@@ -117,7 +117,6 @@ const notify = useNotify()
 const { confirmAction } = useConfirmAction()
 const onClose = useDrawerClose(emit)
 const { loadDetailOrClose } = useDrawerDetailLoad(onClose)
-const docStore = useDocumentiPerSorgenteStore()
 
 // Readonly effettivo: area in LETTURA (inject dal provider della view) o prop
 // di ispezione. In readonly le azioni di governo spariscono (il BE resta il
@@ -813,12 +812,11 @@ function eliminaFattura(row) {
 // La stampa è una LETTURA (I-4: legge le tabelle e renderizza, non edita):
 // disponibile anche in sola lettura, a differenza delle azioni di governo.
 
-// Scopo: anteprima PDF sincrona on-the-fly (nessun record, download immediato).
+// Scopo: anteprima PDF sincrona on-the-fly (nessun record), mostrata a video.
 //        Render della fattura corrente (context builder FATTURA → template).
-async function anteprimaFattura(row) {
-  docStore.setSorgente(SORGENTE_CODES.FATTURA, row.fattura_id)
-  const result = await execute(() => docStore.anteprima({}))
-  if (result) downloadBlob(result.blob, result.fileName)
+const { fileDaVedere, vediAnteprima } = useAnteprimaDocumento()
+function anteprimaFattura(row) {
+  vediAnteprima(SORGENTE_CODES.FATTURA, row.fattura_id)
 }
 
 // Scopo: apre il dialog archivio documenti generati della fattura
@@ -1758,6 +1756,7 @@ const fotoEsclusione = useFotografiaDialog(() => ({ motivo: esclusioneMotivo.val
        del lotto. La PK (`emittente_fiscale_id`), non il soggetto-ruolo: e' il
        lasciapassare del cancello di perimetro, senza il quale il super admin
        su «Tutti» vedrebbe il pannello di scelta dentro il dialog. -->
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
     <PdfDocumentiSorgenteDialog
       v-model:visible="pdfDialogVisible"
       :sorgente-code="SORGENTE_CODES.FATTURA"

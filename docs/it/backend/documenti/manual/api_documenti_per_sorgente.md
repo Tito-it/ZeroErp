@@ -64,7 +64,7 @@ esteso, qui in forma di tabella decisionale:
 | **vedere come verra'** prima di decidere | `POST /api/v1/vendite/<dominio>/{id}/documenti/anteprima/` | **no**, niente record e niente file | PDF `inline`, temporaneo |
 | **emettere** il documento avanzando lo stato | `POST /api/v1/vendite/<dominio>/{id}/emetti/` | si', transizione + record + file + allegati | JSON con `{<dominio>, documento}` |
 | **generare un documento nuovo** (senza toccare lo stato) | `POST /api/v1/vendite/<dominio>/{id}/documenti/genera/` | si', record + evento `GENERATO` | JSON del documento |
-| **riscaricare l'originale** | `GET /api/v1/vendite/<dominio>/{id}/documenti/{doc}/file/` | evento `SCARICATO` | il file di allora, byte per byte |
+| **vedere o riscaricare l'originale** | `GET /api/v1/vendite/<dominio>/{id}/documenti/{doc}/file/` | evento `SCARICATO` | il file di allora, byte per byte |
 | **riprodurre l'originale** anche senza file salvato | `GET /api/v1/vendite/<dominio>/{id}/documenti/{doc}/ristampa/` | solo l'evento di audit | PDF ri-renderizzato `inline` |
 
 ⚠️ **`genera/` non e' una ristampa** — su un documento del 2025 produce il
@@ -81,7 +81,7 @@ in **una** transazione.
 
 | | |
 |---|---|
-| **Content-Type** | `multipart/form-data` (l'unico endpoint che non e' JSON in ingresso) |
+| **Content-Type** | `multipart/form-data` (come `POST …/allegati/`; gli altri `POST` sono JSON) |
 | **Campi** | `template_documento_id` (int, opz.) · `tipo_documento_output_id` (int, opz.) · `allegati` (file multipli, opz.) |
 | **Risposta 200** | `{"data": {"<chiave dominio>": {...}, "documento": {...}}}` — la chiave e' `preventivo`, `offerta`, `contratto`, `ordine`, `ddt` |
 
@@ -118,6 +118,9 @@ Stesso body di `genera/`. Risposta **binaria**: `application/pdf`,
 `Content-Disposition: inline`, `Content-Length` valorizzato. **Non scrive
 niente** — nessun record, nessun file, nessun evento.
 
+Il frontend la **mostra a video** (dal 2026-12-21; prima la scaricava): il pulsante PDF di un documento in bozza, «Vedi
+stampa» della fattura, la dialog di emissione.
+
 ### 3.4 `GET /api/v1/vendite/<dominio>/{id}/documenti/`
 
 Lista a catalogo `documenti.documenti_sorgente` (dal 2026-09-27: contratto di
@@ -147,19 +150,24 @@ stampa si può spedire, letti dalla superficie del DB `documenti.vw_documenti_ge
 
 ### 3.5 `GET/POST /api/v1/vendite/<dominio>/{id}/documenti/{documento_id}/allegati/`
 
-* **GET** — elenco di **tutti** i file del documento: principale **e** allegati.
+* **GET** — elenco di **tutti** i file del documento: principale **e** allegati, in
+  `{"data": {"results": [...], "total_count": n}}`. Ogni riga porta `id`, `file_name`, `mime_type`,
+  `file_size_bytes`, `ordinamento`, `file_tipo_codice` e `is_principale`, che distingue i due.
   E' quello che alimenta la row-expand del dialog documenti nel FE;
 * **POST** — multipart, campo `allegati`: aggiunge file a un documento gia'
   generato (append). MIME e dimensione li valida il service.
 
 ### 3.6 `GET /api/v1/vendite/<dominio>/{id}/documenti/{documento_id}/file/`
 
-### 3.6-bis `GET /api/v1/vendite/<dominio>/{id}/documenti/{documento_id}/file/{file_id}/`
-
 Download del **documento principale** persistito: `Content-Disposition:
 attachment`, evento `SCARICATO`.
 
-Stessa cosa per **uno specifico file per id** — principale o allegato: e' la
+⚠️ L'evento registra che il file e' **uscito dall'archivio**, non che e' stato salvato su disco: «Vedi» e «Scarica»
+del frontend chiamano la stessa rotta, e lo scrivono tutti e due (D-42, 2026-12-21).
+
+### 3.6-bis `GET /api/v1/vendite/<dominio>/{id}/documenti/{documento_id}/file/{file_id}/`
+
+Stessa cosa, evento compreso, per **uno specifico file per id** — principale o allegato: e' la
 variante che cabla la row-expand del dialog documenti nel FE (`downloadFile`).
 
 ### 3.7 `GET /api/v1/vendite/<dominio>/{id}/documenti/{documento_id}/ristampa/`
@@ -173,7 +181,23 @@ coincide **byte per byte** con l'originale, `0` se e' fedele nel contenuto ma
 non nei byte (renderer non deterministico). La fedelta' viaggia in **header** e
 non nel corpo perche' il corpo e' il PDF — dichiarata, non nascosta.
 
+### 3.8 Il nome del file nelle risposte binarie
+
+Vale per `anteprima/`, `file/`, `file/{file_id}/` e `ristampa/` (dal 2026-12-21): il nome sta in `Content-Disposition`, in
+una di due forme, secondo i caratteri che contiene.
+
+| nome | intestazione |
+|---|---|
+| solo ASCII | `filename="fattura-1.pdf"`; virgolette e barre rovesciate del nome sono protette (`\"`, `\\`) |
+| con altri caratteri (accenti, «–», «€») | `filename*=utf-8''Offerta%20%E2%82%AC.pdf`, senza `filename` |
+
+Un client deve leggerle tutte e due (nel frontend `extractFileName`).
+
 ## 4. I guard comuni, e cosa rispondono
+
+⚠️ **Un rifiuto e' sempre JSON**, l'envelope standard `{"error": {...}}`, anche sulle rotte che rispondono un file. Un
+client che chiede la risposta come binario (axios `responseType: 'blob'`) riceve binario anche l'errore: per leggerne il
+messaggio lo deve riconvertire (nel frontend `messaggioErroreDownload`).
 
 Ogni endpoint nidificato risolve il contesto **prima** di fare qualsiasi cosa
 (`resolve_contesto_documentale`), anche quando l'id della sorgente non gli

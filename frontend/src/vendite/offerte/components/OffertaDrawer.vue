@@ -86,6 +86,7 @@ import DocumentoAnnulloLegamiDialog from '../../_shared/annullo/DocumentoAnnullo
 // dal dialog di successione (righe comprese). Read-only forzato via prop.
 import ContrattoDrawer from '../../components/ContrattoDrawer.vue'
 import EntityPdfButton from '../../../documenti/components/EntityPdfButton.vue'
+import EmailDopoEmissione from '../../../documenti/components/EmailDopoEmissione.vue'
 import { SORGENTE_CODES } from '../../../documenti/constants'
 
 const { t, te } = useI18n()
@@ -255,6 +256,8 @@ const noteDrawerVisible = ref(false)
 // (BB `useContatoreNote`: dal dettaglio, poi dal sotto-drawer dopo un salvataggio).
 const contatoreNote = useContatoreNote(() => detail.value)
 const emissioneDialogVisible = ref(false)
+// «Vuoi inviarlo per email?» a emissione riuscita (BB `EmailDopoEmissione`).
+const emailDopoEmissione = ref(null)
 const esitoDialogVisible = ref(false)
 const esitoDialogModalita = ref(STATO_OFFERTA.ACCETTATA) // ACCETTATA | RIFIUTATA | ANNULLATA
 // L'obbligo della motivazione dalla riga del passaggio (`requires_motivazione`).
@@ -772,6 +775,7 @@ async function handleEmissioneConferma(payload = {}) {
     emissioneDialogVisible.value = false
     await refreshDetail()
     await reloadRevisioni()
+    await emailDopoEmissione.value?.proponi(result.documento)
   }
 }
 
@@ -1354,6 +1358,12 @@ const footerDrawer = useFooterDocumento({
       :offerta="detail"
       :loading="loading"
       @confirm="handleEmissioneConferma"
+    />
+    <EmailDopoEmissione
+      ref="emailDopoEmissione"
+      :sorgente-code="SORGENTE_CODES.OFFERTA_COMMERCIALE"
+      :sorgente-id="props.offertaId"
+      :emittente-fiscale-id="detail?.emittente_fiscale_id ?? null"
     />
     <OffertaEsitoDialog
       v-model:visible="esitoDialogVisible"

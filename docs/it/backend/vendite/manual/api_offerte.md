@@ -264,8 +264,8 @@ Errori: `E_BILLING_ACCOUNT_NOT_FOUND` (404) se `billing_account_id` non esiste o
 > `apps/vendite/tests/db/test_offerte_scope_emittente.py`.
 
 Ogni riga porta anche `data`, la data del documento (dal 2026-12-21, D-40 di
-brief-db-email-documenti-stampati): `order_by=data` e' in whitelist, la colonna a
-video aspetta la sua riga in `ui.lista_colonna` (richiesta al DB, §7-quater del brief).
+brief-db-email-documenti-stampati): `order_by=data` e' in whitelist, ed e' una
+colonna a catalogo della lista `vendite.offerte`, visibile nella vista standard.
 
 Ogni riga porta anche `listino_versione_bloccata` (booleano, dal 2026-12-17). La
 colonna a video aspetta la sua riga in `ui.lista_colonna`
@@ -883,8 +883,8 @@ drawer). Lettura libera in ogni stato.
 | Parametro | Tipo | Descrizione |
 | --- | --- | --- |
 | `limit` / `offset` | int | Default 25 / 0 |
-| `order_by` | string | `revisione_numero` (default) \| `codice` \| `data_emissione` \| `stato_descrizione`. La riga porta anche `data` (la data del documento, D-40), che entra qui al posto di `data_emissione` insieme al cambio di `campo_sorgente` della colonna `data` della lista 90 (brief-db-email-documenti-stampati §7-quater) |
-| `order_dir` | string | `asc` \| `desc`. Assente: `asc` su ogni colonna, `data_emissione` compresa: le bozze, senza data, vanno in testa (il vuoto vale come il minimo; dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
+| `order_by` | string | `revisione_numero` (default) \| `codice` \| `data` (la data del documento) \| `stato_descrizione`. Fuori whitelist → 400, `data_emissione` compresa (dal 2026-12-21) |
+| `order_dir` | string | `asc` \| `desc`. Assente: `asc` su ogni colonna, `data` compresa (dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
 | `emittente_fiscale_id` | int | Emittente del documento (PK). Lo legge solo il cancello di perimetro, per chi vede più emittenti: non filtra le righe |
 
 ```json
@@ -893,9 +893,9 @@ drawer). Lettura libera in ogni stato.
     "count": 3,
     "results": [
       {"id": 1,  "codice": "OFC-0000001", "revisione_numero": 1,
-       "stato_codice_interno": "SUPERATA", "data_emissione": "2026-04-10T09:15:00Z", "...": "..."},
+       "stato_codice_interno": "SUPERATA", "data": "2026-04-10", "data_emissione": "2026-04-10T09:15:00Z", "...": "..."},
       {"id": 42, "codice": "OFC-0000019", "revisione_numero": 3,
-       "stato_codice_interno": "EMESSA", "data_emissione": "2026-05-25T11:00:00Z", "...": "..."}
+       "stato_codice_interno": "EMESSA", "data": "2026-05-25", "data_emissione": "2026-05-25T11:00:00Z", "...": "..."}
     ]
   }
 }

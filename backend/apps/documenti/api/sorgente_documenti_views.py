@@ -34,6 +34,7 @@ from typing import Any
 
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
+from django.utils.http import content_disposition_header
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -284,8 +285,8 @@ def build_documenti_sorgente_views(
                 result["pdf_bytes"], content_type=result["mime_type"],
             )
             # `inline`: l'anteprima e' temporanea per design, no download forzato.
-            response["Content-Disposition"] = (
-                f'inline; filename="{result["nome_file"]}"'
+            response["Content-Disposition"] = content_disposition_header(
+                as_attachment=False, filename=result["nome_file"],
             )
             response["Content-Length"] = str(result["size_bytes"])
             return response
@@ -429,8 +430,8 @@ def build_documenti_sorgente_views(
                 result["pdf_bytes"], content_type=result["mime_type"],
             )
             # `attachment`: il browser propone "Salva con nome".
-            response["Content-Disposition"] = (
-                f'attachment; filename="{result["nome_file"]}"'
+            response["Content-Disposition"] = content_disposition_header(
+                as_attachment=True, filename=result["nome_file"],
             )
             response["Content-Length"] = str(result["size_bytes"])
             return response
@@ -456,8 +457,8 @@ def build_documenti_sorgente_views(
             response = HttpResponse(
                 result["pdf_bytes"], content_type=result["mime_type"],
             )
-            response["Content-Disposition"] = (
-                f'attachment; filename="{result["nome_file"]}"'
+            response["Content-Disposition"] = content_disposition_header(
+                as_attachment=True, filename=result["nome_file"],
             )
             response["Content-Length"] = str(result["size_bytes"])
             return response
@@ -507,8 +508,8 @@ def build_documenti_sorgente_views(
             response = HttpResponse(
                 result["pdf_bytes"], content_type=result["mime_type"],
             )
-            response["Content-Disposition"] = (
-                f'inline; filename="{result["nome_file"]}"'
+            response["Content-Disposition"] = content_disposition_header(
+                as_attachment=False, filename=result["nome_file"],
             )
             response["Content-Length"] = str(result["size_bytes"])
             response["X-Ristampa-Pdf-Hash-Match"] = (

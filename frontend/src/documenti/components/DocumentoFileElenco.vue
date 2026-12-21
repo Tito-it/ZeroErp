@@ -26,6 +26,10 @@ import { useI18n } from 'vue-i18n'
 import { useDocumentiPerSorgenteStore } from '../stores/documentiPerSorgente'
 import { useNotify } from '../../core/composables/useNotify'
 import { useApiHandler } from '../../core/composables/useApiHandler'
+import { messaggioErroreDownload } from '../../core/composables/useFileDownload'
+import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
+import ScaricaFileButton from '../../core/components/ScaricaFileButton.vue'
+import VediFileButton from '../../core/components/VediFileButton.vue'
 import { downloadBlob } from '../../core/utils/download'
 import { formatSize } from '../../core/utils/format'
 import { MANAGE_ICONS } from '../../core/constants'
@@ -65,13 +69,25 @@ async function carica() {
   }
 }
 
+// Il file da vedere (`AnteprimaFileDialog`); `null` = dialog chiuso.
+const fileDaVedere = ref(null)
+function vedi(f) {
+  fileDaVedere.value = {
+    nome: f.file_name,
+    carica: () => {
+      azioni.setSorgente(props.sorgenteCode, props.sorgenteId)
+      return azioni.downloadFile(props.documentoId, f.id)
+    },
+  }
+}
+
 async function scarica(fileId) {
   try {
     azioni.setSorgente(props.sorgenteCode, props.sorgenteId)
     const { blob, fileName } = await azioni.downloadFile(props.documentoId, fileId)
     downloadBlob(blob, fileName)
   } catch (err) {
-    notify.error(t('documenti.genera_pdf.download_error'))
+    notify.error(await messaggioErroreDownload(err) || t('documenti.genera_pdf.download_error'))
     console.error('downloadFile', err)
   }
 }
@@ -95,14 +111,8 @@ watch(() => props.versione, carica)
         />
         <span class="app-elenco-voce__nome">{{ f.file_name }}</span>
         <span class="documento-file-elenco__dimensione">{{ formatSize(f.file_size_bytes) }}</span>
-        <Button
-          :icon="MANAGE_ICONS.DOWNLOAD"
-          text
-          rounded
-          size="small"
-          v-tooltip.top="t('documenti.lista.action_download')"
-          @click="scarica(f.id)"
-        />
+        <VediFileButton :nome="f.file_name" :mime="f.mime_type" @click="vedi(f)" />
+        <ScaricaFileButton @click="scarica(f.id)" />
         <Button
           v-if="scelta"
           :icon="MANAGE_ICONS.ALLEGATI"
@@ -116,6 +126,7 @@ watch(() => props.versione, carica)
     <div v-else class="app-text-muted">
       {{ t('documenti.allegati.files_empty') }}
     </div>
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
   </div>
 </template>
 

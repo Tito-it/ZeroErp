@@ -18,7 +18,7 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 1) test_senza_data_l_offerta_nasce_con_la_data_operativa
 2) test_la_data_fa_il_giro_in_creazione_e_in_modifica
 3) test_una_data_che_non_e_una_data_e_un_400_sul_campo
-4) test_la_lista_ordina_per_data_e_le_revisioni_la_portano
+4) test_le_due_liste_ordinano_per_data_e_la_portano
 5) test_fuori_bozza_la_data_e_ferma_e_la_capability_lo_dice
 6) test_il_contesto_di_stampa_porta_la_data
 """
@@ -130,12 +130,9 @@ class OffertaDataDocumentoDbTests(unittest.TestCase):
         self._rifiuto(lambda: self.servizio.aggiorna_offerta(offerta_id, {"data": None}))
         self.assertEqual(self._data_a_db(offerta_id), self.oggi)
 
-    # 4. `data` e' nella whitelist della lista delle offerte: l'ordinamento e'
-    #    SQL valido, e la riga la porta. La lista delle REVISIONI la porta nella
-    #    riga ma non ci ordina ancora: li' `data` e' oggi il codice logico della
-    #    colonna che legge `data_emissione`, e la voce di whitelist entra insieme
-    #    al cambio di `campo_sorgente` nel seed (brief §7-quater, esito).
-    def test_la_lista_ordina_per_data_e_le_revisioni_la_portano(self) -> None:
+    # 4. `data` e' nella whitelist della lista delle offerte e di quella delle
+    #    revisioni: l'ordinamento e' SQL valido, e la riga la porta.
+    def test_le_due_liste_ordinano_per_data_e_la_portano(self) -> None:
         ieri = self.oggi - timedelta(days=1)
         offerta = self._offerta(data=ieri.isoformat())
         for verso in ("asc", "desc"):
@@ -147,9 +144,12 @@ class OffertaDataDocumentoDbTests(unittest.TestCase):
                 )
                 trovata = [r for r in righe if r["id"] == offerta["id"]]
                 self.assertEqual([str(r["data"]) for r in trovata], [ieri.isoformat()])
-        righe, totale = self.servizio.list_revisioni(offerta["id"])
-        self.assertEqual(totale, 1)
-        self.assertEqual(str(righe[0]["data"]), ieri.isoformat())
+            with self.subTest(lista="revisioni", verso=verso):
+                righe, totale = self.servizio.list_revisioni(
+                    offerta["id"], order_by="data", order_dir=verso,
+                )
+                self.assertEqual(totale, 1)
+                self.assertEqual(str(righe[0]["data"]), ieri.isoformat())
 
     # 5. Fuori bozza la data non si cambia: lo rifiuta il DB, e la capability la
     #    mette fra i campi fermi, da cui il drawer spegne il campo.
