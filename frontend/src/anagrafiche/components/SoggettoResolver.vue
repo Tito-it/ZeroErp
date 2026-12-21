@@ -40,7 +40,9 @@ const creaDrawerVisible = ref(false)
 // e il pannello si chiude al primo movimento del mouse. La lista inline non si
 // chiude mai e resta selezionabile.
 const searchQuery = ref('')
-const suggestions = ref([])
+// I soggetti come li rende la ricerca: il giudizio sul ruolo lo aggiunge
+// `suggestions`, qui sotto.
+const trovati = ref([])
 const searchLoading = ref(false)
 const searched = ref(false)
 let debounceTimer = null
@@ -63,12 +65,12 @@ const termineValido = computed(
   () => !!termine.value && !termineCorto(termine.value, { minCaratteri: minSearchLength.value }),
 )
 
-// Scopo: ricerca debounced su input testo; popola `suggestions` per la lista inline.
+// Scopo: ricerca debounced su input testo; popola `trovati` per la lista inline.
 function onSearchInput() {
   clearTimeout(debounceTimer)
   const query = termine.value
   if (!termineValido.value) {
-    suggestions.value = []
+    trovati.value = []
     searched.value = false
     return
   }
@@ -76,22 +78,9 @@ function onSearchInput() {
   debounceTimer = setTimeout(async () => {
     try {
       const res = await listSoggetti({ search: query, limit: 10 })
-      const results = res.data?.data?.results || []
-      const nature = configResolver.value?.nature_ammesse || []
-      const ruoloCodice = props.tipoRuoloCodice
-      // Marca soggetti con natura bloccata o ruolo duplicato (decorazione UX)
-      suggestions.value = results.map(s => {
-        const ruoli = s.ruoli || []
-        // ⛔ Un elenco vuoto vuol dire «nessuna natura ammessa» (il ruolo è
-        //    vincolato e oggi non ne ammette nessuna), non «tutte»: il ruolo
-        //    libero il backend lo rende già con ogni natura, dal BB del DB
-        //    (R-A-2 di brief-db-accessi-area-clienti, 2026-12-09).
-        const naturaOk = nature.includes(s.natura_soggetto)
-        const ruoloTrovato = ruoli.find(r => r.codice === ruoloCodice)
-        return { ...s, _naturaBloccata: !naturaOk, _ruoloDuplicato: !!ruoloTrovato, _ruoloDescrizione: ruoloTrovato?.descrizione }
-      })
+      trovati.value = res.data?.data?.results || []
     } catch {
-      suggestions.value = []
+      trovati.value = []
     } finally {
       searchLoading.value = false
       searched.value = true
@@ -101,12 +90,49 @@ function onSearchInput() {
 
 onUnmounted(() => clearTimeout(debounceTimer))
 
-// Tipi ammessi — usati per filtrare nel SoggettoDrawer
+// Scopo: le nature di DETTAGLIO che il ruolo ammette oggi (il backend le legge
+//        dal BB del DB, lo stesso del guard della nascita del ruolo). `null`
+//        finche' la config non e' arrivata; un elenco VUOTO vuol dire «nessuna
+//        natura ammessa» (il ruolo e' vincolato e oggi non ne ammette), mai
+//        «nessun filtro»: il ruolo libero il backend lo rende gia' con ogni
+//        natura (R-A-2 di brief-db-accessi-area-clienti, 2026-12-09).
+// ⛔ Fino al 2026-12-21 l'elenco vuoto diventava `null`, e «Crea nuovo»
+//    proponeva TUTTE le nature per un ruolo che non ne ammette nessuna: il DB
+//    rifiutava al salvataggio.
 const tipiAmmessiIds = computed(() => {
   const dettagli = configResolver.value?.tipi_soggetto_dettaglio
-  if (!dettagli || !dettagli.length) return null
-  return dettagli.map(d => d.id)
+  return dettagli ? dettagli.map(d => d.id) : null
 })
+const nessunaNaturaAmmessa = computed(() => tipiAmmessiIds.value?.length === 0)
+
+// Scopo: i soggetti trovati, ciascuno col giudizio sul ruolo: natura di
+//        dettaglio non ammessa (non si sceglie) e ruolo gia' presente (avviso).
+// ⭐ Calcolato, non scritto all'arrivo della ricerca: se la ricerca torna
+//    prima della config, il giudizio si rifa' quando la config arriva. Fino
+//    al 2026-12-21 restava quello dato a config assente, cioe' tutti spenti.
+// ⛔ Fino al 2026-12-20 si confrontava la natura (PF/PG/ENTE): il reseller
+//    ammette la persona fisica ma non il privato, e un privato si poteva
+//    scegliere per poi vederlo rifiutato dal DB al salvataggio (D-R-32 di
+//    brief-db-reseller §6.6.8).
+const suggestions = computed(() => {
+  const ammessi = new Set(tipiAmmessiIds.value ?? [])
+  const ruoloCodice = props.tipoRuoloCodice
+  return trovati.value.map(s => {
+    const ruoloTrovato = (s.ruoli || []).find(r => r.codice === ruoloCodice)
+    return {
+      ...s,
+      _naturaBloccata: !ammessi.has(s.tipo_soggetto_dettaglio_id),
+      _ruoloDuplicato: !!ruoloTrovato,
+      _ruoloDescrizione: ruoloTrovato?.descrizione,
+    }
+  })
+})
+
+// Scopo: perche' «Crea nuovo» e' spento, o niente. Chi non scrive i figli
+//        della nascita (D-SO-17), oppure un ruolo che oggi non ammette nessuna
+//        natura: il form non avrebbe un tipo da proporre.
+const motivoCrea = computed(() => motivoNascita.value
+  || (nessunaNaturaAmmessa.value ? t('resolver.nessuna_natura_ammessa') : undefined))
 // Default tipo soggetto (pre-seleziona nel SoggettoDrawer):
 // 1) backend risolve via config.parameters DEFAULT_TIPO_SOGGETTO_DETTAGLIO_<RUOLO>
 // 2) fallback: primo tipo ammesso (se backend ritorna null)
@@ -123,7 +149,7 @@ watch(() => props.visible, async (val) => {
   aggiornaPermessi()
   selectedSoggetto.value = null
   searchQuery.value = ''
-  suggestions.value = []
+  trovati.value = []
   searched.value = false
 
   configLoading.value = true
@@ -282,12 +308,13 @@ async function onSoggettoCreatoDaDrawer(data) {
 
     <!-- Link per creazione nuovo -->
     <!-- ⛔ La nascita del soggetto scrive contatto e indirizzi: senza permesso
-         su di loro «Crea nuovo» e' spento, col motivo (D-SO-17). Il tooltip
-         sta sull'involucro: un pulsante spento non riceve il passaggio del mouse. -->
+         su di loro «Crea nuovo» e' spento, col motivo (D-SO-17); cosi' per un
+         ruolo che oggi non ammette nessuna natura. Il tooltip sta
+         sull'involucro: un pulsante spento non riceve il passaggio del mouse. -->
     <div class="resolver-create-link">
-      <span v-tooltip.bottom="motivoNascita" class="app-action-tooltip-wrap">
+      <span v-tooltip.bottom="motivoCrea" class="app-action-tooltip-wrap">
         <Button :label="t('resolver.create_new')" :icon="MANAGE_ICONS.ADD"
-          :disabled="!!motivoNascita" text severity="primary" @click="passaACreazione" />
+          :disabled="!!motivoCrea" text severity="primary" @click="passaACreazione" />
       </span>
     </div>
 
