@@ -18,9 +18,9 @@ export compreso. La creazione chiede anche `TUTTO` su `contatto` e su `indirizzo
 regole del dominio le applica il DB.
 
 `anagrafiche.resellers` è sotto RLS: la lista mostra i reseller delle aziende del perimetro di chi chiama. La lista
-ha il perimetro (`perimetro_emittente`): chi vede più aziende e non ne ha scelta una riceve
-`422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` dal cancello della base view, prima che parta la richiesta. Il cancello vale
-per ogni metodo delle view che dichiarano la lista, cioè lista, **nascita** ed export; il dettaglio e la PATCH no. Il dare e togliere il reseller a un cliente sta in [api_clienti](api_clienti.md).
+ha il perimetro (`perimetro_emittente`) e, dal 2026-12-21, il bollino `multi_emittente`: chi vede più aziende apre
+lista ed export senza sceglierne una, e la colonna dell'azienda dice di chi è ogni riga. La **nascita** vuole
+un'azienda di lavoro: senza, la madre rifiuta con `E_EMITTENTE_NON_RISOLTO`. Il dare e togliere il reseller a un cliente sta in [api_clienti](api_clienti.md).
 
 ## Base URL
 
@@ -104,8 +104,7 @@ Risposta: `{"data": {"updated": true}}`. Il dettaglio aggiornato, con il giudizi
 | `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori contratto, `soggetto_id` assente, PATCH vuota, `descrizione` assente o vuota (NOT NULL), `obsoleto_dal` non è una data |
 | `E_ANAG_DUPLICATO` | 409 | Il soggetto è già reseller dell'azienda (`uq_resellers_ruolo_emittente`) o il codice esiste (`uq_resellers_codice`, sul campo `codice`) |
 | `E_ANAG_NOT_FOUND` | 404 | Reseller inesistente o fuori perimetro |
-| `E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` | 422 | Lista, export o nascita di chi vede più aziende senza averne scelta una |
-| `E_EMITTENTE_NON_RISOLTO` | 400 | La madre non risolve l'azienda di lavoro di chi crea: la difesa del DB, dietro il cancello qui sopra |
+| `E_EMITTENTE_NON_RISOLTO` | 400 | La madre non risolve l'azienda di lavoro di chi crea |
 | `E_ATTIVO_BLOCK_SI_RITIRA` | 409 | Spegnimento di un reseller nominato da un billing account o da una fattura: si ritira (campo `obsoleto_dal`) |
 | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409 | Un reseller nuovo per un'azienda ritirata |
 | `E_RUOLO_NATURA_NON_AMMESSA` | 400 | La natura del soggetto non ammette il ruolo `RE`: una macro-tipologia fuori dalla matrice, oppure un **privato** (il reseller non lo ammette, la ditta individuale sì: D-R-32). Lo giudica il DB; il form della nascita non lo propone (`config-resolver`, [api_soggetti](api_soggetti.md)) |

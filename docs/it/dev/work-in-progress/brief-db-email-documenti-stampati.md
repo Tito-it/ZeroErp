@@ -128,7 +128,7 @@ B-7 e questo brief. I lotti A … H, il giro BE/FE e
 >   sotto la policy dei padri (§2.5). Nessuna sovrapposizione.
 > * [valutazione-modello-di-dominio-db](valutazione-modello-di-dominio-db.md): nomina `email_log` ed `email_outbox`
 >   per le FK verso `django.auth_user`. Tema diverso, nessuna sovrapposizione.
-> * [brief-db-reseller](brief-db-reseller.md), giro 2 (D-R-17, 2026-12-19): alcuni tipi di ruolo si vedono per
+> * [brief-db-reseller](../work-done/2026/brief-db-reseller.md), giro 2 (D-R-17, 2026-12-19): alcuni tipi di ruolo si vedono per
 >   azienda. La controparte della mail viene dal documento, che è della stessa azienda della mail (R-1): nessun
 >   conflitto, ma il pgTAP lo costruisce (§6, T9).
 > * Chiusi e già letti dall'analisi: `brief-db-email-visibilita-per-ambito`, `brief-db-revisione-documenti` (Q15),
@@ -1033,7 +1033,7 @@ dei metodi sono quelli letti nel BE il 2026-12-20 (`email_repository.py`, `email
   `TECNICO`, sollevato da `config.fn_email_bozza_da_documento` quando l'ambito non è `REPARTO` né `OPERATORE`.
   La policy generata (`backend/apps/core/services/error_policies_generated.py`, dal suo generatore) e il ripiego in
   `backend/apps/core/services/error_messages_fallback.py` (✅ tutti e due fatti il 2026-12-20 notte dal giro BE/FE del
-  reseller, che ha rigenerato il modulo: [brief-db-reseller](brief-db-reseller.md) §6.6.9; da committare). L'ambito mancante resta `E_VALIDAZIONE`. La rotta
+  reseller, che ha rigenerato il modulo: [brief-db-reseller](../work-done/2026/brief-db-reseller.md) §6.6.9; da committare). L'ambito mancante resta `E_VALIDAZIONE`. La rotta
   `da-documento` passa solo `REPARTO` o `OPERATORE`.
 * **Sei chiavi i18n da aggiungere ai locales** (`frontend/src/locales/it.json` ed `en.json`, sotto
   `config.formati_file`, dove ci sono già `png`, `jpeg`, `svg`, `webp`, `gif`, `pdf`, `css`): `docx`, `doc`, `xlsx`,

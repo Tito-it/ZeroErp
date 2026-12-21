@@ -40,7 +40,7 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 > **Brief vicini verificati:**
 > [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) ha creato in `script` il BB
 > `fn_sorgente_documento_richiesto` e le funzioni della controparte e delle altre parti (EH-12, chiuso: storia §4.1); il
-> suo lato DB è committato. [brief-db-reseller](brief-db-reseller.md) e
+> suo lato DB è committato. [brief-db-reseller](../work-done/2026/brief-db-reseller.md) e
 > [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) nominano funzioni di `script`
 > senza cambiarle. Il [registro dei residui](registro-residui-aperti.md) ha la voce «i COMMENT con la marca «rev» di
 > sei `fn_scope_ef_whitelist_via_*`»: entra qui (B-15 la corregge: sono 32 adattatori più 7 oggetti) e alla chiusura si
@@ -604,7 +604,7 @@ Nessuna nel giro 0. Le note per i giri dopo:
   `backend/apps/core/services/error_policies_generated.py` (si rigenera con `manage.py genera_error_policies`, dopo
   l'apply), `backend/apps/core/services/error_messages_fallback.py` (una riga a mano, senza segnaposto: «La corsa non
   esiste: non si può chiudere.»). ✅ Tutti e due fatti il 2026-12-20 notte dal giro BE/FE del reseller, che ha
-  rigenerato il modulo ([brief-db-reseller](brief-db-reseller.md) §6.6.9; `39a9ac8cf`). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
+  rigenerato il modulo ([brief-db-reseller](../work-done/2026/brief-db-reseller.md) §6.6.9; `39a9ac8cf`). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
   della chiusura; i test di `backend/apps/core/tests/db/` chiudono corse vere e non cambiano;
 * **Giro 1b (2026-12-21): richiesta al BE, il DB è già cambiato** (applicato il 2026-12-21). ✅ **Fatta lo stesso
   giorno**, test del blocco verdi, committata (`07e77d46b`). Due esiti da sapere:

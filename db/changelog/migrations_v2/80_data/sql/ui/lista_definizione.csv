@@ -126,4 +126,4 @@ id,codice,descrizione,schema_dati,vista_sql,attivo,data_insert,user_insert,multi
 125,pratiche.definizione_formule_tempo,Formule tempo di una definizione di workflow,pratiche,NULL,t,2026-12-13 00:00:00,SEED,f,t,3,COMPATTA,f
 126,pratiche.definizione_regole_generazione,Regole di generazione di una definizione di workflow,pratiche,NULL,t,2026-12-13 00:00:00,SEED,f,t,3,COMPATTA,f
 127,pagamenti.incassi_da_risolvere,Incassi da risolvere,pagamenti,vw_incassi_da_risolvere,t,2026-12-14 00:00:00,SEED,f,t,3,PAGINA,f
-128,anagrafiche.resellers,Reseller,anagrafiche,vw_resellers_dettaglio,t,2026-12-20 00:00:00,SEED,f,t,3,PAGINA,f
+128,anagrafiche.resellers,Reseller,anagrafiche,vw_resellers_dettaglio,t,2026-12-20 00:00:00,SEED,t,t,3,PAGINA,f

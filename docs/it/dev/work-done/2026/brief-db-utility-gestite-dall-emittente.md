@@ -7,7 +7,7 @@ sono fatti e in `dev/db-tid` (`41aa67777`, PR #288 e #289). Alla chiusura Tid ha
 intera e `ui/test-fn-preset-di-base-v1`: verdi (2026-11-29). Il debito che resta non è di questo brief: Q-DB-1 e
 D-U-14 (la colonna `attivo` della riga, il rimedio di `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`) sono in T12 di
 [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md); la riga di `reseller` del
-registro del guard (C3) è in [brief-db-reseller](../../work-in-progress/brief-db-reseller.md).
+registro del guard (C3) è in [brief-db-reseller](brief-db-reseller.md).
 ⚠️ Il resto di questo paragrafo è del 2026-11-29, prima della chiusura. Ripartiva la sessione DB con
 l'archiviazione; i seguiti BE/FE erano fatti: §12.5 già coperto, §12.8 fatto, §12.9 costruito col BB
 `utility_gestita` (ok di Tid), §13.6.
@@ -176,7 +176,7 @@ parametri d'importo.
 * **C3 — il registro del guard** (`80_data/sql/dbops/automazione_guard_utility_tipo_ruolo.csv`): acceso su
   `emittenti_fiscali_utilities` e `categorie_clienti_listini`; spento su `clienti`, `bank_branches`,
   `fornitori`, `vettori` e `reseller`, tabella che non esiste (è `resellers`, e non ha `utility_id`). Da
-  pulire, nel giro del guard o in [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) per la sua riga.
+  pulire, nel giro del guard o in [brief-db-reseller](brief-db-reseller.md) per la sua riga.
 
 ### ⚠️ Una correzione: la strada (b) non era «già fallita»
 
@@ -444,7 +444,7 @@ dell'emittente): l'allineamento di V6 riguarda **dbdev** e i **fixture pgTAP**, 
         collegamento); la pagina `manual/` della tabella (chi usa la riga). Coerenti: `gestione-listini`,
         `fatturazione`, `gestione-commesse`, `gestione-delle-istanze-utility`, `soggetti-e-ruoli-anagrafici`,
         `_chiave-unica-cliente.md` (nominano gli oggetti per altro)
-  * [x] Registro del guard (C3): la riga di `reseller` resta a [brief-db-reseller](../../work-in-progress/brief-db-reseller.md)
+  * [x] Registro del guard (C3): la riga di `reseller` resta a [brief-db-reseller](brief-db-reseller.md)
   * [x] Apply (Tid), pgTAP verdi, doc auto-generata rigenerata (2026-11-27); B-7 sullo scratch: zero accumuli,
         zero restringimenti (U3 non porta codici nuovi: i rifiuti sono `23503` delle FK)
   * [x] Richiesta al BE (con U4): i sette nomi `fk_…_utility_gestita` nella traduzione dei vincoli (`23503` →
