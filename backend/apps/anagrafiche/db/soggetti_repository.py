@@ -101,6 +101,25 @@ _RUOLO_CL_SCOPE_SQL = """(
                  )
                )"""
 
+# Scopo: il soggetto non e' quello di un processo automatico (regola del 2:
+#        lista e dettaglio dei soggetti). Senza natura, si mostra per
+#        completarlo; ma il soggetto di un processo non ha natura per scelta
+#        (il suo ruolo ha `config.tipi_ruoli.natura_richiesta = false`), non e'
+#        un'anagrafica e non ha niente da completare (D-R-36/D-R-37 di
+#        brief-db-reseller §6.6.11). Richiede l'alias `s` (soggetti).
+# ⚠️ Chi una natura ce l'ha si vede sempre, qualunque ruolo abbia.
+# ⛔ Mai il codice del ruolo: quale ruolo non chiede la natura lo dice il flag.
+_SOGGETTO_NON_DI_PROCESSO_SQL = """(
+                 s.tipo_soggetto_dettaglio_id IS NOT NULL
+                 OR NOT EXISTS (
+                     SELECT 1
+                       FROM anagrafiche.soggetti_ruoli sr_np
+                       JOIN config.tipi_ruoli tr_np ON tr_np.id = sr_np.tipo_ruolo_id
+                      WHERE sr_np.soggetto_id = s.id
+                        AND NOT tr_np.natura_richiesta
+                 )
+               )"""
+
 # Scopo: le forniture del ruolo per le righe lookup contesto pratica (search +
 #        restore by-id ne condividono la proiezione): conteggio dei billing
 #        account del ruolo + il BA «unico» derivabile (id/codice valorizzati
@@ -249,6 +268,9 @@ class SoggettiRepository:
 
     # Scopo: Lista paginata soggetti con la ricerca libera del catalogo
     #        (`_RICERCA_SOGGETTI`) e filtro per tipo_soggetto_dettaglio_id.
+    #        Il soggetto senza natura c'e', con le tre colonne della natura a
+    #        NULL: va visto per completarlo (fino al 2026-12-21 la JOIN lo
+    #        nascondeva). Fuori resta quello di un processo automatico.
     def list_soggetti(
         self, *, search: str | None = None,
         tipo_soggetto_dettaglio_id: int | None = None,
@@ -269,6 +291,7 @@ class SoggettiRepository:
         conditions: list[str] = [
             "(%s::bigint IS NULL OR s.tipo_soggetto_dettaglio_id = %s)",
             "(%s::boolean IS NULL OR s.da_verificare = %s)",
+            _SOGGETTO_NON_DI_PROCESSO_SQL,
         ]
         params.extend([
             tipo_soggetto_dettaglio_id, tipo_soggetto_dettaglio_id,
@@ -297,8 +320,8 @@ class SoggettiRepository:
                    ) AS ruoli,
                    COUNT(*) OVER () AS total_count
               FROM anagrafiche.soggetti s
-              JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = s.tipo_soggetto_dettaglio_id
-              JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
+              LEFT JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = s.tipo_soggetto_dettaglio_id
+              LEFT JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
              WHERE {" AND ".join(conditions)}
              ORDER BY {ordinamento}
              LIMIT %s OFFSET %s
@@ -403,14 +426,16 @@ class SoggettiRepository:
             row = cursor.fetchone()
             return str(row[0]) if row and row[0] else None
 
-    # Scopo: Dettaglio completo soggetto con tipo, natura, comune nascita.
+    # Scopo: Dettaglio completo soggetto con tipo, natura, comune nascita. Lo
+    #        stesso perimetro della lista: il soggetto senza natura si apre (tipo
+    #        e natura a NULL), quello di un processo automatico no.
     # ⛔ Le nature proponibili in modifica NON sono qui: le legge
     #    `nature_proponibili` dalla regola del DB (2026-11-15, K-3 di
     #    brief-db-cambio-natura-soggetto). Fino a quel giorno questa SELECT
     #    portava `tipi_modificabili_ids` («stessa macro-tipologia»), una
     #    seconda sede di una regola che il guard del cambio giudica da se'.
     def get_soggetto(self, soggetto_id: str) -> dict[str, Any] | None:
-        sql = """
+        sql = f"""
             SELECT s.id, s.ragione_sociale_completa, s.codice_fiscale,
                    s.partita_iva, s.cognome, s.nome, s.ragione_sociale,
                    -- Regime fiscale della controparte (I0/D8, 2026-08-29): saliti
@@ -435,13 +460,14 @@ class SoggettiRepository:
                    -- spegne solo `fn_verifica_soggetto`.
                    s.da_verificare
               FROM anagrafiche.soggetti s
-              JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = s.tipo_soggetto_dettaglio_id
-              JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
+              LEFT JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = s.tipo_soggetto_dettaglio_id
+              LEFT JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
               JOIN config.stati st ON st.id = s.stato_id
               LEFT JOIN config.comuni c ON c.id = s.comune_id
               LEFT JOIN config.province p ON p.id = c.provincia_id
              WHERE s.id = %s::uuid
-        """
+               AND {_SOGGETTO_NON_DI_PROCESSO_SQL}
+        """  # noqa: S608
         with connection.cursor() as cursor:
             cursor.execute(sql, [soggetto_id])
             return row_to_dict(cursor)

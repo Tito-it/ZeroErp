@@ -100,7 +100,7 @@ _CHIAVE_INDIRIZZI = "indirizzi"
 _CHIAVE_INDIRIZZI_RUOLI = "indirizzi_ruoli"
 _CHIAVI_INDIRIZZI_NATURA: frozenset[str] = frozenset({_CHIAVE_INDIRIZZI, _CHIAVE_INDIRIZZI_RUOLI})
 _INDIRIZZI_RUOLO_VOCE_KEYS: frozenset[str] = frozenset({"soggetto_ruolo_id", "indirizzi"})
-_UPDATE_SOGGETTO_KEYS: frozenset[str] = (
+UPDATE_KEYS_SOGGETTO: frozenset[str] = (
     SOGGETTO_UPDATE_COLS | frozenset(SOGGETTO_UPDATE_ALIAS) | {_CHIAVE_DATI_SOCIETARI}
     | _CHIAVI_INDIRIZZI_NATURA
 )
@@ -108,7 +108,7 @@ _UPDATE_SOGGETTO_KEYS: frozenset[str] = (
 # soggetto, dal binding del repository (le porte di creazione hanno gli stessi).
 # ⚠️ Stato intero: una chiave ASSENTE vale NULL come una chiave a null — il
 # verbo non distingue «non toccare» da «svuota» (B-2, team DB).
-_DATI_SOCIETARI_KEYS: frozenset[str] = DATI_SOCIETARI_COLS
+DATI_SOCIETARI_KEYS: frozenset[str] = DATI_SOCIETARI_COLS
 _MSG_REA_DUPLICATA = "Iscrizione REA gia' presente per un altro soggetto."
 # Il ripiego delle due porte di creazione per un'unicita' che la mappa non
 # riconosce. ⚠️ Non dice «CF duplicato»: il doppione dell'identificativo NON
@@ -406,7 +406,7 @@ class SoggettiService:
         from django.db import transaction
 
         _V.validate_allowed_keys(
-            payload, allowed=_UPDATE_SOGGETTO_KEYS, message="Payload soggetto non valido.",
+            payload, allowed=UPDATE_KEYS_SOGGETTO, message="Payload soggetto non valido.",
         )
         dati = self._normalizza_flag_fiscali(payload)
         ds_raw = dati.pop(_CHIAVE_DATI_SOCIETARI, None)
@@ -636,7 +636,7 @@ class SoggettiService:
         )
         assert isinstance(raw, dict)
         _V.validate_allowed_keys(
-            raw, allowed=_DATI_SOCIETARI_KEYS, message="Dati societari non validi.",
+            raw, allowed=DATI_SOCIETARI_KEYS, message="Dati societari non validi.",
         )
         return {
             "forma_giuridica_id": _V.optional_positive_int(raw, "forma_giuridica_id"),

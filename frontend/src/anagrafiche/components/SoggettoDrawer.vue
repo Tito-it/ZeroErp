@@ -660,6 +660,16 @@ async function handleSave() {
     // titoli IVA (brief-db-dati-fiscali-e-societari-del-soggetto §8.3).
     if (f.tipo_soggetto_dettaglio_id !== tipoCaricatoId.value) {
       payload.tipo_soggetto_dettaglio_id = f.tipo_soggetto_dettaglio_id
+      // Il soggetto SENZA natura si completa (D-R-36, 2026-12-21): il nome
+      // dell'altra famiglia si toglie, come non ci sarebbe alla nascita. Una
+      // ragione sociale rimasta su una persona fisica vince su cognome e nome
+      // (colonna generata), e il form di una persona non la mostra piu'.
+      // ⚠️ Solo da «nessuna natura»: fra due nature la famiglia non cambia.
+      if (tipoCaricatoId.value == null) {
+        Object.assign(payload, soggetto.isPF.value
+          ? { ragione_sociale: null }
+          : { cognome: null, nome: null })
+      }
       // Gli indirizzi che la natura nuova chiede, nello stesso salvataggio: il
       // backend li scrive dopo la natura (R-7). Un gruppo lasciato vuoto non
       // parte, e il rifiuto del guard dice che cosa manca.

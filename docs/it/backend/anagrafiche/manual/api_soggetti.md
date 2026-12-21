@@ -46,7 +46,7 @@ Restituisce l'elenco paginato dei soggetti con ricerca full-text e filtro per ti
 | `da_verificare` | bool | No | `true` / `false`: i soggetti nati da un'iscrizione e ancora (o non più) da verificare. Assente = tutti. Anche ordinabile (`order_by=da_verificare`) e nell'export (dal 2026-12-08, R-B7-1 del brief-db-accessi-area-clienti) |
 | `limit` | int | No | Righe per pagina (default 25, max 200) |
 | `offset` | int | No | Offset per paginazione |
-| `order_by` | string | No | `codice`, `ragione_sociale_completa` (default), `id_fiscale_univoco_cf_piva`, `tipo_descrizione`, `data_insert`; fuori whitelist → **400** `E_VALIDATION_INPUT` (dal 2026-10-20) |
+| `order_by` | string | No | `codice`, `ragione_sociale_completa` (default), `id_fiscale_univoco_cf_piva`, `tipo_descrizione`, `da_verificare`, `data_insert`; fuori whitelist → **400** `E_VALIDATION_INPUT` (dal 2026-10-20) |
 | `order_dir` | string | No | `asc` o `desc`. Se omessa: `asc`, salvo `data_insert` che parte `desc` |
 
 ### Risposta (200)
@@ -79,6 +79,13 @@ Restituisce l'elenco paginato dei soggetti con ricerca full-text e filtro per ti
   "meta": { "request_id": "..." }
 }
 ```
+
+**Il soggetto senza natura** è in elenco, con `tipo_descrizione`, `tipo_soggetto_dettaglio_id` e
+`natura_soggetto` a `null`: va visto per completarlo, perché finché la natura manca non riceve ruoli
+(`E_RUOLO_NATURA_TIPO_DET_NULL`). Non c'è invece il soggetto di un processo automatico, cioè chi **non ha
+natura** e ha un ruolo di un tipo che non la chiede (`config.tipi_ruoli.natura_richiesta = false`): non è
+un'anagrafica. La stessa regola vale per l'export e per il dettaglio (§3, dove è un 404). Dal 2026-12-21
+(D-R-36 di brief-db-reseller): prima il soggetto senza natura non compariva.
 
 ### Esempio
 
@@ -130,6 +137,19 @@ i tipi indirizzo obbligatori non compilati, secondo la matrice indirizzi del tip
 | `contatto.tipo_contatto_id` | int | Si | ID tipo contatto |
 | `contatto.unita_organizzativa_id` | int | No | ID unita' organizzativa |
 | `contatto.note` | string | No | Note |
+| `dati_societari` | object | No | Dati societari (società, enti e ditta individuale; dove la natura non li ammette li rifiuta il DB) |
+| `dati_societari.forma_giuridica_id` | int | No | ID forma giuridica |
+| `dati_societari.id_prov_iscri_rea` | int | No | Provincia iscrizione REA |
+| `dati_societari.iscrizione_rea` | string | No | Numero iscrizione REA |
+| `dati_societari.capitale_sociale` | decimal | No | Capitale sociale |
+| `dati_societari.socio_unico` | string | No | `SU` o `SM` (default da config) |
+| `dati_societari.liquidazione` | string | No | `LS` o `LN` (default da config) |
+| `dati_societari.destinatario_fe` | string | No | Destinatario fatturazione elettronica |
+| `dati_societari.pec_fatturazione` | string | No | PEC per fatturazione |
+| `dati_societari.codice_sdi` | string | No | Codice SDI |
+| `dati_societari.data_costituzione` | string (ISO) | No | Data di costituzione, `YYYY-MM-DD` |
+| `indirizzi` | array | No | Lista indirizzi (vedi sezione Indirizzi) |
+| `indirizzo` | object | No | Indirizzo singolo (alternativa a `indirizzi`) |
 
 > **Regola contatto inline (refactor 28-04-2026)**: il backend applica
 > `classify_contatto_payload` su `contatto`. Stati possibili:
@@ -156,18 +176,6 @@ i tipi indirizzo obbligatori non compilati, secondo la matrice indirizzi del tip
 > | `NONE` | societa', enti | ✅ | `E_SESSO_NON_AMMESSO` (400) |
 >
 > I due rifiuti portano `error.fields = ["sesso"]`; valgono anche sulla `PATCH`.
-| `dati_societari` | object | No | Dati societari (solo PG, vedi sotto) |
-| `dati_societari.forma_giuridica_id` | int | No | ID forma giuridica |
-| `dati_societari.id_prov_iscri_rea` | int | No | Provincia iscrizione REA |
-| `dati_societari.iscrizione_rea` | string | No | Numero iscrizione REA |
-| `dati_societari.capitale_sociale` | decimal | No | Capitale sociale |
-| `dati_societari.socio_unico` | string | No | `SU` o `SM` (default da config) |
-| `dati_societari.liquidazione` | string | No | `LS` o `LN` (default da config) |
-| `dati_societari.destinatario_fe` | string | No | Destinatario fatturazione elettronica |
-| `dati_societari.pec_fatturazione` | string | No | PEC per fatturazione |
-| `dati_societari.codice_sdi` | string | No | Codice SDI |
-| `indirizzi` | array | No | Lista indirizzi (vedi sezione Indirizzi) |
-| `indirizzo` | object | No | Indirizzo singolo (alternativa a `indirizzi`) |
 
 ### Risposta (200)
 
@@ -199,7 +207,7 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
       "telefono": "0212345678"
     },
     "indirizzo": {
-      "tipo_indirizzo_codice_interno": "SEDE",
+      "tipo_indirizzo_codice_interno": "RES",
       "toponomastica_id": 1,
       "descrizione_via": "Garibaldi",
       "civico": 10,
@@ -233,7 +241,7 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
     },
     "indirizzi": [
       {
-        "tipo_indirizzo_codice_interno": "SEDE",
+        "tipo_indirizzo_codice_interno": "SEDELEG",
         "toponomastica_id": 1,
         "descrizione_via": "Roma",
         "civico": 42,
@@ -290,7 +298,9 @@ scope emittente dell'operatore. `contatti`, `indirizzi` e `conti_bancari` escono
     "tipo_soggetto_dettaglio_id": 1,
     "tipo_descrizione": "Privato",
     "natura_soggetto": "PF",
-    "tipi_modificabili_ids": [1, 2],
+    "nature_proponibili": [
+      { "tipo_soggetto_dettaglio_id": 1, "ammessa": true, "motivo_codice": null, "motivi": [] }
+    ],
     "contatti": [
       {
         "id": 1,
@@ -320,6 +330,10 @@ scope emittente dell'operatore. `contatti`, `indirizzi` e `conti_bancari` escono
     "conti_bancari": [],
     "titoli_iva": [],
     "non_editable_fields": ["codice_fiscale"],
+    "can_elimina_dati_societari": true,
+    "can_elimina_dati_societari_reason": null,
+    "can_elimina_dati_societari_reason_key": null,
+    "can_elimina_dati_societari_dettaglio": null,
     "can_correggere_id_fiscale": true,
     "can_correggere_id_fiscale_reason": null,
     "can_correggere_id_fiscale_reason_key": null,
@@ -341,15 +355,19 @@ verificato (§15); le sue fatture non si emettono. `conti_bancari` ha la forma
 dei legami soggetto-conto (`id`, `conto_bancario_id`, `uso`, `predefinito`,
 `valido_dal`, `valido_al`, `intestazione_dichiarata`, `verificato`, `bloccato` e i
 dati del conto); `titoli_iva` la forma della lista titoli IVA
-([api_titoli_iva_soggetto.md](api_titoli_iva_soggetto.md)). Soggetto inesistente → 404
-`E_ANAG_NOT_FOUND`.
+([api_titoli_iva_soggetto.md](api_titoli_iva_soggetto.md)). Soggetto inesistente, o di un
+processo automatico (§1) → 404 `E_ANAG_NOT_FOUND`.
+
+Per il soggetto **senza natura** `tipo_soggetto_dettaglio_id`, `tipo_descrizione` e `natura_soggetto`
+sono `null`: la natura si completa con la PATCH (§4).
 
 ### Campi meta-info edit (refactor 28-04-2026)
 
 | Campo | Tipo | Descrizione |
 | --- | --- | --- |
-| `tipi_modificabili_ids` | int[] | ID dei `tipi_soggetto_dettaglio` ammessi in edit per questo soggetto (stessa natura del corrente). Il frontend filtra la dropdown con questa lista invece di ricostruire la regola `natura_soggetto`. |
+| `nature_proponibili` | object[] | Ogni natura di dettaglio col suo esito, da `anagrafiche.fn_nature_proponibili_soggetto` (la stessa check del guard): `tipo_soggetto_dettaglio_id`, `ammessa`, `motivo_codice` (il primo), `motivi` (tutti, nella forma di §13). Il frontend mostra la tendina da questa lista, le non ammesse spente col motivo. |
 | `non_editable_fields` | string[] | Lista dei campi anagrafici NON modificabili nello stato corrente (es. `["codice_fiscale", "partita_iva", "stato_id"]`), dal DB (`dbops.fn_non_editable_fields`). Il frontend spegne CF, P.IVA e stato da questa lista. Vuoto = niente bloccato. |
+| `can_elimina_dati_societari` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | «Elimina i dati societari»: il primo motivo di `anagrafiche.fn_check_elimina_dati_societari` (es. `E_DATI_SOCIETARI_NON_ELIMINABILI`). ⚠️ `true` anche quando non c'è niente da eliminare: il gesto si mostra solo con `dati_societari` valorizzato. |
 | `can_correggere_id_fiscale` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | La finestra di correzione dell'identificativo fiscale (dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_correzione_id_fiscale` (`E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`, `_ALTRA_AZIENDA`, `_GERARCHIA_CONTI`). È la **frase** che il form mostra sotto i tre campi spenti; **quali** campi sono spenti lo dice `non_editable_fields` (un campo vuoto si riempie anche a finestra chiusa, e senza il livello `TUTTO` i campi sono spenti senza un motivo qui). |
 | `can_verifica_soggetto` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | «Verifica» (§15, dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_verifica_soggetto` (`E_SOGGETTO_VERIFICA_FUORI_AZIENDA`: l'azienda di chi agisce non ha un conto del soggetto). Il livello `TUTTO` sul cliente la check non lo giudica: lo applica il verbo, e il frontend nasconde il gesto senza. Ha senso solo con `da_verificare` vero. |
 
@@ -388,16 +406,16 @@ natura) serve anche `TUTTO` su `indirizzo`, o è `403 E_PERMESSO_NEGATO`.
 
 | Campo | Tipo | Descrizione |
 |---|---|---|
-| `cognome` | string | Cognome (PF) |
-| `nome` | string | Nome (PF) |
-| `ragione_sociale` | string | Ragione sociale (PG) |
+| `cognome` | string / `null` | Cognome (PF) |
+| `nome` | string / `null` | Nome (PF) |
+| `ragione_sociale` | string / `null` | Ragione sociale (PG) |
 | `codice_fiscale` | string | Codice fiscale |
 | `partita_iva` | string | Partita IVA |
 | `stato_id` | int | Lo stato dell'identificativo fiscale (dal 2026-12-08). Si corregge con CF e P.IVA, nella stessa finestra; `null` → 400 `E_ANAG_VALIDAZIONE` (la colonna è NOT NULL) |
 | `sesso` | string | `M`, `F`, `X`; vuoto = `NULL`. Lo giudica il guard secondo `sesso_policy` (vedi la creazione) |
 | `data_nascita`, `comune_nascita_id` | string (ISO) / int | Dati di nascita (PF) |
 | `cliente_pa`, `split_payment` | string | `S` / `N` (minuscole e spazi normalizzati). Ammessi solo dove la natura lo dice (`cliente_pa_ammesso`, `split_payment_ammesso` del lookup dei tipi): altrimenti `E_CLIENTE_PA_NON_AMMESSO` / `E_SPLIT_PAYMENT_NON_AMMESSO` (400, `error.fields` = il flag) |
-| `tipo_soggetto_dettaglio_id` | int | La natura di dettaglio (fra i `tipi_modificabili_ids`). Cosa la natura nuova ammette — flag, forma giuridica, titoli IVA in vigore — lo giudicano i guard del DB |
+| `tipo_soggetto_dettaglio_id` | int | La natura di dettaglio (quelle `ammessa` di `nature_proponibili`). Cosa la natura nuova ammette — flag, forma giuridica, titoli IVA in vigore — lo giudicano i guard del DB |
 | `dati_societari` | object | La sezione dati societari, **stato intero**: crea o aggiorna la riga col verbo `anagrafiche.fn_scrivi_dati_societari`. Chiavi: `forma_giuridica_id`, `id_prov_iscri_rea`, `iscrizione_rea`, `capitale_sociale`, `socio_unico`, `liquidazione`, `destinatario_fe`, `pec_fatturazione`, `codice_sdi`, `data_costituzione`. Una chiave assente vale `null` |
 | `indirizzi` | array | Solo **col** `tipo_soggetto_dettaglio_id` (dal 2026-11-18, R-7 di brief-db-fornitore-privato-indirizzi): gli indirizzi del soggetto che la natura nuova chiede (`indirizzi_mancanti` di §13), nella forma della creazione (§7.2), **senza** la copia negli obbligatori |
 | `indirizzi_ruoli` | array | Come `indirizzi`, per i ruoli: `[{"soggetto_ruolo_id": int, "indirizzi": [...]}]`. Il ruolo dev'essere del soggetto |
@@ -407,6 +425,24 @@ sopra → 400 `E_ANAG_VALIDAZIONE`; un corpo vuoto (o con `dati_societari: {}`) 
 400 `E_ANAG_VALIDAZIONE` (dal 2026-10-20: prima 404, come un soggetto inesistente). ⚠️ Fa eccezione `dati_societari`:
 se c'e', porta la sezione **intera** (il verbo non distingue «non toccare» da
 «svuota»).
+
+**Completare la natura di un soggetto che non l'ha** (dal 2026-12-21, D-R-36 di brief-db-reseller): il
+nome della natura che non vale più va mandato a `null` nello stesso corpo — `ragione_sociale: null` verso
+una persona fisica, `cognome: null` e `nome: null` verso una società o un ente. ⚠️ Il backend non lo fa
+da sé: `ragione_sociale_completa` prende per prima la ragione sociale, e quella vecchia resterebbe il
+nome mostrato. Gli indirizzi che la natura chiede vanno in `indirizzi` (li elenca §13).
+
+```json
+{
+  "tipo_soggetto_dettaglio_id": 1,
+  "cognome": "Rossi",
+  "nome": "Mario",
+  "ragione_sociale": null,
+  "codice_fiscale": "RSSMRA80A01H501Z",
+  "sesso": "M",
+  "indirizzi": [{ "tipo_indirizzo_codice_interno": "RES", "indirizzo_dettaglio_id": 123 }]
+}
+```
 
 **Ordine e atomicita'** (dal 2026-10-10, brief-db-dati-fiscali-e-societari-del-soggetto):
 prima l'UPDATE del soggetto, poi il verbo dei dati societari, nella **stessa
@@ -729,8 +765,9 @@ Crea un nuovo indirizzo associato al soggetto. Il payload supporta due modalita'
 
 | Campo | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|
-| `tipo_indirizzo_codice_interno` | string | Si | Codice tipo indirizzo (es. `SEDE`, `SPED`, `AMMI`) |
+| `tipo_indirizzo_codice_interno` | string | Si | Codice tipo indirizzo (es. `SEDELEG`, `RES`, `FATT`, `SPED`) |
 | `indirizzo_dettaglio_id` | int | No | ID indirizzo dettaglio esistente |
+| `stradario_id` | int | No | ID di una via già nello stradario (al posto di `toponomastica_id` + `descrizione_via`) |
 | `toponomastica_id` | int | No | ID tipo strada (Via, Piazza, ecc.) |
 | `descrizione_via` | string | No | Nome della via |
 | `civico` | int | No | Numero civico |
@@ -743,6 +780,7 @@ Crea un nuovo indirizzo associato al soggetto. Il payload supporta due modalita'
 | `interno` | string | No | Interno |
 | `indirizzo_libero` | string | No | Indirizzo in testo libero (indirizzi esteri) |
 | `stato_id` | int | No | ID stato (per indirizzo libero) |
+| `locality`, `sublocality`, `administrative_area`, `postal_code` | string | No | Località, frazione, regione o provincia e codice postale dell'indirizzo libero, per uno stato senza catalogo dei comuni (altrimenti `comune_id` e `codice_postale_id`) |
 
 ### Risposta (200)
 
@@ -777,9 +815,12 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   "https://host/api/v1/anagrafiche/soggetti/a1b2c3d4-.../indirizzi/" \
   -d '{
-    "tipo_indirizzo_codice_interno": "SEDE",
-    "indirizzo_libero": "123 Main Street, New York, NY 10001",
-    "stato_id": 42
+    "tipo_indirizzo_codice_interno": "FATT",
+    "indirizzo_libero": "123 Main Street",
+    "stato_id": 42,
+    "locality": "New York",
+    "administrative_area": "NY",
+    "postal_code": "10001"
   }'
 ```
 
@@ -830,7 +871,7 @@ curl -s -X PUT -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   "https://host/api/v1/anagrafiche/soggetti/a1b2c3d4-.../indirizzi/1/" \
   -d '{
-    "tipo_indirizzo_codice_interno": "SEDE",
+    "tipo_indirizzo_codice_interno": "SEDELEG",
     "toponomastica_id": 1,
     "descrizione_via": "Verdi",
     "civico": 20,
@@ -1407,7 +1448,8 @@ ammette tutte; un ruolo con righe, anche spente o scadute, è vincolato.
 `nature_ammesse` è il riassunto: le nature (l'enum) che hanno almeno una natura di dettaglio ammessa,
 nell'ordine dell'enum. ⚠️ Non è la regola: «`PF` ammessa» non dice che il privato lo sia. Chi giudica un
 soggetto confronta il suo `tipo_soggetto_dettaglio_id` con `tipi_soggetto_dettaglio`, come fa la ricerca del
-`SoggettoResolver`, che mostra spento col motivo il soggetto di una natura non ammessa.
+`SoggettoResolver`, che mostra spento col motivo il soggetto di una natura non ammessa. Il soggetto senza
+natura ha un motivo suo, che nomina il ruolo: prima la natura, poi i ruoli (D-R-36, 2026-12-21).
 
 ⚠️ Fino al 2026-12-20 il BE leggeva la sola matrice (`fn_nature_ammesse_per_ruolo`) e filtrava le nature di
 dettaglio per macro-tipologia: per il reseller proponeva il privato, che il DB rifiutava al salvataggio. Fino

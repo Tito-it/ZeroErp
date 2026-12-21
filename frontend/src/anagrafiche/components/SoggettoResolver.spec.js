@@ -19,6 +19,11 @@
 //     «Crea nuovo» e' spento (al form va l'elenco VUOTO, non «nessun filtro»)
 //  4. nature ammesse: «Crea nuovo» acceso, al form vanno i loro id
 //  5. la ricerca torna PRIMA della config: il giudizio si rifa' all'arrivo
+//  6. il soggetto SENZA natura e' spento col suo motivo, che nomina il ruolo
+//     (D-R-36), non con «tipo non ammesso»
+//  7. senza un ruolo (la pratica) niente si giudica: ogni soggetto si sceglie
+//  8. la config non si legge: avviso, soggetti spenti SENZA motivo e «Crea
+//     nuovo» spento; «Riprova» la rilegge e il giudizio si rifa'
 // ------------------------------------------------------------
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -56,7 +61,7 @@ const soggetto = (id, dettaglio) => ({
 })
 
 // Scopo: il resolver aperto per il ruolo, con la ricerca gia' fatta.
-async function cerca(dettagliAmmessi) {
+async function cerca(dettagliAmmessi, results = [soggetto('a', PRIVATO), soggetto('b', DITTA)], tipoRuoloCodice = 'RE') {
   api.getConfigResolver.mockResolvedValue(risposta({
     tipo_ruolo: 'RE',
     nature_ammesse: dettagliAmmessi.length ? ['PF'] : [],
@@ -64,10 +69,8 @@ async function cerca(dettagliAmmessi) {
     default_tipo_soggetto_dettaglio_id: null,
     min_search_length: 3,
   }))
-  api.listSoggetti.mockResolvedValue(risposta({
-    results: [soggetto('a', PRIVATO), soggetto('b', DITTA)],
-  }))
-  const w = monta(SoggettoResolver, { visible: false, tipoRuoloCodice: 'RE' })
+  api.listSoggetti.mockResolvedValue(risposta({ results }))
+  const w = monta(SoggettoResolver, { visible: false, tipoRuoloCodice })
   await w.setProps({ visible: true })
   await flushPromises()
   await w.find('input').setValue('sogg')
@@ -142,8 +145,10 @@ describe('SoggettoResolver — la natura di dettaglio ammessa dal ruolo', () => 
     await w.find('input').setValue('sogg')
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
-    // Config non ancora arrivata: niente si sceglie, e al form nessun filtro.
+    // Config non ancora arrivata: niente si sceglie, senza un motivo falso.
     expect(righe(w).map(r => r.bloccato)).toEqual([true, true])
+    expect(righe(w).map(r => r.motivo)).toEqual([null, null])
+    expect(creaNuovo(w).attributes('disabled')).toBeDefined()
     expect(alForm(w)).toBeNull()
     arriva(risposta({
       tipo_ruolo: 'RE', nature_ammesse: ['PF'],
@@ -152,5 +157,52 @@ describe('SoggettoResolver — la natura di dettaglio ammessa dal ruolo', () => 
     }))
     await flushPromises()
     expect(righe(w).map(r => r.bloccato)).toEqual([true, false])
+  })
+
+  it('il soggetto senza natura e\' spento col suo motivo, non con «tipo non ammesso»', async () => {
+    const w = await cerca([PRIVATO, DITTA], [soggetto('a', null), soggetto('b', DITTA)])
+    expect(righe(w)).toEqual([
+      { bloccato: true, scelto: false, motivo: expect.stringContaining('resolver.natura_mancante') },
+      { bloccato: false, scelto: false, motivo: null },
+    ])
+    await w.findAll('li.resolver-suggestion')[0].trigger('click')
+    expect(righe(w)[0].scelto).toBe(false)
+  })
+
+  it('senza un ruolo niente si giudica: anche il soggetto senza natura si sceglie', async () => {
+    const w = await cerca([], [soggetto('a', PRIVATO), soggetto('b', null)], '')
+    expect(api.getConfigResolver).not.toHaveBeenCalled()
+    expect(righe(w).map(r => r.bloccato)).toEqual([false, false])
+    await w.findAll('li.resolver-suggestion')[1].trigger('click')
+    expect(righe(w)[1].scelto).toBe(true)
+  })
+
+  it('la config non si legge: avviso, nessun motivo falso, e «Riprova» la rilegge', async () => {
+    api.getConfigResolver.mockRejectedValueOnce(new Error('rete')).mockResolvedValueOnce(risposta({
+      tipo_ruolo: 'RE', nature_ammesse: ['PF'],
+      tipi_soggetto_dettaglio: [{ id: DITTA, natura_soggetto: 'PF' }],
+      default_tipo_soggetto_dettaglio_id: null, min_search_length: 3,
+    }))
+    api.listSoggetti.mockResolvedValue(risposta({ results: [soggetto('a', PRIVATO), soggetto('b', DITTA)] }))
+    const w = monta(SoggettoResolver, { visible: false, tipoRuoloCodice: 'RE' })
+    await w.setProps({ visible: true })
+    await flushPromises()
+    await w.find('input').setValue('sogg')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(w.text()).toContain('resolver.config_non_letta')
+    expect(righe(w)).toEqual([
+      { bloccato: true, scelto: false, motivo: null },
+      { bloccato: true, scelto: false, motivo: null },
+    ])
+    await w.findAll('li.resolver-suggestion')[1].trigger('click')
+    expect(righe(w)[1].scelto).toBe(false)
+    expect(creaNuovo(w).attributes('disabled')).toBeDefined()
+
+    await w.findAll('button').find(b => b.text().includes('common.retry')).trigger('click')
+    await flushPromises()
+    expect(w.text()).not.toContain('resolver.config_non_letta')
+    expect(righe(w).map(r => r.bloccato)).toEqual([true, false])
+    expect(creaNuovo(w).attributes('disabled')).toBeUndefined()
   })
 })
