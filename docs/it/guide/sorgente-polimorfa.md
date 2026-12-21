@@ -1,6 +1,6 @@
 # Sorgente polimorfa — da quale documento nasce una riga
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend, analisti funzionali
 >
@@ -15,7 +15,7 @@
 > * [script.fn_sorgente_chiave](/dbzero/script/funzioni/fn_sorgente_chiave) — il BB che scrive: da tipo e chiave, la coppia di colonne giusta
 > * [script.fn_sorgente_provenienza](/dbzero/script/funzioni/fn_sorgente_provenienza) — la porta dei verbi: dal codice del tipo e da una chiave, la terna da scrivere
 > * [script.trgfn_guard_sorgente](/dbzero/script/funzioni/trgfn_guard_sorgente) — il guard unico: forma, esistenza, riga del documento
-> * [script.fn_sorgente_documento](/dbzero/script/funzioni/fn_sorgente_documento) — il BB che risolve: id, uid e numero del documento
+> * [script.fn_sorgente_documento](/dbzero/script/funzioni/fn_sorgente_documento) — il BB che risolve: id, uid, numero e data del documento
 > * [script.trgfn_sorgente_in_uscita](/dbzero/script/funzioni/trgfn_sorgente_in_uscita) — che cosa succede ai figli quando si cancella l'origine
 > * [script.fn_get_sorgente_emittente_sr_id](/dbzero/script/funzioni/fn_get_sorgente_emittente_sr_id) — chi emette il documento di provenienza
 > * `script.fn_get_sorgente_controparte_sr_id` — di chi è il documento: la controparte e il suo conto
@@ -97,7 +97,7 @@ Nessuno scrive o legge la provenienza a mano: ogni domanda ha **un** pezzo che r
 | **che cosa scrivo?** (ho un tipo e una chiave qualsiasi, id o uid) | [`script.fn_sorgente_chiave`](/dbzero/script/funzioni/fn_sorgente_chiave) — restituisce la coppia `sorgente_id` / `sorgente_uid` da scrivere, traducendo la chiave dell'altra specie |
 | **che cosa scrivo, se il tipo lo conosco per codice?** (un verbo che genera righe da un documento) | [`script.fn_sorgente_provenienza`](/dbzero/script/funzioni/fn_sorgente_provenienza) — cerca il tipo per `codice_interno`, solleva se il codice non è un tipo, e passa il resto a `fn_sorgente_chiave`: restituisce la terna tipo, `sorgente_id`, `sorgente_uid` |
 | **è giusta?** (al momento di scrivere) | [`script.trgfn_guard_sorgente`](/dbzero/script/funzioni/trgfn_guard_sorgente) — il guard unico, montato su ogni tabella che dice «nasce da» |
-| **che documento è?** (id, uid, numero) | [`script.fn_sorgente_documento`](/dbzero/script/funzioni/fn_sorgente_documento) — una riga sempre, mai un errore: una provenienza che non si risolve fa sparire l'azione, non rompe la lista |
+| **che documento è?** (id, uid, numero, data) | [`script.fn_sorgente_documento`](/dbzero/script/funzioni/fn_sorgente_documento) — una riga sempre, mai un errore: una provenienza che non si risolve fa sparire l'azione, non rompe la lista |
 | **in che stato è?** | [`script.vw_stato_sorgente`](/dbzero/script/views/vw_stato_sorgente) — lo stato nel vocabolario comune |
 | **che documento è, e deve esserci?** | `script.fn_sorgente_documento_richiesto` — il documento e la sua tabella, oppure un errore: tipo sbagliato o spento, chiave mancante, documento che non esiste. È il primo passo comune delle tre domande qui sotto |
 | **chi lo emette?** | [`script.fn_get_sorgente_emittente_sr_id`](/dbzero/script/funzioni/fn_get_sorgente_emittente_sr_id) |
@@ -199,10 +199,15 @@ Un tipo nuovo in `config.sorgenti` dichiara anche **le sue parti**, col nome del
   non ha una controparte, come un inventario;
 * `altre_parti_selector`: le colonne delle altre parti, quando ci sono. Ognuna porta un ruolo.
 
-Nessuna funzione ha un elenco di documenti scritto dentro: chi chiede la controparte legge il
-catalogo. Una colonna dichiarata che non esiste, o che non porta ciò che deve, è un errore di
-catalogo: lo trova il presidio in CI, e la funzione che la legge solleva invece di rispondere
-vuoto.
+Dichiara poi **come lo si nomina**, sempre col nome della colonna: `label_selector` per il numero e
+`data_selector` per la data del documento. La data è un giorno, non un istante: la colonna
+dichiarata deve essere un `date`. Vuoti se il tipo non ha un numero o una data.
+
+Nessuna funzione ha un elenco di documenti scritto dentro: chi chiede la controparte, il numero o
+la data legge il catalogo. Una colonna dichiarata che non esiste, o che non porta ciò che deve, è un errore di
+catalogo: lo trova il presidio in CI. A runtime la funzione che legge le parti solleva invece di
+rispondere vuoto; quella che legge numero e data lascia vuota tutta la riga, id compreso, perché si
+veda.
 
 ## 8. Per chi costruisce grafi tra documenti (lineage, legami, proiezione)
 

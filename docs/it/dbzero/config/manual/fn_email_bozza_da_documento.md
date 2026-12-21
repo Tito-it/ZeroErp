@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `config.fn_email_bozza_da_documento`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,6 +39,8 @@ controparte, un destinatario proposto e i file della stampa allegati.
 ### Che cosa sceglie chi chiama
 
 * **L'ambito**: del reparto oppure personale. Chi non ha un reparto riceve sempre una bozza personale.
+  Con l'ambito vanno il reparto e l'account di posta: li decide `config.fn_email_ambito_bozza`, la stessa regola
+  di quando l'autore cambia l'ambito con `config.fn_email_bozza_modifica`.
 * **Il testo**: oggetto e corpo arrivano già composti. La funzione non sceglie il template e non sostituisce le
   variabili: lo fa l'applicazione, che conosce il documento da descrivere.
 
@@ -60,7 +62,7 @@ I limiti di numero e dimensione degli allegati valgono anche qui.
 * `E_EMAIL_AZIENDA_NON_SCELTA` — non si sta lavorando dentro una sola azienda.
 * `E_EMAIL_DOCUMENTO_SENZA_FILE` — il documento non ha un file da allegare.
 * `E_VALIDAZIONE` — manca l'ambito.
-* `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO` — l'ambito non è di un documento (per esempio `SISTEMA`): non lo sceglie una
+* `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` — l'ambito non è né di reparto né personale (per esempio `SISTEMA`): non lo sceglie una
   persona, è il chiamante che sbaglia.
 * Quelli dei verbi che compone: il permesso `invia_email`, i limiti degli allegati.
 
@@ -69,7 +71,8 @@ I limiti di numero e dimensione degli allegati valgono anche qui.
 ### Test
 
 * `db/pgtap/config/test-email-verbi-bozza-v1.sql` — la bozza di un documento: azienda, controparte, destinatario,
-  allegati, i due ambiti, i rifiuti.
+  allegati, i rifiuti.
+* `db/pgtap/config/test-email-bozza-ambito-v1.sql` — l'ambito: reparto e account che lo seguono, chi lo cambia.
 * `db/pgtap/dbops/test-azioni-riga-registro-v1.sql` — l'azione è iscritta col suo verbo e la sua check.
 
 ---

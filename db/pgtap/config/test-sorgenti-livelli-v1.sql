@@ -8,9 +8,10 @@
 --   dettaglio_fk_column), e il BB che li legge, config.fn_sorgente_livelli.
 --   Brief: brief-db-sorgente-documento-e-riga §7.2 lotto 0 (S-2, S-3, D-2, D-5).
 --   ChangeSet: 20261106-04 (colonne e CHECK), sorgenti.csv (80_data, mirror
---   20251002-21), 20261106-10 (config.fn_sorgente_livelli, fn_sorgente_tabella).
+--   20251002-21), 20261106-10 (config.fn_sorgente_livelli, fn_sorgente_tabella),
+--   20261220-23 (data_selector e documento_ha_data).
 --
--- Elenco test (plan 12):
+-- Elenco test (plan 13):
 --  1) le quattro colonne esistono
 --  2) i sei CHECK di forma esistono
 --  3) ⭐ ogni tabella delle righe dichiarata ha davvero la FK dichiarata verso la
@@ -26,6 +27,7 @@
 -- 10) fn_sorgente_livelli di un tipo che non esiste: nessuna riga
 -- 11) fn_sorgente_livelli dichiara ROWS 1
 -- 12) config.fn_sorgente_tabella e' invariata: ORDINE_VENDITA -> vendite.ordini
+-- 13) la colonna della data: presente sulla commessa (data_apertura), assente sulla mail
 --
 -- ⭐ Legge il SEED e il catalogo di PostgreSQL, non una popolazione: le righe le
 --   porta il CSV di 80_data, presente anche sul database ricostruito da zero.
@@ -37,7 +39,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(12);
+SELECT plan(13);
 
 -- 1) le colonne
 SELECT is(
@@ -186,6 +188,16 @@ SELECT results_eq(
         FROM config.fn_sorgente_tabella('ORDINE_VENDITA')$$,
     $$VALUES ('vendite', 'ordini', true)$$,
     '12) config.fn_sorgente_tabella(ORDINE_VENDITA) -> vendite.ordini, come prima');
+
+-- 13) la colonna della data del documento
+SELECT results_eq(
+    $$SELECT s.codice_interno::text, l.data_selector::text, l.documento_ha_data
+        FROM config.sorgenti s
+        CROSS JOIN LATERAL config.fn_sorgente_livelli(s.id) l
+       WHERE s.codice_interno IN ('COMMESSA', 'EMAIL')
+       ORDER BY 1$$,
+    $$VALUES ('COMMESSA', 'data_apertura', true), ('EMAIL', NULL, false)$$,
+    '13) fn_sorgente_livelli dice quale colonna porta la data, e se c''e''');
 
 SELECT * FROM finish();
 ROLLBACK;

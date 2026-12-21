@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_veste_utilizzabile`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -96,7 +96,8 @@ risposta dipende da ciò che la sessione vede: «non la vedo» e «non vale» da
 * **Super admin e profili**: `script.fn_is_super_admin_account`, `script.fn_identita_super_admin_senza_scadenza`
   (da cui passano i controlli dell'ultimo super admin), `script.fn_get_profili_accesso_applicabili`.
 * **Perimetro e scope**: `script.fn_get_identita_sr_perimetro`, `script.fn_get_identita_ba_perimetro`,
-  `script.fn_scope_identita_processo`, `ui.fn_lista_colonne_livello`.
+  `script.fn_scope_identita_processo`, `ui.fn_lista_colonne_livello`, `script.fn_get_uo_id_for_user` (il reparto
+  dell'operatore, per l'ambito delle mail).
 * **Credenziale**: `anagrafiche.fn_sync_auth_user_is_active` e il batch notturno
   `anagrafiche.fn_sync_auth_user_expired`.
 * **Viste e cruscotti**: `anagrafiche.vw_accessi_altri`, che la mostra come `utilizzabile` accanto allo stato della

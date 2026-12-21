@@ -967,7 +967,7 @@ brief DB, chiuso quel giorno.
 > incasso non riconosce il documento da un contatore, e la domanda vera non è
 > «quale fattura?» ma «quale rata?»*. Brief DB:
 > [brief-db-distinta-ricerca-rate.md](../../../dev/work-done/2026/brief-db-distinta-ricerca-rate.md);
-> piano BE/FE: [piano-be-fe-distinta-ricerca-rate.md](../../../dev/work-in-progress/piano-be-fe-distinta-ricerca-rate.md).
+> piano BE/FE: [piano-be-fe-distinta-ricerca-rate.md](../../../dev/work-done/2026/piano-be-fe-distinta-ricerca-rate.md).
 
 ### `GET /api/v1/pagamenti/rate/`
 

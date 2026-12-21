@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.email_outbox`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -95,6 +95,11 @@ Ogni bozza ha un `ambito`:
 * `REPARTO`: chi sta nel reparto della bozza, e il super admin. Vuole il reparto;
 * `OPERATORE`: chi l'ha creata, e il super admin. Vuole l'autore.
 
+Fra `REPARTO` e `OPERATORE` si può cambiare finché è una bozza, con `config.fn_email_bozza_modifica`, e lo può fare
+**solo l'autore**: passarla a personale la toglie dagli occhi dei colleghi. Il reparto e l'account di posta seguono
+l'ambito, con la regola di `config.fn_email_ambito_bozza`; chi non ha un reparto resta `OPERATORE`. Una bozza di
+sistema non cambia ambito.
+
 Le bozze `REPARTO` e `OPERATORE` sono di un'azienda, e si vedono e si scrivono solo **dentro quell'azienda**: il
 perimetro di chi guarda deve essere di una sola azienda, ed essere quella. Chi ne ha più di una, o tutte come il
 super admin, deve sceglierne una; senza, non vede posta d'azienda, nemmeno la propria.
@@ -117,6 +122,8 @@ tornata `DRAFT`, non si elimina: si annulla. Spedita, simulata, in partenza o an
 
 * `E_EMAIL_BOZZA_NOT_FOUND` — la bozza non esiste, o chi chiama non la vede: la stessa risposta nei due casi.
 * `E_EMAIL_NON_BOZZA` — la mail non è più in `DRAFT`.
+* `E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE` — cambia l'ambito chi non ha scritto la bozza.
+* `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` — si chiede un ambito diverso dai due, o si cambia una bozza di sistema.
 * `E_EMAIL_BOZZA_SENZA_DESTINATARIO` — si conferma una bozza senza destinatario.
 * `E_EMAIL_ACCOUNT_NON_CONFIGURATO` — alla conferma non c'è un account acceso da cui spedire.
 * `E_DELETE_EMAIL_CON_TENTATIVI` — si elimina una bozza che ha già un tentativo sul registro.
@@ -129,6 +136,7 @@ tornata `DRAFT`, non si elimina: si annulla. Spedita, simulata, in partenza o an
 
 * `db/pgtap/config/test-email-verbi-bozza-v1.sql` — i verbi: il permesso in ognuno, la nascita, la modifica, gli
   allegati e i loro limiti, la conferma, l'annullamento.
+* `db/pgtap/config/test-email-bozza-ambito-v1.sql` — l'ambito che cambia: chi lo può fare, che cosa lo segue.
 * `db/pgtap/config/test-email-esito-v1.sql` — la bozza chiusa dall'esito, e riportata a `DRAFT` sul fallimento.
 * `db/pgtap/config/test-email-colonne-forma-v1.sql` — il destinatario facoltativo in bozza, la controparte.
 * `db/pgtap/config/test-email-guard-solo-bozza.sql` — che cosa si può fare fuori dalla bozza.
@@ -142,6 +150,7 @@ tornata `DRAFT`, non si elimina: si annulla. Spedita, simulata, in partenza o an
 * 2026-09-11 — nasce `SIMULATA`: prima una mail solo mostrata a video risultava `SENT`.
 * 2026-12-20 — con la mail del documento stampato: la controparte, il destinatario facoltativo in bozza, i verbi come
   unica strada di scrittura, la posta dentro un'azienda scelta anche per il super admin, la lettura allargata.
+* 2026-12-21 — l'autore può cambiare l'ambito della sua bozza.
 
 ---
 

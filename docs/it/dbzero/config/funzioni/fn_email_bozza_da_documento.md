@@ -26,8 +26,9 @@ DECLARE
     v_tipo      documenti.documenti_generati.sorgente_tipo_id%TYPE;
     v_sorg_id   documenti.documenti_generati.sorgente_id%TYPE;
     v_sorg_uid  documenti.documenti_generati.sorgente_uid%TYPE;
-    v_ambito    config.email_outbox.ambito%TYPE := p_ambito;
+    v_ambito    config.email_outbox.ambito%TYPE;
     v_uo        config.unita_organizzative.id%TYPE;
+    v_account   config.email_outbox.email_account_id%TYPE;
     v_ruolo     anagrafiche.soggetti_ruoli.id%TYPE;
     v_dest      config.email_outbox.destinatario%TYPE;
     v_bozza_id  config.email_outbox.id%TYPE;
@@ -64,33 +65,12 @@ BEGIN
             'documento_generato_id', p_documento_generato_id,
             'reason',                v_motivi -> 0 ->> 'reason'));
 
-    -- 3) L'ambito: di reparto o personale. Chi non ha un reparto scrive a
-    --    nome suo. Due rifiuti diversi: l'ambito che manca e' un parametro
-    --    obbligatorio; l'ambito che c'e' ma non e' di un documento (SISTEMA)
-    --    e' un chiamante che bussa alla porta sbagliata.
-    IF p_ambito IS NULL THEN
-        PERFORM script.fn_log_and_raise_error(
-            'database', v_chi, 'E_VALIDAZIONE',
-            jsonb_build_object('documento_generato_id', p_documento_generato_id,
-                               'parametro',             'p_ambito'),
-            NULL::uuid,
-            'l''ambito della mail e'' obbligatorio');
-    END IF;
-
-    IF v_ambito NOT IN ('REPARTO', 'OPERATORE') THEN
-        PERFORM script.fn_log_and_raise_error(
-            'database', v_chi, 'E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO',
-            jsonb_build_object('documento_generato_id', p_documento_generato_id,
-                               'ambito',                p_ambito),
-            NULL::uuid,
-            p_ambito);
-    END IF;
-
-    v_uo := script.fn_get_uo_id_for_user(v_utente);
-
-    IF v_ambito = 'REPARTO' AND v_uo IS NULL THEN
-        v_ambito := 'OPERATORE';
-    END IF;
+    -- 3) L'ambito, il reparto e l'account: la regola di ogni bozza.
+    SELECT a.ambito, a.unita_organizzativa_id, a.email_account_id
+      INTO v_ambito, v_uo, v_account
+      FROM config.fn_email_ambito_bozza(
+               v_utente, p_ambito, v_chi,
+               jsonb_build_object('documento_generato_id', p_documento_generato_id)) a;
 
     -- 4) Di chi e' il documento, e a chi si propone di scrivere: il
     --    contatto predefinito della controparte, se ha un indirizzo.
@@ -109,14 +89,13 @@ BEGIN
         jsonb_strip_nulls(jsonb_build_object(
             'ambito',                 v_ambito,
             'emittente_fiscale_id',   v_emittente,
-            'unita_organizzativa_id', CASE WHEN v_ambito = 'REPARTO' THEN v_uo END,
+            'unita_organizzativa_id', v_uo,
             'soggetto_ruolo_id',      v_ruolo,
             'destinatario',           v_dest,
             'oggetto',                p_oggetto,
             'corpo_html',             p_corpo_html,
             'corpo_testo',            p_corpo_testo,
-            'email_account_id',       (config.fn_resolve_email_account(
-                                           CASE WHEN v_ambito = 'REPARTO' THEN v_uo END) ->> 'id')::integer,
+            'email_account_id',       v_account,
             'email_template_id',      p_email_template_id,
             'contesto_json',          COALESCE(p_contesto_json, '{}'::jsonb))));
 
@@ -135,7 +114,7 @@ END
 $function$
 
 COMMENT ON FUNCTION config.fn_email_bozza_da_documento(p_documento_generato_id bigint, p_ambito character varying, p_oggetto text, p_corpo_html text, p_corpo_testo text, p_email_template_id integer, p_contesto_json jsonb)
-IS 'Verbo: prepara la bozza della mail che spedisce un documento stampato, e ne ritorna l''id. Oggetto e corpo arrivano gia'' resi da chi chiama, che ha chiesto il template a config.fn_resolve_email_template e lo ha reso col suo motore; p_email_template_id e p_contesto_json ne lasciano la traccia sulla bozza. La bozza prende dal documento l''azienda e la controparte (script.fn_get_sorgente_controparte_sr_id); l''ambito e'' REPARTO o OPERATORE, e REPARTO per chi non ha un reparto diventa OPERATORE; l''account e'' quello del reparto. Il destinatario e'' il contatto predefinito della controparte fra quelli di config.fn_email_destinatari_proposti, se ha un indirizzo; altrimenti la bozza nasce senza destinatario, e lo scrive l''operatore. Allegati: il file principale e gli allegati della stampa, con config.fn_email_bozza_allega_documento (limiti di numero e peso, formato, azienda e controparte compresi). Rifiuti: il documento che non esiste o non si vede (E_EMAIL_DOCUMENTO_NON_TROVATO); il primo motivo di script.fn_check_invia_email_documento (azienda non scelta, stampa senza file); l''ambito che manca (E_VALIDAZIONE) e un ambito che non e'' di un documento, come SISTEMA (E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO). Permesso: l''azione invia_email. E'' il verbo dell''azione INVIA_EMAIL_DOCUMENTO in config.azioni_riga. INVOKER: compone config.fn_email_bozza_crea.';
+IS 'Verbo: prepara la bozza della mail che spedisce un documento stampato, e ne ritorna l''id. Oggetto e corpo arrivano gia'' resi da chi chiama, che ha chiesto il template a config.fn_resolve_email_template e lo ha reso col suo motore; p_email_template_id e p_contesto_json ne lasciano la traccia sulla bozza. La bozza prende dal documento l''azienda e la controparte (script.fn_get_sorgente_controparte_sr_id); l''ambito e'' REPARTO o OPERATORE, e con lui il reparto e l''account, li decide config.fn_email_ambito_bozza (REPARTO per chi non ha un reparto diventa OPERATORE). Il destinatario e'' il contatto predefinito della controparte fra quelli di config.fn_email_destinatari_proposti, se ha un indirizzo; altrimenti la bozza nasce senza destinatario, e lo scrive l''operatore. Allegati: il file principale e gli allegati della stampa, con config.fn_email_bozza_allega_documento (limiti di numero e peso, formato, azienda e controparte compresi). Rifiuti: il documento che non esiste o non si vede (E_EMAIL_DOCUMENTO_NON_TROVATO); il primo motivo di script.fn_check_invia_email_documento (azienda non scelta, stampa senza file); l''ambito che manca (E_VALIDAZIONE) e un ambito che non e'' di un documento, come SISTEMA (E_EMAIL_BOZZA_AMBITO_NON_AMMESSO). Permesso: l''azione invia_email. E'' il verbo dell''azione INVIA_EMAIL_DOCUMENTO in config.azioni_riga. INVOKER: compone config.fn_email_bozza_crea.';
 ```
 
 </div>

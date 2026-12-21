@@ -150,7 +150,7 @@ classe ha una data nota (età sconosciuta ≠ 0 giorni).
   `classe = 'ANOMALIA'` (COALESCE in vista), mai perso; simmetricamente il
   service accoda le classi sconosciute nel riepilogo.
 - **Anzianità v1 = proxy data documento** (`data_riferimento` per area:
-  data preventivo/ordine, catena emissione offerte, mese esploso contratti,
+  data preventivo/ordine/offerta, mese esploso contratti,
   competenza commesse). Il timestamp di transito (DL-5) non serve al backlog:
   i suoi elementi non sono ancora transitati.
 - **Scope emittente — interamente DB-side**: RLS invoker sulle aree documentali

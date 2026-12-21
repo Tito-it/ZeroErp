@@ -1,10 +1,12 @@
 # Brief DB — La mail del documento stampato, giro 1: controparte, allegato dalla stampa, chi vede tutto, i verbi
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-20
+## ⏭️ Chi riparte — aggiornato al 2026-12-21
 
-**Riparte: il team DB, con le due richieste del §7-bis** (la data del documento; l'ambito in composizione). Il giro
-BE e il giro FE sono **fatti il 2026-12-20**, da committare (§7-bis); le due scelte di posto dello storico le ha
-confermate Tid lo stesso giorno.
+**Riparte: il team BE/FE**, con le richieste del §7-quater. Il giro DB del §7-ter è **applicato e committato il
+2026-12-21**: dodici changeSet `20261220-16 … -27`, i CSV e la baseline B-7; migrazione, pgTAP verdi e doc auto-generata
+rigenerata da Tid, dopo la `/verifica-db`. D-34 … D-40 sono accolte come proposte da Tid lo stesso giorno.
+Stato, prove e limiti nel §7-ter.3. Il giro BE e il giro FE sono fatti e committati il
+2026-12-20 (`637e6dbbe`, §7-bis); le due scelte di posto dello storico le ha confermate Tid lo stesso giorno.
 
 Il lato DB è **chiuso e applicato il 2026-12-20**: lotti **A … H**, il preambolo comune del lotto C e la D-33,
 quaranta changeSet `20261219-26 … -65`. Migrazione applicata, pgTAP verdi e doc auto-generata rigenerata da Tid lo
@@ -81,16 +83,23 @@ poi i lotti A … H (§5).
 | 2 | ✅ sessione DB | Il giro: pgTAP rossi, changeSet per lotti, prova sullo scratch, doc `manual/` e guide. Lotti A … H (2026-12-20) | §5, §5-bis, §6 | — |
 | 2-bis | ✅ sessione DB | Il preambolo comune del lotto C in un BB; `-28`, `-29` riscritti, la gemella sul BB (2026-12-20) | nota in testa, §5-bis.3 | — |
 | 3 | ~~sessione DB~~ | ~~`/verifica-db`, in una sessione nuova~~: non fatta, decisione di Tid (2026-12-20) | — | — |
-| 4 | ✅ Tid | Apply, pgTAP verdi, doc auto-generata (2026-12-20). Resta il commit | — | — |
-| 5 | ⏭️ team BE/FE, **BE e FE fatti il 2026-12-20** (restano due richieste al DB, §7-bis) | Il giro BE e il giro FE dell'analisi, con le richieste del §7 | analisi §6.2, §6.3; qui §7 (7-bis) | — |
-| 6 | sessione DB | Archiviazione di questo brief; l'analisi resta aperta fino al collaudo | — | 5 |
+| 4 | ✅ Tid | Apply, pgTAP verdi, doc auto-generata, commit (2026-12-20) | — | — |
+| 5 | ✅ team BE/FE, **BE e FE fatti e committati il 2026-12-20** (due richieste al DB, §7-bis) | Il giro BE e il giro FE dell'analisi, con le richieste del §7 | analisi §6.2, §6.3; qui §7 (7-bis) | — |
+| 5-bis | ✅ sessione DB | Le due richieste del §7-bis analizzate sul catalogo; D-34 … D-39 proposte (2026-12-20) | §7-ter | — |
+| 5-ter | ✅ Tid | D-34 … D-40 accolte come proposte, e il via al giro (2026-12-21) | §7-ter | — |
+| 5-quater | ✅ sessione DB | Il giro: la data dell'offerta, la data nel catalogo, l'ambito in composizione; dodici changeSet, pgTAP, CSV, guide e `manual/` (2026-12-21) | §7-ter.3 | — |
+| 5-quinquies | ✅ Tid | `/verifica-db`, apply, pgTAP verdi, doc auto-generata, commit (2026-12-21) | §7-ter.3 | — |
+| 5-sexies | ⏭️ team BE/FE | La data dell'offerta, `documento_data` nella mail, l'ambito nel drawer, i codici nuovi | §7-quater | 5-quinquies |
+| 5-septies | sessione DB | Le righe del catalogo liste per la data dell'offerta (liste 6 e 90) | §7-quater | 5-sexies, la whitelist del BE |
+| 6 | sessione DB | Archiviazione di questo brief; l'analisi resta aperta fino al collaudo | — | 5-septies |
 
-**Decisioni aperte di Tid:** nessuna. Prese: D-33, la (b) (2026-12-20, §5-bis.3); D-28 … D-32, come proposte (2026-12-20, §3-ter); D-11 … D-14, come proposte (2026-12-19), con
+**Decisioni aperte di Tid:** nessuna. Prese: D-34 … D-40, come proposte (2026-12-21, §7-ter); D-33, la (b) (2026-12-20, §5-bis.3); D-28 … D-32, come proposte (2026-12-20, §3-ter); D-11 … D-14, come proposte (2026-12-19), con
 la D-12 e la D-13 corrette dalla verifica (§3); la correzione del COMMENT di `fn_get_sorgente_emittente_sr_id` entra
 nel giro (2026-12-19, §5 lotto H); D-15 (a, b, c) … D-27, come proposte (2026-12-20, §3-bis), con la D-11, la D-15c,
 la D-21 e la D-25 corrette dalla seconda verifica (§2.7 W8, W6, W2, W9).
-**Da committare:** niente finché il giro non è verificato (`/verifica-db`): i file dei lotti A … H (§5-bis.1), le
-guide, le pagine `manual/` e questo brief restano nell'albero di lavoro. Il commit lo decide Tid.
+**Da committare:** il giro del §7-ter (2026-12-21): changeSet `20261220-16 … -27`, CSV, pgTAP, guide, `manual/`, baseline
+B-7 e questo brief. I lotti A … H, il giro BE/FE e
+`20261220-15` sono committati e mergiati (PR #522). Il commit lo decide Tid.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-19, su richiesta di Tid. **A chi:** Tid, poi la sessione DB
 > che costruisce, poi il team BE/FE.
@@ -170,10 +179,13 @@ guide, le pagine `manual/` e questo brief restano nell'albero di lavoro. Il comm
   * ~~`/verifica-db` in una sessione nuova~~: non fatta, decisione di Tid — 2026-12-20
   * [x] Apply, pgTAP come applicazione verdi, doc auto-generata rigenerata (Tid) — 2026-12-20
   * [x] Commit del giro DB — 2026-12-20
-  * [ ] Push (Tid)
-* **Fase 3 — Le richieste al BE/FE** (§7): ⏭️ qui si riparte
-  * [ ] Giro BE (analisi §6.2, qui §7)
-  * [ ] Giro FE (analisi §6.3, qui §7)
+  * [x] Push (Tid), PR #522
+* **Fase 3 — Le richieste al BE/FE** (§7)
+  * [x] Giro BE (analisi §6.2, qui §7) — 2026-12-20
+  * [x] Giro FE (analisi §6.3, qui §7) — 2026-12-20
+  * [x] Secondo giro DB: data dell'offerta, data nel catalogo, ambito in composizione (§7-ter) — 2026-12-21
+  * [ ] Secondo giro BE/FE (§7-quater): ⏭️ qui si riparte
+  * [ ] Le righe del catalogo liste per la data dell'offerta (sessione DB), dopo la whitelist del BE
   * [ ] Archiviazione di questo brief (sessione DB), dopo i due giri
 
 ---
@@ -1157,5 +1169,195 @@ dei metodi sono quelli letti nel BE il 2026-12-20 (`email_repository.py`, `email
   * ⚠️ **Non provato:** il job vero (`send_pending_emails`) che chiude l'esito di una mail di reparto come
     applicazione (§5-bis.2); il drawer in un browser.
 * ⏭️ **Resta**: la data del documento (richiesta al DB qui sopra) e l'ambito in composizione (idem).
+
+### 7-ter. Le due richieste del §7-bis, analizzate dalla sessione DB — 2026-12-20
+
+Letto sul catalogo di dbdev (`pg_get_functiondef`, `pg_depend`, `prosrc`) e, per i lettori, sul codice BE in sola
+lettura. Le scelte qui sotto le ha accolte Tid, come proposte, il 2026-12-21; il giro scritto è nel §7-ter.3.
+
+**Guide** (`scripts/guide_coinvolte.py --oggetti config.sorgenti script.fn_sorgente_documento
+config.fn_email_bozza_modifica config.fn_email_bozza_crea config.email_outbox`, 7 guide):
+[gestione-mail](../../guide/gestione-mail.md) **indietro** su tutte e due (dice che la data «il catalogo non la
+dichiara ancora» e che «la bozza non cambia ambito dopo la nascita»): si aggiorna nel giro.
+[sorgente-polimorfa](../../guide/sorgente-polimorfa.md) **indietro**: il BB rende id, uid e numero, non la data; si
+aggiorna nel giro. Le altre cinque (automazione-db, fatturazione, gestione-commesse, gestione-pratiche,
+modello-documento-di-vendita) entrano per `config.sorgenti` e il giro non ne tocca il modello: **coerenti**.
+
+#### 7-ter.1 La data del documento
+
+> ⚠️ **Riscritto il 2026-12-21** dopo la domanda di Tid: «all'offerta manca la data?». Nella prima stesura (2026-12-20)
+> D-34 ammetteva una colonna `timestamptz`, convertita nel giorno dell'azienda con `script.fn_giorno_operativo`, per
+> dare all'offerta la sua `data_emissione`. Scartato: il difetto è dell'offerta, non del catalogo (D-40). Con
+> l'offerta allineata, ogni data dichiarata è un `date`, e la conversione col fuso non serve più.
+
+**Il fatto.** Preventivo, contratto, ordine, bolla e fattura hanno la data del documento: `data date NOT NULL
+DEFAULT script.fn_data_operativa()`, e la revisione del preventivo nasce con la data del giorno. L'offerta no: ha solo
+gli istanti dei passaggi di stato (`data_emissione`, `data_accettazione`, `data_rifiuto`, `data_annullamento`,
+`timestamptz`, NULL finché il passaggio non c'è), e la sua stampa mostra `offerta.data_emissione`. È nata così con
+l'analisi DB dell'offerta (`work-done/2026/analisi-offerta-commerciale-db.md`): nessuna decisione la dice voluta. Un
+istante di passaggio non è la data del documento.
+
+* **D-40 (accolta, 2026-12-21)** — **l'offerta prende la data del documento, come gli altri**: `vendite.offerte_commerciali.data
+  date NOT NULL DEFAULT script.fn_data_operativa()`. La revisione nasce con la data del giorno, come quella del
+  preventivo. Le offerte che ci sono prendono il giorno operativo di `data_emissione`, se emesse, altrimenti di
+  `data_insert`. `data_emissione` resta com'è: è l'istante dell'emissione, non la data. Ricadute BE/FE: la data nel
+  form, nella lista e nel dettaglio dell'offerta, e il contesto della stampa (`offerta.data`). Il modello di stampa
+  dell'offerta e le copie degli emittenti passano a `offerta.data` in un secondo tempo, dopo il builder: fino ad
+  allora stampano `data_emissione` come oggi.
+* **D-34 (accolta, 2026-12-21)** — `config.sorgenti.data_selector`, `varchar(63)` nullable, coi `CHECK` di forma della gemella
+  (identificatore; solo sotto una `target_table`). La colonna dichiarata è un `date`. Colonna assente o di un altro
+  tipo = difetto di catalogo: cade la riga intera, come per l'etichetta.
+* **D-35 (accolta, 2026-12-21)** — i valori nel CSV:
+
+  | Tipo | Colonna |
+  | --- | --- |
+  | `PREVENTIVO`, `CONTRATTO`, `ORDINE_VENDITA`, `DDT_VENDITA`, `FATTURA`, `RESO_VENDITA`, `ORDINE_ACQUISTO`, `DDT_ACQUISTO`, `INVENTARIO`, `RETTIFICA`, `TRASFERIMENTO`, `OFFERTA_COMMERCIALE` (D-40) | `data` |
+  | `COMMESSA` | `data_apertura` |
+  | `RICEVUTA` | `data_emissione` (un `date`) |
+  | `DISTINTA_INCASSO` | `data_contabile` (accolta; ha anche `data_registrazione` e `data_conferma`) |
+  | `EVENTO_ASSET` | NULL: un evento interno, con un istante (`data_evento`) e non una data di documento |
+  | `ATTIVITA_CONSUMI` | NULL: non ha una data sua, ha un periodo |
+  | `EMAIL` | NULL: la data della mail è l'invio, e la bozza non ce l'ha |
+
+> **Com'è andata (2026-12-21):** le firme cresciute sono due, non tre; vedi §7-ter.3.
+
+**La forma, senza scelte.** Tre firme di ritorno crescono in coda, quindi `DROP` + `CREATE` (linee-guida-sql §5f):
+`config.fn_sorgente_livelli` (+ `data_selector`, + `documento_data_tipo regtype`, NULL se la colonna non c'è),
+`script.fn_sorgente_documento` (+ `documento_data date`), `script.fn_sorgente_documento_da_chiave` (+
+`documento_data`; è `BEGIN ATOMIC` sopra la precedente, si toglie e si ricrea nello stesso changeSet). Lettori al
+2026-12-20: nel DB 10 funzioni chiamano `fn_sorgente_documento` e 6 `fn_sorgente_livelli`, **tutte per nome di
+colonna**; nel BE `resi_repository.get_stato_e_ddt_origine` e `email_repository.dati_invio_documento`, per nome.
+Nessuno si rompe. Presidi: `config/test-sorgenti-livelli-v1`, `script/test-sorgente-documento-e-chiave-v1`, e
+`config/test-grammatica-catalogo-sorgenti-entita-v1` per il seed (la colonna esiste ed è `date`).
+Al BE: `documento_data` in `dati_invio_documento`, e il formato con cui la scrive nel testo.
+
+#### 7-ter.2 L'ambito in composizione
+
+**I fatti.** Oggi l'ambito decide tre colonne insieme: `ambito`, `unita_organizzativa_id` (il reparto, per
+`REPARTO`) e `email_account_id` (`config.fn_resolve_email_account` sul reparto, o l'account di sistema). Alla nascita
+le ricava `fn_email_bozza_da_documento`, dall'utente che chiama. La policy `rls_email_outbox_ambito` fa vedere e
+scrivere una bozza `REPARTO` a chi è di quel reparto, una `OPERATORE` solo al suo autore (`creato_da_user_id`), in
+`USING` e in `WITH CHECK`.
+
+* **D-36 (accolta, 2026-12-21)** — **l'ambito lo cambia solo l'autore della bozza.** Un collega di reparto che la passa a
+  personale la farebbe dell'autore e la perderebbe: oggi lo fermerebbe la `WITH CHECK` con un 42501 grezzo. Il
+  verbo lo rifiuta prima, con un codice nuovo (`E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE`). Con l'autore che chiama, «il
+  reparto ricavato come alla nascita» è il suo.
+* **D-37 (accolta, 2026-12-21)** — **chi non ha un reparto e chiede `REPARTO` la riceve `OPERATORE`**, con la regola della
+  nascita, e non un rifiuto: una domanda, una risposta. La regola passa in un BB (regola del 2:
+  `fn_email_bozza_da_documento` e il verbo di modifica), che dato utente e ambito chiesto rende ambito, reparto e
+  account. Il drawer rilegge la bozza e mostra l'ambito vero.
+  *Alternativa:* il rifiuto in modifica; la nascita resta col ripiego.
+* **D-38 (accolta, 2026-12-21)** — **l'account segue l'ambito**: al cambio si ricalcola come alla nascita (reparto → il suo
+  account o quello di sistema; personale → quello di sistema). Ambito uguale a quello di prima: niente si muove.
+* **D-39 (accolta, 2026-12-21)** — **si sceglie fra `REPARTO` e `OPERATORE`.** Un `SISTEMA` chiesto, o una bozza `SISTEMA` da
+  cambiare, è rifiutato. Il codice di oggi (`E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`) dice «la mail di un documento»,
+  mentre il verbo di modifica vale per ogni bozza: proposto un codice generico (`E_EMAIL_BOZZA_AMBITO_NON_AMMESSO`),
+  che usano tutti e due i verbi, ritirando quello del documento; oppure il codice di oggi riscritto nel testo.
+  Il BE ha già quel codice nella tassonomia (§7): la scelta gli cambia un nome.
+
+Al BE: niente per la PATCH (passa intera al verbo); i codici nuovi in policy e ripieghi. Al FE: la scelta nel
+drawer, e la bozza riletta dopo la modifica.
+
+#### 7-ter.3 Il giro scritto — 2026-12-21
+
+**Applicato il 2026-12-21** (Tid: migrazione, pgTAP verdi, doc auto-generata rigenerata). Prima dell'apply, provato con
+`scripts/prova_changeset.py` sullo scratch (`zeroerp_ruoli`), tutto in `ROLLBACK`.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261220-16` | `vendite.offerte_commerciali.data`, nuda: un default nell'`ADD COLUMN` leggerebbe il fuso prima del suo seed |
+| `-17` | i valori delle offerte esistenti: giorno operativo di `data_emissione`, senza emissione di `data_insert` |
+| `-18` | `DEFAULT script.fn_data_operativa()` e `NOT NULL` |
+| `-19` | `data` nel lucchetto fuori bozza (`E_DOC_IDENTITA_FUORI_BOZZA`). Dopo il `-17`: le offerte emesse lo rifiuterebbero |
+| `-20` | `data` in coda a `vendite.vw_offerte_commerciali_lista` |
+| `-21` | `vendite.vw_dash_fatturazione_offerte`: `data_riferimento` è la data dell'offerta, come nel preventivo |
+| `-22` | `config.sorgenti.data_selector` e i due `CHECK`; i valori dal CSV, col mirror `20251002-21` esteso |
+| `-23` | `config.fn_sorgente_livelli`: `data_selector`, `documento_ha_data` |
+| `-24` | `script.fn_sorgente_documento`: `documento_data` |
+| `-25` | `config.fn_email_ambito_bozza`, la regola sola di ambito, reparto e account |
+| `-26` | `config.fn_email_bozza_da_documento` la chiede al BB |
+| `-27` | `config.fn_email_bozza_modifica` ammette `ambito` |
+
+CSV: `sorgenti` (la colonna nuova), `codici_errore` (due codici nuovi, uno ritirato), `messaggi_errore` (id 1737, 1738).
+Baseline B-7: esce la riga del codice ritirato, entra `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` (`ENUM,VALORE_ATTESO`, 2 punti:
+l'ambito chiesto fuori elenco, e la bozza di sistema da cambiare).
+
+**Dove il giro si scosta dall'analisi:**
+
+* **Il ponte non rende la data.** `script.fn_sorgente_documento_da_chiave` tiene la sua firma: sotto ha
+  `vendite.fn_get_sorgente_documento_ref` e la vista `vendite.vw_dash_competenza_gruppi`, e nessuno di loro chiede la
+  data. Nel `-24` si stacca con un corpo provvisorio e si riattacca con lo stesso di prima; la vista non si tocca.
+* **`documento_ha_data boolean`**, non il tipo della colonna: con D-40 la domanda è una sola, «c'è ed è un `date`?».
+* **Il mese di competenza dell'offerta** nella dashboard è quello di `validita_dal`, che è `NOT NULL`: i ripieghi su
+  emissione e inserimento non si raggiungevano, e se ne vanno. ⚠️ Cambia invece l'**anzianità delle offerte in bozza**:
+  contava dall'inizio della validità, ora dalla data del documento.
+* **Le righe del catalogo liste non sono in questo giro.** Come per `listino_versione_bloccata` (2026-12-17): prima la
+  whitelist dell'ordinamento nel BE, poi la riga del CSV. Al contrario, l'ordinamento sarebbe rifiutato e il test BE
+  che confronta catalogo e whitelist rosso.
+* **`E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE` è `NON_PERMESSO`** (403): il diritto manca, e non dipende dallo stato della bozza.
+
+**Garanzie che cambiano:** il codice `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO` non esce più (al 2026-12-21 nessun lettore in
+`backend/` né `frontend/`); la data di un'offerta emessa non si cambia, mentre prima non esisteva.
+
+**Prove** (scratch, 2026-12-21): il riporto del `-17` su un'offerta emessa e una in bozza costruite prima; pgTAP nuovi
+`vendite/offerte_commerciali/test-offerta-data-documento-v1` (8) e `config/test-email-bozza-ambito-v1` (15); estesi
+`config/test-grammatica-catalogo-sorgenti-entita-v1` (17), `config/test-sorgenti-livelli-v1` (13),
+`script/test-sorgente-documento-e-chiave-v1` (32); adeguati `vendite/test-testata-dopo-emissione-v1` e
+`config/test-email-verbi-bozza-v1`. Verdi, coi pgTAP vicini (offerta, dashboard, provenienza, mail): nessun rosso nuovo.
+
+**Che cosa la prova sullo scratch non copriva:** il caricatore dei CSV (i valori erano simulati con un `UPDATE` o un `INSERT`); il runner
+come applicazione (sullo scratch si gira da proprietario; per l'ambito con la RLS di `email_outbox` forzata: senza, il caso 17 di
+`test-email-verbi-bozza-v1` è rosso, come prima del giro); la suite intera; il riporto del `-17` sulle offerte vere di dbdev.
+I dodici rollback sono stati eseguiti in ordine inverso, e i pgTAP di prima tornano verdi.
+
+**Riletto su dbdev dopo l'apply (2026-12-21):** i dodici changeSet risultano eseguiti; le 17 offerte hanno la data attesa dal
+`-17`, comprese le 5 senza emissione (dalla data di inserimento); i valori dei CSV sono caricati.
+
+**Verifica in una sessione nuova (`/verifica-db`, 2026-12-21).** Corretto prima dell'apply:
+
+* il `COMMENT` di `script.fn_sorgente_documento_da_chiave` nel `-24` partiva da una versione vecchia: ripreso quello vivo
+  (le chiavi che sono testo per costruzione), anche nel rollback;
+* il super admin vede ogni bozza dell'azienda scelta, ma non ne cambia l'ambito (D-36 dice «solo l'autore»): lo dicono ora
+  il `COMMENT` del `-27`, il codice e il messaggio, la guida della mail, e lo prova il caso 15 di `test-email-bozza-ambito-v1`;
+* la data dell'offerta nelle pagine `manual/` che descrivevano ancora il ripiego sull'emissione:
+  `vw_dash_fatturazione_offerte`, `vw_dash_backlog_documenti`, `vw_offerte_commerciali_lista`, `fn_crea_revisione_offerta`, e
+  `api_dashboard_backlog.md`.
+
+**Guide verificate** (`scripts/guide_coinvolte.py` sugli oggetti del giro): `gestione-mail`, `sorgente-polimorfa` e
+`gestione-offerte-commerciali` indietro, aggiornate; `automazione-db`, `fatturazione`, `gestione-commesse`,
+`gestione-pratiche` e `modello-documento-di-vendita` coerenti (entrano per `config.sorgenti`).
+
+### 7-quater. Le richieste al team BE/FE del giro del §7-ter — 2026-12-21
+
+Il DB cambia per primo. Fino al giro BE nulla si rompe: l'offerta creata senza data prende quella di oggi.
+
+**La data dell'offerta (D-40)**
+
+1. `offerte_repository.py`: `data` in `_SELECT_COLS_OFFERTA` e fra i campi di creazione e modifica (le due liste che
+   portano `listino_versione_bloccata`), con le stesse in `offerte_service.py`; `data` in `_ORDER_COLS_OFFERTE` e in
+   `OFFERTA_REVISIONI_ORDER_COLUMNS`. In quest'ultima `data_emissione` resta finché la lista 90 la usa.
+2. `offerta_document_context_builder.py`: `offerta.data` e `offerta.data_iso` accanto a `data_emissione`. Il modello di
+   stampa e le copie degli emittenti passano a `offerta.data` in un secondo tempo.
+3. FE: la data nel form e nel dettaglio dell'offerta (`OffertaDrawer.vue`), modificabile solo in bozza: la
+   capability la mette già fra i campi non modificabili fuori bozza. La revisione nasce con la data di oggi.
+4. Chiave i18n `vendite.offerte.col_data`. Quando whitelist e chiave ci sono, **si chiede al DB** la riga della lista 6
+   (`vendite.offerte`), e per la lista 90 il passaggio di `campo_sorgente` da `data_emissione` a `data`.
+
+**La data nella mail (D-34)**
+
+5. `email_repository.dati_invio_documento`: aggiungere `sd.documento_data` alla lettura di `script.fn_sorgente_documento`,
+   e passarla al modello come `documento_data`, nel formato delle date di stampa. È NULL per i tipi senza data.
+
+**L'ambito in composizione (D-36 … D-39)**
+
+6. `PATCH` della bozza: `ambito` (`REPARTO` o `OPERATORE`) passa al verbo. Reparto e account non si passano: li decide il
+   database. ⚠️ Rileggere la bozza dopo la modifica: chi non ha un reparto e chiede `REPARTO` resta `OPERATORE`.
+7. Drawer: la scelta fra reparto e personale, attiva solo per l'autore.
+8. Codici: `E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE` (403) e `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` (tecnico) nei file generati di
+   policy e ripieghi.
+9. `docs/it/guide/gestione-mail.md` dice che la data non arriva ancora al modello e che il drawer non ha ancora la scelta:
+   chi chiude i punti 5 e 7 toglie le due frasi.
+
 ---
 {% include-markdown "signature-core.md" %}

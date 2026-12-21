@@ -120,7 +120,7 @@ risposta del team BE/FE in `3e6e50486`.
 > È lavoro di sviluppo, non una revisione: questo brief cita le sue decisioni dove una segnalazione le tocca, dice se
 > le completa, le contraddice o le revoca, e non riapre D4 (abbinamento automatico) né D6 (import del flusso).
 > [collaudo-in-app-incassi-distinte-e-sistemazioni](../../work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md) e
-> [piano-be-fe-distinta-ricerca-rate](../../work-in-progress/piano-be-fe-distinta-ricerca-rate.md): il collaudo a video e il piano BE/FE
+> [piano-be-fe-distinta-ricerca-rate](piano-be-fe-distinta-ricerca-rate.md): il collaudo a video e il piano BE/FE
 > del picker delle rate. Nessun punto in comune, restano lì.
 > [registro-residui-aperti](../../work-in-progress/registro-residui-aperti.md): tre voci toccano il perimetro e **non si riaprono qui**.
 > La scala di `vendite_contabili_righe.importo` (P-8, decisa da Tid il 2026-09-18, strada A) entra nel giro 3

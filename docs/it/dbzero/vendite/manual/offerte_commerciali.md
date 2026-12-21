@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.offerte_commerciali` (testata)
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -169,6 +169,17 @@ Le eccezioni puntuali articolo per articolo risiedono in `offerte_commerciali_ec
   indice manuale. Nel CSV della politica la FK non ha una decisione, come
   `fk_preventivi_valuta`: finché resta scoperta e senza decisione la mostra il presidio
   `dbops.vw_fk_da_decidere`.
+
+---
+
+### Data del documento
+
+`data` è il giorno che l'offerta porta scritto, come sugli altri documenti di vendita. Se chi crea non la
+dice è il giorno di oggi dell'azienda; si cambia in bozza e si ferma con l'emissione, col lucchetto di
+testata (`E_DOC_IDENTITA_FUORI_BOZZA`). La revisione nasce con la data di oggi, non con quella del padre.
+
+Non va confusa con `data_emissione`, che è l'istante in cui l'offerta è passata a EMESSA ed è vuota in
+bozza: è un fatto di processo, e lo scrive il trigger.
 
 ---
 

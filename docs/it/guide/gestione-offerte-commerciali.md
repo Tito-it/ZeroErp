@@ -1,6 +1,6 @@
 # Guida — Gestione Offerte commerciali
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -117,6 +117,9 @@ Contiene il contesto commerciale e i parametri di pricing:
   all'emissione)
 * **prezzi bloccati** (`listino_versione_bloccata`): che cosa succede ai prezzi dopo la firma (§8.3)
 * **variazione globale** (`tipo_variazione_globale`, `valore_variazione_globale`) — opzionale
+* **data del documento** (`data`): il giorno che l'offerta porta scritto. Se non la si dice è oggi;
+  si cambia in bozza e si ferma con l'emissione. La revisione nasce con la data di oggi, non con
+  quella dell'offerta che sostituisce
 * **quando** (`validita_dal`, `validita_al` nullable = senza scadenza)
 * **valuta** (`valuta_id`) — riempita di default dal resolver (vedi §9)
 * **canone**: il mese da cui si contano i periodi (`mese_partenza_canone`) e se i canoni
@@ -125,7 +128,8 @@ Contiene il contesto commerciale e i parametri di pricing:
 * **stato** corrente (`stato_doc_offerta_id`)
 * **revisione** (`revisione_numero`, `revisione_padre_id` — vedi §4)
 * **date evento** (`data_emissione`, `data_accettazione`, `data_rifiuto`,
-  `data_annullamento`) — popolate dai trigger di transizione
+  `data_annullamento`) — popolate dai trigger di transizione: dicono in che istante è successo,
+  non che data porta il documento
 * **`motivazione_rifiuto`** — testo libero, valorizzato alla chiusura negativa
   (RIFIUTATA o ANNULLATA), e solo lì (§3)
 

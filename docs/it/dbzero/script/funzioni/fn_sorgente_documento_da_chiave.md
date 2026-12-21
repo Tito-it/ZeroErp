@@ -20,11 +20,11 @@ BEGIN ATOMIC
  SELECT d.documento_id,
      d.documento_uid,
      d.documento_numero
-    FROM script.fn_sorgente_documento(fn_sorgente_documento_da_chiave.p_sorgente_tipo_id, script.fn_sorgente_chiave_id(fn_sorgente_documento_da_chiave.p_chiave), script.fn_sorgente_chiave_uuid(fn_sorgente_documento_da_chiave.p_chiave)) d(documento_id, documento_uid, documento_numero);
+    FROM script.fn_sorgente_documento(fn_sorgente_documento_da_chiave.p_sorgente_tipo_id, script.fn_sorgente_chiave_id(fn_sorgente_documento_da_chiave.p_chiave), script.fn_sorgente_chiave_uuid(fn_sorgente_documento_da_chiave.p_chiave)) d(documento_id, documento_uid, documento_numero, documento_data);
 END
 
 COMMENT ON FUNCTION script.fn_sorgente_documento_da_chiave(p_sorgente_tipo_id bigint, p_chiave text)
-IS 'Il ponte del BB che risolve la provenienza, per le chiavi che sono testo per costruzione: i nodi della lineage, la chiave del gruppo fatturabile (costruita con l''uid del documento), il riferimento al documento di origine di un gruppo. Riconosce la forma CANONICA con script.fn_sorgente_chiave_id / _uuid (id::text o uuid::text) e risolve con script.fn_sorgente_documento: stesso risultato, una riga sempre, mai un errore. Una chiave che non e'' in forma canonica (zeri davanti, spazi, maiuscole) non si risolve. Le tabelle non lo usano: scrivono la chiave nelle colonne sorgente_id / sorgente_uid.';
+IS 'Il ponte del BB che risolve la provenienza, per le chiavi che sono testo per costruzione: i nodi della lineage, la chiave del gruppo fatturabile (costruita con l''uid del documento), il riferimento al documento di origine di un gruppo. Riconosce la forma CANONICA con script.fn_sorgente_chiave_id / _uuid (id::text o uuid::text) e risolve con script.fn_sorgente_documento: stessi id, uid e numero, una riga sempre, mai un errore; la data del documento la da'' solo il BB. Una chiave che non e'' in forma canonica (zeri davanti, spazi, maiuscole) non si risolve. Le tabelle non lo usano: scrivono la chiave nelle colonne sorgente_id / sorgente_uid.';
 ```
 
 </div>

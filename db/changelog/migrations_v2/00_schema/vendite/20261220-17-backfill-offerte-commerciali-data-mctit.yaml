@@ -1,0 +1,48 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA DATA DEL DOCUMENTO SULL'OFFERTA (2 di 3): i valori delle offerte esistenti
+#   Brief: brief-db-email-documenti-stampati §7-ter (D-40).
+#
+# Il giorno, nel fuso dell'azienda, dell'emissione se l'offerta e' stata emessa,
+#   altrimenti dell'inserimento.
+#
+# Prima di 20261220-19, che mette data nel lucchetto di testata: dopo, le offerte fuori bozza
+#   rifiuterebbero la scrittura. In un changeSet suo: l'UPDATE lascia eventi di trigger in
+#   sospeso, e un ALTER TABLE nella stessa transazione fallirebbe.
+# Su un database nuovo non ci sono offerte: il fuso non si legge.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261220-17-backfill-offerte-commerciali-data-mctit.yaml
+
+  - changeSet:
+      id: 20261220-17-backfill-offerte-commerciali-data
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Valore iniziale di vendite.offerte_commerciali.data: il giorno operativo di data_emissione o,
+        senza emissione, di data_insert. Solo DML, idempotente. Brief: brief-db-email-documenti-stampati §7-ter (D-40).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              UPDATE vendite.offerte_commerciali o
+                 SET data = script.fn_giorno_operativo(COALESCE(o.data_emissione, o.data_insert))
+               WHERE o.data IS NULL;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- I valori se ne vanno con la colonna, nel rollback di 20261220-16.
+              SELECT 1;

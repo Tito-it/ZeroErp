@@ -1,6 +1,6 @@
 # Registro dei residui aperti — archivio delle voci chiuse
 
-> **Ultima revisione: 2026-12-14.** Archivio del
+> **Ultima revisione: 2026-12-21.** Archivio del
 > [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md): le voci che si sono chiuse, o che
 > sono passate a un brief, col testo che avevano nel registro il giorno in cui ne sono uscite. Il registro tiene solo
 > ciò che è aperto; il suo indice, una riga per voce, sta in `.codex/PROJECT_CONTEXT.md`.
@@ -17,6 +17,27 @@
 > chiusi, nel brief d'origine.
 
 ## Le voci chiuse
+
+### La scala di `vendite_contabili_righe.importo` — uscita il 2026-12-21
+
+Chiusa dalla revisione di `pagamenti` (`work-done/2026/brief-db-revisione-pagamenti-storia.md` §15.3, S-C8) con
+`20261214-71`, applicato su dbdev il 2026-12-15: il `CHECK` `chk_vendite_contabili_righe_importo_centesimi` rifiuta un
+importo con più di due decimali. La voce era rimasta nel registro.
+
+- **La scala di `vendite_contabili_righe.importo`** (DB, **P-8**, ereditata il
+  2026-09-18 dalla chiusura di `work-done/2026/brief-db-distinta-ricerca-rate.md`,
+  §4-bis.10): la colonna è `numeric` **senza scala** (`20260213-10`), quindi una
+  riga con quattordici decimali — la sottrazione in virgola mobile di un client —
+  entra com'è, e il guard di capienza la rifiuta su un importo che *era* lo
+  spazio. Il FE arrotonda ai centesimi dal 17-09, ma la regola vale per
+  **qualunque** client. Raccomandazione scritta nel brief: un
+  `CHECK (importo = round(importo, 2))` che **rifiuta** (AGENTS.md: «non
+  normalizzare silenziosamente»), non un typmod `numeric(18,2)` che arrotonda
+  in silenzio; `fatture_scadenze.importo` resta `numeric(18,6)` come i totali di
+  documento. Un changeSet `00_schema` con `expectedResult: 0` sulle righe che
+  non passerebbero. ✅ **DECISA da Tid il 2026-09-18 sera: strada A, il
+  `CHECK` che rifiuta.** Da domanda a lavoro del team DB (`pagamenti`,
+  un changeSet); nessun impatto BE/FE — il FE arrotonda già ai centesimi
 
 ### I debiti di `brief-db-accessi-area-clienti`, col loro brief — chiusi il 2026-12-14
 
