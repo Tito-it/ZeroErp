@@ -18,8 +18,10 @@ Indice test eseguiti:
 2) PrepareDraftTests.test_ambito_non_ha_un_default
 3) PrepareDraftTests.test_prepare_draft_template_not_found
 4) DaDocumentoTests.test_rende_invio_documento_con_la_sorgente_e_passa_il_testo
+4-bis) DaDocumentoTests.test_documento_senza_data_lascia_la_variabile_senza_valore
 5) DaDocumentoTests.test_stampa_non_visibile_e_404_e_nessuna_bozza
 6) UpdateDraftTests.test_il_delta_va_al_verbo_senza_rileggere_la_bozza
+6-bis) UpdateDraftTests.test_l_ambito_va_al_verbo_in_maiuscolo
 7) UpdateDraftTests.test_update_draft_cc_non_lista_rifiutato
 8) ConfirmAndSendTests.test_conferma_poi_spedisce_la_riga_con_l_account_della_riga
 9) ConfirmAndSendTests.test_senza_account_sulla_riga_non_spedisce
@@ -35,6 +37,7 @@ Indice test eseguiti:
 
 import os
 import tempfile
+from datetime import date
 from unittest import TestCase
 from unittest.mock import MagicMock, call, patch
 
@@ -126,7 +129,8 @@ class DaDocumentoTests(TestCase):
 
     _DATI = {
         "documento_generato_id": 5, "sorgente_tipo_id": 12, "documento_tipo": "Preventivo",
-        "documento_numero": "P-7", "controparte": "Rossi Srl", "azienda": "Acme Spa",
+        "documento_numero": "P-7", "documento_data": date(2026, 12, 21),
+        "controparte": "Rossi Srl", "azienda": "Acme Spa",
     }
 
     # Scopo: ⭐ D-32 e D-10: il BE rende `INVIO_DOCUMENTO` con la sorgente del
@@ -158,6 +162,8 @@ class DaDocumentoTests(TestCase):
             {"documento_tipo", "documento_numero", "documento_data", "controparte", "azienda", "operatore"},
         )
         self.assertEqual(kw["variabili"]["operatore"], "Mario Bianchi")
+        # D-34: la data del documento, nel formato delle date di stampa.
+        self.assertEqual(kw["variabili"]["documento_data"], "21-12-2026")
         repo.bozza_da_documento.assert_called_once_with(
             documento_generato_id=5, ambito="OPERATORE", oggetto="Preventivo n. P-7",
             corpo_html="<p>corpo</p>", corpo_testo="corpo", email_template_id=1,
@@ -165,6 +171,27 @@ class DaDocumentoTests(TestCase):
         )
         self.assertEqual(esito["bozza"], _MOCK_BOZZA)
         self.assertEqual(esito["destinatari_proposti"], repo.destinatari_proposti.return_value)
+
+    # Scopo: un tipo di documento senza data (D-35) la da' NULL, e NULL resta:
+    #        `render_template` lascia `{{documento_data}}` scritto e l'operatore
+    #        lo vede. Una stringa vuota darebbe «del » nel testo, senza avviso.
+    @patch(_DISPATCH)
+    @patch(_REPO, autospec=True)
+    def test_documento_senza_data_lascia_la_variabile_senza_valore(self, MockRepo, MockDispatch):
+        repo = MockRepo.return_value
+        repo.dati_invio_documento.return_value = {**self._DATI, "documento_data": None}
+        repo.bozza_da_documento.return_value = 10
+        repo.get_outbox.return_value = _MOCK_BOZZA
+        MockDispatch.return_value.resolve_and_render.return_value = (
+            _MOCK_TEMPLATE, _MOCK_ACCOUNT, "o", "<p>c</p>", "c",
+        )
+
+        EmailOutboxService().da_documento(
+            documento_generato_id=5, ambito="REPARTO", operatore="x",
+        )
+
+        variabili = MockDispatch.return_value.resolve_and_render.call_args.kwargs["variabili"]
+        self.assertIsNone(variabili["documento_data"])
 
     # Scopo: la stampa che non c'e' o non si vede → 404 col codice del DB, e
     #        nessun template ne' verbo chiamato.
@@ -202,6 +229,19 @@ class UpdateDraftTests(TestCase):
             [call.bozza_modifica(10, {"oggetto": "Nuovo", "destinatari_cc": ["a@t.com"]}),
              call.get_outbox(10)],
         )
+
+    # Scopo: `ambito` arriva al verbo in maiuscolo, come dalla rotta che fa
+    #        nascere la bozza; un `null` passa com'e' (lo giudica il verbo).
+    @patch(_DISPATCH)
+    @patch(_REPO, autospec=True)
+    def test_l_ambito_va_al_verbo_in_maiuscolo(self, MockRepo, MockDispatch):
+        repo = MockRepo.return_value
+        repo.get_outbox.return_value = _MOCK_BOZZA
+        for chiesto, passato in ((" reparto ", "REPARTO"), ("OPERATORE", "OPERATORE"), (None, None)):
+            with self.subTest(chiesto=chiesto):
+                repo.bozza_modifica.reset_mock()
+                EmailOutboxService().update_draft(10, ambito=chiesto)
+                repo.bozza_modifica.assert_called_once_with(10, {"ambito": passato})
 
     # Scopo: `destinatari_cc` che non e' una lista di stringhe → 400 E_OUTBOX
     #        prima del verbo (il cast del DB sarebbe un 500).

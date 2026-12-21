@@ -933,20 +933,22 @@ class EmailRepository:
     # Scopo: I dati con cui si rende il template `INVIO_DOCUMENTO` di una
     #        stampa (D-32): il tipo di sorgente (per la risoluzione del
     #        template), il tipo di documento (`config.sorgenti.etichetta`), il
-    #        numero (`script.fn_sorgente_documento`, dalla colonna che il
-    #        catalogo dichiara), la controparte e l'azienda (ragione sociale).
+    #        numero e la data (`script.fn_sorgente_documento`, dalle colonne
+    #        che il catalogo dichiara: `label_selector`, `data_selector`), la
+    #        controparte e l'azienda (ragione sociale).
     #        None se la stampa non c'e' o chi chiede non la vede.
     # ⭐ Le fonti sono quelle che il DB dichiara, non lo snapshot della stampa
     #    (`context_json` non ha una forma comune ai tipi di documento).
-    # ⛔ Manca la DATA del documento: il catalogo non la dichiara. Richiesta al
-    #    team DB (brief-db-email-documenti-stampati §7-bis, 2026-12-20): quando
-    #    `fn_sorgente_documento` rendera' `documento_data` si aggiunge qui.
+    # ⚠️ `documento_data` e' un `date`, ed e' NULL per i tipi di documento che
+    #    non dichiarano una data (D-35: evento di un asset, attivita' a consumo,
+    #    la mail stessa).
     def dati_invio_documento(self, documento_generato_id: int) -> dict[str, Any] | None:
         sql = """
             SELECT d.id AS documento_generato_id,
                    d.sorgente_tipo_id,
                    s.etichetta AS documento_tipo,
                    sd.documento_numero,
+                   sd.documento_data,
                    so_c.ragione_sociale_completa AS controparte,
                    so_e.ragione_sociale_completa AS azienda
               FROM documenti.documenti_generati d

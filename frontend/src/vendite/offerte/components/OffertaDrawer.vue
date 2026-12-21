@@ -309,6 +309,9 @@ function defaultForm() {
     valuta_id: null,
     tipo_variazione_globale: null,
     valore_variazione_globale: null,
+    // La data del documento (D-40, 2026-12-21): proposta al giorno aziendale,
+    // che e' anche il default del DB quando il campo non viaggia.
+    data: oggiAziendaleString(),
     validita_dal: oggiAziendaleString(),
     validita_al: null,
     // I canoni (F-2, F-7): vuoti in CREATE = il default del DB (anticipati,
@@ -345,6 +348,7 @@ function populateFromDetail(d) {
     valuta_id: d.valuta_id,
     tipo_variazione_globale: d.tipo_variazione_globale,
     valore_variazione_globale: d.valore_variazione_globale,
+    data: d.data,
     validita_dal: d.validita_dal,
     validita_al: d.validita_al,
     ...campiCanoneDaDettaglio(d),
@@ -530,6 +534,9 @@ function buildPayload() {
     valore_variazione_globale: f.valore_variazione_globale != null && f.valore_variazione_globale !== ''
       ? String(f.valore_variazione_globale)
       : null,
+    // NOT NULL a DB col default (la data operativa): svuotata non viaggia,
+    // e in creazione vale il default; mai `null`.
+    ...(f.data ? { data: toIsoDate(f.data) } : {}),
     validita_dal: toIsoDate(f.validita_dal),
     validita_al: f.validita_al ? toIsoDate(f.validita_al) : null,
     // NOT NULL a DB col default: si mandano solo valorizzati, mai `null`.
@@ -963,8 +970,11 @@ const footerDrawer = useFooterDocumento({
         <span v-if="detail.revisione_numero > 1" class="app-drawer-header-muted">
           rev.{{ detail.revisione_numero }}
         </span>
-        <span v-if="detail.data_emissione" class="app-drawer-header-muted">
-          {{ displayDate(detail.data_emissione) }}
+        <!-- La data del DOCUMENTO (D-40): c'e' dalla bozza, ed e' quella che
+             va in stampa e nella mail. Fino al 2026-12-21 qui stava la data di
+             emissione, vuota in bozza. -->
+        <span v-if="detail.data" class="app-drawer-header-muted">
+          {{ displayDate(detail.data) }}
         </span>
         <Tag
           v-if="detail.is_scaduta"
@@ -1195,7 +1205,19 @@ const footerDrawer = useFooterDocumento({
             </div>
 
             <h4>{{ t('vendite.offerte.section_validita') }}</h4>
-            <div class="form-grid-2col">
+            <div class="form-grid-3col">
+              <!-- La data del documento (D-40): si sceglie in bozza; fuori
+                   bozza la capability la mette fra i campi fermi. -->
+              <div class="form-field">
+                <label>{{ t('vendite.offerte.field_data') }}</label>
+                <DatePicker
+                  :model-value="parseIsoDate(form.data)"
+                  :disabled="testata.bloccato('data')"
+                  :date-format="DATE_FORMAT"
+                  show-icon
+                  @update:model-value="form.data = toIsoDate($event)"
+                />
+              </div>
               <div class="form-field">
                 <label>{{ t('vendite.offerte.field_validita_dal') }} <span v-if="!isEdit">*</span></label>
                 <DatePicker

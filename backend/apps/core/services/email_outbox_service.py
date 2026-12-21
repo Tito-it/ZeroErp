@@ -27,6 +27,7 @@ from apps.core.services.email_allegati_storage import percorso_allegato, radice_
 from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_messages_fallback import USER_MESSAGE_FALLBACK
+from apps.core.services.locale_formatters import format_date
 from apps.core.services.payload_helpers import PayloadValidator
 from apps.core.services.service_errors import ServiceError
 from apps.core.services.testata_guard import o_not_found
@@ -39,8 +40,15 @@ E_OUTBOX = "E_OUTBOX"
 # contratto della rotta, da cui nasce lo schema OpenAPI. ⭐ La regola la fa
 # rispettare il DB (`config.fn_email_bozza_modifica`, `E_CAMPO_NON_AMMESSO` su
 # un campo fuori elenco): questo elenco la descrive, non la ripete.
+# ⭐ `ambito` (dal 2026-12-21, D-36 … D-39): `REPARTO` o `OPERATORE`, e lo cambia
+#    solo l'autore della bozza (`E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE`). Reparto e
+#    account NON si passano: li ricava il DB dall'ambito
+#    (`config.fn_email_ambito_bozza`). ⚠️ Chi non ha un reparto e chiede
+#    `REPARTO` resta `OPERATORE`: l'ambito vero e' quello della bozza riletta,
+#    che `update_draft` rende.
 DRAFT_EDITABILI: frozenset[str] = frozenset({
     "oggetto", "corpo_html", "corpo_testo", "destinatario", "destinatari_cc",
+    "ambito",
 })
 
 # ⭐ Le condizioni che non sono dati errati (brief-db-codici-non-trovato-email-
@@ -137,11 +145,12 @@ class EmailOutboxService:
     #    l'override del template per reparto, come in `prepare_draft`. Il
     #    reparto della BOZZA lo decide il verbo (REPARTO senza reparto →
     #    OPERATORE).
-    # ⛔ `documento_data` manca: il catalogo non dichiara la data del documento
-    #    (richiesta al team DB, brief-db-email-documenti-stampati §7-bis). Finche'
-    #    non arriva, `{{documento_data}}` resta scritto nella bozza e
+    # ⚠️ `documento_data` e' la data del documento nel formato delle date di
+    #    stampa (BB `format_date`). Un tipo di documento senza data (D-35) la da'
+    #    NULL: allora `{{documento_data}}` resta scritto nella bozza e
     #    l'operatore lo vede prima di confermare (`render_template` non tocca una
-    #    variabile senza valore).
+    #    variabile senza valore). Per questo il NULL NON passa dal formattatore,
+    #    che lo renderebbe stringa vuota («del » nel testo, senza avviso).
     def da_documento(
         self,
         *,
@@ -160,7 +169,10 @@ class EmailOutboxService:
         variabili: dict[str, Any] = {
             "documento_tipo": dati["documento_tipo"],
             "documento_numero": dati["documento_numero"],
-            "documento_data": None,
+            "documento_data": (
+                format_date(dati["documento_data"])
+                if dati["documento_data"] is not None else None
+            ),
             "controparte": dati["controparte"],
             "azienda": dati["azienda"],
             "operatore": operatore,
@@ -198,7 +210,8 @@ class EmailOutboxService:
     #    `E_EMAIL_NON_BOZZA`): un PATCH che «riesce» senza aver scritto il campo
     #    resta impossibile, e la regola ha una sede sola. Qui restano le due
     #    regole della ROTTA: `destinatari_cc` e' una lista di stringhe (o null),
-    #    e un PATCH senza campi e' un 400 (Tid, 2026-10-20).
+    #    e un PATCH senza campi e' un 400 (Tid, 2026-10-20). Dal 2026-12-21
+    #    `ambito` arriva al verbo in maiuscolo.
     # ⚠️ `outbox_id` e' positional-only: il corpo arriva come `**kwargs`, e un
     #    corpo `{"outbox_id": 1}` dava `TypeError: multiple values` — un 500.
     def update_draft(self, outbox_id: int, /, **kwargs: Any) -> dict[str, Any]:
@@ -210,6 +223,12 @@ class EmailOutboxService:
             detail=f"destinatari_cc={cc!r}",
         )
         PayloadValidator(validation_code=E_OUTBOX).require_campi_da_aggiornare(kwargs)
+        # L'ambito in maiuscolo, come la rotta che fa nascere la bozza
+        # (`optional_upper`): `"reparto"` vale `REPARTO` in tutte e due. Solo
+        # la forma: un valore che non e' una stringa, o fuori dominio, lo
+        # giudica il verbo.
+        if isinstance(kwargs.get("ambito"), str):
+            kwargs["ambito"] = kwargs["ambito"].strip().upper()
         self._repo.bozza_modifica(outbox_id, kwargs)
         return self.get_bozza(outbox_id)
 

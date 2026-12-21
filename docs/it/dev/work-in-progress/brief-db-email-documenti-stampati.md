@@ -2,7 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-21
 
-**Riparte: il team BE/FE**, con le richieste del §7-quater. Il giro DB del §7-ter è **applicato e committato il
+**Riparte: la sessione DB**, con le due richieste del §7-quinquies (le righe del catalogo liste per la data
+dell'offerta: lista 6 e lista 90). Il secondo giro BE/FE (§7-quater) è **fatto il 2026-12-21, da committare
+(Tid)**: i nove punti chiusi, con un solo scarto dal testo, la whitelist della lista 90 (§7-quinquies, punto 2).
+
+Il giro DB del §7-ter è **applicato e committato il
 2026-12-21**: dodici changeSet `20261220-16 … -27`, i CSV e la baseline B-7; migrazione, pgTAP verdi e doc auto-generata
 rigenerata da Tid, dopo la `/verifica-db`. D-34 … D-40 sono accolte come proposte da Tid lo stesso giorno.
 Stato, prove e limiti nel §7-ter.3. Il giro BE e il giro FE sono fatti e committati il
@@ -89,8 +93,8 @@ poi i lotti A … H (§5).
 | 5-ter | ✅ Tid | D-34 … D-40 accolte come proposte, e il via al giro (2026-12-21) | §7-ter | — |
 | 5-quater | ✅ sessione DB | Il giro: la data dell'offerta, la data nel catalogo, l'ambito in composizione; dodici changeSet, pgTAP, CSV, guide e `manual/` (2026-12-21) | §7-ter.3 | — |
 | 5-quinquies | ✅ Tid | `/verifica-db`, apply, pgTAP verdi, doc auto-generata, commit (2026-12-21) | §7-ter.3 | — |
-| 5-sexies | ⏭️ team BE/FE | La data dell'offerta, `documento_data` nella mail, l'ambito nel drawer, i codici nuovi | §7-quater | 5-quinquies |
-| 5-septies | sessione DB | Le righe del catalogo liste per la data dell'offerta (liste 6 e 90) | §7-quater | 5-sexies, la whitelist del BE |
+| 5-sexies | ✅ team BE/FE, **fatto il 2026-12-21, da committare** | La data dell'offerta, `documento_data` nella mail, l'ambito nel drawer, i codici nuovi | §7-quater, esito al §7-quinquies | — |
+| 5-septies | ⏭️ sessione DB | Le righe del catalogo liste per la data dell'offerta (liste 6 e 90) | §7-quinquies | il commit di 5-sexies |
 | 6 | sessione DB | Archiviazione di questo brief; l'analisi resta aperta fino al collaudo | — | 5-septies |
 
 **Decisioni aperte di Tid:** nessuna. Prese: D-34 … D-40, come proposte (2026-12-21, §7-ter); D-33, la (b) (2026-12-20, §5-bis.3); D-28 … D-32, come proposte (2026-12-20, §3-ter); D-11 … D-14, come proposte (2026-12-19), con
@@ -184,8 +188,8 @@ B-7 e questo brief. I lotti A … H, il giro BE/FE e
   * [x] Giro BE (analisi §6.2, qui §7) — 2026-12-20
   * [x] Giro FE (analisi §6.3, qui §7) — 2026-12-20
   * [x] Secondo giro DB: data dell'offerta, data nel catalogo, ambito in composizione (§7-ter) — 2026-12-21
-  * [ ] Secondo giro BE/FE (§7-quater): ⏭️ qui si riparte
-  * [ ] Le righe del catalogo liste per la data dell'offerta (sessione DB), dopo la whitelist del BE
+  * [x] Secondo giro BE/FE (§7-quater, esito al §7-quinquies) — 2026-12-21, da committare (Tid)
+  * [ ] Le righe del catalogo liste per la data dell'offerta (sessione DB, §7-quinquies): ⏭️ qui si riparte
   * [ ] Archiviazione di questo brief (sessione DB), dopo i due giri
 
 ---
@@ -1358,6 +1362,83 @@ Il DB cambia per primo. Fino al giro BE nulla si rompe: l'offerta creata senza d
    policy e ripieghi.
 9. `docs/it/guide/gestione-mail.md` dice che la data non arriva ancora al modello e che il drawer non ha ancora la scelta:
    chi chiude i punti 5 e 7 toglie le due frasi.
+
+### 7-quinquies. L'esito del secondo giro BE/FE, e le richieste al DB — 2026-12-21
+
+Fatto dal team BE/FE il 2026-12-21, **da committare (Tid)**. Nessun file del DB toccato.
+
+**Esito per punto del §7-quater**
+
+| # | Esito | Dove |
+| --- | --- | --- |
+| 1 | ✅ `data` nella lettura, in creazione e in modifica dell'offerta, e nella whitelist della lista delle offerte. ⚠️ **Non** nella whitelist della lista 90: vedi sotto, richiesta 2 | `vendite/db/offerte_repository.py`, `vendite/services/offerte_service.py`, `vendite/types.py` |
+| 2 | ✅ `offerta.data` e `offerta.data_iso` nel contesto di stampa, accanto a `data_emissione` | `vendite/services/offerta_document_context_builder.py` |
+| 3 | ✅ La data nel form (sezione validità, accanto a «valido dal»), spenta dalla capability fuori bozza; in testa al drawer la data del documento prende il posto della data di emissione | `OffertaDrawer.vue` |
+| 4 | ✅ `vendite.offerte.col_data` e `vendite.offerte.field_data`, it e en | `locales/` |
+| 5 | ✅ `documento_data` letta dal catalogo e passata al modello in `DD-MM-YYYY` (`format_date`). NULL non si passa vuota: `{{documento_data}}` resta scritto e il drawer lo segnala | `core/db/email_repository.py`, `core/services/email_outbox_service.py` |
+| 6 | ✅ `ambito` fra i campi della `PATCH`; la risposta è la bozza riletta (lo era già) | `email_outbox_service.py`, `core/api/schema_email.py` |
+| 7 | ✅ La scelta «il reparto / solo io» nel drawer: scritta subito, accesa solo per l'autore, a video l'ambito della bozza che torna (D-37: lo si dice con un avviso) | `EmailDocumentoDrawer.vue` |
+| 8 | ✅ Policy rigenerate dal catalogo (i due codici nuovi, `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO` ritirato), ripieghi allineati | `error_policies_generated.py`, `error_messages_fallback.py` |
+| 9 | ✅ Le due frasi tolte da `gestione-mail` | `docs/it/guide/gestione-mail.md` |
+
+**Guide del dominio** (`scripts/guide_coinvolte.py` su `vendite.offerte_commerciali`, `script.fn_sorgente_documento`,
+`config.fn_email_bozza_modifica`, `config.email_outbox`): `gestione-mail` **indietro**, aggiornata (punto 9);
+`gestione-offerte-commerciali` e `sorgente-polimorfa` **coerenti**.
+
+**Prove.** Sul database vero (opt-in `ZEROERP_TEST_DB_E2E=1`): `vendite/tests/db/test_offerta_data_documento_db.py`
+(nuovo, sei casi: default la data operativa, giro in creazione e modifica, data malformata rifiutata sul campo,
+ordinamento della lista, lucchetto fuori bozza e capability, contesto di stampa) e
+`core/tests/db/test_email_bozza_invio_db.py` (la data resa nella bozza; il caso 6-bis, l'ambito cambiato dalla `PATCH`
+e riletto, `SISTEMA` rifiutato). Vitest: `EmailDocumentoDrawer.spec.js`, casi 10 … 12. Verdi i blocchi toccati, ruff,
+mypy, eslint, `check_i18n_keys`.
+
+**Verifica critica (2026-12-21, sessione di revisione).** Due rossi trovati e corretti, nessuno nel comportamento
+del giro:
+
+* `data` mancava da `CAMPI_FORM_TESTATA_OFFERTA` (`frontend/src/vendite/offerte/constants.js`), l'elenco da cui
+  `useTestataDocumento` calcola se la testata si cambia ancora: il form la spegneva con `testata.bloccato('data')` ma
+  l'elenco non la contava. Presidio `vendite/campiFormTestata.spec.js`, rosso prima e verde dopo.
+* Il pannello di configurazione non aveva l'etichetta di quattro colonne nuove: `data_selector` (D-34), e con lei
+  `controparte_selector`, `altre_parti_selector` (primo giro di questo brief) e `privato_ammesso` (brief-db-reseller
+  §6.6.8). Aggiunte in `config_panel.campi`, it e en. Presidio
+  `core/tests/db/test_config_panel_registro_db.py`, rosso prima e verde dopo.
+
+* Su richiesta di Tid, dopo la revisione: la `PATCH` della bozza porta `ambito` in maiuscolo come la `POST` che la
+  fa nascere (`update_draft`); prima un `"reparto"` minuscolo usciva `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO`, un 500.
+  Test `UpdateDraftTests.test_l_ambito_va_al_verbo_in_maiuscolo`.
+
+Corse: `apps.core.tests` e `apps.vendite.tests` sul database vero (5210 test) col solo rosso delle etichette, poi
+rilanciato verde il suo modulo; vitest di `vendite` e `documenti` verde dopo la correzione; ruff, eslint,
+`check_i18n_keys` e `check_classi_morte` puliti. mypy non rilanciato dalla revisione.
+
+**Le richieste al DB**
+
+1. **Lista 6 (`vendite.offerte`): la riga di `ui.lista_colonna` per `data`.** Codice e `campo_sorgente` `data`, tipo
+   data, ordinabile, chiave `vendite.offerte.col_data`. La whitelist del BE (`_ORDER_COLS_OFFERTE`) e la chiave i18n
+   ci sono: la riga entra senza altro lavoro BE/FE. La colonna «Emessa» (`data_emissione`) resta com'è.
+2. **Lista 90 (`vendite.offerta_revisioni`): `campo_sorgente` della colonna `data` da `data_emissione` a `data`.**
+   ⚠️ **Qui l'ordine del §7-quater non regge, e chi cambia per primo non c'è: le due metà entrano nello stesso
+   albero.** Il presidio `apps/core/tests/test_liste_configurabili_seed.py` confronta il CSV del seed e la whitelist
+   del repository nello stesso checkout, nei due versi:
+   * `data` in whitelist **prima** del CSV è rosso (`test_whitelist_chiavata_sul_campo_sorgente`: nella lista 90 `data`
+     è oggi il **codice logico** di una colonna che legge `data_emissione`, e una whitelist non porta un codice
+     logico). Provato in questo giro: per questo la voce non è entrata;
+   * il CSV **prima** della whitelist è rosso nell'altro verso (colonna ordinabile senza la sua voce).
+
+   La metà BE è una riga: in `OFFERTA_REVISIONI_ORDER_COLUMNS` entra `"data": "v.data"` ed esce `data_emissione`
+   (`backend/apps/vendite/db/offerte_repository.py`), con le righe gemelle in `api_offerte.md` (§revisioni) e nel caso
+   4 di `test_offerta_data_documento_db.py`. **Proposta:** la sessione DB scrive il changeSet e il CSV e lascia qui
+   il via; il team BE/FE aggiunge la riga sullo stesso ramo prima del merge. *Alternativa:* la colonna `data` della
+   lista 90 resta su `data_emissione`, e la data del documento entra come colonna nuova col suo codice: nessun
+   incrocio, ma due colonne di data nel tab delle revisioni. Decide Tid.
+
+**Da sapere, senza richiesta**
+
+* **Forma dei dati dell'offerta.** `offerta.data` è nel contesto ma nessun modello la legge: la forma resta la 4.
+  Quando il modello di stampa e le copie degli emittenti passano da `offerta.data_emissione` a `offerta.data` (§7-quater,
+  punto 2) è una forma nuova: `CONTEXT_VERSION` del builder sale nello stesso giro del changeSet del modello.
+* Il drawer della mail confronta l'autore della bozza con l'utente (`creato_da_user_id`): oggi compone solo bozze
+  appena nate, quindi dell'operatore. La regola resta del verbo.
 
 ---
 {% include-markdown "signature-core.md" %}

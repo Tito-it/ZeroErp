@@ -25,6 +25,10 @@
 //     riapertura su un'altra stampa compone la SUA bozza
 //  8. la stampa cambia a drawer aperto: la bozza di prima si annulla
 //  9. la bozza torna DRAFT dopo l'invio: fallita, il drawer resta aperto
+// 10. l'autore sceglie «personale»: un PATCH del solo ambito, e a video va
+//     l'ambito della bozza che torna; il testo che sta scrivendo resta
+// 11. chi non ha un reparto e chiede il reparto resta personale: lo si dice
+// 12. chi non e' l'autore ha la scelta spenta; una bozza SISTEMA non ce l'ha
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -59,8 +63,12 @@ vi.mock('../../core/composables/useConfirmAction', () => ({
 vi.mock('../../core/composables/useFileDownload', () => ({
   useFileDownload: () => ({ download: vi.fn() }),
 }))
+const IO = 42
 vi.mock('../../stores/auth', () => ({
-  useAuthStore: () => ({ isActionAllowed: () => true, isSuperAdmin: false }),
+  useAuthStore: () => ({
+    isActionAllowed: () => true, isSuperAdmin: false,
+    user: { utente: { auth_user_id: 42 } },
+  }),
 }))
 
 const { monta } = await import('../../../test/montaggio')
@@ -92,6 +100,8 @@ const Vuoto = defineComponent({ render: () => null })
 const BOZZA = {
   id: 7,
   stato: 'DRAFT',
+  ambito: 'REPARTO',
+  creato_da_user_id: IO,
   destinatario: null,
   destinatari_cc: [],
   oggetto: 'Preventivo n. P-1 - Acme',
@@ -257,5 +267,59 @@ describe('EmailDocumentoDrawer — la mail di una stampa', () => {
     expect(w.emitted('inviata')).toBeUndefined()
     expect(w.emitted('update:visible')).toBeUndefined()
     expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(false)
+  })
+
+  const scelta = (w) => w.findComponent({ name: 'SelectButton' })
+
+  it('10. l\'autore sceglie «personale»: PATCH del solo ambito, il testo resta', async () => {
+    api.modificaBozza.mockImplementation(() => risposta({ ...BOZZA, ambito: 'OPERATORE' }))
+    const w = await apri()
+    expect(scelta(w).props('modelValue')).toBe('REPARTO')
+    expect(scelta(w).props('disabled')).toBe(false)
+    await w.find('#email-doc-testo').setValue('Sto scrivendo.')
+
+    scelta(w).vm.$emit('update:modelValue', 'OPERATORE')
+    await flushPromises()
+
+    expect(api.modificaBozza).toHaveBeenCalledWith(7, { ambito: 'OPERATORE' })
+    expect(scelta(w).props('modelValue')).toBe('OPERATORE')
+    expect(w.find('#email-doc-testo').element.value).toBe('Sto scrivendo.')
+    expect(notify.info).not.toHaveBeenCalled()
+
+    // La stessa scelta, o il clic che la svuota: nessuna chiamata.
+    scelta(w).vm.$emit('update:modelValue', 'OPERATORE')
+    scelta(w).vm.$emit('update:modelValue', null)
+    await flushPromises()
+    expect(api.modificaBozza).toHaveBeenCalledTimes(1)
+  })
+
+  it('11. senza reparto il reparto chiesto resta personale, e lo si dice', async () => {
+    api.creaBozzaDaDocumento.mockImplementation(
+      () => risposta({ bozza: { ...BOZZA, ambito: 'OPERATORE' }, destinatari_proposti: [] }),
+    )
+    api.modificaBozza.mockImplementation(() => risposta({ ...BOZZA, ambito: 'OPERATORE' }))
+    const w = await apri()
+
+    scelta(w).vm.$emit('update:modelValue', 'REPARTO')
+    await flushPromises()
+
+    expect(api.modificaBozza).toHaveBeenCalledWith(7, { ambito: 'REPARTO' })
+    expect(scelta(w).props('modelValue')).toBe('OPERATORE')
+    expect(notify.info).toHaveBeenCalledWith('documenti.email.ambito_senza_reparto')
+  })
+
+  it('12. non autore: scelta spenta; bozza SISTEMA: nessuna scelta', async () => {
+    api.creaBozzaDaDocumento.mockImplementation(
+      () => risposta({ bozza: { ...BOZZA, creato_da_user_id: IO + 1 }, destinatari_proposti: [] }),
+    )
+    const altrui = await apri()
+    expect(scelta(altrui).props('disabled')).toBe(true)
+    expect(altrui.text()).toContain('documenti.email.ambito_solo_autore')
+
+    api.creaBozzaDaDocumento.mockImplementation(
+      () => risposta({ bozza: { ...BOZZA, ambito: 'SISTEMA' }, destinatari_proposti: [] }),
+    )
+    const sistema = await apri()
+    expect(scelta(sistema).exists()).toBe(false)
   })
 })
