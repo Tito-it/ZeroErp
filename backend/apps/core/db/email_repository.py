@@ -70,6 +70,7 @@ EMAIL_LOG_ORDER_COLUMNS: dict[str, str] = {
     "inviato_at": "el.inviato_at",
     "account_codice": "account_codice",
     "template_codice": "template_codice",
+    "allegati_count": "allegati_count",
 }
 
 
@@ -758,6 +759,10 @@ class EmailRepository:
         # UN'azienda scelta, anche dal super admin: la lista resta certificata
         # multi-emittente (scelta (a) di Tid, §7-bis), perche' senza azienda il
         # DB le da' le sole righe `SISTEMA`, che un emittente non ce l'hanno.
+        # ⭐ `allegati_count` (2026-12-21, la colonna «Allegati» dello storico):
+        #    le righe del TENTATIVO, cioe' cio' che e' partito, non quelle della
+        #    bozza. Passa da `ix_email_allegato_log_id`, e la RLS degli allegati
+        #    segue quella della mail.
         sql = f"""
             SELECT el.id, el.destinatario, el.destinatari_cc, el.oggetto,
                    el.stato, el.errore, el.tentativi, el.inviato_at,
@@ -768,6 +773,9 @@ class EmailRepository:
                    et.codice AS template_codice,
                    el.emittente_fiscale_id,
                    s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+                   (SELECT COUNT(*)
+                      FROM config.email_allegato a
+                     WHERE a.email_log_id = el.id) AS allegati_count,
                    COUNT(*) OVER() AS total_count
               FROM config.email_log el
               LEFT JOIN config.email_account ea ON ea.id = el.email_account_id

@@ -229,7 +229,7 @@ Nuovo endpoint multipart 2026-05-28. Mirror del flusso offerta `POST /api/v1/ven
 - Parser: `MultiPartParser`, `FormParser` (override del default DRF JSON-only)
 - Auth: JWT, `area_funzionale = "vendite"`, livello sul preventivo, e l'azione dalla riga del passaggio DRAFT → EMESSO (`emetti_passaggio` della factory; oggi `emetti_preventivo`): 403 prima della transazione a chi non ce l'ha. Fino al 2026-10-25 `cambia_stato_preventivi`, spenta
 - Body multipart:
-  - `template_documento_id` (int, opzionale) — id template documentale da usare. Se omesso, il motore documentale seleziona il template `is_default=true` per `(sorgente=PREVENTIVO, emittente_fiscale_id, tipo_documento_output_id)`
+  - `template_documento_id` (int, opzionale) — id template documentale da usare. Se omesso, il modello lo sceglie il DB ([api_documenti_per_sorgente](../../documenti/manual/api_documenti_per_sorgente.md) §3.2)
   - `tipo_documento_output_id` (int, opzionale) — id tipo output (PDF, ecc.). Se omesso, default del template
   - `allegati` (file ripetuto, opzionale) — file secondari da persistere assieme al PDF principale. MIME/size validati dal `DocumentGenerationService`
 - Output `200`:
@@ -800,6 +800,7 @@ attiva) via helper condiviso `apps.documenti.api.contesto_helpers.resolve_contes
 | `POST` | `/api/v1/vendite/preventivi/<id>/documenti/anteprima/` | Render PDF temporaneo, no persist (Decisione 30) |
 | `POST` | `/api/v1/vendite/preventivi/<id>/documenti/genera/` | Persiste PDF + record DB + evento `GENERATO` (per preventivi già EMESSI: ristampe successive all'emissione iniziale) |
 | `GET` | `/api/v1/vendite/preventivi/<id>/documenti/<doc_id>/file/` | Download PDF principale + evento `SCARICATO` (Decisione 31) |
+| `GET` | `/api/v1/vendite/preventivi/<id>/documenti/<doc_id>/file/<file_id>/` | Un file preciso (principale o allegato) + evento `SCARICATO` |
 | `GET` | `/api/v1/vendite/preventivi/<id>/documenti/<doc_id>/allegati/` | Lista files del documento (principale + allegati) |
 | `POST` | `/api/v1/vendite/preventivi/<id>/documenti/<doc_id>/allegati/` | Append allegati multipart su documento esistente |
 
@@ -816,7 +817,7 @@ Entrambi opzionali; selezione default come §5b. Permessi: oggetto `("vendite", 
 
 **Endpoint `allegati/` (nuovi 2026-05-28)**:
 
-- GET: ritorna `{"data": {"principale": {...}, "allegati": [{...}, {...}]}}`. Consumato dal row-expand di `DocumentiGeneratiSorgenteList` per popolare `filesPerDoc`
+- GET: ritorna `{"data": {"results": [{...}], "total_count": n}}`, principale e allegati insieme, distinti da `is_principale`. Lo legge `DocumentoFileElenco`, il dettaglio di riga della lista delle stampe
 - POST: multipart con campo ripetuto `allegati`. Modalità append post-emissione. Non rigenera il PDF principale, aggiunge solo file secondari al documento esistente
 
 Errori comuni di tutta la sezione: `E_DOCUMENTI_VALIDATION` (400), `E_DOCUMENTI_NOT_FOUND` (404).

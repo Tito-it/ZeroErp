@@ -65,6 +65,13 @@ describe('useConfirmAction — il chrome sta in un punto solo', () => {
     expect(require.mock.calls[0][0].header).toBeUndefined()
   })
 
+  it('`rejectLabel`: il no con un nome suo, il resto del chrome uguale', () => {
+    useConfirmAction().confirmAction({ header: 'h', message: 'm', rejectLabel: 'non.ora', onAccept: () => {} })
+    expect(require).toHaveBeenCalledWith(
+      expect.objectContaining({ ...CHROME_STANDARD, rejectLabel: 'non.ora' }),
+    )
+  })
+
   it('danger=true: coppia «Elimina» + cestino + bottone rosso, stesso chrome', () => {
     useConfirmAction().confirmAction({ header: 'h', message: 'm', danger: true, onAccept: () => {} })
     expect(require).toHaveBeenCalledWith(

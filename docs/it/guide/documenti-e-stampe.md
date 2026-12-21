@@ -1,6 +1,6 @@
 # Guida — Documenti e Stampe
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, operatori configuratori.
 >
@@ -319,9 +319,13 @@ regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
 * **La storia lo ricorda.** Quando l'invio arriva a un esito finale, sul documento nasce un
   evento `INVIATO_EMAIL`: riuscito, con avviso (mail solo simulata, in sviluppo) o fallito
   (tentativi finiti). L'evento porta il riferimento alla mail.
+* **Vedere senza scaricare.** L'anteprima di una bozza, una stampa conservata, i suoi allegati e i
+  file scelti all'emissione si aprono a video (PDF, immagini, testo); «Scarica» resta accanto.
+  Vedere una stampa conservata registra l'evento `SCARICATO`, come scaricarla: il file esce
+  dall'archivio nello stesso modo.
 * **A video.** «Invia per email» sta nel menu di riga della lista delle stampe di un documento
   (il dialog dei PDF, che ogni documento apre dal suo pulsante PDF o dalla voce PDF della
-  lista). Apre il drawer di composizione: destinatari proposti, oggetto e testo dal modello
+  lista). La stessa azione è proposta subito dopo l'emissione. Apre il drawer di composizione: destinatari proposti, oggetto e testo dal modello
   `INVIO_DOCUMENTO`, file della stampa già allegati, e altri file dal disco o dalle altre stampe
   dello stesso documento. Lo stesso dialog ha una seconda scheda, **«Email»**: le mail partite
   con una stampa di quel documento, col dettaglio di ognuna (testo e allegati). Le regole del

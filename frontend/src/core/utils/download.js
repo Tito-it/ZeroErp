@@ -28,3 +28,21 @@ export function downloadBlob(blob, fileName) {
   // Revoke ritardato: alcuni browser leggono `url` dopo il click.
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+// Scopo: il nome del file dal Content-Disposition di una risposta axios;
+//        `null` se non c'e' o non si legge (il ripiego e' del chiamante).
+//        `filename*=UTF-8''…` (RFC 5987) vince su `filename="…"`.
+// ⭐ Sede unica (2026-12-21, regola del 2, ok Tid): erano tre copie, e quella
+//    degli asset sollevava su un nome con la codifica malformata.
+export function extractFileName(response) {
+  const cd = response?.headers?.['content-disposition']
+  if (!cd) return null
+  const esteso = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(cd)
+  if (esteso) {
+    try { return decodeURIComponent(esteso[1].trim()) } catch { /* si ripiega su `filename` */ }
+  }
+  // Fra virgolette il nome puo' contenere `;`, e `\"` `\\` valgono `"` `\`.
+  const quotato = /filename="((?:\\.|[^"\\])+)"/i.exec(cd)
+  if (quotato) return quotato[1].replace(/\\(.)/g, '$1').trim()
+  return /filename=([^";]+)/i.exec(cd)?.[1].trim() ?? null
+}

@@ -33,6 +33,7 @@ import { statoDdtSeverity } from '../../../core/utils/severity'
 import { CAMPI_FORM_TESTATA_DDT } from '../constants'
 import { AZIONE_PUSH_COMMESSA } from '../../constants'
 import EntityPdfButton from '../../../documenti/components/EntityPdfButton.vue'
+import EmailDopoEmissione from '../../../documenti/components/EmailDopoEmissione.vue'
 import { SORGENTE_CODES } from '../../../documenti/constants'
 import { displayDate, toDateString, oggiAziendale, parseIsoDate } from '../../../core/utils/date'
 import { createDdt } from '../api/ddtApi'
@@ -601,6 +602,8 @@ async function handleSave() {
 // (assegna numero, gate componenti). Anteprima PDF accompagnatorio + allegati
 // via BB DocumentoEmissioneDialog (mirror ordini).
 const emissioneDialogVisible = ref(false)
+// «Vuoi inviarlo per email?» a emissione riuscita (BB `EmailDopoEmissione`).
+const emailDopoEmissione = ref(null)
 const emissioneLoading = ref(false)
 
 function onEmetti() {
@@ -624,6 +627,8 @@ async function handleEmissioneConferma({ files }) {
     // EMESSO, decisione D1): la barra merce le rilegge su questo dettaglio
     // nuovo (`:versione`), o resterebbe «nessuna merce» fino alla riapertura.
     await loadDetail()
+    // Prima di `saved`, che chiude questo drawer e con lui la mail.
+    await emailDopoEmissione.value?.proponi(result.documento)
     emit('saved', result)
   }
 }
@@ -954,5 +959,11 @@ const drawerActions = computed(() => {
     :loading="emissioneLoading"
     @confirm="handleEmissioneConferma"
     :indirizzo-mancante="indirizzoObbligatorioMancante"
+  />
+  <EmailDopoEmissione
+    ref="emailDopoEmissione"
+    :sorgente-code="SORGENTE_CODES.DDT_VENDITA"
+    :sorgente-id="effectiveDdtId"
+    :emittente-fiscale-id="detail?.emittente_fiscale_id ?? null"
   />
 </template>

@@ -50,7 +50,9 @@ perché tutto è stato scelto quando il documento è nato.
 ## Output
 
 `200` — stream `application/pdf` con `Content-Disposition: inline` (è una
-consultazione, come l'anteprima, non un salvataggio).
+consultazione, come l'anteprima, non un salvataggio). Il nome del file ha le due forme di
+[api_documenti_per_sorgente](api_documenti_per_sorgente.md) §3.8: `filename="…"` se è ASCII,
+`filename*=utf-8''…` se porta accenti o simboli (dal 2026-12-21).
 
 | Header | Valori | Significato |
 | --- | --- | --- |

@@ -34,6 +34,7 @@
 #  20. asset_upload_happy_path_multipart
 #  21. asset_patch_metadati_happy_path
 #  22. asset_download_file_binary_happy_path
+#  22-0. asset_download_nome_file_fuori_latin1_e_virgolette
 #  22-bis. asset_miniatura_inline_con_etag_e_no_cache
 #  22-ter. asset_miniatura_304_quando_il_client_ha_lo_stesso_etag
 #  23. le liste nei drawer dichiarano codice e parametro dell'emittente
@@ -742,6 +743,33 @@ class DocumentiAssetApiTests(JwtMockedApiTest):
         self.assertIn('attachment; filename="logo.png"', resp["Content-Disposition"])
         self.assertEqual(resp["Content-Length"], "9")
         mocked_reader_cls.return_value.download_asset.assert_called_once()
+
+    # 22-0. Il nome dell'asset è quello del file caricato dall'utente: caratteri
+    #       fuori latin-1 e virgolette devono arrivare leggibili al browser.
+    @patch(
+        "rest_framework_simplejwt.authentication.JWTAuthentication.authenticate",
+        return_value=(Mock(is_superuser=True), None),
+    )
+    @patch("apps.documenti.api.views.TemplateService")
+    def test_asset_download_nome_file_fuori_latin1_e_virgolette(
+        self, mocked_reader_cls, _mock_auth
+    ) -> None:
+        casi = (
+            ("logo – €.png", "attachment; filename*=utf-8''logo%20%E2%80%93%20%E2%82%AC.png"),
+            ('logo "A".png', 'attachment; filename="logo \\"A\\".png"'),
+        )
+        for file_name, atteso in casi:
+            with self.subTest(file_name=file_name):
+                mocked_reader_cls.return_value.download_asset.return_value = {
+                    "asset_id": 50,
+                    "file_bytes": b"FAKEBYTES",
+                    "file_name": file_name,
+                    "mime_type": "image/png",
+                    "size_bytes": 9,
+                }
+                resp = self.client.get("/api/v1/documenti/asset/50/file/")
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp["Content-Disposition"], atteso)
 
     # 22-bis. Miniatura: inline (niente attachment), ETag e `private,
     #         no-cache` — il browser la riusa ma la rivalida sempre, cosi'

@@ -23,6 +23,7 @@ import {
 } from '../api/templateAssetDocumenti'
 import { useTabEvents } from '../../core/composables/useTabEvents'
 import { TAB_ENTITIES } from '../../core/constants'
+import { extractFileName } from '../../core/utils/download'
 
 const STORE_NAME = 'config-template-asset-documenti'
 const EMIT_KEY = TAB_ENTITIES.TEMPLATE_ASSET_DOCUMENTI
@@ -75,12 +76,3 @@ export const useTemplateAssetDocumentiStore = createListaStore(STORE_NAME, {
     return { fetchDetail, download, upload, update }
   },
 })
-
-function extractFileName(response) {
-  const disposition = response?.headers?.['content-disposition']
-  if (!disposition) return null
-  const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i)
-  if (utf8Match?.[1]) return decodeURIComponent(utf8Match[1])
-  const plainMatch = disposition.match(/filename="?([^";]+)"?/i)
-  return plainMatch?.[1] || null
-}

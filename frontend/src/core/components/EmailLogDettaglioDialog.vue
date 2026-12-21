@@ -16,8 +16,10 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'
-import Button from 'primevue/button'
 import AppDialog from './AppDialog.vue'
+import AnteprimaFileDialog from './AnteprimaFileDialog.vue'
+import ScaricaFileButton from './ScaricaFileButton.vue'
+import VediFileButton from './VediFileButton.vue'
 import { useApiHandler } from '../composables/useApiHandler'
 import { useFileDownload } from '../composables/useFileDownload'
 import { downloadEmailAllegato, getEmailLog } from '../api/email'
@@ -25,7 +27,7 @@ import { testoDaHtml } from '../utils/corpoEmail'
 import { displayTimestamp } from '../utils/date'
 import { formatSize } from '../utils/format'
 import { statoEmailLogSeverity } from '../utils/severity'
-import { MANAGE_ICONS, STATUS_ICONS } from '../constants'
+import { STATUS_ICONS } from '../constants'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -80,6 +82,15 @@ watch(
   { immediate: true },
 )
 
+// L'allegato da vedere (`AnteprimaFileDialog`); `null` = dialog chiuso.
+const fileDaVedere = ref(null)
+function vedi(allegato) {
+  fileDaVedere.value = {
+    nome: allegato.nome_file,
+    carica: async () => (await downloadEmailAllegato(allegato.id)).data,
+  }
+}
+
 function scarica(allegato) {
   download(() => downloadEmailAllegato(allegato.id), { fallbackFilename: allegato.nome_file })
 }
@@ -123,18 +134,14 @@ function scarica(allegato) {
         <li v-for="a in mail.allegati" :key="a.id" class="app-elenco-voce">
           <span class="app-elenco-voce__nome">{{ a.nome_file }}</span>
           <span class="app-text-muted">{{ formatSize(a.dimensione_bytes) }}</span>
-          <Button
-            :icon="MANAGE_ICONS.DOWNLOAD"
-            text
-            rounded
-            size="small"
-            v-tooltip.top="t('core.email_storico.scarica')"
-            @click="scarica(a)"
-          />
+          <VediFileButton :nome="a.nome_file" :mime="a.mime_type" @click="vedi(a)" />
+          <ScaricaFileButton @click="scarica(a)" />
         </li>
       </ul>
       <div v-else class="app-text-muted">{{ t('core.email_storico.nessun_allegato') }}</div>
     </div>
+
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
   </AppDialog>
 </template>
 

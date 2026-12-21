@@ -29,6 +29,10 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 3) EmailBozzaInvioDbTests.test_lo_storico_trova_la_mail_per_ogni_filtro
    `list_logs` trova la mail spedita per controparte, stampa, documento
    (tipo + chiave) e autore; il dettaglio del registro ha l'allegato.
+3-ter) EmailBozzaInvioDbTests.test_la_lista_conta_gli_allegati_di_ogni_mail
+   `list_logs` porta `allegati_count`, la spia della colonna «Allegati»: 1 per
+   la mail partita con la stampa, 0 per quella a cui l'allegato e' stato tolto
+   prima dell'invio; e la lista si ordina su quel campo.
 4) EmailBozzaInvioDbTests.test_annullare_la_bozza_toglie_gli_allegati
    Dopo l'annullo la bozza e' CANCELLED e non ha piu' righe di allegato.
 5) EmailBozzaInvioDbTests.test_dopo_l_invio_l_allegato_non_si_toglie
@@ -284,6 +288,36 @@ class EmailBozzaInvioDbTests(unittest.TestCase):
                     with self.subTest(filtro=nome):
                         trovate = {r["id"] for r in repo.list_logs(limit=200, **filtro)[0]}
                         self.assertIn(log_id, trovate)
+                raise Annulla
+        except Annulla:
+            pass
+
+    # 3-ter. La spia degli allegati nella lista (2026-12-21): il conteggio e'
+    #        delle righe del TENTATIVO, quelle partite, non della bozza.
+    def test_la_lista_conta_gli_allegati_di_ogni_mail(self):
+        from apps.core.db.email_repository import EmailRepository
+        from apps.core.services.email_outbox_service import EmailOutboxService
+
+        try:
+            with transaction.atomic(), connection.cursor() as cur:
+                mondo = self._costruisci(cur)
+                con = self._spedisci(self._bozza(mondo)["bozza"]["id"])["email_log_id"]
+                bozza = self._bozza(mondo)["bozza"]
+                for allegato in bozza["allegati"]:
+                    EmailOutboxService().remove_attachment(allegato["id"])
+                senza = self._spedisci(bozza["id"])["email_log_id"]
+
+                for verso in ("asc", "desc"):
+                    with self.subTest(ordine=verso):
+                        righe = EmailRepository().list_logs(
+                            limit=200, creato_da_user_id=mondo["operatore"],
+                            order_by="allegati_count", order_dir=verso,
+                        )[0]
+                        conteggi = {r["id"]: r["allegati_count"] for r in righe}
+                        self.assertEqual(conteggi[con], 1)
+                        self.assertEqual(conteggi[senza], 0)
+                        ordinati = [r["allegati_count"] for r in righe]
+                        self.assertEqual(ordinati, sorted(ordinati, reverse=verso == "desc"))
                 raise Annulla
         except Annulla:
             pass

@@ -16,6 +16,7 @@
 #   4. ristampa_richiede_jwt — 401 senza Authorization
 #   5. ristampa_ok_stream_pdf_inline — 200 + bytes + header fedeltà a 1
 #   6. ristampa_pdf_hash_diverso_header_a_zero — fedele nel contenuto, non nei byte
+#   7. nome_file_leggibile_nelle_quattro_rotte_pdf — accenti, «€» e virgolette
 # ------------------------------------------------------------
 
 from unittest.mock import Mock, patch
@@ -203,3 +204,55 @@ class TestFattureDocumentiApi(JwtMockedApiTest):
 
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp["X-Ristampa-Pdf-Hash-Match"], "0")
+
+    # 7. Il nome del file viene dal pattern del template o da chi ha caricato
+    #    l'allegato: può contenere caratteri fuori latin-1 e virgolette. Composta
+    #    a mano, l'intestazione usciva codificata MIME (`=?utf-8?b?…?=`),
+    #    illeggibile per il browser, o si chiudeva alla prima virgoletta.
+    @patch(_AUTH, return_value=(Mock(), None))
+    @patch(_DOC_GEN_SVC)
+    @patch(_SORGENTI_REPO, autospec=True)
+    @patch(_VEN_REPO, autospec=True)
+    def test_nome_file_leggibile_nelle_quattro_rotte_pdf(
+        self, repo_cls, sorgenti_repo_cls, doc_svc_cls, _auth,
+    ) -> None:
+        repo_cls.return_value.get_fattura_for_documento_generation.return_value = {
+            "id": 42,
+            "uid": "0190b000-0000-0000-0000-000000000042",
+            "emittente_fiscale_id": 11,
+        }
+        sorgenti_repo_cls.return_value.get_sorgente_attiva.return_value = {
+            "id": 10, "codice": "FATTURA",
+        }
+        service = doc_svc_cls.return_value
+        rotte = (
+            ("post", "anteprima/", service.anteprima_documento, "inline"),
+            ("get", "100/file/", service.download_documento, "attachment"),
+            ("get", "100/file/3/", service.download_documento_file, "attachment"),
+            ("get", "100/ristampa/", service.ristampa_fedele, "inline"),
+        )
+        nomi = (
+            (
+                "Però – 5 €.pdf",
+                "filename*=utf-8''Per%C3%B2%20%E2%80%93%205%20%E2%82%AC.pdf",
+            ),
+            ('Atto "A".pdf', 'filename="Atto \\"A\\".pdf"'),
+        )
+        for metodo, coda, metodo_service, disposizione in rotte:
+            for nome_file, atteso in nomi:
+                with self.subTest(rotta=coda, nome_file=nome_file):
+                    metodo_service.return_value = {
+                        "pdf_bytes": b"%PDF-1.4",
+                        "nome_file": nome_file,
+                        "mime_type": "application/pdf",
+                        "size_bytes": 8,
+                        "pdf_hash_match": True,
+                    }
+                    resp = getattr(self.client, metodo)(
+                        f"{_BASE}42/documenti/{coda}",
+                        content_type="application/json",
+                    )
+                    self.assertEqual(resp.status_code, 200)
+                    self.assertEqual(
+                        resp["Content-Disposition"], f"{disposizione}; {atteso}",
+                    )

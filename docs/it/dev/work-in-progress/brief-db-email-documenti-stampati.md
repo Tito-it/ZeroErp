@@ -2,17 +2,25 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-21
 
-**Riparte: Tid**, col commit e la migrazione delle righe del catalogo liste (§7-sexies), **insieme** alla metà BE della
-lista 90.
+**Riparte: il team DB**, con la colonna «Allegati» della lista delle mail (riga 5-quinquies, §7-nonies), e **Tid**,
+col collaudo a video: la metà BE/FE è committata il 2026-12-21. Le righe delle liste 6 e 90 sono applicate, e la metà BE della
+lista 90 è fatta.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | DB | ✅ righe delle liste 6 e 90, scritte e provate il 2026-12-21, da committare | §7-sexies | — |
-| 2 | BE/FE | la whitelist della lista 90, sullo stesso ramo e prima del merge | §7-sexies, «La metà BE» | 1 |
-| 3 | Tid | migrazione, pgTAP col runner, doc auto-generata | §7-sexies | 1; il merge aspetta anche 2 |
-| 4 | Tid | suite intera, poi archiviazione del brief | — | 2, 3 |
+| 1 | DB | ✅ righe delle liste 6 e 90, scritte, provate e committate il 2026-12-21 (`1df29dc18`) | §7-sexies | — |
+| 2 | BE/FE | ✅ la whitelist della lista 90, fatta il 2026-12-21, committato il 2026-12-21 | §7-sexies, «La metà BE» | — |
+| 3 | Tid | ✅ migrazione, pgTAP col runner, doc auto-generata (2026-12-21) | §7-sexies | — |
+| 4 | BE/FE | ✅ il drawer della mail aperto da un documento emesso, corretto il 2026-12-21, committato il 2026-12-21 | §7-septies | — |
+| 5 | BE/FE | ✅ la mail proposta subito dopo l'emissione (D-41), fatta il 2026-12-21, committato il 2026-12-21, da collaudare a video | §7-septies | — |
+| 5-bis | BE/FE | ✅ i file si vedono senza scaricarli, fatto il 2026-12-21, committato il 2026-12-21, da collaudare a video | §7-octies | — |
+| 5-ter | BE/FE | ✅ revisione (`/verifica`): i rifiuti delle rotte PDF dicono il messaggio del backend, 2026-12-21, committato il 2026-12-21 | §7-octies | — |
+| 5-quater | BE/FE | ✅ `allegati_count` nella riga della lista `config.email_log`, nelle due porte, e la chiave i18n della colonna, 2026-12-21, committato il 2026-12-21 | §7-nonies | — |
+| 5-quinquies | DB | la colonna «Allegati» a catalogo, accesa, col `formato = allegati`, e la sua riga nel preset di sistema | §7-nonies | 5-quater, 5-sexies (fatti) |
+| 5-sexies | BE/FE | ✅ la resa `formato = allegati` (BB `AllegatiSpia`, ok di Tid), 2026-12-21, committato il 2026-12-21; la guida `gestione-mail` la dice quando la colonna c'è | §7-nonies | per la guida: 5-quinquies |
+| 6 | Tid | ✅ commit di 2 … 5-sexies (2026-12-21, su richiesta di Tid). Restano il collaudo a video (la mail: ✅ 2026-12-21) e l'archiviazione del brief, dopo 5-quinquies | — | 5-quinquies |
 
-Decisioni aperte di Tid: nessuna. Il secondo giro BE/FE (§7-quater) è **fatto e committato il 2026-12-21
+Decisioni aperte di Tid: nessuna (D-41 e D-42 prese il 2026-12-21, §7-septies e §7-octies). Il secondo giro BE/FE (§7-quater) è **fatto e committato il 2026-12-21
 (`131413f70`)**: esito nel §7-quinquies.
 
 Il giro DB del §7-ter è **applicato e committato il
@@ -1451,7 +1459,8 @@ rilanciato verde il suo modulo; vitest di `vendite` e `documenti` verde dopo la 
 
 ### 7-sexies. Le righe del catalogo liste per la data dell'offerta — 2026-12-21
 
-**Scritte e provate, da applicare e da committare.** Nessun changeSet nuovo: cambiano i CSV, li ricaricano i mirror
+**Committate (`1df29dc18`) e applicate il 2026-12-21** (Tid: migrazione, pgTAP verdi, doc auto-generata rigenerata). Le righe
+`987` e `1297` rilette sul database lo stesso giorno. Nessun changeSet nuovo: cambiano i CSV, li ricaricano i mirror
 `runOnChange` che ci sono.
 
 **Decisioni di Tid (2026-12-21).** Lista 90: la colonna `data` **cambia sorgente** (la proposta del §7-quinquies, punto 2;
@@ -1466,7 +1475,8 @@ ordini e bolle.
 
 L'ordinamento di partenza della lista 6 resta `validita_dal`: nessuno ha chiesto di cambiarlo.
 
-**La metà BE** (la sessione DB non tocca `backend/`):
+**La metà BE** (la sessione DB non tocca `backend/`). ✅ **Fatta il 2026-12-21**, i quattro punti più uno non censito, la
+descrizione OpenAPI di `order_by` in `api/views_offerte.py`. `data_emissione` non ordina più le revisioni: è un 400.
 
 1. `vendite/db/offerte_repository.py`, `OFFERTA_REVISIONI_ORDER_COLUMNS`: entra `"data": "v.data"`, esce `data_emissione`;
    coi commenti sopra la costante, che descrivono l'attesa;
@@ -1475,7 +1485,9 @@ L'ordinamento di partenza della lista 6 resta `validita_dal`: nessuno ha chiesto
 3. `vendite/tests/db/test_offerta_data_documento_db.py`, caso 4;
 4. `docs/it/backend/vendite/manual/api_offerte.md`, `order_by` e `order_dir` delle revisioni.
 
-⚠️ **Fino al punto 1** `core/tests/test_liste_configurabili_seed.py` è rosso su `vendite.offerta_revisioni` (solo lì: la
+⚠️ **CSV e codice vanno insieme**: dove c'è uno solo dei due, ordinare le revisioni per «Data» risponde 400.
+
+⚠️ *Prima del punto 1, ora fatto:* **fino al punto 1** `core/tests/test_liste_configurabili_seed.py` è rosso su `vendite.offerta_revisioni` (solo lì: la
 lista 6 è a posto), e dove il CSV è già caricato ordinare le revisioni per data risponde 400.
 
 **Prove (2026-12-21).** I due CSV per intero, simulati con un upsert, e i 35 pgTAP di `db/pgtap/ui`, sullo scratch in
@@ -1485,6 +1497,127 @@ rossi uguali con e senza (si gira da proprietario). La sequenza di `ui.lista_col
 
 **Guide verificate:** `configurazione-liste` e `gestione-offerte-commerciali` **coerenti** (la seconda descrive già `data` come
 data del documento e `data_emissione` come istante).
+
+### 7-septies. Il collaudo di Tid: dal documento emesso la mail non partiva — 2026-12-21
+
+**Il fatto** (Tid, a video, su un preventivo): l'emissione non chiede niente della mail, e dopo l'emissione «Invia per
+email» non si può usare. Sono due cose distinte.
+
+1. ✅ **Difetto, corretto (committato il 2026-12-21).** Il drawer di un documento emesso è in sola lettura e lo dice ai figli con la
+   catena `READONLY_KEY`. `EmailDocumentoDrawer`, aperto dal pulsante PDF di quel drawer, la ereditava: corpo spento e
+   «Invia» assente. Riguardava ogni documento che apre le stampe dal proprio drawer in sola lettura; dalla voce PDF
+   delle liste la catena non c'è. Ora il drawer della mail la azzera: la mail è un altro oggetto, e chi la spedisce lo
+   decidono `invia_email` (senza tetto d'area, D-33) e il verbo. I dodici test non lo vedevano perché montavano un
+   `AppDrawer` finto: il caso 13 usa quello vero, rosso prima e verde dopo.
+2. ✅ **Pezzo mancante: D-41, accolta da Tid e fatta il 2026-12-21 (committato il 2026-12-21).** L'analisi (§6.3) metteva «Invia per email» anche **dopo «emetti»**; il giro FE
+   l'ha costruito solo nella lista delle stampe. **Proposta:** a emissione riuscita si chiede «Vuoi inviarlo per
+   email?», e il sì apre il drawer di composizione sulla stampa appena nata. Dopo, e non dentro il dialog di
+   emissione: la stampa da allegare nasce con l'emissione, e una mail non partita non deve toccarla. Per tutti i
+   documenti che emettono una stampa, e solo a chi ha `invia_email`.
+
+   **Com'è fatta.** BB `EmailDopoEmissione`, montato nei drawer di preventivo, offerta, contratto, ordine e bolla; il BE
+   non cambia, `emetti/` torna già la stampa. In preventivo, ordine e bolla `saved` chiude il drawer: esce solo a mail
+   finita (o dopo «Non ora»). La domanda non si fa al super admin senza un'azienda scelta, che riceverebbe un rifiuto.
+   **Fuori:** le fatture, che si emettono dalla pipeline a lotti e non da un drawer; si spediscono dalla loro stampa.
+   **Prove:** `EmailDopoEmissione.spec.js`, e l'ordine mail → `saved` nel caso 5 di `PreventiviDrawer.spec.js`. ⚠️ Negli
+   altri quattro drawer il cablaggio non ha un test suo.
+
+**Guide verificate:** `gestione-mail` e `documenti-e-stampe` **indietro** sul punto 2, aggiornate.
+
+### 7-octies. Vedere un file senza scaricarlo — 2026-12-21
+
+**Collaudo di Tid:** la mail parte correttamente. **Richiesta sua, nata lì:** gli allegati e i documenti si vedono senza
+scaricarli, e «Scarica» resta. ✅ **Fatto lo stesso giorno (committato il 2026-12-21, da collaudare a video)**, solo FE: BB
+`AnteprimaFileDialog` / `AnteprimaFile`, coi consumatori elencati nel catalogo. Le anteprime di bozze e fatture, che
+scaricavano il file, ora si vedono.
+
+✅ **D-42, presa da Tid il 2026-12-21:** «Vedi» su una stampa conservata usa la rotta del download e registra `SCARICATO`,
+come scaricarla: il file esce comunque dall'archivio. Nessun evento suo, nessun giro DB.
+
+✅ **Revisione del 2026-12-21** (`/verifica`), committata il 2026-12-21 con il resto. Il rifiuto del backend sulle rotte dei PDF arriva
+come Blob: la dialog di emissione lo leggeva come JSON, e chi emetteva senza un modello pubblicato vedeva sempre la frase
+generica. Ora l'anteprima d'emissione, «Scarica originale», «Ristampa fedele» e lo scarico di un allegato dicono il
+messaggio del backend (`messaggioErroreDownload`). Prove: `DocumentoEmissioneDialog.spec.js`,
+`DocumentiGeneratiSorgenteList.spec.js`, rossi sul codice di prima.
+Nello stesso giro, con l'ok di Tid, due estrazioni per la regola del 2, copie ritirate: `useAnteprimaDocumento`
+(pulsante PDF, fattura, lotto) ed `extractFileName` (`core/utils/download`, erano tre). Allineate le pagine API delle
+stampe: la forma di `GET …/allegati/`, la scelta del modello, `SCARICATO` anche su «Vedi».
+
+✅ **Il nome del file nelle risposte binarie** (ok di Tid, 2026-12-21, committato il 2026-12-21). Le quattro rotte dei PDF e lo scarico
+di un asset componevano `Content-Disposition` a mano: un nome con «–» o «€» usciva illeggibile, e il file si salvava con
+un nome di ripiego; una virgoletta lo troncava. Ora lo compone Django (`content_disposition_header`), come già gli
+allegati delle mail, e `extractFileName` legge anche le virgolette protette. Prove, rosse sul codice di prima: caso 7 di
+`test_fatture_documenti_api.py`, caso 22-0 di `test_documenti_api.py`, `download.spec.js`. Stessa correzione nella coda degli
+export delle liste (`build_export_response`, ok di Tid), dove il nome oggi è sempre ASCII ma viene dal renderer:
+`test_export_nome_file.py`.
+
+✅ **Il pulsante «Vedi»** (regola del 2, ok di Tid, 2026-12-21, committato il 2026-12-21): `VediFileButton` in `core/components`, al posto
+delle quattro copie negli allegati della mail, nello storico mail, nei file di una stampa e negli allegati da emettere.
+Prova: `VediFileButton.spec.js`; i consumatori restano coperti dai loro spec, dove ci sono. Il gemello «Scarica»,
+`ScaricaFileButton`, ha preso il posto delle tre copie negli allegati della mail, nello storico mail e nei file di una
+stampa (`ScaricaFileButton.spec.js`). ⚠️ Cambia un testo a video: il tooltip è «Scarica» anche dove diceva «Scarica
+originale», e ora il pulsante ha un nome accessibile.
+
+
+### 7-nonies. La spia degli allegati nella lista delle mail — 2026-12-21
+
+**Richiesta di Tid:** in ogni elenco di mail (la scheda «Email» del dialog delle stampe, lo storico della controparte,
+Strumenti › Email, il log dell'amministratore) una riga dice a colpo d'occhio se la mail ha allegati. **Scelta di Tid,
+lo stesso giorno:** una **colonna «Allegati» a catalogo**, non una graffetta dentro la cella dell'oggetto: si ordina, si
+esporta, l'operatore la sposta o la nasconde come le altre. Gli elenchi sono tutti la lista `config.email_log` (id 31):
+una colonna sola li serve tutti.
+
+**Cosa conta.** Gli allegati del **tentativo** (`config.email_allegato.email_log_id`), cioè ciò che è partito, non quelli
+della bozza: dopo l'invio non cambiano più. Zero è un valore, non un vuoto.
+
+**Chi cambia per primo: il backend, già fatto (5-quater).** La lista non ha una `vista_sql`: le celle le riempie il
+repository, quindi la colonna nasce **accesa** (regola «Una colonna nuova nasce spenta finché il backend non la
+proietta», [ui.lista_colonna](../../dbzero/ui/manual/lista_colonna.md)). Fatto:
+
+* `EmailRepository.list_logs` (`backend/apps/core/db/email_repository.py`) proietta `allegati_count`, sottoquery su
+  `config.email_allegato` (passa da `ix_email_allegato_log_id`; la RLS degli allegati segue quella della mail), e la
+  chiave sta in `EMAIL_LOG_ORDER_COLUMNS`. Le due porte (`/amm-software/email-log/`, `/core/email/log/`) leggono la stessa
+  query. Prova sul DB vero: caso 3-ter di `apps/core/tests/db/test_email_bozza_invio_db.py` (1 con la stampa, 0 senza,
+  l'ordinamento nei due versi), rosso col codice di prima (`order_by_invalid`).
+* La chiave dell'etichetta `amministrazione.email_allegati` («Allegati» / «Attachments») è già nei due file di lingua.
+* Pagina API: [api_email.md](../../backend/core/manual/api_email.md), le due sezioni del log.
+
+**Richiesta al team DB (5-quinquies)**, solo dati di seed, nessun DDL:
+
+1. `ui/lista_colonna.csv`, una riga sulla lista 31 (l'id col prossimo libero):
+
+   | campo | valore |
+   | --- | --- |
+   | `codice` | `allegati` |
+   | `etichetta` / `etichetta_estesa` | `Allegati` / `Numero dei file partiti con la mail` |
+   | `campo_sorgente` | `allegati_count` (`origine_campo` `VISTA`) |
+   | `tipo_colonna` / `tipo_dato` / `formato` | `informazione` / `numeric` / `allegati` (la resa `AllegatiSpia` di `CellaConfigurabile`, già fatta: il presidio 9 di `test_liste_configurabili_seed` la trova) |
+   | `larghezza_default` / `ordine_default` / `allineamento` | `90` / `35` (dopo «Oggetto») / `center` |
+   | `filtrabile` / `ordinabile` / `esportabile` | `f` (il backend non ha un filtro sul numero) / `t` / `t` |
+   | `ricercabile_full` / `sensibile` / `attivo` | `f` / `f` / `t` |
+   | `etichetta_i18n_key` | `amministrazione.email_allegati` |
+   | `priorita` | `40`: scende prima di destinatario e oggetto, la spia è un di più |
+   | `vuoto_ordinato_come_massimo` | `f` (il numero non è mai vuoto) |
+
+2. `ui/lista_preset_colonna.csv`, la colonna nel preset di sistema `email_log_default` (id 31): `31,<id nuovo>,35,t,f`.
+   Senza, la cascata la metterebbe in coda e spenta, come oggi «Emittente».
+
+Presidi che la riga incontra: `test_liste_configurabili_seed` (la whitelist copre già `allegati_count`) e
+`test_lista_proiezione_campo_sorgente` (il campo arriva nella riga e l'ordinamento è SQL valido). Larghezza, priorità e
+ordine sono una proposta: li può correggere il team DB o Tid.
+
+**Frontend (5-sexies), fatto prima del DB.** Con l'ok di Tid la spia è un building block, `AllegatiSpia` (la graffetta
+col numero, niente a zero), e non uno slot nelle due liste che montano `config.email_log`: è la resa di
+**`formato = allegati`** in `CellaConfigurabile`, come `predefinito` è `PredefinitoSegno` (regola di
+frontend-standards: una cella resa allo stesso modo in due liste è un formato). Va prima del seed perché il presidio dei
+formati rifiuta un formato che il frontend non rende. Prova: `AllegatiSpia.spec.js`, il caso 3 rosso sul
+`CellaConfigurabile` di prima. Documentati il formato (guida `configurazione-liste` §5.2.1, frontend-standards) e il
+BB (catalogo). Resta, con la riga a DB, la guida `gestione-mail` (§A video, «Lo storico»).
+
+**Guide verificate:** `gestione-mail` (§A video, §Allegati) coerente: la colonna non c'è ancora, si scrive quando la
+riga è a DB; `configurazione-liste` §5.2.1 **indietro** sul formato nuovo, aggiornata; §2.2, §5.2.2 e §10.1 coerenti: la
+richiesta ne segue la strada. Le altre ventuno che lo script
+elenca arrivano dagli altri oggetti del repository delle mail e da questo lavoro non sono toccate.
 
 ---
 {% include-markdown "signature-core.md" %}

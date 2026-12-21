@@ -27,7 +27,7 @@
 
 import { ref } from 'vue'
 import { useNotify } from './useNotify'
-import { downloadBlob } from '../utils/download'
+import { downloadBlob, extractFileName } from '../utils/download'
 
 // Scopo: feature detection FS Access API. Disponibile su Chrome/Edge
 //        moderni con HTTPS o localhost. Esposto come export per i
@@ -101,7 +101,7 @@ export function useFileDownload() {
       // responseType:blob): convertiamo per estrarre il messaggio
       // backend.
       if (!opts.silent) {
-        const message = await extractErrorMessageFromBlobOrJson(err)
+        const message = await messaggioErroreDownload(err)
           || opts.errorMessage
           || 'Download non riuscito'
         notify.error(message)
@@ -120,7 +120,7 @@ export function useFileDownload() {
 //        switcha automaticamente a JSON parsing su responseType:blob).
 //        Provo a leggerlo come testo e parsare l'envelope standard
 //        backend `{ error: { message } }` o `{ detail }`.
-async function extractErrorMessageFromBlobOrJson(err) {
+export async function messaggioErroreDownload(err) {
   const data = err?.response?.data
   if (!data) return null
   // Caso JSON gia' parsato (responseType:blob non era settato lato call).
@@ -184,21 +184,4 @@ function buildPickerAccept(filename, contentType) {
     description: ext.toUpperCase().slice(1) + ' file',
     accept: { [mime]: [ext] },
   }
-}
-
-// Scopo: Estrae `filename` da un Content-Disposition. Gestisce sia
-//        `filename="x.csv"` sia `filename*=UTF-8''x.csv` (RFC 5987).
-//        Axios espone `response.headers` come oggetto plain-object
-//        case-insensitive: niente Headers-API.
-function extractFileName(response) {
-  const cd = response.headers?.['content-disposition']
-  if (!cd) return null
-  // RFC 5987 ha priorita': se presente, gestisce caratteri non-ASCII.
-  const m1 = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(cd)
-  if (m1) {
-    try { return decodeURIComponent(m1[1].trim()) } catch { /* fallback */ }
-  }
-  const m2 = /filename="?([^";]+)"?/i.exec(cd)
-  if (m2) return m2[1].trim()
-  return null
 }

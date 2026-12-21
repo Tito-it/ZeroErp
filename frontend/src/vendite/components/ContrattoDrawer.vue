@@ -51,6 +51,7 @@ import DocumentoAnnulloLegamiDialog from '../_shared/annullo/DocumentoAnnulloLeg
 import { AZIONE_ANNULLA } from '../_shared/annullo/avvisoDocumentiCollegati'
 import ContrattoRigheDrawer from './ContrattoRigheDrawer.vue'
 import EntityPdfButton from '../../documenti/components/EntityPdfButton.vue'
+import EmailDopoEmissione from '../../documenti/components/EmailDopoEmissione.vue'
 import { SORGENTE_CODES } from '../../documenti/constants'
 import { CAMPI_FORM_TESTATA_CONTRATTO, FORMA_CONTRATTO } from '../constants'
 import TipoVariazioneSelect from './TipoVariazioneSelect.vue'
@@ -714,6 +715,8 @@ const cessaDialogAction = ref(null)
 // perche' l'attivazione orchestra atomic state + genera documento + allegati
 // lato BE (refactor 2026-05-28, mirror del flusso offerta/preventivo).
 const emissioneDialogVisible = ref(false)
+// «Vuoi inviarlo per email?» a emissione riuscita (BB `EmailDopoEmissione`).
+const emailDopoEmissione = ref(null)
 const emissioneLoading = ref(false)
 // Min selezionabile: oggi (no retroattivo). Se il contratto inizia nel futuro
 // (valido_dal > oggi, esposto dal BE come min_date) il minimo e' valido_dal.
@@ -859,6 +862,7 @@ async function handleEmissioneConferma({ files }) {
   if (result !== null) {
     emissioneDialogVisible.value = false
     await refreshDetail()
+    await emailDopoEmissione.value?.proponi(result.documento)
   }
 }
 
@@ -1392,6 +1396,12 @@ const fotoCessa = useFotografiaDialog(() => ({ data: cessaDialogData.value }), {
       :contratto="detail"
       :loading="emissioneLoading"
       @confirm="handleEmissioneConferma"
+    />
+    <EmailDopoEmissione
+      ref="emailDopoEmissione"
+      :sorgente-code="SORGENTE_CODES.CONTRATTO"
+      :sorgente-id="props.contrattoId"
+      :emittente-fiscale-id="detail?.emittente_fiscale_id ?? null"
     />
 
     <!-- Dialog cessazione contratto: chiede la data di cessazione (default

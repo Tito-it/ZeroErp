@@ -117,23 +117,16 @@ _ORDER_COLS_OFFERTE: dict[str, str] = {
 #    invece e' l'ordine naturale della catena.
 # ⚠️ Chiavi = `campo_sorgente` della lista 90. Le colonne sono GEMELLE di
 #    quelle dei preventivi (stessi codici `rev`/`data`), ma il campo sorgente
-#    e' dell'offerta: `revisione_numero`, `data_emissione`.
-# ⛔ `data` (D-40, 2026-12-21: la data del documento, la stessa colonna del
-#    preventivo) NON entra qui da sola. Nella lista 90 `data` e' oggi il
-#    CODICE LOGICO della colonna che legge `data_emissione`, e una whitelist
-#    non porta mai un codice logico (`test_whitelist_chiavata_sul_campo_sorgente`).
-#    La voce `"data": "v.data"` entra NELLO STESSO albero in cui il seed
-#    cambia `campo_sorgente` da `data_emissione` a `data`, e li' esce
-#    `data_emissione` (brief-db-email-documenti-stampati §7-quater, esito).
-# ⚠️ `data_emissione` e' NULL sulle bozze: il vuoto si ordina come il valore
-#    minimo (`sql_order_direction`, decisione Tid 2026-07-19) — in coda nel
-#    verso naturale DESC, in testa se l'operatore inverte.
+#    e' dell'offerta per la revisione: `revisione_numero`.
+# ⭐ `data` e' la data del DOCUMENTO (D-40, 2026-12-21), NOT NULL, come nel
+#    preventivo. `data_emissione`, l'istante del passaggio di stato, non e'
+#    piu' una colonna di questa lista e non ci ordina: e' un 400.
 # ⚠️ `codice` (colonna «numero») e `stato_descrizione` dal 2026-09-28
 #    (§9.1 dello stesso brief), gemelle di quelle dei preventivi.
 OFFERTA_REVISIONI_ORDER_COLUMNS: dict[str, str] = {
     "revisione_numero": "v.revisione_numero",
     "codice": "v.codice",
-    "data_emissione": "v.data_emissione",
+    "data": "v.data",
     "stato_descrizione": "v.stato_descrizione",
 }
 

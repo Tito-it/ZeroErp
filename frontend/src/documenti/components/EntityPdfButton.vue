@@ -8,8 +8,8 @@
 // BE (`fn_available_actions_*` -> blocco `pdf {mode, allow_allegati}`, letto
 // da `config.stati_doc_*.pdf_mode/pdf_allow_allegati`). Mappa `pdf.mode`:
 //   - `PREVIEW` -> `preview`:  stati pre-emissione (es. BOZZA/DRAFT) ->
-//                 anteprima on-the-fly via store `documentiPerSorgente.anteprima`,
-//                 nessun record DB, scarica/apre subito;
+//                 anteprima on-the-fly via `useAnteprimaDocumento`,
+//                 nessun record DB, mostrata a video (`AnteprimaFileDialog`);
 //   - `ARCHIVE` -> `scarica`:  stati post-emissione (es. EMESSA/ATTIVO/CESSATO)
 //                 -> apre `PdfDocumentiSorgenteDialog` con la lista archiviata;
 //                 il PDF e' gia' stato generato dal BE alla transizione di
@@ -34,10 +34,9 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import PdfDocumentiSorgenteDialog from './PdfDocumentiSorgenteDialog.vue'
-import { useDocumentiPerSorgenteStore } from '../stores/documentiPerSorgente'
-import { useApiHandler } from '../../core/composables/useApiHandler'
+import { useAnteprimaDocumento } from '../composables/useAnteprimaDocumento'
+import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
 import { MANAGE_ICONS } from '../../core/constants'
-import { downloadBlob } from '../../core/utils/download'
 import { PDF_MODE } from '../constants'
 
 const props = defineProps({
@@ -62,10 +61,9 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
-const { execute, loading: previewing } = useApiHandler()
-const docStore = useDocumentiPerSorgenteStore()
 
 const dialogVisible = ref(false)
+const { fileDaVedere, vediAnteprima } = useAnteprimaDocumento()
 
 const baseDisabled = computed(() => !props.entityId)
 
@@ -98,12 +96,9 @@ function onButtonClick() {
   if (mode.value === 'scarica') return onScaricaClick()
 }
 
-async function onPreviewClick() {
+function onPreviewClick() {
   if (baseDisabled.value) return
-  docStore.setSorgente(props.sorgenteCode, props.entityId)
-  const result = await execute(() => docStore.anteprima({}))
-  if (!result) return
-  downloadBlob(result.blob, result.fileName)
+  vediAnteprima(props.sorgenteCode, props.entityId, { nome: buttonLabel.value })
 }
 
 function onScaricaClick() {
@@ -117,19 +112,19 @@ function onScaricaClick() {
     <!-- Unico Button: label/tooltip/disabled/handler derivati da `mode`.
          Disabled se manca l'id (baseDisabled) OPPURE se lo stato non ha
          gestione PDF (`mode === 'disabled'`, es. ANNULLATO o detail non
-         caricato). `onButtonClick` non fa nulla fuori da preview/scarica.
-         Lo stato `loading` di preview applica solo in modalita' preview. -->
+         caricato). `onButtonClick` non fa nulla fuori da preview/scarica. -->
     <Button
       :icon="MANAGE_ICONS.PDF"
       :label="buttonLabel"
       v-tooltip.top="buttonTooltip"
       size="small"
       text
-      :loading="mode === 'preview' && previewing"
       :disabled="baseDisabled || mode === 'disabled'"
       class="app-pdf-btn app-escape"
       @click="onButtonClick"
     />
+
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
 
     <PdfDocumentiSorgenteDialog
       v-model:visible="dialogVisible"
