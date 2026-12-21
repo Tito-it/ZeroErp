@@ -16,9 +16,9 @@
 #        due sedi non possano dire cose diverse, e fissa il caso che il client
 #        sbagliava COSTRUENDOLO per nome (contratto del seed), non contando
 #        la popolazione di oggi.
-#        ⚠️ Il mirror `_CANALI_CON_IDENTITA` contro la regola del DB lo prova
-#        gia' `test_coda_lavori_tipi_handler_guardrail` (test 3): qui non si
-#        ripete, si prova che le DUE proiezioni lo applichino entrambe.
+#        ⚠️ La regola in se' (classe, canale, ritiro) la prova il pgTAP di
+#        `script.fn_processo_ammette_utente_tecnico`, che ne e' la sede unica:
+#        qui si prova che le DUE proiezioni la chiedano entrambe.
 # ------------------------------------------------------------
 """Indice test previsti (su DB provvisto, `ZEROERP_TEST_DB_E2E=1`).
 
@@ -27,14 +27,19 @@
 2. test_i_tre_casi_del_contratto_nel_dettaglio
      ⭐ il caso che il client sbagliava (`CODA_AUTOMATICA` → si') piu' i due
      confinanti (`CODA` → no, `MANUTENZIONE` → no), letti dal dettaglio.
+3. test_un_processo_ritirato_non_ne_vuole
+     il ritiro COSTRUITO sul processo che risponde si': raggiunto → no,
+     programmato → ancora si', nella lista e nel dettaglio.
 """
 
 from __future__ import annotations
 
 from unittest import TestCase
 
+from django.db import connection
+
 from apps.core.db.processi_repository import ProcessiRepository
-from apps.core.tests.db_e2e import richiedi_db_provvisto
+from apps.core.tests.db_e2e import apri_transazione_annullata, richiedi_db_provvisto
 
 # Tre processi del SEED (contratto, non fotografia): uno per ogni risposta che
 # il modello ammette. Il primo e' quello su cui la copia del client sbagliava.
@@ -51,7 +56,9 @@ class VuoleIdentitaListaEDettaglioTests(TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
-        richiedi_db_provvisto()
+        richiedi_db_provvisto(
+            "script.fn_processo_ammette_utente_tecnico(text,text,date)"
+        )
         cls.repo = ProcessiRepository()
 
     # 1. Per OGNI processo a catalogo il dettaglio dice cio' che dice la lista.
@@ -90,3 +97,30 @@ class VuoleIdentitaListaEDettaglioTests(TestCase):
                     f"{codice} ({dettaglio['classe']}/{dettaglio['canale']}): "
                     f"vuole_identita atteso {atteso}",
                 )
+
+    # 3. ⭐ Il ritiro, costruito in una transazione annullata: nessun processo
+    #    del seed e' tenuto a essere ritirato, e i test 1 e 2 passerebbero
+    #    anche se le proiezioni non dessero la data alla funzione.
+    def test_un_processo_ritirato_non_ne_vuole(self) -> None:
+        apri_transazione_annullata(self)
+        codice = _CASI_DEL_CONTRATTO[0][0]
+        casi = (
+            ("ritiro programmato", 1, True),
+            ("ritiro raggiunto", 0, False),
+        )
+        for nome, giorni, atteso in casi:
+            with self.subTest(caso=nome):
+                with connection.cursor() as cur:
+                    cur.execute(
+                        "UPDATE dbops.processi"
+                        "   SET obsoleto_dal = script.fn_data_operativa() + %s"
+                        " WHERE codice = %s",
+                        [giorni, codice],
+                    )
+                    self.assertEqual(cur.rowcount, 1, f"{codice} non e' nel seed")
+                righe, _ = self.repo.list_processi(search=codice, limit=100)
+                riga = next(r for r in righe if r["codice"] == codice)
+                self.assertIs(riga["vuole_identita"], atteso)
+                dettaglio = self.repo.get_processo(codice)
+                assert dettaglio is not None
+                self.assertIs(dettaglio["vuole_identita"], atteso)

@@ -340,7 +340,7 @@ class ApiRunLottoPipeline(DomainAPIView):
 
 Non creare classi V1 per nuovi endpoint.
 
-La risoluzione permessi segue la catena: bypass `SUPER_ADMIN` → azione processo → livello area/oggetto CRUD (dal 2026-10-02 senza il passo «`ruolo_applicativo = DISABILITATO` → nega»: una veste spenta tiene il suo tipo e ha `attivo = false`, quindi non e' l'identita' attiva di nessuna sessione — brief-db-be-fe-area-accessi R-DB-1). Vedi `apps/core/api/permissions.py`.
+La risoluzione permessi segue la catena: azione processo → livello area/oggetto CRUD, decisi dal DB anche per il `SUPER_ADMIN` (la scorciatoia che lo faceva passare prima è ritirata il 2026-12-21: un'area spenta o un'azione ritirata sono negate anche a lui) (dal 2026-10-02 senza il passo «`ruolo_applicativo = DISABILITATO` → nega»: una veste spenta tiene il suo tipo e ha `attivo = false`, quindi non e' l'identita' attiva di nessuna sessione — brief-db-be-fe-area-accessi R-DB-1). Vedi `apps/core/api/permissions.py`.
 
 ---
 
@@ -1528,7 +1528,7 @@ Per i building block backend riutilizzabili (helpers, services, repository), con
 | JWT claim custom    | `identita_id` + `ruolo_applicativo` + `sid` (session id stabile)        |
 | Permission class    | `ZeroERPPermission` — risoluzione centralizzata                         |
 | Superuser Django    | Nessun privilegio: l'amministratore e' `SUPER_ADMIN` (dal 2026-11-24)   |
-| SUPER_ADMIN         | Bypass via `script.fn_is_super_admin` (filtro veste OPERATORE, §8.3.7)  |
+| SUPER_ADMIN         | Nessuna scorciatoia: il DB gli dà `TUTTO` sulle aree accese e ogni azione non ritirata (veste OPERATORE, §8.3.7) |
 | Veste spenta        | Nessuna identita' attiva: niente GUC di veste, niente SUPER_ADMIN, il livello d'area nega (dal 2026-10-02 `DISABILITATO` non e' piu' un tipo di veste) |
 | Azione processo     | Verificata se la view dichiara `post_permission` / `get_permission`, o letta dalla riga del passaggio (`post_passaggio`) |
 | CRUD standard       | Livello area/oggetto (`TUTTO`, `LETTURA`, `BLOCCATO`)                   |
@@ -1628,7 +1628,7 @@ stato sostituito dal refactor multi-face auth con:
   `PermissionResolver.get_ruolo_applicativo(user)` (la sola GUC: senza, `None`),
   che risponde per la **sessione**: ⛔ mai per un altro utente (S-6). Di un altro si chiede
   il fatto preciso al DB, per esempio `script.fn_has_identita_attiva`.
-* `SUPER_ADMIN` — privilegio di bypass totale, bindato sulla singola
+* `SUPER_ADMIN` — il privilegio d'amministrazione, bindato sulla singola
   identita' via `config.profili_accesso_bindings` (profilo id 9100).
   Letto via `PermissionResolver.is_super_admin(user)`.
 

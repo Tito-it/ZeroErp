@@ -108,7 +108,7 @@ chiamanti — è stato **tolto il 2026-09-12** (analisi-software-per-dati-morti
 
 | Oggetto | Uso |
 | --- | --- |
-| `script.fn_is_super_admin` | bypass totale, filtrato sulla veste OPERATORE |
+| `script.fn_is_super_admin` | il privilegio, filtrato sulla veste OPERATORE; livelli e azioni li danno anche a lui le funzioni sotto |
 | `script.fn_resolve_livello_area` · `fn_resolve_livello_oggetto` | catena area / oggetto |
 | `script.fn_check_azione_processo` | azioni di processo |
 | `script.fn_get_emittenti_scope_sr_ids` · `fn_get_emittenti_scope_pk_ids` | scope emittente, due convenzioni |

@@ -34,8 +34,8 @@
 #          - CRUD permessi: azione `ui_permesso_manage`.
 #          - CRUD definizioni (Fase 2): SUPER_ADMIN-only via
 #            `IsAdminZeroERP` (`AdminAPIView`).
-#          - SUPER_ADMIN bypass via PermissionResolver.is_super_admin
-#            (ZeroERPPermission catena standard).
+#          - il SUPER_ADMIN riceve le due azioni dal DB, come ogni altra
+#            (ZeroERPPermission catena standard, nessuna scorciatoia).
 #
 #        Schema `ui` non e' un'area funzionale -> tutte le view
 #        dichiarano `skip_area_check = True` (incluso da `AdminAPIView`).
@@ -118,18 +118,14 @@ _COLONNA_UPDATE_REQUEST = schema_da_contratto(
 )
 
 # Scopo: Verifica che l'utente abbia almeno una delle azioni passate
-#        (OR-azioni). SUPER_ADMIN bypass. Solleva PermissionDenied
+#        (OR-azioni; al SUPER_ADMIN le da' il DB). Solleva PermissionDenied
 #        altrimenti. Usato dalle view del Select "Lista corrente" che
 #        servono entrambi i tab Preset + Permessi.
 #        Usa la cache di `ZeroERPPermission` per evitare round-trip DB
-#        ridondanti su `is_super_admin` + `check_azione` (la cache e'
-#        gia' popolata in `has_permission` poco prima di entrare nel
-#        body della view).
+#        ridondanti su `check_azione`.
 def _require_any_action(request: Request, codenames: list[str]) -> None:
     user = request.user
     with cache_permessi_richiesta(request) as cache:
-        if PermissionResolver.is_super_admin(user, cache=cache):
-            return
         for codename in codenames:
             if PermissionResolver.check_azione(user, codename, cache=cache):
                 return

@@ -39,9 +39,10 @@ class TestVenditeFormDefaultsApi(JwtMockedApiTest):
         # Permesso area vendite TUTTO: form-defaults non richiede di piu'.
         self._perm_patcher = patch(_PERM)
         mock_resolver = self._perm_patcher.start()
-        mock_resolver.return_value.get_livello_area.return_value = "TUTTO"
-        mock_resolver.return_value.is_super_admin.return_value = False
-        mock_resolver.return_value.get_ruolo_applicativo.return_value = "OPERATORE"
+        mock_resolver.get_livello_area.return_value = "TUTTO"
+        mock_resolver.get_livello_oggetto.return_value = "TUTTO"
+        mock_resolver.is_super_admin.return_value = False
+        mock_resolver.get_ruolo_applicativo.return_value = "OPERATORE"
         self.addCleanup(self._perm_patcher.stop)
 
     @patch(_AUTH, return_value=(Mock(), None))

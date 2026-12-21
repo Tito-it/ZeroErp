@@ -1882,6 +1882,7 @@
       "col_colonna": "Colonna",
       "identita_help": "Questo processo lavora i dati di un'azienda alla volta, e per ognuna serve un utente tecnico dedicato.",
       "identita_non_serve": "Questo processo non ha bisogno di un utente tecnico: o lo avvia una persona e lavora con la sua identità, oppure non tocca i dati di nessuna azienda.",
+      "identita_ritirato": "Questo processo è ritirato: non lavora più, quindi non gli serve un utente tecnico.",
       "col_utente": "Utente tecnico",
       "col_azienda": "Azienda",
       "aziende_scoperte": "{n} azienda/e attiva/e non hanno un utente tecnico per questo processo: il loro lavoro non viene fatto, e nessun errore lo segnala.",
@@ -2391,6 +2392,12 @@
     "indirizzo_label": "Indirizzo"
   },
   "vendite": {
+    "documenti": {
+      "listino_reason": {
+        "con_righe": "Il listino non si cambia: ci sono righe caricate con quello attuale.",
+        "rimozione_con_eccezioni": "Il listino non si toglie: eccezioni di prezzo o di esclusione dipendono da quello."
+      }
+    },
     "righe": {
       "sposta_reason": {
         "gia_in_cima": "È già la prima riga del suo gruppo (gli articoli, poi gli oneri): non sale oltre.",
@@ -2408,7 +2415,9 @@
         "tipologia_mancante": "L'articolo non ha una tipologia di listino: in un listino non può entrare.",
         "tipologia_incompatibile": "La tipologia dell'articolo non è quella del listino.",
         "kit_senza_componenti": "Kit senza componenti: completa la sua distinta prima di usarlo.",
-        "obsoleto": "Articolo ritirato: non si può scegliere per una riga nuova."
+        "obsoleto": "Articolo ritirato: non si può scegliere per una riga nuova.",
+        "tipologia_fuori_utility": "L'articolo appartiene a una tipologia che la utility del documento non prevede.",
+        "erogazione_fuori_perimetro": "L'articolo non si eroga così: scegli un'erogazione e una fonte della quantità fra quelle che ammette."
       }
     },
     "date_consegna": {
@@ -3869,7 +3878,7 @@
         "fattura_non_pre_fiscale": "La fattura è oltre lo stato pre-fiscale: non può essere eliminata.",
         "fattura_numerata": "La fattura è già numerata: eliminarla aprirebbe un buco nella numerazione fiscale.",
         "fattura_plafond_consumato": "Il documento ha già mosso il plafond di una dichiarazione d'intento (una fattura lo consuma, una nota di credito lo restituisce): non si può eliminare. Porta avanti il lotto: il passaggio a definitiva non muove il plafond due volte.",
-        "righe_rettificate": "Il lotto contiene righe che rettificano un'altra fattura: l'accredito è già registrato e non si disfa da qui."
+        "righe_rettificate": "Su alcune righe del lotto è già stato registrato un accredito: va annullato prima quello, e non si disfa da qui."
       },
       "azione_non_piu_disponibile": "Azione non più disponibile su questo lotto: la lista è stata aggiornata.",
       "col_emittente": "Emittente",

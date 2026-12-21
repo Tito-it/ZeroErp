@@ -339,8 +339,8 @@ sono incluse (lì non c'è niente di nascosto da dichiarare).
   della stessa azienda seguono il giro condiviso via dedup.
 - **`code_manage`** (azione di processo, area `strumenti` — seed §6 del brief,
   id atteso 28): sblocca il dettaglio e le azioni su job altrui, e
-  l'archiviazione. `?ambito=tutti` **non** lo richiede. SUPER_ADMIN bypassa. ⚠️ Fino all'apply dei seed (area + azione), tutto il layer è
-  fail-closed: solo SUPER_ADMIN.
+  l'archiviazione. `?ambito=tutti` **non** lo richiede. Al SUPER_ADMIN
+  la dà il DB, come ogni azione non ritirata di un'area accesa.
 - **Niente race col worker**: annulla/requeue ri-verificano stato E scope
   nell'UPDATE (0 righe = 409 parlante) — un claim concorrente vince sempre.
 - **Liveness fail-visible**: worker mai girato → `{attivo: false}` esplicito,

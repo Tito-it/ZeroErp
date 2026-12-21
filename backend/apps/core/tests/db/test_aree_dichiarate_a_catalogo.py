@@ -7,9 +7,9 @@
 #        assistente-ai §5.4 presidio 1; migliorie-generali-BE-FE D5).
 #
 # ⛔ PERCHE' ESISTE. Un'area fuori catalogo non da' errore: per
-#    `script.fn_resolve_livello_area` e' `BLOCCATO` per tutti tranne il
-#    SUPER_ADMIN, e nessun amministratore puo' concedere il permesso, perche'
-#    non esiste la riga a cui appenderlo. Il 403 si legge come «non hai il
+#    `script.fn_resolve_livello_area` e' `BLOCCATO` per tutti, SUPER_ADMIN
+#    compreso, e nessun amministratore puo' concedere il permesso, perche' non
+#    esiste la riga a cui appenderlo. Il 403 si legge come «non hai il
 #    permesso». E' successo con `ai_assistant`, dal 2026-04 al 2026-09-25.
 #
 # ⭐ LA CHIAVE E' `schema_db`, NON `codice`: il resolver confronta l'area con
@@ -93,5 +93,5 @@ class AreeDichiarateACatalogoTests(TestCase):
             fuori, {},
             "aree dichiarate dalle view ma assenti (o non attive) in "
             "config.aree_funzionali.schema_db — per il resolver sono BLOCCATO "
-            f"per tutti tranne il SUPER_ADMIN: {fuori}",
+            f"per tutti, SUPER_ADMIN compreso: {fuori}",
         )

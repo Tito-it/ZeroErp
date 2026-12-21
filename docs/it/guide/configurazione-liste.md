@@ -1,6 +1,6 @@
 # Guida — Configurazione, Personalizzazione e Responsività delle Liste
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: amministratori del sistema (SUPER_ADMIN), tenant admin
 > con azioni `ui_preset_manage` / `ui_permesso_manage`, operatori finali
@@ -731,7 +731,7 @@ Luca (profilo "Tecnico") apre la stessa lista:
 
 | Ruolo | Pagina admin operativa | Pagina admin tecnica | Personalizzazione personale |
 | --- | --- | --- | --- |
-| **SUPER_ADMIN** | ✓ (bypass) | ✓ | ✓ |
+| **SUPER_ADMIN** | ✓ | ✓ | ✓ |
 | **Tenant admin** con `ui_preset_manage` | ✓ (tab Preset) | ✗ | ✓ |
 | **Tenant admin** con `ui_permesso_manage` | ✓ (tab Permessi) | ✗ | ✓ |
 | **Operatore standard** | ✗ | ✗ | ✓ |
@@ -741,8 +741,8 @@ profilo come ogni altra azione di processo: la decisione è del tenant, che sceg
 chi delegare la gestione di preset e permessi (vedi
 [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni)).
 
-Il super-admin **bypassa** i controlli sulle azioni: entra in entrambe le pagine e
-modifica tutto. ⚠️ Il **livello di colonna** (§2.4) invece non ha eccezioni: lo
+Il super-admin ha **tutte le azioni** non ritirate delle aree accese: entra in entrambe
+le pagine e modifica tutto. ⚠️ Il **livello di colonna** (§2.4) invece non ha eccezioni: lo
 calcola il database sui profili di chi guarda, e una colonna `sensibile` senza un
 permesso concesso a un suo profilo non la vede nemmeno il super-admin.
 
