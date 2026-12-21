@@ -62,20 +62,25 @@ BEGIN
     livelli AS (
         -- Il livello d'area: dalla sede della catena d'area, una volta per area.
         SELECT d.l_area_id,
+               d.l_accesa,
                script.fn_resolve_livello_area(p_auth_user_id, d.l_schema_db) AS l_livello
-          FROM (SELECT DISTINCT v.v_area_id AS l_area_id, af.schema_db AS l_schema_db
+          FROM (SELECT DISTINCT v.v_area_id AS l_area_id, af.schema_db AS l_schema_db,
+                       af.attivo AS l_accesa
                   FROM voci v
                   JOIN config.aree_funzionali af ON af.id = v.v_area_id) d
     ),
     specifiche AS (
-        -- 3. La catena senza tetto. Un'azione fuori catalogo o ritirata e'
-        -- negata a tutti, super admin compreso: chi la chiede e' un
-        -- chiamante rotto, e deve vedersi da ogni operatore. Poi super
+        -- 3. La catena senza tetto. Un'azione fuori catalogo, ritirata o di
+        -- un'area spenta e' negata a tutti, super admin compreso: il primo
+        -- caso e' un chiamante rotto, e deve vedersi da ogni operatore. Il
+        -- livello d'area non basta: il super admin precede il tetto, e
+        -- un'azione senza tetto (minimo BLOCCATO) non lo sente. Poi super
         -- admin, override valido, profilo, negata.
         SELECT v.*, l.l_livello,
                CASE
                    WHEN NOT v_has_identita THEN false
                    WHEN v.v_attivo IS NOT TRUE THEN false
+                   WHEN l.l_accesa IS NOT TRUE THEN false
                    WHEN v_is_super          THEN true
                    ELSE COALESCE(uoa.abilitata, e.abilitata, false)
                END AS s_specifica
@@ -108,7 +113,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_permessi_effettivi_azioni(p_auth_user_id integer, p_permission_codename character varying)
-IS 'Le azioni di processo effettive di un operatore, col tetto d''area. Per ogni azione: abilitata_specifica (la catena senza tetto: gate di contesto, identita'' OPERATORE attiva, azione a catalogo e attiva, super admin, override valido, ereditato dal profilo con script.fn_get_permessi_ereditati_azioni, default negata), livello_area (script.fn_resolve_livello_area sull''area dell''azione), livello_minimo_area, abilitata (= specifica E script.fn_area_consente_azione; il super admin precede il tetto) e limitata_da_area (specifica si'', area no: l''override o il profilo e'' dormiente). Un''azione fuori catalogo o ritirata (config.azioni_processo.attivo = false) e'' negata a tutti, super admin compreso. p_permission_codename NULL -> tutto il catalogo, attive e no, con attivo che lo dice; valorizzato -> una riga, anche per un codename fuori catalogo. Sede UNICA della catena delle azioni: la leggono script.fn_check_azione_processo, script.fn_get_user_actions_map e il pannello permessi del backend. INVOKER.';
+IS 'Le azioni di processo effettive di un operatore, col tetto d''area. Per ogni azione: abilitata_specifica (la catena senza tetto: gate di contesto, identita'' OPERATORE attiva, azione a catalogo e attiva, area accesa, super admin, override valido, ereditato dal profilo con script.fn_get_permessi_ereditati_azioni, default negata), livello_area (script.fn_resolve_livello_area sull''area dell''azione), livello_minimo_area, abilitata (= specifica E script.fn_area_consente_azione; il super admin precede il tetto) e limitata_da_area (specifica si'', area no: l''override o il profilo e'' dormiente). Un''azione fuori catalogo, ritirata (config.azioni_processo.attivo = false) o di un''area spenta (config.aree_funzionali.attivo = false) e'' negata a tutti, super admin compreso. p_permission_codename NULL -> tutto il catalogo, attive e no, con attivo che lo dice; valorizzato -> una riga, anche per un codename fuori catalogo. Sede UNICA della catena delle azioni: la leggono script.fn_check_azione_processo, script.fn_get_user_actions_map e il pannello permessi del backend. INVOKER.';
 ```
 
 </div>

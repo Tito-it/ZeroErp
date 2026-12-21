@@ -2,7 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-21
 
-**Ripartono il team BE/FE, con la richiesta del §7 (riga 3-bis), e la sessione DB, al via di Tid sulla fase 5 (riga 4).**
+**Ripartono il team BE/FE, con la richiesta del §7 (riga 3-bis), e la sessione DB, al via di Tid sul resto della fase 5
+(riga 4).** L'area spenta (Q-S-23, riga 3-ter) è applicata e committata (2026-12-21).
 Il giro 1b è applicato (2026-12-21): 21 changeSet, `20261221-01` … `-21`, e due righe di catalogo per
 `E_CODICE_CIFRE_ESAURITE`; pgTAP verdi col runner, `/verifica-db` fatta, doc auto-generata rigenerata, committato.
 Le domande per Tid nate dal giro sono nel §8.1. L'esito voce per voce è nel
@@ -24,6 +25,7 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 | 2-bis | sessione DB | D-3, i `reason_key` di due check | §4.2, fase 4 | il FE (§7) |
 | 3 | ✅ Tid | Giro 1b: applicato `20261221-01` … `-21`, pgTAP del §4.2 verdi col runner, `/verifica-db` fatta, doc auto-generata rigenerata, commit (2026-12-21) | §4.2, fase 4 | — |
 | 3-bis | team BE/FE | ⚠️ Il test dei canali con identità, **rosso in CI** fino all'adeguamento; le policy d'errore rigenerate e una riga di ripiego per `E_CODICE_CIFRE_ESAURITE`; due testi ora falsi | §7 | — (sbloccata: l'apply è fatto) |
+| 3-ter | ✅ Tid | Q-S-23, l'area spenta: applicato `20261221-22`, `-23`, `-24`, `script/test-permessi-tetto-area-v1.sql` verde col runner, doc auto-generata rigenerata, commit (2026-12-21) | §4.5, fase 5 | — |
 | 4 | sessione DB | Il ritiro dei morti che non dipendono da niente | §4.3, fase 5 | il via |
 | 5 | sessione DB / Tid | Building block e sedi uniche (l'ordine lo dà Tid) | §4.4, fase 5 | il via; per Q-S-1 la richiesta al BE (§7) |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
@@ -102,7 +104,8 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le fasi 1-3
   * [ ] Q-S-6, la catena unica dell'indirizzo, dopo la rilettura della storia; la guida `gestione-degli-indirizzi`
     nello stesso giro
   * [ ] Q-S-17, il registro degli errori conserva i valori
-  * [ ] Q-S-23, l'area spenta nega l'accesso a tutti, super admin compreso (§4.5)
+  * [x] Q-S-23, l'area spenta nega l'accesso a tutti, super admin compreso (§4.5): [x] scritto, [x] provato sullo scratch,
+    [x] pagine e guida, [x] applicato da Tid, [x] pgTAP col runner, [x] doc rigenerata (2026-12-21)
   * [ ] Q-S-13, l'accensione del cambio password obbligato: richiesta al BE (§7)
 * **Fase 6 — Il giro dei metadati** (§3.5), dopo i ritiri della fase 5
   * [ ] COMMENT al presente (l'elenco raccolto nel giro 0 è nella storia, §9), tolti gli oggetti che i giri 1 … 5
@@ -442,6 +445,20 @@ team BE/FE (§7).
 **Restano da decidere** le domande di dettaglio dei rapporti, quando il giro tocca il loro oggetto: B-2 (con B-12,
 richiesta al BE), B-3, C1-3, C1-4, F-4, e i resi senza guard d'ammissione (area D, domanda 6).
 
+**Esito di Q-S-23** (2026-12-21, applicato, pgTAP verde col runner):
+
+| ChangeSet | Funzione | Che cosa cambia |
+| --- | --- | --- |
+| `20261221-22` | `fn_resolve_livello_area` | il catalogo si guarda prima del super admin, in un passo solo: area assente o spenta, BLOCCATO |
+| `20261221-23` | `fn_get_permessi_effettivi_azioni` | l'azione di un'area spenta è negata come quella ritirata, anche se non ha un tetto d'area |
+| `20261221-24` | `fn_get_permessi_effettivi_oggetti` | l'oggetto di un'area spenta è BLOCCATO prima del super admin; l'oggetto fuori catalogo non cambia (§8.1) |
+
+`script/test-permessi-tetto-area-v1.sql` ha cinque casi nuovi (24-e … 24-i): 36 su 36 col lotto; senza, tre rossi; tolto uno
+qualunque dei tre changeSet, un rosso. Gli otto test che leggono le tre funzioni danno lo stesso esito con e senza (uno,
+`config/test-email-verbi-bozza-v1.sql`, ha sullo scratch un rosso che c'era già). Le prove girano dal proprietario, come il
+runner di quel test. Guida `architettura-permessi-e-autorizzazioni` aggiornata (§3, §4.1, il bypass del super admin).
+Nessuna richiesta al BE: firme e colonne sono le stesse.
+
 ### 4.6 La mappa: ogni scoperta verificata ha un giro
 
 Scritta il 2026-12-20 dall'analisi critica (§9). Vale per le voci «CODICE» verificate dei nove rapporti e, nella terza colonna, per le copie del §3.3; i sospetti
@@ -632,9 +649,9 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
 
 * ✅ Chiuse dal giro 1b (2026-12-21, §4.2): il super admin su un'area fuori catalogo, l'azione spenta, i segnaposto di
   `fn_guard_soggetto_ruolo`.
-* ✅ **Decisa** (Q-S-23, Tid, 2026-12-21), da costruire: `fn_resolve_livello_area` non guarda
-  `config.aree_funzionali.attivo`, e un'area spenta vale come una accesa, mentre la mappa dei permessi e il riepilogo la
-  tolgono. Il lavoro è nel §4.5.
+* ✅ **Chiusa** (Q-S-23, applicata il 2026-12-21): `fn_resolve_livello_area` non guardava
+  `config.aree_funzionali.attivo`, e un'area spenta valeva come una accesa, mentre la mappa dei permessi e il riepilogo la
+  toglievano. L'esito è nel §4.5.
 * `fn_get_permessi_effettivi_oggetti` (verifica del 2026-12-21): il super admin riceve `TUTTO` anche su un oggetto che
   il catalogo non ha, mentre ogni altro operatore è `BLOCCATO`. È lo stesso tema di Q-S-7, che nomina azioni e aree.
   **Domanda per Tid**: la regola vale anche per gli oggetti?

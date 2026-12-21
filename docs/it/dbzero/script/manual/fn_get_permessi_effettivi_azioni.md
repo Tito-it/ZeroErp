@@ -36,7 +36,7 @@ Dice, per un operatore e per ogni azione di processo, se l'azione la può esegui
 
 1. **Contesto**: se la sessione dichiara una veste che non è OPERATORE, tutto è negato.
 2. **Identità**: senza una veste OPERATORE attiva, tutto è negato.
-3. **Il catalogo**: un'azione che `config.azioni_processo` non ha, o che è ritirata (`attivo` falso), è negata a tutti, super admin compreso.
+3. **Il catalogo**: un'azione che `config.azioni_processo` non ha, o che è ritirata (`attivo` falso), è negata a tutti, super admin compreso. Lo stesso vale per ogni azione di un'area spenta (`config.aree_funzionali.attivo` falso), anche quando l'azione non ha un tetto d'area.
 4. **Super admin**: ogni altra azione è abilitata, **prima** del tetto d'area.
 5. **La concessione senza tetto** (`abilitata_specifica`): l'override individuale valido alla data operativa; altrimenti ciò che dà il profilo (`fn_get_permessi_ereditati_azioni`); altrimenti negata.
 6. **Il tetto d'area**: l'azione vale solo se il livello dell'operatore sull'area dell'azione arriva al minimo che l'azione dichiara. Vale qualunque sia la fonte del punto 5, override o profilo.
@@ -63,7 +63,7 @@ Senza codename restituisce una riga per ogni azione del catalogo, attive e spent
 
 ### Test
 
-* `db/pgtap/script/test-permessi-tetto-area-v1.sql`: la catena col tetto, la concessione dormiente, il super admin prima del tetto, l'azione fuori catalogo e quella ritirata negate anche a lui, e che i lettori leggano da questa sede.
+* `db/pgtap/script/test-permessi-tetto-area-v1.sql`: la catena col tetto, la concessione dormiente, il super admin prima del tetto, l'azione fuori catalogo, quella ritirata e quella di un'area spenta negate anche a lui, e che i lettori leggano da questa sede.
 * `db/pgtap/script/test-fn-get-permessi-ereditati-v1.sql`: la parte che viene dal profilo.
 
 ---
@@ -71,7 +71,7 @@ Senza codename restituisce una riga per ogni azione del catalogo, attive e spent
 ### Note di migrazione
 
 * 2026-10-04 — nasce come sede unica della catena delle azioni, quando entra il tetto d'area: il controllo puntuale e la mappa smettono di avere ciascuno la propria copia.
-* 2026-12-21 — l'azione fuori catalogo o ritirata è negata anche al super admin.
+* 2026-12-21 — l'azione fuori catalogo, ritirata o di un'area spenta è negata anche al super admin.
 
 ---
 
