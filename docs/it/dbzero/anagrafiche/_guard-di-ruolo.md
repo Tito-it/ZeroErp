@@ -1,6 +1,6 @@
 ### 🧩 Il guard di ruolo di una specializzazione
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 Una **specializzazione di ruolo** è la tabella che porta i dati propri di un ruolo d'impresa (il fornitore, il
 vettore, il gestore…) e nomina, con `soggetto_ruolo_id`, la riga di `anagrafiche.soggetti_ruoli` che dice «questo
@@ -39,10 +39,10 @@ il ruolo lo ricontrolla.
 #### Che cosa risponde
 
 * `E_SOGGETTI_RUOLI` — il ruolo non è passato, non esiste, o è di un altro tipo. Un solo codice per i tre casi:
-  il messaggio non dice quale. Scattando prima della scrittura, il guard parla anche prima del `NOT NULL` della
+  la frase porta l'id del legame, il soggetto e l'id del ruolo atteso, con `NULL` dove il valore manca. Scattando prima della scrittura, il guard parla anche prima del `NOT NULL` della
   colonna.
 * `E_COD_INT_RUOLO` — il codice del ruolo atteso non è in `config.tipi_ruoli`: un difetto di configurazione, non
-  dell'operatore.
+  dell'operatore. La frase dice il codice cercato.
 
 #### ⛔ Che cosa non fa
 

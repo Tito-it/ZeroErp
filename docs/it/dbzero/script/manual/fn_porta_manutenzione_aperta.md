@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_porta_manutenzione_aperta`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -78,17 +78,9 @@ stesso: si legge `session_user`, che una `SECURITY DEFINER` non cambia. `search_
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* Una chiamata senza chiave, tabella o operazione si ferma col codice generico `E_GENERICO`, e col nome della
-  funzione senza lo schema: le altre funzioni della famiglia, nello stesso caso, usano il codice della chiamata non
-  valida.
-
----
-
 ### Codici errore
 
-* `E_GENERICO` — parametri obbligatori mancanti (chiave, tabella o operazione `NULL`).
+* `E_SCRIPT_CHIAMATA_NON_VALIDA` — manca un parametro obbligatorio: la chiave, la tabella o l'operazione.
 
 ---
 
@@ -102,6 +94,7 @@ stesso: si legge `session_user`, che una `SECURITY DEFINER` non cambia. `search_
   porta del lucchetto, e il passaggio nel diario.
 * `db/pgtap/dbops/test-seed-primo-impianto-postura-v1.sql` — `SECURITY DEFINER`, `search_path`
   bloccato, stesso proprietario del diario.
+* `db/pgtap/script/test-fn-processo-ammette-utente-tecnico-v1.sql` — la chiamata senza operazione si rifiuta.
 
 ---
 

@@ -173,19 +173,19 @@ SELECT is(
     'fn_get_soggetto_dati_by_ruolo: ID inesistente → nessun record'
 );
 
--- 8) NULL → errore 22023 (invalid_parameter_value)
+-- 8) NULL → E_PARAMETRO_INVALIDO, dal catalogo
 SELECT throws_ok(
     'SELECT * FROM script.fn_get_soggetto_dati_by_ruolo(NULL::bigint)',
-    '22023',
-    'p_soggetto_ruolo_id obbligatorio e > 0 (ricevuto: NULL)',
+    'P0001',
+    'Parametro non valido: p_soggetto_ruolo_id deve essere NOT NULL e > 0',
     'fn_get_soggetto_dati_by_ruolo: NULL → errore'
 );
 
--- 9) 0 → errore 22023 (invalid_parameter_value)
+-- 9) 0 → E_PARAMETRO_INVALIDO, dal catalogo
 SELECT throws_ok(
     'SELECT * FROM script.fn_get_soggetto_dati_by_ruolo(0)',
-    '22023',
-    'p_soggetto_ruolo_id obbligatorio e > 0 (ricevuto: 0)',
+    'P0001',
+    'Parametro non valido: p_soggetto_ruolo_id deve essere NOT NULL e > 0',
     'fn_get_soggetto_dati_by_ruolo: 0 → errore'
 );
 

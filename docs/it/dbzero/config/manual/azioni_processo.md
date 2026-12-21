@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.azioni_processo`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -106,7 +106,9 @@ l'hanno (brief-db-porte-aperte-dalla-sola-guc, giro 10-quater, 2026-11-27).
    (minimo BLOCCATO = l'azione non ha tetto: ogni livello arriva)
 ```
 
-Il super admin passa prima di tutto. Un'azione abilitata ma fermata dall'area
+Prima di tutto si guarda il catalogo: un'azione che non c'è, o ritirata (`attivo = false`), è negata a
+tutti, super admin compreso. Il pannello la vede ancora, con `attivo` falso. Sulle altre il super admin
+passa prima della catena. Un'azione abilitata ma fermata dall'area
 è **dormiente**, non cancellata. La catena è scritta una volta sola, in
 [script.fn_get_permessi_effettivi_azioni](/dbzero/script/funzioni/fn_get_permessi_effettivi_azioni).
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_permessi_effettivi_azioni`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -36,34 +36,34 @@ Dice, per un operatore e per ogni azione di processo, se l'azione la può esegui
 
 1. **Contesto**: se la sessione dichiara una veste che non è OPERATORE, tutto è negato.
 2. **Identità**: senza una veste OPERATORE attiva, tutto è negato.
-3. **Super admin**: tutto è abilitato, **prima** del tetto d'area.
-4. **La concessione senza tetto** (`abilitata_specifica`): l'override individuale valido alla data operativa; altrimenti ciò che dà il profilo (`fn_get_permessi_ereditati_azioni`); altrimenti negata.
-5. **Il tetto d'area**: l'azione vale solo se il livello dell'operatore sull'area dell'azione arriva al minimo che l'azione dichiara. Vale qualunque sia la fonte del punto 4, override o profilo.
+3. **Il catalogo**: un'azione che `config.azioni_processo` non ha, o che è ritirata (`attivo` falso), è negata a tutti, super admin compreso. Lo stesso vale per ogni azione di un'area spenta (`config.aree_funzionali.attivo` falso), anche quando l'azione non ha un tetto d'area.
+4. **Super admin**: ogni altra azione è abilitata, **prima** del tetto d'area.
+5. **La concessione senza tetto** (`abilitata_specifica`): l'override individuale valido alla data operativa; altrimenti ciò che dà il profilo (`fn_get_permessi_ereditati_azioni`); altrimenti negata.
+6. **Il tetto d'area**: l'azione vale solo se il livello dell'operatore sull'area dell'azione arriva al minimo che l'azione dichiara. Vale qualunque sia la fonte del punto 5, override o profilo.
 
 ---
 
 ### ⭐ Una concessione fermata dall'area resta dormiente
 
-`limitata_da_area` è vera quando il punto 4 dice sì e il punto 5 dice no: l'override o il profilo c'è, ma l'area chiusa lo tiene fermo. Non si cancella: se l'area si riapre (scade un override d'area, cambia il profilo o il reparto), la concessione torna a valere. Il pannello lo mostra, perché chi configura capisca perché un'azione concessa non funziona.
+`limitata_da_area` è vera quando il punto 5 dice sì e il punto 6 dice no: l'override o il profilo c'è, ma l'area chiusa lo tiene fermo. Non si cancella: se l'area si riapre (scade un override d'area, cambia il profilo o il reparto), la concessione torna a valere. Il pannello lo mostra, perché chi configura capisca perché un'azione concessa non funziona.
 
 ---
 
 ### Tutto il catalogo o un'azione sola
 
-Senza codename restituisce una riga per ogni azione del catalogo, attive e spente: la colonna `attivo` la passa al chiamante, e la mappa di `/me/` tiene solo le attive. Con un codename restituisce una riga sola, anche quando il codename non è nel catalogo.
+Senza codename restituisce una riga per ogni azione del catalogo, attive e spente: la colonna `attivo` la passa al chiamante, e la mappa di `/me/` tiene solo le attive. Con un codename restituisce una riga sola, anche quando il codename non è nel catalogo: la riga dice «negata», per chiunque. Così un chiamante che sbaglia il nome se ne accorge anche provando da super admin.
 
 ---
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Un codename fuori catalogo, per il super admin, risulta abilitato.** Il ramo del super admin non guarda se l'azione esiste: per lui un codename sbagliato è concesso, per ogni altro operatore è negato. Così un chiamante che sbaglia il nome se ne accorge solo provando con un operatore normale. Un verbo che usa il guard dell'azione lo ferma comunque, perché il guard rifiuta l'azione che il catalogo non ha; il controllo puntuale del backend no.
 * **Una veste di contesto con un valore che non è un ruolo applicativo** non è rifiutata come le altre vesti non OPERATORE: la lettura del contesto si interrompe con un errore grezzo di conversione invece di negare tutto.
 
 ---
 
 ### Test
 
-* `db/pgtap/script/test-permessi-tetto-area-v1.sql`: la catena col tetto, la concessione dormiente, il super admin prima del tetto, e che i lettori leggano da questa sede.
+* `db/pgtap/script/test-permessi-tetto-area-v1.sql`: la catena col tetto, la concessione dormiente, il super admin prima del tetto, l'azione fuori catalogo, quella ritirata e quella di un'area spenta negate anche a lui, e che i lettori leggano da questa sede.
 * `db/pgtap/script/test-fn-get-permessi-ereditati-v1.sql`: la parte che viene dal profilo.
 
 ---
@@ -71,6 +71,7 @@ Senza codename restituisce una riga per ogni azione del catalogo, attive e spent
 ### Note di migrazione
 
 * 2026-10-04 — nasce come sede unica della catena delle azioni, quando entra il tetto d'area: il controllo puntuale e la mappa smettono di avere ciascuno la propria copia.
+* 2026-12-21 — l'azione fuori catalogo, ritirata o di un'area spenta è negata anche al super admin.
 
 ---
 

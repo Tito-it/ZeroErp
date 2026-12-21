@@ -1,0 +1,109 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA PORTA DI MANUTENZIONE CHIAMATA MALE LO DICE COL CODICE GIUSTO
+#   script.fn_porta_manutenzione_aperta. Brief: brief-db-revisione-script §4.2, giro 1b, A2-3.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Un parametro mancante sollevava E_GENERICO. E' una chiamata sbagliata di un
+#   trigger: E_SCRIPT_CHIAMATA_NON_VALIDA (TECNICO), che dice chi e' stato
+#   chiamato male e perche'. Il nome della funzione e' quello qualificato, il
+#   livello «database» come nelle altre.
+#
+# -- CHE COSA NON CAMBIA -------------------------------------------------------
+#   Firma, risultato, SECURITY DEFINER, search_path, GRANT, il diario.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261221-11-update-fn-porta-manutenzione-aperta-chiamata-non-valida-mctit.yaml
+
+  - changeSet:
+      id: 20261221-11-update-fn-porta-manutenzione-aperta-chiamata-non-valida
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_porta_manutenzione_aperta: un parametro obbligatorio assente solleva E_SCRIPT_CHIAMATA_NON_VALIDA.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_porta_manutenzione_aperta(
+                  p_chiave     dbops.porte_manutenzione_passaggi.chiave%TYPE,
+                  p_tabella    regclass,
+                  p_operazione dbops.porte_manutenzione_passaggi.operazione%TYPE,
+                  p_riga_id    dbops.porte_manutenzione_passaggi.riga_id%TYPE DEFAULT NULL)
+              RETURNS boolean
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_schema dbops.porte_manutenzione_passaggi.schema_name%TYPE;
+                  v_tabella dbops.porte_manutenzione_passaggi.table_name%TYPE;
+              BEGIN
+                  -- Scopo: dire se la porta di manutenzione p_chiave e' aperta per
+                  --   questa sessione, e se lo e' lasciarne la traccia.
+                  -- Regole:
+                  --   - GUC spenta, assente o di valore diverso da on/true/1: chiusa;
+                  --   - GUC accesa ma sessione che non e' del migratore (l'app,
+                  --     anche dentro una DEFINER): chiusa, in silenzio — il guard
+                  --     decide come se la GUC non ci fosse;
+                  --   - GUC accesa e sessione del migratore: aperta, con una riga nel
+                  --     diario.
+                  IF p_chiave IS NULL OR p_tabella IS NULL OR p_operazione IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_porta_manutenzione_aperta', 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object(
+                              'detail',     'Parametri obbligatori mancanti',
+                              'chiave',     p_chiave,
+                              'tabella',    p_tabella::text,
+                              'operazione', p_operazione),
+                          NULL::uuid,
+                          'script.fn_porta_manutenzione_aperta',
+                          'chiave, tabella e operazione sono obbligatorie');
+                  END IF;
+
+                  IF lower(btrim(COALESCE(current_setting(p_chiave, true), ''))) NOT IN ('on', 'true', '1') THEN
+                      RETURN false;
+                  END IF;
+
+                  IF NOT dbops.fn_sessione_del_migratore() THEN
+                      RETURN false;
+                  END IF;
+
+                  SELECT n.nspname, c.relname
+                    INTO v_schema, v_tabella
+                    FROM pg_catalog.pg_class c
+                    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                   WHERE c.oid = p_tabella;
+
+                  INSERT INTO dbops.porte_manutenzione_passaggi
+                         (chiave, schema_name, table_name, riga_id, operazione, utente_sessione)
+                  VALUES (p_chiave, v_schema, v_tabella, p_riga_id, p_operazione, session_user);
+
+                  RETURN true;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_porta_manutenzione_aperta(dbops.porte_manutenzione_passaggi.chiave%TYPE, regclass, dbops.porte_manutenzione_passaggi.operazione%TYPE, dbops.porte_manutenzione_passaggi.riga_id%TYPE)
+              IS 'La porta di manutenzione p_chiave e'' aperta per questa sessione? true solo se la GUC e'' accesa (on, true o 1, senza maiuscole) e la sessione e'' del migratore (dbops.fn_sessione_del_migratore, che legge session_user). Per l''applicazione la porta resta chiusa anche con la GUC accesa, e il guard che la chiede decide come se la GUC non ci fosse. Quando la porta si apre lascia una riga in dbops.porte_manutenzione_passaggi (chiave, tabella, id della riga, operazione, ruolo di login). Si chiama nel punto in cui il controllo rifiuterebbe, cosi'' il diario dice che cosa la porta ha forzato. La chiamano i trigger delle porte di manutenzione: script.trgfn_lock_columns, script.trgfn_delete_block_by_guc, script.trgfn_seed_primo_impianto, vendite.trgfn_event_log_append_only, vendite.trgfn_logs_guard_delete, vendite.trgfn_attivita_fatturabili_guard_commessa, anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update. Le porte che una funzione apre per se'' non passano di qui. Chiave, tabella e operazione sono obbligatorie: senza, E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER, search_path pg_catalog.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: la versione precedente sta nel changeSet che l'aveva scritta.
+              SELECT 1;

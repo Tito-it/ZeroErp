@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_azione_processo`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,23 +23,17 @@ Risponde sì o no alla domanda: questo utente può eseguire questa azione di pro
 
 ### Non contiene la regola
 
-Legge la riga dell'azione da `script.fn_get_permessi_effettivi_azioni`, la sede unica della catena: contesto della veste, identità OPERATORE attiva, super admin, eccezione del singolo utente, profili e **tetto d'area**. Un'azione concessa da un'eccezione o da un profilo resta negata se l'area dell'operatore non arriva al minimo che l'azione dichiara.
+Legge la riga dell'azione da `script.fn_get_permessi_effettivi_azioni`, la sede unica della catena: contesto della veste, identità OPERATORE attiva, azione a catalogo e non ritirata, super admin, eccezione del singolo utente, profili e **tetto d'area**. Un'azione concessa da un'eccezione o da un profilo resta negata se l'area dell'operatore non arriva al minimo che l'azione dichiara.
 
 La leggono, oltre al guard, le funzioni che dicono al frontend quali azioni mostrare su un documento: le azioni disponibili del DDT e del reso, le azioni permesse di un documento.
 
-Un codice d'azione mancante vale «no»: senza questa regola la sede comune lo leggerebbe come «tutto il catalogo».
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-**Il super admin riceve «sì» anche per un'azione che il catalogo non ha.** Per ogni altro operatore un codice sbagliato vale «no»; per il super admin la catena concede tutto prima di guardare se l'azione esiste. Un chiamante che nomina un'azione sbagliata, quindi, si vede solo provando con un operatore normale. Il guard dei verbi non ne soffre, perché controlla l'esistenza dell'azione prima di chiedere qui; la soffre il controllo puntuale del backend.
+Un codice d'azione mancante vale «no»: senza questa regola la sede comune lo leggerebbe come «tutto il catalogo». Vale «no» per chiunque, super admin compreso, anche un codice che il catalogo non ha e quello di un'azione ritirata.
 
 ---
 
 ### Test
 
-* `db/pgtap/script/test-permessi-tetto-area-v1.sql` — il tetto d'area sull'azione e il super admin che lo precede.
+* `db/pgtap/script/test-permessi-tetto-area-v1.sql` — il tetto d'area sull'azione, il super admin che lo precede, l'azione fuori catalogo o ritirata negata anche a lui.
 * `db/pgtap/script/test-fn-guard-azione-v1.sql` — la risposta applicata dal guard.
 
 ---

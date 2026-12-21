@@ -39,9 +39,15 @@ BEGIN
 
   -- Guard: parametro obbligatorio e valido
   IF p_soggetto_ruolo_id IS NULL OR p_soggetto_ruolo_id <= 0 THEN
-    RAISE EXCEPTION 'p_soggetto_ruolo_id obbligatorio e > 0 (ricevuto: %)',
-      COALESCE(p_soggetto_ruolo_id::text, 'NULL')
-      USING ERRCODE = 'invalid_parameter_value';
+    PERFORM script.fn_log_and_raise_error(
+      'database',
+      'script.fn_get_soggetto_dati_by_ruolo',
+      'E_PARAMETRO_INVALIDO',
+      jsonb_build_object('parametro', 'p_soggetto_ruolo_id',
+                         'valore',    p_soggetto_ruolo_id),
+      NULL::uuid,
+      'p_soggetto_ruolo_id deve essere NOT NULL e > 0'
+    );
   END IF;
 
   RETURN QUERY
@@ -114,7 +120,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.fn_get_soggetto_dati_by_ruolo(p_soggetto_ruolo_id bigint)
-IS 'Dato un soggetto_ruolo_id, restituisce dati anagrafici soggetto + tipo ruolo + tipo soggetto + titolo cortesia + dati societari (se presenti). Tutti gli ID delle FK collegate sono inclusi; default_contatto_id e'' il contatto predefinito del contesto del soggetto (nessun ruolo, nessuna istanza), letto da anagrafiche.contatti.';
+IS 'Dato un soggetto_ruolo_id, una riga coi dati anagrafici del soggetto, il tipo di ruolo, il tipo di soggetto, il titolo di cortesia e i dati societari se ci sono; nessuna riga se l''id non esiste. Gli id delle tabelle collegate sono inclusi; default_contatto_id e'' il contatto predefinito del contesto del soggetto (nessun ruolo, nessuna istanza), letto da anagrafiche.contatti. Un id assente o non positivo solleva E_PARAMETRO_INVALIDO.';
 ```
 
 </div>

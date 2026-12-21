@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_permessi_effettivi_oggetti`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -45,7 +45,7 @@ Un override su un oggetto **può solo restringere** il livello della sua area, m
 
 L'area è quella **dell'oggetto**, ricavata da `fn_area_di_oggetto`, non quella che dice il chiamante: un'area sbagliata sarebbe un tetto sbagliato.
 
-Prima del tetto vengono i casi che lo scavalcano: una veste di contesto che non è OPERATORE e l'assenza di una veste OPERATORE attiva danno BLOCCATO; il super admin ha TUTTO.
+Prima del tetto vengono i casi che lo scavalcano: una veste di contesto che non è OPERATORE e l'assenza di una veste OPERATORE attiva danno BLOCCATO; un oggetto di un'area **spenta** (`config.aree_funzionali.attivo` falso) è BLOCCATO per tutti, super admin compreso; poi il super admin ha TUTTO.
 
 ---
 
@@ -63,19 +63,22 @@ Senza oggetto restituisce una riga per ogni oggetto del catalogo degli override:
 
 ### ⚠️ Che cosa oggi non copre
 
+**Un oggetto la cui area non è a catalogo** dà TUTTO al super admin e BLOCCATO a ogni altro operatore: un nome sbagliato nel chiamante, provato da super admin, non si vede.
+
 **Una veste di contesto con un valore che non è un ruolo applicativo** non è rifiutata come le altre vesti non OPERATORE: la lettura del contesto si interrompe con un errore grezzo di conversione invece di dare BLOCCATO.
 
 ---
 
 ### Test
 
-`db/pgtap/script/test-permessi-tetto-area-v1.sql`: il tetto sugli oggetti, l'area ricavata dall'oggetto, l'override dormiente, e che i lettori leggano da questa sede.
+`db/pgtap/script/test-permessi-tetto-area-v1.sql`: il tetto sugli oggetti, l'area ricavata dall'oggetto, l'override dormiente, l'oggetto di un'area spenta chiuso a tutti, e che i lettori leggano da questa sede.
 
 ---
 
 ### Note di migrazione
 
 * 2026-10-04 — nasce come sede unica della catena degli oggetti, quando entra il tetto d'area: fino ad allora l'override sull'oggetto prevaleva sull'area anche allargandola.
+* 2026-12-21 — l'oggetto di un'area spenta è BLOCCATO anche per il super admin.
 
 ---
 

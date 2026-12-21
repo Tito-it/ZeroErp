@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_record_id_as_of`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,18 +27,15 @@ Cerca solo nello storico: senza una versione valida il risultato è vuoto, senza
 
 Chi chiama dice lo schema e il nome della tabella madre, l'id della riga, il nome della colonna che nella tabella di
 storico porta quell'id, e l'istante (`timestamptz`). La tabella di storico ha lo stesso nome della madre, nello schema
-`storico`. Vale la versione nata prima o nell'istante e chiusa dopo, o ancora aperta; a parità, la più recente. La regola
+`storico`. Conta solo la versione dello schema chiesto (`origine_schema`): una tabella di storico può essere condivisa da
+due madri omonime. Vale la versione nata prima o nell'istante e chiusa dopo, o ancora aperta; a parità, la più recente. La regola
 è la stessa di `script.fn_get_snapshot_as_of`.
 
 ---
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Non distingue le madri omonime.** La lettura cerca solo l'id della riga, senza `origine_schema`, e lo schema chiesto
-  serve solo ai messaggi. Su una tabella di storico condivisa da due madri omonime (i DDT, gli ordini e le loro righe,
-  d'acquisto e di vendita) può restituire la versione dell'altra madre con lo stesso id. Il filtro su `origine_schema` è
-  deciso e non ancora fatto.
-* **Nessun lettore**: nessun oggetto del database, né il backend, né l'interfaccia, né un test la chiama.
+* **Nessun lettore**: nessun oggetto del database, né il backend, né l'interfaccia la chiama: solo un test.
 
 ---
 
@@ -51,13 +48,16 @@ storico porta quell'id, e l'istante (`timestamptz`). La tabella di storico ha lo
 
 ### Test
 
-Nessun file pgTAP la chiama.
+* `db/pgtap/storico/test-storico-origine-schema-v1.sql` — due documenti omonimi con lo stesso id danno ognuno la sua
+  versione; uno schema senza versioni non ne dà nessuna; la colonna che la tabella di storico non ha.
 
 ---
 
 ### Note di migrazione
 
 * 2026-09-20 — l'istante passa da `timestamp`, che il corpo rivestiva col fuso della sessione, a `timestamptz`.
+* 2026-12-21 — la versione si cerca anche per `origine_schema`; `E_QUERY_FAILED_SCHEMA_TABLE` nomina la tabella di
+  storico, che è quella che manca.
 
 ---
 

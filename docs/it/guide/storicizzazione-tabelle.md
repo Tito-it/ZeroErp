@@ -1,6 +1,6 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -504,7 +504,7 @@ Da un punto di vista tecnico:
 **Logica:**
 
 1. Verifica l'esistenza della tabella storica e rileva il tipo della colonna FK
-2. Cerca in `storico.<tabella>` lo snapshot valido: `valid_from <= p_as_of AND (valid_to > p_as_of OR valid_to IS NULL)`
+2. Cerca in `storico.<tabella>` lo snapshot valido **dello schema chiesto**: `origine_schema = p_schema AND valid_from <= p_as_of AND (valid_to > p_as_of OR valid_to IS NULL)`
 3. Se trovato: restituisce lo snapshot
 4. Se non trovato: serializza la riga corrente dalla tabella operativa (`to_jsonb(t)`)
 
@@ -513,13 +513,13 @@ la risposta è NULL. Una data prima dell'emissione, o nel tempo passato in bozza
 che a quella data non era un fatto, e la riga di oggi sarebbe una risposta falsa. Un documento emesso ha
 sempre una versione dall'emissione in poi, per la testata e per le righe.
 
-⚠️ **Oggi non distingue le madri omonime.** La ricerca della versione filtra l'id della riga e la
-validità, non `origine_schema`: su una tabella di storico condivisa (`storico.ddt`, `storico.ordini` e le
-loro righe, che `acquisti` e `vendite` scrivono insieme, vedi
-[Di chi è una versione](#di-chi-e-una-versione-lo-scope-congelato)) può restituire la versione dell'altra
-madre con lo stesso id. Lo schema passato serve solo al ripiego sulla riga corrente. Il filtro su
-`origine_schema`, lo stesso che usa il trigger quando chiude la versione aperta, è deciso e non ancora
-fatto; vale anche per `fn_get_record_id_as_of`. Oggi nessun lettore di produzione chiama le due funzioni.
+⭐ **Le madri omonime non si confondono.** Una tabella di storico può essere condivisa (`storico.ddt`,
+`storico.ordini` e le loro righe, che `acquisti` e `vendite` scrivono insieme, vedi
+[Di chi è una versione](#di-chi-e-una-versione-lo-scope-congelato)), e due documenti possono avere lo stesso
+id. Il filtro su `origine_schema`, lo stesso che usa il trigger quando chiude la versione aperta, dà la
+versione della madre chiesta. Vale anche per `fn_get_record_id_as_of` e per il confronto fra versioni del
+registro delle modifiche (`script.fn_audit_summary`). Oggi nessun lettore di produzione chiama le due funzioni
+di lettura a una data.
 
 **Esempio:** una riga sola, con lo snapshot risultante. Vedi
 [Area tecnica](#area-tecnica-esempi).
@@ -689,7 +689,7 @@ flowchart TD
 
 * **Usare il provisioning automatico** — non creare tabelle di storico e trigger manualmente. Le regole `STORICO_PROVISION` e `STORICO` in `automation_rules_tbl` garantiscono struttura e naming coerenti
 * **Una tabella nuova di dati decisi entra nel registro** dal suo CSV, con la classe, e con la riga dello scope in `dbops.storico_scope_policy`
-* **Usare `fn_get_snapshot_as_of` per le query storiche** — non interrogare direttamente le tabelle di storico salvo per analisi massive. Sulle tabelle di storico condivise (DDT e ordini, d'acquisto e di vendita) oggi la funzione non distingue le due madri: vedi [`fn_get_snapshot_as_of`](#fn_get_snapshot_as_of-snapshot-a-una-data)
+* **Usare `fn_get_snapshot_as_of` per le query storiche** — non interrogare direttamente le tabelle di storico salvo per analisi massive. Sulle tabelle di storico condivise (DDT e ordini, d'acquisto e di vendita) la funzione filtra da sé la madre chiesta; una query scritta a mano deve filtrare `origine_schema`
 * **Valutare l'indice GIN** per tabelle con molti record storici e necessita di query su campi specifici dello snapshot (`snapshot->>'campo'`)
 * **Non creare FK tra storico e tabella operativa** — la scelta e deliberata e non deve essere aggirata
 * **Verificare con dry-run** prima di applicare il provisioning in produzione: `SELECT dbops.fn_run_automations_storico_provision('CI', NULL, true);`

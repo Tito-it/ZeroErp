@@ -25,11 +25,14 @@ BEGIN
     --   Stato di setup operatore-emittente per il banner di
     --   amministrazione (pattern advise, don't enforce).
     --
-    -- Refactor §4.6.B.10:
-    --   Source of truth operatori = identita_digitali
-    --   (ruolo_applicativo=OPERATORE, utilizzabile oggi:
-    --   script.fn_veste_utilizzabile, rev 2026-10-07).
-    --   Admin = fn_is_super_admin anziche' ruolo_sistema='ADMIN'.
+    -- Regole:
+    --   - operatore = veste OPERATORE utilizzabile oggi
+    --     (script.fn_veste_utilizzabile), account acceso;
+    --   - admin globale = super admin senza azienda;
+    --   - da assegnare = le persone di
+    --     dbops.vw_operatori_senza_emittente, sede unica: non e'
+    --     totali meno assegnati, perche' un admin globale non e'
+    --     da assegnare.
     -- =========================================================
 
     WITH sub_emittenti AS (
@@ -54,25 +57,27 @@ BEGIN
          WHERE id.ruolo_applicativo = 'OPERATORE'
            AND script.fn_veste_utilizzabile(id.id)
            AND au.is_active = true
+    ),
+    sub_da_assegnare AS (
+        SELECT COUNT(DISTINCT v.auth_user_id)::bigint AS operatori_non_assegnati
+          FROM dbops.vw_operatori_senza_emittente v
     )
     SELECT jsonb_build_object(
         'emittenti_attivi',         sub_emittenti.emittenti_attivi,
         'operatori_totali',         sub_op.operatori_totali,
         'operatori_assegnati',      sub_op.operatori_assegnati,
         'operatori_admin_globali',  sub_op.operatori_admin_globali,
-        'operatori_non_assegnati',  greatest(
-            sub_op.operatori_totali - sub_op.operatori_assegnati, 0
-        )
+        'operatori_non_assegnati',  sub_da_assegnare.operatori_non_assegnati
     )
       INTO v_result
-      FROM sub_emittenti, sub_op;
+      FROM sub_emittenti, sub_op, sub_da_assegnare;
 
     RETURN v_result;
 END
 $function$
 
 COMMENT ON FUNCTION script.fn_get_setup_status()
-IS 'Stato di setup operatore-emittente in un singolo jsonb. Refactor §4.6.B.10: source of truth operatori = identita_digitali (OPERATORE attiva); admin = fn_is_super_admin. Rev 2026-10-07 (brief-db-veste-utilizzabile): un operatore conta se la sua veste e'' utilizzabile oggi (script.fn_veste_utilizzabile), non piu'' attivo + finestra ricopiati.';
+IS 'Stato di setup fra operatori e aziende in un solo jsonb, per il banner di amministrazione: emittenti_attivi, operatori_totali (le vesti OPERATORE utilizzabili oggi, script.fn_veste_utilizzabile, con l''account acceso), operatori_assegnati (quelle con un''azienda in config.user_emittenti_fiscali), operatori_admin_globali (super admin senza azienda) e operatori_non_assegnati, le persone di dbops.vw_operatori_senza_emittente. Un admin globale non e'' da assegnare: per questo l''ultimo numero non e'' totali meno assegnati.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_config_sistema_codici_sync_gen_codice`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,6 +42,10 @@ Per una riga con `usa_sequenza` acceso, nella tabella e nello schema che la riga
 
 Una riga accesa senza schema, tabella o colonna, o con una colonna che non esiste, è rifiutata.
 
+⭐ **Una tabella ha un generatore solo.** Funzione e trigger generati portano nel nome la sola tabella: due righe sulla
+stessa tabella si sovrascriverebbero. Lo vieta il vincolo di unicità di `config.sistema_codici` su schema e tabella; le
+righe che non indicano una tabella non si contendono niente.
+
 ---
 
 ### Che cosa toglie
@@ -53,14 +57,6 @@ bersaglio vecchio si tolgono. La **sequenza resta**: la numerazione non riparte 
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Due righe sulla stessa tabella si sovrascrivono.** Funzione e trigger generati portano nel nome la sola tabella, non
-  la colonna, e `config.sistema_codici` è unica solo sul `codice_interno` e sul prefisso. Una seconda riga sulla stessa
-  tabella, per un'altra colonna, riscrive la funzione e il trigger della prima; cancellarne una toglie il generatore
-  anche all'altra. La regola «un generatore per tabella», col vincolo di unicità, è decisa e non ancora fatta.
-* **Un bersaglio ritirato scritto nel corpo.** Ogni ramo che toglie un generatore prova anche a togliere il trigger del
-  generatore di `vendite.attivita_fatturabili_lotti`, una tabella che non esiste più, qualunque sia la riga toccata.
-  Oggi il tentativo fallisce in silenzio; se una tabella con quel nome rinascesse, qualunque riga spenta le toglierebbe
-  il generatore.
 * **Nomi solo minuscoli.** La sequenza si nomina quotando a parte schema, tabella e colonna: regge solo con nomi in
   minuscolo.
 
@@ -79,6 +75,8 @@ bersaglio vecchio si tolgono. La **sequenza resta**: la numerazione non riparte 
   trigger generati, e la funzione chiama `script.fn_generate_codice`.
 * `db/pgtap/anagrafiche/test-vettori-gen-codice.sql` — collaudo dell'automazione su un tipo: sequenza, funzione e
   trigger creati dalla riga di configurazione, codice generato all'inserimento.
+* `db/pgtap/config/test-sistema-codici-cifre-e-tabella-v1.sql` — una seconda riga sulla stessa tabella è rifiutata; spento
+  un generatore, il suo trigger non c'è più e quello di un'altra tabella resta.
 
 ---
 

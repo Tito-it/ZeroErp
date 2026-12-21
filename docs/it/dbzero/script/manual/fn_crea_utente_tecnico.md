@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_crea_utente_tecnico`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -21,6 +21,7 @@
 > * [script.fn_applica_crea_utente_tecnico](/dbzero/script/funzioni/fn_applica_crea_utente_tecnico) — la primitiva che crea, senza permesso
 > * [script.fn_riattiva_utente_tecnico](/dbzero/script/funzioni/fn_riattiva_utente_tecnico) — la compagna: riaccende un utente che esiste
 > * [script.fn_guard_super_admin](/dbzero/script/funzioni/fn_guard_super_admin) — il permesso
+> * [script.fn_processo_ammette_utente_tecnico](/dbzero/script/funzioni/fn_processo_ammette_utente_tecnico) — quale processo può avere un utente tecnico
 > * [dbops.fn_sessione_del_migratore](/dbzero/dbops/funzioni/fn_sessione_del_migratore) — l'eccezione dei seed
 >
 > Guide:
@@ -93,7 +94,8 @@ acceso; ⛔ mai `SUPER_ADMIN`, che darebbe al processo il passaggio su ogni peri
 
 Un processo vivo (il ritiro, se programmato, non ancora raggiunto), di classe `DOMINIO`, su canale `PGAGENT`,
 `COMMAND` o `CODA_AUTOMATICA`. ⛔ Un processo sul canale `CODA` si rifiuta: gira con l'identità dell'operatore che
-lo accoda, e un utente tecnico cancellerebbe il nome di quella persona.
+lo accoda, e un utente tecnico cancellerebbe il nome di quella persona. La regola sta in
+`script.fn_processo_ammette_utente_tecnico`, e la chiede anche la riattivazione.
 
 Un processo ha al più un utente tecnico acceso per azienda. Se lo username esiste già ma l'utente è spento, la
 creazione si ferma e indica il verbo giusto: l'utente non si rifà, si riaccende con

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_riattiva_utente_tecnico`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,7 +17,8 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_crea_utente_tecnico](/dbzero/script/funzioni/fn_crea_utente_tecnico) — la compagna: crea ciò che non c'è
-> * [script.fn_applica_crea_utente_tecnico](/dbzero/script/funzioni/fn_applica_crea_utente_tecnico) — la primitiva della creazione, con la regola di eleggibilità del processo
+> * [script.fn_applica_crea_utente_tecnico](/dbzero/script/funzioni/fn_applica_crea_utente_tecnico) — la primitiva della creazione
+> * [script.fn_processo_ammette_utente_tecnico](/dbzero/script/funzioni/fn_processo_ammette_utente_tecnico) — quale processo può avere un utente tecnico
 > * [anagrafiche.fn_togli_revoca_veste](/dbzero/anagrafiche/funzioni/fn_togli_revoca_veste) — toglie il segno della revoca prima di riaccendere
 > * [script.fn_guard_super_admin](/dbzero/script/funzioni/fn_guard_super_admin) — il permesso
 >
@@ -69,30 +70,27 @@ se la veste è utilizzabile (`script.fn_veste_utilizzabile`), ma non si spegne f
 Il perimetro di un utente è una riga sola, e la sua azienda non cambia. Se l'utente trovato ha un'altra azienda, o
 nessuna, la funzione si ferma invece di riaccenderlo: lo farebbe lavorare per l'azienda sbagliata, in silenzio.
 
-Non ricostruisce nemmeno gli altri pezzi: non crea soggetti, non scrive il perimetro, non assegna profili.
+Non ricostruisce nemmeno gli altri pezzi: non crea soggetti, non scrive il perimetro, non assegna profili. Se manca
+la veste tecnica o il legame con quel processo si ferma prima di scrivere, invece di rispondere «fatto» su un utente che
+resterebbe fermo.
+
+---
+
+### Solo un processo che può averne uno
+
+La domanda è la stessa della creazione, letta dalla stessa sede (`script.fn_processo_ammette_utente_tecnico`): processo
+non ritirato, di classe `DOMINIO`, su un canale che nessuna persona accoda. Un processo ritirato, o passato sul canale
+`CODA`, non riaccende il suo utente.
 
 ---
 
 ### Il permesso
 
 È un gesto dell'amministratore, perché toglie anche la revoca: chiede il `SUPER_ADMIN` all'utente di sessione
-(`script.fn_guard_super_admin`). È `SECURITY DEFINER` col `search_path` fissato, perché l'applicazione non scrive
-le vesti direttamente.
+(`script.fn_guard_super_admin`). Vale anche per la sessione del migratore: un seed può creare un utente tecnico, ma
+non riaccenderlo, perché una revoca la toglie una persona.
 
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Non guarda se il processo può ancora avere un utente tecnico.** Controlla solo che il processo esista. La
-  creazione rifiuta un processo ritirato, di classe diversa da `DOMINIO` o su un canale non ammesso (il canale
-  `CODA`, dove l'identità è quella dell'operatore che accoda); la riattivazione no, e può riaccendere il tesserino
-  di un processo che oggi non potrebbe averne uno.
-* **Non verifica di aver riacceso tutti i pezzi.** Controlla l'utente Django e il perimetro; se mancano la veste
-  tecnica o il legame con quel processo, le riaccensioni non trovano niente e la funzione restituisce l'utente come
-  se fosse tornato al lavoro, mentre resta fermo. Il commento della funzione dice che in quel caso si ferma con
-  `E_UTENTE_TECNICO_NON_TROVATO`: oggi non lo fa.
-* **La sessione del migratore non può riattivare.** La creazione la lascia passare senza utente di sessione, la
-  riattivazione no: un seed può creare un utente tecnico, ma non riaccenderlo.
+È `SECURITY DEFINER` col `search_path` fissato, perché l'applicazione non scrive le vesti direttamente.
 
 ---
 
@@ -100,9 +98,11 @@ le vesti direttamente.
 
 * `E_PERMESSO_NEGATO` — l'utente di sessione non è `SUPER_ADMIN`, o non c'è.
 * `E_PROCESSO_NON_TROVATO` — il processo non esiste.
+* `E_PROCESSO_NON_ELEGGIBILE_UTENTE_TECNICO` — il processo esiste ma è ritirato, non è di classe `DOMINIO` o non è su un
+  canale ammesso.
 * `E_UTENTE_TECNICO_EMITTENTE_NON_VALIDO` — l'azienda non esiste o è spenta.
 * `E_UTENTE_TECNICO_NON_TROVATO` — non c'è un utente con quello username, oppure c'è ma il suo perimetro è
-  un'altra azienda o manca.
+  un'altra azienda o manca, oppure gli mancano la veste tecnica o il legame con quel processo.
 
 ---
 
@@ -111,13 +111,14 @@ le vesti direttamente.
 * `db/pgtap/script/test-fn-riattiva-utente-tecnico.sql` — la creazione che trova lo username spento si ferma
   parlando; la riattivazione restituisce lo stesso utente e riaccende i tre livelli; ciò che non esiste non si
   riattiva; senza `SUPER_ADMIN` si rifiuta e non tocca niente; un utente tecnico revocato perde il segno e torna
-  acceso.
+  acceso; un processo ritirato non si riattiva; senza il legame o senza la veste tecnica si ferma.
 
 ---
 
 ### Note di migrazione
 
 * 2026-11-25 — il permesso passa a DB: prima lo chiedeva solo l'endpoint.
+* 2026-12-21 — chiede l'eleggibilità del processo, e si ferma se manca un pezzo dell'utente.
 
 ---
 

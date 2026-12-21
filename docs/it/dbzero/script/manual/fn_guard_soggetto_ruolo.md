@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_guard_soggetto_ruolo`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -43,20 +43,11 @@ Il soggetto è facoltativo: chi lo passa vuole anche che il legame sia di quel s
 
 | Situazione | Esito |
 | --- | --- |
+| il codice del ruolo atteso non è nel catalogo | `E_COD_INT_RUOLO`: un difetto di configurazione del chiamante. La frase dice il codice cercato |
+| il legame manca, non esiste, è di un altro ruolo o di un altro soggetto | `E_SOGGETTI_RUOLI` |
 | il legame esiste, è del ruolo atteso e, se nominato, del soggetto | restituisce l'id del legame |
-| l'id del legame manca o non è positivo | `E_SOGGETTI_RUOLI` |
-| il codice del ruolo atteso non è nel catalogo | `E_COD_INT_RUOLO`: un difetto di configurazione del chiamante |
-| il legame non esiste, è di un altro ruolo o di un altro soggetto | `E_SOGGETTI_RUOLI` |
 
-Un solo codice copre i tre casi del legame: il messaggio non dice quale dei tre.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Il messaggio del codice di ruolo sconosciuto nomina la cosa sbagliata.** Al posto del codice cercato, la frase riceve la parola fissa che ne indica il nome: chi legge il messaggio non vede quale codice manca. Il contesto dell'errore, invece, lo porta.
-* **Con l'id del legame mancante, il messaggio mette il codice del ruolo dove dovrebbe stare l'id del ruolo.**
-* **Un id del legame mancante non ha un codice suo**: si rifiuta con quello del legame non trovato, che parla di «relazione non assegnata».
+Un solo codice copre i casi del legame. La frase porta i tre valori guardati (l'id del legame, il soggetto e l'id del ruolo atteso), con `NULL` al posto di quello che non è stato passato: da lì si capisce quale dei casi è.
 
 ---
 
@@ -69,6 +60,8 @@ Un solo codice copre i tre casi del legame: il messaggio non dice quale dei tre.
 
 ### Test
 
+* `db/pgtap/script/test-soggetto-ruolo-guard-e-creazione-v1.sql` — il legame giusto, col soggetto e senza; il codice di ruolo
+  inesistente, l'id assente, il legame di un altro ruolo e quello di un altro soggetto, ognuno coi valori nella frase.
 * `db/pgtap/anagrafiche/test-ruolo-acceso-v1.sql` — i guard di ruolo delle specializzazioni delegano tutti a questo.
 * `db/pgtap/vendite/test-esecutivi-ba-coppia-v1.sql` — il billing account che pretende il ruolo cliente.
 

@@ -36,7 +36,8 @@
 --   14) ... e non il raggiunto
 --   15) vw_processi_dominio_senza_emittente vede il ritiro programmato
 --   16) ... e non il raggiunto
---   17) i lettori del ritiro chiamano script.fn_e_obsoleto e non leggono la presenza della data
+--   17) i lettori del ritiro chiamano script.fn_e_obsoleto, direttamente o con
+--       script.fn_processo_ammette_utente_tecnico, e non leggono la presenza della data
 --   il presidio della difesa (Q14 ⑤, N3)
 --   18) tabella con policy e RLS, senza guard: compare (scrittura scoperta)
 --   19) un'omonima del guard in un altro schema non e' una difesa
@@ -161,7 +162,8 @@ SELECT ok(NOT EXISTS (SELECT 1 FROM dbops.vw_processi_dominio_senza_emittente
 
 -- ⭐ Il presidio sul testo: i lettori del ritiro leggono la regola, non la
 --   presenza della data. dbops.fn_processo_acceso_dichiarato passa il valore
---   alla regola e non ne fa parte.
+--   alla regola e non ne fa parte. Chi chiede «puo' avere un utente tecnico?» la
+--   legge con script.fn_processo_ammette_utente_tecnico, che e' nell'elenco.
 SELECT is_empty(
     $$WITH lettori (oggetto, testo) AS (
           SELECT p.oid::regprocedure::text,
@@ -172,6 +174,8 @@ SELECT is_empty(
                            'maintenance.fn_sveglia_accesa'::regproc,
                            -- dal giro 10-bis il corpo del verbo sta nella primitiva
                            'script.fn_applica_crea_utente_tecnico'::regproc,
+                           'script.fn_riattiva_utente_tecnico'::regproc,
+                           'script.fn_processo_ammette_utente_tecnico'::regproc,
                            'script.fn_scope_identita_processo'::regproc)
           UNION ALL
           SELECT c.oid::regclass::text, pg_get_viewdef(c.oid)
@@ -184,9 +188,9 @@ SELECT is_empty(
                            'dbops.vw_processi_programmazione'::regclass,
                            'dbops.vw_processi_roster'::regclass))
       SELECT oggetto FROM lettori
-       WHERE testo !~ 'fn_e_obsoleto'
+       WHERE testo !~ 'fn_e_obsoleto|fn_processo_ammette_utente_tecnico\('
           OR testo ~* 'obsoleto_dal\)?\s+IS\s+(NOT\s+)?NULL'$$,
-    '17. i dodici lettori del ritiro chiamano script.fn_e_obsoleto e non leggono la presenza della data');
+    '17. i quattordici lettori del ritiro chiamano la regola del ritiro e non leggono la presenza della data');
 
 -- ============================================================
 -- Il presidio della difesa (Q14 ⑤, N3)

@@ -1,6 +1,6 @@
 # Guida — I lavori automatici: che natura hanno e per conto di chi girano
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > Destinatari: chiunque debba capire, aggiungere o controllare un lavoro che il
 > sistema fa da solo — sviluppatori, analisti, e chi guarda se stanotte è andato
@@ -265,7 +265,16 @@ quindi guardarne uno solo basta a sbagliare diagnosi. Per questo esiste
 che li riaccende **tutti insieme**. È un gesto dell'amministratore: la chiede
 al `SUPER_ADMIN`, e se il tesserino era stato revocato toglie anche il segno
 della [revoca](/guide/risorse-umane-e-accessi#la-revoca), che altrimenti ne
-impedirebbe la riaccensione.
+impedirebbe la riaccensione. Per questo non lo può fare un'installazione da
+sola: un seed crea i tesserini, ma non ne riaccende.
+
+⭐ **Creare e riaccendere chiedono la stessa cosa**: che il lavoro possa avere un
+tesserino, cioè che sia di DOMINIO, non ritirato, e non accodato da una persona.
+La regola sta in un posto solo
+([fn_processo_ammette_utente_tecnico](/dbzero/script/funzioni/fn_processo_ammette_utente_tecnico)),
+e la leggono anche i controlli che dicono quale tesserino manca. Se al tesserino
+manca un pezzo (la veste o il legame col lavoro), la riaccensione si ferma e lo
+dice, invece di lasciare fermo un lavoro che sembra ripartito.
 
 ⛔ E un tesserino **non è un permesso in più**: quegli utenti non hanno nessun
 profilo, nessuna capacità speciale. Il loro potere è soltanto l'elenco delle

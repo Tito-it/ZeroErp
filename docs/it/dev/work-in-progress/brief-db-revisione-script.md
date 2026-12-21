@@ -1,8 +1,14 @@
 # Brief DB — Revisione dello schema `script`: la documentazione, il codice contro la doc, i duplicati e i building block
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-20
+## ⏭️ Chi riparte — aggiornato al 2026-12-21
 
-**Riparte la sessione DB, col giro 1b al via di Tid (riga 3).** Il giro 1a è applicato, coi pgTAP verdi col runner, la doc
+**Ripartono il team BE/FE, con la richiesta del §7 (riga 3-bis), e la sessione DB, al via di Tid sul resto della fase 5
+(riga 4).** L'area spenta (Q-S-23, riga 3-ter) è applicata e committata (2026-12-21).
+Il giro 1b è applicato (2026-12-21): 21 changeSet, `20261221-01` … `-21`, e due righe di catalogo per
+`E_CODICE_CIFRE_ESAURITE`; pgTAP verdi col runner, `/verifica-db` fatta, doc auto-generata rigenerata, committato.
+Le domande per Tid nate dal giro sono nel §8.1. L'esito voce per voce è nel
+§4.2. ⚠️ Un test del backend che gira in CI è rosso finché il BE non si adegua (riga 3-bis, §7).
+*Prima, 2026-12-20 notte:* ripartiva la sessione DB, col giro 1b al via di Tid. Il giro 1a è applicato, coi pgTAP verdi col runner, la doc
 auto-generata rigenerata e committato (2026-12-20 notte, riga 2). *Prima, 2026-12-20:* ripartiva Tid, con l'apply del giro 1a. Il giro 1a era scritto e provato sullo scratch
 (2026-12-20): 14 changeSet, `20261220-01` … `-14`, e due righe di catalogo per `E_JOB_RUN_NON_TROVATA`; l'esito voce per
 voce è nel §4.2. D-3 resta fuori: aspetta il FE (§7). Le decisioni del §5 sono tutte prese (2026-12-20): non resta nessuna domanda
@@ -17,7 +23,9 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 | 1 | ✅ Tid | Tutte le decisioni del §5, Q-S-1 … Q-S-22 (2026-12-20) | §5 | — |
 | 2 | ✅ Tid | Giro 1a: applicato `20261220-01` … `-14`, pgTAP del §4.2 verdi col runner, doc auto-generata rigenerata, commit (2026-12-20 notte). Il rosso di `test-fn-get-uo-id-for-user` col runner app (caso 6, `UPDATE` diretto di `identita_digitali`, che l'app non ha) è corretto dalla `/verifica-db` del reseller: la veste si invecchia con `dbops.fn_pgtap_imposta_veste`, 7/7 | §4.2, fase 4 | — |
 | 2-bis | sessione DB | D-3, i `reason_key` di due check | §4.2, fase 4 | il FE (§7) |
-| 3 | sessione DB | Giro 1b: i difetti con la decisione già presa e quelli rimasti senza giro | §4.2, fase 4 | il via |
+| 3 | ✅ Tid | Giro 1b: applicato `20261221-01` … `-21`, pgTAP del §4.2 verdi col runner, `/verifica-db` fatta, doc auto-generata rigenerata, commit (2026-12-21) | §4.2, fase 4 | — |
+| 3-bis | team BE/FE | ⚠️ Il test dei canali con identità, **rosso in CI** fino all'adeguamento; le policy d'errore rigenerate e una riga di ripiego per `E_CODICE_CIFRE_ESAURITE`; due testi ora falsi | §7 | — (sbloccata: l'apply è fatto) |
+| 3-ter | ✅ Tid | Q-S-23, l'area spenta: applicato `20261221-22`, `-23`, `-24`, `script/test-permessi-tetto-area-v1.sql` verde col runner, doc auto-generata rigenerata, commit (2026-12-21) | §4.5, fase 5 | — |
 | 4 | sessione DB | Il ritiro dei morti che non dipendono da niente | §4.3, fase 5 | il via |
 | 5 | sessione DB / Tid | Building block e sedi uniche (l'ordine lo dà Tid) | §4.4, fase 5 | il via; per Q-S-1 la richiesta al BE (§7) |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
@@ -49,6 +57,15 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 > un reparto: lo è anche col rapporto chiuso) **coerente**, aggiunta dalla verifica del 2026-12-20. Nessuna
 > contraddetta. `script.fn_like_letterale`, nuovo, ha la sua pagina `manual/`: è un
 > dettaglio interno delle ricerche, non un concetto di dominio che chieda una guida.
+> Giro 1b (2026-12-21): sui changeSet `20261221-01` … `-21` lo script dà 39 guide e 18 note, in gran parte per i nomi
+> che i corpi interi citano. **Indietro**, aggiornate nello stesso giro: `architettura-permessi-e-autorizzazioni` (il
+> super admin e il catalogo), `emittenti-fiscali` (il banner e la vista), `storicizzazione-tabelle` (`origine_schema`),
+> `processi-automatici-classe-e-identita` (la regola unica del tesserino), `automazione-db` §7 e
+> `numerazione-documenti-e-codici` §2.1 (le cifre, un generatore per tabella), la nota `_guard-di-ruolo` (i valori nella
+> frase). **Coerenti**, rilette sui punti che nominano gli oggetti cambiati: `risorse-umane-e-accessi`,
+> `soggetti-e-ruoli-anagrafici`, `contratto-guc-app`, `modello-documento-di-vendita`, `generazione-cliente`,
+> `audit-e-tracciabilita`. Le altre citano solo tabelle o funzioni che i corpi leggono e che non cambiano. Nessuna
+> contraddetta.
 
 ⚠️ Il DDL e il corpo di ogni oggetto si prendono dal catalogo o dalla doc auto-generata, non dagli YAML. Gli id delle
 scoperte (`A1-n`, `B-n`…) rimandano all'allegato
@@ -70,9 +87,10 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le fasi 1-3
   * [x] Q-S-14, Q-S-15, Q-S-18, nate dal giro 0, e Q-S-21, Q-S-22, nate dall'analisi critica: accolte (Tid,
     2026-12-20, sera)
 * **Fase 4 — Giro 1, i difetti verificati** (§4.2), in due lotti, un via per lotto
-  * [ ] 1a, senza decisione: [x] scritto, [x] provato sullo scratch (2026-12-20, D-3 escluso), [ ] applicato da Tid,
-    [ ] pgTAP col runner, [ ] doc rigenerata, [ ] D-3 dopo il FE
-  * [ ] 1b, con la decisione già presa e gli orfani: scritto, provato sullo scratch, applicato da Tid, doc rigenerata
+  * [ ] 1a, senza decisione: [x] scritto, [x] provato sullo scratch (2026-12-20, D-3 escluso), [x] applicato da Tid,
+    [x] pgTAP col runner, [x] doc rigenerata (2026-12-20, notte), [ ] D-3 dopo il FE
+  * [x] 1b, con la decisione già presa e gli orfani: [x] scritto, [x] provato sullo scratch, [x] pagine e guide,
+    [x] applicato da Tid, [x] pgTAP col runner, [x] verifica critica, [x] doc rigenerata (2026-12-21)
 * **Fase 5 — I giri con decisione** (§4.3, §4.4, §4.5), uno per tema, l'ordine di Tid
   * [ ] Ritiro dei morti che non dipendono da niente (§4.3, primo elenco)
   * [ ] Q-S-1: il BB del perimetro, i 13 adattatori vivi, il registro (dopo la richiesta al BE, §7)
@@ -86,6 +104,8 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le fasi 1-3
   * [ ] Q-S-6, la catena unica dell'indirizzo, dopo la rilettura della storia; la guida `gestione-degli-indirizzi`
     nello stesso giro
   * [ ] Q-S-17, il registro degli errori conserva i valori
+  * [x] Q-S-23, l'area spenta nega l'accesso a tutti, super admin compreso (§4.5): [x] scritto, [x] provato sullo scratch,
+    [x] pagine e guida, [x] applicato da Tid, [x] pgTAP col runner, [x] doc rigenerata (2026-12-21)
   * [ ] Q-S-13, l'accensione del cambio password obbligato: richiesta al BE (§7)
 * **Fase 6 — Il giro dei metadati** (§3.5), dopo i ritiri della fase 5
   * [ ] COMMENT al presente (l'elenco raccolto nel giro 0 è nella storia, §9), tolti gli oggetti che i giri 1 … 5
@@ -322,6 +342,58 @@ test 27 di `vendite/test-annullo-documento-con-legami`.
 | Q-S-15 | un trigger su `config.stati` propaga il cambio di `codice_iso2` alle due copie | Q-S-15 ✅ | i lettori delle copie sono nel §5.1 |
 | G-3, G-4 | via i tre `DROP TRIGGER` cablati; `UNIQUE (schema_tabella, nome_tabella)`; errore quando le cifre non bastano | Q-S-12 ✅ | codice nuovo nel catalogo; le funzioni generate chiamano `fn_generate_codice`, la correzione sta in una sede |
 
+##### Esito del giro 1b (2026-12-21, applicato, pgTAP verdi col runner)
+
+Decisioni di Tid prese al via (2026-12-21): il range è `20261221-01` … `-22` (il `-22` non è servito); un'azione
+**ritirata** (`config.azioni_processo.attivo = false`) è negata a tutti, super admin compreso, e il pannello continua a
+vederla; la riattivazione di un utente tecnico **resta chiusa** alla sessione del migratore, perché toglie anche la
+revoca.
+
+| Id | ChangeSet | Che cosa è diventato | pgTAP che costruisce il caso |
+| --- | --- | --- | --- |
+| A1-2 | `-01`, `-02`, `-21` | l'azione fuori catalogo o ritirata e l'area fuori catalogo negate anche al super admin; `-21` è il solo COMMENT di `fn_check_azione_processo` | `script/test-permessi-tetto-area-v1.sql` (24-a … 24-d) |
+| A1-3 | `-03` | il ruolo si risolve per primo; `E_SOGGETTI_RUOLI` coi suoi tre valori, `E_COD_INT_RUOLO` col codice; `%TYPE`, via il `LIMIT 1` | `script/test-soggetto-ruolo-guard-e-creazione-v1.sql` (nuovo, 1-5) |
+| A2-1 | `-04`, `-05` | la regola sta in `dbops.vw_operatori_senza_emittente`, e il banner conta le sue persone | `script/test-fn-get-setup-status.sql` (riscritto, 9) |
+| A2-2 | `-06` … `-10` | BB nuovo `script.fn_processo_ammette_utente_tecnico`: lo leggono la creazione, la riattivazione e le due viste; la riattivazione si ferma se mancano la veste o il legame | `script/test-fn-processo-ammette-utente-tecnico-v1.sql` (nuovo), `script/test-fn-riattiva-utente-tecnico.sql` (11-13), `dbops/test-processo-vivo-v1.sql` (17) |
+| A2-3 | `-11` | `E_SCRIPT_CHIAMATA_NON_VALIDA` | `script/test-fn-processo-ammette-utente-tecnico-v1.sql` (7) |
+| F-2 | `-12` | `DROP` e `CREATE`: restituisce il tipo di `soggetti_ruoli.id` (bigint) | `script/test-soggetto-ruolo-guard-e-creazione-v1.sql` (6-8) |
+| F-3 | `-13` | `E_PARAMETRO_INVALIDO` dal catalogo | `script/test-fn-get-soggetto-dati-and-user-profile.sql` (8-9) |
+| G-1, G-2 | `-14` … `-16` | la versione si cerca anche per `origine_schema`, nelle due `*_as_of` e nel diff | `storico/test-storico-origine-schema-v1.sql` (nuovo) |
+| Q-S-15 | `-17` | `config.trgfn_stati_propaga_codice_iso2`, `AFTER UPDATE` su `config.stati` | `config/test-stati-propaga-codice-iso2-v1.sql` (nuovo) |
+| G-3, G-4 | `-18` … `-20` + catalogo | via i tre `DROP TRIGGER` cablati; `uq_sistema_codici_schema_tabella_nome_tabella`; `E_CODICE_CIFRE_ESAURITE` (TECNICO, messaggio 1739) | `config/test-sistema-codici-cifre-e-tabella-v1.sql` (nuovo) |
+
+**Scelte della sessione, da confermare o smentire:**
+
+* il controllo degli operatori da assegnare chiede anche l'**account acceso**, oltre alla veste utilizzabile di Q-S-3: il
+  banner lo chiedeva già, e la regola unica non poteva perderlo;
+* togliere il codice ISO2 a uno stato che ha forme giuridiche o nature dei soggetti **si rifiuta**
+  (`E_PARAMETRO_INVALIDO`): nelle copie il codice è obbligatorio, e senza il rifiuto uscirebbe un errore su un'altra
+  tabella;
+* `fn_resolve_livello_area` **non guarda** `config.aree_funzionali.attivo`: un'area a catalogo ma spenta si risolve come
+  una accesa, per tutti. Era così anche prima; la decisione di oggi parla delle azioni. Se il ritiro di un'area deve
+  negare, è una decisione nuova (§8.1). ✅ Decisa lo stesso giorno: nega a tutti (Q-S-23, §4.5).
+
+**Che cosa era provato prima dell'apply.** Tutto sullo scratch, in `ROLLBACK`, dal **proprietario**. I nove pgTAP nuovi o estesi per il giro
+sono rossi senza i changeSet e verdi con; `test-processo-vivo-v1` è verde col giro. Dei 151 test che toccano gli oggetti
+cambiati, 12 sono rossi con e senza il giro, e uno solo cambiava esito: il caso 17 di `test-processo-vivo-v1`, che
+cercava `fn_e_obsoleto` nel testo, ora corretto. I 143 presidi trasversali danno lo stesso esito con e senza. Firma, ACL,
+`SECURITY`, volatilità e colonne delle viste sono identiche, salvo il tipo di ritorno di F-2. La baseline delle famiglie
+d'errore non ha rossi; allineate le sole tre righe del giro.
+
+**Verifica critica (2026-12-21, `/verifica-db`).** Corpi confrontati col catalogo vivo: nessuna regressione. Corretti:
+
+* `-14`: `E_QUERY_FAILED_SCHEMA_TABLE` nominava la tabella della madre, che c'è; ora quella di storico, come la gemella
+  `-15` (test 8 di `test-storico-origine-schema-v1`);
+* il catalogo di `E_PROCESSO_NON_ELEGGIBILE_UTENTE_TECNICO` e di `E_UTENTE_TECNICO_NON_TROVATO` descriveva la regola di
+  prima: note, causa e soluzione riscritte, e via gli apostrofi doppi che si leggevano nella frase del secondo;
+* due comportamenti senza prova: l'utente tecnico senza azienda fuori dalla vista delle persone
+  (`test-fn-riattiva-utente-tecnico`, 10-bis e 10-ter), e il residuo tolto da `-18`, che il test 7 di
+  `test-sistema-codici-cifre-e-tabella-v1` non toccava: ora senza `-18` è rosso;
+* il censimento dei lettori delle due viste lato BE: mancava un test che ne legge il testo (§7).
+
+✅ **Col runner**, dopo l'apply (Tid, 2026-12-21): verdi. La RLS e i `GRANT`, che la prova dal proprietario non vedeva, li
+ha coperti questo passaggio.
+
 ### 4.3 Ritiri
 
 ⚠️ Riscritto il 2026-12-20: prima diceva «i morti del §3.4, dopo Q-S-1 e Q-S-9», e teneva insieme oggetti che non
@@ -368,9 +440,24 @@ team BE/FE (§7).
 | Q-S-14 | il guard sulla cancellazione del componente obbligatorio, con la cascata che passa | col giro di D-21 (§4.4) |
 | Q-S-17 | i valori nel registro degli errori | G |
 | Q-S-18 | l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi | G-8, §5.1 |
+| Q-S-23 | l'area spenta nega a tutti, in **tre** funzioni: `fn_resolve_livello_area` (super admin, override e profilo); `fn_get_permessi_effettivi_azioni` e `fn_get_permessi_effettivi_oggetti`, dove il super admin precede il tetto d'area e passerebbe comunque. `fn_guard_livello_area` la eredita dalla prima. ⚠️ Cinque trigger `a10` su `config.aree_funzionali` rifiutano lo spegnimento finché l'area ha azioni attive, modelli, profili, override o widget: chi la spegne ha già tolto i permessi agli operatori, e chi oggi passa ancora è soprattutto il **super admin**. L'app ha il solo `SELECT` sulla tabella: si spegne e si riaccende dal proprietario. Un pgTAP spegne un'area e prova area, azione e oggetto, da operatore e da super admin; la guida `architettura-permessi-e-autorizzazioni` nello stesso giro | §8.1 |
 
 **Restano da decidere** le domande di dettaglio dei rapporti, quando il giro tocca il loro oggetto: B-2 (con B-12,
 richiesta al BE), B-3, C1-3, C1-4, F-4, e i resi senza guard d'ammissione (area D, domanda 6).
+
+**Esito di Q-S-23** (2026-12-21, applicato, pgTAP verde col runner):
+
+| ChangeSet | Funzione | Che cosa cambia |
+| --- | --- | --- |
+| `20261221-22` | `fn_resolve_livello_area` | il catalogo si guarda prima del super admin, in un passo solo: area assente o spenta, BLOCCATO |
+| `20261221-23` | `fn_get_permessi_effettivi_azioni` | l'azione di un'area spenta è negata come quella ritirata, anche se non ha un tetto d'area |
+| `20261221-24` | `fn_get_permessi_effettivi_oggetti` | l'oggetto di un'area spenta è BLOCCATO prima del super admin; l'oggetto fuori catalogo non cambia (§8.1) |
+
+`script/test-permessi-tetto-area-v1.sql` ha cinque casi nuovi (24-e … 24-i): 36 su 36 col lotto; senza, tre rossi; tolto uno
+qualunque dei tre changeSet, un rosso. Gli otto test che leggono le tre funzioni danno lo stesso esito con e senza (uno,
+`config/test-email-verbi-bozza-v1.sql`, ha sullo scratch un rosso che c'era già). Le prove girano dal proprietario, come il
+runner di quel test. Guida `architettura-permessi-e-autorizzazioni` aggiornata (§3, §4.1, il bypass del super admin).
+Nessuna richiesta al BE: firme e colonne sono le stesse.
 
 ### 4.6 La mappa: ogni scoperta verificata ha un giro
 
@@ -443,6 +530,12 @@ domande di dettaglio dei rapporti (§4.5), che si decidono quando il giro tocca 
 | Q-S-21 | Il guard di parametro di `fn_check_annullo_movimento_titolo_iva` oggi solleva `E_TITOLO_IVA_ANNULLO_INCOERENTE`, che è la regola di coerenza dell'annullo. Con quale codice si separa? | EH-1 | `E_PARAMETRO_INVALIDO`, che esiste e che usano le sorelle `fn_check_*`: nessun codice nuovo | ✅ accolta (2026-12-20, sera) |
 | Q-S-22 | L'etichetta del documento in `trgfn_doc_guard_emittente_ba`: si rimonta la bolla con `DDT`, o il guard la legge da `config.sorgenti` e l'argomento si toglie? Il seriale di magazzino non è una sorgente | C1-1 | la legge da `config.sorgenti` con `TG_RELID`, come `trgfn_doc_stato_iniziale`: l'etichetta nel montaggio è la seconda copia di un dato del catalogo. L'argomento resta solo dove la tabella non è una sorgente | ✅ accolta (2026-12-20, sera) |
 
+**Nata dal giro 1b** (2026-12-21, §8.1):
+
+| # | Domanda | Da | Proposta della sessione DB | Esito |
+| --- | --- | --- | --- | --- |
+| Q-S-23 | Un'area **spenta** (`config.aree_funzionali.attivo = false`) nega l'accesso? | giro 1b | sì, a tutti: è la stessa regola dell'azione ritirata, e la mappa dei permessi l'area la toglie già | ✅ accolta (Tid, 2026-12-21): spegnere un'area nega l'accesso a **tutti**, super admin compreso |
+
 ### 5.1 I censimenti per Q-S-15 e Q-S-18
 
 Fatti il 2026-12-20 sul catalogo di dbdev, in sola lettura. Sono letture di struttura (vincoli, ACL, `prosecdef`); i
@@ -512,7 +605,33 @@ Nessuna nel giro 0. Le note per i giri dopo:
   esiste: non si può chiudere.»). ✅ Tutti e due fatti il 2026-12-20 notte dal giro BE/FE del reseller, che ha
   rigenerato il modulo ([brief-db-reseller](brief-db-reseller.md) §6.6.9; da committare). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
   della chiusura; i test di `backend/apps/core/tests/db/` chiudono corse vere e non cambiano;
-* G-4 (giro 1b): un codice nuovo nel catalogo degli errori. Il BE rigenera le policy;
+* **Giro 1b (2026-12-21): richiesta al BE, il DB è già cambiato** (applicato il 2026-12-21). Elenco chiuso dei file:
+  * `backend/apps/core/services/error_policies_generated.py` — si rigenera con `manage.py genera_error_policies`: entra
+    `E_CODICE_CIFRE_ESAURITE` (TECNICO), da `script.fn_generate_codice` quando il numero non sta più nelle cifre
+    configurate. Cambiano anche le note di `E_PROCESSO_NON_ELEGGIBILE_UTENTE_TECNICO` e `E_UTENTE_TECNICO_NON_TROVATO`;
+  * `backend/apps/core/services/error_messages_fallback.py` — una riga a mano per lo stesso codice, senza segnaposto:
+    «Il generatore di codici ha finito le cifre disponibili.»;
+  * ⚠️ `backend/apps/core/tests/db/test_coda_lavori_tipi_handler_guardrail.py`,
+    `test_il_mirror_dei_canali_con_identita_segue_il_database` — cerca i nomi dei canali nel testo di
+    `dbops.vw_processi_dominio_senza_identita`. Con `-10` la vista chiama
+    `script.fn_processo_ammette_utente_tecnico` e i canali non li scrive più: **dopo l'apply il test è rosso**, e gira
+    in CI (`ZEROERP_TEST_DB_E2E`). Si adegua insieme alla voce seguente;
+  * `backend/apps/core/db/processi_repository.py` — `_CLASSE_CON_IDENTITA`, `_CANALI_CON_IDENTITA`,
+    `_SQL_VUOLE_IDENTITA` e `_params_vuole_identita` sono la copia dichiarata della regola che ora ha una sede unica.
+    L'espressione diventa `script.fn_processo_ammette_utente_tecnico(p.classe, p.canale, p.obsoleto_dal)`, senza
+    parametri, nelle due letture (lista e dettaglio), e la copia si ritira col test che la presidiava. Un effetto da
+    sapere: un processo **ritirato** passa a «non ne vuole», come già rispondono i verbi e i due controlli; per tenere
+    la risposta di oggi si passa `NULL::date` al posto della data. Va riletto
+    `backend/apps/core/tests/db/test_processi_vuole_identita.py`;
+  * `backend/apps/core/tests/db/test_azioni_processo_dichiarate_e_lette.py` — il commento di testata (righe 22-24) e il
+    messaggio dell'assert (riga 464) dicono che `check_azione` risponde no «a tutti tranne il SUPER_ADMIN» per
+    un'azione fuori catalogo o spenta: ora a tutti. Il controllo resta giusto;
+  * `backend/apps/core/tests/db/test_aree_dichiarate_a_catalogo.py` — il commento di testata (righe 9-11) e il messaggio
+    dell'assert (righe 95-96) dicono che un'area fuori catalogo è bloccata «per tutti tranne il SUPER_ADMIN»: ora lo è
+    per tutti. Il controllo resta giusto.
+
+  Censito in lettura, **nessuna azione**: `soggetti_repository.py` chiama `fn_get_or_create_soggetto_ruolo` e riceve un
+  intero Python qualunque sia il tipo SQL; il campo del banner `operatori_non_assegnati` tiene il nome e cambia valore;
 * Q-S-13 (aggiunta il 2026-12-20, notte): il cambio password obbligato si accende quando la password la imposta un
   amministratore per l'utente. Oggi il BE lo mette solo a falso (`auth_repository.set_deve_cambiare_password`). La
   richiesta chiede il censimento dei punti in cui una password è scelta da qualcuno che non è il titolare, e
@@ -528,11 +647,18 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
 
 ### 8.1 Difetti nuovi, trovati scrivendo (si verificano col pgTAP nel giro che li tocca)
 
-* `fn_resolve_livello_area` dà `TUTTO` al super admin anche su un'area che il catalogo non ha: stesso tema di Q-S-7,
-  stesso giro.
-* `fn_check_azione_processo` risponde anche per un'azione spenta: `fn_get_permessi_effettivi_azioni` non guarda
-  `attivo`.
-* `fn_guard_soggetto_ruolo`: oltre a `E_COD_INT_RUOLO`, anche `E_SOGGETTI_RUOLI` riceve un segnaposto sbagliato.
+* ✅ Chiuse dal giro 1b (2026-12-21, §4.2): il super admin su un'area fuori catalogo, l'azione spenta, i segnaposto di
+  `fn_guard_soggetto_ruolo`.
+* ✅ **Chiusa** (Q-S-23, applicata il 2026-12-21): `fn_resolve_livello_area` non guardava
+  `config.aree_funzionali.attivo`, e un'area spenta valeva come una accesa, mentre la mappa dei permessi e il riepilogo la
+  toglievano. L'esito è nel §4.5.
+* `fn_get_permessi_effettivi_oggetti` (verifica del 2026-12-21): il super admin riceve `TUTTO` anche su un oggetto che
+  il catalogo non ha, mentre ogni altro operatore è `BLOCCATO`. È lo stesso tema di Q-S-7, che nomina azioni e aree.
+  **Domanda per Tid**: la regola vale anche per gli oggetti?
+* `vendite.fn_componi_numero_documento` (verifica del 2026-12-21): ha lo stesso difetto di G-4, sul numero dei
+  documenti. Il progressivo si completa con `lpad`, che taglia le cifre oltre `lunghezza_numero` del registro. La
+  chiama solo `vendite.fn_assegna_numero_documento`. **Domanda per Tid**: si ferma come il generatore dei codici, e in
+  quale giro?
 * `fn_check_listino_cambiabile`: motivi senza `reason_key`, come D-3; va nello stesso giro.
 * La ricerca (`fn_search_soggetti_universale`, `fn_search_stradario`): `%` e `_` del termine fanno da jolly; va con F-1.
 * D-21, più largo del censimento: **nessuna** delle quattro copie del guard del prezzo in attesa blocca
@@ -554,7 +680,7 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
 
 * Il caso 25 del pgTAP del prezzo in attesa sui contratti si salta quando manca un componente in attesa: può essere
   verde senza provare niente.
-* Il test di F-3 fissa il testo grezzo del RAISE.
+* ✅ Il test di F-3 fissava il testo grezzo del RAISE: ora chiede il codice (giro 1b, 2026-12-21).
 * Senza un pgTAP proprio: `fn_sorgente_provenienza`, `fn_segment_key`, `fn_get_catasto_source_by_istanza` e diverse
   funzioni dell'area F (elenco nella storia, §8.8).
 * Il seed di `config.scope_policy`, riga `EF_WHITELIST`, dice «whitelist vuota = accesso globale», falso (si ritira col

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_soggetto_dati_by_ruolo`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -59,27 +59,17 @@ La stessa lettura sta anche in due viste di `anagrafiche`, `vw_soggetti_ruoli_de
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* Un ruolo non indicato o non positivo viene rifiutato con un errore grezzo, senza un codice del catalogo
-  degli errori e senza passare dal canale che li registra: il backend lo riceve come errore generico di
-  parametro.
-* Il commento in testa al corpo dice che la funzione segue le viste del dettaglio del ruolo e dei dati
-  societari, ma il corpo legge le tabelle e non usa nessuna delle due.
-
----
-
 ### Codici errore
 
-Nessun codice del catalogo: l'unico errore è il rifiuto grezzo del ruolo mancante descritto sopra.
+* `E_PARAMETRO_INVALIDO` — il ruolo non è indicato o non è positivo.
 
 ---
 
 ### Test
 
 * `test-fn-get-soggetto-dati-and-user-profile.sql` — la riga di una persona fisica e quella di un
-  emittente con i dati societari, zero righe per un ruolo che non esiste, il rifiuto grezzo di un ruolo
-  vuoto o zero (il test ne fissa il testo), e il suo uso nel profilo;
+  emittente con i dati societari, zero righe per un ruolo che non esiste, il rifiuto di un ruolo vuoto o
+  zero, e il suo uso nel profilo;
 * `test-character-n-v1.sql` — la elenca fra le funzioni che espongono un campo a lunghezza fissa (il
   sesso).
 

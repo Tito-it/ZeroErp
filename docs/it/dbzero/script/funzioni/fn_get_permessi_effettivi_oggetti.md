@@ -17,10 +17,8 @@ CREATE OR REPLACE FUNCTION script.fn_get_permessi_effettivi_oggetti(p_auth_user_
  LANGUAGE plpgsql
  STABLE
 AS $function$
--- Scopo: la catena degli oggetti di un operatore, col tetto d'area
---   (brief-db-permessi-tetto-area). Sede unica: la leggono
---   fn_resolve_livello_oggetto, fn_get_user_object_permissions_map e il
---   pannello permessi.
+-- Scopo: la catena degli oggetti di un operatore, col tetto d'area. Sede unica: la leggono
+--   fn_resolve_livello_oggetto, fn_get_user_object_permissions_map e il pannello permessi.
 DECLARE
     v_ctx_ruolo    anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
     v_has_identita boolean;   -- flag calcolato (fn_has_identita_attiva)
@@ -56,19 +54,23 @@ BEGIN
          WHERE p_app_label IS NOT NULL OR p_model_name IS NOT NULL
     ),
     con_area AS (
-        -- 3. L'area e' quella dell'oggetto, non quella del chiamante (R4).
+        -- 3. L'area e' quella dell'oggetto, non quella del chiamante.
         SELECT v.v_app, v.v_modello,
                script.fn_area_di_oggetto(v.v_app, v.v_modello) AS v_area
           FROM voci v
     ),
     livelli AS (
         SELECT d.l_area,
-               script.fn_resolve_livello_area(p_auth_user_id, d.l_area) AS l_livello
+               script.fn_resolve_livello_area(p_auth_user_id, d.l_area) AS l_livello,
+               EXISTS (SELECT 1
+                         FROM config.aree_funzionali af
+                        WHERE af.schema_db = d.l_area
+                          AND NOT af.attivo) AS l_spenta
           FROM (SELECT DISTINCT ca.v_area AS l_area FROM con_area ca) d
     ),
     grezzi AS (
         SELECT ca.v_app, ca.v_modello, ca.v_area,
-               uoo.livello AS g_override, l.l_livello
+               uoo.livello AS g_override, l.l_livello, l.l_spenta
           FROM con_area ca
           LEFT JOIN livelli l
             ON l.l_area IS NOT DISTINCT FROM ca.v_area
@@ -79,16 +81,19 @@ BEGIN
            AND uoo.validita @> (SELECT script.fn_data_operativa())
     ),
     calcolo AS (
-        -- 4. Senza tetto (la catena di ieri) e col tetto.
+        -- 4. Senza tetto e col tetto. L'area spenta chiude a tutti, prima del
+        -- super admin, che il tetto non lo sente.
         SELECT g.*,
                CASE
                    WHEN NOT v_has_identita THEN 'BLOCCATO'::config.livello_accesso
+                   WHEN g.l_spenta         THEN 'BLOCCATO'::config.livello_accesso
                    WHEN v_is_super          THEN 'TUTTO'::config.livello_accesso
                    ELSE COALESCE(g.g_override, g.l_livello,
                                  'BLOCCATO'::config.livello_accesso)
                END AS c_specifico,
                CASE
                    WHEN NOT v_has_identita THEN 'BLOCCATO'::config.livello_accesso
+                   WHEN g.l_spenta         THEN 'BLOCCATO'::config.livello_accesso
                    WHEN v_is_super          THEN 'TUTTO'::config.livello_accesso
                    ELSE script.fn_livello_con_tetto_area(g.g_override, g.l_livello)
                END AS c_effettivo
@@ -102,7 +107,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_permessi_effettivi_oggetti(p_auth_user_id integer, p_app_label character varying, p_model_name character varying)
-IS 'Gli oggetti effettivi di un operatore, col tetto d''area (brief-db-permessi-tetto-area, D-1…D-3). Per ogni oggetto: area_schema_db (script.fn_area_di_oggetto: l''area e'' quella dell''oggetto, R4), livello_override (l''override valido, grezzo), livello_area (script.fn_resolve_livello_area), livello_specifico (la catena senza tetto: override, altrimenti area), livello (script.fn_livello_con_tetto_area: il piu'' restrittivo fra override e area) e limitato_da_area (l''override allarga e il tetto lo ferma: dormiente, D-3). Gate di contesto e identita'' OPERATORE assente -> BLOCCATO; super admin -> TUTTO, prima del tetto. p_app_label e p_model_name NULL -> tutto il catalogo config.area_model_overrides (un override esiste solo per un oggetto a catalogo); altrimenti una riga per l''oggetto chiesto, a catalogo o no. Sede UNICA della catena degli oggetti: la leggono script.fn_resolve_livello_oggetto, script.fn_get_user_object_permissions_map e il pannello permessi (backend). plpgsql, STABLE, INVOKER.';
+IS 'Gli oggetti effettivi di un operatore, col tetto d''area. Per ogni oggetto: area_schema_db (script.fn_area_di_oggetto: l''area e'' quella dell''oggetto), livello_override (l''override valido, grezzo), livello_area (script.fn_resolve_livello_area), livello_specifico (la catena senza tetto: override, altrimenti area), livello (script.fn_livello_con_tetto_area: il piu'' restrittivo fra override e area) e limitato_da_area (l''override allarga e il tetto lo ferma: dormiente). Gate di contesto, identita'' OPERATORE assente o area spenta (config.aree_funzionali.attivo = false) -> BLOCCATO per tutti; super admin -> TUTTO, prima del tetto. p_app_label e p_model_name NULL -> tutto il catalogo config.area_model_overrides (un override esiste solo per un oggetto a catalogo); altrimenti una riga per l''oggetto chiesto, a catalogo o no. Sede UNICA della catena degli oggetti: la leggono script.fn_resolve_livello_oggetto, script.fn_get_user_object_permissions_map e il pannello permessi del backend. plpgsql, STABLE, INVOKER.';
 ```
 
 </div>

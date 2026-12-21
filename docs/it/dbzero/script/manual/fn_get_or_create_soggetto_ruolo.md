@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_or_create_soggetto_ruolo`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,7 +23,7 @@
 
 ### 🎯 Scopo Principale
 
-Garantisce che un soggetto abbia un ruolo: dato il soggetto e il codice interno del ruolo, restituisce l'id del legame in `anagrafiche.soggetti_ruoli`, creandolo se non c'è.
+Garantisce che un soggetto abbia un ruolo: dato il soggetto e il codice interno del ruolo, restituisce l'id del legame in `anagrafiche.soggetti_ruoli`, creandolo se non c'è. Il risultato ha il tipo della colonna `id` di quella tabella.
 
 È la porta con cui i verbi danno un ruolo a un soggetto esistente: chi ha bisogno del legame lo chiede qui, e non scrive da sé in `soggetti_ruoli`. Fa eccezione la fabbrica degli utenti tecnici, che inserisce il legame direttamente perché il soggetto è appena nato e non c'è niente da trovare.
 
@@ -61,26 +61,21 @@ specializzazione.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* **Restituisce un intero a 32 bit, ma l'id del legame è un intero a 64 bit.** Finché gli id restano sotto
-  i due miliardi circa la differenza non si vede; oltre, la funzione non riesce più a restituire l'id
-  e fallisce in ogni chiamante.
-* Il nome della funzione che passa al canale degli errori è senza schema, diversamente dalle altre.
-
----
-
 ### Codici errore
 
 * `E_SOGGETTO_NULL` — il soggetto non è indicato.
-* `E_COD_INT_RUOLO` — il codice interno non indica nessun ruolo del catalogo (anche quando manca).
+* `E_COD_INT_RUOLO` — il codice interno non indica nessun ruolo del catalogo (anche quando manca). La frase dice il
+  codice cercato.
 * `E_SOGGETTI_RUOLI_RACE` — dopo un conflitto sul vincolo di unicità il legame non si trova.
 
 ---
 
 ### Test
 
-Nessun pgTAP la prova da sola: la esercitano i test delle madri che la chiamano (per esempio
+* `db/pgtap/script/test-soggetto-ruolo-guard-e-creazione-v1.sql` — il tipo del risultato, la seconda chiamata che riusa il
+  legame, il codice di ruolo inesistente.
+
+La esercitano anche i test delle madri che la chiamano (per esempio
 `test-emittenti-fiscali.sql`, `test-risorse-umane.sql`, `test-reseller-per-azienda-v1.sql`,
 `test-iscrizione-percorsi-v1.sql`) e i builder pgTAP che creano soggetti con un ruolo.
 
