@@ -112,7 +112,7 @@ search:
 - [fn_applica_fondi_lotto](manual/fn_applica_fondi_lotto.md) — (latest review 15-08-2026)
 - [fn_approva_commessa_attivita](manual/fn_approva_commessa_attivita.md) — `vendite.fn_approva_commessa_attivita(p_commessa_id, p_righe_ids)` porta le righe `commesse_attivita` da `stato_approvazione = 'BOZZA'` a `'APPROVATA'`.
 - [fn_articolo_quota_fissa_a_canone](manual/fn_articolo_quota_fissa_a_canone.md)
-- [fn_assegna_numero_documento](manual/fn_assegna_numero_documento.md) — (rev 2026-08-31, sera)
+- [fn_assegna_numero_documento](manual/fn_assegna_numero_documento.md) — (rev 2026-12-21)
 - [fn_assign_numero_fattura](manual/fn_assign_numero_fattura.md) — (latest review 09-02-2026) La funzione **`vendite.fn_assign_numero_fattura()`** assegna il progressivo in base al registro e aggiorna `anno`, `serie` e `numero` sulla testata fattura.
 - [fn_attiva_versione_listino](manual/fn_attiva_versione_listino.md)
 - [fn_batch_upsert_commessa_attivita](manual/fn_batch_upsert_commessa_attivita.md) — Batch wrapper su [`vendite.fn_upsert_commessa_attivita`](/dbzero/vendite/funzioni/fn_upsert_commessa_attivita): accetta un **array jsonb** di righe e per ciascuna chiama il single-upsert, riducendo N round-trip Python→DB a **1**. Gli errori sono raccolti in modalità collect-all (non bloccano le righe successive) e contatori `inserted`/`updated` sono distinti tramite il flag `is_new` restituito dal single-upsert.
@@ -145,7 +145,7 @@ search:
 - [fn_commessa_proietta_stato_emittibile](manual/fn_commessa_proietta_stato_emittibile.md)
 - [fn_commessa_viva_di_sorgente](manual/fn_commessa_viva_di_sorgente.md) — Risponde a una domanda sola: **in quale commessa aperta sta questo documento?** Restituisce l'id della commessa, o `NULL`.
 - [fn_complete_lotto_task_run](manual/fn_complete_lotto_task_run.md) — Chiude un task run impostando `task_stato = COMPLETATO` e `ended_at`.
-- [fn_componi_numero_documento](manual/fn_componi_numero_documento.md) — (rev 2026-08-31, sera)
+- [fn_componi_numero_documento](manual/fn_componi_numero_documento.md) — (rev 2026-12-21)
 - [fn_conferma_reso](manual/fn_conferma_reso.md) — (rev 2026-07-13)
 - [fn_contratti_addebiti_maturati](manual/fn_contratti_addebiti_maturati.md) — Gli **addebiti maturati** dei contratti ATTIVO e CESSATO a questo giro e non ancora in commessa, **con gli scartati** e il motivo (`scarto`). È la **sede unica** della regola del push dei contratti (dal 2026-10-31, `20261031-02`), letta da due posti:
 - [fn_contratto_kit_componenti](manual/fn_contratto_kit_componenti.md)

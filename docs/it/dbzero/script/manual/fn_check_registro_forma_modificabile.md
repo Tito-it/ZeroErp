@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_registro_forma_modificabile`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -29,6 +29,20 @@ Dice perché la forma del numero di un registro non si può più cambiare; se si
 La forma del numero sono quattro colonne del registro: `prefisso`, `suffisso`, `lunghezza_numero` e `anno_nel_numero`.
 La stessa risposta serve alla **maschera del registro**, che tiene quei campi in sola lettura e mostra il motivo, e al
 **guard** sulla tabella, che rifiuta il cambio col primo motivo.
+
+Il secondo parametro, facoltativo, porta le **cifre nuove** quando sono l'unica cosa della forma che cambia. Se sono più
+di quelle di adesso, la risposta è vuota anche su un registro che ha numerato.
+
+---
+
+### ⭐ Le cifre si possono aumentare
+
+Con prefisso, suffisso e anno invariati, un numero con una cifra in più non può uguagliare uno già consegnato: le due
+stringhe hanno lunghezze diverse. Diminuire le cifre resta vietato, perché i numeri lunghi si taglierebbero. È la via
+d'uscita di un registro che ha finito le cifre: la numerazione si ferma con `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE`, si
+aumentano le cifre e si riparte, coi documenti già numerati che restano come sono.
+
+Chi chiama decide se le cifre sono l'unica cosa che cambia: il guard le passa solo in quel caso.
 
 ---
 
@@ -79,12 +93,12 @@ registro e l'ultimo numero consegnato; il **dettaglio** porta anche quanti conta
 
 ---
 
-### 🚪 Il messaggio non promette una via d'uscita
+### 🚪 Che cosa dice il messaggio
 
-Sulla famiglia `FATTURA` una strada c'è: il modello ammette più registri per emittente, quindi se ne apre uno nuovo con
-la forma voluta. Sulle altre famiglie no: l'indice unico su famiglia, emittente e utility ne ammette uno solo, e spegnere
-quello che c'è è a sua volta bloccato. Il messaggio dice che non si può e perché, senza promettere un rimedio che per
-quelle famiglie non esiste.
+Le cifre si aumentano sempre. Per una forma diversa, sulla famiglia `FATTURA` si apre un registro nuovo con la forma
+voluta, perché il modello ne ammette più di uno per emittente. Sulle altre famiglie no: l'indice unico su famiglia,
+emittente e utility ne ammette uno solo, e spegnere quello che c'è è a sua volta bloccato. Il messaggio dice questo,
+senza promettere un rimedio che per quelle famiglie non esiste.
 
 ---
 
@@ -107,7 +121,8 @@ Legge solo i registri e i loro contatori, e nessuna delle due tabelle ha la RLS.
 
 * `test-registro-forma-numero-immutabile-v1.sql` — un registro che non ha numerato cambia forma, uno che ha numerato no;
   la check e il rifiuto dicono la stessa cosa; l'aggiornamento a valori invariati passa; la serie resta fuori dal
-  divieto; il guard non contiene il predicato.
+  divieto; il guard non contiene il predicato; le cifre si aumentano, non si diminuiscono, e non insieme a un cambio di
+  prefisso.
 
 ---
 
@@ -116,6 +131,7 @@ Legge solo i registri e i loro contatori, e nessuna delle due tabelle ha la RLS.
 * 2026-09-01 — nasce col CRUD dei registri: prima la forma del numero non era presidiata da niente, e il rischio era
   nato quando il prefisso aveva cominciato a essere letto dal registro.
 * 2026-09-08 — `anno_nel_numero` entra nella forma del numero, presidiata dal guard.
+* 2026-12-21 — il secondo parametro, le cifre nuove: l'aumento delle cifre è ammesso anche dopo il primo numero.
 
 ---
 

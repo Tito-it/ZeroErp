@@ -89,6 +89,15 @@ cifre, e se l'anno sta dentro il numero.
 **Chi lo usa, oggi** — fatture, documenti di trasporto, ordini, commesse, resi
 e le **distinte contabili di incasso** (l'unica famiglia fuori da `vendite`).
 
+⛔ **Anche qui le cifre sono un limite.** Quando il progressivo supera le cifre del
+registro, il numero non si compone e il documento non si numera: un numero tagliato
+sarebbe uguale a uno già consegnato. La fattura fa eccezione, perché tiene il
+progressivo nudo, senza cifre di riempimento (§3). Si aumentano le cifre del
+registro, che è l'unico cambio di forma ammesso dopo il primo numero: un numero con
+una cifra in più non può uguagliare uno già consegnato, e i documenti già numerati
+restano come sono. ⚠️ Da quel momento lo stesso registro ha numeri di lunghezze
+diverse: ordinati come stringhe non seguono più la progressione.
+
 ⚠️ **Il nome della tabella dice meno di quello che fa.** Si chiama
 `registri_fatturazione` perché all'inizio numerava solo le fatture; oggi numera
 sei famiglie di documento. Il nome non è stato cambiato di proposito: cambiarlo
