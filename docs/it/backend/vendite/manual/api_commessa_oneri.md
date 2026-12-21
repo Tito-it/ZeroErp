@@ -117,9 +117,9 @@ Esempio:
 
 ## Note di migrazione
 
-- Prerequisito seed: azione di processo `carica_voce_manuale` in
-  `config.azioni_processo` (area vendite). Fino all'apply del seed l'endpoint è
-  fail-closed: accessibile solo a SUPER_ADMIN/superuser.
+- L'azione di processo `carica_voce_manuale` è a catalogo
+  (`config.azioni_processo`, area vendite). Un'azione ritirata o fuori catalogo
+  è negata a tutti, `SUPER_ADMIN` compreso.
 - La sorgente `DIRECT_ENTRY` di `config.sorgenti` **non** è usata da questa
   slice (riga sourceless): resta disponibile per un futuro inserimento diretto
   *con* chiave esterna.

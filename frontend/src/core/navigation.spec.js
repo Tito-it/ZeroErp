@@ -37,8 +37,8 @@ import {
 function authCon({ aree = [], azioni = [], superAdmin = false } = {}) {
   return {
     isSuperAdmin: superAdmin,
-    isAreaBlocked: (area) => !superAdmin && !aree.includes(area),
-    isActionAllowed: (azione) => superAdmin || azioni.includes(azione),
+    isAreaBlocked: (area) => !aree.includes(area),
+    isActionAllowed: (azione) => azioni.includes(azione),
   }
 }
 
@@ -53,11 +53,12 @@ describe('isMenuItemAllowed', () => {
     expect(isMenuItemAllowed(voce, authCon({ aree: ['strumenti'] }))).toBe(true)
   })
 
-  it('requireAnyAction: basta un\'azione; il super admin passa sempre', () => {
+  it('requireAnyAction: basta un\'azione; il super admin non passa senza', () => {
     const voce = { key: 'x', requireAnyAction: ['a1', 'a2'] }
     expect(isMenuItemAllowed(voce, authCon())).toBe(false)
     expect(isMenuItemAllowed(voce, authCon({ azioni: ['a2'] }))).toBe(true)
-    expect(isMenuItemAllowed(voce, authCon({ superAdmin: true }))).toBe(true)
+    // Un'azione ritirata o di un'area spenta e' negata anche a lui (Q-S-23).
+    expect(isMenuItemAllowed(voce, authCon({ superAdmin: true }))).toBe(false)
   })
 
   it('voce assente: non permessa', () => {

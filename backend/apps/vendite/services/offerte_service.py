@@ -267,6 +267,10 @@ CREATE_KEYS_OFFERTA: frozenset[str] = frozenset({
     "valuta_id",
     "valore_variazione_globale",
     "tipo_variazione_globale",
+    # La data del documento (D-40, 2026-12-21). Facoltativa: assente o `null`,
+    # l'offerta nasce con la data operativa (default del DB). Fuori bozza la
+    # ferma il lucchetto di testata (`E_DOC_IDENTITA_FUORI_BOZZA`).
+    "data",
     "validita_dal",
     "validita_al",
     # Come si addebitano i canoni (F-2, F-7, `20261029-15`): il passaggio a
@@ -298,6 +302,7 @@ UPDATE_KEYS_OFFERTA: frozenset[str] = frozenset({
     "listino_versione_bloccata",
     "valore_variazione_globale",
     "tipo_variazione_globale",
+    "data",
     "validita_dal",
     "validita_al",
     "generazione_canone",
@@ -569,7 +574,9 @@ class OfferteService:
     # Scopo: Le sole colonne della testata, dal corpo di creazione o modifica,
     #        nella forma del DB: senza `utility` (sta in un'altra tabella), i due
     #        campi del canone dal BB `con_campi_canone`, i prezzi bloccati come
-    #        booleano (non `bool(...)`, che prende "false" per vero).
+    #        booleano (non `bool(...)`, che prende "false" per vero), la data
+    #        del documento come data ISO (una stringa che non lo e' si rifiuta
+    #        qui, sul campo: al DB sarebbe un errore di cast senza campo).
     #        ⭐ `null` si omette: sono colonne NOT NULL col default.
     def _colonne_testata(self, payload: dict[str, Any]) -> dict[str, Any]:
         data = con_campi_canone(self._v, payload)
@@ -578,6 +585,10 @@ class OfferteService:
         bloccata = self._v.optional_bool(payload, "listino_versione_bloccata")
         if bloccata is not None:
             data["listino_versione_bloccata"] = bloccata
+        data.pop("data", None)
+        giorno = self._v.optional_date(payload, "data")
+        if giorno is not None:
+            data["data"] = giorno
         return self._con_meta_normalizzato(data)
 
     # Scopo: Crea offerta in stato BOZZA. Il codice `OFC-*` e' generato

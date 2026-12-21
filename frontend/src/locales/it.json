@@ -626,6 +626,7 @@
       "abilita_fattura": "Abilita fattura",
       "accettazione": "Stato di accettazione",
       "aliquota_iva": "Aliquota IVA",
+      "altre_parti_selector": "Selettori altre parti",
       "applica_fattura": "Si applica alla fattura",
       "applica_lotto": "Si applica al lotto",
       "apribile": "Apribile (ha una sua pagina)",
@@ -634,6 +635,8 @@
       "arrotondamento_metodo": "Metodo di arrotondamento",
       "arrotondamento_importi_dec": "Decimali degli importi",
       "citato_in_fattura": "Citato in fattura",
+      "controparte_selector": "Selettore controparte",
+      "data_selector": "Selettore data",
       "metodo_arrotondamento_importi": "Arrotondamento degli importi",
       "assoggettamento_id": "Assoggettamento IVA",
       "attende_sorgente_tipo_id": "Attende documento sorgente di tipo",
@@ -733,6 +736,7 @@
       "pre_attivazione": "Pre attivazione",
       "prefisso": "Prefisso",
       "primo_offset_giorni": "Primo offset (giorni)",
+      "privato_ammesso": "Ammesso per un privato",
       "rea_policy": "Regola REA",
       "regole_match": "Regole di abbinamento (JSON)",
       "riapre_residuo": "Riapre il residuo",
@@ -1878,6 +1882,7 @@
       "col_colonna": "Colonna",
       "identita_help": "Questo processo lavora i dati di un'azienda alla volta, e per ognuna serve un utente tecnico dedicato.",
       "identita_non_serve": "Questo processo non ha bisogno di un utente tecnico: o lo avvia una persona e lavora con la sua identità, oppure non tocca i dati di nessuna azienda.",
+      "identita_ritirato": "Questo processo è ritirato: non lavora più, quindi non gli serve un utente tecnico.",
       "col_utente": "Utente tecnico",
       "col_azienda": "Azienda",
       "aziende_scoperte": "{n} azienda/e attiva/e non hanno un utente tecnico per questo processo: il loro lavoro non viene fatto, e nessun errore lo segnala.",
@@ -2387,6 +2392,12 @@
     "indirizzo_label": "Indirizzo"
   },
   "vendite": {
+    "documenti": {
+      "listino_reason": {
+        "con_righe": "Il listino non si cambia: ci sono righe caricate con quello attuale.",
+        "rimozione_con_eccezioni": "Il listino non si toglie: eccezioni di prezzo o di esclusione dipendono da quello."
+      }
+    },
     "righe": {
       "sposta_reason": {
         "gia_in_cima": "È già la prima riga del suo gruppo (gli articoli, poi gli oneri): non sale oltre.",
@@ -2404,7 +2415,9 @@
         "tipologia_mancante": "L'articolo non ha una tipologia di listino: in un listino non può entrare.",
         "tipologia_incompatibile": "La tipologia dell'articolo non è quella del listino.",
         "kit_senza_componenti": "Kit senza componenti: completa la sua distinta prima di usarlo.",
-        "obsoleto": "Articolo ritirato: non si può scegliere per una riga nuova."
+        "obsoleto": "Articolo ritirato: non si può scegliere per una riga nuova.",
+        "tipologia_fuori_utility": "L'articolo appartiene a una tipologia che la utility del documento non prevede.",
+        "erogazione_fuori_perimetro": "L'articolo non si eroga così: scegli un'erogazione e una fonte della quantità fra quelle che ammette."
       }
     },
     "date_consegna": {
@@ -3865,7 +3878,7 @@
         "fattura_non_pre_fiscale": "La fattura è oltre lo stato pre-fiscale: non può essere eliminata.",
         "fattura_numerata": "La fattura è già numerata: eliminarla aprirebbe un buco nella numerazione fiscale.",
         "fattura_plafond_consumato": "Il documento ha già mosso il plafond di una dichiarazione d'intento (una fattura lo consuma, una nota di credito lo restituisce): non si può eliminare. Porta avanti il lotto: il passaggio a definitiva non muove il plafond due volte.",
-        "righe_rettificate": "Il lotto contiene righe che rettificano un'altra fattura: l'accredito è già registrato e non si disfa da qui."
+        "righe_rettificate": "Su alcune righe del lotto è già stato registrato un accredito: va annullato prima quello, e non si disfa da qui."
       },
       "azione_non_piu_disponibile": "Azione non più disponibile su questo lotto: la lista è stata aggiornata.",
       "col_emittente": "Emittente",
@@ -3934,6 +3947,7 @@
       "col_validita_al": "Valido al",
       "col_rev": "Rev.",
       "col_ragione_sociale": "Cliente",
+      "col_data": "Data",
       "col_data_emissione": "Emessa",
       "col_utility_descrizione": "Descr. Utility",
       "col_istanza_utility": "Cod. Istanza",
@@ -3968,6 +3982,7 @@
       "field_tipo_variazione": "Tipo variazione globale",
       "field_valore_variazione": "Valore variazione",
       "field_valuta": "Valuta",
+      "field_data": "Data offerta",
       "field_validita_dal": "Valido dal",
       "field_validita_al": "Valido al (scadenza)",
       "field_tipo_utenza": "Tipo utenza",
@@ -6264,6 +6279,12 @@
       "oggetto": "Oggetto",
       "testo": "Testo",
       "testo_incompleto": "Il testo contiene campi non compilati, scritti fra doppie graffe (per esempio la data del documento): completali prima di inviare.",
+      "ambito": "Chi la vede",
+      "ambito_reparto": "Il reparto",
+      "ambito_personale": "Solo io",
+      "ambito_hint": "Del reparto: la vedono anche i colleghi. Personale: la vedi solo tu.",
+      "ambito_solo_autore": "Lo cambia solo chi ha scritto la mail.",
+      "ambito_senza_reparto": "Non hai un reparto: la mail resta personale.",
       "allegati": "Allegati",
       "allega_file": "Allega file",
       "allega_da_stampe": "Dalle stampe del documento",

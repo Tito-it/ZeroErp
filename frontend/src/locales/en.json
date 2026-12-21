@@ -626,6 +626,7 @@
       "abilita_fattura": "Enables invoice",
       "accettazione": "Acceptance state",
       "aliquota_iva": "VAT rate",
+      "altre_parti_selector": "Other parties selectors",
       "applica_fattura": "Applies to invoice",
       "applica_lotto": "Applies to batch",
       "apribile": "Openable (has its own page)",
@@ -634,6 +635,8 @@
       "arrotondamento_metodo": "Rounding method",
       "arrotondamento_importi_dec": "Amount decimals",
       "citato_in_fattura": "Cited on invoice",
+      "controparte_selector": "Counterparty selector",
+      "data_selector": "Date selector",
       "metodo_arrotondamento_importi": "Amount rounding",
       "assoggettamento_id": "VAT liability",
       "attende_sorgente_tipo_id": "Waits for source document of type",
@@ -733,6 +736,7 @@
       "pre_attivazione": "Pre activation",
       "prefisso": "Prefix",
       "primo_offset_giorni": "First offset (days)",
+      "privato_ammesso": "Allowed for a private individual",
       "rea_policy": "REA policy",
       "regole_match": "Matching rules (JSON)",
       "riapre_residuo": "Reopens the residual",
@@ -1878,6 +1882,7 @@
       "col_colonna": "Column",
       "identita_help": "This process works one company at a time, and each one needs its own technical user.",
       "identita_non_serve": "This process does not need a technical user: either a person starts it and it runs with that person's identity, or it touches no company data at all.",
+      "identita_ritirato": "This process has been retired: it no longer runs, so it does not need a technical user.",
       "col_utente": "Technical user",
       "col_azienda": "Company",
       "aziende_scoperte": "{n} active company/companies have no technical user for this process: their work is not done, and no error reports it.",
@@ -2387,6 +2392,12 @@
     "indirizzo_label": "Address"
   },
   "vendite": {
+    "documenti": {
+      "listino_reason": {
+        "con_righe": "The price list cannot be changed: there are lines loaded with the current one.",
+        "rimozione_con_eccezioni": "The price list cannot be removed: price or exclusion exceptions depend on it."
+      }
+    },
     "righe": {
       "sposta_reason": {
         "gia_in_cima": "It is already the first line of its group (items, then charges): it cannot move further up.",
@@ -2404,7 +2415,9 @@
         "tipologia_mancante": "The item has no price-list type: it cannot enter a price list.",
         "tipologia_incompatibile": "The item's type is not the price list's type.",
         "kit_senza_componenti": "Kit without components: complete its bill of materials before using it.",
-        "obsoleto": "Item withdrawn: it cannot be chosen for a new line."
+        "obsoleto": "Item withdrawn: it cannot be chosen for a new line.",
+        "tipologia_fuori_utility": "The item belongs to a type that the document's utility does not allow.",
+        "erogazione_fuori_perimetro": "The item is not delivered this way: choose a delivery mode and a quantity source among those it allows."
       }
     },
     "date_consegna": {
@@ -3865,7 +3878,7 @@
         "fattura_non_pre_fiscale": "The invoice is beyond the pre-fiscal stage: it cannot be deleted.",
         "fattura_numerata": "The invoice is already numbered: deleting it would leave a gap in the fiscal numbering.",
         "fattura_plafond_consumato": "The document has already moved the allowance of a declaration of intent (an invoice uses it, a credit note gives it back): it cannot be deleted. Move the batch forward: finalising it does not move the allowance twice.",
-        "righe_rettificate": "This batch contains rows that rectify another invoice: the credit is already recorded and cannot be undone from here."
+        "righe_rettificate": "A credit has already been recorded on some rows of this batch: undo that credit first, which cannot be done from here."
       },
       "azione_non_piu_disponibile": "This action is no longer available on this batch: the list has been refreshed.",
       "col_emittente": "Issuer",
@@ -3934,6 +3947,7 @@
       "col_validita_al": "Valid to",
       "col_rev": "Rev.",
       "col_ragione_sociale": "Client",
+      "col_data": "Date",
       "col_data_emissione": "Issued",
       "col_utility_descrizione": "Utility descr.",
       "col_istanza_utility": "Instance code",
@@ -3968,6 +3982,7 @@
       "field_tipo_variazione": "Global variation type",
       "field_valore_variazione": "Variation value",
       "field_valuta": "Currency",
+      "field_data": "Offer date",
       "field_validita_dal": "Valid from",
       "field_validita_al": "Valid to (expiry)",
       "field_tipo_utenza": "Customer type",
@@ -6264,6 +6279,12 @@
       "oggetto": "Subject",
       "testo": "Text",
       "testo_incompleto": "The text has unfilled fields, written between double braces (for example the document date): fill them in before sending.",
+      "ambito": "Who sees it",
+      "ambito_reparto": "The department",
+      "ambito_personale": "Only me",
+      "ambito_hint": "Department: your colleagues see it too. Personal: only you see it.",
+      "ambito_solo_autore": "Only the author of the email can change it.",
+      "ambito_senza_reparto": "You have no department: the email stays personal.",
       "allegati": "Attachments",
       "allega_file": "Attach file",
       "allega_da_stampe": "From the document's prints",

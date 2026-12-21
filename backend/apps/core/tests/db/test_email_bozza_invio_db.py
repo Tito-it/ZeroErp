@@ -21,7 +21,8 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 1) EmailBozzaInvioDbTests.test_la_bozza_nasce_dalla_stampa
    `da_documento`: la bozza e' DRAFT, dell'operatore, con la controparte del
    documento, il destinatario predefinito, il file della stampa allegato e il
-   testo di `INVIO_DOCUMENTO` reso; i destinatari proposti hanno il predefinito.
+   testo di `INVIO_DOCUMENTO` reso, con la data del documento; i destinatari
+   proposti hanno il predefinito.
 2) EmailBozzaInvioDbTests.test_la_conferma_spedisce_e_chiude_bozza_e_registro
    `confirm_and_send` in console: bozza SIMULATA, la riga del registro porta
    autore, azienda, controparte, la bozza e la copia dell'allegato.
@@ -35,6 +36,10 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 6) EmailBozzaInvioDbTests.test_modificare_la_bozza_scrive_i_cc_come_array
    `update_draft` scrive `destinatari_cc` come `text[]`; una chiave estranea
    e' `E_CAMPO_NON_AMMESSO` dal verbo.
+6-bis) EmailBozzaInvioDbTests.test_l_ambito_si_cambia_dalla_patch_e_si_rilegge
+   `update_draft(ambito=…)`: la chiave arriva al verbo, la bozza resa porta
+   l'ambito e il reparto scritti dal DB; `SISTEMA` e'
+   `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO`.
 7) EmailBozzaInvioDbTests.test_un_formato_non_ammesso_e_rifiutato_e_il_file_tolto
    `add_attachment` con un MIME fuori elenco: `E_EMAIL_FORMATO_NON_AMMESSO`
    dal DB, e il file scritto prima si toglie dal disco.
@@ -174,6 +179,18 @@ class EmailBozzaInvioDbTests(unittest.TestCase):
                 self.assertNotIn("{{documento_tipo}}", bozza["oggetto"])
                 self.assertNotIn("{{azienda}}", bozza["oggetto"])
                 self.assertIn("Operatore di prova", bozza["corpo_html"])
+                # ⭐ La data del documento arriva dal catalogo delle sorgenti
+                #    (D-34, `data_selector`): il preventivo la dichiara, e nel
+                #    testo non resta la variabile.
+                cur.execute(
+                    "SELECT to_char(data, 'DD-MM-YYYY') FROM vendite.preventivi WHERE uid = %s",
+                    [mondo["preventivo_uid"]],
+                )
+                self.assertEqual(
+                    bozza["contesto_json"]["documento_data"], cur.fetchone()[0],
+                )
+                for testo in (bozza["oggetto"], bozza["corpo_html"]):
+                    self.assertNotIn("{{documento_data}}", testo)
                 predefiniti = [d["email"] for d in esito["destinatari_proposti"] if d["predefinito"]]
                 self.assertEqual(predefiniti, [_EMAIL_PREDEFINITA])
                 raise Annulla
@@ -353,6 +370,38 @@ class EmailBozzaInvioDbTests(unittest.TestCase):
                 with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
                     EmailOutboxService().update_draft(outbox_id, stato="SENT")
                 self.assertEqual(db_error_code(ctx.exception), "E_CAMPO_NON_AMMESSO")
+                raise Annulla
+        except Annulla:
+            pass
+
+    # 6-bis. L'ambito in composizione (D-36 … D-39): la chiave arriva al verbo,
+    #    e l'ambito VERO e' quello della bozza riletta. ⚠️ Prova la giuntura: le
+    #    regole (solo l'autore, chi non ha un reparto resta OPERATORE, l'account
+    #    segue) le prova il pgTAP `config/test-email-bozza-ambito-v1`, che il
+    #    reparto se lo costruisce.
+    def test_l_ambito_si_cambia_dalla_patch_e_si_rilegge(self):
+        from apps.core.services.db_error_fields import db_error_code
+        from apps.core.services.email_outbox_service import EmailOutboxService
+
+        try:
+            with transaction.atomic(), connection.cursor() as cur:
+                mondo = self._costruisci(cur)
+                outbox_id = self._bozza(mondo)["bozza"]["id"]
+
+                bozza = EmailOutboxService().update_draft(outbox_id, ambito="REPARTO")
+
+                cur.execute(
+                    "SELECT ambito, unita_organizzativa_id FROM config.email_outbox WHERE id = %s",
+                    [outbox_id],
+                )
+                ambito, reparto = cur.fetchone()
+                self.assertEqual((bozza["ambito"], bozza["unita_organizzativa_id"]), (ambito, reparto))
+                # Di reparto col reparto, personale senza: mai a meta' (D-37).
+                self.assertIn((ambito, reparto is not None), {("REPARTO", True), ("OPERATORE", False)})
+
+                with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+                    EmailOutboxService().update_draft(outbox_id, ambito="SISTEMA")
+                self.assertEqual(db_error_code(ctx.exception), "E_EMAIL_BOZZA_AMBITO_NON_AMMESSO")
                 raise Annulla
         except Annulla:
             pass

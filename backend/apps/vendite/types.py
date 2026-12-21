@@ -927,6 +927,8 @@ class OffertaRow(TypedDict):
     listino_versione_bloccata: bool
     valore_variazione_globale: str | None
     tipo_variazione_globale: str | None
+    # La data del documento (D-40): NOT NULL, default la data operativa.
+    data: str
     validita_dal: str
     validita_al: str | None
     stato_doc_offerta_id: int

@@ -32,7 +32,7 @@ errori.
 
 **Accesso riservato agli amministratori**: tutte le view ereditano da
 `AdminAPIView` (`apps.core.api.base_views`), che applica `IsAdminZeroERP`
-(superuser Django o binding `SUPER_ADMIN`). Un utente non admin riceve
+(binding `SUPER_ADMIN`). Un utente non admin riceve
 `403 E_ACCESSO_RISERVATO_ADMIN`.
 
 ## Lookup generico — preferire dove possibile
@@ -58,7 +58,7 @@ dropdown nei form cliente/BA.
 
 | Header | Valore | Note |
 | --- | --- | --- |
-| `Authorization` | `Bearer <jwt>` | Token di accesso valido (superuser o utente `SUPER_ADMIN`) |
+| `Authorization` | `Bearer <jwt>` | Token di accesso valido (utente `SUPER_ADMIN`) |
 | `Content-Type` | `application/json` | Richiesto per POST/PATCH |
 | `Accept` | `application/json` | Opzionale, default JSON |
 

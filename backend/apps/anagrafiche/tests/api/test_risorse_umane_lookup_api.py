@@ -47,11 +47,11 @@ class RisorseUmaneLookupApiTests(JwtMockedApiTest):
         self.client = Client()
         perm = patch(_PERM)
         resolver = perm.start()
-        resolver.return_value.get_ruolo_applicativo.return_value = "OPERATORE"
-        resolver.return_value.is_super_admin.return_value = False
+        resolver.get_ruolo_applicativo.return_value = "OPERATORE"
+        resolver.is_super_admin.return_value = False
         # ⭐ Livello d'area BLOCCATO su tutto: se la view guardasse l'area,
         #    risponderebbe 403 — e' cio' che prova il test 3.
-        resolver.return_value.get_livello_area.return_value = "BLOCCATO"
+        resolver.get_livello_area.return_value = "BLOCCATO"
         self.addCleanup(perm.stop)
 
     # 1. La rotta si risolve per nome.

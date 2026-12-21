@@ -48,15 +48,14 @@ Permessi (defense-in-depth):
 Le 2 azioni di processo (`ui_preset_manage`, `ui_permesso_manage`) sono
 seedate in `config.azioni_processo` con area `config` (id `9`). Decisione
 operativa 2B (2026-05-07): nessun profilo riceve di default le 2 azioni —
-SUPER_ADMIN bypassa via `script.fn_is_super_admin`, il super-admin
+il SUPER_ADMIN le ha dal DB (`script.fn_check_azione_processo`), e
 abilita manualmente le azioni sui profili `REPARTO_*` da Amm. Software.
 
 Il check OR-azioni del Select header (`_require_any_action` in
 `views_admin.py`) riusa la cache permessi della richiesta via
 `cache_permessi_richiesta(request)` (il context manager che legge quella di
 `ZeroERPPermission`), per evitare round-trip DB ridondanti
-(`is_super_admin` + 2 `check_azione`). Il superuser Django
-(`user.is_superuser`) salta il controllo prima ancora di aprire la cache.
+(2 `check_azione`). Nessuna scorciatoia per il SUPER_ADMIN.
 
 ---
 

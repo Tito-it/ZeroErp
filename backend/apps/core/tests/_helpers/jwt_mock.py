@@ -27,6 +27,7 @@ from uuid import uuid4
 from django.test import Client, SimpleTestCase
 
 from apps.core.api.constants import DEFAULT_LIMIT
+from apps.core.db.documento_modello_repository import DocumentoModelloRepository, StatoDocumento
 from apps.core.tests._helpers.super_admin_di_prova import super_admin_di_prova
 
 
@@ -51,6 +52,18 @@ class ClientApi(Client):
         ):
             headers["Idempotency-Key"] = f"test-{uuid4()}"
         return super().post(path, data, *args, headers=headers, **extra)
+
+
+# Scopo: le letture con cui la catena dei permessi risolve un cambio di stato,
+#        senza DB: ogni ruolo del modello ha uno stato, ogni passaggio un'azione.
+# ⚠️ Una classe vera e non un Mock: chi la ripatcha con `autospec=True` nel suo
+#    test avrebbe `InvalidSpecError`.
+class _PassaggioDiProva(DocumentoModelloRepository):
+    def _stato_del_modello(self, lettore: str, testata: str) -> StatoDocumento | None:
+        return StatoDocumento(id=1, codice="STATO_DI_PROVA")
+
+    def azione_del_passaggio(self, testata: str, documento_id: int, stato_a_codice: str) -> str | None:
+        return "azione_di_prova"
 
 
 class JwtMockedApiTest(SimpleTestCase):
@@ -92,6 +105,15 @@ class JwtMockedApiTest(SimpleTestCase):
             super_admin = super_admin_di_prova()
             super_admin.start()
             self.addCleanup(super_admin.stop)
+            # Il cambio di stato di un documento: la catena legge dal DB
+            # l'azione della riga del passaggio, per tutti (dal 2026-12-21 il
+            # SUPER_ADMIN non la salta). Si mocka la LETTURA, non il BB: chi
+            # prova il permesso del passaggio la ripatcha nel suo test.
+            passaggio = patch(
+                "apps.core.api.permissions.DocumentoModelloRepository", new=_PassaggioDiProva,
+            )
+            passaggio.start()
+            self.addCleanup(passaggio.stop)
         patcher = patch(
             "apps.core.api.jwt_audit_authentication.JwtAuditAuthentication._set_gucs",
             return_value=None,

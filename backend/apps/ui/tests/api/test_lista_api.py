@@ -32,8 +32,8 @@ from django.test import Client
 from apps.core.tests._helpers.jwt_mock import JwtMockedApiTest
 
 
-# Path mock di PermissionResolver lato view (skip_area_check abilitato ma
-# DomainAPIView legge comunque `is_super_admin` per il bypass).
+# Path mock di PermissionResolver lato catena dei permessi. ⚠️ I suoi metodi
+# sono di classe: si configurano sul mock, non sul suo `return_value`.
 _PERM = "apps.core.api.permissions.PermissionResolver"
 
 
@@ -53,10 +53,9 @@ class UiListaApiTests(JwtMockedApiTest):
         # Mocka PermissionResolver per evitare query DB sotto SimpleTestCase.
         self._perm_patcher = patch(_PERM)
         mock_resolver = self._perm_patcher.start()
-        # is_super_admin=False -> passa al check area, che skippiamo via
-        # skip_area_check=True nelle 3 view.
-        mock_resolver.return_value.get_ruolo_applicativo.return_value = "OPERATORE"
-        mock_resolver.return_value.is_super_admin.return_value = False
+        # Le view hanno skip_area_check=True: aprono alla veste OPERATORE.
+        mock_resolver.get_ruolo_applicativo.return_value = "OPERATORE"
+        mock_resolver.is_super_admin.return_value = False
         self.addCleanup(self._perm_patcher.stop)
 
     @patch(

@@ -14,7 +14,7 @@
 #           accodato da me, per le due code (BE9) — nessuna seconda logica di
 #           scope (I-1);
 #         - il salto a "tutti i job / job altrui" richiede SUPER_ADMIN o
-#           l'azione di processo `code_manage` (D-A; seed area core, brief §6);
+#           l'azione di processo `code_manage` (D-A; area `strumenti`);
 #         - l'enforcement delle azioni è SEMPRE a livello BE (I-3): il FE
 #           nasconde, qui si blinda (0 righe fuori scope = 404, no leak).
 #        La coda stampa è di area vendite: l'accesso al suo repository avviene
@@ -50,8 +50,8 @@ from apps.core.services.processi import (
 from apps.core.services.service_errors import E_VALIDATION_INPUT, ServiceError
 
 # Azione di processo che sblocca la vista cross-utente e le azioni su job
-# altrui (D-A). Seed a carico del team DB (brief §6, area core); finché non è
-# seedata `check_azione` risponde False e resta il bypass SUPER_ADMIN.
+# altrui (D-A). Sta a catalogo sull'area `strumenti`; il SUPER_ADMIN la riceve dal
+# DB come ogni azione non ritirata di un'area accesa.
 AZIONE_CODE_MANAGE = "code_manage"
 
 # Jobname dei worker drainer in maintenance.job_run_log (owner: i rispettivi
@@ -109,11 +109,9 @@ def operatore_coda(user: Any) -> int | None:
     return None if user_id is None else int(user_id)
 
 
-# Scopo: Il chiamante può vedere/gestire i job di TUTTI gli scope? SUPER_ADMIN
-#        bypassa; altrimenti serve l'azione di processo `code_manage` (D-A).
+# Scopo: Il chiamante può vedere/gestire i job di TUTTI gli scope? Lo dice
+#        l'azione di processo `code_manage` (D-A), che al SUPER_ADMIN la dà il DB.
 def puo_gestire_tutte_le_code(user: Any) -> bool:
-    if PermissionResolver.is_super_admin(user):
-        return True
     return PermissionResolver.check_azione(user, AZIONE_CODE_MANAGE)
 
 
@@ -526,7 +524,7 @@ _ARCHIVIAZIONE_FALLBACK = (
 MAX_RIGHE_ARCHIVIAZIONE = 200
 
 
-# Scopo: il cancello dei due verbi — `code_manage` (SUPER_ADMIN bypassa),
+# Scopo: il cancello dei due verbi — `code_manage`,
 #        stessa funzione che apre le azioni sui job altrui. ⚠️ Si somma al
 #        livello di area, che la catena dei permessi verifica per conto suo:
 #        vedi la nota qui sopra sul perché non è un `post_permission`.

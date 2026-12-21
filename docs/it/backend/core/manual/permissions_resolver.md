@@ -52,7 +52,7 @@ LIVELLO_MAP = {
 
 | Metodo | Delega a | Ritorna | Cache key |
 | --- | --- | --- | --- |
-| `is_super_admin(user, cache=None)` | `script.fn_is_super_admin` | `bool` — binding `SUPER_ADMIN` attivo **sulla veste OPERATORE** (una identità portale/shop con lo stesso binding non attiva il bypass); fail-closed su identità inattiva o fuori finestra | `is_super_admin` |
+| `is_super_admin(user, cache=None)` | `script.fn_is_super_admin` | `bool` — binding `SUPER_ADMIN` attivo **sulla veste OPERATORE** (una identità portale/shop con lo stesso binding risponde `false`); fail-closed su identità inattiva o fuori finestra | `is_super_admin` |
 | `get_ruolo_applicativo(user, cache=None)` | GUC `app.ruolo_applicativo` (propagata da `JwtAuditAuthentication`); senza GUC `None` (il ripiego sulla tabella delle vesti è ritirato il 2026-12-04) ⛔ Risponde per la **sessione**, non per `user`: `user` dev'essere l'utente della richiesta (S-6). | `str \| None` — `OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`, `API_CLIENT` (mai `CLIENTE_PORTALE`/`SHOP_CUSTOMER` dal 2026-12-03; mai `DISABILITATO` dal 2026-10-02: una veste spenta non e' attiva, R-DB-1) | `ruolo_applicativo` |
 | `get_livello_area(user, area_schema_db, *, cache=None)` | `script.fn_resolve_livello_area` | `"TUTTO" \| "LETTURA" \| "BLOCCATO"` (default `BLOCCATO`) | `area:{schema_db}` |
 | `get_livello_oggetto(user, app_label, model_name, area_schema_db, *, cache=None)` | `script.fn_resolve_livello_oggetto` | livello del singolo model, con ripiego sull'area | `oggetto:{app_label}.{model_name}` |
@@ -108,7 +108,7 @@ chiamanti — è stato **tolto il 2026-09-12** (analisi-software-per-dati-morti
 
 | Oggetto | Uso |
 | --- | --- |
-| `script.fn_is_super_admin` | bypass totale, filtrato sulla veste OPERATORE |
+| `script.fn_is_super_admin` | il privilegio, filtrato sulla veste OPERATORE; livelli e azioni li danno anche a lui le funzioni sotto |
 | `script.fn_resolve_livello_area` · `fn_resolve_livello_oggetto` | catena area / oggetto |
 | `script.fn_check_azione_processo` | azioni di processo |
 | `script.fn_get_emittenti_scope_sr_ids` · `fn_get_emittenti_scope_pk_ids` | scope emittente, due convenzioni |

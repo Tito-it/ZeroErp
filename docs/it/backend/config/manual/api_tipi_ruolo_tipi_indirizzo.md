@@ -28,7 +28,7 @@ e fornitori, e supporta il fallback automatico per tipi indirizzo mancanti.
 | GET | `/api/v1/config/tipi-ruolo-tipi-indirizzo/<id>/` | Dettaglio |
 | PATCH | `/api/v1/config/tipi-ruolo-tipi-indirizzo/<id>/` | Aggiorna campi modificabili |
 
-Tutti gli endpoint sono riservati agli amministratori (`AdminAPIView` → `IsAdminZeroERP`): binding `SUPER_ADMIN` o superuser Django. Altrimenti `403` `E_ACCESSO_RISERVATO_ADMIN`.
+Tutti gli endpoint sono riservati agli amministratori (`AdminAPIView` → `IsAdminZeroERP`): binding `SUPER_ADMIN` attivo. Altrimenti `403` `E_ACCESSO_RISERVATO_ADMIN`.
 
 ### Query params lista
 
@@ -173,7 +173,7 @@ di edit di una singola riga).
   `POST` imposta `valido_dal = script.fn_data_operativa()` (l'oggi aziendale);
   in `PATCH`, `attivo` trascina `valido_al`: `false` lo chiude a
   `fn_data_operativa()`, `true` lo azzera.
-- Permessi: binding `SUPER_ADMIN` o superuser (`403` `E_ACCESSO_RISERVATO_ADMIN`).
+- Permessi: binding `SUPER_ADMIN` (`403` `E_ACCESSO_RISERVATO_ADMIN`).
 
 ## Codici errore
 

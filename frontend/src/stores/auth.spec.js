@@ -37,6 +37,7 @@ Indice test eseguiti:
 15) aggiornaPermessi (D-SO-17): adotta il profilo nuovo; senza profilo non legge;
     con più chiamate insieme una lettura sola; una lettura fallita lascia il profilo di prima
 16) la pagina torna in primo piano → rilegge, ma non due volte di seguito a pochi secondi
+17) il super admin segue la mappa del DB: un'area o un'azione che non c'è gli è chiusa (Q-S-23)
 */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -334,5 +335,20 @@ describe('i permessi riletti a sessione aperta (D-SO-17, brief-db-be-fe-permessi
     document.dispatchEvent(new Event('visibilitychange'))
     await Promise.resolve()
     expect(apiGet.mock.calls.length).toBe(letture)
+  })
+})
+
+describe('il super admin e le mappe del DB (Q-S-23, brief-db-revisione-script)', () => {
+  it("17) passa dove la mappa dice sì; un'area spenta o un'azione ritirata gli è chiusa", () => {
+    const auth = useAuthStore()
+    auth.user = {
+      is_super_admin: true,
+      permessi_area: { vendite: 'TUTTO' },
+      azioni_abilitate: { genera_fatture_lotti: true },
+    }
+    expect(auth.isAreaBlocked('vendite')).toBe(false)
+    expect(auth.isAreaBlocked('magazzino')).toBe(true)
+    expect(auth.isActionAllowed('genera_fatture_lotti')).toBe(true)
+    expect(auth.isActionAllowed('azione_ritirata')).toBe(false)
   })
 })

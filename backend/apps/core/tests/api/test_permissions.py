@@ -9,7 +9,7 @@
 Indice test eseguiti:
  1) test_anonymous_user_denied
  2) test_superuser_senza_super_admin_negato
- 3) test_admin_ruolo_allowed
+ 3) test_super_admin_decide_il_livello_del_db (nessuna scorciatoia, Q-S-23)
  4) test_operativo_area_tutto_get_allowed
  5) test_operativo_area_lettura_post_denied
  6) test_operativo_area_lettura_get_allowed
@@ -108,13 +108,17 @@ class ZeroERPPermissionTests(TestCase):
         view = _mock_view(area="vendite")
         self.assertFalse(self.perm.has_permission(request, view))
 
-    # Scopo: Utente con ruolo_sistema ADMIN deve essere ammesso.
+    # Scopo: il SUPER_ADMIN passa col livello che il DB gli da', e un'area che
+    #        il DB gli nega (spenta o fuori catalogo) e' chiusa anche a lui.
     @patch("apps.core.api.permissions.PermissionResolver")
-    def test_admin_ruolo_allowed(self, mock_resolver):
+    def test_super_admin_decide_il_livello_del_db(self, mock_resolver):
         mock_resolver.is_super_admin.return_value = True
-        request = _mock_request()
+        mock_resolver.get_ruolo_applicativo.return_value = "OPERATORE"
         view = _mock_view(area="vendite")
-        self.assertTrue(self.perm.has_permission(request, view))
+        for livello, atteso in (("TUTTO", True), ("BLOCCATO", False)):
+            with self.subTest(livello=livello):
+                mock_resolver.get_livello_area.return_value = livello
+                self.assertIs(self.perm.has_permission(_mock_request(), view), atteso)
 
     # Scopo: OPERATIVO con TUTTO su area puo' fare GET.
     @patch("apps.core.api.permissions.PermissionResolver")
