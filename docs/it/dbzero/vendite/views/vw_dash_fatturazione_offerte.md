@@ -15,7 +15,7 @@
 CREATE OR REPLACE VIEW vendite.vw_dash_fatturazione_offerte
 WITH (security_invoker=on) AS
 SELECT 'OFFERTA_COMMERCIALE'::character varying AS area,
-    script.fn_mese_di(COALESCE(o.validita_dal, script.fn_giorno_operativo(o.data_emissione), script.fn_giorno_operativo(o.data_insert))) AS competenza_mese,
+    script.fn_mese_di(o.validita_dal) AS competenza_mese,
     o.id AS documento_id,
     (o.uid)::text AS documento_uid,
     o.codice,
@@ -43,7 +43,7 @@ SELECT 'OFFERTA_COMMERCIALE'::character varying AS area,
     sdo.codice AS stato_codice,
     sdo.fase,
     s.ragione_sociale_completa AS cliente_display,
-    COALESCE(script.fn_giorno_operativo(o.data_emissione), o.validita_dal, script.fn_giorno_operativo(o.data_insert)) AS data_riferimento
+    o.data AS data_riferimento
    FROM (((((vendite.offerte_commerciali o
      JOIN config.stati_doc_offerte sdo ON ((sdo.id = o.stato_doc_offerta_id)))
      CROSS JOIN LATERAL ( SELECT (count(*) > 0) AS esiste,

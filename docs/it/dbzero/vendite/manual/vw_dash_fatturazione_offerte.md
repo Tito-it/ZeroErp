@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_fatturazione_offerte`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -43,7 +43,8 @@ la chiave dell'offerta, nella colonna che il tipo vuole).
 | Figlio contratto | un contratto che nasce dall'offerta; vivo se non annullato (`is_abortito_snapshot`) |
 | Figlio ordine | un ordine che nasce dall'offerta; vivo se l'esito del suo stato non è `NEGATIVO` |
 | `is_transitato` | esiste un figlio **vivo** |
-| Competenza | il mese della validità, o in mancanza dell'emissione o dell'inserimento (giorno operativo) |
+| Competenza | il mese dell'inizio della validità |
+| `data_riferimento` | la data del documento (`data`), in bozza come dopo l'emissione: da lì si conta l'anzianità del backlog |
 | `is_abortito` | l'esito dello stato dell'offerta è `NEGATIVO` (rifiutata, annullata, superata) |
 | `motivo_fermo` | `DOC_BOZZA` (lo stato iniziale del vocabolario) · `IN_ATTESA_ACCETTAZIONE` (lo stato di emissione) · `SENZA_FIGLIO` (accettata, nessun figlio) · `FIGLIO_ABORTITO` (solo figli annullati); vuoto se transitata o abortita. Lo stato si legge dalle colonne `iniziale` ed `emissione`, non dal codice |
 | `cliente_display` | la ragione sociale dell'intestatario dell'istanza utility, se c'è |
@@ -70,6 +71,8 @@ si sblocca **generando** un nuovo contratto o ordine.
 ### Test
 
 * `db/pgtap/vendite/test-vw-dash-fatturazione-v1.sql` — le aree della dashboard.
+* `db/pgtap/vendite/offerte_commerciali/test-offerta-data-documento-v1.sql` — l'anzianità dalla data del
+  documento, la competenza dalla validità.
 * `db/pgtap/vendite/test-offerta-guard-dal-vocabolario-v1.sql` — il motivo del fermo dal vocabolario:
   spostato lo stato iniziale in transazione, l'offerta emessa diventa `DOC_BOZZA`.
 
@@ -83,6 +86,7 @@ si sblocca **generando** un nuovo contratto o ordine.
   (brief-db-sorgente-documento-e-riga).
 * 2026-11-13 — `DOC_BOZZA` e `IN_ATTESA_ACCETTAZIONE` dalle colonne `iniziale` ed `emissione` del
   vocabolario, non dai codici (brief-db-stati-documento-dal-vocabolario, giro 2).
+* 2026-12-21 — l'anzianità si conta dalla data del documento, non più dall'emissione o dalla validità.
 
 ---
 

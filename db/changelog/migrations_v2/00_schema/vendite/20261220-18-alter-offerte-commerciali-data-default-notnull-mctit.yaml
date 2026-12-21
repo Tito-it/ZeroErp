@@ -1,0 +1,46 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA DATA DEL DOCUMENTO SULL'OFFERTA (3 di 3): il default e il NOT NULL
+#   Brief: brief-db-email-documenti-stampati §7-ter (D-40).
+#
+# Stesso default degli altri documenti: script.fn_data_operativa(), oggi nel fuso
+#   dell'azienda. SET DEFAULT non chiama la funzione: la chiama il primo INSERT senza data.
+# Vale anche per la revisione: vendite.fn_crea_revisione_offerta non nomina la colonna, e la
+#   revisione nasce col giorno in cui si crea, come quella del preventivo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261220-18-alter-offerte-commerciali-data-default-notnull-mctit.yaml
+
+  - changeSet:
+      id: 20261220-18-alter-offerte-commerciali-data-default-notnull
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        DEFAULT script.fn_data_operativa() e NOT NULL su vendite.offerte_commerciali.data. Transazione
+        separata da 20261220-17 (eventi di trigger in sospeso). Brief: brief-db-email-documenti-stampati §7-ter (D-40).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.offerte_commerciali
+                  ALTER COLUMN data SET DEFAULT script.fn_data_operativa(),
+                  ALTER COLUMN data SET NOT NULL;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.offerte_commerciali
+                  ALTER COLUMN data DROP NOT NULL,
+                  ALTER COLUMN data DROP DEFAULT;

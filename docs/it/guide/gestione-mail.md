@@ -1,6 +1,6 @@
 # Guida – Gestione Mail
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > Destinatari: amministratori di sistema, sviluppatori backend, analisti funzionali
 >
@@ -168,16 +168,23 @@ Da un documento già stampato si apre una bozza pronta:
 4. si allegano tutti i file della stampa. L'allegato **cita** il file della stampa: non ne fa
    una copia, e il file di un documento citato da una mail non si cancella;
 5. la bozza nasce del reparto di chi la crea, oppure personale se lo si sceglie o se chi la
-   crea non ha un reparto.
+   crea non ha un reparto. Finché resta una bozza l'autore può cambiarla.
+
+**Di reparto o personale.** Una bozza di reparto la vedono e la correggono i colleghi; una
+personale solo chi l'ha scritta (e il super admin, che vede tutte e due). Per questo la scelta è
+**dell'autore**, e nemmeno il super admin la cambia al suo posto: un collega che passasse una bozza
+a personale la toglierebbe a tutti gli altri. Cambiando la scelta cambia anche
+la casella da cui la mail parte: quella del reparto, se il reparto ne ha una, altrimenti quella di
+sistema. Chi non ha un reparto ha solo bozze personali. La regola sta nel database
+(`config.fn_email_ambito_bozza`), la stessa quando la bozza nasce e quando si cambia.
 
 Il testo della mail lo compone l'applicazione dal template `INVIO_DOCUMENTO`, risolto con la
 sorgente del documento (vedi [Creare un override per tipo di documento](#creare-un-override-per-tipo-di-documento)):
-tipo e numero del documento vengono dal catalogo delle sorgenti (`config.sorgenti.etichetta`,
+tipo, numero e data del documento vengono dal catalogo delle sorgenti (`config.sorgenti.etichetta`,
 `script.fn_sorgente_documento`), controparte e azienda dalla loro ragione sociale, l'operatore è
-chi apre la bozza. ⚠️ La **data del documento** il catalogo non la dichiara ancora: finché non
-arriva (richiesta al team DB, [brief-db-email-documenti-stampati](/dev/work-in-progress/brief-db-email-documenti-stampati)
-§7-bis), `{{documento_data}}` resta scritto nella bozza: il drawer lo segnala, e l'operatore
-lo corregge prima di inviare.
+chi apre la bozza. ⚠️ La **data del documento** il database la rende, ma l'applicazione non la
+passa ancora al modello: fino ad allora `{{documento_data}}` resta scritto nella bozza, il drawer
+lo segnala, e l'operatore lo corregge prima di inviare.
 
 **Quando un documento non si può spedire.** La lista dei documenti stampati mostra l'azione
 «Invia per email» con il suo motivo di blocco, letto da `documenti.vw_documenti_generati_azioni`:
@@ -204,8 +211,8 @@ che verrà riprovato non lascia eventi.
 **Il drawer di composizione** («Invia per email», dal menu di riga della lista delle stampe):
 
 * all'apertura **nasce la bozza**, di reparto (la vedono i colleghi del reparto; chi non ha un
-  reparto la riceve personale). La scelta «personale» in composizione aspetta il database: oggi
-  la bozza non cambia ambito dopo la nascita;
+  reparto la riceve personale). La scelta fra reparto e personale il database la accetta, ma nel
+  drawer non c'è ancora;
 * **destinatari**: il campo «A» parte dal contatto predefinito; i proposti si usano come «A» o
   «CC» con un clic, e un indirizzo si può scrivere a mano (non entra nei contatti);
 * **oggetto e testo** dal modello. Il testo si modifica **semplice**: paragrafi separati da una

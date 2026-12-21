@@ -24,7 +24,8 @@
 --   8) ⭐ T7: allega il file principale della stampa, origine DOCUMENTO
 --   9) i destinatari proposti: il predefinito marcato, la PEC fuori
 --  10) un ambito di sistema e' rifiutato col suo codice (TECNICO); l'ambito che manca
---      resta E_VALIDAZIONE (rev 2026-12-20: la guardia spezzata, dal rubinetto della CI)
+--      resta E_VALIDAZIONE (rev 2026-12-20: la guardia spezzata, dal rubinetto della CI;
+--      2026-12-21: il codice e' quello comune ai due verbi, 20261220-25 e -26)
 --  11) il documento che non c'e': E_EMAIL_DOCUMENTO_NON_TROVATO
 --  12) ⭐ T7: la stampa senza file: la check dice SENZA_FILE
 --  13) ⭐ T7: … e il verbo rifiuta con E_EMAIL_DOCUMENTO_SENZA_FILE
@@ -32,7 +33,8 @@
 --  15) ⭐ T12: il super admin senza azienda scelta: la check dice AZIENDA_NON_SCELTA
 --  16) ⭐ T12: … e il verbo rifiuta con E_EMAIL_AZIENDA_NON_SCELTA
 --  17) ⭐ T9: l'operatore di un'altra azienda non vede la bozza
---  18) la modifica: un campo fuori elenco e' rifiutato
+--  18) la modifica: un campo fuori elenco e' rifiutato (l'ambito si cambia: lo prova
+--      config/test-email-bozza-ambito-v1)
 --  19) la modifica: scrive l'oggetto, e un destinatario vuoto diventa NULL
 --  20) ⭐ T6-ter: la bozza senza destinatario non si conferma
 --  21) ⭐ T6-ter: … ma si annulla
@@ -271,8 +273,8 @@ SELECT is(
   concat_ws('|',
             dbops.fn_pgtap_codice_errore(pg_temp.da_documento(pg_temp.doc(), 'SISTEMA')),
             dbops.fn_pgtap_codice_errore(pg_temp.da_documento(pg_temp.doc(), NULL))),
-  'E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO|E_VALIDAZIONE',
-  '10) la mail di un documento non e'' di sistema (codice suo); senza ambito, E_VALIDAZIONE');
+  'E_EMAIL_BOZZA_AMBITO_NON_AMMESSO|E_VALIDAZIONE',
+  '10) la mail di un documento non e'' di sistema; senza ambito, E_VALIDAZIONE');
 
 SELECT is(
   dbops.fn_pgtap_codice_errore(pg_temp.da_documento(-1, 'OPERATORE')),
@@ -328,9 +330,9 @@ SELECT pg_temp.sono('A');
 
 SELECT is(
   dbops.fn_pgtap_codice_errore(format(
-    $q$SELECT config.fn_email_bozza_modifica(%s, '{"ambito":"SISTEMA"}'::jsonb)$q$, pg_temp.i('B_DOC'))),
+    $q$SELECT config.fn_email_bozza_modifica(%s, '{"soggetto_ruolo_id":1}'::jsonb)$q$, pg_temp.i('B_DOC'))),
   'E_CAMPO_NON_AMMESSO',
-  '18) la modifica non tocca un campo fuori elenco (l''ambito)');
+  '18) la modifica non tocca un campo fuori elenco (la controparte)');
 
 -- ⚠️ L'esito della modifica si legge in un'istruzione successiva (caso 22): nella
 --   stessa istruzione la SELECT vedrebbe la riga di prima.

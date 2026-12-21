@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.sorgenti`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,7 +11,7 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_sorgente_chiave](/dbzero/script/funzioni/fn_sorgente_chiave) — scrive la provenienza leggendo `key_selector`
-> * [script.fn_sorgente_documento](/dbzero/script/funzioni/fn_sorgente_documento) — risolve il documento leggendo `target_table` e `label_selector`
+> * [script.fn_sorgente_documento](/dbzero/script/funzioni/fn_sorgente_documento) — risolve il documento leggendo `target_table`, `label_selector` e `data_selector`
 > * [script.trgfn_guard_sorgente](/dbzero/script/funzioni/trgfn_guard_sorgente) — il guard unico, che legge i livelli
 > * [script.trgfn_sorgente_in_uscita](/dbzero/script/funzioni/trgfn_sorgente_in_uscita) — il lato «in uscita», montato sulle tabelle dei livelli
 > * [dbops.fn_sorgente_converge_uscita](/dbzero/dbops/funzioni/fn_sorgente_converge_uscita) — monta e smonta il lato «in uscita» dal catalogo
@@ -47,6 +47,7 @@ Il **nome del tipo** è il `codice_interno`, ed è uno solo per database e backe
 | `righe_table`, `righe_fk_column` | la tabella delle righe e la colonna che le lega al documento. Vuote = il tipo non ha righe |
 | `dettaglio_table`, `dettaglio_fk_column` | il terzo livello: il dettaglio di una riga (il prelievo di una bolla, il rientro di un reso). Richiede le righe |
 | `label_selector` | la colonna che porta il **numero leggibile** (`numero`, o `codice` per offerta e commessa). Vuota = il tipo non ha un numero, come il consumo |
+| `data_selector` | la colonna che porta la **data del documento** (`data` quasi ovunque, `data_apertura` per la commessa, `data_emissione` per la ricevuta, `data_contabile` per la distinta d'incasso). È un giorno, non un istante. Vuota = il tipo non ne ha una, come la mail |
 | `etichetta` | il nome del tipo come lo legge una persona sulla carta («Ordine», «DDT»): lo usa la stampa |
 | `apribile` | il documento ha una sua pagina, e chi lo mostra lo può aprire |
 | `citato_in_fattura` | un documento di questo tipo si cita fra le origini di una fattura |
@@ -106,7 +107,8 @@ tipo di questo catalogo: l'import avrà una sua tabella di collegamento.
   ed è quella giusta.
 * `config/test-sorgenti-scope-pulizia-v1` — i valori ammessi di `scope` e di `categoria`.
 * `config/test-grammatica-catalogo-sorgenti-entita-v1`, `config/test-grammatica-etichetta-sorgenti-v1`
-  — il nome del tipo è uno solo, e ogni tipo ha la sua etichetta.
+  — il nome del tipo è uno solo, e ogni tipo ha la sua etichetta. Il primo controlla anche che le
+  colonne dichiarate per nome (numero, data, controparte) esistano e siano del tipo giusto.
 * `dbops/test-sorgenti-struttura-v1` — ogni tabella con la provenienza monta il guard unico, salvo
   le esenzioni dichiarate.
 * `dbops/test-sorgenti-orfane-v1` — il presidio delle provenienze rimaste orfane.
@@ -123,6 +125,7 @@ tipo di questo catalogo: l'import avrà una sua tabella di collegamento.
 * 2026-11-08 — `categoria` passa al vocabolario della natura (`DOCUMENTO` / `EVENTO`); lo scope
   `ROW_VALIDATOR` esce, perché nessun tipo lo usa più. Esce anche `MAGAZZINO`, che nessun
   meccanismo leggeva: l'evento d'asset diventa `CATALOGO` come gli altri documenti di magazzino.
+* 2026-12-21 — entra `data_selector`, la colonna della data del documento.
 
 ---
 

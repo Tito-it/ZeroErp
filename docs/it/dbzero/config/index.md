@@ -158,6 +158,7 @@ search:
 - [fn_check_email_allegato_documento](funzioni/fn_check_email_allegato_documento.md)
 - [fn_chiudi_email_sistema](funzioni/fn_chiudi_email_sistema.md)
 - [fn_consuma_token](funzioni/fn_consuma_token.md)
+- [fn_email_ambito_bozza](funzioni/fn_email_ambito_bozza.md)
 - [fn_email_bozza_allega_documento](funzioni/fn_email_bozza_allega_documento.md)
 - [fn_email_bozza_allega_file](funzioni/fn_email_bozza_allega_file.md)
 - [fn_email_bozza_annulla](funzioni/fn_email_bozza_annulla.md)

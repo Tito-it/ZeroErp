@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_sorgente_documento_da_chiave`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,8 +19,9 @@
 ### 🎯 Scopo Principale
 
 Il ponte del building block che risolve la provenienza, per le chiavi che sono **testo per
-costruzione**: dal tipo e da una chiave in testo, l'id, l'uid e il numero del documento, con lo stesso
-risultato di `script.fn_sorgente_documento`.
+costruzione**: dal tipo e da una chiave in testo, l'id, l'uid e il numero del documento, gli stessi di
+`script.fn_sorgente_documento`. La data del documento la rende solo il building block: chi ha la chiave in
+testo non la chiede.
 
 ---
 

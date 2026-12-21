@@ -1,0 +1,113 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AMBITO DI UNA BOZZA: LA REGOLA IN UNA SEDE — config.fn_email_ambito_bozza
+#   Brief: brief-db-email-documenti-stampati §7-ter (D-36 … D-39).
+#
+# Chi prepara la bozza da una stampa e chi ne cambia l'ambito rispondono alla stessa domanda:
+#   quali ambiti si scelgono, che cosa riceve chi non ha un reparto, da quale account si parte.
+#   La regola stava nel primo verbo; col secondo sarebbero diventate due copie.
+# Il rifiuto di un ambito fuori elenco prende un codice che vale per tutti e due,
+#   E_EMAIL_BOZZA_AMBITO_NON_AMMESSO, e E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO si ritira nel CSV.
+# Il nome non comincia per fn_email_bozza_: quello e' il prefisso dei verbi, che hanno il
+#   permesso in prima riga (config/test-email-verbi-bozza-v1, 1 e 34). Questa non e' un verbo:
+#   il permesso lo chiede chi chiama.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261220-25-create-fn-email-ambito-bozza-mctit.yaml
+
+  - changeSet:
+      id: 20261220-25-create-fn-email-ambito-bozza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_email_ambito_bozza: ambito, reparto e account di una bozza, per i due verbi che li
+        decidono. Brief: brief-db-email-documenti-stampati §7-ter (D-36 … D-39).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.fn_email_ambito_bozza(
+                  p_auth_user_id config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  p_ambito       config.email_outbox.ambito%TYPE,
+                  -- Nudi di proposito: il nome del verbo che chiama e il suo contesto d'errore,
+                  -- nessuna colonna di cui siano il riflesso.
+                  p_chi          text,
+                  p_dettagli     jsonb DEFAULT '{}'::jsonb)
+              RETURNS TABLE(
+                  ambito                 config.email_outbox.ambito%TYPE,
+                  unita_organizzativa_id config.email_outbox.unita_organizzativa_id%TYPE,
+                  email_account_id       config.email_outbox.email_account_id%TYPE)
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              ROWS 1
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: dall'ambito CHIESTO per una bozza a quello che la bozza avra', col suo
+              --   reparto e col suo account. Una riga.
+              -- Parametri: p_auth_user_id, l'autore della bozza; p_ambito, REPARTO o OPERATORE;
+              --   p_chi e p_dettagli, il verbo che chiama e il contesto, per l'errore.
+              -- Solleva: E_VALIDAZIONE se l'ambito manca, E_EMAIL_BOZZA_AMBITO_NON_AMMESSO se
+              --   non e' di una bozza preparata da una persona (SISTEMA).
+              #variable_conflict use_column
+              DECLARE
+                  v_uo config.unita_organizzative.id%TYPE;
+              BEGIN
+                  IF p_ambito IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi, 'E_VALIDAZIONE',
+                          p_dettagli || jsonb_build_object('parametro', 'ambito'),
+                          NULL::uuid,
+                          'l''ambito della mail e'' obbligatorio');
+                  END IF;
+
+                  IF p_ambito NOT IN ('REPARTO', 'OPERATORE') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi, 'E_EMAIL_BOZZA_AMBITO_NON_AMMESSO',
+                          p_dettagli || jsonb_build_object('ambito', p_ambito),
+                          NULL::uuid,
+                          p_ambito);
+                  END IF;
+
+                  -- Chi non ha un reparto scrive a nome suo.
+                  IF p_ambito = 'REPARTO' THEN
+                      v_uo := script.fn_get_uo_id_for_user(p_auth_user_id);
+                  END IF;
+
+                  -- L'account segue l'ambito: quello del reparto, altrimenti quello di sistema.
+                  RETURN QUERY
+                  SELECT CASE WHEN v_uo IS NULL THEN 'OPERATORE' ELSE 'REPARTO' END::varchar,
+                         v_uo,
+                         (config.fn_resolve_email_account(v_uo) ->> 'id')::integer;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_email_ambito_bozza(
+                  config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  config.email_outbox.ambito%TYPE, text, jsonb) IS
+                  'Dall''ambito chiesto per la bozza di una mail a quello che la bozza avra'', col reparto e con l''account da cui parte: la regola sola di chi prepara la bozza da un documento (config.fn_email_bozza_da_documento) e di chi ne cambia l''ambito (config.fn_email_bozza_modifica). REPARTO porta il reparto dell''autore (script.fn_get_uo_id_for_user); chi non ha un reparto riceve OPERATORE, cioe'' una bozza personale. L''account e'' quello del reparto, altrimenti quello di sistema (config.fn_resolve_email_account); NULL se nessuno e'' acceso. Una riga. Solleva E_VALIDAZIONE se l''ambito manca ed E_EMAIL_BOZZA_AMBITO_NON_AMMESSO se non e'' REPARTO ne'' OPERATORE: la mail di sistema non e'' una bozza di una persona. p_chi e p_dettagli sono il verbo che chiama e il contesto dell''errore. INVOKER, non scrive.';
+
+              REVOKE EXECUTE ON FUNCTION config.fn_email_ambito_bozza(
+                  config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  config.email_outbox.ambito%TYPE, text, jsonb) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION config.fn_email_ambito_bozza(
+                  config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  config.email_outbox.ambito%TYPE, text, jsonb) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_email_ambito_bozza(
+                  config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  config.email_outbox.ambito%TYPE, text, jsonb);

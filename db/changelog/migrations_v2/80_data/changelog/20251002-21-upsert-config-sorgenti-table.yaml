@@ -131,3 +131,12 @@ databaseChangeLog:
               #   config/test-grammatica-catalogo-sorgenti-entita-v1.
               - column: { name: controparte_selector, type: STRING }
               - column: { name: altre_parti_selector, type: STRING }
+
+              # data_selector: quale colonna della target_table porta la DATA del
+              #   documento, aggiunta 2026-12-21 (colonna da 20261220-22,
+              #   brief-db-email-documenti-stampati §7-ter, D-34 e D-35). La legge
+              #   script.fn_sorgente_documento. Loader esteso IN PLACE, come per
+              #   `etichetta`. NULL (token) = il tipo non ha una data del documento.
+              #   Che la colonna dichiarata esista e sia un date lo verifica
+              #   config/test-grammatica-catalogo-sorgenti-entita-v1.
+              - column: { name: data_selector, type: STRING }

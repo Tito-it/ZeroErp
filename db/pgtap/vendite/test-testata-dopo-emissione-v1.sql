@@ -1,5 +1,7 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- rev 2026-12-21 (brief-db-email-documenti-stampati §7-ter, 20261220-19): il lock dell'offerta ferma
+--   anche la data del documento (1, 3). Piano invariato.
 -- rev 2026-12-17 (brief-db-listino-versione-chiusa-dalle-date, giro 2, 20261217-19): il lock di offerta
 --   e contratto ferma anche la scelta dei prezzi bloccati (1).
 -- rev 2026-11-07 (brief-db-sorgente-documento-e-riga, giro T.5, 20261106-95): il lock di ordine e
@@ -110,7 +112,7 @@ INSERT INTO _atteso VALUES
   ('preventivi','validita_dal',''),('preventivi','validita_al',''),
   ('preventivi','competenza_mese','ACCETTATO,EMESSO'),('preventivi','meta','ACCETTATO,EMESSO'),
   -- offerta (D-3, D-6, D-7, D-10)
-  ('offerte_commerciali','valuta_id',''),('offerte_commerciali','billing_account_id',''),
+  ('offerte_commerciali','data',''),('offerte_commerciali','valuta_id',''),('offerte_commerciali','billing_account_id',''),
   ('offerte_commerciali','istanza_utility_id',''),
   ('offerte_commerciali','listino_id',''),
   ('offerte_commerciali','listino_versione_id',''),('offerte_commerciali','listino_versione_bloccata',''),('offerte_commerciali','tipo_variazione_globale',''),

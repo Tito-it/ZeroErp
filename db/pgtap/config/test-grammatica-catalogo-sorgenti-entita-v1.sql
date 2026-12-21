@@ -9,7 +9,7 @@
 --   2026-10-18). ChangeSet: 20261019-14 (scope CATALOGO), -15 (is_sorgente,
 --   colonna generata e FK), i due CSV di 80_data.
 --
--- Elenco test (plan 13):
+-- Elenco test (plan 17):
 --  1) ogni sorgente ha la sua entita', dichiarata is_sorgente: il verso che
 --       una FK non sa dire (le entita' comprendono anche cio' che non e' una
 --       sorgente). ⭐ E' il presidio contro il secondo nome dello stesso tipo
@@ -32,6 +32,12 @@
 --  12) altre_parti_selector: ogni colonna dichiarata esiste e porta un ruolo
 --  13) la controparte di ogni tipo di documento, e le altre parti: i valori
 --       del seed, tipo per tipo
+--  la data del documento (brief-db-email-documenti-stampati §7-ter; 20261220-22)
+--  14) data_selector: la colonna dichiarata esiste nella tabella del tipo ed e'
+--       un date (un istante non e' la data del documento)
+--  15) i valori del seed, tipo per tipo, assenza dichiarata compresa
+--  16) un nome che non e' un identificatore: chk_sorgenti_data_selector_identificatore
+--  17) una data senza la tabella del documento: chk_sorgenti_data_sotto_documento
 --
 -- ⭐ Legge il SEED, non una popolazione: le righe le portano i due CSV di
 --   80_data, presenti anche sul database ricostruito da zero.
@@ -47,7 +53,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(13);
+SELECT plan(17);
 
 -- 1) ogni sorgente ha la sua entita'
 SELECT is_empty(
@@ -190,6 +196,58 @@ SELECT results_eq(
              ('RESO_VENDITA',        'destinatario_soggetto_ruolo_id', NULL),
              ('RICEVUTA',            'soggetto_ruolo_id',              NULL)$$,
     '13) la controparte e le altre parti di ogni tipo di documento sono quelle del seed');
+
+-- 14) data_selector punta a una colonna date
+SELECT is_empty(
+    $$SELECT s.codice_interno, s.data_selector
+        FROM config.sorgenti s
+       WHERE s.data_selector IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM pg_attribute a
+                          WHERE a.attrelid = s.target_table
+                            AND a.attname  = s.data_selector::name
+                            AND a.atttypid = 'date'::regtype
+                            AND a.attnum > 0 AND NOT a.attisdropped)$$,
+    '14) data_selector: ogni colonna dichiarata esiste nella tabella del tipo ed e'' un date');
+
+-- 15) i valori del seed, tipo per tipo: un tipo nuovo entra qui con la sua data, o
+--   con la sua assenza dichiarata
+SELECT results_eq(
+    $$SELECT s.codice_interno::text, s.data_selector::text
+        FROM config.sorgenti s
+       ORDER BY s.codice_interno$$,
+    $$VALUES ('ATTIVITA_CONSUMI',    NULL::text),
+             ('COMMESSA',            'data_apertura'),
+             ('CONTRATTO',           'data'),
+             ('DDT_ACQUISTO',        'data'),
+             ('DDT_VENDITA',         'data'),
+             ('DISTINTA_INCASSO',    'data_contabile'),
+             ('EMAIL',               NULL),
+             ('EVENTO_ASSET',        NULL),
+             ('FATTURA',             'data'),
+             ('INVENTARIO',          'data'),
+             ('OFFERTA_COMMERCIALE', 'data'),
+             ('ORDINE_ACQUISTO',     'data'),
+             ('ORDINE_VENDITA',      'data'),
+             ('PREVENTIVO',          'data'),
+             ('RESO_VENDITA',        'data'),
+             ('RETTIFICA',           'data'),
+             ('RICEVUTA',            'data_emissione'),
+             ('TRASFERIMENTO',       'data')$$,
+    '15) la data del documento di ogni tipo e'' quella del seed');
+
+-- 16, 17) i CHECK di forma
+SELECT throws_ok(
+    $$UPDATE config.sorgenti SET data_selector = 'Data documento' WHERE codice_interno = 'PREVENTIVO'$$,
+    '23514', NULL,
+    '16) data_selector e'' il nome di una colonna, non un testo libero');
+
+SELECT throws_ok(
+    $$UPDATE config.sorgenti
+         SET target_table = NULL, controparte_selector = NULL, altre_parti_selector = NULL,
+             righe_table = NULL, righe_fk_column = NULL
+       WHERE codice_interno = 'PREVENTIVO'$$,
+    '23514', NULL,
+    '17) una data del documento senza la tabella del documento non si dichiara');
 
 SELECT * FROM finish();
 ROLLBACK;
