@@ -22,7 +22,7 @@
 --   8) ⛔ SCRITTURA: A non puo' appendere un evento al documento di B
 --   9) ⛔ SCRITTURA: ne' una riga di file al documento di B
 --  10) ⛔ senza veste applicativa: fail-closed su tutti e due
---  11) ⭐ l'adattatore dice il vero nei due versi
+--  11) ⭐ la risalita `documento_generato` del risolutore dice il vero nei due versi
 --  12) ⭐ il satellite non e' piu' CHIUSO della propria testata: dove si vede il
 --      documento si vede anche il suo file
 --  13) ⭐ e A puo' scrivere nel PROPRIO — il gemello positivo degli 8 e 9,
@@ -359,12 +359,12 @@ BEGIN
         PERFORM set_config('pgtap.scr_propria', 'RIFIUTATA', true);
     END;
 
-    -- ⭐ L'adattatore nei due versi.
+    -- ⭐ La risalita nei due versi, chiesta al risolutore.
     PERFORM set_config('pgtap.adattatore',
-        CASE WHEN     script.fn_scope_ef_whitelist_via_documento_generato(
-                          v_a.auth_user_id, v_a.documento_id)
-              AND NOT script.fn_scope_ef_whitelist_via_documento_generato(
-                          v_a.auth_user_id, v_b.documento_id)
+        CASE WHEN     script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('documento_generato', v_a.documento_id))
+              AND NOT script.fn_check_user_emittente_scope(v_a.auth_user_id,
+                  script.fn_resolve_emittente_fiscale_id('documento_generato', v_b.documento_id))
              THEN 'CORRETTO' ELSE 'SBAGLIATO' END, true);
 
     -- ⭐ Nessun satellite PIU' CHIUSO della propria testata: si contano i
@@ -413,7 +413,7 @@ SELECT is(current_setting('pgtap.senza_veste', true), '0',
           '10. senza veste applicativa nessuno dei due risponde: fail-closed');
 
 SELECT is(current_setting('pgtap.adattatore', true), 'CORRETTO',
-          '11. l''adattatore _via_documento_generato dice il vero: il proprio documento si'', quello di B no');
+          '11. la risalita dal documento generato dice il vero: il proprio documento si'', quello di B no');
 
 SELECT is(current_setting('pgtap.orfani', true), '0',
           '12. nessun documento visibile ha il file nascosto: il satellite non e'' piu'' chiuso della testata');

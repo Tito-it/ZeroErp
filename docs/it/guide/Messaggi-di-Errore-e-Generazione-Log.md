@@ -1,6 +1,6 @@
 # Guida — Gestione dei Messaggi di Errore e Generazione Log
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e devops
 >
@@ -208,7 +208,7 @@ Da un punto di vista tecnico:
 
 Il modello di errore si appoggia su tre funzioni nello schema `script`, ciascuna con un ruolo distinto. L'ordine in cui sono presentate riflette la catena di dipendenza: `fn_get_messaggio` e la piu semplice (solo lettura), `fn_log_error_only` gestisce il logging persistente, e `fn_log_and_raise_error` le combina entrambe per il flusso completo errore + eccezione.
 
-⚠️ Nello schema ci sono anche tre façade di `fn_log_error_only` con meno argomenti: [script.fn_log](/dbzero/script/funzioni/fn_log), nelle forme a quattro e a cinque argomenti, e [script.log](/dbzero/script/funzioni/log). Nessuna funzione del database, nessun test e nemmeno il backend le chiama: chi registra senza sollevare chiama `fn_log_error_only`.
+Chi registra un errore senza sollevarlo chiama `fn_log_error_only`.
 
 #### `script.fn_get_messaggio`
 

@@ -2,8 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-21
 
-**Riparte la sessione DB: con D-3 (riga 2-bis), appena le chiavi del FE sono nel branch, e al via di Tid col resto della
-fase 5 (riga 4).** La metà BE/FE del giro 1b e le chiavi di D-3 sono committate (`07e77d46b`, 2026-12-21, riga 3-bis, §7): manca il merge verso il branch DB. L'area spenta (Q-S-23, riga 3-ter) è applicata e committata (2026-12-21).
+**Riparte Tid: dà l'ordine dei building block** (riga 5) e risponde alle tre domande aperte del §8.1. D-3 e il ritiro dei
+morti senza dipendenze (righe 2-bis e 4) sono chiusi (2026-12-21): `20261221-28` … `-34` applicati, pgTAP verdi col
+runner, doc auto-generata rigenerata, committati.
+*Prima, 2026-12-21:* ripartiva la sessione DB con D-3. La metà BE/FE del giro 1b e le chiavi di D-3 sono committate (`07e77d46b`, riga 3-bis, §7) e sono nel branch DB. L'area spenta (Q-S-23, riga 3-ter) è applicata e committata (2026-12-21).
 Il giro 1b è applicato (2026-12-21): 21 changeSet, `20261221-01` … `-21`, e due righe di catalogo per
 `E_CODICE_CIFRE_ESAURITE`; pgTAP verdi col runner, `/verifica-db` fatta, doc auto-generata rigenerata, committato.
 Le domande per Tid nate dal giro sono nel §8.1. L'esito voce per voce è nel
@@ -22,11 +24,11 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 | --- | --- | --- | --- | --- |
 | 1 | ✅ Tid | Tutte le decisioni del §5, Q-S-1 … Q-S-22 (2026-12-20) | §5 | — |
 | 2 | ✅ Tid | Giro 1a: applicato `20261220-01` … `-14`, pgTAP del §4.2 verdi col runner, doc auto-generata rigenerata, commit (2026-12-20 notte). Il rosso di `test-fn-get-uo-id-for-user` col runner app (caso 6, `UPDATE` diretto di `identita_digitali`, che l'app non ha) è corretto dalla `/verifica-db` del reseller: la veste si invecchia con `dbops.fn_pgtap_imposta_veste`, 7/7 | §4.2, fase 4 | — |
-| 2-bis | sessione DB | D-3, i `reason_key` di due check: le quattro chiavi del FE sono committate (`07e77d46b`, 2026-12-21) | §4.2, §7, fase 4 | il push e il merge di `dev/backend-tid` |
+| 2-bis | ✅ Tid | D-3, i `reason_key` di due check: applicato `20261221-28` e `-29`, pgTAP verdi col runner, doc auto-generata rigenerata, commit (2026-12-21) | §4.2, §4.3, fase 4 | — |
 | 3 | ✅ Tid | Giro 1b: applicato `20261221-01` … `-21`, pgTAP del §4.2 verdi col runner, `/verifica-db` fatta, doc auto-generata rigenerata, commit (2026-12-21) | §4.2, fase 4 | — |
 | 3-bis | ✅ team BE/FE | La richiesta del giro 1b (`vuole_identita` chiesta al DB e la copia ritirata, le policy rigenerate, il ripiego di `E_CODICE_CIFRE_ESAURITE`, i due testi), le chiavi di D-3 e le due segnalazioni dell'area C2; in più, il ritiro della scorciatoia del super admin (`07e77d46b`, 2026-12-21) | §7 | — |
 | 3-ter | ✅ Tid | Q-S-23, l'area spenta: applicato `20261221-22`, `-23`, `-24`, `script/test-permessi-tetto-area-v1.sql` verde col runner, doc auto-generata rigenerata, commit (2026-12-21) | §4.5, fase 5 | — |
-| 4 | sessione DB | Il ritiro dei morti che non dipendono da niente | §4.3, fase 5 | il via |
+| 4 | ✅ Tid | Il ritiro dei morti che non dipendono da niente: applicato `20261221-30` … `-34`, pgTAP verdi col runner, doc auto-generata rigenerata, commit (2026-12-21) | §4.3, fase 5 | — |
 | 5 | sessione DB / Tid | Building block e sedi uniche (l'ordine lo dà Tid) | §4.4, fase 5 | il via; per Q-S-1 la richiesta al BE (§7) |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
@@ -40,7 +42,7 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 > **Brief vicini verificati:**
 > [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) ha creato in `script` il BB
 > `fn_sorgente_documento_richiesto` e le funzioni della controparte e delle altre parti (EH-12, chiuso: storia §4.1); il
-> suo lato DB è committato. [brief-db-reseller](brief-db-reseller.md) e
+> suo lato DB è committato. [brief-db-reseller](../work-done/2026/brief-db-reseller.md) e
 > [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) nominano funzioni di `script`
 > senza cambiarle. Il [registro dei residui](registro-residui-aperti.md) ha la voce «i COMMENT con la marca «rev» di
 > sei `fn_scope_ef_whitelist_via_*`»: entra qui (B-15 la corregge: sono 32 adattatori più 7 oggetti) e alla chiusura si
@@ -66,6 +68,12 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 > `soggetti-e-ruoli-anagrafici`, `contratto-guc-app`, `modello-documento-di-vendita`, `generazione-cliente`,
 > `audit-e-tracciabilita`. Le altre citano solo tabelle o funzioni che i corpi leggono e che non cambiano. Nessuna
 > contraddetta.
+> D-3 e ritiri (2026-12-21): sugli oggetti toccati lo script dà 36 guide e 2 note, quasi tutte per le tabelle delle policy.
+> **Indietro**, aggiornate nello stesso giro perché nominavano oggetti ritirati: `Messaggi-di-Errore-e-Generazione-Log`,
+> `gestione-degli-indirizzi`, `gestione-magazzino`, `storicizzazione-tabelle`, e `linee-guida-sql` §5. **Coerenti**:
+> `contratto-guc-app` e le linee guida §10.3 parlano degli adattatori come famiglia, e tredici restano;
+> `riclassificazione-vie` descrive la fusione delle vie, non la risalita ritirata. Le altre nominano oggetti che non cambiano. Nessuna
+> contraddetta.
 
 ⚠️ Il DDL e il corpo di ogni oggetto si prendono dal catalogo o dalla doc auto-generata, non dagli YAML. Gli id delle
 scoperte (`A1-n`, `B-n`…) rimandano all'allegato
@@ -87,12 +95,14 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le fasi 1-3
   * [x] Q-S-14, Q-S-15, Q-S-18, nate dal giro 0, e Q-S-21, Q-S-22, nate dall'analisi critica: accolte (Tid,
     2026-12-20, sera)
 * **Fase 4 — Giro 1, i difetti verificati** (§4.2), in due lotti, un via per lotto
-  * [ ] 1a, senza decisione: [x] scritto, [x] provato sullo scratch (2026-12-20, D-3 escluso), [x] applicato da Tid,
-    [x] pgTAP col runner, [x] doc rigenerata (2026-12-20, notte), [ ] D-3 dopo il FE
+  * [x] 1a, senza decisione: [x] scritto, [x] provato sullo scratch (2026-12-20, D-3 escluso), [x] applicato da Tid,
+    [x] pgTAP col runner, [x] doc rigenerata (2026-12-20, notte); D-3: [x] scritto, [x] provato sullo scratch
+    (2026-12-21), [x] applicato da Tid, [x] pgTAP col runner, [x] doc rigenerata (2026-12-21)
   * [x] 1b, con la decisione già presa e gli orfani: [x] scritto, [x] provato sullo scratch, [x] pagine e guide,
     [x] applicato da Tid, [x] pgTAP col runner, [x] verifica critica, [x] doc rigenerata (2026-12-21)
 * **Fase 5 — I giri con decisione** (§4.3, §4.4, §4.5), uno per tema, l'ordine di Tid
-  * [ ] Ritiro dei morti che non dipendono da niente (§4.3, primo elenco)
+  * [x] Ritiro dei morti che non dipendono da niente (§4.3, primo elenco): [x] scritto, [x] provato sullo scratch,
+    [x] pgTAP, pagine e guide (2026-12-21), [x] applicato da Tid, [x] pgTAP col runner, [x] doc rigenerata (2026-12-21)
   * [ ] Q-S-1: il BB del perimetro, i 13 adattatori vivi, il registro (dopo la richiesta al BE, §7)
   * [ ] Il guard del prezzo in attesa sui componenti, D-21 con D-1 e D-7 (dopo il censimento di chi scrive, §4.4), e
     il guard di Q-S-14 sulla cancellazione del componente obbligatorio, che sta sulle stesse tabelle
@@ -242,6 +252,7 @@ commenti, nessun trigger, nessun file del backend fuori dai test, nessun CSV del
   `offerta_eccezione`, `ordine_riga`, `pratica`, `preventivo_riga`, `reso_riga`, `rettifica`, `trasferimento`;
 * `fn_log` (due overload), `fn_get_vie_discendenti`, `fn_get_stradario`, `fn_resolve_codice_postale`,
   `fn_get_indirizzi_by_soggetto`, `fn_get_override_scaduti`;
+* `script.log`, aggiunta il 2026-12-21 (G-26, decisione di Tid);
 * le viste `vw_ita_province_regioni` e `vw_stati_estesi`.
 
 **Senza chiamanti, ma restano** (⚠️ corretto il 2026-12-20: fino all'analisi critica stavano nell'elenco sopra, e il
@@ -313,7 +324,7 @@ Il range dei changeSet si chiede a Tid al via, per lotto.
 | C1-1 | `-07` | etichetta **e colonna identificativa** dalla riga di `config.sorgenti` per `TG_RELID`; due argomenti su una sorgente, quattro altrove; i 9 trigger rimontati nello stesso changeSet | `vendite/test-guard-emittente-ba-unico-v1.sql` (1, 10-14), `magazzino/test-assets-guard-emittente-ba-v1.sql` |
 | C2-1 | `-08`, `-09` | `valori` (il numero) nei due motivi; **in più** il guard dell'annullo passa a `fn_raise_primo_motivo_se_presente`, perché il presidio del primo motivo lo chiedeva | `vendite/test-preventivo-stati-dal-vocabolario-v1.sql` (19), `script/test-rubinetto-primo-motivo-v1.sql` (5: 84 punti) |
 | C2-2 | `-10` | **smentito**: solo il COMMENT. Un componente attivo sotto una riga spenta non può esistere (`trgfn_child_requires_active_parent` e `trgfn_prevent_deactivate_if_children`); il pgTAP non riesce a costruire il caso, e il filtro sarebbe codice morto | `script/test-fn-check-ddt-emittibile-v1.sql` (invariato) |
-| D-3 | — | **non scritto**: aspetta il FE (§7); il range `-15` liberato | — |
+| D-3 | `20261221-28`, `-29` | scritto il 2026-12-21, dopo le chiavi del FE: la `reason_key` nei quattro motivi delle due check, e i due COMMENT riscritti al presente (nominavano `OFFERTA`, che le funzioni rifiutano) | `vendite/test-righe-erogazione-da-articolo-v1.sql` (10-bis, 10-ter), `vendite/test-testata-dopo-emissione-rdb-v1.sql` (29-bis) |
 | G-5 | `-11` | i valori nell'ordine del catalogo | `config/test-fn-get-parameter-full-categoria-cliente-v1.sql` (10) |
 | G-6 | `-12` + catalogo | `E_JOB_RUN_NON_TROVATA` (TECNICO, messaggio 1735); **scelta**: prima di sollevare rilascia il lucchetto della corsia, se la chiamata ne nomina uno, perché il rollback non lo rilascia | `maintenance/test-job-run-lucchetto-corsia-v1.sql` (11-12) |
 | EH-1 | `-13` | `E_PARAMETRO_INVALIDO`, col valore che dice quale | `anagrafiche/test-stiva-movimenti-annullo-v1.sql` (12) |
@@ -406,6 +417,36 @@ dipendono da niente e oggetti che aspettano un building block.
 * **Non si ritirano**: il secondo elenco del §3.4.
 
 Ogni ritiro toglie anche i pgTAP che provano l'oggetto, la pagina `manual/` e le righe delle guide che lo prescrivono.
+
+**Esito del primo elenco** (applicato il 2026-12-21, pgTAP verdi col runner):
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261221-30` | i 19 adattatori `fn_scope_ef_whitelist_via_*` senza chiamanti |
+| `20261221-31` | `fn_log` (due overload), `fn_get_vie_discendenti`, `fn_get_stradario`, `fn_resolve_codice_postale`, `fn_get_indirizzi_by_soggetto`, `fn_get_override_scaduti` |
+| `20261221-32` | `vw_ita_province_regioni`, `vw_stati_estesi`, senza `CASCADE` |
+| `20261221-33` | il COMMENT di undici policy (nove di `vendite`, due di `pratiche`): dicevano di risalire con un adattatore ritirato, che non chiamavano già più. Ora dicono il modo e la chiave dell'espressione viva |
+| `20261221-34` | `script.log`, facciata di `fn_log_error_only` (G-26, decisione di Tid del 2026-12-21) |
+
+* **Censimento rifatto** il 2026-12-21 su scratch e dbdev: nessuna dipendenza in `pg_depend`, nessun corpo, nessuna
+  espressione di policy; nel repo nessun file del backend, nessun seed, nessun changeSet delle fasi 70, 80, 85 e 90.
+* **Garanzie ritirate**: nessuna. Nessun oggetto ritirato era un guard o un vincolo.
+* **pgTAP**: gli otto `rls/test-rls-*-satelliti` che interrogavano un adattatore fanno la stessa domanda alla composizione
+  (`fn_check_user_emittente_scope` sull'emittente di `fn_resolve_emittente_fiscale_id`), quindi la risalita resta provata.
+  `anagrafiche/test-indirizzi-fallback` legge la vista del layer soggetto. Tolti i test che provavano solo un oggetto
+  ritirato: il 32 di `dbops/test-fusioni-comune-stradario-v1` (la via soppressa la prova il 31, su `fn_search_stradario`)
+  e i 20-21 di `script/test-permessi-funzioni-risoluzione`; i successivi sono rinumerati.
+* **Guardrail**: `guardrail_forme_changeset.py`, regola `log-tx-id-della-riga`, prendeva la firma di un
+  `DROP FUNCTION IF EXISTS script.fn_log(…)` per una chiamata; ora la riconosce come la regola gemella degli involucri.
+* **Prova**: scratch, dal proprietario, in `ROLLBACK`. I tre casi nuovi di D-3 sono rossi senza i changeSet e verdi con. I 14
+  pgTAP cambiati, 7 vicini e 113 presidi che leggono il catalogo danno lo stesso esito con e senza il lotto; 13 dei 113 hanno
+  rossi che c'erano già. Firma, ACL, proprietario, volatilità e costo delle due check sono identici. `script` passa da
+  480 a 453 funzioni e da 13 a 11 viste. La RLS e i `GRANT` li ha coperti il runner.
+* **Resta**: altre undici policy hanno un COMMENT che nomina un adattatore ancora vivo. Vanno col giro di Q-S-1, che ritira
+  quegli adattatori.
+
+✅ **Col runner**, dopo l'apply (Tid, 2026-12-21): verdi. In prova, dal proprietario, non lo erano tutti:
+`rls/test-rls-listini-ef-whitelist-write`, dove cambia solo un commento, dal proprietario ha 2 rossi con e senza il giro.
 
 ### 4.4 Building block e sedi uniche
 
@@ -588,7 +629,7 @@ Nessuna nel giro 0. Le note per i giri dopo:
   Le frasi a catalogo dei quattro codici, in `config.messaggi_errore`, sono il testo di partenza dell'etichetta.
 
   Il nodo `vendite.documenti.listino_reason` nasce con queste due chiavi. ✅ **Le quattro chiavi sono scritte** in
-  `it.json` e `en.json` (`07e77d46b`, 2026-12-21). Il DB scrive D-3 quando sono nel branch;
+  `it.json` e `en.json` (`07e77d46b`, 2026-12-21), e il DB ha scritto D-3 lo stesso giorno (`20261221-28`, `-29`);
 * Q-S-4 e Q-S-2 cambiano contratti letti dal backend: se decisi, la richiesta al team BE/FE si scrive col percorso intero;
 * Q-S-1 (aggiunta il 2026-12-20, mancava): il BE chiama un adattatore vivo, `fn_scope_ef_whitelist_via_sr`, in
   `pagamenti_repository.py` (riga 1969 al 2026-12-20), e ha i modelli Django delle due tabelle del registro in
@@ -604,7 +645,7 @@ Nessuna nel giro 0. Le note per i giri dopo:
   `backend/apps/core/services/error_policies_generated.py` (si rigenera con `manage.py genera_error_policies`, dopo
   l'apply), `backend/apps/core/services/error_messages_fallback.py` (una riga a mano, senza segnaposto: «La corsa non
   esiste: non si può chiudere.»). ✅ Tutti e due fatti il 2026-12-20 notte dal giro BE/FE del reseller, che ha
-  rigenerato il modulo ([brief-db-reseller](brief-db-reseller.md) §6.6.9; `39a9ac8cf`). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
+  rigenerato il modulo ([brief-db-reseller](../work-done/2026/brief-db-reseller.md) §6.6.9; `39a9ac8cf`). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
   della chiusura; i test di `backend/apps/core/tests/db/` chiudono corse vere e non cambiano;
 * **Giro 1b (2026-12-21): richiesta al BE, il DB è già cambiato** (applicato il 2026-12-21). ✅ **Fatta lo stesso
   giorno**, test del blocco verdi, committata (`07e77d46b`). Due esiti da sapere:
@@ -688,7 +729,7 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
   documenti. Il progressivo si completa con `lpad`, che taglia le cifre oltre `lunghezza_numero` del registro. La
   chiama solo `vendite.fn_assegna_numero_documento`. **Domanda per Tid**: si ferma come il generatore dei codici, e in
   quale giro?
-* `fn_check_listino_cambiabile`: motivi senza `reason_key`, come D-3; va nello stesso giro.
+* ✅ `fn_check_listino_cambiabile`: motivi senza `reason_key`, come D-3; scritto nello stesso giro (`20261221-29`).
 * La ricerca (`fn_search_soggetti_universale`, `fn_search_stradario`): `%` e `_` del termine fanno da jolly; va con F-1.
 * D-21, più largo del censimento: **nessuna** delle quattro copie del guard del prezzo in attesa blocca
   `listino_versione_id`, `listino_riga_id` e `prezzo_resolver_context`.

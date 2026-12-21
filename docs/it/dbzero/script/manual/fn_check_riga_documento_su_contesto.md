@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_riga_documento_su_contesto`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -58,15 +58,6 @@ molte righe dello stesso documento lo legge una volta e cambia, riga per riga, s
 d'eccezione.
 
 `STABLE`, `SECURITY INVOKER`: legge sotto le policy di chi chiama.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* I due motivi che costruisce `script.fn_check_riga_erogazione` escono **senza `reason_key`**:
-  `E_RIGA_TIPOLOGIA_FUORI_UTILITY`, che arriva attraverso la prima metà, e
-  `E_RIGA_EROGAZIONE_FUORI_PERIMETRO`, dalla seconda. Per quei motivi l'elenco non ha la forma
-  delle altre check, e l'interfaccia riceve un motivo che non sa tradurre.
 
 ---
 

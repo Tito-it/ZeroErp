@@ -1,6 +1,6 @@
 # Guida — Il magazzino
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori di magazzino, sviluppatori backend/frontend, DBA
 >
@@ -80,7 +80,7 @@
 > * [script.fn_check_ddt_merce](/dbzero/script/funzioni/fn_check_ddt_merce) — se la merce di una bolla si può emettere
 > * [script.fn_magazzino_dell_emittente](/dbzero/script/funzioni/fn_magazzino_dell_emittente) — il magazzino che un documento nomina è della sua azienda
 > * [script.fn_scope_ef_whitelist_via_magazzino](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_magazzino) — il perimetro di un magazzino, per verbi e guard
-> * [script.fn_scope_ef_whitelist_via_asset](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_asset), [via_evento_asset](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_evento_asset), [via_inventario](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_inventario), [via_rettifica](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_rettifica), [via_trasferimento](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_trasferimento) — il perimetro risalito dal figlio: oggi non le chiama nessun verbo né policy, le policy confrontano il perimetro con l'azienda del risolutore. Il lotto di magazzino non ha un adattatore: `via_lotto` è il lotto di fatturazione
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — l'azienda di un asset, di un suo evento, di un inventario, di una rettifica, di un trasferimento o di un movimento: è quella che le policy confrontano col perimetro. Il modo `lotto` è il lotto di fatturazione, non quello di magazzino
 > * [script.fn_scope_note_magazzino_ef_perimetro](/dbzero/script/funzioni/fn_scope_note_magazzino_ef_perimetro) — il perimetro delle note
 >
 > **Vedi anche** — guide correlate:

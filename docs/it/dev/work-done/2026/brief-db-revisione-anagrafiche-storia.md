@@ -107,7 +107,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Il dettagli
   * [x] Giro 6: la richiesta al BE di §24.9: evasa (`8e0ced5b2`, 2026-11-27)
   * [x] T8: analisi sul catalogo, guide verificate, ciò che esiste già; proposta di dividerlo in T8a, T8b, T8c (2026-11-26, §25)
   * [x] T8: D-T8-0, tre giri, nell'ordine T8c, T8b, T8a (Tid, 2026-11-27, §25.5)
-  * [x] T8c: il reseller tolto e portato in [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) (Tid, 2026-11-27)
+  * [x] T8c: il reseller tolto e portato in [brief-db-reseller](brief-db-reseller.md) (Tid, 2026-11-27)
   * [x] T8c: le decisioni D-T8c-1 (solo PSP), -5, -7, -8, come proposte; -6 spostata nell'analisi degli ordini d'acquisto (Tid, 2026-11-27, §25.5)
   * [x] T8c: verifica critica dell'analisi sul catalogo e sulle guide, prima del giro (2026-11-27, §25.7)
   * [x] T8c: le cinque decisioni nuove di §25.7, D-T8c-9 … -13 (Tid, 2026-11-27)
@@ -240,7 +240,7 @@ numerazione originale: §27-§31 e §33 sono qui sotto, gli altri nel documento 
   * [x] Giro 6: T4, l'azienda del billing account, col rosso del rubinetto chiuso dal `-42`. Applicato, committato,
     passaggio al BE fatto (2026-11-26/27, §24, in archivio)
   * [x] T8 in tre giri, T8c (i ruoli d'impresa), T8b (l'emittente), T8a (i conti bancari): decisi, applicati,
-    committati, passaggi al BE fatti; il reseller portato in [brief-db-reseller](../../work-in-progress/brief-db-reseller.md)
+    committati, passaggi al BE fatti; il reseller portato in [brief-db-reseller](brief-db-reseller.md)
     (2026-11-26/27, §25, in archivio)
   * [x] Il ritorno del team BE/FE del 2026-11-27: esiti, decisioni D-BE-1 … -4, domande Q-BE-1 … -5 (§26, in archivio)
   * [ ] Poi un giro per tema nell'ordine di §17.1: T12, T3, T10, T11 (T12 e T3 fatti; T10 spostato nel suo brief il
@@ -2401,7 +2401,7 @@ dell'emittente), **T8c** i ruoli d'impresa (S12, S13, S56, S57, R-BE3). Perché 
 | --- | --- |
 | [gestione-conti-bancari](../../../guide/gestione-conti-bancari.md) | **coerente** col codice di oggi: i limiti di §«Che cosa il database non tiene» sono la fotografia del giro 0d (2026-11-22), non decisioni. **Indietro** per ogni proposta accettata di T8a (§«Il registro degli IBAN», §«I due legami», §«Che cosa si spegne», §«I mandati SEPA»). Se D-T8a-7 è **b**, «la validità non conta» per il predefinito diventa una decisione da scrivere |
 | [emittenti-fiscali](../../../guide/emittenti-fiscali.md) §1 | **sbagliata**: dice che `fn_get_emittente_fiscale_pk` e `_id` passano da una chiave all'altra dell'emittente; prendono tutte e due un `billing_account_id`. Si riscrive in T8b. §«Il codice» coerente |
-| [soggetti-e-ruoli-anagrafici](../../../guide/soggetti-e-ruoli-anagrafici.md) | **coerente** (SR contro PK, conti, «ogni specializzazione controlla il tipo»). **Indietro** con S56a (il soggetto della specializzazione non si sposta, non lo dice) e §5b («punta alla specializzazione quando conta il tipo», con D-T8c-3). Il legame reseller–BA non è descritto: manca. ⚠️ D-T8c-3 e il legame reseller–BA sono passati a [brief-db-reseller](../../work-in-progress/brief-db-reseller.md); per T8c §5b va letto con D-T8c-9 (§25.7) |
+| [soggetti-e-ruoli-anagrafici](../../../guide/soggetti-e-ruoli-anagrafici.md) | **coerente** (SR contro PK, conti, «ogni specializzazione controlla il tipo»). **Indietro** con S56a (il soggetto della specializzazione non si sposta, non lo dice) e §5b («punta alla specializzazione quando conta il tipo», con D-T8c-3). Il legame reseller–BA non è descritto: manca. ⚠️ D-T8c-3 e il legame reseller–BA sono passati a [brief-db-reseller](brief-db-reseller.md); per T8c §5b va letto con D-T8c-9 (§25.7) |
 | [gestione-dei-pagamenti](../../../guide/gestione-dei-pagamenti.md) | **coerente** sul verso diretto di PSP e canali d'incasso; **indietro** dopo S13 (un PSP con enti attivi non si spegne né si cancella) e D-T8a-5 (il verso del legame) |
 | [risorse-umane-e-accessi](../../../guide/risorse-umane-e-accessi.md) §«Soggetto gestore» | **coerente** («singleton»): è il codice a tenerlo debole (S57a) |
 | [automazione-db](../../../guide/automazione-db.md) | **coerente**: §4.8 (`CODICE_MAIUSCOLO`, base di S54c) e la riga della FK verso una UNIQUE non-PK che genera il `require_attivo` (base di D-T8c-3 e S56b) |
@@ -2413,7 +2413,7 @@ va in `soggetti-e-ruoli-anagrafici`. `vendite.fn_build_fattura_key` va nel «Ved
 `gestori_utilities` e le due funzioni del fornitore dipendono da D-T8c-8 e D-T8c-6 (⚠️ le due funzioni ora da D-18 di
 [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md), §25.5); `trgfn_resellers_guard_attivo` è
 un dettaglio interno, che si ritira se D-T8c-3 è la FK. ⚠️ Il reseller, i suoi orfani e la riga di
-`soggetti-e-ruoli-anagrafici` sul legame reseller–BA sono passati a [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) (Tid, 2026-11-27).
+`soggetti-e-ruoli-anagrafici` sul legame reseller–BA sono passati a [brief-db-reseller](brief-db-reseller.md) (Tid, 2026-11-27).
 
 ### 25.1 Un fatto nuovo, fuori elenco: il guard di ruolo montato due volte su un database ricostruito
 
@@ -2514,7 +2514,7 @@ Orfani: `trgfn_emittenti_fiscali_normalize` (dettaglio interno, va con S15) e `v
 ### 25.4 T8c — i ruoli d'impresa (S13, S56, S57, R-BE3; S12 spostata)
 
 ⚠️ **Il reseller esce da T8c** (Tid, 2026-11-27): S12a-S12d, S57d, S57e, `trgfn_resellers_normalize` e il COMMENT della
-tabella vanno in [brief-db-reseller](../../work-in-progress/brief-db-reseller.md), aperto, non iniziato. D-T8c-2, -3, -4 si spostano lì
+tabella vanno in [brief-db-reseller](brief-db-reseller.md), aperto, non iniziato. D-T8c-2, -3, -4 si spostano lì
 (D-R-2, -3, -4); D-T8c-1 resta per il solo PSP. Il guard di ruolo doppio di `resellers` (§25.1) resta qui.
 
 Già chiuso dal giro 3: S52 (`soggetti_ruoli.tipo_ruolo_id` e `soggetto_id` bloccati). `create-soggetto-gestori.sql`
@@ -2522,11 +2522,11 @@ non è più nelle baseline dei rossi: la nota di §15.2 è superata.
 
 | # | Il catalogo oggi | Natura | Proposta |
 | --- | --- | --- | --- |
-| ~~S12a `resellers.codice`~~ | ~~regge: NOT NULL, nessuna riga in `config.sistema_codici`, nessun generatore~~ | spostata | → [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) (Tid, 2026-11-27). Resta qui la metà del PSP: **D-T8c-1**, il generatore del codice del PSP e il suo prefisso |
-| ~~S12b legame reseller–BA sul periodo~~ | ~~regge: `validita` in nessun vincolo~~ | spostata | → [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) (Tid, 2026-11-27) |
-| ~~S12c `vendite.fn_build_fattura_key`~~ | ~~regge: `ORDER BY rb.id LIMIT 1` senza periodo~~ | spostata | ~~D-T8c-2~~ → [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) (Tid, 2026-11-27) |
-| ~~S12d / S57d il ruolo del legame e il verso opposto~~ | ~~regge: FK su `soggetti_ruoli`, nessun guard di ruolo~~ | spostata | ~~D-T8c-3~~ → [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) (Tid, 2026-11-27) |
-| ~~S57e lo spegnimento del reseller~~ | ~~regge: conta anche i legami chiusi~~ | spostata | ~~D-T8c-4~~ → [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) (Tid, 2026-11-27) |
+| ~~S12a `resellers.codice`~~ | ~~regge: NOT NULL, nessuna riga in `config.sistema_codici`, nessun generatore~~ | spostata | → [brief-db-reseller](brief-db-reseller.md) (Tid, 2026-11-27). Resta qui la metà del PSP: **D-T8c-1**, il generatore del codice del PSP e il suo prefisso |
+| ~~S12b legame reseller–BA sul periodo~~ | ~~regge: `validita` in nessun vincolo~~ | spostata | → [brief-db-reseller](brief-db-reseller.md) (Tid, 2026-11-27) |
+| ~~S12c `vendite.fn_build_fattura_key`~~ | ~~regge: `ORDER BY rb.id LIMIT 1` senza periodo~~ | spostata | ~~D-T8c-2~~ → [brief-db-reseller](brief-db-reseller.md) (Tid, 2026-11-27) |
+| ~~S12d / S57d il ruolo del legame e il verso opposto~~ | ~~regge: FK su `soggetti_ruoli`, nessun guard di ruolo~~ | spostata | ~~D-T8c-3~~ → [brief-db-reseller](brief-db-reseller.md) (Tid, 2026-11-27) |
+| ~~S57e lo spegnimento del reseller~~ | ~~regge: conta anche i legami chiusi~~ | spostata | ~~D-T8c-4~~ → [brief-db-reseller](brief-db-reseller.md) (Tid, 2026-11-27) |
 | S13 `psp` | regge: fuori da `automation_delete_block`, codice non bloccato, nessun generatore, nessun verso opposto verso gli enti d'incasso | difetto | delete block e lock del codice; **D-T8c-5**: guard su `psp.attivo` contro gli enti `PSP` attivi (la FK non si può: `enti_incasso.soggetto_ruolo_id` è polimorfica), oppure una colonna PSP dedicata con FK |
 | S56a `soggetto_ruolo_id` delle specializzazioni | regge, **più largo**: non bloccato in nessuna specializzazione | difetto | lock su tutte; il BE non lo scrive in modifica |
 | S56b `vendite.ddt.vettore_soggetto_ruolo_id` | regge: sola FK su `soggetti_ruoli` | difetto | FK verso `vettori(soggetto_ruolo_id)` (verificare prima che generi il `require_attivo`). Stesso disegno di T12 |
@@ -2534,8 +2534,8 @@ non è più nelle baseline dei rossi: la nota di §15.2 è superata.
 | S57a il gestore unico | regge: lettura con `LIMIT 1`, due inserimenti concorrenti passano; `v_existing_id integer` | difetto | indice UNIQUE su `((1))` |
 | S57b la P.IVA del gestore | regge ristretta: dal giro 3 la cambia solo il SUPER_ADMIN | residuo | **D-T8c-7**: guard sul soggetto, oppure limite dichiarato |
 | S57c `gestori_utilities` | regge: nessun lettore; COMMENT e nomi dei vincoli di un rinomino; `utility_id integer` | tabella senza consumatore | **D-T8c-8**: ritirarla, oppure scriverne il significato |
-| S15 `vettori_normalize` | `RETURN NEW` | forma | a T11; `resellers_normalize` → [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) (Tid, 2026-11-27) |
-| COMMENT di §15.2 | ancora stantii (`RES` contro `RE` sui vettori, `rating`, i normalize) | metadati | changeSet di COMMENT al presente nel giro; quello della tabella `resellers` → [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) (Tid, 2026-11-27) |
+| S15 `vettori_normalize` | `RETURN NEW` | forma | a T11; `resellers_normalize` → [brief-db-reseller](brief-db-reseller.md) (Tid, 2026-11-27) |
+| COMMENT di §15.2 | ancora stantii (`RES` contro `RE` sui vettori, `rating`, i normalize) | metadati | changeSet di COMMENT al presente nel giro; quello della tabella `resellers` → [brief-db-reseller](brief-db-reseller.md) (Tid, 2026-11-27) |
 
 **Riverificato sullo scratch il 2026-11-27**, prima delle decisioni: la tabella regge. Due fatti in più. Per D-T8c-1, in
 `config.sistema_codici` le righe di `anagrafiche` non hanno una forma comune: `SGT-`, `VET-`, `IFO-` con il trattino,
@@ -3883,7 +3883,7 @@ operativa): manca solo la colonna a catalogo.
   | `FO` | `fornitori` | sì | — | `stato_fornitore_id` (`blocca_ordini`: D-T8c-6, nell'analisi degli ordini d'acquisto) |
   | `GE` | `gestori` | **no** | — | singleton (`uq_gestori_singleton`) |
   | `EF` | `emittenti_fiscali` | sì | `obsoleto_dal` (T12) | — |
-  | `RE` | `resellers` | sì | — | il significato in [brief-db-reseller](../../work-in-progress/brief-db-reseller.md), D-R-0 |
+  | `RE` | `resellers` | sì | — | il significato in [brief-db-reseller](brief-db-reseller.md), D-R-0 |
   | `VT` | `vettori` | sì | — | — |
   | `PSP` | `psp` | sì | — | — |
   | `RIS_UMANA` | `risorse_umane` | sì | — | `valido_dal`/`valido_al`: nessun lettore la usa come «si sceglie» (`fn_get_uo_id_for_user` filtra il solo `attivo`) |
@@ -4291,7 +4291,7 @@ stesso su `anagrafiche.psp`), e si riaccende allo stesso modo.
 > **Da:** team BE/FE (`dev/backend-tid`), durante la `/verifica` del giro di §30. Tid, 2026-11-29: «andrebbero fatte
 > le gestioni di vettori e psp»; poi «ok proposta a e aggiungilo al brief».
 > **Brief vicini verificati:** questo (il vettore e il PSP acceso, §25, §28, §30), che è la sede (D-T13-0);
-> [brief-db-reseller](../../work-in-progress/brief-db-reseller.md), che tiene il reseller (D-R-0) e non tocca vettori e PSP.
+> [brief-db-reseller](brief-db-reseller.md), che tiene il reseller (D-R-0) e non tocca vettori e PSP.
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti anagrafiche.vettori anagrafiche.psp
 > anagrafiche.fn_crea_fornitore script.fn_get_or_create_soggetto_ruolo anagrafiche.vw_soggetti_ruoli_stato`):
 > [soggetti-e-ruoli-anagrafici](../../../guide/soggetti-e-ruoli-anagrafici.md), [gestione-ddt](../../../guide/gestione-ddt.md),

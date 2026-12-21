@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_resellers_dettaglio`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -40,9 +40,8 @@ La vista è `security_invoker`: vale la policy di `anagrafiche.resellers`, e l'o
 del suo perimetro. Le altre vesti non ne vedono. Soggetto e azienda si leggono con JOIN interne: le due colonne sono
 obbligatorie e le loro tabelle non hanno row security, quindi non tolgono righe.
 
-La lista `anagrafiche.resellers` ha il perimetro dell'azienda e nasce senza il bollino «multi-emittente»: chi vede
-più aziende sceglie quella su cui lavorare. Il bollino si accende quando la colonna dell'azienda è collaudata a
-video (guida delle liste, §11.6).
+La lista `anagrafiche.resellers` ha il perimetro dell'azienda e il bollino «multi-emittente»: chi vede più aziende
+la apre senza sceglierne una, e la colonna dell'azienda dice di chi è ogni riga (guida delle liste, §11.6).
 
 L'applicazione ha solo `SELECT`.
 

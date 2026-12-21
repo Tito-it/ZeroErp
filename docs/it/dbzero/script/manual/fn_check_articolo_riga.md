@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_articolo_riga`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -196,15 +196,6 @@ una `fn_check_*`. Riscritta in un'altra forma, la funzione risulterebbe senza i 
 * `p_scelta_nuova`: la riga è una scelta nuova, e un articolo ritirato è un motivo; falso per
   default, che è il caso di chi giudica righe esistenti.
 * Articolo nullo o inesistente: nessun motivo, parla la FK.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* Su offerta e contratto il motivo della tipologia fuori dalla utility
-  (`E_RIGA_TIPOLOGIA_FUORI_UTILITY`), composto da `script.fn_check_riga_erogazione`, arriva
-  **senza `reason_key`**: l'elenco non rispetta per quel motivo la forma che promette, e
-  l'interfaccia riceve un motivo che non sa tradurre.
 
 ---
 

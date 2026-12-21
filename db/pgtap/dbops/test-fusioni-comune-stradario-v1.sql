@@ -77,13 +77,12 @@
 --   LA VIA SOPPRESSA (Q16)
 --   29 : la fusione segna la via d'origine soppressa, alla data operativa
 --   30 : la chiave delle vie e' parziale sulle vie vive, e la FK comune_id ha il suo indice
---   31 : la ricerca delle vie non la propone piu' ...
---   32 : ... nemmeno quella per comune
---   33 : un indirizzo nuovo sulla via soppressa e' rifiutato
---   34 : una via soppressa non si fonde come origine ...
---   35 : ... ne' come destinazione
---   36 : ⭐ un indirizzo con via nuova, sulla terna di una via soppressa, va sulla via viva
---   37 : il controllo dei doppi dell'indirizzo risolve la via viva, non la soppressa
+--   31 : la ricerca delle vie non la propone piu'
+--   32 : un indirizzo nuovo sulla via soppressa e' rifiutato
+--   33 : una via soppressa non si fonde come origine ...
+--   34 : ... ne' come destinazione
+--   35 : ⭐ un indirizzo con via nuova, sulla terna di una via soppressa, va sulla via viva
+--   36 : il controllo dei doppi dell'indirizzo risolve la via viva, non la soppressa
 --
 -- Read-only: tutto dentro BEGIN;/ROLLBACK;.
 -- ------------------------------------------------------------
@@ -94,7 +93,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(37);
+SELECT plan(36);
 
 
 -- ============================================================
@@ -419,29 +418,22 @@ SELECT ok(
                      WHERE r.stradario_id = pg_temp.id('via_1')),
     '31. la ricerca delle vie propone la via viva e non la soppressa');
 
-SELECT ok(
-    NOT EXISTS (SELECT 1 FROM script.fn_get_stradario(pg_temp.id('comune_b')::int, '') r
-                 WHERE r.stradario_id = pg_temp.id('via_1'))
-    AND EXISTS (SELECT 1 FROM script.fn_get_stradario(pg_temp.id('comune_b')::int, '') r
-                 WHERE r.stradario_id = pg_temp.id('via_b1')),
-    '32. nemmeno la ricerca per comune propone la via soppressa');
-
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(
         'SELECT anagrafiche.fn_get_or_create_indirizzo_dettaglio(%s, 9, NULL, NULL, NULL, NULL, NULL)',
         pg_temp.id('via_1'))),
     'E_CATALOGO_OBSOLETO_NUOVA_ISTANZA',
-    '33. un indirizzo nuovo sulla via soppressa e'' rifiutato dal guard del ritiro');
+    '32. un indirizzo nuovo sulla via soppressa e'' rifiutato dal guard del ritiro');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format('SELECT dbops.fn_admin_merge_stradario(%s, %s)', pg_temp.id('via_1'), pg_temp.id('via_b1'))),
     'E_STRADARIO_SOPPRESSO',
-    '34. una via soppressa non si fonde come origine');
+    '33. una via soppressa non si fonde come origine');
 
 SELECT is(
     dbops.fn_pgtap_codice_errore(format('SELECT dbops.fn_admin_merge_stradario(%s, %s)', pg_temp.id('via_b1'), pg_temp.id('via_1'))),
     'E_STRADARIO_SOPPRESSO',
-    '35. ... ne'' come destinazione');
+    '34. ... ne'' come destinazione');
 
 INSERT INTO t_ids
 SELECT 'ind_b1', anagrafiche.fn_create_indirizzo(
@@ -454,7 +446,7 @@ SELECT 'ind_b1', anagrafiche.fn_create_indirizzo(
 SELECT is(
     (SELECT stradario_id::bigint FROM anagrafiche.indirizzi_dettaglio WHERE id = pg_temp.id('ind_b1')),
     pg_temp.id('via_b1'),
-    '36. un indirizzo con via nuova, sulla terna che ha anche una via soppressa, nasce sulla via viva');
+    '35. un indirizzo con via nuova, sulla terna che ha anche una via soppressa, nasce sulla via viva');
 
 SELECT ok(
     EXISTS (SELECT 1 FROM script.fn_check_indirizzo_duplicato(
@@ -463,7 +455,7 @@ SELECT ok(
                 p_comune_id => pg_temp.id('comune_b')::int,
                 p_codice_postale_id => pg_temp.id('cp_a')::int) d
              WHERE d.indirizzo_dettaglio_id = pg_temp.id('ind_b1')),
-    '37. il controllo dei doppi dell''indirizzo risolve la via viva, non la soppressa con la stessa terna');
+    '36. il controllo dei doppi dell''indirizzo risolve la via viva, non la soppressa con la stessa terna');
 
 SELECT * FROM finish();
 

@@ -66,6 +66,7 @@
 --  27) offerta BOZZA con righe: un altro listino e' rifiutato (la stessa regola, D-11)
 --  28) contratto ATTIVO: parla prima il lock di testata
 --  29) la check: listino invariato, nessun motivo; documento sconosciuto, errore di chiamante
+--  29-bis) la check: i due motivi portano la reason_key
 --  Il cliente della bolla (R-DB-1)
 --  30) bolla senza sorgente: nessun vincolo, e il cliente non e' fra i non modificabili in bozza
 --  31) bolla da ordine: il vincolo SORGENTE, e il cliente fra i non modificabili in bozza
@@ -103,7 +104,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(37);
+SELECT plan(38);
 
 -- Il campo di un rifiuto, dal canale COLUMN.
 CREATE FUNCTION pg_temp.campo(p_sql text) RETURNS text
@@ -596,6 +597,19 @@ SELECT is(
       || '|' || COALESCE(dbops.fn_pgtap_codice_errore($$SELECT script.fn_check_listino_cambiabile('ORDINE', 1, 1, 2)$$), 'PASSA'),
     '[]|E_DOC_TIPO_NON_GESTITO',
     '29) la check: listino invariato, nessun motivo; un documento che non ha la regola e'' un errore di chiamante'
+);
+
+-- CON_RIGHE ha un'esclusione attiva: il listino nuovo da' il primo motivo, il
+-- listino tolto il secondo.
+SELECT is(
+    (script.fn_check_listino_cambiabile('CONTRATTO', pg_temp.doc('CON_RIGHE'),
+        (SELECT listino_id FROM _l), (SELECT listino_id FROM _l2)) -> 0 ->> 'reason_key')
+      || ' ' ||
+    (script.fn_check_listino_cambiabile('CONTRATTO', pg_temp.doc('CON_RIGHE'),
+        (SELECT listino_id FROM _l), NULL) -> 0 ->> 'reason_key'),
+    'vendite.documenti.listino_reason.con_righe '
+    'vendite.documenti.listino_reason.rimozione_con_eccezioni',
+    '29-bis) la check: i due motivi portano la reason_key'
 );
 
 -- =========================================================

@@ -30,7 +30,7 @@ riga della guida (§7.3), l'archiviazione, PROJECT_CONTEXT e i rimandi dei brief
 > §22.7). Aperto il 2026-12-01 (Tid: la revisione torna alla documentazione, i temi di modello ai loro brief).
 > **Brief vicini verificati** (2026-12-01): [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) spegne la
 > veste e la credenziale, non il soggetto: S39 lo tocca dove `risorse_umane` ha `attivo`, e l'analisi deve leggere il
-> suo §5.4 («che cosa vuol dire `ATTIVO`»). [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) ha lo spegnimento del ruolo
+> suo §5.4 («che cosa vuol dire `ATTIVO`»). [brief-db-reseller](brief-db-reseller.md) ha lo spegnimento del ruolo
 > reseller (`trgfn_resellers_guard_attivo`): un ruolo, non il soggetto. Nel
 > [registro dei residui](../../work-in-progress/registro-residui-aperti.md) nessuna voce sullo spegnimento del soggetto o sui contatti.
 > Nessun brief aperto copre il tema.

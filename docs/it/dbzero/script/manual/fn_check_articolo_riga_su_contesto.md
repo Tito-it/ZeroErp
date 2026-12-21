@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_articolo_riga_su_contesto`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -56,14 +56,6 @@ che non è un onere resta fuori con `E_RIGA_NATURA_NON_AMMESSA`. «È merce» è
 [script.fn_natura_e_merce](/dbzero/script/funzioni/fn_natura_e_merce), sulla natura giudicata.
 Che l'onere sia un addebito e non un bene lo garantisce l'articolo
 ([catalogo.trgfn_articoli_guard_onere_natura](/dbzero/catalogo/funzioni/trgfn_articoli_guard_onere_natura)).
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* Su offerta e contratto il motivo della tipologia fuori dalla utility viene da
-  `script.fn_check_riga_erogazione`, che lo costruisce **senza `reason_key`**: concatenato
-  nell'elenco, è l'unico motivo che non porta la chiave che l'interfaccia traduce.
 
 ---
 

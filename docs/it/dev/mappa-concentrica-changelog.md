@@ -173,7 +173,7 @@ negozio. Decisi e non iniziati: il [permesso sul
 sotto-oggetto](work-done/2026/brief-db-be-fe-permessi-sotto-oggetti.md) (4-12) e la [mail del
 documento stampato](work-in-progress/analisi-email-documenti-stampati.md) (1-12). Aperti e non
 iniziati: i [temi del cliente](work-in-progress/clienti-temi-aperti.md) e il
-[reseller](work-in-progress/brief-db-reseller.md). ⛔ **La CI**: l'ultima corsa del periodo (PR #423)
+[reseller](work-done/2026/brief-db-reseller.md). ⛔ **La CI**: l'ultima corsa del periodo (PR #423)
 si ferma al cancello «nessun codice allarga il proprio significato»: due codici della revisione di
 `magazzino` (`E_MAG_CHIAMATA_NON_VALIDA`, `E_MAG_STORNO_INCOERENTE`) hanno preso una classe in più, e
 su quella corsa i test Django e pgTAP non sono girati.
@@ -355,7 +355,7 @@ dopo il secondo fattore. Il **reseller** (aperto il 27-11) aspetta D-R-0, a che 
 [brief-db-storico-scrivibile-dall-app.md](work-done/2026/brief-db-storico-scrivibile-dall-app.md),
 [analisi-modello-area-clienti.md](work-in-progress/analisi-modello-area-clienti.md),
 [brief-db-accessi-area-clienti.md](work-done/2026/brief-db-accessi-area-clienti.md),
-[brief-db-reseller.md](work-in-progress/brief-db-reseller.md).
+[brief-db-reseller.md](work-done/2026/brief-db-reseller.md).
 
 ---
 

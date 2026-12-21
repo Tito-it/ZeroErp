@@ -314,7 +314,8 @@ def log_tx_id_della_riga(cs: dict, _percorso: Path) -> list[Violazione]:
             continue
         testo = gc.spoglia(sql, prosa_dopo_is=True)
         for m in CHIAMATA_LOG_TX_RE.finditer(testo):
-            if FUNCTION_PRIMA_RE.search(testo[max(0, m.start() - 40):m.start()]):
+            # La firma della funzione di log stessa (CREATE/COMMENT/DROP FUNCTION …).
+            if FIRMA_PRIMA_RE.search(testo[max(0, m.start() - 60):m.start()]):
                 continue
             argomenti = _argomenti(testo, m.end() - 1)
             if len(argomenti) < 5:
