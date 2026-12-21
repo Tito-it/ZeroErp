@@ -90,10 +90,9 @@ La riga padre composita CASO A **non deve ricevere un prezzo manuale** — il su
 
 | Aspetto | Preventivi | Ordini |
 |---|---|---|
-| Guard L3 PENDING | ✅ `trgfn_preventivi_righe_componenti_guard_pending` | ✅ [`trgfn_ordini_righe_componenti_guard_pending`](/dbzero/vendite/funzioni/trgfn_ordini_righe_componenti_guard_pending) (20260511-38) |
+| Guard L3 PENDING | ✅ [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) | ✅ lo stesso |
 | Guard testata sul prezzo non autorizzato (dal 2026-09-24) | ✅ `trgfn_preventivi_guard_transizione` (Regola 3, verso ACCETTATO) e `fn_check_preventivo_emettibile` (verso EMESSO) | ✅ `trgfn_ordini_guard_transizione`, Regola 5 — solo DRAFT → CONFERMATO |
 | `utility_id` sulla testata | ✅ disponibile | ❌ Non presente su `ordini` |
-| Numero trigger | 8 | 7 |
 
 Il controllo di testata, in entrambi i documenti, è [`script.fn_check_prezzi_autorizzati`](/dbzero/script/funzioni/fn_check_prezzi_autorizzati): un componente attivo in attesa (PENDING) o rifiutato (REJECTED) blocca l'avanzamento con `E_DOC_PREZZO_PENDENTE` / `E_DOC_PREZZO_RIFIUTATO`. Sull'ordine lo chiede solo la conferma dalla bozza: il rientro automatico da EVASO / PARZIALMENTE_EVASO non conferma niente di nuovo.
 
@@ -104,6 +103,8 @@ Il controllo di testata, in entrambi i documenti, è [`script.fn_check_prezzi_au
 | Trigger | Timing | Fase | Funzione |
 |---|---|---|---|
 | `_a10_guard_bom_coerenza_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_guard_coerenza_bom` |
+| `_a10_guard_obbligatorio_upd_dlt` | BEFORE UPD/DLT | `_a10_` | `script.trgfn_componenti_guard_obbligatorio` |
+| `_a10_guard_pending_upd` | BEFORE UPD | `_a10_` | `script.trgfn_righe_guard_pending('riga_ordine_id', 'COMPONENTE')` |
 | `_m50_calcola_quantita_ins_upd` | BEFORE INS/UPD | `_m50_` | `script.trgfn_componenti_calcola_quantita` |
 | `_audit_data_user_ins_upd` | BEFORE INS/UPD | — | `script.trgfn_audit_data_user_generic` |
 | `_gen_tx_id_ins_upd` | BEFORE INS/UPD | — | `dbops.trgfn_tx_id_managed` |

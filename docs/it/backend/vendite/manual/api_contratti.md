@@ -1149,8 +1149,8 @@ alle righe di contratto via `target_riga_id`.
 | `E_CONTRATTO_CLASSE_TIPO_INCOERENTE` | 400 | DB P0001 | `trgfn_contratti_utilities_guard_tipo_classe` |
 | `E_CONTRATTO_UTILITY_SENZA_DIMENSIONE_TIPO_CLASSE_VIETATI` | 400 | DB P0001 | `trgfn_contratti_utilities_guard_tipo_classe` |
 | `E_DOC_COMPOSITO_BOM_VUOTA` | 400 | DB P0001 (auto-init componenti riga: articolo composito senza figli BoM validi alla data) | `fn_contratto_riga_componenti_init` |
-| `E_DOC_COMPONENTE_OBBLIGATORIO` | 400 | DB P0001 (tentativo di disattivare un componente obbligatorio) | `trgfn_contratti_righe_componenti_guard_obbligatorio` |
-| `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` | 400 | DB P0001 (override prezzo 0 su componente obbligatorio) | `trgfn_contratti_righe_componenti_guard_prezzo` |
+| `E_DOC_COMPONENTE_OBBLIGATORIO` | 400 | DB P0001 (componente obbligatorio spento o cancellato da solo) | `script.trgfn_componenti_guard_obbligatorio` |
+| `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` | 400 | DB P0001 (override prezzo 0 su componente obbligatorio) | `script.trgfn_componenti_check_prezzo_obbligatorio` |
 | `E_BOM_IVA_DISCORDANTE` | 400 | DB P0001 (IVA componente diversa da padre — vincolo modello unificato) | trigger catalogo IVA coerenza |
 | `E_DOCUMENTI_VALIDATION` | 400/422 | Endpoint `/emetti/` + sezione "Documenti contratto": emittente non risolto, sorgente CONTRATTO non attiva, template assente/non applicabile, MIME allegato non ammesso, size oltre limite. Sollevato da `apps.documenti.api.contesto_helpers.resolve_contesto_documentale` o da `DocumentGenerationService` | — |
 | `E_DOCUMENTI_NOT_FOUND` | 404 | Endpoint `/emetti/` + sezione "Documenti contratto": contratto o documento atteso non trovato dal resolver di contesto | — |
@@ -1179,10 +1179,9 @@ alle righe di contratto via `target_riga_id`.
   → `script.trgfn_componenti_propaga_qta` — ricalcolo `quantita` componente
   al cambio `quantita` riga padre.
 - `trg_contratti_righe_componenti_a10_guard_pending_upd`
-  → `script.trgfn_componenti_guard_pending` — immutabilita' componenti
-  quando `stato_approvazione_prezzo = PENDING` (L3 approvazioni prezzo).
-  Generico dal 2026-05-26 (`20260526-23`): sostituisce il vecchio
-  `trgfn_contratti_righe_componenti_guard_pending`, droppato il 2026-08-04.
+  → `script.trgfn_righe_guard_pending` — immutabilita' componenti
+  quando `stato_approvazione_prezzo = PENDING` (L3 approvazioni prezzo),
+  provenienza del prezzo compresa. Lo stesso guard delle righe.
 
 **Stati** gestiti via `config.stati_doc_contratti`
 (DRAFT/ATTIVO/CESSATO/ANNULLATO), scritti solo dai verbi: «Emetti» dal verbo di

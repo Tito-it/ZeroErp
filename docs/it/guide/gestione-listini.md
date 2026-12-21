@@ -1,6 +1,6 @@
 # Guida — Gestione Listini e Pricing
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA
 >
@@ -520,21 +520,12 @@ preventivo → EMESSO e → ACCETTATO): lo decide
 chiesto dal guard di transizione di ogni documento.
 
 Un componente PENDING non si modifica (`E_COMPONENTE_PREZZO_PENDENTE`),
-come la riga padre in attesa. Il guard non è lo stesso su tutti i documenti:
-
-* su preventivi, ordini e DDT ognuno ha il suo guard di dominio
-  ([preventivi](/dbzero/vendite/funzioni/trgfn_preventivi_righe_componenti_guard_pending),
-  [ordini](/dbzero/vendite/funzioni/trgfn_ordini_righe_componenti_guard_pending),
-  [DDT](/dbzero/vendite/funzioni/trgfn_ddt_righe_componenti_guard_pending));
-* su contratti ed eccezioni d'offerta c'è il guard generico
-  [script.trgfn_componenti_guard_pending](/dbzero/script/funzioni/trgfn_componenti_guard_pending).
-
-I quattro bloccano un elenco fisso di colonne della struttura del componente:
-una colonna nuova resta modificabile finché non entra nell'elenco. Oggi la
-provenienza del prezzo (versione e riga di listino, contesto del resolver) non
-c'è, e su un componente in attesa si può cambiare. La riga padre invece usa
-[script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending),
-che fa il contrario: elenca le poche colonne che restano modificabili.
+come la riga padre in attesa. Il guard è uno solo per righe e componenti di
+tutti i documenti,
+[script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending):
+in attesa passano l'esito, la pratica e i metadati, e ogni altra colonna è ferma,
+provenienza del prezzo compresa (versione e riga di listino, contesto del
+resolver). Una colonna nuova nasce ferma.
 
 ### 6.2 L3 — Workflow approvazione out-of-policy
 

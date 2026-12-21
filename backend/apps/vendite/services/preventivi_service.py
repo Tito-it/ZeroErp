@@ -1901,7 +1901,7 @@ def _load_componente_for_modification(
 #        riga padre. Oggi accettiamo qualsiasi `prezzo_unitario` se il
 #        preventivo e' modificabile — sufficiente per UI di test (3.4.A/B/C
 #        in `sviluppo-listini-v5-test-ui.md`). Il trigger DB di guard
-#        PENDING `trgfn_preventivi_righe_componenti_guard_pending` resta
+#        PENDING `script.trgfn_righe_guard_pending` resta
 #        come safety net.
 def update_componente(
     preventivo_id: int,

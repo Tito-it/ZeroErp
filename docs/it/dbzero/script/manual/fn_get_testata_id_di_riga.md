@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_testata_id_di_riga`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,7 @@
 > * [script.fn_get_stato_testata_documento](/dbzero/script/funzioni/fn_get_stato_testata_documento) — il gemello: dalla testata allo stato
 > * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) — il lock delle righe, montato a livello riga sulle tabelle nipoti
 > * [vendite.trgfn_ddt_riga_legame_guard](/dbzero/vendite/funzioni/trgfn_ddt_riga_legame_guard) — il guard del legame di una riga di DDT, che risale al DDT per leggerne lo stato
+> * [script.trgfn_componenti_guard_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_guard_obbligatorio) — il componente obbligatorio, che distingue la cascata dalla cancellazione diretta
 > * [config.fn_sorgente_livelli](/dbzero/config/funzioni/fn_sorgente_livelli) — dove il catalogo espone righe e colonna della testata per ogni tipo
 
 ---
@@ -67,6 +68,8 @@ chiamante.
 
 * `vendite.trgfn_doc_righe_lock_fuori_bozza`, quando è montato a livello riga sulle tabelle nipoti: i componenti delle
   righe di contratto, offerta, preventivo, ordine e DDT, e i rientri delle righe di reso.
+* `script.trgfn_componenti_guard_obbligatorio`, alla cancellazione di un componente di kit: il NULL dice che la riga del
+  documento non c'è più, e il componente se ne va con lei.
 * `vendite.trgfn_ddt_riga_legame_guard`, che quando la porta di ritiro del legame è aperta risale al DDT della riga per
   leggerne lo stato.
 

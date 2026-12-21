@@ -18,7 +18,7 @@
 > • [script.trgfn_componenti_ricalcola_padre](/dbzero/script/funzioni/trgfn_componenti_ricalcola_padre) — aggiorna prezzo padre dopo ogni modifica
 > • [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — calcola quantita componente da coeff × qta padre
 > • [script.trgfn_componenti_propaga_qta](/dbzero/script/funzioni/trgfn_componenti_propaga_qta) — propaga cambio quantita padre ai figli
-> • [vendite.trgfn_preventivi_righe_componenti_guard_pending](/dbzero/vendite/funzioni/trgfn_preventivi_righe_componenti_guard_pending) — guard workflow L3 su componente
+> • [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — guard del prezzo in attesa, su righe e componenti
 > • [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati) — blocca EMESSO e ACCETTATO se un componente attivo è PENDING o REJECTED (dal 2026-09-24)
 >
 > **Tipo ENUM:**
@@ -94,7 +94,7 @@ I meccanismi di approvazione prezzo si applicano al **singolo componente**, non 
 
 - **L1 (override manuale)**: l'operatore modifica `prezzo_unitario` del componente con autorizzazione `prezzo_override_manuale`.
 - **L2 (limite sconto)**: parametri `VENDITE_MAX_SCONTO_PCT` / `VENDITE_MAX_MAGGIORAZIONE_PCT` applicati al componente.
-- **L3 (approvazione out-of-policy)**: se il prezzo viola L2, si crea una pratica `APPROVAZIONE_PREZZO` e il componente passa a `stato_approvazione_prezzo = 'PENDING'`. Il trigger `trgfn_preventivi_righe_componenti_guard_pending` congela i campi struttura del componente fino all'esito.
+- **L3 (approvazione out-of-policy)**: se il prezzo viola L2, si crea una pratica `APPROVAZIONE_PREZZO` e il componente passa a `stato_approvazione_prezzo = 'PENDING'`. Il guard `script.trgfn_righe_guard_pending` congela i campi struttura del componente fino all'esito.
 
 Lato testata, il guard di transizione del preventivo ([`vendite.trgfn_preventivi_guard_transizione`](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione), attraverso [`script.fn_check_prezzi_autorizzati`](/dbzero/script/funzioni/fn_check_prezzi_autorizzati)) blocca le transizioni verso EMESSO e ACCETTATO se un componente **attivo**, di una riga attiva, è PENDING o REJECTED (`E_DOC_PREZZO_PENDENTE` / `E_DOC_PREZZO_RIFIUTATO`). Un componente spento non conta: resterebbe `REJECTED` per sempre e bloccherebbe il documento senza rimedio.
 
@@ -117,7 +117,8 @@ Al push del preventivo su commessa (`BoMComponentExpander`), i prezzi dei compon
 | Trigger | Timing | Fase | Funzione |
 |---|---|---|---|
 | `_a10_guard_bom_coerenza_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_guard_coerenza_bom` |
-| `_a10_guard_pending_upd` | BEFORE UPD | `_a10_` | `vendite.trgfn_preventivi_righe_componenti_guard_pending` |
+| `_a10_guard_pending_upd` | BEFORE UPD | `_a10_` | `script.trgfn_righe_guard_pending('riga_preventivo_id', 'COMPONENTE')` |
+| `_a10_guard_obbligatorio_upd_dlt` | BEFORE UPD/DLT | `_a10_` | `script.trgfn_componenti_guard_obbligatorio` |
 | `_m50_calcola_quantita_ins_upd` | BEFORE INS/UPD | `_m50_` | `script.trgfn_componenti_calcola_quantita` |
 | `_audit_data_user_ins_upd` | BEFORE INS/UPD | — | `script.trgfn_audit_data_user_generic` |
 | `_gen_tx_id_ins_upd` | BEFORE INS/UPD | — | `dbops.trgfn_tx_id_managed` |

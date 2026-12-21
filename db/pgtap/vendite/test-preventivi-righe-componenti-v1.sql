@@ -144,7 +144,7 @@ SELECT ok(
 -- sostituito da trigger condizionale (blocca solo per obbligatori).
 SELECT has_trigger(
     'vendite', 'preventivi_righe_componenti',
-    'trg_prevrighe_comp_a10_prezzo_obbligatorio_ins_upd',
+    'trg_preventivi_righe_componenti_a10_prezzo_obbligatorio_ins_upd',
     '9) trigger prezzo_obbligatorio registrato (CHECK rimosso, modello unificato)'
 );
 
@@ -218,9 +218,9 @@ SELECT is(
         'trgfn_componenti_guard_obbligatorio',
         'trgfn_componenti_ricalcola_padre',
         'trgfn_doc_righe_lock_fuori_bozza',
-        'trgfn_preventivi_righe_componenti_guard_pending',
         'trgfn_riga_documento_guard_listino_provenienza',
         'trgfn_riga_documento_provenienza_prezzo',
+        'trgfn_righe_guard_pending',
         'trgfn_tx_id_managed'
     ],
     '12a) presidi bespoke armati su preventivi_righe_componenti (per funzione)'

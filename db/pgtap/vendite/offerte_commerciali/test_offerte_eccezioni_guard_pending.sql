@@ -14,9 +14,9 @@
 --   Struttura:
 --   1)  Colonne stato_approvazione_prezzo e pratica_approvazione_prezzo_id
 --       presenti su offerte_commerciali_eccezioni
---   2)  Trigger trg_offerte_eccezioni_a10_guard_pending_upd usa il generico
+--   2)  Trigger trg_offerte_commerciali_eccezioni_a10_guard_pending_upd usa il generico
 --       script.trgfn_righe_guard_pending
---   3)  Trigger trg_offerte_eccezioni_a10_guard_pending_upd presente
+--   3)  Trigger trg_offerte_commerciali_eccezioni_a10_guard_pending_upd presente
 --
 --   Comportamento guard (COND: skip se fixture non creata):
 --   4)  Eccezione stato=NULL → UPDATE prezzo_unitario OK (guard non attivo)
@@ -148,7 +148,7 @@ SELECT ok(
           JOIN pg_namespace pn ON pn.oid = p.pronamespace
          WHERE n.nspname  = 'vendite'
            AND c.relname  = 'offerte_commerciali_eccezioni'
-           AND t.tgname   = 'trg_offerte_eccezioni_a10_guard_pending_upd'
+           AND t.tgname   = 'trg_offerte_commerciali_eccezioni_a10_guard_pending_upd'
            AND pn.nspname = 'script'
            AND p.proname  = 'trgfn_righe_guard_pending'
     ),
@@ -156,7 +156,7 @@ SELECT ok(
 );
 
 -- ============================================================
--- 3) Trigger trg_offerte_eccezioni_a10_guard_pending_upd presente
+-- 3) Trigger trg_offerte_commerciali_eccezioni_a10_guard_pending_upd presente
 -- ============================================================
 SELECT ok(
     EXISTS (
@@ -166,10 +166,10 @@ SELECT ok(
           JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = 'vendite'
            AND c.relname = 'offerte_commerciali_eccezioni'
-           AND t.tgname  = 'trg_offerte_eccezioni_a10_guard_pending_upd'
+           AND t.tgname  = 'trg_offerte_commerciali_eccezioni_a10_guard_pending_upd'
            AND NOT t.tgisinternal
     ),
-    '3) Trigger trg_offerte_eccezioni_a10_guard_pending_upd presente'
+    '3) Trigger trg_offerte_commerciali_eccezioni_a10_guard_pending_upd presente'
 );
 
 -- ============================================================

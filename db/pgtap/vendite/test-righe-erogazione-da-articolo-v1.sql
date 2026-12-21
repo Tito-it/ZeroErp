@@ -379,7 +379,7 @@ SELECT is(
         AND NOT t.tgisinternal
         AND t.tgname ~ '_a10_(default_erogazione|default_fonte|guard_erogazione)'),
     'default_erogazione_articolo_ins_upd default_fonte_qta_ins_upd guard_erogazione_obbligatoria_ins_upd guard_erogazione_perimetro_ins guard_erogazione_perimetro_upd '
-    || 'default_erogazione_articolo_ins_upd default_fonte_qta_ins_upd guard_erogazione_obbligatoria_ins_upd guard_erogazione_perimetro_ins guard_erogazione_perimetro_upd',
+    || 'default_erogazione_iu default_fonte_qta_ins_upd guard_erogazione_obbl_iu guard_erogazione_perim_i guard_erogazione_perim_u',
     '19) sulle due tabelle: prima si eredita, poi la fonte generica, poi l''obbligo, poi il perimetro');
 
 SELECT is(

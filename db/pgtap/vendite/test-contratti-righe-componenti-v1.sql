@@ -142,7 +142,7 @@ SELECT is(
 -- =========================================================
 SELECT has_trigger(
     'vendite', 'contratti_righe_componenti',
-    'trg_contrighe_comp_a10_prezzo_obbligatorio_ins_upd',
+    'trg_contratti_righe_componenti_a10_prezzo_obbligatorio_ins_upd',
     '9) trigger prezzo_obbligatorio registrato (CHECK rimosso, modello unificato)'
 );
 
