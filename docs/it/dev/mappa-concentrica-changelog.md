@@ -171,7 +171,7 @@ di qualità: [database](qualita-db-indicatori.md) (salgono debito e trigger) e
 token monouso, il modulo d'ingresso del cliente, la prova dalla porta vera, che cosa diventa il
 negozio. Decisi e non iniziati: il [permesso sul
 sotto-oggetto](work-done/2026/brief-db-be-fe-permessi-sotto-oggetti.md) (4-12) e la [mail del
-documento stampato](work-in-progress/analisi-email-documenti-stampati.md) (1-12). Aperti e non
+documento stampato](work-done/2026/analisi-email-documenti-stampati.md) (1-12). Aperti e non
 iniziati: i [temi del cliente](work-in-progress/clienti-temi-aperti.md) e il
 [reseller](work-done/2026/brief-db-reseller.md). ⛔ **La CI**: l'ultima corsa del periodo (PR #423)
 si ferma al cancello «nessun codice allarga il proprio significato»: due codici della revisione di

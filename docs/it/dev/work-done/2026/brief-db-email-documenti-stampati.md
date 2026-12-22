@@ -8,7 +8,7 @@
 conferma, le prove come applicazione non fatte, il cablaggio della mail dopo l'emissione senza test in quattro drawer)
 passano al [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md), alla voce «Residui di
 `work-done/2026/brief-db-email-documenti-stampati.md`». L'analisi madre,
-[analisi-email-documenti-stampati](../../work-in-progress/analisi-email-documenti-stampati.md), la chiude Tid.
+[analisi-email-documenti-stampati](analisi-email-documenti-stampati.md), è chiusa e archiviata lo stesso giorno.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -131,12 +131,12 @@ B-7 e questo brief. I lotti A … H, il giro BE/FE e
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-19, su richiesta di Tid. **A chi:** Tid, poi la sessione DB
 > che costruisce, poi il team BE/FE.
-> **Origine:** [analisi-email-documenti-stampati](../../work-in-progress/analisi-email-documenti-stampati.md), passo 4 e §6.1: il modello
+> **Origine:** [analisi-email-documenti-stampati](analisi-email-documenti-stampati.md), passo 4 e §6.1: il modello
 > è deciso lì (D-0 … D-10, 2026-12-01) e qui non si ridiscute. Questo brief porta il giro DB su ciò che il catalogo
 > dice **oggi**, e le domande nuove che ne escono.
 > **Brief vicini verificati:**
 >
-> * [analisi-email-documenti-stampati](../../work-in-progress/analisi-email-documenti-stampati.md): è la madre. Resta aperta per i giri BE,
+> * [analisi-email-documenti-stampati](analisi-email-documenti-stampati.md): è la madre. Resta aperta per i giri BE,
 >   FE e il collaudo; il dettaglio del giro DB sta qui e l'analisi rimanda.
 > * [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md), riga di `config.email_allegato` nella
 >   tabella del debito RLS: «il perimetro lì è l'ambito, non l'emittente». Questo giro non lo cambia: l'allegato resta

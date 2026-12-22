@@ -516,8 +516,8 @@
     prefisso+suffisso li lascia convivere, e i loro numeri hanno la stessa forma. Un registro nuovo parte da 1, e il
     suo seme non guarda gli altri registri. Da decidere se il vincolo li deve rifiutare.
 
-- **Residui di `work-done/2026/brief-db-email-documenti-stampati.md`** [DB, uno FE] (ereditati il 2026-12-22 dalla chiusura; l'analisi madre
-  `work-in-progress/analisi-email-documenti-stampati.md` la chiude Tid):
+- **Residui di `work-done/2026/brief-db-email-documenti-stampati.md`** [DB, uno FE] (ereditati il 2026-12-22 dalla chiusura; l'analisi madre,
+  `work-done/2026/analisi-email-documenti-stampati.md`, è chiusa lo stesso giorno senza residui suoi):
   - **le pagine `manual/` delle funzioni minori del giro** (§5-bis.1, «Debito dichiarato»): i verbi minori della bozza,
     i guard del lotto E, le funzioni di visibilità del lotto D, `script.fn_get_sorgente_altre_parti`,
     `script.fn_sorgente_colonna_parte`. Oggi le descrive il loro COMMENT. Quelle di `script` le copre anche la

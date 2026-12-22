@@ -1,12 +1,13 @@
 # Analisi del modello — La mail del documento stampato: alla controparte, dall'operatore, nell'azienda
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-22
+## ⏭️ Chi riparte — aggiornato al 2026-12-22: ✅ analisi chiusa
 
-**Riparte: Tid, per chiudere l'analisi.** I giri DB, BE e FE sono fatti e committati, il collaudo a video e la suite
-intera sono fatti il 2026-12-22, e il brief DB è chiuso e archiviato lo stesso giorno, coi residui nel registro dei
-residui aperti.
+**Riparte: nessuno. L'analisi è chiusa e archiviata il 2026-12-22**, su indicazione di Tid. I giri DB, BE e FE sono
+fatti e committati, il collaudo a video e la suite intera sono fatti il 2026-12-22, e il brief DB è chiuso e
+archiviato lo stesso giorno. L'analisi non lascia residui suoi: quelli del giro stanno nel registro dei residui
+aperti, alla voce del brief DB. Le sorgenti di `acquisti` (§6.4) entrano con la loro stampa, nel cantiere `acquisti`.
 
-⚠️ *Storia, superata dalla riga sopra (2026-12-20):* **Riparte: il team BE/FE, col giro BE (§6.2) e poi il giro FE (§6.3)**, a partire dalle richieste del §7 del [brief-db-email-documenti-stampati](../work-done/2026/brief-db-email-documenti-stampati.md), dopo il commit di Tid. Il giro DB è chiuso e applicato il 2026-12-20 (lotti A … H, pgTAP verdi, doc auto-generata rigenerata; `/verifica-db` non fatta, per decisione di Tid; stato in §5-bis del brief), senza decisioni aperte (la D-33 è presa il 2026-12-20: `invia_email` non ha tetto d'area). ⚠️ Il resto del paragrafo è la storia prima del via: la seconda verifica critica del 2026-12-20 (§2.7 del brief) ha aperto le scelte D-28 … D-32 (§3-ter), accolte come proposte lo stesso giorno. Le sue D-15 … D-27 (§3-bis) sono accolte come proposte il 2026-12-20. Il brief DB
+⚠️ *Storia, superata dalla riga sopra (2026-12-20):* **Riparte: il team BE/FE, col giro BE (§6.2) e poi il giro FE (§6.3)**, a partire dalle richieste del §7 del [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md), dopo il commit di Tid. Il giro DB è chiuso e applicato il 2026-12-20 (lotti A … H, pgTAP verdi, doc auto-generata rigenerata; `/verifica-db` non fatta, per decisione di Tid; stato in §5-bis del brief), senza decisioni aperte (la D-33 è presa il 2026-12-20: `invia_email` non ha tetto d'area). ⚠️ Il resto del paragrafo è la storia prima del via: la seconda verifica critica del 2026-12-20 (§2.7 del brief) ha aperto le scelte D-28 … D-32 (§3-ter), accolte come proposte lo stesso giorno. Le sue D-15 … D-27 (§3-bis) sono accolte come proposte il 2026-12-20. Il brief DB
 del giro 1 è scritto il 2026-12-19; le sue D-11 … D-14 sono accolte come proposte lo stesso giorno, e la verifica
 critica dello stesso giorno ne ha corretto una parte e aperto le scelte che restano. Fra queste la regola nuova di
 Tid (D-15): nessuno vede le mail di tutte le aziende, nemmeno il super admin; si lavora dentro un'azienda scelta.
@@ -18,15 +19,15 @@ estendere del §3.1 è ritirata dal 2026-12-03 (D-11), e l'evento del §3.3 nasc
 | --- | --- | --- | --- | --- |
 | 1 | ~~Tid~~ | ~~D-0 (tema su tutte le famiglie di documenti), D-1 … D-5~~: accolte il 2026-12-01 | §8 | — |
 | 2 | ~~Tid~~ | ~~D-6 … D-10~~: decise il 2026-12-01 (D-6 diversa dalla proposta: destinatari liberi) | §8 | — |
-| 3 | ~~Tid~~ | ~~La fusione con il §1 di [brief-be-endpoint-senza-porta](../work-done/2026/brief-be-endpoint-senza-porta.md)~~: decisa il 2026-12-01; quel brief è chiuso e archiviato, l'outbox aperto all'operatore e l'azione `invia_email` stanno qui | §1.3 | — |
-| 4 | sessione DB | ✅ Il brief DB del giro 1, [brief-db-email-documenti-stampati](../work-done/2026/brief-db-email-documenti-stampati.md) (2026-12-19); D-11 … D-14 accolte lo stesso giorno; verifica critica fatta lo stesso giorno | §6.1 | — |
+| 3 | ~~Tid~~ | ~~La fusione con il §1 di [brief-be-endpoint-senza-porta](brief-be-endpoint-senza-porta.md)~~: decisa il 2026-12-01; quel brief è chiuso e archiviato, l'outbox aperto all'operatore e l'azione `invia_email` stanno qui | §1.3 | — |
+| 4 | sessione DB | ✅ Il brief DB del giro 1, [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) (2026-12-19); D-11 … D-14 accolte lo stesso giorno; verifica critica fatta lo stesso giorno | §6.1 | — |
 | 4-bis | Tid | ✅ D-15 … D-27 del brief DB, accolte come proposte (2026-12-20); il via dato lo stesso giorno | brief DB §3-bis | 4 |
 | 4-ter | sessione DB | ✅ Il giro DB scritto, applicato da Tid e coi pgTAP verdi (2026-12-20); `/verifica-db` non fatta, per decisione di Tid. Resta il commit | brief DB §5-bis | 4-bis |
 | 5 | ✅ team BE/FE | Il giro BE: bozza dal documento, invio con gli allegati della stampa, filtri del registro, porta sull'azione | §6.2 | 4 |
 | 6 | ✅ team BE/FE | Il giro FE: la composizione dalla stampa, lo storico nel documento e nella scheda della controparte | §6.3 | 5 |
 | 7 | ✅ team BE/FE + doc | Le guide indietro (§7), nello stesso giro che costruisce | §7 | 4, 5, 6 |
 | 8 | ✅ Tid | Il collaudo a video (2026-12-22) | — | 6 |
-| 9 | Tid | La chiusura e l'archiviazione di questa analisi | — | 8 |
+| 9 | ✅ Tid | La chiusura e l'archiviazione di questa analisi (2026-12-22) | — | 8 |
 
 **Decisioni aperte di Tid:** nessuna. Presa il 2026-12-20 la D-33 del brief DB (§5-bis.3): `invia_email` non ha tetto d'area, e un minimo d'area `BLOCCATO` dichiara un'azione senza tetto. Prese il 2026-12-20 le D-28 … D-32 del brief DB (§3-ter): una mail fallita la
 riprova il job, la copia degli allegati sul registro solo alla conferma, `invia_email` senza il tetto d'area, il
@@ -42,36 +43,36 @@ super admin senza azienda scelta non ha mail, il testo lo rende il BE. La D-15 d
 > dentro un'azienda emittente, e valgono le regole della RLS.
 > **Brief vicini verificati:**
 >
-> * [brief-be-endpoint-senza-porta](../work-done/2026/brief-be-endpoint-senza-porta.md) (chiuso il 2026-12-01): il §1
+> * [brief-be-endpoint-senza-porta](brief-be-endpoint-senza-porta.md) (chiuso il 2026-12-01): il §1
 >   chiedeva a Tid se l'outbox si apre all'operatore e prevedeva l'azione `invia_email`. Questa analisi ne è la
 >   risposta (a) e il suo contenuto: sono gli stessi oggetti. Fusione decisa da Tid il 2026-12-01.
-> * [brief-db-email-visibilita-per-ambito](../work-done/2026/brief-db-email-visibilita-per-ambito.md) (chiuso):
+> * [brief-db-email-visibilita-per-ambito](brief-db-email-visibilita-per-ambito.md) (chiuso):
 >   la RLS per ambito ed emittente su bozze, registro e allegati, con la sede unica `script.fn_scope_email_ambito`.
 >   La sua D-3 (la mail visibile da chi vede la pratica) era stata rimandata: qui la stessa domanda torna per il
 >   documento e la controparte, e la risposta proposta è la stessa (§4.4).
-> * [brief-db-revisione-documenti](../work-done/2026/brief-db-revisione-documenti.md) (chiuso), Q15: i formati
+> * [brief-db-revisione-documenti](brief-db-revisione-documenti.md) (chiuso), Q15: i formati
 >   dei file in un vocabolario comune; gli allegati email erano rimasti fuori. Ritorna come D-9.
-> * [brief-db-email-perimetro-e-invio-di-sistema](../work-done/2026/brief-db-email-perimetro-e-invio-di-sistema.md),
->   [brief-db-stato-email-console-non-e-inviata](../work-done/2026/brief-db-stato-email-console-non-e-inviata.md),
->   [brief-db-credenziale-per-email](../work-done/2026/brief-db-credenziale-per-email.md) (chiusi): l'invio di
+> * [brief-db-email-perimetro-e-invio-di-sistema](brief-db-email-perimetro-e-invio-di-sistema.md),
+>   [brief-db-stato-email-console-non-e-inviata](brief-db-stato-email-console-non-e-inviata.md),
+>   [brief-db-credenziale-per-email](brief-db-credenziale-per-email.md) (chiusi): l'invio di
 >   sistema, lo stato `SIMULATA`, l'email come credenziale. Nessuna sovrapposizione.
 > * Nessun brief aperto lega una mail a un documento o a una controparte.
 >
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti config.email_outbox config.email_log
 > config.email_allegato anagrafiche.contatti documenti.documenti_generati script.fn_get_contatti`):
 >
-> * [gestione-mail](../../guide/gestione-mail.md): **coerente** nell'impianto (account, template, bozza, registro,
+> * [gestione-mail](../../../guide/gestione-mail.md): **coerente** nell'impianto (account, template, bozza, registro,
 >   ambito, emittente); **guida indietro** sul legame con documento e controparte, sull'allegato dalla stampa, su
 >   chi vede tutte le mail. Si aggiorna col giro che costruisce (§7).
-> * [documenti-e-stampe](../../guide/documenti-e-stampe.md): **guida indietro**. Il §6 e il §10 non dicono che un
+> * [documenti-e-stampe](../../../guide/documenti-e-stampe.md): **guida indietro**. Il §6 e il §10 non dicono che un
 >   documento generato si spedisce; l'evento di spedizione non c'è (§7).
-> * [gestione-dei-contatti](../../guide/gestione-dei-contatti.md): **coerente**. Dice già che il canale lo sceglie
+> * [gestione-dei-contatti](../../../guide/gestione-dei-contatti.md): **coerente**. Dice già che il canale lo sceglie
 >   l'applicazione e che `fn_get_contatto_default` serve «il contatto di un documento, di una comunicazione».
-> * [risorse-umane-e-accessi](../../guide/risorse-umane-e-accessi.md): **coerente**. I contatti sono i canali dei
+> * [risorse-umane-e-accessi](../../../guide/risorse-umane-e-accessi.md): **coerente**. I contatti sono i canali dei
 >   referenti esterni; gli operatori restano risorse umane.
-> * [soggetti-e-ruoli-anagrafici](../../guide/soggetti-e-ruoli-anagrafici.md): **coerente**. I contatti hanno il
+> * [soggetti-e-ruoli-anagrafici](../../../guide/soggetti-e-ruoli-anagrafici.md): **coerente**. I contatti hanno il
 >   ruolo come contesto: è l'aggancio che serve qui.
-> * [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md) (letta
+> * [architettura-permessi-e-autorizzazioni](../../../guide/architettura-permessi-e-autorizzazioni.md) (letta
 >   fuori dall'elenco dello script, per le azioni): **coerente**. Le due azioni nuove entrano nel catalogo
 >   `config.azioni_processo` come le altre, e i verbi nuovi nascono col guard (§7.4).
 > * Nessuna guida contraddetta; nessun nome orfano.
@@ -163,7 +164,7 @@ archiviato.
 ### 3.1 La mail e la controparte (D-1)
 
 > ⚠️ **Superata in parte (2026-12-19):** la funzione da estendere, `fn_resolve_controparte_sr_id`, è ritirata dal
-> 2026-12-03. La sede della controparte di un documento è la D-11 di [brief-db-email-documenti-stampati](../work-done/2026/brief-db-email-documenti-stampati.md) (§2.1, §3): una colonna nel catalogo
+> 2026-12-03. La sede della controparte di un documento è la D-11 di [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) (§2.1, §3): una colonna nel catalogo
 > delle sorgenti e un BB gemello di `fn_get_sorgente_emittente_sr_id`. Il resto della sezione vale.
 
 Bozza e registro prendono la colonna **`soggetto_ruolo_id`** (FK `anagrafiche.soggetti_ruoli`, nullable).
@@ -219,7 +220,7 @@ degli allegati email valgono anche per questi.
 per lui esiste solo la ristampa fedele, che non salva niente. «Invia» è **spento col motivo**, e si genera un
 documento nuovo (D-8): la ristampa fedele è una prova e non scrive.
 
-⚠️ **Superato (2026-12-19):** l'evento nasce **all'esito**, non all'invio confermato (D-12 di [brief-db-email-documenti-stampati](../work-done/2026/brief-db-email-documenti-stampati.md)); l'esito su
+⚠️ **Superato (2026-12-19):** l'evento nasce **all'esito**, non all'invio confermato (D-12 di [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md)); l'esito su
 una mail simulata e il «fallimento definitivo» sono le D-17 e D-18 dello stesso brief.
 
 ⭐ **L'evento sul documento.** `documenti.documenti_generati_eventi` registra già `GENERATO`, `SCARICATO`,
@@ -268,7 +269,7 @@ mail nasce `OPERATORE`. Lo dice il verbo, non il frontend.
 ### 4.2 Chi vede tutte le mail (D-3)
 
 > ⚠️ **Ristretta (Tid, 2026-12-19, punti decisi il 2026-12-20):** nessuno vede le mail di tutte le aziende insieme, nemmeno il super admin; chi
-> apre la gestione sceglie un'azienda (D-15 di [brief-db-email-documenti-stampati](../work-done/2026/brief-db-email-documenti-stampati.md), §3-bis). `consulta_email_tutte` resta, in sola lettura
+> apre la gestione sceglie un'azienda (D-15 di [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md), §3-bis). `consulta_email_tutte` resta, in sola lettura
 > dentro l'azienda scelta (D-15a); le mail `SISTEMA` le vede il super admin in una vista a parte (D-15b); chi ha una
 > sola azienda non sceglie (D-15c). La sede della regola non è `fn_scope_email_ambito` ma la sua gemella
 > `fn_scope_email_ambito_perimetro`, che le policy chiamano (brief DB §2.3).
@@ -359,7 +360,7 @@ lettore da censire è la pulizia dello storage dei documenti.
 
 ⚠️ **Superato (2026-12-19):** la «garanzia nuova» è già vera per tutti i file (`trg_…_a03_block_delete_dlt` vieta ogni
 DELETE su `documenti_generati_file`), e il punto 4 del giro DB (estendere `fn_resolve_controparte_sr_id`) è
-sostituito dalla D-11. Il giro DB per intero, con le correzioni della verifica, sta in [brief-db-email-documenti-stampati](../work-done/2026/brief-db-email-documenti-stampati.md).
+sostituito dalla D-11. Il giro DB per intero, con le correzioni della verifica, sta in [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md).
 
 ### 6.2 Giro BE
 
@@ -381,7 +382,7 @@ sostituito dalla D-11. Il giro DB per intero, con le correzioni della verifica, 
 * **Lo storico**: ~~una scheda «Email» nel drawer di ogni documento di vendita (le mail delle sue stampe) e nella
   scheda della controparte (le mail di quel ruolo)~~. ⭐ **Superato (Tid, 2026-12-20)**: lo storico del documento
   è la scheda «Email» del dialog delle stampe, da cui ogni documento arriva alle sue stampe; quello della
-  controparte si apre da «Email inviate» nel kebab della lista clienti ([brief-db-email-documenti-stampati](../work-done/2026/brief-db-email-documenti-stampati.md) §7-bis). Il BB `EmailLogLista` riceve i filtri; il dettaglio della
+  controparte si apre da «Email inviate» nel kebab della lista clienti ([brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) §7-bis). Il BB `EmailLogLista` riceve i filtri; il dettaglio della
   mail mostra testo e allegati scaricabili.
 * **Strumenti › Email**: la lista di tutte per chi ha `consulta_email_tutte`, col filtro «solo le mie».
 
