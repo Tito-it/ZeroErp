@@ -285,9 +285,13 @@ def build_documenti_sorgente_views(
                 result["pdf_bytes"], content_type=result["mime_type"],
             )
             # `inline`: l'anteprima e' temporanea per design, no download forzato.
-            response["Content-Disposition"] = content_disposition_header(
+            # Inline: Django torna None solo senza nome file (nessun header
+            # da scrivere); gli stub lo tipizzano `str | None`.
+            disposition = content_disposition_header(
                 as_attachment=False, filename=result["nome_file"],
             )
+            if disposition is not None:
+                response["Content-Disposition"] = disposition
             response["Content-Length"] = str(result["size_bytes"])
             return response
 
@@ -508,9 +512,13 @@ def build_documenti_sorgente_views(
             response = HttpResponse(
                 result["pdf_bytes"], content_type=result["mime_type"],
             )
-            response["Content-Disposition"] = content_disposition_header(
+            # Inline: Django torna None solo senza nome file (nessun header
+            # da scrivere); gli stub lo tipizzano `str | None`.
+            disposition = content_disposition_header(
                 as_attachment=False, filename=result["nome_file"],
             )
+            if disposition is not None:
+                response["Content-Disposition"] = disposition
             response["Content-Length"] = str(result["size_bytes"])
             response["X-Ristampa-Pdf-Hash-Match"] = (
                 "1" if result["pdf_hash_match"] else "0"
