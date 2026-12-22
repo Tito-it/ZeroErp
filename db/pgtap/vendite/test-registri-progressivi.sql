@@ -311,11 +311,8 @@ SELECT is(
 -- Cleanup
 -- ============================================================
 
-DELETE FROM vendite.registri_fatturazione_progressivi
-WHERE registro_id IN ((SELECT id FROM tmp_registro), (SELECT id FROM tmp_registro_b));
-
-DELETE FROM vendite.registri_fatturazione
-WHERE id IN ((SELECT id FROM tmp_registro), (SELECT id FROM tmp_registro_b));
+-- ⛔ Il contatore e il registro non si cancellano piu' (DELETE_BLOCK sui
+--   contatori, brief-db-contatori-non-arretrano Q-2): li toglie il ROLLBACK.
 
 SELECT ok(true, 'Cleanup completato');
 

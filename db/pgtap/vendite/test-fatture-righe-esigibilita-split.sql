@@ -284,8 +284,8 @@ SELECT is(
 DELETE FROM vendite.fatture_riepiloghi_iva WHERE fattura_id = (SELECT id FROM tmp_es_fatt);
 DELETE FROM vendite.fatture_righe WHERE fattura_id = (SELECT id FROM tmp_es_fatt);
 DELETE FROM vendite.fatture WHERE id = (SELECT id FROM tmp_es_fatt);
-DELETE FROM vendite.registri_fatturazione_progressivi WHERE registro_id = (SELECT id FROM tmp_es_reg);
-DELETE FROM vendite.registri_fatturazione WHERE id = (SELECT id FROM tmp_es_reg);
+-- ⛔ Il contatore e il registro non si cancellano piu' (DELETE_BLOCK sui
+--   contatori, brief-db-contatori-non-arretrano Q-2): li toglie il ROLLBACK.
 
 SELECT ok(true, '8) cleanup completato');
 

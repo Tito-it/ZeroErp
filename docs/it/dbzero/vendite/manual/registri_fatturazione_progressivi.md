@@ -7,8 +7,15 @@
 • [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)  
 > • [vendite.fatture](/dbzero/vendite/tabelle/fatture)  
 >
+**Approfondimento funzioni:**
+>
+> • [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo) — il motore  
+> • [vendite.fn_seme_secchio_progressivo](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo) — il seme di un secchio nuovo  
+> • [vendite.fn_blocca_sequenza_progressivo](/dbzero/vendite/funzioni/fn_blocca_sequenza_progressivo) — il lock della sequenza  
+> • [vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra](/dbzero/vendite/funzioni/trgfn_registri_fatturazione_progressivi_guard_non_arretra) — il guard di monotonia  
+>
 ### 🎯 Scopo Principale
-(latest review 26-01-2026)
+(latest review 22-12-2026)
 `vendite.registri_fatturazione_progressivi` memorizza i **progressivi di numerazione**
 per ciascun registro, anno e serie. E` la base per l’assegnazione del
 numero documento in fase di emissione.
@@ -28,6 +35,42 @@ chiave. Vedi la sezione in fondo.
 * **Serie**: `serie` (default stringa vuota).
 * **Contatore**: `last_numero`.
 * **Stato**: `attivo`.
+
+---
+
+### ⛔ Un contatore va solo avanti
+
+(rev 2026-12-22)
+
+Il contatore dice qual è l'ultimo numero consegnato su una sequenza. Se scendesse, il
+documento dopo riceverebbe un numero **già dato**, e il vincolo di unicità del documento non
+sempre se ne accorgerebbe: i documenti nati prima dei registri hanno il registro vuoto, e una
+riga vuota contro una piena non collide mai. La regola sta sulla tabella, non nel motore,
+perché un `UPDATE`, un `INSERT` o un `DELETE` diretti dal motore non passano:
+
+| Scrittura | Che cosa la ferma | Codice |
+| --- | --- | --- |
+| `last_numero` che scende | il guard `a10` di monotonia | `E_CONTATORE_NON_ARRETRA` |
+| `ultima_data` che scende o torna `NULL` | lo stesso guard: è il pavimento del cancello delle date | `E_CONTATORE_NON_ARRETRA` |
+| un secchio scritto a mano sotto il seme | lo stesso guard, in `INSERT` | `E_CONTATORE_SOTTO_IL_SEME` |
+| la cancellazione, anche per cascata dal registro | DELETE_BLOCK | `E_DELETE_NOT_ALLOWED` |
+| il cambio di registro, anno o serie | LOCK_COLUMNS, in `a03` | `E_CONTATORE_CHIAVE_IMMUTABILE` |
+
+* ⭐ **Il seme ha una sede sola**: [vendite.fn_seme_secchio_progressivo](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo).
+  La leggono il motore, quando crea un secchio, e il guard, quando un secchio è scritto a mano,
+  tutti e due sotto lo stesso lock, [vendite.fn_blocca_sequenza_progressivo](/dbzero/vendite/funzioni/fn_blocca_sequenza_progressivo).
+* ⭐ **Ne discende che un registro che ha numerato non si cancella**: la cascata della FK passa
+  dal blocco del DELETE dei suoi contatori. È coerente con la regola che già non lo lascia
+  spegnere finché ha contatori accesi.
+* `attivo` resta libero: spegnere i contatori è il passo che il modello chiede prima di
+  spegnere il registro. ⚠️ Il motore **non** filtra `attivo`: un contatore spento continua a
+  numerare, se il registro è acceso.
+* La porta di manutenzione `zeroerp.maintenance_progressivi` apre al solo migratore, e ogni
+  passaggio lascia una riga in `dbops.porte_manutenzione_passaggi`. Per l'applicazione resta
+  chiusa anche con la GUC accesa.
+* ⚠️ Un contatore troppo alto lascia un buco nella progressione: è il prezzo accettato
+  ([guida della numerazione](/guide/numerazione-documenti-e-codici) §6.7). Uno troppo basso
+  ridà un numero.
 
 ---
 

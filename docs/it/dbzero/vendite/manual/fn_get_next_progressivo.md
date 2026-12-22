@@ -11,9 +11,12 @@
 **Approfondimento funzioni:**
 >
 • [vendite.fn_get_anno_registro](/dbzero/vendite/funzioni/fn_get_anno_registro)   
+> • [vendite.fn_blocca_sequenza_progressivo](/dbzero/vendite/funzioni/fn_blocca_sequenza_progressivo) — il lock della sequenza, in una sede sola  
+> • [vendite.fn_seme_secchio_progressivo](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo) — da che numero parte un secchio nuovo  
+> • [vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra](/dbzero/vendite/funzioni/trgfn_registri_fatturazione_progressivi_guard_non_arretra) — il guard della tabella, che prende lo stesso lock  
 >
 ### 🎯 Scopo Principale
-(latest review 26-01-2026)
+(latest review 22-12-2026)
 La funzione **`vendite.fn_get_next_progressivo`** restituisce il prossimo numero
 di registro, con **lock della riga** progressivi per evitare doppioni.
 
@@ -55,10 +58,14 @@ registro».
   `mese` è stata tolta dalla chiave del contatore — stava lì e in nessun
   documento, quindi era una dimensione dormiente. Questa era l'unica funzione che
   la leggeva.
-* `pg_advisory_xact_lock` su **registro/serie** per evitare interleaving.
+* `pg_advisory_xact_lock` su **registro/serie** per evitare interleaving, preso con
+  `vendite.fn_blocca_sequenza_progressivo` (rev 2026-12-22, vedi sotto).
 * ⭐ **Il cancello di monotonia**, sotto il lock (vedi sotto).
 * `SELECT ... FOR UPDATE` sulla riga progressivo.
-* Se la riga non esiste, viene creata con `last_numero = 0`.
+* ~~Se la riga non esiste, viene creata con `last_numero = 0`.~~ 🔴 **Superata il 2026-09-08**
+  (`20260908-10`): il secchio nuovo nasce dal suo **seme**, il massimo dei secchi della stessa
+  serie con cui può scontrarsi. Dal 2026-12-22 lo calcola `vendite.fn_seme_secchio_progressivo`.
+  Sotto `ANNUALE` il secchio dell'anno nuovo ha seme zero e riparte da 1.
 * `ultima_data` aggiornata con `GREATEST`: **non arretra mai**.
 
 ---
@@ -66,7 +73,10 @@ registro».
 ### Note operative
 
 * La funzione deve essere chiamata **solo in emissione** (non in bozza).
-* Evita **doppioni**, ma i buchi possono comparire in caso di rollback.
+* Evita **doppioni**. ~~I buchi possono comparire in caso di rollback.~~ 🔴 **Non è così**: il
+  contatore è una riga, non una sequence, e il numero fa rollback insieme al documento. I buchi
+  vengono dall'allineamento dei contatori, che non tornano mai indietro
+  ([guida della numerazione](/guide/numerazione-documenti-e-codici), §6.7).
 
 ---
 
@@ -217,6 +227,29 @@ competenza vera ce l'ha è la porta di dichiarazione
 ([`fn_imposta_data_documento_lotto`](/dbzero/vendite/funzioni/fn_imposta_data_documento_lotto)),
 dove il controllo resta **stretto** — due severità diverse, e la differenza è
 scritta in entrambi i posti apposta.
+
+---
+
+### ⭐ rev 2026-12-22 — lock e seme in due sedi; la tabella non lascia arretrare
+
+Il lock della sequenza e il seme del secchio nuovo sono usciti dal corpo, ciascuno in una
+funzione: [`fn_blocca_sequenza_progressivo`](/dbzero/vendite/funzioni/fn_blocca_sequenza_progressivo)
+e [`fn_seme_secchio_progressivo`](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo). Il
+motore le chiama al posto del `PERFORM` e del `max()` che scriveva lui; la chiave del lock e il
+filtro del seme sono quelli di prima.
+
+Li chiama anche il **guard della tabella**
+([`trgfn_registri_fatturazione_progressivi_guard_non_arretra`](/dbzero/vendite/funzioni/trgfn_registri_fatturazione_progressivi_guard_non_arretra)),
+che rifiuta un contatore inserito sotto il seme e un `last_numero` o un'`ultima_data` che
+scendono. Prima di leggere il seme prende **lo stesso** lock del motore: un inserimento a mano
+concorrente con una numerazione vedrebbe altrimenti il massimo di prima. È la regola scritta
+sopra, il perimetro del lock coincide con quello del controllo. Per questo la chiave sta in una
+sede sola: una copia cambiata da una parte sola darebbe due lock che non si fermano a vicenda.
+
+Dal motore il guard passa sempre: il motore fa solo `+1`, e l'`ultima_data` la scrive con
+`GREATEST`. La tabella non lascia nemmeno cancellare un contatore né spostarne la chiave
+(DELETE_BLOCK e LOCK_COLUMNS del framework): la regola completa è nella pagina della
+[tabella](/dbzero/vendite/tabelle/registri_fatturazione_progressivi).
 
 ---
 

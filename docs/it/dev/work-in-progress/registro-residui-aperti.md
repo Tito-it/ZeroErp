@@ -12,6 +12,9 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-22 (chiuso `brief-db-contatori-non-arretrano`: due decisioni di Tid passano qui; la
+> fattura numerata e non inviata ha il suo brief).
+>
 > Ultima revisione: 2026-12-21, sera (verifica delle voci sul codice: chiusa la distinta del fondo fattura fuori
 > lotto, S-B8 della revisione di `pagamenti`; del prefisso accorciato restano tre tabelle su otto, le altre cinque
 > rinominate da `20261221-39`. Le due parti passano all'archivio).
@@ -499,6 +502,16 @@
   - **il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente`** (§10.9) dice ancora «la coppia si cambia solo in
     bozza (lock di testata)»: vero per `istanza_utility_id`, mentre la utility non si cambia mai e la ferma il
     lucchetto. Si corregge al prossimo giro che ricrea la funzione.
+
+- **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`** [DB] (ereditati il 2026-12-22 dalla chiusura,
+  §3.4). La fattura numerata e non inviata non è qui: ha il suo brief,
+  `work-in-progress/brief-db-fattura-numerata-non-inviata.md`, aperto e non iniziato. Restano due decisioni di Tid:
+  - **le sequenze dei codici automatici** (`config.sistema_codici`, `script.fn_generate_codice`): un `setval` le
+    abbassa come un `UPDATE` abbassava un contatore, ma non sono righe e un trigger non le vede. Da decidere se
+    vanno presidiate, e come;
+  - **due registri della stessa azienda senza prefisso né suffisso**: il vincolo parziale sulla coppia
+    prefisso+suffisso li lascia convivere, e i loro numeri hanno la stessa forma. Un registro nuovo parte da 1, e il
+    suo seme non guarda gli altri registri. Da decidere se il vincolo li deve rifiutare.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

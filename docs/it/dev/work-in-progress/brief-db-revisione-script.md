@@ -855,6 +855,9 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
   allungato ne avrebbe escluso i codici nuovi in silenzio: ora guarda nove cifre o più. I tre controlli della forma in
   `test-documenti-numerazione-trasloco-v1` guardano il documento che creano, con le cifre di adesso, e restano validi.
   `test-registro-forma-numero-immutabile-v1` ha cinque casi in più (13). Undici pgTAP vicini identici con e senza.
+* Nato dalla verifica critica del giro qui sopra (2026-12-21): la tabella dei contatori si lascia abbassare e
+  cancellare, e il motore da solo non lo fa mai. Va in un brief suo,
+  [brief-db-contatori-non-arretrano](../work-done/2026/brief-db-contatori-non-arretrano.md), chiuso il 2026-12-22.
 * ✅ `fn_check_listino_cambiabile`: motivi senza `reason_key`, come D-3; scritto nello stesso giro (`20261221-29`).
 * La ricerca (`fn_search_soggetti_universale`, `fn_search_stradario`): `%` e `_` del termine fanno da jolly; va con F-1.
 * D-21, più largo del censimento: **nessuna** delle quattro copie del guard del prezzo in attesa blocca

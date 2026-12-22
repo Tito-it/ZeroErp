@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -801,8 +801,10 @@ carica prima del vincolo sui tipi di regola, che la rifiuterebbe: la riga la scr
 ### Le porte di manutenzione
 
 Le porte di manutenzione dei trigger del framework (`zeroerp.allow_lock_columns_override` del
-lucchetto, la GUC di DELETE_BLOCK, quella del seed di primo impianto) e quelle di due guard di
-`vendite` (`zeroerp.maintenance_allow_delete_logs`, `zeroerp.maintenance_allow_attivita_bypass`)
+lucchetto, la GUC di DELETE_BLOCK, quella del seed di primo impianto) e quelle di tre guard di
+`vendite` (`zeroerp.maintenance_allow_delete_logs`, `zeroerp.maintenance_allow_attivita_bypass`, e
+`zeroerp.maintenance_progressivi` del guard per cui un contatore dei registri va solo avanti, la
+stessa GUC del blocco del DELETE su quella tabella: una porta sola per correggere un contatore)
 si aprono solo se la GUC è accesa (`on`, `true` o `1`) **e** la sessione è del migratore. Per
 l'applicazione restano chiuse anche con la GUC accesa. Ogni riga che una porta lascia passare
 ne lascia una in `dbops.porte_manutenzione_passaggi`. Le porte che una funzione apre per sé

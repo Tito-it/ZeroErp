@@ -1,6 +1,6 @@
 # Guida — Numerazione dei documenti e codici automatici
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > **Destinatari**: chiunque debba capire come nasce un numero o un codice in ZeroErp: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -16,6 +16,9 @@
 > * [vendite.fn_assegna_numero_documento](/dbzero/vendite/funzioni/fn_assegna_numero_documento) — l'assegnazione del numero, in una sede sola
 > * [vendite.fn_componi_numero_documento](/dbzero/vendite/funzioni/fn_componi_numero_documento) — la composizione della stringa
 > * [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo) — il contatore: la politica di azzeramento e il seme del secchio nuovo
+> * [vendite.fn_seme_secchio_progressivo](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo) — il seme di un secchio nuovo, letto dal motore e dal guard della tabella
+> * [vendite.registri_fatturazione_progressivi](/dbzero/vendite/tabelle/registri_fatturazione_progressivi) — i contatori, e perché vanno solo avanti
+> * [vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra](/dbzero/vendite/funzioni/trgfn_registri_fatturazione_progressivi_guard_non_arretra) — il guard: il numero e la data non scendono, e un contatore non nasce sotto il seme
 > * [vendite.fn_get_anno_registro](/dbzero/vendite/funzioni/fn_get_anno_registro) — l'anno del documento
 > * [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta) — l'azienda della distinta, da cui il suo registro
 > * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) · [anagrafiche.fn_get_storia_emittente_ba](/dbzero/anagrafiche/funzioni/fn_get_storia_emittente_ba) — la storia di un cliente con un'azienda, letta dalle famiglie
@@ -352,10 +355,32 @@ righe vecchie non hanno un registro, le nuove sì, e **due righe che differiscon
 per un campo vuoto contro un campo pieno non collidono mai**. Il vincolo c'è, e
 tace.
 
-⭐ Per questo ogni contatore nasce **almeno** al massimo progressivo già emesso
-dalla stessa azienda in quell'anno — scritto come **regola** e non come elenco:
-vale per un registro nuovo, per un contatore rimasto indietro, e per il secchio
-nuovo che nasce cambiando politica di azzeramento (§8-bis).
+⭐ Per questo i contatori, il giorno in cui le famiglie sono passate sui registri,
+sono stati portati **almeno** al massimo progressivo già emesso dalla stessa
+azienda in quell'anno. Da lì in poi un contatore nuovo nasce dal suo **seme**: il
+numero più alto dei contatori dello stesso registro e della stessa serie con cui
+potrebbe scontrarsi. È il caso del secchio nuovo che nasce cambiando politica di
+azzeramento (§8-bis), e del contatore scritto a mano, che sotto il seme non
+entra.
+
+⭐ Il contatore dell'**anno nuovo**, sotto `ANNUALE`, non si scontra con quelli
+degli anni prima: il suo seme è zero, e il primo documento dell'anno riparte da 1.
+Il seme pesa solo se nella stessa serie c'è anche un contatore senza anno, che
+nasce cambiando politica (§8-bis).
+
+⚠️ Un registro **nuovo** non ha contatori, e parte da 1. Non si scontra coi numeri
+di un altro registro perché la coppia prefisso+suffisso è unica dentro l'azienda:
+la forma dei suoi numeri è diversa. Fanno eccezione due registri della stessa
+azienda entrambi senza prefisso né suffisso, che il vincolo lascia convivere.
+
+⛔ **E un contatore va solo avanti.** Il numero consegnato e la data dell'ultimo
+documento numerato non scendono, e la data non si svuota: la seconda è il
+pavimento del cancello di cronologia (§6.3). Il contatore non si cancella e non
+si sposta su un altro registro, anno o serie. Ne discende che un registro che ha
+numerato non si cancella. La regola la tiene la tabella, non solo il motore che
+numera: vale anche per una scrittura che dal motore non passa. Una fattura
+numerata per errore si ripara senza toccare il contatore
+([Fatturazione](/guide/fatturazione)).
 
 ⚠️ **Ne discende una conseguenza da conoscere:** un contatore non torna mai
 indietro, quindi allinearlo lascia dei buchi nella progressione — i numeri fra

@@ -1,0 +1,45 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL COMMENTO DELLA TABELLA DEI CONTATORI, AL PRESENTE
+#   vendite.registri_fatturazione_progressivi. Brief: brief-db-contatori-non-arretrano.
+#   Via di Tid, 2026-12-22.
+#
+#   Il commento diceva «numeri fattura (registro/anno[/mese]/serie)»: il mese e'
+#   uscito dalla chiave il 2026-09-01 (20260901-08), e i registri numerano sei
+#   famiglie di documento, non le sole fatture. Ora dice anche che il contatore
+#   va solo avanti.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261222-04-comment-registri-fatturazione-progressivi-mctit.yaml
+
+  - changeSet:
+      id: 20261222-04-comment-registri-fatturazione-progressivi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il commento di vendite.registri_fatturazione_progressivi senza il mese e con la regola del contatore
+        che va solo avanti. brief-db-contatori-non-arretrano.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE vendite.registri_fatturazione_progressivi
+              IS 'I contatori dei registri di numerazione: una riga per registro, anno del secchio e serie, con l''ultimo numero consegnato (last_numero) e la data dell''ultimo documento numerato (ultima_data). L''anno del secchio vale 0 per un registro che non azzera mai. Li scrive il motore, vendite.fn_get_next_progressivo. Un contatore va solo avanti: last_numero e ultima_data non scendono, un secchio scritto a mano parte almeno dal seme, la riga non si cancella e la sua chiave non cambia.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il commento di prima nominava una colonna che non c'e' piu'.
+              SELECT 1;
