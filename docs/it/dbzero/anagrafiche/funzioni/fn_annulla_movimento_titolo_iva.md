@@ -42,31 +42,35 @@ DECLARE
     v_new_id  anagrafiche.soggetti_titoli_iva_movimenti.id%TYPE;
 BEGIN
     -- 1) Guard di parametro. Un id assente o non positivo e un
-    --    motivo vuoto non escono da nessuna interfaccia: li
-    --    produce un chiamante rotto, quindi TECNICO.
+    --    motivo vuoto non escono da nessuna interfaccia, che chiede
+    --    il motivo prima di chiamare: li produce un chiamante rotto.
+    --    Il codice e' quello di invocazione dell'annullo, TECNICO,
+    --    lo stesso del guard della check: non
+    --    E_TITOLO_IVA_ANNULLO_INCOERENTE, che e' la regola di
+    --    coerenza della riga di annullo. La frase nomina il
+    --    parametro perche' il lettore e' chi ha scritto la chiamata.
     IF p_movimento_id IS NULL OR p_movimento_id <= 0 THEN
         PERFORM script.fn_log_and_raise_error(
             'anagrafiche','fn_annulla_movimento_titolo_iva',
-            'E_TITOLO_IVA_ANNULLO_INCOERENTE',
+            'E_TITOLO_IVA_ANNULLO_NON_INVOCABILE',
             jsonb_build_object('parametro','p_movimento_id',
                                'valore', p_movimento_id),
             NULL::uuid,
-            COALESCE(p_movimento_id::text, 'assente'),
-            'identificativo del movimento non valido');
+            'movimento_id');
     END IF;
 
     IF p_motivo IS NULL OR btrim(p_motivo) = '' THEN
         -- ⚠️ Il motivo lo pretende gia'
         --   chk_stiva_movimenti_motivo_forzatura, ma la' uscirebbe
-        --   come violazione di CHECK (23514): un errore muto per
-        --   chi legge. Qui esce come rifiuto di dominio.
+        --   come violazione di CHECK (23514), che non dice quale
+        --   parametro manca. Qui esce col codice di invocazione.
         PERFORM script.fn_log_and_raise_error(
             'anagrafiche','fn_annulla_movimento_titolo_iva',
-            'E_TITOLO_IVA_ANNULLO_INCOERENTE',
-            jsonb_build_object('parametro','p_motivo'),
+            'E_TITOLO_IVA_ANNULLO_NON_INVOCABILE',
+            jsonb_build_object('parametro','p_motivo',
+                               'movimento_id', p_movimento_id),
             NULL::uuid,
-            p_movimento_id::text,
-            'il motivo dell''annullo e'' obbligatorio');
+            'motivo');
     END IF;
 
     -- 2) Ammissibilita': si CHIAMA la check, non si riscrive.

@@ -2,9 +2,13 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-22
 
-**Riparte la sessione DB, col via di Tid, con l'errore
-di parametro nella madre dell'annullo del titolo IVA, l'ultima proposta del §8.1, e il resto della riga 5, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il team FE ha la richiesta delle cifre in aumento
-(§7), il team BE la rigenerazione delle policy d'errore per `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE` (§7).
+**Riparte la sessione DB col resto della riga 5, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il team FE ha la
+richiesta delle cifre in aumento (§7), il team BE la rigenerazione delle policy d'errore per
+`E_NUMERO_DOCUMENTO_CIFRE_ESAURITE` e per `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`, con la sua riga di fallback (§7).
+*Prima, 2026-12-22:* l'annullo del titolo IVA chiamato male ha il suo codice di invocazione: Tid ha rivisto Q-S-21,
+perché `E_PARAMETRO_INVALIDO` contraddice la guida degli errori. `20261222-07` (la check) e `-08` (la madre) scritti,
+provati sullo scratch (pgTAP rosso senza, verde con), verificati, applicati (dbdev e scratch), pgTAP verde col runner,
+doc auto-generata rigenerata; pagine `manual/` e baseline B-7 aggiornate, committato (§8.1).
 *Prima, 2026-12-22:* il super admin su un oggetto la cui area non è a catalogo ha BLOCCATO come tutti: `20261221-43`
 scritto, provato sullo scratch, verificato, applicato (dbdev e scratch), pgTAP verde col runner, doc auto-generata
 rigenerata; pagine e guida aggiornate, committato (§8.1).
@@ -44,6 +48,8 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 | 5-ter | ✅ Tid | Il numero del documento che finisce le cifre si ferma, e le cifre si aumentano: `20261221-40` … `-42`, due righe di catalogo nuove e un messaggio riscritto, scritti, verificati, applicati, pgTAP verdi col runner, doc rigenerata, commit (2026-12-22) | §8.1, fase 5 | — |
 | 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate | §7 | — |
 | 5-quinquies | ✅ Tid | Il super admin su un oggetto fuori catalogo: `20261221-43` applicato, `script/test-permessi-tetto-area-v1.sql` verde col runner, doc auto-generata rigenerata, commit (2026-12-22) | §8.1, fase 5 | — |
+| 5-sexies | ✅ Tid | Il codice di invocazione dell'annullo: `20261222-07`, `-08` e le due righe di catalogo applicati, `anagrafiche/test-stiva-movimenti-annullo-v1.sql` verde col runner, doc auto-generata rigenerata, commit (2026-12-22) | §8.1, fase 5 | — |
+| 5-septies | team BE | `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`: policy rigenerate e una riga di fallback | §7 | 5-sexies |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 4, 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
@@ -100,6 +106,19 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 > `distinta-dei-kit`, che lo script non trovava: non diceva che un obbligatorio non si toglie dal documento. **Coerenti**:
 > `righe-del-documento` (una riga in attesa si sposta e non si modifica), `gestione-contratti`,
 > `gestione-offerte-commerciali`, `gestione-ordini`, `gestione-ddt`. Nessuna contraddetta.
+> Il codice di invocazione dell'annullo (2026-12-22): sulla madre e sulla check lo script dà una guida di dominio,
+> `iva-risolutore-di-riga`, **coerente**: parla dell'annullo come contro-movimento e non nomina i codici. La guida che
+> conta, `Messaggi-di-Errore-e-Generazione-Log`, lo script la dà per `fn_log_and_raise_error`, insieme alle altre che
+> nominano i building block chiamati: letta, la decisione accolta il 2026-12-20 la **contraddiceva** (§«E nella seconda
+> riga NON si riusa `E_PARAMETRO_INVALIDO`»), e Tid l'ha rivista. Dopo il giro è coerente. **Coerente**
+> `pgtap-come-si-scrive-un-test`: i casi nuovi leggono il codice con `dbops.fn_pgtap_codice_errore`. **Coerente** anche
+> la pagina `manual/` del registro (`soggetti_titoli_iva_movimenti`): `E_TITOLO_IVA_ANNULLO_INCOERENTE` resta il codice
+> della riga incoerente. Le altre guide dello script nominano solo building block trasversali
+> (`fn_log_and_raise_error`, `fn_data_operativa`, `user_emittenti_fiscali`), che il giro non tocca.
+> Baseline B-7, le sole tre righe del giro, misurate sullo scratch: `E_PARAMETRO_INVALIDO` 271 → 276 (277 prima del
+> giro: i +6 sono di giri già applicati, il giro ne toglie uno); `E_TITOLO_IVA_ANNULLO_INCOERENTE` esce dallo scatto
+> (resta nel solo guard del registro, senza famiglia nota); `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE` nasce con
+> `PARAMETRO`, 3 punti.
 
 ⚠️ Il DDL e il corpo di ogni oggetto si prendono dal catalogo o dalla doc auto-generata, non dagli YAML. Gli id delle
 scoperte (`A1-n`, `B-n`…) rimandano all'allegato
@@ -141,7 +160,9 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le fasi 1-3
     * [x] Il super admin su un oggetto fuori catalogo: [x] censito chi chiama, [x] scritto, [x] provato sullo scratch,
       [x] pagine e guida (2026-12-22), [x] verifica critica, [x] applicato da Tid (2026-12-22; il corpo vivo è identico
       al file), [x] pgTAP col runner, [x] doc rigenerata (2026-12-22)
-    * [ ] L'errore di parametro nella madre dell'annullo del titolo IVA
+    * [x] L'errore di parametro nella madre dell'annullo del titolo IVA, poi esteso alla check (Tid, 2026-12-22):
+      [x] censito chi chiama e chi legge, [x] scritto, [x] provato sullo scratch, [x] pagine e baseline B-7
+      (2026-12-22), [x] verifica critica, [x] applicato da Tid, [x] pgTAP col runner, [x] doc rigenerata (2026-12-22)
   * [ ] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
   * [ ] Le altre sedi uniche del §3.3
   * [ ] La misura di Q-S-2 (il costo della veste di sessione nelle policy) e l'allineamento delle 7 funzioni
@@ -363,7 +384,7 @@ Il range dei changeSet si chiede a Tid al via, per lotto.
 | D-3 | `20261221-28`, `-29` | scritto il 2026-12-21, dopo le chiavi del FE: la `reason_key` nei quattro motivi delle due check, e i due COMMENT riscritti al presente (nominavano `OFFERTA`, che le funzioni rifiutano) | `vendite/test-righe-erogazione-da-articolo-v1.sql` (10-bis, 10-ter), `vendite/test-testata-dopo-emissione-rdb-v1.sql` (29-bis) |
 | G-5 | `-11` | i valori nell'ordine del catalogo | `config/test-fn-get-parameter-full-categoria-cliente-v1.sql` (10) |
 | G-6 | `-12` + catalogo | `E_JOB_RUN_NON_TROVATA` (TECNICO, messaggio 1735); **scelta**: prima di sollevare rilascia il lucchetto della corsia, se la chiamata ne nomina uno, perché il rollback non lo rilascia | `maintenance/test-job-run-lucchetto-corsia-v1.sql` (11-12) |
-| EH-1 | `-13` | `E_PARAMETRO_INVALIDO`, col valore che dice quale | `anagrafiche/test-stiva-movimenti-annullo-v1.sql` (12) |
+| EH-1 | `-13` | `E_PARAMETRO_INVALIDO`, col valore che dice quale. ⚠️ Rivisto il 2026-12-22: `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`, `20261222-07` (§8.1) | `anagrafiche/test-stiva-movimenti-annullo-v1.sql` (12) |
 | G-31 | `-14` | il giorno del riporto da `fn_giorno_operativo` | `dbops/test-oggi-dal-fuso-aziendale-v1.sql` (5) |
 
 Ogni pgTAP nuovo o esteso è rosso senza il suo changeSet e verde con. Il lotto intero, estratto sullo scratch, lascia
@@ -632,7 +653,7 @@ domande di dettaglio dei rapporti (§4.5), che si decidono quando il giro tocca 
 
 | # | Domanda | Da | Proposta della sessione DB | Esito |
 | --- | --- | --- | --- | --- |
-| Q-S-21 | Il guard di parametro di `fn_check_annullo_movimento_titolo_iva` oggi solleva `E_TITOLO_IVA_ANNULLO_INCOERENTE`, che è la regola di coerenza dell'annullo. Con quale codice si separa? | EH-1 | `E_PARAMETRO_INVALIDO`, che esiste e che usano le sorelle `fn_check_*`: nessun codice nuovo | ✅ accolta (2026-12-20, sera) |
+| Q-S-21 | Il guard di parametro di `fn_check_annullo_movimento_titolo_iva` oggi solleva `E_TITOLO_IVA_ANNULLO_INCOERENTE`, che è la regola di coerenza dell'annullo. Con quale codice si separa? | EH-1 | `E_PARAMETRO_INVALIDO`, che esiste e che usano le sorelle `fn_check_*`: nessun codice nuovo | ✅ accolta (2026-12-20, sera). ⚠️ **Rivista da Tid il 2026-12-22** (§8.1): contraddiceva la guida degli errori, e il guard solleva `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE` (`TECNICO`), come quelli della madre |
 | Q-S-22 | L'etichetta del documento in `trgfn_doc_guard_emittente_ba`: si rimonta la bolla con `DDT`, o il guard la legge da `config.sorgenti` e l'argomento si toglie? Il seriale di magazzino non è una sorgente | C1-1 | la legge da `config.sorgenti` con `TG_RELID`, come `trgfn_doc_stato_iniziale`: l'etichetta nel montaggio è la seconda copia di un dato del catalogo. L'argomento resta solo dove la tabella non è una sorgente | ✅ accolta (2026-12-20, sera) |
 
 **Nata dal giro 1b** (2026-12-21, §8.1):
@@ -719,10 +740,21 @@ Nessuna nel giro 0. Le note per i giri dopo:
   `apps/config/models.py`. La richiesta è «censisci i lettori degli adattatori `via_*` e delle due tabelle», con questi
   due file come elenco di partenza. **Cambia per primo il DB** per il BB (che nasce accanto agli adattatori), **poi il
   BE** passa al BB e toglie i modelli, **poi il DB** ritira adattatori e tabelle;
-* EH-1 (aggiunta il 2026-12-20, mancava): il ramo del parametro cambia codice (Q-S-21). **Censito dal DB il
+* ⚠️ Superata dalla voce che segue (2026-12-22). EH-1 (aggiunta il 2026-12-20, mancava): il ramo del parametro cambia codice (Q-S-21). **Censito dal DB il
   2026-12-20, in lettura: nessuna azione BE.** `E_TITOLO_IVA_ANNULLO_INCOERENTE` resta nel catalogo per la sua causa
   vera, e nel backend compare solo in `error_policies_generated.py` e `error_messages_fallback.py`, che non cambiano;
   `E_PARAMETRO_INVALIDO` c'è già in tutti e due;
+* **Il codice di invocazione dell'annullo (2026-12-22): richiesta al BE, cambia per primo il DB.** Q-S-21 è rivista
+  (§8.1): `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`, `TECNICO`, nasce coi changeSet `20261222-07` e `-08`. Lo sollevano il
+  guard di parametro di `script.fn_check_annullo_movimento_titolo_iva`, che prima sollevava `E_PARAMETRO_INVALIDO`, e i
+  due di `anagrafiche.fn_annulla_movimento_titolo_iva`, che prima sollevavano `E_TITOLO_IVA_ANNULLO_INCOERENTE`. La
+  nota di catalogo di quest'ultimo ora dice solo la coerenza della riga. **Censito dal DB il 2026-12-22, in lettura**:
+  nel backend e nel frontend i due codici compaiono solo nei due file qui sotto, e nessun test li nomina.
+  Il chiamante (`titoli_iva_service.annulla_movimento`) chiede già il motivo e verifica il movimento prima di chiamare,
+  quindi non cambia. Il DB è applicato (2026-12-22): il BE può partire. Elenco chiuso dei file:
+  `backend/apps/core/services/error_policies_generated.py`, che si rigenera con `manage.py genera_error_policies`;
+  `backend/apps/core/services/error_messages_fallback.py`, una riga a mano senza segnaposto: «L'annullo è stato
+  chiamato senza il movimento o senza il motivo.»;
 * G-6 (giro 1a, 2026-12-20): **richiesta al BE, cambia per primo il DB.** Il codice nuovo `E_JOB_RUN_NON_TROVATA`
   (TECNICO) esce da `script.fn_job_run_end` quando l'id della corsa non esiste. Elenco chiuso dei file:
   `backend/apps/core/services/error_policies_generated.py` (si rigenera con `manage.py genera_error_policies`, dopo

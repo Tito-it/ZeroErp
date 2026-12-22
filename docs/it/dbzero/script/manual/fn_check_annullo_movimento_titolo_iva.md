@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_annullo_movimento_titolo_iva`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -88,7 +88,8 @@ starebbe rifiutando senza saper dire perché.
 
 ### Codici errore
 
-* `E_PARAMETRO_INVALIDO` — l'id del movimento manca o non è positivo: è un chiamante rotto, non un motivo di dominio.
+* `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE` — l'id del movimento manca o non è positivo: è un chiamante rotto, non un
+  motivo di dominio. È il codice di invocazione dell'annullo, lo stesso dei guard di parametro della madre.
 
 I motivi non si sollevano: il codice `E_TITOLO_IVA_ANNULLO_NON_AMMESSO` lo solleva il verbo, col primo motivo.
 
@@ -112,6 +113,9 @@ I motivi non si sollevano: il codice `E_TITOLO_IVA_ANNULLO_NON_AMMESSO` lo solle
 * 2026-12-20 — l'id mancante o non positivo solleva `E_PARAMETRO_INVALIDO`. Prima sollevava
   `E_TITOLO_IVA_ANNULLO_INCOERENTE`, che nel catalogo spiega un'altra causa: la riga di annullo che non corrisponde al
   movimento che annulla.
+* 2026-12-22 — l'id mancante o non positivo solleva `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`, `TECNICO`.
+  `E_PARAMETRO_INVALIDO` è un errore del dato (400) e su un chiamante rotto mandava a cercare un campo che non c'è; il
+  codice di invocazione lo condivide con la madre.
 
 ---
 
