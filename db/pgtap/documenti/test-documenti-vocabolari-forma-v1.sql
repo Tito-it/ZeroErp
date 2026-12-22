@@ -300,55 +300,19 @@ SELECT is(
   'E_DOCUMENTI_ASSET_FILE_IMMUTABILE',
   '18) cambiare il formato di una risorsa: parla prima l''immutabilita'' del file');
 
--- La stampa a cui si allegano i file: modello, versione, stampa col suo PDF.
+-- La stampa a cui si allegano i file.
 CREATE TEMP TABLE _k ON COMMIT DROP AS
 SELECT
-  (SELECT s.id FROM config.sorgenti s WHERE s.codice_interno = 'PREVENTIVO')                   AS sorg,
-  (SELECT t.id FROM documenti.tipi_documento_output t WHERE t.codice_interno = 'PREVENTIVO')    AS tipo,
-  (SELECT r.id FROM documenti.render_engine_documento r WHERE r.codice_interno = 'WEASYPRINT') AS render,
-  (SELECT f.id FROM documenti.tipi_file_documento f WHERE f.codice_interno = 'ALLEGATO')       AS allegato,
-  (SELECT emittente_fiscale_id FROM _e)                                                        AS em;
+  (SELECT f.id FROM documenti.tipi_file_documento f WHERE f.codice_interno = 'ALLEGATO')       AS allegato;
 
-CREATE TEMP TABLE _m ON COMMIT DROP AS
-WITH t AS (
-  INSERT INTO documenti.template_documenti (
-      tipo_documento_output_id, codice, codice_interno, descrizione,
-      sorgente_tipo_id, context_builder_code, emittente_fiscale_id, is_default, attivo)
-  SELECT tipo, 'PGTAP-FORMATI', 'pgtap-formati', 'Modello del test dei formati', sorg,
-         'PREVENTIVO', em, true, true
-    FROM _k
-  RETURNING id
-)
-SELECT id FROM t;
-
-CREATE TEMP TABLE _v ON COMMIT DROP AS
-WITH v AS (
-  INSERT INTO documenti.template_documenti_versioni (
-      template_documento_id, versione, stato, titolo, html_template,
-      render_engine_id, valido_dal, valido_al, versione_contesto)
-  SELECT (SELECT id FROM _m), 1, 'BOZZA', 'formati v1', '<html>formati</html>',
-         render, DATE '2026-01-01', NULL, 1
-    FROM _k
-  RETURNING id
-)
-SELECT id FROM v;
-
--- ⚠️ Una versione nasce in bozza ed esce dalla bozza solo dal verbo della
---   pubblicazione (guard dello stato, 20261116-02): la fixture lo percorre.
-SELECT documenti.fn_pubblica_template_documento_versione((SELECT id FROM _v), DATE '2026-01-01', 1, NULL);
-
+-- ⭐ La stampa la costruisce la fixture dbops.fn_pgtap_crea_stampa: il modello
+--   dell'azienda col suo verbo di pubblicazione (concede a chi chiama
+--   documenti_template_manage) e la stampa col suo PDF principale. Qui la stampa
+--   e' la premessa, non l'oggetto del test.
 CREATE TEMP TABLE _s ON COMMIT DROP AS
-SELECT dbops.fn_pgtap_stampa_con_pdf(format($i$
-    INSERT INTO documenti.documenti_generati (
-        tipo_documento_output_id, template_documento_id, template_versione_id,
-        sorgente_tipo_id, sorgente_uid, sorgente_riga, progressivo_sorgente,
-        titolo, nome_file, context_json, context_hash, template_hash, pdf_hash,
-        emittente_fiscale_id)
-    SELECT k.tipo, (SELECT id FROM _m), (SELECT id FROM _v), k.sorg,
-           (SELECT preventivo_uid FROM _src), NULL, 1,
-           'Stampa dei formati', 'pgtap-formati.pdf', '{"_meta": {"context_version": 1}}'::jsonb,
-           repeat('1', 64), repeat('2', 64), repeat('3', 64), k.em
-      FROM _k k$i$)) AS id;
+SELECT s.documento_generato_id AS id
+  FROM dbops.fn_pgtap_crea_stampa('PREVENTIVO', NULL,
+         (SELECT preventivo_uid FROM _src), (SELECT emittente_fiscale_id FROM _e)) s;
 
 CREATE FUNCTION pg_temp.insert_allegato(p_mime text, p_file text, p_ordinamento integer)
 RETURNS text LANGUAGE sql AS $f$

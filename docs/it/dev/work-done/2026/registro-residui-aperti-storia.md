@@ -1,6 +1,6 @@
 # Registro dei residui aperti — archivio delle voci chiuse
 
-> **Ultima revisione: 2026-12-21.** Archivio del
+> **Ultima revisione: 2026-12-22.** Archivio del
 > [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md): le voci che si sono chiuse, o che
 > sono passate a un brief, col testo che avevano nel registro il giorno in cui ne sono uscite. Il registro tiene solo
 > ciò che è aperto; il suo indice, una riga per voce, sta in `.codex/PROJECT_CONTEXT.md`.
@@ -17,6 +17,26 @@
 > chiusi, nel brief d'origine.
 
 ## Le voci chiuse
+
+### Le pagine `manual/` e le copie della fixture della stampa, residui della mail del documento stampato — uscite il 2026-12-22
+
+Chiuse dalla sessione DB il 2026-12-22, su richiesta di Tid, lo stesso giorno in cui la voce era nata dalla chiusura
+di `work-done/2026/brief-db-email-documenti-stampati.md`. Le pagine: ventisette pagine `manual/` nuove, una per ogni
+funzione e vista nata nel giro che non l'aveva (diciassette in `config`, otto in `script`, una in `documenti` e una in
+`dbops`), scritte dai COMMENT e dai pgTAP. Le copie: a guardarle, le copie vere erano **quattro** e non cinque, cioè i
+file in cui la stampa è la premessa e non l'oggetto del test: `documenti/test-documenti-generati-file`,
+`documenti/test-documenti-generati-eventi`, la coda di `documenti/test-documenti-vocabolari-forma-v1` e
+`rls/test-rls-documenti-satelliti`, portati su `dbops.fn_pgtap_crea_stampa` (esiti uguali prima e dopo sullo
+scratch). Restano a mano, perché la stampa è ciò che provano, `test-documenti-generati`,
+`test-documenti-stampa-e-storia-v1`, `test-sorgente-documenti-generati-v1`, `test-documenti-template-standard-v1` e
+`test-documenti-risoluzione-scarto-asset-v1`.
+
+- **le pagine `manual/` delle funzioni minori del giro** (§5-bis.1, «Debito dichiarato»): i verbi minori della bozza,
+    i guard del lotto E, le funzioni di visibilità del lotto D, `script.fn_get_sorgente_altre_parti`,
+    `script.fn_sorgente_colonna_parte`. Oggi le descrive il loro COMMENT. Quelle di `script` le copre anche la
+    revisione dello schema `script`;
+- **le copie a mano della fixture della stampa** (§5-bis.3): `dbops.fn_pgtap_crea_stampa` è nata nel giro, e cinque
+    pgTAP esistenti costruiscono ancora la stampa da sé. Regola del 2: vanno portati sulla fixture;
 
 ### La distinta del fondo fattura fuori lotto — uscita il 2026-12-21
 

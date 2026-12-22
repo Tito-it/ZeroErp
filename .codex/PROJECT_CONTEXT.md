@@ -6,6 +6,7 @@
 > In testa restano le righe di revisione degli ultimi quattro giorni; le più vecchie stanno nell'archivio
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
+> Ultima revisione: 2026-12-22, notte, più tardi (mail del documento stampato: chiusi due residui, le ventisette pagine `manual/` delle funzioni nuove del giro e le quattro copie a mano della fixture della stampa nei pgTAP; ne restano quattro nel registro).
 > Ultima revisione: 2026-12-22, notte, dopo (mail del documento stampato: chiusa e archiviata anche l'analisi madre, `work-done/2026/analisi-email-documenti-stampati.md`; la voce esce dai cantieri aperti, i residui restano al registro).
 > Ultima revisione: 2026-12-22, notte (mail del documento stampato: pgTAP verdi, collaudo a video e suite intera fatti; il brief DB è chiuso e archiviato in `work-done/2026/brief-db-email-documenti-stampati.md`, i suoi residui al registro; l'analisi madre la chiude Tid).
 > Ultima revisione: 2026-12-22 (mail del documento stampato: la colonna «Allegati» della lista delle mail, le due righe di seed scritte, provate sullo scratch e applicate su dbdev; la guida `gestione-mail` la dice).
@@ -357,7 +358,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-revisione-magazzino.md`**: i due ripieghi del BE dopo la Q27; la prova a video del ritiro e del pannello; il pulsante «Registra» acceso su un seriale che l'operatore non vede; i COMMENT con la marca «rev» di sei `script.fn_scope_ef_whitelist_via_*`
 - **L'analisi dei contratti: scadenze, non rinnovati, pricing** [BE/FE]
 - **Residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`**: il prefisso accorciato su tre tabelle; D-IM-7, DELETE_BLOCK resta in `a10`; due commenti `--` con un nome di trigger vecchio; il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente` [DB]
-- **Residui di `work-done/2026/brief-db-email-documenti-stampati.md`**: le pagine `manual/` delle funzioni minori del giro; le copie a mano della fixture della stampa; il contatore `tentativi` può scendere; il tempo riservato alla conferma non ha un tetto; le prove come applicazione non fatte; la mail proposta dopo l'emissione non ha un test suo in quattro drawer
+- **Residui di `work-done/2026/brief-db-email-documenti-stampati.md`**: il contatore `tentativi` può scendere; il tempo riservato alla conferma non ha un tetto; le prove come applicazione non fatte; la mail proposta dopo l'emissione non ha un test suo in quattro drawer
 - **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`**: le sequenze dei codici automatici; due registri della stessa azienda senza prefisso né suffisso
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 

@@ -12,6 +12,9 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-22, notte, dopo (dei residui di `brief-db-email-documenti-stampati` si chiudono le pagine
+> `manual/` e le copie della fixture della stampa: passano all'archivio; ne restano quattro).
+>
 > Ultima revisione: 2026-12-22, notte (chiuso `brief-db-email-documenti-stampati`: i suoi sei residui dichiarati
 > passano qui).
 >
@@ -518,12 +521,6 @@
 
 - **Residui di `work-done/2026/brief-db-email-documenti-stampati.md`** [DB, uno FE] (ereditati il 2026-12-22 dalla chiusura; l'analisi madre,
   `work-done/2026/analisi-email-documenti-stampati.md`, è chiusa lo stesso giorno senza residui suoi):
-  - **le pagine `manual/` delle funzioni minori del giro** (§5-bis.1, «Debito dichiarato»): i verbi minori della bozza,
-    i guard del lotto E, le funzioni di visibilità del lotto D, `script.fn_get_sorgente_altre_parti`,
-    `script.fn_sorgente_colonna_parte`. Oggi le descrive il loro COMMENT. Quelle di `script` le copre anche la
-    revisione dello schema `script`;
-  - **le copie a mano della fixture della stampa** (§5-bis.3): `dbops.fn_pgtap_crea_stampa` è nata nel giro, e cinque
-    pgTAP esistenti costruiscono ancora la stampa da sé. Regola del 2: vanno portati sulla fixture;
   - **il contatore `tentativi` può scendere** su una riga del registro che non ha un esito finale (§5-bis.3, lotto E):
     il guard giudica gli stati, non la monotonia. Non falsifica un invio concluso, allunga i tentativi;
   - **il tempo riservato alla conferma non ha un tetto** (§5-bis.3, lotto G): `email_invio_attesa_minuti` deve stare
