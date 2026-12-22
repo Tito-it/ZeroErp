@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/config/manual/fn_email_bozza_guard_limiti_allegati.md" %}
 # ⚙️ Funzione `fn_email_bozza_guard_limiti_allegati`
 
 ```sql

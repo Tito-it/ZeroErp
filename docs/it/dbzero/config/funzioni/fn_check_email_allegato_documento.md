@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/config/manual/fn_check_email_allegato_documento.md" %}
 # ⚙️ Funzione `fn_check_email_allegato_documento`
 
 ```sql

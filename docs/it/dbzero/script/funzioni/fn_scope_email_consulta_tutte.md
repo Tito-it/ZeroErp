@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_scope_email_consulta_tutte.md" %}
 # ⚙️ Funzione `fn_scope_email_consulta_tutte`
 
 ```sql

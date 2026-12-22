@@ -868,6 +868,18 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
   vuoto), prima di chiamare la check. Q-S-21 nomina solo la check: estendere la decisione alla madre lo dice Tid. ✅ Accolta la proposta (Tid, 2026-12-21). *Proposta della sessione DB:* sì, la
   madre usa l'errore di parametro come la check; il rifiuto resta, cambia il codice, e la ricaduta sul BE va nel §7. Il
   catalogo è allineato a ciò che il codice fa oggi.
+  ⚠️ **Superata il 2026-12-22, prima di scrivere** (Tid). La proposta, e prima ancora Q-S-21, contraddicono la guida
+  [Messaggi di Errore](../../guide/Messaggi-di-Errore-e-Generazione-Log.md) §«⛔ E nella seconda riga NON si riusa
+  `E_PARAMETRO_INVALIDO`» (D11): un guard che scatta solo per un chiamante rotto vuole un codice proprio, `TECNICO`
+  (500), e `E_PARAMETRO_INVALIDO` è un debito `DATO_ERRATO` (400) che non si riusa. Q-S-21 non l'aveva confrontata:
+  `scripts/guide_coinvolte.py` sugli oggetti dà solo `iva-risolutore-di-riga`, perché la guida degli errori nomina la
+  regola e non le funzioni. Tutti e due i guard scattano solo per un chiamante rotto: il BE chiede il motivo e verifica
+  che il movimento sia del titolo prima di chiamare la madre (`titoli_iva_service.annulla_movimento`, letto il
+  2026-12-22). ✅ **Decisione di Tid (2026-12-22):** nasce `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`, `TECNICO`, il
+  codice di invocazione dell'annullo, come ogni madre del plafond ha il suo (`E_TITOLO_IVA_CONSUMO_NON_INVOCABILE`,
+  `E_TITOLO_IVA_RESTITUZIONE_NON_INVOCABILE`). Lo sollevano i due guard della madre **e** quello della check, che
+  esce da `E_PARAMETRO_INVALIDO` con un changeSet nuovo: Q-S-21 è rivista. `E_TITOLO_IVA_ANNULLO_INCOERENTE` resta
+  alla sola coerenza della riga di annullo. Ricaduta sul BE nel §7.
 
 ### 8.2 Guide: residui di forma, per il giro dei metadati
 

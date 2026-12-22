@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/config/manual/fn_email_ambito_bozza.md" %}
 # ⚙️ Funzione `fn_email_ambito_bozza`
 
 ```sql

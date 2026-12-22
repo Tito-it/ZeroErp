@@ -176,7 +176,7 @@ search:
 - [fn_pgtap_crea_soggetto_pg](funzioni/fn_pgtap_crea_soggetto_pg.md) — Crea per un test un **soggetto persona giuridica già valido** — testata, dati societari, indirizzi obbligatori, contatto — dalle madri del dominio, in Italia o in un altro stato, e ne restituisce l'id. Al test basta passare la ragione sociale: natura, stato e partita IVA hanno un default.
 - [fn_pgtap_crea_soggetto_ruolo](funzioni/fn_pgtap_crea_soggetto_ruolo.md) — Assegna a un soggetto un **ruolo** (per esempio `CL`, `FO`, `GE`) già completo dei suoi indirizzi obbligatori, e restituisce l'id del soggetto ruolo.
 - [fn_pgtap_crea_sorgente](funzioni/fn_pgtap_crea_sorgente.md) — Fixture pgTAP: **una sorgente di prova**, cioè un tipo di documento che il catalogo non ha, costruita e non pescata. Restituisce l'id della sorgente.
-- [fn_pgtap_crea_stampa](funzioni/fn_pgtap_crea_stampa.md)
+- [fn_pgtap_crea_stampa](funzioni/fn_pgtap_crea_stampa.md) — Fixture dei pgTAP: la stampa emessa di un documento, in un colpo. Rende la stampa e il suo file principale.
 - [fn_pgtap_crea_trasferimento](funzioni/fn_pgtap_crea_trasferimento.md) — Fixture pgTAP: **un trasferimento in bozza fra i due magazzini dati**, dal verbo dell'operatore.
 - [fn_pgtap_crea_ubicazione](funzioni/fn_pgtap_crea_ubicazione.md) — Fixture pgTAP: **un'ubicazione del magazzino dato**, dal verbo dell'operatore.
 - [fn_pgtap_crea_veste](funzioni/fn_pgtap_crea_veste.md)
