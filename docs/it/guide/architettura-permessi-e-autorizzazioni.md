@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -228,7 +228,8 @@ ha. Un'area che `config.aree_funzionali` non ha, un'azione che
 `config.azioni_processo` non ha, un'azione **ritirata** e un'area **spenta**
 (`attivo = false`) sono negate anche a lui: un nome sbagliato in un chiamante
 si vede con qualunque utente, e cio' che e' spento e' spento per tutti. Con
-l'area si chiudono le sue azioni, anche quelle senza tetto, e i suoi oggetti. Restano prima
+l'area si chiudono le sue azioni, anche quelle senza tetto, e i suoi oggetti: anche un oggetto
+la cui area, quella che gli assegna `script.fn_area_di_oggetto`, il catalogo non ha. Restano prima
 di tutto anche il controllo di contesto (una sessione che non e' di veste
 operatore non ha livelli) e l'identita' operatore attiva.
 
@@ -668,8 +669,8 @@ il resolver deve sapere per conto di **quale veste** si sta risolvendo.
   livello minimo che l'azione dichiara (§3).
 * **SUPER_ADMIN bypass.** Se l'identita dell'utente ha un binding attivo a
   un profilo di tipo `SUPER_ADMIN`, la risoluzione restituisce `TUTTO`
-  su ogni area a catalogo e accesa, e concede ogni azione non ritirata di
-  quelle aree, senza consultare il resto della catena.
+  su ogni area a catalogo e accesa e sui suoi oggetti, e concede ogni azione
+  non ritirata di quelle aree, senza consultare il resto della catena.
   L'helper `script.fn_is_super_admin(auth_user_id)` espone il check in
   un'unica query STABLE. Il profilo e' di una **persona**: non si lega mai
   all'identita' tecnica di un processo (`E_SUPER_ADMIN_SU_VESTE_TECNICA`), e
@@ -1068,12 +1069,15 @@ un si' o un no. Tutte e tre applicano la catena del §3, nello stesso ordine:
    non ha livelli;
 2. l'**identita' operatore attiva**: senza, il livello e' `BLOCCATO` e
    l'azione e' negata;
-3. il **super admin**, che ha tutto;
-4. l'**override individuale** valido alla data operativa;
-5. l'**ereditato** dal profilo della sola veste `OPERATORE` (ad hoc, di
+3. il **catalogo**: un'area che `config.aree_funzionali` non ha, o che e'
+   spenta, e' `BLOCCATO` per tutti, con le sue azioni e i suoi oggetti; lo
+   stesso un'azione che il catalogo non ha o che e' ritirata;
+4. il **super admin**, che ha tutto cio' che il catalogo ha acceso;
+5. l'**override individuale** valido alla data operativa;
+6. l'**ereditato** dal profilo della sola veste `OPERATORE` (ad hoc, di
    reparto o di portale, in quest'ordine di priorita'), che danno
    `script.fn_get_permessi_ereditati_aree` / `_azioni`;
-6. il **default sicuro**: `BLOCCATO`, o azione negata.
+7. il **default sicuro**: `BLOCCATO`, o azione negata.
 
 Per l'oggetto e l'azione il risultato passa poi sotto il tetto dell'area. Le
 due catene col tetto le leggono da `fn_get_permessi_effettivi_oggetti` e

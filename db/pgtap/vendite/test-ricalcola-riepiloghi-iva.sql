@@ -502,16 +502,8 @@ WHERE id = (
     SELECT id
     FROM tmp_fattura_iva
   );
-DELETE FROM vendite.registri_fatturazione_progressivi
-WHERE registro_id = (
-    SELECT id
-    FROM tmp_reg_iva
-  );
-DELETE FROM vendite.registri_fatturazione
-WHERE id = (
-    SELECT id
-    FROM tmp_reg_iva
-  );
+-- ⛔ Il contatore e il registro non si cancellano piu' (DELETE_BLOCK sui
+--   contatori, brief-db-contatori-non-arretrano Q-2): li toglie il ROLLBACK.
 DELETE FROM config.iva_stati
 WHERE iva_id = (
     SELECT iva_id

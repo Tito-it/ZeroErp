@@ -1,0 +1,176 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I CONTATORI DEI REGISTRI NON ARRETRANO
+#   vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra, montato
+#   BEFORE INSERT OR UPDATE OF last_numero, ultima_data su
+#   vendite.registri_fatturazione_progressivi.
+#   Brief: brief-db-contatori-non-arretrano, Q-1, Q-5 e Q-6. Via di Tid, 2026-12-22.
+#
+#   Il motore va solo avanti, ma la tabella lasciava scrivere tutto. Il guard:
+#   - UPDATE: last_numero non scende; ultima_data non scende e non torna NULL
+#     (E_CONTATORE_NON_ARRETRA). Un numero piu' basso ridarebbe un numero gia'
+#     consegnato; una data piu' bassa abbasserebbe il pavimento del cancello
+#     delle date (vendite.fn_get_pavimento_sequenza);
+#   - INSERT: last_numero almeno al seme del secchio (E_CONTATORE_SOTTO_IL_SEME),
+#     letto da vendite.fn_seme_secchio_progressivo sotto il lock della
+#     sequenza, come fa il motore.
+#   Gli altri due punti del brief non stanno qui: la cancellazione la ferma
+#   DELETE_BLOCK (Q-2), la chiave LOCK_COLUMNS (Q-3), dichiarati nei registri del
+#   framework e montati dal runner.
+#
+#   La porta di manutenzione zeroerp.maintenance_progressivi passa da
+#   script.fn_porta_manutenzione_aperta: apre al solo migratore e lascia la
+#   traccia in dbops.porte_manutenzione_passaggi (Q-6). E' la stessa porta del
+#   blocco del DELETE.
+#
+#   LA FASE: a10, guard del valore nuovo. Non a03: il valore cambia, sale. Il
+#   lucchetto della chiave (a03) parla prima. Il nome accorcia la descrizione e
+#   scrive gli eventi in iniziali: col nome intero della tabella supererebbe i
+#   63 caratteri.
+#   UPDATE OF e non WHEN: nessun altro trigger BEFORE della tabella scrive
+#   last_numero o ultima_data, e il corpo confronta i valori, quindi un
+#   salvataggio identico passa.
+#
+#   I seed che attraversano il guard su un database da zero: 20260825-10
+#   (80_data) porta ultima_data da NULL a una data, e passa. 20260831-39
+#   (00_schema) gira prima che il trigger esista.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261222-03-create-trgfn-progressivi-guard-non-arretra-mctit.yaml
+
+  - changeSet:
+      id: 20261222-03-create-trgfn-progressivi-guard-non-arretra
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I contatori dei registri non arretrano: guard BEFORE INSERT OR UPDATE su
+        vendite.registri_fatturazione_progressivi. brief-db-contatori-non-arretrano Q-1, Q-5, Q-6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SET search_path TO 'pg_catalog', 'public'
+              AS $function$
+              DECLARE
+                  v_seme vendite.registri_fatturazione_progressivi.last_numero%TYPE;
+                  -- ⛔ NUDO: e' il NOME della colonna da accendere nel form, non
+                  --   un suo valore. Non c'e' niente da ancorare.
+                  v_campo text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un contatore di registro va solo avanti, da qualunque
+                  --   strada lo si scriva.
+                  --
+                  -- ⭐ La regola e' sulla tabella e non nel motore: il motore
+                  --   non scende mai, ma un UPDATE, un INSERT o un DELETE
+                  --   diretti non passano da lui.
+                  -- ⚠️ NULL::uuid al log: questo trigger (a10) ordina prima del
+                  --   gen_tx_id, e il tx_id della riga sarebbe quello vecchio.
+                  -- =========================================================
+
+                  IF TG_OP = 'INSERT' THEN
+                      -- ⚠️ Una chiave incompleta non e' affar suo: la rifiutano
+                      --   il NOT NULL e la FK, ciascuno col suo errore.
+                      IF num_nulls(NEW.registro_id, NEW.anno, NEW.serie, NEW.last_numero) > 0 THEN
+                          RETURN NEW;
+                      END IF;
+
+                      -- ⭐ Il lock prima del seme, come il motore: senza, un
+                      --   INSERT concorrente con una numerazione leggerebbe il
+                      --   massimo di prima. Dentro il motore il lock e' gia'
+                      --   preso, e riprenderlo nella stessa transazione e' un
+                      --   no-op.
+                      PERFORM vendite.fn_blocca_sequenza_progressivo(NEW.registro_id, NEW.serie);
+                      v_seme := vendite.fn_seme_secchio_progressivo(NEW.registro_id, NEW.anno, NEW.serie);
+
+                      IF NEW.last_numero < v_seme
+                         AND NOT script.fn_porta_manutenzione_aperta(
+                                     'zeroerp.maintenance_progressivi', TG_RELID, TG_OP, NEW.id::text) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'trgfn_registri_fatturazione_progressivi_guard_non_arretra',
+                              'E_CONTATORE_SOTTO_IL_SEME',
+                              jsonb_build_object(
+                                  'campo',       'last_numero',
+                                  'registro_id', NEW.registro_id,
+                                  'anno',        NEW.anno,
+                                  'serie',       NEW.serie,
+                                  'last_numero', NEW.last_numero,
+                                  'seme',        v_seme),
+                              NULL::uuid,
+                              NEW.last_numero::text,
+                              v_seme::text);
+                      END IF;
+
+                      RETURN NEW;
+                  END IF;
+
+                  -- UPDATE. ⭐ Si confrontano i valori: UPDATE OF scatta anche a
+                  --   valore invariato, e un salvataggio identico passa.
+                  -- ⚠️ ultima_data NULL vuol dire «non e' ancora uscito niente»:
+                  --   da NULL a una data e' un passo avanti, da una data a NULL
+                  --   e' tornare indietro.
+                  v_campo := CASE
+                      WHEN NEW.last_numero < OLD.last_numero THEN 'last_numero'
+                      WHEN OLD.ultima_data IS NOT NULL
+                       AND (NEW.ultima_data IS NULL OR NEW.ultima_data < OLD.ultima_data)
+                      THEN 'ultima_data'
+                  END;
+
+                  IF v_campo IS NOT NULL
+                     AND NOT script.fn_porta_manutenzione_aperta(
+                                 'zeroerp.maintenance_progressivi', TG_RELID, TG_OP, OLD.id::text) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'trgfn_registri_fatturazione_progressivi_guard_non_arretra',
+                          'E_CONTATORE_NON_ARRETRA',
+                          jsonb_build_object(
+                              'campo',           v_campo,
+                              'registro_id',     OLD.registro_id,
+                              'anno',            OLD.anno,
+                              'serie',           OLD.serie,
+                              'last_numero',     OLD.last_numero,
+                              'last_numero_new', NEW.last_numero,
+                              'ultima_data',     OLD.ultima_data,
+                              'ultima_data_new', NEW.ultima_data),
+                          NULL::uuid,
+                          -- La frase non ha valori; il VARIADIC ne chiede uno,
+                          -- e porta la colonna, come i lucchetti.
+                          v_campo);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra()
+              IS 'Guard _a10_ su vendite.registri_fatturazione_progressivi, BEFORE INSERT OR UPDATE OF last_numero, ultima_data: un contatore di registro va solo avanti. In UPDATE rifiuta con E_CONTATORE_NON_ARRETRA un last_numero che scende e una ultima_data che scende o torna NULL: il primo ridarebbe un numero gia'' consegnato, la seconda abbasserebbe il pavimento del cancello delle date. In INSERT rifiuta con E_CONTATORE_SOTTO_IL_SEME un last_numero sotto il seme del secchio (vendite.fn_seme_secchio_progressivo), letto sotto il lock della sequenza (vendite.fn_blocca_sequenza_progressivo) come fa il motore. Confronta i valori: un salvataggio identico passa. La porta di manutenzione zeroerp.maintenance_progressivi apre al solo migratore (script.fn_porta_manutenzione_aperta), con la traccia in dbops.porte_manutenzione_passaggi. La cancellazione e la chiave del contatore non sono qui: le fermano DELETE_BLOCK e LOCK_COLUMNS. Il contesto porta campo, la colonna che arretra.';
+
+              DROP TRIGGER IF EXISTS trg_registri_fatturazione_progressivi_a10_non_arretra_iu
+                  ON vendite.registri_fatturazione_progressivi;
+              CREATE TRIGGER trg_registri_fatturazione_progressivi_a10_non_arretra_iu
+                  BEFORE INSERT OR UPDATE OF last_numero, ultima_data
+                  ON vendite.registri_fatturazione_progressivi
+                  FOR EACH ROW
+                  EXECUTE FUNCTION vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: togliere il guard riaprirebbe le scritture che ridanno
+              -- un numero gia' consegnato.
+              SELECT 1;

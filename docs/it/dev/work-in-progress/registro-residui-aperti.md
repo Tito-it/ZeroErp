@@ -12,6 +12,13 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-22 (chiuso `brief-db-contatori-non-arretrano`: due decisioni di Tid passano qui; la
+> fattura numerata e non inviata ha il suo brief).
+>
+> Ultima revisione: 2026-12-21, sera (verifica delle voci sul codice: chiusa la distinta del fondo fattura fuori
+> lotto, S-B8 della revisione di `pagamenti`; del prefisso accorciato restano tre tabelle su otto, le altre cinque
+> rinominate da `20261221-39`. Le due parti passano all'archivio).
+>
 > Ultima revisione: 2026-12-21 (chiusa la scala di `vendite_contabili_righe.importo`, già nel DB: la voce passa all'archivio).
 >
 > Ultima revisione: 2026-12-14 (i debiti di `brief-db-accessi-area-clienti` sono chiusi col loro brief: la voce
@@ -325,15 +332,6 @@
   coda minore: `scripts/sql/check_db_role_access.sql` esclude `maintenance` per intero
   (§3.4, da verificare). L'altra, `maintenance.test_pgagent_log`, è chiusa: la tabella è
   ritirata dal `20261111-23`
-- **La distinta del fondo fattura fuori lotto** (DB, ereditata il 2026-09-17
-  dalla chiusura di `work-done/2026/brief-db-distinta-numerata-sul-registro.md`,
-  §4-bis.19): `fn_sync_contabili_fondo_fattura` passa `p_lotto_id = NULL` se la
-  fattura non è in nessun lotto, e la distinta del fondo cade al **livello 3**
-  di `fn_get_emittente_distinta` (l'emittente di chi agisce) invece che a
-  quello della fattura — per l'admin globale in «tutti» è un
-  `E_CONTABILE_EMITTENTE_OBBLIGATORIO` in mezzo alla pipeline. La strada è che
-  la madre dei fondi passi `p_emittente_fiscale_id` dall'emittente della
-  **fattura**. Da decidere con Tid, un changeSet
 - **Su quale documento si può registrare un incasso** (DB, **Q-4**, ereditata
   il 2026-09-18 da `work-done/2026/brief-db-distinta-ricerca-rate.md`, registro del 18-09): Tid vuole nel picker
   delle rate «solo le definitive, inviate a SDI — ma faremo poi». È un
@@ -492,10 +490,10 @@
   chiusura, §12; verificati aperti lo stesso giorno sul catalogo di dbdev). Nessuno bloccante: ognuno si chiude
   quando un cantiere riapre gli oggetti, non con un giro suo. Il dettaglio dei giri d'origine è nell'archivio
   `work-done/2026/brief-db-immutabilita-parla-per-prima-storia.md`:
-  - **il prefisso accorciato su otto tabelle** (§9.3, decisione di Tid del 2026-12-06): `offerte_eccezioni`,
-    `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp`, `contrighe_comp`, `tfhe`, `listrighe_comp`,
+  - **il prefisso accorciato su tre tabelle** (§9.3, decisione di Tid del 2026-12-06): `tfhe`, `listrighe_comp`,
     `stiva_movimenti`. Il prefisso ordina dopo il nome intero, quindi non cambia chi parla sull'immutabilità.
-    Prendono il nome intero quando un cantiere riapre i loro trigger (`uom_conversioni` chiuso dal `20261207-47`);
+    Prendono il nome intero quando un cantiere riapre i loro trigger (`uom_conversioni` chiuso dal `20261207-47`;
+    le eccezioni d'offerta e i componenti dei quattro documenti dal `20261221-39`, archivio);
   - **D-IM-7, DELETE_BLOCK resta in `a10`** (§9.3): eccezione dichiarata alla norma della fase
     (`linee-guida-trigger`). Si sposta quando un cantiere riapre l'automazione;
   - **due commenti `--` con un nome di trigger vecchio** (§9.6): in `anagrafiche.trgfn_efba_guard_storia_emittente`
@@ -504,6 +502,16 @@
   - **il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente`** (§10.9) dice ancora «la coppia si cambia solo in
     bozza (lock di testata)»: vero per `istanza_utility_id`, mentre la utility non si cambia mai e la ferma il
     lucchetto. Si corregge al prossimo giro che ricrea la funzione.
+
+- **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`** [DB] (ereditati il 2026-12-22 dalla chiusura,
+  §3.4). La fattura numerata e non inviata non è qui: ha il suo brief,
+  `work-in-progress/brief-db-fattura-numerata-non-inviata.md`, aperto e non iniziato. Restano due decisioni di Tid:
+  - **le sequenze dei codici automatici** (`config.sistema_codici`, `script.fn_generate_codice`): un `setval` le
+    abbassa come un `UPDATE` abbassava un contatore, ma non sono righe e un trigger non le vede. Da decidere se
+    vanno presidiate, e come;
+  - **due registri della stessa azienda senza prefisso né suffisso**: il vincolo parziale sulla coppia
+    prefisso+suffisso li lascia convivere, e i loro numeri hanno la stessa forma. Un registro nuovo parte da 1, e il
+    suo seme non guarda gli altri registri. Da decidere se il vincolo li deve rifiutare.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

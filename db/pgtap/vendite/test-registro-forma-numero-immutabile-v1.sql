@@ -4,9 +4,10 @@
 -- Test: vendite.trgfn_registri_fatturazione_guard_forma_numero  (20260901-03)
 --       script.fn_check_registro_forma_modificabile             (20260901-02)
 --       Piano: brief-be-fe-crud-registri-di-numerazione, sezione 8
+--       Le cifre in aumento: 20261221-41, 20261221-42 (brief-db-revisione-script §8.1)
 -- rev 2026-10-20 (brief-db-grammatica-unica-documenti §13, 2c/2d): la famiglia della bolla e' DDT_VENDITA.
 -- ------------------------------------------------------------
--- Elenco test (plan 8):
+-- Elenco test (plan 13):
 -- 1) ⭐ Registro che non ha mai numerato: la check risponde []
 -- 2) ⭐ ...e il cambio di forma passa davvero (il gemello positivo)
 -- 3) ⛔ Dopo il primo numero: la check nomina HA_NUMERATO, e solo quello
@@ -15,6 +16,11 @@
 -- 6) ⭐ Il no-op passa: un UPDATE che NOMINA la colonna senza cambiarla
 -- 7) ⭐ serie_default resta FUORI dal divieto
 -- 8) ⭐⭐ STRUTTURALE (§12.5.2): il guard NON contiene il predicato
+-- 9) ⭐ La check ammette le cifre in aumento...
+-- 10) ⛔ ...e non le stesse cifre, che non sono un aumento
+-- 11) ⭐ Il guard lascia aumentare le cifre di un registro che ha numerato
+-- 12) ⛔ ...ma non diminuirle
+-- 13) ⛔ ...ne' aumentarle insieme a un cambio di prefisso
 --
 -- Scopo:
 --   ⛔ Dal 2026-08-31 la forma del numero — prefisso, suffisso,
@@ -61,7 +67,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(8);
+SELECT plan(13);
 
 -- ============================================================
 -- Fixture: un registro DDT nuovo, con una forma sua e nessun numero
@@ -197,6 +203,44 @@ SELECT is(
                 AND p.proname = 'trgfn_registri_fatturazione_guard_forma_numero') q),
     true,
     '8) Il guard CHIAMA la check e non contiene il predicato (§12.5.2)');
+
+-- ============================================================
+-- 9-13) ⭐ Le cifre si possono aumentare, e solo quello
+-- ============================================================
+-- ⭐ Con prefisso, suffisso e anno invariati un numero con una cifra in piu'
+--   non uguaglia uno gia' consegnato: e' la via d'uscita di un registro che
+--   finisce le cifre. Il registro qui ha 7 cifre e ha gia' numerato (test 3).
+SELECT is(
+    (SELECT script.fn_check_registro_forma_modificabile(t.registro_id, 8) FROM tmp_frm t),
+    '[]'::jsonb,
+    '9) La check ammette le cifre in aumento su un registro che ha numerato');
+
+SELECT is(
+    (SELECT string_agg(m ->> 'reason', ',')
+       FROM tmp_frm t,
+            LATERAL jsonb_array_elements(
+                script.fn_check_registro_forma_modificabile(t.registro_id, 7)) m),
+    'HA_NUMERATO',
+    '10) ...e non le stesse cifre: non sono un aumento');
+
+SELECT lives_ok(
+    format('UPDATE vendite.registri_fatturazione SET lunghezza_numero = 8 WHERE id = %s',
+           (SELECT registro_id FROM tmp_frm)),
+    '11) Il guard lascia aumentare le cifre di un registro che ha numerato');
+
+SELECT throws_ok(
+    format('UPDATE vendite.registri_fatturazione SET lunghezza_numero = 6 WHERE id = %s',
+           (SELECT registro_id FROM tmp_frm)),
+    'P0001',
+    NULL,
+    '12) ...ma non diminuirle: un numero tagliato ripeterebbe uno gia'' dato');
+
+SELECT throws_ok(
+    format('UPDATE vendite.registri_fatturazione SET lunghezza_numero = 9, prefisso = ''ZQK'' WHERE id = %s',
+           (SELECT registro_id FROM tmp_frm)),
+    'P0001',
+    NULL,
+    '13) ...ne'' aumentarle insieme a un cambio di prefisso');
 
 SELECT * FROM finish();
 

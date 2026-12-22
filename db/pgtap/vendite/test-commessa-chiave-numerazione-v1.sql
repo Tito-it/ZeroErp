@@ -73,6 +73,7 @@ SELECT is(
 -- ⭐ Nessun elenco a mano: la sigla si legge dall'emittente DEL REGISTRO
 --   dichiarato sulla riga, l'anno dalla colonna. Se il codice non li contiene,
 --   la stringa e le colonne raccontano due cose diverse.
+-- ⚠️ Nove cifre o piu': il registro le puo' aumentare (20261221-41).
 -- ⚠️ Solo sui codici del formato nuovo: quelli anteriori al 2026-08-31 erano
 --   `CMM-<timestamp>-<md5>` e non portano nessun asse — sono storia, e
 --   pretendere che la rispettino sarebbe chiedere al passato di essere il
@@ -82,7 +83,7 @@ SELECT is(
        FROM vendite.commesse c
        JOIN vendite.registri_fatturazione r  ON r.id = c.registro_id
        JOIN anagrafiche.emittenti_fiscali ef ON ef.soggetto_ruolo_id = r.emittente_soggetto_ruolo_id
-      WHERE c.codice ~ '^CMM-[A-Za-z0-9]+-[0-9]{4}-[0-9]{9}$'
+      WHERE c.codice ~ '^CMM-[A-Za-z0-9]+-[0-9]{4}-[0-9]{9,}$'
         AND (c.codice NOT LIKE '%' || ef.codice || '%'
              OR c.codice NOT LIKE '%' || c.anno::text || '%')),
     0,

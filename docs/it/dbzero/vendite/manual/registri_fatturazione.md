@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.registri_fatturazione`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -228,7 +228,9 @@ volte, ed è la ragione per cui l'elenco qui sopra ha una data.
 del numero**, e oggi si fa senza spegnere niente: `prefisso`, `suffisso` e
 `lunghezza_numero` sono colonne di questo registro e si modificano. Ciò che
 cambia da lì in avanti riguarda i documenti nuovi; quelli già numerati restano
-com'erano, che è esattamente il comportamento voluto.
+com'erano, che è esattamente il comportamento voluto. Dopo il primo numero
+consegnato si possono solo **aumentare le cifre**, lasciando il resto della forma
+com'è (`E_REGISTRO_FORMA_NUMERO_IMMUTABILE` per tutto il resto).
 
 ⚠️ **Resta vero il contrario di prima:** l'unico registro che si può spegnere è
 quello che non ha mai numerato niente — cioè quello che nessuno ha bisogno di
@@ -267,7 +269,7 @@ stava altrove, in `config.sistema_codici`. Oggi sta qui:
 | --- | --- |
 | `prefisso` | ciò che precede il numero. Vuoto è legittimo, e vuol dire «nessun prefisso» |
 | `suffisso` | ciò che lo segue. Nato insieme al prefisso, per non doverlo aggiungere dopo |
-| `lunghezza_numero` | quante cifre ha la parte numerica. `NOT NULL`, default 7; la commessa ne usa 9 |
+| `lunghezza_numero` | quante cifre ha la parte numerica. `NOT NULL`, default 7; la commessa ne usa 9. Un progressivo con più cifre non si numera: `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE` |
 
 #### ⭐ Default e effettivo: due sedi, un ruolo ciascuna
 

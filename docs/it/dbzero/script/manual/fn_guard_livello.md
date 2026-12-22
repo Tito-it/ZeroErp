@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_guard_livello`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,7 +34,7 @@ Il verbo dichiara l'**oggetto**, non l'area: l'area la ricava `script.fn_area_di
 
 ### ⭐ La regola è quella del backend, tetto d'area compreso
 
-Il livello lo decide `script.fn_resolve_livello_oggetto`, la stessa funzione che usa il backend: contesto della veste, identità OPERATORE attiva, super admin, poi il più restrittivo fra l'eccezione dell'utente sull'oggetto e il livello della sua area. L'area conta **sempre**: un'eccezione sull'oggetto può solo restringere, mai allargare oltre l'area.
+Il livello lo decide `script.fn_resolve_livello_oggetto`, la stessa funzione che usa il backend: contesto della veste, identità OPERATORE attiva, l'area dell'oggetto a catalogo e accesa, super admin, poi il più restrittivo fra l'eccezione dell'utente sull'oggetto e il livello della sua area. L'area conta **sempre**: un'eccezione sull'oggetto può solo restringere, mai allargare oltre l'area.
 
 ---
 
@@ -45,6 +45,7 @@ Il livello lo decide `script.fn_resolve_livello_oggetto`, la stessa funzione che
 | il livello di chi agisce arriva al minimo | niente: il verbo prosegue |
 | il livello è sotto il minimo | `E_PERMESSO_NEGATO`, lo stesso codice del backend |
 | chi agisce è in una veste che non è OPERATORE | `E_PERMESSO_NEGATO` |
+| l'area dell'oggetto non è a catalogo o è spenta | `E_PERMESSO_NEGATO`, anche al super admin |
 | nessun utente in sessione, oggetto o minimo mancanti | `E_PERMESSO_NEGATO`: nel dubbio, no |
 
 ⚠️ **I livelli sono ordinati al contrario di come si leggono**: nel database `TUTTO` viene prima di `LETTURA`, che viene prima di `BLOCCATO`. «Arrivare al minimo» vuol dire avere un livello uguale o precedente. Il pgTAP controlla tutti e due i versi, perché un confronto scritto al contrario concederebbe tutto a chi è bloccato.
@@ -61,7 +62,7 @@ L'utente arriva come parametro: il verbo lo legge con `script.fn_utente_di_sessi
 
 ### Codici errore
 
-* `E_PERMESSO_NEGATO` — livello sotto il minimo, veste che non è OPERATORE, oppure utente, oggetto o minimo mancanti.
+* `E_PERMESSO_NEGATO` — livello sotto il minimo, veste che non è OPERATORE, area dell'oggetto fuori catalogo o spenta, oppure utente, oggetto o minimo mancanti.
 
 ---
 
@@ -77,6 +78,7 @@ L'utente arriva come parametro: il verbo lo legge con `script.fn_utente_di_sessi
 
 * 2026-09-25 — nasce col verbo generico del pannello di configurazione.
 * 2026-10-04 — la regola che applica riceve il tetto d'area: l'eccezione sull'oggetto non allarga più il livello dell'area.
+* 2026-12-22 — il super admin è rifiutato, come ogni operatore, su un oggetto la cui area non è a catalogo: prima passava.
 
 ---
 

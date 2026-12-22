@@ -1,11 +1,19 @@
 # Brief DB — Revisione dello schema `script`: la documentazione, il codice contro la doc, i duplicati e i building block
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-21
+## ⏭️ Chi riparte — aggiornato al 2026-12-22
 
-**Riparte la sessione DB col resto della riga 5**, nell'ordine suo, prima tutto il DB e poi il BE (Tid, 2026-12-21).
-Restano a Tid le tre domande del §8.1, con la proposta della sessione DB accanto a ciascuna.
-*Prima, 2026-12-21:* D-21 con D-1, D-7 e Q-S-14 (riga 5-bis) è chiuso: `20261221-35` … `-39` verificati da un'altra
-sessione, applicati, pgTAP verdi col runner, doc auto-generata rigenerata. D-3 e il ritiro dei morti senza dipendenze (righe 2-bis e 4) sono chiusi: `20261221-28` … `-34`
+**Riparte la sessione DB, col via di Tid, con l'errore
+di parametro nella madre dell'annullo del titolo IVA, l'ultima proposta del §8.1, e il resto della riga 5, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il team FE ha la richiesta delle cifre in aumento
+(§7), il team BE la rigenerazione delle policy d'errore per `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE` (§7).
+*Prima, 2026-12-22:* il super admin su un oggetto la cui area non è a catalogo ha BLOCCATO come tutti: `20261221-43`
+scritto, provato sullo scratch, verificato, applicato (dbdev e scratch), pgTAP verde col runner, doc auto-generata
+rigenerata; pagine e guida aggiornate, committato (§8.1).
+*Prima, 2026-12-22:* il numero del documento che finisce le cifre si ferma, e le cifre di un registro che ha già
+numerato si possono aumentare (riga 5-ter): `20261221-40` … `-42` verificati, applicati, pgTAP verdi col runner, doc
+auto-generata rigenerata, committati.
+*Prima, 2026-12-21:* Tid ha accolto le tre proposte del §8.1, nell'ordine dalla più grave. D-21 con D-1, D-7 e Q-S-14
+(riga 5-bis) è chiuso: `20261221-35` … `-39` verificati da un'altra sessione, applicati, pgTAP verdi col runner, doc
+auto-generata rigenerata, committati (`d97340618`). D-3 e il ritiro dei morti senza dipendenze (righe 2-bis e 4) sono chiusi: `20261221-28` … `-34`
 applicati, pgTAP verdi col runner, doc auto-generata rigenerata, committati.
 *Prima, 2026-12-21:* ripartiva la sessione DB con D-3. La metà BE/FE del giro 1b e le chiavi di D-3 sono committate (`07e77d46b`, riga 3-bis, §7) e sono nel branch DB. L'area spenta (Q-S-23, riga 3-ter) è applicata e committata (2026-12-21).
 Il giro 1b è applicato (2026-12-21): 21 changeSet, `20261221-01` … `-21`, e due righe di catalogo per
@@ -32,7 +40,10 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 | 3-ter | ✅ Tid | Q-S-23, l'area spenta: applicato `20261221-22`, `-23`, `-24`, `script/test-permessi-tetto-area-v1.sql` verde col runner, doc auto-generata rigenerata, commit (2026-12-21) | §4.5, fase 5 | — |
 | 4 | ✅ Tid | Il ritiro dei morti che non dipendono da niente: applicato `20261221-30` … `-34`, pgTAP verdi col runner, doc auto-generata rigenerata, commit (2026-12-21) | §4.3, fase 5 | — |
 | 5 | sessione DB | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21) | §4.4, fase 5 | per Q-S-1 la richiesta al BE (§7) |
-| 5-bis | Tid | D-21 con D-1, D-7 e Q-S-14: `20261221-35` … `-39` e tre righe di catalogo, scritti, verificati, applicati, pgTAP verdi col runner, doc rigenerata (2026-12-21) | §4.4, fase 5 | commit |
+| 5-bis | ✅ Tid | D-21 con D-1, D-7 e Q-S-14: `20261221-35` … `-39` e tre righe di catalogo, scritti, verificati, applicati, pgTAP verdi col runner, doc rigenerata, commit `d97340618` (2026-12-21) | §4.4, fase 5 | — |
+| 5-ter | ✅ Tid | Il numero del documento che finisce le cifre si ferma, e le cifre si aumentano: `20261221-40` … `-42`, due righe di catalogo nuove e un messaggio riscritto, scritti, verificati, applicati, pgTAP verdi col runner, doc rigenerata, commit (2026-12-22) | §8.1, fase 5 | — |
+| 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate | §7 | — |
+| 5-quinquies | ✅ Tid | Il super admin su un oggetto fuori catalogo: `20261221-43` applicato, `script/test-permessi-tetto-area-v1.sql` verde col runner, doc auto-generata rigenerata, commit (2026-12-22) | §8.1, fase 5 | — |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 4, 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
@@ -77,6 +88,13 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 > `contratto-guc-app` e le linee guida §10.3 parlano degli adattatori come famiglia, e tredici restano;
 > `riclassificazione-vie` descrive la fusione delle vie, non la risalita ritirata. Le altre nominano oggetti che non cambiano. Nessuna
 > contraddetta.
+> Il super admin su un oggetto fuori catalogo (2026-12-22): sugli oggetti della catena degli oggetti lo script dà una
+> guida e una nota. `architettura-permessi-e-autorizzazioni` **coerente** in §3 (il super admin passa su ciò che il
+> catalogo ha, e con l'area si chiudono i suoi oggetti: era il codice a non raggiungerla) e **indietro** in §6.1 e §7.3,
+> dove il catalogo non precedeva il super admin: aggiornata nello stesso giro. La nota `anagrafiche/_identificativo-fiscale`
+> **coerente**: nomina il resolver dei soggetti, che ha un'area a catalogo. Orfana
+> `fn_get_user_object_permissions_map`: è un dettaglio interno della mappa di `/me/`, non un concetto di dominio.
+> Nessuna contraddetta.
 > D-21 (2026-12-21): sugli oggetti toccati lo script dà 7 guide e nessuna nota. **Indietro**, aggiornate nello stesso
 > giro: `gestione-listini` §6.1 (il guard unico), `gestione-preventivi` (quando parla `E_DOC_COMPONENTE_OBBLIGATORIO`) e
 > `distinta-dei-kit`, che lo script non trovava: non diceva che un obbligatorio non si toglie dal documento. **Coerenti**:
@@ -116,6 +134,14 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le fasi 1-3
     componente obbligatorio, che sta sulle stesse tabelle: [x] censito chi scrive, [x] scritto, [x] provato sullo
     scratch, [x] pagine e guide, [x] verifica critica, [x] applicato da Tid, [x] pgTAP col runner, [x] doc rigenerata
     (2026-12-21)
+  * [ ] Le tre proposte del §8.1 accolte da Tid (2026-12-21), dalla più grave:
+    * [x] Il numero del documento che finisce le cifre, e le cifre in aumento: [x] scritto, [x] provato sullo scratch,
+      [x] pagine e guida, [x] verifica critica (2026-12-21), [x] applicato da Tid, [x] pgTAP col runner, [x] doc
+      rigenerata (2026-12-22)
+    * [x] Il super admin su un oggetto fuori catalogo: [x] censito chi chiama, [x] scritto, [x] provato sullo scratch,
+      [x] pagine e guida (2026-12-22), [x] verifica critica, [x] applicato da Tid (2026-12-22; il corpo vivo è identico
+      al file), [x] pgTAP col runner, [x] doc rigenerata (2026-12-22)
+    * [ ] L'errore di parametro nella madre dell'annullo del titolo IVA
   * [ ] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
   * [ ] Le altre sedi uniche del §3.3
   * [ ] La misura di Q-S-2 (il costo della veste di sessione nelle policy) e l'allineamento delle 7 funzioni
@@ -673,6 +699,20 @@ Nessuna nel giro 0. Le note per i giri dopo:
   riga 277 (`E_COMPONENTE_PREZZO_PENDENTE` parla ancora di emissione). `purge_componenti_riga` in
   `backend/apps/vendite/db/_componenti_repo_mixin.py` non ha chiamanti e ora sarebbe rifiutata sugli obbligatori: si
   ritira;
+* Le cifre in aumento (§8.1, `20261221-41`, `-42`), **al team FE**, applicate il 2026-12-22: in
+  `frontend/src/amministrazione/components/RegistroNumerazioneDrawer.vue` il campo delle cifre è disabilitato quando la
+  forma è bloccata (`formaBloccata`), e il payload non le manda. Va abilitato anche a forma bloccata, col minimo alle
+  cifre di adesso più una, e mandato nel payload. Il DB rifiuta ogni altro cambio. Il motivo del blocco, con la sua
+  `reason_key`, resta quello di oggi; il testo di `E_REGISTRO_FORMA_NUMERO_IMMUTABILE` cambia nel catalogo. Cambia
+  anche il testo della chiave `amministrazione.registri_fatturazione.forma_blocco.ha_numerato` in
+  `frontend/src/locales/it.json` e `en.json`: dice che la forma «non si può più cambiare», e accanto al campo delle
+  cifre abilitato va detto che si possono solo aumentare. ⚠️ Dopo un aumento lo stesso registro ha numeri di
+  lunghezze diverse: una lista che li ordina come stringa li mette fuori progressione. Il BE non cambia: la chiamata
+  a un argomento della check resta valida;
+* Il numero del documento che finisce le cifre (§8.1, `20261221-40`): codice nuovo `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE`,
+  TECNICO, applicato il 2026-12-22. Si rigenera `backend/apps/core/services/error_policies_generated.py`, e il testo di ripiego
+  va in `backend/apps/core/services/error_messages_fallback.py`, come per `E_CODICE_CIFRE_ESAURITE`. Nessun percorso
+  cambia: il documento che prima riceveva un numero tagliato ora riceve l'errore;
 * Q-S-4 e Q-S-2 cambiano contratti letti dal backend: se decisi, la richiesta al team BE/FE si scrive col percorso intero;
 * Q-S-1 (aggiunta il 2026-12-20, mancava): il BE chiama un adattatore vivo, `fn_scope_ef_whitelist_via_sr`, in
   `pagamenti_repository.py` (riga 1969 al 2026-12-20), e ha i modelli Django delle due tabelle del registro in
@@ -767,13 +807,57 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
   toglievano. L'esito è nel §4.5.
 * `fn_get_permessi_effettivi_oggetti` (verifica del 2026-12-21): il super admin riceve `TUTTO` anche su un oggetto che
   il catalogo non ha, mentre ogni altro operatore è `BLOCCATO`. È lo stesso tema di Q-S-7, che nomina azioni e aree.
-  **Domanda per Tid**: la regola vale anche per gli oggetti? *Proposta della sessione DB:* sì, fuori catalogo è
+  **Domanda per Tid**: la regola vale anche per gli oggetti? ✅ Accolta la proposta (Tid, 2026-12-21). *Proposta della sessione DB:* sì, fuori catalogo è
   `BLOCCATO` per tutti, perché un nome sbagliato si vede subito e non solo quando prova un operatore normale.
+  ✅ **Chiusa:** `20261221-43`, scritto, provato sullo scratch, applicato, pgTAP verde col runner, doc rigenerata e
+  committato il 2026-12-22. «Fuori catalogo» è l'oggetto la cui
+  area, quella di `fn_area_di_oggetto`, `config.aree_funzionali` non ha (anche NULL, se manca l'`app_label`); un
+  oggetto fuori da `area_model_overrides` con l'`app_label` di un'area accesa vale la sua area e non cambia. Nella CTE
+  dei livelli l'area è **chiusa** quando il catalogo non la ha accesa (`NOT EXISTS` di un'area attiva, la condizione
+  del passo 2 di `fn_resolve_livello_area`), e i due `CASE` la guardano prima del super admin: un passo solo per
+  l'area assente e per quella spenta. Firma, ritorno, `SECURITY`, volatilità e ACL identici.
+  *Chi chiama, censito prima di scrivere:* le 24 chiamate dei verbi a `fn_guard_livello` con l'oggetto scritto nel corpo, i cinque verbi dei
+  documenti interni di magazzino e lo scambio delle righe di vendita (app `magazzino` e `vendite`) nominano oggetti
+  di aree accese; `config.fn_pannello_scrivi` passa l'oggetto di `config.tabelle_gestibili`, dove l'unica riga con
+  un'area fuori catalogo, `ui.lista_definizione`, ha `pannello = false` ed è rifiutata prima del guard. Nel backend
+  (in sola lettura) gli oggetti di `model_permission` sono tutti di `anagrafiche`, `catalogo`, `pagamenti`,
+  `pratiche` e `vendite`, nessuna view ha un `queryset` ORM, la CRUD di config dà l'oggetto solo alle tabelle del
+  pannello; nei test Django nessuna coppia ha un `app_label` che non sia un'area. Le mappe, il riepilogo e il
+  pannello leggono il catalogo, la cui area è una FK: non cambiano. Nessuna richiesta al BE.
+  *Prova:* `script/test-permessi-tetto-area-v1.sql`, caso nuovo 24-j (37): senza il changeSet rosso, `TUTTO` al super
+  admin nel resolver e nella catena, `TUTTO` con l'`app_label` NULL e il guard dei verbi che lo lascia passare; con,
+  verde. I sei pgTAP che leggono la catena (`test-area-model-relations-v1`, `test-fn-guard-azione-v1`,
+  `test-fn-guard-livello-v1`, `test-fn-resolve-regression-operatore`, `test-permessi-funzioni-risoluzione`,
+  `test-permessi-riepilogo-aree-v1`) danno lo stesso esito con e senza, tutti verdi. Pagine `manual/` di
+  `fn_get_permessi_effettivi_oggetti` (tolta la riga da «Che cosa oggi non copre») e di `fn_guard_livello`; guida
+  `architettura-permessi-e-autorizzazioni` (§3, §6.1, §7.3).
 * `vendite.fn_componi_numero_documento` (verifica del 2026-12-21): ha lo stesso difetto di G-4, sul numero dei
   documenti. Il progressivo si completa con `lpad`, che taglia le cifre oltre `lunghezza_numero` del registro. La
   chiama solo `vendite.fn_assegna_numero_documento`. **Domanda per Tid**: si ferma come il generatore dei codici, e in
   quale giro? *Proposta della sessione DB:* si ferma con un errore, come i codici, ed è il primo giro della ripresa:
-  un numero doppio su un documento fiscale è il danno più serio dei tre.
+  un numero doppio su un documento fiscale è il danno più serio dei tre. ✅ Accolta (Tid, 2026-12-21), scritta in
+  `20261221-40`, applicata il 2026-12-22: `vendite.fn_assegna_numero_documento`, l'unica che compone, si ferma prima di comporre
+  con `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE` (TECNICO, messaggio 1740), come `script.fn_generate_codice`. La composizione
+  resta pura. Il COMMENT si riscrive: diceva `SECURITY DEFINER`, la funzione è INVOKER. pgTAP nuovo
+  `vendite/test-numero-documento-cifre-esaurite-v1` (5 casi, tre rossi senza il changeSet); 70 pgTAP vicini identici
+  con e senza, dal proprietario; `test-commesse-emittente-invariante-v1` e `test-documenti-numerazione-trasloco-v1`
+  non aprono con `BEGIN` e li vede solo il runner. La fattura non passa di qui: tiene il progressivo nudo.
+* ✅ **Accolta da Tid** (2026-12-21), nata dal giro qui sopra: un registro che ha finito le cifre **non aveva via
+  d'uscita**. La forma di un registro che ha già numerato non si cambia (`E_REGISTRO_FORMA_NUMERO_IMMUTABILE`), e per
+  DDT, ordini, resi, commesse e distinte il registro è uno solo per azienda e utility. Una serie nuova riparte da 1 ma
+  la serie non entra nella stringa, quindi ripete i numeri. *Proposta della sessione DB:* ammettere sul registro usato
+  **solo l'aumento** di `lunghezza_numero`. I numeri nuovi hanno una cifra in più e non possono uguagliare i vecchi, se
+  prefisso, suffisso e anno restano. Scritta in `20261221-41` e `-42`, applicata il 2026-12-22: la regola sta nella check
+  `script.fn_check_registro_forma_modificabile`, che riceve in coda le cifre nuove (`DEFAULT NULL`, `DROP` + `CREATE`,
+  privilegi e attributi identici, provato); il guard gliele passa solo quando sono l'unica cosa della forma che cambia.
+  Il messaggio di `E_REGISTRO_FORMA_NUMERO_IMMUTABILE` dice che le cifre si aumentano. Verificato prima: il controllo
+  della commessa (`test-commessa-chiave-numerazione-v1`, test 3) guardava solo i codici a nove cifre, e un registro
+  allungato ne avrebbe escluso i codici nuovi in silenzio: ora guarda nove cifre o più. I tre controlli della forma in
+  `test-documenti-numerazione-trasloco-v1` guardano il documento che creano, con le cifre di adesso, e restano validi.
+  `test-registro-forma-numero-immutabile-v1` ha cinque casi in più (13). Undici pgTAP vicini identici con e senza.
+* Nato dalla verifica critica del giro qui sopra (2026-12-21): la tabella dei contatori si lascia abbassare e
+  cancellare, e il motore da solo non lo fa mai. Va in un brief suo,
+  [brief-db-contatori-non-arretrano](../work-done/2026/brief-db-contatori-non-arretrano.md), chiuso il 2026-12-22.
 * ✅ `fn_check_listino_cambiabile`: motivi senza `reason_key`, come D-3; scritto nello stesso giro (`20261221-29`).
 * La ricerca (`fn_search_soggetti_universale`, `fn_search_stradario`): `%` e `_` del termine fanno da jolly; va con F-1.
 * D-21, più largo del censimento: **nessuna** delle quattro copie del guard del prezzo in attesa blocca
@@ -781,7 +865,7 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
   2026-12-21 (§4.4).
 * EH-1 ha una gemella fuori da `script` (verifica del 2026-12-20): la madre `anagrafiche.fn_annulla_movimento_titolo_iva`
   solleva ancora `E_TITOLO_IVA_ANNULLO_INCOERENTE` nei suoi due guard di parametro (id assente o non positivo, motivo
-  vuoto), prima di chiamare la check. Q-S-21 nomina solo la check: estendere la decisione alla madre lo dice Tid. *Proposta della sessione DB:* sì, la
+  vuoto), prima di chiamare la check. Q-S-21 nomina solo la check: estendere la decisione alla madre lo dice Tid. ✅ Accolta la proposta (Tid, 2026-12-21). *Proposta della sessione DB:* sì, la
   madre usa l'errore di parametro come la check; il rifiuto resta, cambia il codice, e la ricaduta sul BE va nel §7. Il
   catalogo è allineato a ciò che il codice fa oggi.
 
