@@ -4,7 +4,7 @@
 -- Test: annullo di una forzatura nel registro plafond IVA, e registro append-only
 -- Brief: brief-db-titoli-iva-movimenti-annullo, §6.7 (Fase F-1)
 -- ------------------------------------------------------------
--- Indice test (plan 13):
+-- Indice test (plan 14):
 --  0) oggetti presenti (colonna, indice, check, madre, check di dominio, vista)
 --  1) annullata una forzatura: DUE righe nel registro e imponibile_utilizzato
 --     tornato al valore precedente
@@ -21,9 +21,11 @@
 --     rifiuta — il pulsante spento e il rifiuto leggono la stessa regola
 -- 11) ⭐⭐ la check VEDE la riga anche da un perimetro che NON la vede: e' la
 --     prova che il SECURITY DEFINER serve davvero
--- 12) un id assente o non positivo e' un parametro non valido
---     (E_PARAMETRO_INVALIDO), non la regola di coerenza dell'annullo
---     (rev 2026-12-20, brief-db-revisione-script EH-1, 20261220-13)
+-- 12) la check chiamata con un id assente o non positivo: il codice di
+--     invocazione dell'annullo (E_TITOLO_IVA_ANNULLO_NON_INVOCABILE), non la
+--     regola di coerenza dell'annullo ne' E_PARAMETRO_INVALIDO
+-- 13) la madre chiamata senza id valido o senza motivo: lo stesso codice di
+--     invocazione, non E_TITOLO_IVA_ANNULLO_INCOERENTE
 --
 -- Scopo:
 --  - il n. 4 e il n. 5 sono i due che il brief del BE non chiedeva, e sono i
@@ -39,7 +41,7 @@
 --    costruisce dal perimetro che la puo' scrivere, poi si sposta il contesto
 --    su uno che non la vede — e si verifica che la check la veda lo stesso.
 --    ⛔ Senza quel test, togliere `SECURITY DEFINER` domani lascerebbe tutti
---    gli altri 11 verdi.
+--    gli altri verdi.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -54,7 +56,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- app.ruolo_applicativo = 'OPERATORE' e la whitelist emittente.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(13);
+SELECT plan(14);
 
 -- ⛔ 2026-09-23: qui c'erano `SET LOCAL app.ruolo_applicativo = 'OPERATORE'` e
 --   `SET LOCAL app.current_user_id = '1'`, che SOVRASCRIVEVANO il contesto
@@ -389,8 +391,27 @@ SELECT is(
     dbops.fn_pgtap_codice_errore('SELECT script.fn_check_annullo_movimento_titolo_iva(NULL)')
       || ' ' ||
     dbops.fn_pgtap_codice_errore('SELECT script.fn_check_annullo_movimento_titolo_iva(0)'),
-    'E_PARAMETRO_INVALIDO E_PARAMETRO_INVALIDO',
-    '12) id assente o non positivo: E_PARAMETRO_INVALIDO, non E_TITOLO_IVA_ANNULLO_INCOERENTE');
+    'E_TITOLO_IVA_ANNULLO_NON_INVOCABILE E_TITOLO_IVA_ANNULLO_NON_INVOCABILE',
+    '12) check, id assente o non positivo: il codice di invocazione dell''annullo');
+
+-- 13) I due guard di parametro della madre: lo stesso codice della check.
+--   ⚠️ Il motivo si prova su un movimento VERO, la forzatura della fixture:
+--   con un id inesistente il rifiuto potrebbe arrivare da un altro punto, e
+--   il caso proverebbe il punto sbagliato. I guard vengono prima di ogni
+--   lettura, quindi il contesto cieco del caso 11 non li tocca.
+SELECT is(
+    dbops.fn_pgtap_codice_errore('SELECT anagrafiche.fn_annulla_movimento_titolo_iva(NULL, ''x'')')
+      || ' ' ||
+    dbops.fn_pgtap_codice_errore('SELECT anagrafiche.fn_annulla_movimento_titolo_iva(-1, ''x'')')
+      || ' ' ||
+    dbops.fn_pgtap_codice_errore(format(
+        'SELECT anagrafiche.fn_annulla_movimento_titolo_iva(%s, NULL)', (SELECT id FROM tmp_forz)))
+      || ' ' ||
+    dbops.fn_pgtap_codice_errore(format(
+        'SELECT anagrafiche.fn_annulla_movimento_titolo_iva(%s, ''   '')', (SELECT id FROM tmp_forz))),
+    'E_TITOLO_IVA_ANNULLO_NON_INVOCABILE E_TITOLO_IVA_ANNULLO_NON_INVOCABILE '
+      'E_TITOLO_IVA_ANNULLO_NON_INVOCABILE E_TITOLO_IVA_ANNULLO_NON_INVOCABILE',
+    '13) madre, id assente o non positivo e motivo vuoto: il codice di invocazione dell''annullo');
 
 SELECT * FROM finish();
 ROLLBACK;

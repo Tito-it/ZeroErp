@@ -1,10 +1,14 @@
 # Brief DB — La mail del documento stampato, giro 1: controparte, allegato dalla stampa, chi vede tutto, i verbi
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-21
+## ⏭️ Chi riparte — aggiornato al 2026-12-22: ✅ brief chiuso
 
-**Riparte: il team DB**, con la colonna «Allegati» della lista delle mail (riga 5-quinquies, §7-nonies), e **Tid**,
-col collaudo a video: la metà BE/FE è committata il 2026-12-21. Le righe delle liste 6 e 90 sono applicate, e la metà BE della
-lista 90 è fatta.
+**Riparte: nessuno. Il brief è chiuso e archiviato il 2026-12-22**, su indicazione di Tid: la colonna «Allegati»
+(§7-nonies) applicata, pgTAP verdi, collaudo a video fatto, suite intera eseguita. I residui dichiarati (le pagine
+`manual/` mancanti, le copie della fixture della stampa, il contatore `tentativi`, il tetto del tempo riservato alla
+conferma, le prove come applicazione non fatte, il cablaggio della mail dopo l'emissione senza test in quattro drawer)
+passano al [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md), alla voce «Residui di
+`work-done/2026/brief-db-email-documenti-stampati.md`». L'analisi madre,
+[analisi-email-documenti-stampati](analisi-email-documenti-stampati.md), è chiusa e archiviata lo stesso giorno.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -16,11 +20,14 @@ lista 90 è fatta.
 | 5-bis | BE/FE | ✅ i file si vedono senza scaricarli, fatto il 2026-12-21, committato il 2026-12-21, da collaudare a video | §7-octies | — |
 | 5-ter | BE/FE | ✅ revisione (`/verifica`): i rifiuti delle rotte PDF dicono il messaggio del backend, 2026-12-21, committato il 2026-12-21 | §7-octies | — |
 | 5-quater | BE/FE | ✅ `allegati_count` nella riga della lista `config.email_log`, nelle due porte, e la chiave i18n della colonna, 2026-12-21, committato il 2026-12-21 | §7-nonies | — |
-| 5-quinquies | DB | la colonna «Allegati» a catalogo, accesa, col `formato = allegati`, e la sua riga nel preset di sistema | §7-nonies | 5-quater, 5-sexies (fatti) |
-| 5-sexies | BE/FE | ✅ la resa `formato = allegati` (BB `AllegatiSpia`, ok di Tid), 2026-12-21, committato il 2026-12-21; la guida `gestione-mail` la dice quando la colonna c'è | §7-nonies | per la guida: 5-quinquies |
-| 6 | Tid | ✅ commit di 2 … 5-sexies (2026-12-21, su richiesta di Tid). Restano il collaudo a video (la mail: ✅ 2026-12-21) e l'archiviazione del brief, dopo 5-quinquies | — | 5-quinquies |
+| 5-quinquies | DB | ✅ la colonna «Allegati» a catalogo (id 1298), accesa, col `formato = allegati`, e la sua riga nel preset di sistema: scritte e provate sullo scratch il 2026-12-22, **applicate su dbdev il 2026-12-22** (rilette: `1298` e la riga del preset 31) | §7-nonies | — |
+| 5-quinquies-bis | Tid | ✅ migrazione, pgTAP verdi, test BE delle liste (2026-12-22); commit col brief chiuso | §7-nonies, «Esito» | — |
+| 5-sexies | BE/FE | ✅ la resa `formato = allegati` (BB `AllegatiSpia`, ok di Tid), 2026-12-21, committato il 2026-12-21; la guida `gestione-mail` la dice, scritta dalla sessione DB insieme alla riga (2026-12-22) | §7-nonies | — |
+| 6 | Tid | ✅ commit di 2 … 5-sexies (2026-12-21, su richiesta di Tid); collaudo a video (la mail il 2026-12-21, la colonna «Allegati» il 2026-12-22) e suite intera (2026-12-22) | — | — |
+| 7 | sessione DB | ✅ archiviazione del brief, i residui al registro (2026-12-22) | — | — |
 
-Decisioni aperte di Tid: nessuna (D-41 e D-42 prese il 2026-12-21, §7-septies e §7-octies). Il secondo giro BE/FE (§7-quater) è **fatto e committato il 2026-12-21
+Decisioni aperte di Tid: nessuna (D-41 e D-42 prese il 2026-12-21, §7-septies e §7-octies). Tutto committato
+(2026-12-22: i due CSV, la guida `gestione-mail` e questo brief, chiuso). Il secondo giro BE/FE (§7-quater) è **fatto e committato il 2026-12-21
 (`131413f70`)**: esito nel §7-quinquies.
 
 Il giro DB del §7-ter è **applicato e committato il
@@ -53,7 +60,7 @@ stato, l'elenco, i limiti della prova sullo scratch e ciò che è emerso scriven
 > della richiesta resta qui sotto com'era.
 >
 > ⛔ **Da fare prima dell'apply — il preambolo comune del lotto C** (Tid, 2026-12-20, dalla revisione dello schema
-> `script`, [brief-db-revisione-script](brief-db-revisione-script.md) §4.1, EH-12; riletto sui corpi dalla sessione
+> `script`, [brief-db-revisione-script](../../work-in-progress/brief-db-revisione-script.md) §4.1, EH-12; riletto sui corpi dalla sessione
 > DB lo stesso giorno).
 >
 > * **Il fatto.** `fn_get_sorgente_controparte_sr_id` (`20261219-28`) e `fn_get_sorgente_altre_parti` (`-29`)
@@ -131,33 +138,33 @@ B-7 e questo brief. I lotti A … H, il giro BE/FE e
 >
 > * [analisi-email-documenti-stampati](analisi-email-documenti-stampati.md): è la madre. Resta aperta per i giri BE,
 >   FE e il collaudo; il dettaglio del giro DB sta qui e l'analisi rimanda.
-> * [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md), riga di `config.email_allegato` nella
+> * [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md), riga di `config.email_allegato` nella
 >   tabella del debito RLS: «il perimetro lì è l'ambito, non l'emittente». Questo giro non lo cambia: l'allegato resta
 >   sotto la policy dei padri (§2.5). Nessuna sovrapposizione.
-> * [valutazione-modello-di-dominio-db](valutazione-modello-di-dominio-db.md): nomina `email_log` ed `email_outbox`
+> * [valutazione-modello-di-dominio-db](../../work-in-progress/valutazione-modello-di-dominio-db.md): nomina `email_log` ed `email_outbox`
 >   per le FK verso `django.auth_user`. Tema diverso, nessuna sovrapposizione.
-> * [brief-db-reseller](../work-done/2026/brief-db-reseller.md), giro 2 (D-R-17, 2026-12-19): alcuni tipi di ruolo si vedono per
+> * [brief-db-reseller](brief-db-reseller.md), giro 2 (D-R-17, 2026-12-19): alcuni tipi di ruolo si vedono per
 >   azienda. La controparte della mail viene dal documento, che è della stessa azienda della mail (R-1): nessun
 >   conflitto, ma il pgTAP lo costruisce (§6, T9).
 > * Chiusi e già letti dall'analisi: `brief-db-email-visibilita-per-ambito`, `brief-db-revisione-documenti` (Q15),
 >   `brief-db-email-perimetro-e-invio-di-sistema`, `brief-be-endpoint-senza-porta`. Chiuso dopo l'analisi e rilevante:
->   [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md), D-VC-3 (2026-12-03), §2.1.
+>   [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md), D-VC-3 (2026-12-03), §2.1.
 >
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, 12 oggetti, 2026-12-19):
 >
 > | Guida | Esito |
 > | --- | --- |
-> | [gestione-mail](../../guide/gestione-mail.md) | **coerente** nell'impianto; **indietro** sulla controparte, l'allegato dalla stampa, chi vede tutte le mail, i verbi, il registro immutabile. Si aggiorna nel giro (§5, lotto H) |
-> | [documenti-e-stampe](../../guide/documenti-e-stampe.md) | **indietro**: il documento generato si spedisce, l'evento `INVIATO_EMAIL`. Si aggiorna nel giro. Il file citato da una mail non si cancella già oggi, per tutti (§2.4) |
-> | [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md) | **coerente**: due azioni nuove nel catalogo, i verbi nascono col guard in prima riga |
-> | [gestione-dei-contatti](../../guide/gestione-dei-contatti.md) | **coerente**: `fn_get_contatti` e `fn_get_contatto_default` servono già «il contatto di un documento» |
-> | [modello-documento-di-vendita](../../guide/modello-documento-di-vendita.md) | trovata per `config.azioni_processo`: **coerente** per assenza, non parla della mail |
-> | [sorgente-polimorfa](../../guide/sorgente-polimorfa.md) | ⚠️ mancava al primo giro, trovata dalla verifica (2026-12-19, script rilanciato su 14 oggetti): è la guida di `config.sorgenti` e della gemella del lotto C. **Indietro**: §4 («chi fa che cosa») non ha la riga «chi è la controparte?», e §7 («Aggiungere una tabella che nasce da») non chiede la colonna della controparte (D-11). Si aggiorna nel lotto H |
-> | [gestione-mail](../../guide/gestione-mail.md), sulla D-15 | **contraddetta: cambio di modello deciso (D-15, Tid, 2026-12-20)**: §«Ambito e visibilità» dà all'ADMIN le mail `REPARTO` e `OPERATORE` delle aziende del suo perimetro, che per il super admin è l'universo. È il cambio di modello della D-15, che restringe per la sola mail la decisione del 2026-08-17 («il super admin è l'unico attore multi-emittente», `fn_get_emittenti_scope_pk_ids`). Si aggiorna nel lotto H |
+> | [gestione-mail](../../../guide/gestione-mail.md) | **coerente** nell'impianto; **indietro** sulla controparte, l'allegato dalla stampa, chi vede tutte le mail, i verbi, il registro immutabile. Si aggiorna nel giro (§5, lotto H) |
+> | [documenti-e-stampe](../../../guide/documenti-e-stampe.md) | **indietro**: il documento generato si spedisce, l'evento `INVIATO_EMAIL`. Si aggiorna nel giro. Il file citato da una mail non si cancella già oggi, per tutti (§2.4) |
+> | [architettura-permessi-e-autorizzazioni](../../../guide/architettura-permessi-e-autorizzazioni.md) | **coerente**: due azioni nuove nel catalogo, i verbi nascono col guard in prima riga |
+> | [gestione-dei-contatti](../../../guide/gestione-dei-contatti.md) | **coerente**: `fn_get_contatti` e `fn_get_contatto_default` servono già «il contatto di un documento» |
+> | [modello-documento-di-vendita](../../../guide/modello-documento-di-vendita.md) | trovata per `config.azioni_processo`: **coerente** per assenza, non parla della mail |
+> | [sorgente-polimorfa](../../../guide/sorgente-polimorfa.md) | ⚠️ mancava al primo giro, trovata dalla verifica (2026-12-19, script rilanciato su 14 oggetti): è la guida di `config.sorgenti` e della gemella del lotto C. **Indietro**: §4 («chi fa che cosa») non ha la riga «chi è la controparte?», e §7 («Aggiungere una tabella che nasce da») non chiede la colonna della controparte (D-11). Si aggiorna nel lotto H |
+> | [gestione-mail](../../../guide/gestione-mail.md), sulla D-15 | **contraddetta: cambio di modello deciso (D-15, Tid, 2026-12-20)**: §«Ambito e visibilità» dà all'ADMIN le mail `REPARTO` e `OPERATORE` delle aziende del suo perimetro, che per il super admin è l'universo. È il cambio di modello della D-15, che restringe per la sola mail la decisione del 2026-08-17 («il super admin è l'unico attore multi-emittente», `fn_get_emittenti_scope_pk_ids`). Si aggiorna nel lotto H |
 >
-> | [processi-automatici-classe-e-identita](../../guide/processi-automatici-classe-e-identita.md) | ⚠️ mancava, trovata dalla seconda verifica (2026-12-20, script su 17 oggetti) per `dbops.vw_email_da_guardare`: **coerente**. Il presidio resta «dovuta da più di un'ora»; cambia sotto di lui la vista della coda (§2.7 W2), non la sua domanda |
-> | [configurazione-e-gestione-parametri](../../guide/configurazione-e-gestione-parametri.md) | ⚠️ mancava, trovata dalla seconda verifica per `config.parameters` (D-26): **coerente**, i due parametri nuovi sono parametri tabellari come gli altri (§2.7 W14) |
-> | [gestione-mail](../../guide/gestione-mail.md), dalla seconda verifica | **indietro** anche in §«Allegati» (formati e limiti dal DB: D-14, D-26), §«Coda email e retry» (chi riprova: D-28; la `PENDING` in invio: D-21) e §«Settings Django» (i due limiti). Si aggiornano nel lotto H |
+> | [processi-automatici-classe-e-identita](../../../guide/processi-automatici-classe-e-identita.md) | ⚠️ mancava, trovata dalla seconda verifica (2026-12-20, script su 17 oggetti) per `dbops.vw_email_da_guardare`: **coerente**. Il presidio resta «dovuta da più di un'ora»; cambia sotto di lui la vista della coda (§2.7 W2), non la sua domanda |
+> | [configurazione-e-gestione-parametri](../../../guide/configurazione-e-gestione-parametri.md) | ⚠️ mancava, trovata dalla seconda verifica per `config.parameters` (D-26): **coerente**, i due parametri nuovi sono parametri tabellari come gli altri (§2.7 W14) |
+> | [gestione-mail](../../../guide/gestione-mail.md), dalla seconda verifica | **indietro** anche in §«Allegati» (formati e limiti dal DB: D-14, D-26), §«Coda email e retry» (chi riprova: D-28; la `PENDING` in invio: D-21) e §«Settings Django» (i due limiti). Si aggiornano nel lotto H |
 >
 > **Esito del lotto H (2026-12-20):** `gestione-mail`, `documenti-e-stampe` e `sorgente-polimorfa` aggiornate allo
 > stato del database; le altre restano coerenti. Rilanciato `scripts/guide_coinvolte.py` sugli oggetti del lotto G
@@ -206,8 +213,12 @@ B-7 e questo brief. I lotti A … H, il giro BE/FE e
   * [x] Giro FE (analisi §6.3, qui §7) — 2026-12-20
   * [x] Secondo giro DB: data dell'offerta, data nel catalogo, ambito in composizione (§7-ter) — 2026-12-21
   * [x] Secondo giro BE/FE (§7-quater, esito al §7-quinquies) — 2026-12-21, committato (`131413f70`)
-  * [ ] Le righe del catalogo liste per la data dell'offerta (sessione DB, §7-quinquies): ⏭️ qui si riparte
-  * [ ] Archiviazione di questo brief (sessione DB), dopo i due giri
+  * [x] Le righe del catalogo liste per la data dell'offerta (sessione DB, §7-sexies) — 2026-12-21, committate (`1df29dc18`)
+  * [x] La colonna «Allegati» della lista delle mail (sessione DB, §7-nonies) — 2026-12-22, scritta e provata sullo scratch
+  * [x] Apply della colonna «Allegati» (Tid) — 2026-12-22
+  * [x] pgTAP di `db/pgtap/ui` e test BE delle liste (Tid) — 2026-12-22
+  * [x] Collaudo a video, suite intera (Tid) — 2026-12-22
+  * [x] Archiviazione di questo brief, i residui al registro — 2026-12-22
 
 ---
 
@@ -324,8 +335,8 @@ lotto indicato; dove serve una scelta, rimanda a §3-bis.
 | --- | --- | --- |
 | V1 | Le tre policy della mail (`rls_email_outbox_ambito`, `rls_email_log_ambito`, `rls_email_allegato_ambito`) valgono per **tutti i comandi** (`*`, `USING` = `WITH CHECK`), e `zeroerp_app` ha `UPDATE`/`DELETE` sulle tre tabelle | Un ramo «vede tutte» messo in `fn_scope_email_ambito_perimetro` darebbe anche la **scrittura**: la bozza `OPERATORE` di un collega, i suoi allegati, l'esito del registro. Ogni allargamento della lettura va in una policy `FOR SELECT` sua; le scritture restano sull'ambito di oggi (lotto D, D-15a) |
 | V2 | `fn_get_emittenti_scope_pk_ids`: super admin = `NULL` (l'universo) se non c'è un'azienda attiva (`app.current_emittente_id`); con l'azienda attiva lo scope si interseca con lei | È già il meccanismo della D-15: «scegliere un'azienda» = `app.current_emittente_id`. Per la mail il perimetro `NULL` deve diventare «nessuna», non «tutte» (lotto D) |
-| V3 | `fn_chiudi_email_sistema` rifiuta di proposito ogni riga non `SISTEMA` (`E_EMAIL_LOG_NON_DI_SISTEMA`): [brief-db-email-perimetro-e-invio-di-sistema](../work-done/2026/brief-db-email-perimetro-e-invio-di-sistema.md) §4.1 (2026-09-06), «non è una porta di servizio», presidiato da `test-fn-email-sistema` | Allargarla (lotto G, prima stesura) **revoca** quella decisione: D-16 |
-| V4 | `SIMULATA` vuol dire «non partita» ([brief-db-stato-email-console-non-e-inviata](../work-done/2026/brief-db-stato-email-console-non-e-inviata.md)); il BE stesso rifiuta di scrivere `SENT` sull'outbox quando il canale è la console | La D-12 «`OK` su `SENT`/`SIMULATA`» scriverebbe sul documento, in un registro immutabile, che è partita una mail mai spedita: D-17 |
+| V3 | `fn_chiudi_email_sistema` rifiuta di proposito ogni riga non `SISTEMA` (`E_EMAIL_LOG_NON_DI_SISTEMA`): [brief-db-email-perimetro-e-invio-di-sistema](brief-db-email-perimetro-e-invio-di-sistema.md) §4.1 (2026-09-06), «non è una porta di servizio», presidiato da `test-fn-email-sistema` | Allargarla (lotto G, prima stesura) **revoca** quella decisione: D-16 |
+| V4 | `SIMULATA` vuol dire «non partita» ([brief-db-stato-email-console-non-e-inviata](brief-db-stato-email-console-non-e-inviata.md)); il BE stesso rifiuta di scrivere `SENT` sull'outbox quando il canale è la console | La D-12 «`OK` su `SENT`/`SIMULATA`» scriverebbe sul documento, in un registro immutabile, che è partita una mail mai spedita: D-17 |
 | V5 | `send_pending_emails` riprende `PENDING` sempre e `FAILED`/`RETRY` finché `tentativi < max_tentativi`; dal drawer, un invio fallito riporta l'outbox a `DRAFT` (con `email_log_id` valorizzato) e un nuovo «invia» crea una **nuova** riga di registro | Un outbox ha N righe di registro; «fallito» non è terminale finché ci sono tentativi. «Uno per mail» della D-12 va detto sul modello: D-18 |
 | V6 | Il guard degli allegati ammette lo spostamento di `email_log_id` «a ogni nuovo tentativo»: la riga di registro fallita **perde** i suoi allegati | Contro R-6 per le righe fallite: D-20 |
 | V7 | `fk_email_log_outbox` è `ON DELETE SET NULL`; l'outbox si cancella in `DRAFT`, e una `DRAFT` può avere un log (V5) | La cancellazione fa un UPDATE di `email_log.email_outbox_id` a NULL, che il guard di R-6 («solo da NULL a un valore») rifiuta: D-19 |
@@ -1041,7 +1052,7 @@ dei metodi sono quelli letti nel BE il 2026-12-20 (`email_repository.py`, `email
   `TECNICO`, sollevato da `config.fn_email_bozza_da_documento` quando l'ambito non è `REPARTO` né `OPERATORE`.
   La policy generata (`backend/apps/core/services/error_policies_generated.py`, dal suo generatore) e il ripiego in
   `backend/apps/core/services/error_messages_fallback.py` (✅ tutti e due fatti il 2026-12-20 notte dal giro BE/FE del
-  reseller, che ha rigenerato il modulo: [brief-db-reseller](../work-done/2026/brief-db-reseller.md) §6.6.9; da committare). L'ambito mancante resta `E_VALIDAZIONE`. La rotta
+  reseller, che ha rigenerato il modulo: [brief-db-reseller](brief-db-reseller.md) §6.6.9; da committare). L'ambito mancante resta `E_VALIDAZIONE`. La rotta
   `da-documento` passa solo `REPARTO` o `OPERATORE`.
 * **Sei chiavi i18n da aggiungere ai locales** (`frontend/src/locales/it.json` ed `en.json`, sotto
   `config.formati_file`, dove ci sono già `png`, `jpeg`, `svg`, `webp`, `gif`, `pdf`, `css`): `docx`, `doc`, `xlsx`,
@@ -1198,9 +1209,9 @@ lettura. Le scelte qui sotto le ha accolte Tid, come proposte, il 2026-12-21; il
 
 **Guide** (`scripts/guide_coinvolte.py --oggetti config.sorgenti script.fn_sorgente_documento
 config.fn_email_bozza_modifica config.fn_email_bozza_crea config.email_outbox`, 7 guide):
-[gestione-mail](../../guide/gestione-mail.md) **indietro** su tutte e due (dice che la data «il catalogo non la
+[gestione-mail](../../../guide/gestione-mail.md) **indietro** su tutte e due (dice che la data «il catalogo non la
 dichiara ancora» e che «la bozza non cambia ambito dopo la nascita»): si aggiorna nel giro.
-[sorgente-polimorfa](../../guide/sorgente-polimorfa.md) **indietro**: il BB rende id, uid e numero, non la data; si
+[sorgente-polimorfa](../../../guide/sorgente-polimorfa.md) **indietro**: il BB rende id, uid e numero, non la data; si
 aggiorna nel giro. Le altre cinque (automazione-db, fatturazione, gestione-commesse, gestione-pratiche,
 modello-documento-di-vendita) entrano per `config.sorgenti` e il giro non ne tocca il modello: **coerenti**.
 
@@ -1572,7 +1583,7 @@ della bozza: dopo l'invio non cambiano più. Zero è un valore, non un vuoto.
 
 **Chi cambia per primo: il backend, già fatto (5-quater).** La lista non ha una `vista_sql`: le celle le riempie il
 repository, quindi la colonna nasce **accesa** (regola «Una colonna nuova nasce spenta finché il backend non la
-proietta», [ui.lista_colonna](../../dbzero/ui/manual/lista_colonna.md)). Fatto:
+proietta», [ui.lista_colonna](../../../dbzero/ui/manual/lista_colonna.md)). Fatto:
 
 * `EmailRepository.list_logs` (`backend/apps/core/db/email_repository.py`) proietta `allegati_count`, sottoquery su
   `config.email_allegato` (passa da `ix_email_allegato_log_id`; la RLS degli allegati segue quella della mail), e la
@@ -1580,7 +1591,7 @@ proietta», [ui.lista_colonna](../../dbzero/ui/manual/lista_colonna.md)). Fatto:
   query. Prova sul DB vero: caso 3-ter di `apps/core/tests/db/test_email_bozza_invio_db.py` (1 con la stampa, 0 senza,
   l'ordinamento nei due versi), rosso col codice di prima (`order_by_invalid`).
 * La chiave dell'etichetta `amministrazione.email_allegati` («Allegati» / «Attachments») è già nei due file di lingua.
-* Pagina API: [api_email.md](../../backend/core/manual/api_email.md), le due sezioni del log.
+* Pagina API: [api_email.md](../../../backend/core/manual/api_email.md), le due sezioni del log.
 
 **Richiesta al team DB (5-quinquies)**, solo dati di seed, nessun DDL:
 
@@ -1614,8 +1625,26 @@ formati rifiuta un formato che il frontend non rende. Prova: `AllegatiSpia.spec.
 `CellaConfigurabile` di prima. Documentati il formato (guida `configurazione-liste` §5.2.1, frontend-standards) e il
 BB (catalogo). Resta, con la riga a DB, la guida `gestione-mail` (§A video, «Lo storico»).
 
-**Guide verificate:** `gestione-mail` (§A video, §Allegati) coerente: la colonna non c'è ancora, si scrive quando la
-riga è a DB; `configurazione-liste` §5.2.1 **indietro** sul formato nuovo, aggiornata; §2.2, §5.2.2 e §10.1 coerenti: la
+**Esito della richiesta 5-quinquies (sessione DB, 2026-12-22).** Scritte le due righe come proposte, senza correzioni:
+
+| File | Che cosa |
+| --- | --- |
+| `80_data/sql/ui/lista_colonna.csv` | riga nuova `1298` (lista 31, `allegati`, `allegati_count`, `numeric`, formato `allegati`, larghezza 90, ordine 35, `center`, non filtrabile, ordinabile, esportabile, priorità 40, `amministrazione.email_allegati`) |
+| `80_data/sql/ui/lista_preset_colonna.csv` | `31,1298,35,t,f`: nel preset `email_log_default`, dopo «Oggetto», visibile |
+
+Nessun changeSet nuovo: le ricaricano i mirror `runOnChange` che ci sono. L'id è il primo libero sul CSV, sullo scratch e
+su dbdev (`max(id)` 1297 il 2026-12-22); nessun `INSERT` su `ui.lista_colonna` fuori dai CSV. Il guard del campo sorgente
+(`a10`) non giudica la colonna: la lista 31 non ha `vista_sql`, e il campo lo proietta il repository. Il DB non ha un
+vocabolario dei formati: `allegati` lo giudica il presidio BE dei formati.
+
+**Prove (2026-12-22).** Le due righe simulate con un `INSERT` (non provano il caricatore dei CSV), sullo scratch in
+`ROLLBACK`, coi 35 pgTAP di `db/pgtap/ui` e `dbops/test-fn-seed-superficie-v1`: nessun rosso nuovo, i rossi uguali con e
+senza le righe (si gira da proprietario). CSV ricontati campo per campo dopo l'ultima modifica, nessun ritorno carrello,
+`git diff --numstat` una riga per file. **Non coperti:** il caricatore vero, il runner come applicazione e i due test BE
+delle liste, che girano dopo l'apply.
+
+**Guide verificate:** `gestione-mail` (§A video, «Lo storico») **indietro** una volta a DB la riga: aggiornata il
+2026-12-22 (la colonna, che cosa conta, niente a zero); §Allegati coerente; `configurazione-liste` §5.2.1 **indietro** sul formato nuovo, aggiornata; §2.2, §5.2.2 e §10.1 coerenti: la
 richiesta ne segue la strada. Le altre ventuno che lo script
 elenca arrivano dagli altri oggetti del repository delle mail e da questo lavoro non sono toccate.
 

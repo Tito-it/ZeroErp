@@ -1,0 +1,171 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ANNULLO DI UN MOVIMENTO IVA CHIAMATO MALE: IL CODICE DI INVOCAZIONE
+#   anagrafiche.fn_annulla_movimento_titolo_iva: i due guard di parametro (id
+#   assente o non positivo, motivo vuoto) sollevano
+#   E_TITOLO_IVA_ANNULLO_NON_INVOCABILE (TECNICO), non piu'
+#   E_TITOLO_IVA_ANNULLO_INCOERENTE. Brief: brief-db-revisione-script §8.1
+#   (EH-1, la madre). Decisione e via di Tid, 2026-12-22.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   E_TITOLO_IVA_ANNULLO_INCOERENTE e' la regola di coerenza della riga di
+#   annullo («appartiene a un altro titolo, o l'importo non e' l'opposto»), e lo
+#   solleva il guard del registro. Usato anche per un chiamante rotto, erano due
+#   codici in uno. La classe non cambia (TECNICO): cambia il significato, che
+#   ora e' uno per codice. Lo stesso codice esce dal guard della check
+#   (20261222-07), che la madre chiama subito dopo.
+#
+# -- IL CORPO ------------------------------------------------------------------
+#   Dal vivo (pg_get_functiondef sullo scratch, 2026-12-22, identico alla doc
+#   auto-generata), che e' il 20261009-44: cambiano i due guard di parametro.
+#   Firma ancorata come in quel changeSet; anche il ritorno, che e' l'id della
+#   riga scritta. Attributi dal vivo: VOLATILE, SECURITY INVOKER, nessuna SET.
+#   Proprietario, GRANT e COMMENT restano (CREATE OR REPLACE; il COMMENT non
+#   nomina i guard di parametro).
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261222-08-update-fn-annulla-movimento-titolo-iva-non-invocabile-mctit.yaml
+
+  - changeSet:
+      id: 20261222-08-update-fn-annulla-movimento-titolo-iva-non-invocabile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_annulla_movimento_titolo_iva: i guard di parametro sollevano E_TITOLO_IVA_ANNULLO_NON_INVOCABILE.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_annulla_movimento_titolo_iva(
+                  p_movimento_id anagrafiche.soggetti_titoli_iva_movimenti.id%TYPE,
+                  p_motivo       anagrafiche.soggetti_titoli_iva_movimenti.motivo%TYPE)
+              -- l'id della riga di annullo
+              RETURNS anagrafiche.soggetti_titoli_iva_movimenti.id%TYPE
+              LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: annullare una FORZATURA del registro plafond IVA
+              --   scrivendo il CONTRO-MOVIMENTO di segno opposto. Il registro
+              --   resta append-only, l'accumulatore riporta
+              --   imponibile_utilizzato al valore giusto da se' (somma senza
+              --   filtri), e a video restano entrambe le righe: l'errore, la
+              --   correzione, e la data di ciascuna.
+              --   Ritorna l'id della riga di annullo.
+              --   Piano: brief-db-titoli-iva-movimenti-annullo, Fase C.
+              --
+              -- ⭐ IMPORTO E TITOLO SI DERIVANO, non si ricevono: il chiamante
+              --    passa QUALE riga e PERCHE'. E' cio' che rende i due controlli
+              --    di coerenza del guard una difesa contro la scrittura diretta
+              --    invece che un errore che l'operatore puo' fare.
+              --
+              -- ⭐ L'ammissibilita' la decide la CHECK, che e' la stessa che
+              --    spegne il pulsante nel read-side: qui non si riscrive il
+              --    predicato. Cosi' i due non «coincidono oggi», non possono
+              --    divergere.
+              DECLARE
+                  v_mov     RECORD;
+                  -- ⛔ NUDI, e non per fretta: `v_motivi` e' il valore di ritorno di una
+                  --   fn_check_* (nessuna colonna dietro). Non c'e' niente da ancorare.
+                  v_motivi  jsonb;
+                  v_new_id  anagrafiche.soggetti_titoli_iva_movimenti.id%TYPE;
+              BEGIN
+                  -- 1) Guard di parametro. Un id assente o non positivo e un
+                  --    motivo vuoto non escono da nessuna interfaccia, che chiede
+                  --    il motivo prima di chiamare: li produce un chiamante rotto.
+                  --    Il codice e' quello di invocazione dell'annullo, TECNICO,
+                  --    lo stesso del guard della check: non
+                  --    E_TITOLO_IVA_ANNULLO_INCOERENTE, che e' la regola di
+                  --    coerenza della riga di annullo. La frase nomina il
+                  --    parametro perche' il lettore e' chi ha scritto la chiamata.
+                  IF p_movimento_id IS NULL OR p_movimento_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche','fn_annulla_movimento_titolo_iva',
+                          'E_TITOLO_IVA_ANNULLO_NON_INVOCABILE',
+                          jsonb_build_object('parametro','p_movimento_id',
+                                             'valore', p_movimento_id),
+                          NULL::uuid,
+                          'movimento_id');
+                  END IF;
+
+                  IF p_motivo IS NULL OR btrim(p_motivo) = '' THEN
+                      -- ⚠️ Il motivo lo pretende gia'
+                      --   chk_stiva_movimenti_motivo_forzatura, ma la' uscirebbe
+                      --   come violazione di CHECK (23514), che non dice quale
+                      --   parametro manca. Qui esce col codice di invocazione.
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche','fn_annulla_movimento_titolo_iva',
+                          'E_TITOLO_IVA_ANNULLO_NON_INVOCABILE',
+                          jsonb_build_object('parametro','p_motivo',
+                                             'movimento_id', p_movimento_id),
+                          NULL::uuid,
+                          'motivo');
+                  END IF;
+
+                  -- 2) Ammissibilita': si CHIAMA la check, non si riscrive.
+                  v_motivi := script.fn_check_annullo_movimento_titolo_iva(p_movimento_id);
+
+                  -- ⭐ La coda sta in un posto solo (20260908-17): quale motivo si solleva,
+                  --   come si spacchettano i valori e come si compone il contesto li decide
+                  --   l'helper. Qui resta la TESTA — quale check chiamare, su cosa.
+                  -- ⭐ `motivi` non si passa piu': lo mette l'helper, sempre. Nel contesto
+                  --   resta la sola chiave di dominio.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'anagrafiche', 'fn_annulla_movimento_titolo_iva',
+                      v_motivi,
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('movimento_id', p_movimento_id));
+
+                  -- 3) La riga da annullare, per derivarne titolo e importo.
+                  -- ⚠️ Questa lettura e' INVOKER: se la riga fosse fuori
+                  --    perimetro non si vedrebbe. Non e' un buco — la check
+                  --    (DEFINER) l'ha gia' dichiarata annullabile, quindi
+                  --    arrivare qui e non trovarla significa che chi opera non
+                  --    ha il perimetro per farlo, ed e' giusto che si fermi.
+                  SELECT m.titolo_iva_id, m.imponibile
+                    INTO v_mov
+                    FROM anagrafiche.soggetti_titoli_iva_movimenti m
+                   WHERE m.id = p_movimento_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche','fn_annulla_movimento_titolo_iva',
+                          'E_TITOLO_IVA_ANNULLO_NON_AMMESSO',
+                          jsonb_build_object('movimento_id', p_movimento_id,
+                                             'motivo_tecnico','fuori perimetro'),
+                          NULL::uuid, '', '');
+                  END IF;
+
+                  -- 4) Il contro-movimento. Segno opposto, stesso titolo,
+                  --    tipo FORZATURA, nessun documento (lo impone gia'
+                  --    chk_stiva_movimenti_documento) e la data di OGGI, che e'
+                  --    la data dell'ANNULLO — l'informazione che un flag avrebbe
+                  --    perso.
+                  INSERT INTO anagrafiche.soggetti_titoli_iva_movimenti (
+                      titolo_iva_id, tipo_movimento, imponibile, data_movimento,
+                      motivo, annulla_movimento_id)
+                  VALUES (
+                      v_mov.titolo_iva_id, 'FORZATURA', - v_mov.imponibile,
+                      (SELECT script.fn_data_operativa()), p_motivo, p_movimento_id)
+                  RETURNING id INTO v_new_id;
+
+                  RETURN v_new_id;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' quello di 20261009-44.
+              SELECT 1;

@@ -3,7 +3,7 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-01
 
 ✅ **Brief chiuso il 2026-12-01 e archiviato.** Nessuno riparte da qui. L'outbox si apre all'operatore, e il
-lavoro è passato a [analisi-email-documenti-stampati](../../work-in-progress/analisi-email-documenti-stampati.md)
+lavoro è passato a [analisi-email-documenti-stampati](analisi-email-documenti-stampati.md)
 (§1); i tre ritiri sono fatti (§2.3), uno col lookup corretto.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -56,7 +56,7 @@ poter preparare e spedire una mail dall'applicazione?*
 
 > ✅ **Decisa (a), 2026-12-01.** La richiesta di Tid di spedire per mail i documenti stampati la presuppone. Il caso
 > d'uso, l'azione `invia_email` e la schermata stanno in
-> [analisi-email-documenti-stampati](../../work-in-progress/analisi-email-documenti-stampati.md) (§1.3, §4.3, §6):
+> [analisi-email-documenti-stampati](analisi-email-documenti-stampati.md) (§1.3, §4.3, §6):
 > questo §1 si chiude rimandando lì (fusione decisa da Tid lo stesso giorno). Il §1.3 qui sotto resta com'era.
 
 ### 1.3 Il lavoro, se si apre

@@ -115,112 +115,39 @@ SELECT 'A' AS lato, * FROM dbops.fn_pgtap_crea_emittente_operatore()
 UNION ALL
 SELECT 'B' AS lato, * FROM dbops.fn_pgtap_crea_emittente_operatore();
 
--- ⭐ Tutto da catalogo: queste quattro tabelle hanno un CSV in 80_data, quindi
---   la fixture si costruisce anche su un database vergine.
--- ⚠️ `ORDER BY` su ogni `LIMIT 1`: senza, si scommette su quale riga esce.
+-- ⭐ Tutto da catalogo: la tabella ha un CSV in 80_data, quindi la fixture si
+--   costruisce anche su un database vergine. Il tipo di file serve al test 9.
 CREATE TEMP TABLE _catalogo AS
-SELECT (SELECT t.id FROM documenti.tipi_documento_output t
-         ORDER BY t.id LIMIT 1)                             AS tipo_output_id,
-       (SELECT r.id FROM documenti.render_engine_documento r
-         ORDER BY r.id LIMIT 1)                             AS render_engine_id,
-       (SELECT f.id FROM documenti.tipi_file_documento f
-         ORDER BY f.id LIMIT 1)                             AS file_tipo_id,
-       (SELECT s.id FROM config.sorgenti s
-         WHERE s.codice_interno = 'FATTURA' AND s.attivo)   AS sorgente_tipo_id;
+SELECT (SELECT f.id FROM documenti.tipi_file_documento f
+         ORDER BY f.id LIMIT 1)                             AS file_tipo_id;
 
--- ⛔ Il template e' SCOPED PER EMITTENTE (`emittente_fiscale_id` NOT NULL):
---   uno per mondo, non uno condiviso. E' la stessa forma dei listini (§11.11).
-CREATE TEMP TABLE _template AS
-WITH t AS (
-    INSERT INTO documenti.template_documenti
-        (tipo_documento_output_id, codice, codice_interno, descrizione,
-         sorgente_tipo_id, context_builder_code, emittente_fiscale_id)
-    SELECT c.tipo_output_id,
-           ('PGTAP-TPL-' || m.lato || '-' || m.emittente_fiscale_id)::varchar,
-           ('PGTAP_TPL_' || m.lato || '_' || m.emittente_fiscale_id)::varchar,
-           'Template pgTAP RLS documenti ' || m.lato,
-           c.sorgente_tipo_id, 'pgtap.builder'::varchar, m.emittente_fiscale_id
-      FROM _mondi m CROSS JOIN _catalogo c
-    RETURNING id, emittente_fiscale_id
-)
-SELECT m.lato, t.id AS template_id, m.emittente_fiscale_id, m.auth_user_id
-  FROM t JOIN _mondi m ON m.emittente_fiscale_id = t.emittente_fiscale_id;
-
-CREATE TEMP TABLE _versioni AS
-WITH v AS (
-    INSERT INTO documenti.template_documenti_versioni
-        (template_documento_id, versione, titolo, html_template, render_engine_id,
-         versione_contesto)
-    SELECT t.template_id, 1, 'Versione pgTAP ' || t.lato,
-           '<html>pgtap</html>', c.render_engine_id, 1
-      FROM _template t CROSS JOIN _catalogo c
-    RETURNING id, template_documento_id
-)
-SELECT t.lato, v.id AS versione_id, v.template_documento_id AS template_id
-  FROM v JOIN _template t ON t.template_id = v.template_documento_id;
-
--- ⚠️ Una stampa nasce dalla versione con cui il modello stampa oggi (coerenza
---   alla nascita, 20261116-07): le versioni escono di bozza dal verbo, in
---   vigore dal 2026-01-01.
-SELECT documenti.fn_pubblica_template_documento_versione(v.versione_id, DATE '2026-01-01', 1, NULL)
-  FROM _versioni v;
-
--- ⚠️ I quattro campi devono COMBACIARE con quelli del template: lo pretende
---   `trgfn_documenti_generati_check_coerenza` (versione -> template, tipo
---   output, sorgente, emittente). Un solo campo fuori posto e il documento non
---   nasce — con un errore che parla di coerenza, non di perimetro.
--- ⚠️ I tre hash sono `character varying(64)` con un CHECK sulla lunghezza:
---   `encode(sha256(...),'hex')` ne fa esattamente 64.
--- ⭐ La stampa e' di una FATTURA VERA del suo mondo: dal lotto D di
---   brief-db-sorgente-documento-e-riga il guard unico verifica che il documento
---   stampato esista, e la chiave di una fattura e' il suo id (sorgente_id). La
---   fattura la costruisce il builder dentro il contesto dell'operatore del mondo
---   (con un contesto aperto riusa la sua azienda), e la stampa nasce nello
---   stesso contesto: un mondo alla volta.
+-- ⭐ La stampa e' di una FATTURA VERA del suo mondo: il guard unico della sorgente
+--   verifica che il documento stampato esista, e la chiave di una fattura e' il
+--   suo id. La fattura la costruisce il builder dentro il contesto dell'operatore
+--   del mondo, e la stampa nasce nello stesso contesto: un mondo alla volta.
+-- ⭐ La stampa la costruisce la fixture dbops.fn_pgtap_crea_stampa: il modello
+--   dell'azienda (`template_documenti` e' per emittente: uno per mondo, non uno
+--   condiviso), la versione pubblicata dal suo verbo, la stampa e il suo file.
+--   Il file e' il dato che questa slice mette al riparo; la fixture lo scrive
+--   con dbops.fn_pgtap_stampa_con_pdf, in due istruzioni come il servizio (in una
+--   CTE sola la policy del file non vedrebbe la stampa).
 CREATE TEMP TABLE _documenti
     (lato text, documento_id bigint, emittente_fiscale_id bigint, auth_user_id integer);
 
 DO $stampe$
 DECLARE
-    v_t       record;
+    v_m       record;
     v_fattura vendite.fatture.id%TYPE;
 BEGIN
-    FOR v_t IN SELECT * FROM _template ORDER BY lato LOOP
-        PERFORM script.fn_pgtap_set_contesto_operatore(v_t.auth_user_id);
+    FOR v_m IN SELECT * FROM _mondi ORDER BY lato LOOP
+        PERFORM script.fn_pgtap_set_contesto_operatore(v_m.auth_user_id);
 
         SELECT f.fattura_id INTO v_fattura
-          FROM dbops.fn_pgtap_crea_fattura('dg satelliti ' || v_t.lato) f;
+          FROM dbops.fn_pgtap_crea_fattura('dg satelliti ' || v_m.lato) f;
 
-        -- La stampa e il suo file: il file e' il dato che questa slice mette al
-        --   riparo. dbops.fn_pgtap_stampa_con_pdf li scrive in due istruzioni,
-        --   come il servizio (in una CTE sola la policy del file non vedrebbe la
-        --   stampa), e fa giudicare subito il guard del file principale.
         INSERT INTO _documenti
-        SELECT v_t.lato,
-               dbops.fn_pgtap_stampa_con_pdf(format($i$
-                 INSERT INTO documenti.documenti_generati
-                     (tipo_documento_output_id, template_documento_id, template_versione_id,
-                      sorgente_tipo_id, sorgente_id, progressivo_sorgente,
-                      titolo, nome_file, context_json,
-                      context_hash, template_hash, pdf_hash, emittente_fiscale_id)
-                 SELECT c.tipo_output_id, %s, v.versione_id,
-                        c.sorgente_tipo_id, %s, 1,
-                        'Documento pgTAP RLS ' || %L,
-                        'pgtap-rls-' || %L || '.pdf',
-                        -- _meta.context_version = versione_contesto della versione: lo
-                        --   pretende il guard della forma.
-                        jsonb_build_object('lato', %L,
-                                           '_meta', jsonb_build_object('context_version', 1)),
-                        encode(sha256(('ctx'  || %L)::bytea), 'hex')::varchar,
-                        encode(sha256(('tpl'  || %L)::bytea), 'hex')::varchar,
-                        encode(sha256(('pdf'  || %L)::bytea), 'hex')::varchar,
-                        %s
-                   FROM _versioni v
-                   CROSS JOIN _catalogo c
-                  WHERE v.template_id = %s$i$,
-                 v_t.template_id, v_fattura, v_t.lato, v_t.lato, v_t.lato, v_t.lato, v_t.lato,
-                 v_t.lato, v_t.emittente_fiscale_id, v_t.template_id)),
-               v_t.emittente_fiscale_id, v_t.auth_user_id;
+        SELECT v_m.lato, s.documento_generato_id, v_m.emittente_fiscale_id, v_m.auth_user_id
+          FROM dbops.fn_pgtap_crea_stampa('FATTURA', v_fattura, NULL, v_m.emittente_fiscale_id) s;
     END LOOP;
 END
 $stampe$;

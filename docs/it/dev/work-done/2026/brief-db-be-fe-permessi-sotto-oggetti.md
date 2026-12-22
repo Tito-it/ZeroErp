@@ -55,7 +55,7 @@ corretto il §1 e aperto le domande del §3-bis. Nasce dalla riscrittura di
 > * **Brief vicini**: [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) ora tocca
 >   `anagrafiche.contatti`: per GR-I-4 un'email fra i contatti di un privato verificato apre da sé un
 >   conto con un'altra azienda, cioè chi scrive un contatto concede di fatto un accesso. Il permesso
->   sul contatto ha quindi un peso di sicurezza. [analisi-email-documenti-stampati](../../work-in-progress/analisi-email-documenti-stampati.md)
+>   sul contatto ha quindi un peso di sicurezza. [analisi-email-documenti-stampati](analisi-email-documenti-stampati.md)
 >   legge i contatti per i destinatari: solo lettura, nessun conflitto.
 > * **Guide e note senza esito**, da dare al passo 2: `gestione-degli-indirizzi`,
 >   `gestione-dei-contatti`, `soggetti-e-ruoli-anagrafici`, `automazione-db`; `_indirizzi-obbligatori`,

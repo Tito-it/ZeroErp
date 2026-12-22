@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/documenti/manual/vw_documenti_generati_azioni.md" %}
 # 🔍 View `vw_documenti_generati_azioni`
 
 > 📝 **Descrizione**

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/config/manual/fn_email_log_aperto_agli_allegati.md" %}
 # ⚙️ Funzione `fn_email_log_aperto_agli_allegati`
 
 ```sql

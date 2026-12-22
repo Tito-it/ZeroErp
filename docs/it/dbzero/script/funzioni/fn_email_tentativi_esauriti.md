@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_email_tentativi_esauriti.md" %}
 # ⚙️ Funzione `fn_email_tentativi_esauriti`
 
 ```sql

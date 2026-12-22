@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/config/manual/trgfn_email_allegato_guard_documento.md" %}
 # ⚙️ Funzione `trgfn_email_allegato_guard_documento`
 
 ```sql

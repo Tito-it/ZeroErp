@@ -47,19 +47,21 @@ DECLARE
     v_tipo_descr config.tipi_titolo_iva.descrizione%TYPE;
 BEGIN
     -- Guard di parametro: un id assente o non positivo non esce da
-    -- nessuna interfaccia, lo produce un chiamante rotto — quindi
-    -- e' il codice tecnico di chiamata, E_PARAMETRO_INVALIDO, come
-    -- nelle altre fn_check_*, e non E_TITOLO_IVA_ANNULLO_INCOERENTE,
-    -- che e' la regola di coerenza dell'annullo. La frase nomina il
-    -- parametro perche' il lettore e' chi ha scritto la chiamata.
+    -- nessuna interfaccia, lo produce un chiamante rotto. Il codice e'
+    -- quello di invocazione dell'annullo, TECNICO, lo stesso dei guard
+    -- di parametro della madre. Non E_TITOLO_IVA_ANNULLO_INCOERENTE, che
+    -- e' la regola di coerenza della riga di annullo, ne'
+    -- E_PARAMETRO_INVALIDO, che e' DATO_ERRATO (400) e manderebbe a
+    -- cercare un campo che non c'e'. La frase nomina il parametro
+    -- perche' il lettore e' chi ha scritto la chiamata.
     IF p_movimento_id IS NULL OR p_movimento_id <= 0 THEN
         PERFORM script.fn_log_and_raise_error(
             'script','fn_check_annullo_movimento_titolo_iva',
-            'E_PARAMETRO_INVALIDO',
+            'E_TITOLO_IVA_ANNULLO_NON_INVOCABILE',
             jsonb_build_object('parametro','p_movimento_id',
                                'valore', p_movimento_id),
             NULL::uuid,
-            'movimento_id obbligatorio (>0)');
+            'movimento_id');
     END IF;
 
     SELECT m.id, m.titolo_iva_id, m.tipo_movimento, m.imponibile,

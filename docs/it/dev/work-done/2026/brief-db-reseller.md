@@ -919,7 +919,7 @@ La richiesta di §6.6.8 («La richiesta al BE, dopo l'apply»), punto per punto.
 
 **Due codici di altri brief nella stessa rigenerazione.** Il modulo delle policy si rigenera intero dal catalogo, e il
 catalogo in git porta altri due codici nuovi che il BE non aveva ancora registrato: `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`
-([brief-db-email-documenti-stampati](../../work-in-progress/brief-db-email-documenti-stampati.md) §7) e `E_JOB_RUN_NON_TROVATA`
+([brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) §7) e `E_JOB_RUN_NON_TROVATA`
 ([brief-db-revisione-script](../../work-in-progress/brief-db-revisione-script.md), G-6). Sono entrati nel modulo generato, e hanno preso il loro
 ripiego qui, perché il cancello «ogni codice vivo ha un ripiego» non ammette il modulo a metà. Il resto delle due
 richieste (chi li solleva, come li tratta il BE) resta nei loro brief.

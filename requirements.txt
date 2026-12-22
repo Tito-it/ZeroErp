@@ -1,4 +1,4 @@
-bracex==3.3
+bracex==3.4
 certifi==2026.11.20
 cfgv==3.5.0
 charset-normalizer==3.5.3
@@ -7,7 +7,7 @@ colorama==0.4.6
 deepmerge==4.0.1
 distlib==0.4.5
 EditorConfig==0.17.1
-filelock==4.6.2
+filelock==4.7.0
 hjson==3.1.0
 identify==2.6.20
 idna==3.22
@@ -25,9 +25,9 @@ pre_commit==4.7.0
 psycopg==3.3.10
 psycopg-binary==3.3.10
 Pygments==2.21.0
-pymdown-extensions==14.0
+pymdown-extensions==14.0.1
 python-dateutil==4.0.0
-python-discovery==1.9.14
+python-discovery==1.9.15
 python-dotenv==1.2.4
 PyYAML==6.0.5
 requests==2.34.2
@@ -40,6 +40,6 @@ typing_extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.1
 virtualenv==21.19.0
-wcmatch==13.0.1
+wcmatch==13.0.2
 zensical==0.1.7
 zensical-ui==0.0.46
