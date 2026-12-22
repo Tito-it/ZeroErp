@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_preventivo_emettibile`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -72,7 +72,7 @@ l'identificativo resta nel dettaglio, per chi diagnostica.
 
 Un preventivo che arriva al cliente già scaduto non si potrebbe accettare, e il job delle scadenze lo chiuderebbe la
 notte dopo. «Valido al» è l'ultimo giorno valido e senza data il preventivo non scade: lo stesso confronto
-dell'accettazione e del job, scritto qui per conto proprio.
+dell'accettazione e del job, da `script.fn_validita_finita`.
 
 Il motivo porta il campo `validita_al`: in bozza la data si corregge sullo stesso documento, e il frontend accende quel
 campo. La data si legge dalla tabella, come gli altri motivi della testata: il passaggio di stato scrive la sola colonna
@@ -126,6 +126,7 @@ motivi, e decide il chiamante; un identificativo mancante o non positivo è un e
 * 2026-10-31 — la validità già finita.
 * 2026-12-08 — la riga senza aliquota nominata è la prima per numero di riga, ora che le righe del preventivo lo
   hanno.
+* 2026-12-22 — il confronto della validità si legge da `script.fn_validita_finita`; nessuna decisione cambia.
 
 ---
 

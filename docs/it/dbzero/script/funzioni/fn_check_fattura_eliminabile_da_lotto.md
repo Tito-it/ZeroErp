@@ -103,7 +103,8 @@ BEGIN
       'codice',     'E_LOTTO_NON_PRE_FISCALE',
       'reason',     'STATO_LOTTO_NON_PRE_FISCALE',
       'reason_key', 'vendite.lotti.azione_reason.lotto_non_pre_fiscale',
-      'dettaglio',  COALESCE(v_lotto_stato, '-'));
+      'dettaglio',  COALESCE(v_lotto_stato, '-'),
+      'valori',     jsonb_build_array(COALESCE(v_lotto_stato, '-')));
   END IF;
 
   -- MOTIVO 2 — la fattura non e' collegata a QUESTO lotto.
@@ -119,7 +120,8 @@ BEGIN
       'codice',     'E_FATTURA_NON_COLLEGATA_AL_LOTTO',
       'reason',     'FATTURA_NON_COLLEGATA',
       'reason_key', 'vendite.lotti.azione_reason.fattura_non_collegata',
-      'dettaglio',  p_fattura_id);
+      'dettaglio',  p_fattura_id,
+      'valori',     jsonb_build_array(p_fattura_id::text));
   END IF;
 
   -- MOTIVO 3 — la FATTURA e' oltre il pre-fiscale.
@@ -133,7 +135,8 @@ BEGIN
       'codice',     'E_FATTURA_GIA_FISCALE',
       'reason',     'FATTURA_NON_PRE_FISCALE',
       'reason_key', 'vendite.lotti.azione_reason.fattura_non_pre_fiscale',
-      'dettaglio',  COALESCE(v_fatt_stato, '-'));
+      'dettaglio',  COALESCE(v_fatt_stato, '-'),
+      'valori',     jsonb_build_array(COALESCE(v_fatt_stato, '-')));
   END IF;
 
   -- MOTIVO 4 — la fattura ha gia' un numero.
@@ -147,7 +150,8 @@ BEGIN
       'codice',     'E_FATTURA_GIA_NUMERATA',
       'reason',     'FATTURA_NUMERATA',
       'reason_key', 'vendite.lotti.azione_reason.fattura_numerata',
-      'dettaglio',  v_fatt_numero);
+      'dettaglio',  v_fatt_numero,
+      'valori',     jsonb_build_array(v_fatt_numero::text));
   END IF;
 
   -- ⭐ MOTIVO 5 (2026-08-22) — righe gia' RETTIFICATE.
@@ -191,7 +195,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_fattura_eliminabile_da_lotto(p_lotto_id bigint, p_fattura_id bigint)
-IS 'Funzione PURA (fn_check_*): motivi ostativi all''eliminazione di UNA fattura da un lotto. Togliere = CANCELLARE (RD-7, 2026-08-04). Ritorna [] oppure array ordinato di {codice, reason, reason_key, dettaglio}. Motivo 1: lotto oltre il pre-fiscale (831) — allargamento RD-7. Motivo 2: fattura non collegata a questo lotto (832). Motivo 3: fattura oltre il pre-fiscale (833). Motivo 4: fattura gia'' NUMERATA (834), deliberatamente ridondante rispetto al 3. ⭐ Motivo 5 (2026-08-22): righe gia'' RETTIFICATE, delegato a script.fn_check_fatture_con_rettifiche — ⚠️ e'' la porta piu'' esposta delle tre, perche'' lavora su UNA fattura e la ammette anche a lotto EMESSA, cioe'' proprio lo stato in cui vive un accredito registrato prima della numerazione; il motivo 4 non lo copre, l''accredito e'' ancorato alla coda dei resi e non al numero. Sorgente UNICA letta da vendite.fn_elimina_fattura_da_lotto. rev 2026-08-22. ⭐ Motivo 6 (2026-10-04): fatture che hanno gia'' CONSUMATO il plafond di un titolo IVA, delegato a script.fn_check_fatture_con_plafond_consumato — il consumo avviene PRIMA della numerazione, quindi il motivo sul numero non lo copre; un movimento e'' un fatto contabile e la fattura non si disfa piu'' (brief-db-bom-flag-quantita-e-kit-in-fattura §14, strada A). ⭐ rev 2026-10-04 bis (R-DB-A2, scelta A di Tid): sul motivo 6 la reason_key e'' vendite.lotti.azione_reason.fattura_plafond_consumato — il tooltip parla di QUESTA fattura, non del lotto; codice, reason e dettaglio restano quelli della sede unica. Stessa coppia singolare/plurale dei motivi 3 e 4 con le porte del lotto.';
+IS 'Funzione pura (fn_check_*): i motivi che impediscono di togliere UNA fattura da un lotto, cioe'' di cancellarla. Ritorna [] oppure l''array ordinato di {codice, reason, reason_key, dettaglio, valori}. I motivi, in quest''ordine: 1) il lotto e'' oltre il pre-fiscale (E_LOTTO_NON_PRE_FISCALE); 2) la fattura non e'' collegata a questo lotto (E_FATTURA_NON_COLLEGATA_AL_LOTTO); 3) la fattura e'' oltre il pre-fiscale (E_FATTURA_GIA_FISCALE; uno stato che non si trova conta come congelato); 4) la fattura e'' gia'' numerata (E_FATTURA_GIA_NUMERATA), ridondante col terzo e tenuto di proposito: guarda il numero e non lo stato; 5) righe gia'' rettificate, da script.fn_check_fatture_con_rettifiche; 6) plafond IVA gia'' consumato, da script.fn_check_fatture_con_plafond_consumato, con la reason_key singolare vendite.lotti.azione_reason.fattura_plafond_consumato (il tooltip parla di questa fattura, non del lotto; codice, reason, dettaglio e valori restano quelli della sede). Il 5 e il 6 il numero non li copre: accredito e consumo avvengono prima della numerazione, e questa porta ammette anche il lotto EMESSA. La leggono vendite.fn_elimina_fattura_da_lotto, che solleva il primo motivo con script.fn_raise_primo_motivo_se_presente, e la lista delle fatture del lotto, che ne mostra il primo. Errori: E_PARAMETRO_INVALIDO su un id assente o non positivo, E_LOTTO_NON_TROVATO, E_FATTURA_NON_TROVATA.';
 ```
 
 </div>

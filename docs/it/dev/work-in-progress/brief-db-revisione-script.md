@@ -2,16 +2,17 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-22
 
-**Riparte Tid col range dei changeSet del giro delle check, C2-8, C2-9, C2-11 (piano nel §4.4, 2026-12-22); poi la
-sessione DB lo scrive. Il resto della riga 5 segue, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il team FE ha la
-richiesta delle cifre in aumento (§7), il team BE la rigenerazione delle policy d'errore per
+**Il giro delle check, C2-8, C2-9, C2-11, è chiuso (`20261222-09` … `-27`, §4.4): verificato, applicato da Tid, pgTAP
+verdi col runner, doc rigenerata il 2026-12-22; resta il commit. Riparte la sessione DB col giro dopo, C2-10 (i motivi
+rietichettati, con un BB nuovo), e coi due residui del giro delle check (§0). Il resto della riga 5 segue, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il
+team FE ha la richiesta delle cifre in aumento (§7), il team BE la rigenerazione delle policy d'errore per
 `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE`, per `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE` e per i due testi di D-21, con le righe
 di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi sono nell'archivio
 ([storia](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-22»).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5 | sessione DB | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il primo è il giro delle check, C2-8, C2-9, C2-11: piano scritto (2026-12-22) | §4.4, fase 5 | il range di Tid; per Q-S-1 la richiesta al BE (§7) |
+| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso (2026-12-22, da committare); il prossimo è C2-10 | §4.4, fase 5 | il range di Tid per C2-10; per Q-S-1 la richiesta al BE (§7) |
 | 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate | §7 | — |
 | 5-septies | team BE | `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`: policy rigenerate e una riga di fallback | §7 | — |
 | 5-octies | team BE | D-21: le policy rigenerate, i due testi di ripiego (`E_DOC_COMPONENTE_OBBLIGATORIO`, `E_COMPONENTE_PREZZO_PENDENTE`), il ritiro di `purge_componenti_riga`. Mancava nella tabella: al 2026-12-22 nel backend non è fatta | §7 | — |
@@ -54,9 +55,12 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
 * **Fase 5 — I giri con decisione** (§4.3, §4.4, §4.5), uno per tema, nell'ordine della sessione DB, prima tutto il DB
   e poi il BE (Tid, 2026-12-21)
   * [ ] Le altre sedi uniche del §3.3
-    * [ ] Le copie nelle check dei documenti, C2-8, C2-9, C2-11 (§4.4): [x] censito, [x] piano (2026-12-22),
-      [ ] range da Tid, [ ] scritto, [ ] provato sullo scratch, [ ] pagine e guida, [ ] verifica critica,
-      [ ] applicato da Tid, [ ] pgTAP col runner, [ ] doc rigenerata
+    * [x] Le copie nelle check dei documenti, C2-8, C2-9, C2-11 (§4.4): censito, piano, range, scritto, provato,
+      pagine e guida, verifica critica, applicato da Tid, pgTAP verdi col runner, doc rigenerata (2026-12-22)
+    * [ ] I due residui del giro delle check (§4.4, «Verifica critica»): i lettori del listino che chiamano il BB a un
+      argomento dentro un filtro (`vendite.fn_versioni_listino_da_chiudere`, `catalogo.fn_articolo_righe_vive_non_ammesse`);
+      il COMMENT di `script.fn_raise_primo_motivo_se_presente`, che dice che tace su un non-array mentre il corpo
+      solleva 22023
     * [ ] C2-10, i motivi rietichettati, con un BB nuovo
   * [ ] Q-S-1: il BB del perimetro, i 13 adattatori vivi, il registro (dopo la richiesta al BE, §7)
   * [ ] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
@@ -245,10 +249,10 @@ team BE/FE (§7).
   giro ha la sezione «Garanzie ritirate» per le due tabelle. Il BE ne ha due lettori (§7).
 * ✅ **D-21, il prezzo in attesa sui componenti**, con D-1, D-7 e Q-S-14: `20261221-35` … `-39`, chiuso il
   2026-12-21 (`d97340618`). Il giro, chi scrive sui componenti e la verifica sono nell'archivio, §4.4.
-* **Le copie nelle check dei documenti: C2-8, C2-9, C2-11** (analisi del 2026-12-22, in sola lettura sul catalogo di
-  dbdev; non scritto). Il primo giro delle sedi uniche che scelgo: è tutto DB, non cambia nessun contratto letto dal
-  BE, e i BB ci sono già quasi tutti. C2-10 (i motivi rietichettati di bolla, reso e documenti interni, BB nuovo) va
-  nel giro dopo: tocca altre check e un'altra famiglia di codici.
+* ✅ **Le copie nelle check dei documenti: C2-8, C2-9, C2-11** (analisi del 2026-12-22, in sola lettura sul catalogo di
+  dbdev; scritto, provato, verificato, applicato da Tid, pgTAP verdi col runner e doc rigenerata lo stesso giorno). Il primo giro delle sedi uniche che scelgo: è
+  tutto DB, non cambia nessun contratto letto dal BE, e i BB ci sono già quasi tutti. C2-10 (i motivi rietichettati di
+  bolla, reso e documenti interni, BB nuovo) va nel giro dopo: tocca altre check e un'altra famiglia di codici.
 
   **Che cosa esiste già**:
 
@@ -285,7 +289,7 @@ team BE/FE (§7).
      Nei due job si guarda il piano prima e dopo: il BB è SQL `BEGIN ATOMIC` STABLE, e il filtro deve restare quello
      di oggi.
 
-  **Scelte della sessione, da confermare o smentire:**
+  **Scelte della sessione** (entrate con l'apply di Tid, 2026-12-22):
 
   * `fn_cleanup_fatture_by_ids` passa anche lei all'helper. La guida dice che il codice letterale vuole
     `fn_log_and_raise_error`, ma qui il letterale è la copia del codice che il motivo porta già: è lo stesso gesto del
@@ -306,6 +310,78 @@ team BE/FE (§7).
   interni delle porte che la guida della fatturazione descrive; nessuna guida da scrivere.
 
   **ChangeSet stimati**: 18. Il range lo dà Tid.
+
+  **Scritto** (2026-12-22): `20261222-09` … `-27`, diciannove changeSet. Il diciannovesimo è la forma a due
+  argomenti del BB, qui sotto. Il segnaposto vuoto `20261222-28` è tolto a giro chiuso: il numero torna libero.
+
+  | ChangeSet | Che cosa |
+  | --- | --- |
+  | `-09`, `-10` | nasce `script.fn_validita_finita(date, date)`; la forma a un argomento la chiama con la data operativa, e il COMMENT perde «per le versioni di listino» |
+  | `-11` | nasce `script.fn_check_lotto_fatture_demolibili`: non pre-fiscali, numerate, rettifiche, plafond, con `valori` |
+  | `-12`, `-13` | le due delegate, rettifiche e plafond, portano `valori` |
+  | `-14`, `-15` | le due check del lotto tengono il motivo 1, con `valori`, e chiamano la sede |
+  | `-16` | si ritira `script.fn_check_lotto_fatture_pre_fiscali` |
+  | `-17`, `-18` | `fn_check_fattura_eliminabile_da_lotto` e `fn_check_attivita_riportabile_da_emettere` portano `valori` |
+  | `-19` … `-22` | i quattro verbi sollevano con l'helper; il bersaglio delle attività va in `p_context_extra` |
+  | `-23` | `vendite.fn_cleanup_fatture_by_ids` solleva con l'helper, con `detail` e `fatture_ids` nel contesto |
+  | `-24`, `-25` | le check d'accettazione e d'emissione del preventivo chiamano il BB |
+  | `-26`, `-27` | i due job chiamano la forma a due argomenti con `(SELECT script.fn_data_operativa())` |
+
+  **Una scelta in più, nata scrivendo** (entrata con l'apply di Tid, 2026-12-22): la forma a due argomenti. Il BB a un argomento
+  chiama `fn_data_operativa`, che è plpgsql STABLE; incorporato nel filtro di un job, la chiamata passerebbe a ogni
+  riga, dove oggi la sottoselezione la calcola una volta (InitPlan, §13.2 delle linee guida). Il piano di dbdev
+  (2026-12-22, `fn_chiudi_preventivi_scaduti`) lo conferma: costo stimato da 78 a 490 col BB a un argomento. La forma
+  a due riceve il giorno; la regola resta in un punto solo, perché la forma a uno chiama l'altra. Il piano dei due
+  job, dopo l'estratto, è quello di oggi.
+
+  **Censimento dei lettori** (2026-12-22, in lettura): nel DB, i chiamanti di ogni check toccata da `pg_depend` e dai
+  corpi; nel backend, `vendite_repository.py` legge il primo motivo con `sql_lateral_primo_motivo` (`reason`,
+  `reason_key`) e la lista delle attività riportabili passa `motivi` come lista di dizionari; il frontend legge
+  `reason`. Nessuno confronta il motivo per intero: **nessuna richiesta al BE**. Nessuna menzione di
+  `fn_check_lotto_fatture_pre_fiscali` nei CSV né nel backend.
+
+  **Provato** (scratch, `prova_changeset.py` coi 51 pgTAP dei nomi toccati, 2026-12-22): l'estratto passa per intero.
+  Verdi tutti, salvo i rossi che c'erano già e restano identici con e senza l'estratto:
+  `test-soglia-congelamento-sede-unica` (2), `test-capability-annulla-aspetto-e-stato-leggibile` (4),
+  `test-fn-raise-primo-motivo-se-presente` (1), `test-annullamento-chiude-la-vita` (1), `test-contratto-al-modello` (1),
+  `test-note-riga-fattura-dalla-generazione` (1), `test-porta-reset-lotto-e-fondo` (3),
+  `test-reset-fattura-plafond-consumato` (1). Sono rossi dello scratch, da rileggere col runner. Dopo l'estratto: una
+  firma per nome, due per `fn_validita_finita`, la sede nuova con l'ACL delle sorelle, `SECURITY`, `search_path`, `ROWS`
+  e ACL dei corpi ricreati identici al vivo.
+
+  **pgTAP**: nuovo `script/test-check-lotto-motivi-valori-v1.sql` (15: i motivi del lotto e della fattura coi
+  `valori` accanto al `dettaglio`, la frase resa dal verbo dell'annullo senza `%s`, la tavola della forma a due
+  argomenti, la forma dei due job). `script/test-rubinetto-primo-motivo-v1.sql`: il caso 4 a zero, il 5 da 84 a 89, il
+  6 su un testimone costruito in `pg_temp`, perché `fn_cleanup_fatture_by_ids` non è più l'esempio del codice
+  letterale. `vendite/test-stato-fiscale-dal-vocabolario-v1.sql` e `vendite/test-available-actions-lotto-v1.sql`
+  prendono il nome nuovo.
+
+  **Pagine e guide** (2026-12-22): le pagine `manual/` delle undici check e BB e delle sette funzioni di `vendite`;
+  la pagina della sede è rinominata (`fn_check_lotto_fatture_demolibili.md`); la pagina autogen di
+  `fn_check_lotto_fatture_pre_fiscali` cade alla rigenerazione. `Messaggi-di-Errore-e-Generazione-Log` §«Due funzioni
+  per sollevare» e `linee-guida-sql` §5: **indietro**, allineate (niente più siti in debito: l'helper presuppone i
+  `valori`, e la check che non li emette li impara). `fatturazione`, `gestione-preventivi`,
+  `processi-pgagent-funzionali`, `pgtap-come-si-scrive-un-test`: **coerenti**.
+
+  **Verifica critica** (`/verifica-db`, sessione nuova, 2026-12-22). Nessun changeSet del giro è applicato (né dbdev
+  né scratch). I diciannove corpi confrontati col vivo di dbdev (`pg_get_functiondef`): cambiano solo `valori`, la
+  chiamata alla sede, l'helper e il BB; testate, `SECURITY`, `search_path` e il contesto dell'errore restano quelli di
+  oggi (`lotto_id`, `fattura_id`, `attivita_fatturabili_ids`, `bersaglio`, `detail`, `fatture_ids`, poi `motivi`).
+  Ogni codice sollevato ha un solo `%s` nel catalogo e ogni motivo un solo valore. Nessun difetto nei changeSet.
+  Un pgTAP mancante, aggiunto: nessun test leggeva la frase e il bersaglio del rifiuto di
+  `fn_riporta_attivita_da_emettere`, e il bersaglio ora passa da `p_context_extra`.
+  `vendite/test-riporta-attivita-da-emettere-v1.sql` ha il test 16 (frase riempita, nessun `%s`, canale `DATATYPE`
+  `COMMESSA:<id>,FATTURA:<id>`): verde con e senza l'estratto, cioè il comportamento è quello di oggi. Prova: estratto
+  `-09` … `-27` per intero con questo test, con `script/test-check-lotto-motivi-valori-v1` (15/15) e con
+  `script/test-rubinetto-primo-motivo-v1` (7/7). Resta senza un caso costruito il valore dei motivi numerate,
+  rettifiche e plafond nella frase: lo garantisce il corpo, e i test del plafond leggono solo un frammento della frase.
+  Fuori dal giro, da guardare in un giro suo: due lettori del listino chiamano il BB a un argomento dentro un filtro
+  (`vendite.fn_versioni_listino_da_chiudere`, `catalogo.fn_articolo_righe_vive_non_ammesse`), su poche righe; il
+  COMMENT di `script.fn_raise_primo_motivo_se_presente` dice che tace su un non-array, mentre il corpo lo lascia
+  sollevare 22023. Sono una voce del piano (§0).
+
+  **Chiuso** (2026-12-22): Tid applica `-09` … `-27`, i pgTAP sono verdi col runner, la doc auto-generata è
+  rigenerata (la pagina di `fn_check_lotto_fatture_pre_fiscali` è caduta). Da committare.
 
 * **Q-S-5, Q-S-8, Q-S-10** (accolte): `emittente_selector` nel catalogo, `fn_get_testata_id_di_riga` dal catalogo, il
   BB del «proposto da parametro».

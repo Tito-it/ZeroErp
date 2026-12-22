@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_fattura_eliminabile_da_lotto`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,7 +49,9 @@ quella frase. La funzione non scrive e non solleva errori di dominio.
 | 5 | `RIGHE_RETTIFICATE` | `E_FATTURE_RIGHE_RETTIFICATE` | su una riga della fattura è già registrato un accredito |
 | 6 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` | la fattura ha già mosso il plafond di una dichiarazione d'intento |
 
-I motivi non portano i `valori` della frase: il verbo compone lui il messaggio dal `dettaglio` del primo motivo.
+Ogni motivo porta nei `valori` ciò che riempie la frase del suo codice: la fase del lotto per il motivo 1, l'id della
+fattura per il 2, lo stato della fattura per il 3, il suo numero per il 4, il conteggio per il 5 e il 6. Il verbo
+solleva il primo motivo con `script.fn_raise_primo_motivo_se_presente`, che la frase la compone da lì.
 
 ---
 
@@ -101,6 +103,7 @@ lotto.
 * `test-elimina-fattura-da-lotto-v1.sql` — il verbo e i suoi rifiuti, righe rettificate comprese.
 * `test-soglia-congelamento-sede-unica.sql` — il confine letto dal vocabolario.
 * `test-reset-fattura-plafond-consumato-v1.sql` — il motivo del plafond e la sua frase al singolare.
+* `test-check-lotto-motivi-valori-v1.sql` — i `valori` dei motivi 1, 2 e 3 accanto al `dettaglio`.
 
 ---
 
@@ -113,6 +116,8 @@ lotto.
 * 2026-08-31 — la lista delle fatture del lotto nel backend comincia a leggerne il primo motivo per ogni riga.
 * 2026-09-09 — la fase del lotto si legge da `vendite.vw_lotti_fase`; nessuna decisione cambia.
 * 2026-10-04 — entra il motivo del plafond consumato, con la `reason_key` al singolare.
+* 2026-12-22 — i motivi portano i `valori` della frase, e il verbo solleva il primo con l'helper comune invece di
+  comporre lui il messaggio.
 
 ---
 

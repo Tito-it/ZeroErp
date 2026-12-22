@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_cleanup_fatture_by_ids`
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -52,7 +52,8 @@ chiave esterna:
 
 Le tre porte di reset si fermano già prima, nelle loro funzioni di controllo, con gli
 stessi motivi: questi due controlli sono la difesa della porta che nessuno ha ancora
-scritto.
+scritto. Sono le stesse due check, e il primo motivo esce da
+`script.fn_raise_primo_motivo_se_presente`, con le fatture chieste nel contesto.
 
 ---
 
@@ -245,6 +246,8 @@ Il cleanup delle note avviene su `vendite.note` (partizione `note_fatture`).
   restava accesa fino alla fine della transazione, per il resto del verbo e per ciò che il backend
   faceva dopo, e i guard la onoravano senza chiedere chi scriveva
   (brief-db-porte-aperte-dalla-sola-guc, giro 1-7, D-W a).
+* 2026-12-22 — i due rifiuti escono da `script.fn_raise_primo_motivo_se_presente`, che compone la frase dai
+  `valori` del motivo; prima il messaggio lo componeva la funzione.
 
 ---
 

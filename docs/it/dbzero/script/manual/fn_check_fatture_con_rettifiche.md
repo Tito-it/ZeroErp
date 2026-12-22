@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_fatture_con_rettifiche`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -41,7 +41,7 @@ ancora accreditare e qual è il documento originale. La funzione non scrive e no
 Il motivo `RIGHE_RETTIFICATE`, col codice `E_FATTURE_RIGHE_RETTIFICATE`, porta nel dettaglio quante righe delle fatture
 sono rettificate, e la `reason_key` `vendite.lotti.azione_reason.righe_rettificate`. Si contano le righe di fattura
 bloccate, non i riferimenti che puntano a loro: all'operatore serve sapere quante righe del suo documento sono
-intoccabili.
+intoccabili. Lo stesso conteggio, come testo, sta nei `valori`, che riempiono la frase del codice.
 
 ---
 
@@ -115,6 +115,7 @@ legittimo.
 
 * 2026-08-22 — nasce, condivisa dalle tre porte del reset: prima il reset di una fattura con righe accreditate passava
   il controllo e si fermava sulla chiave esterna dentro la pulizia.
+* 2026-12-22 — il motivo porta i `valori` della frase.
 
 ---
 

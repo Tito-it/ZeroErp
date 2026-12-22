@@ -49,8 +49,10 @@ BEGIN
         SELECT p.id
           FROM vendite.preventivi p
          WHERE p.stato_doc_preventivo_id = v_emesso_id
-           AND p.validita_al IS NOT NULL
-           AND p.validita_al < (SELECT script.fn_data_operativa())
+           -- ⭐ Il predicato dal building block, col gemello a due argomenti:
+           --   la data operativa resta una sottoquery non correlata, calcolata
+           --   una volta per istruzione e non per riga (linee-guida-sql §13.2).
+           AND script.fn_validita_finita(p.validita_al, (SELECT script.fn_data_operativa()))
            AND script.fn_scope_ef_whitelist_via_preventivo(v_utente, p.id)
          ORDER BY p.id
            FOR UPDATE OF p

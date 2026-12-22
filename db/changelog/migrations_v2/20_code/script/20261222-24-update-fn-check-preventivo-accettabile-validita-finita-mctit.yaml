@@ -1,0 +1,116 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_check_preventivo_accettabile: la validita' finita dal building block
+#   Brief: brief-db-revisione-script §4.4 (C2-11).
+#
+#   Il motivo 1 chiedeva a mano «validita_al c'e' ed e' anteriore alla data
+#   operativa»: ora chiede script.fn_validita_finita(p_validita_al), che dice la
+#   stessa cosa. Stesso motivo, stessi valori. Il COMMENT dice gia' il confronto
+#   giusto e resta.
+#
+# -- IL CORPO ------------------------------------------------------------------
+#   Dal vivo (dbdev, 2026-12-22), che e' 20261031-62: cambia solo la condizione del
+#   motivo 1. Attributi dal vivo: STABLE, SECURITY INVOKER.
+#   Rollback: forward-only, il corpo di prima e' 20261031-62.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261222-24-update-fn-check-preventivo-accettabile-validita-finita-mctit.yaml
+
+  - changeSet:
+      id: 20261222-24-update-fn-check-preventivo-accettabile-validita-finita
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_check_preventivo_accettabile: la validita' finita da script.fn_validita_finita.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_check_preventivo_accettabile(
+                  p_preventivo_id vendite.preventivi.id%TYPE,
+                  p_validita_al   vendite.preventivi.validita_al%TYPE)
+              -- l'array dei motivi: nessuna colonna dietro
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: elencare i motivi che impediscono l'ACCETTAZIONE di un
+              --   preventivo. Funzione PURA (fn_check_*): non solleva, non
+              --   scrive. Consumatori: vendite.trgfn_preventivi_guard_transizione
+              --   (che solleva il codice del primo motivo) e
+              --   script.fn_available_actions_preventivo (che spegne «Accetta»).
+              --   Gemella di fn_check_preventivo_emettibile. Vedi l'intestazione
+              --   del changeSet 20261031-62.
+              -- Ritorna: [] se accettabile; altrimenti array ORDINATO di
+              --   {codice, reason, reason_key, dettaglio, valori}.
+              DECLARE
+                  v_motivi jsonb := '[]'::jsonb;
+                  v_uid    vendite.preventivi.uid%TYPE;
+                  v_numero vendite.preventivi.numero%TYPE;
+              BEGIN
+                  IF p_preventivo_id IS NULL OR p_preventivo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_check_preventivo_accettabile', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'preventivo_id', 'valore', p_preventivo_id),
+                          NULL::uuid, 'preventivo_id obbligatorio (>0)');
+                  END IF;
+
+                  -- `p.numero` serve a COMPORRE la frase, non a decidere.
+                  SELECT p.uid, p.numero INTO v_uid, v_numero
+                    FROM vendite.preventivi p
+                   WHERE p.id = p_preventivo_id;
+
+                  IF v_uid IS NULL THEN
+                      RETURN v_motivi;   -- preventivo inesistente: decide il chiamante
+                  END IF;
+
+                  -- MOTIVO 1 — LA VALIDITA' E' FINITA (E-2 di Tid, 2026-10-31): il
+                  --   cliente non puo' piu' accettare un'offerta scaduta, anche se il
+                  --   job delle scadenze non e' ancora passato a portarla a SCADUTO.
+                  -- ⭐ Il confronto e' il building block script.fn_validita_finita, lo
+                  --   stesso del job (vendite.fn_chiudi_preventivi_scaduti): validita_al e'
+                  --   l'ultimo giorno valido, scade dal giorno dopo.
+                  -- ⚠️ NULL non scade mai: e' un caso del modello, non un'eccezione.
+                  -- ⛔ Nessuna chiave `campo`: la richiesta e' «accetta», e validita_al
+                  --   fuori bozza non si corregge. La strada e' la revisione.
+                  IF script.fn_validita_finita(p_validita_al) THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_PREV_VALIDITA_SCADUTA',
+                          'reason',     'VALIDITA_SCADUTA',
+                          'reason_key', 'vendite.preventivi.azione_reason.validita_scaduta',
+                          'dettaglio',  jsonb_build_object('validita_al', p_validita_al),
+                          'valori',     jsonb_build_array(COALESCE(v_numero, p_preventivo_id::text),
+                                                          to_char(p_validita_al, 'DD/MM/YYYY')));
+                  END IF;
+
+                  -- MOTIVO 2 — PREZZI NON AUTORIZZATI: un prezzo in attesa o rifiutato
+                  --   non diventa un impegno ACCETTATO (brief-db-preventivi-congelamento-
+                  --   pricing, D-1/D-2). Il predicato sta nel building block comune ai
+                  --   documenti di vendita; prima lo chiamavano guard e capability
+                  --   ciascuno per se'. Dopo la validita': un prezzo si aspetta, una
+                  --   validita' finita non torna.
+                  v_motivi := v_motivi
+                           || script.fn_check_prezzi_autorizzati('vendite.preventivi'::regclass,
+                                                                 p_preventivo_id);
+
+                  RETURN v_motivi;
+              END;
+              $function$
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' nel changeSet indicato in testata.
+              SELECT 1;

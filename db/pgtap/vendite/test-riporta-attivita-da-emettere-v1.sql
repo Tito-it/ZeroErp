@@ -68,6 +68,7 @@
 -- 13) ⭐ Simmetria: la check nomina lo stesso codice che la mutazione solleva
 -- 14) ⛔ Il verbo NON imposta la GUC di manutenzione
 -- 15) ⛔ Un rifiuto non tocca niente: l attivita in fattura e intatta
+-- 16) ⭐ Il rifiuto porta la frase riempita e il bersaglio (commessa, poi fattura)
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -82,7 +83,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- perimetro del verbo E' la RLS su vendite.commesse_attivita.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(15);
+SELECT plan(16);
 
 -- ============================================================
 -- 0) Riferimenti e costanti
@@ -474,6 +475,51 @@ SELECT ok(
          WHERE l.commessa_attivita_id = (SELECT attivita_id FROM tmp_ca_rde WHERE slot = 'IN_FATTURA')
            AND l.evento = 'RIGA_RIPORTATA_DA_EMETTERE'),
   '15) l attivita rifiutata e intatta, e nessun evento di log e stato scritto per lei'
+);
+
+-- ============================================================
+-- 16) ⭐ La frase e il bersaglio del rifiuto
+-- ============================================================
+-- ⭐ rev 2026-12-22 (20261222-22): il verbo solleva il primo motivo con
+--   script.fn_raise_primo_motivo_se_presente, che riempie la frase dai `valori`
+--   del motivo; il bersaglio passa nel contesto aggiuntivo. Il codice da solo
+--   (test 8) non vede ne' un `%s` rimasto grezzo ne' un bersaglio perso: qui si
+--   leggono la frase (MESSAGE_TEXT) e il canale DATATYPE, dove
+--   script.fn_log_and_raise_error mette il bersaglio come «TIPO:id,TIPO:id».
+CREATE OR REPLACE FUNCTION pg_temp.rde_errore(p_ids bigint[])
+RETURNS jsonb AS $$
+DECLARE v_cod text; v_msg text; v_bers text;
+BEGIN
+  PERFORM * FROM vendite.fn_riporta_attivita_da_emettere(p_ids);
+  RETURN jsonb_build_object('esito', 'passato');
+EXCEPTION WHEN OTHERS THEN
+  GET STACKED DIAGNOSTICS v_cod  = CONSTRAINT_NAME,
+                          v_msg  = MESSAGE_TEXT,
+                          v_bers = PG_DATATYPE_NAME;
+  RETURN jsonb_build_object('codice', v_cod, 'messaggio', v_msg, 'bersaglio', v_bers);
+END $$ LANGUAGE plpgsql;
+
+CREATE TEMP TABLE tmp_errore_rde AS
+SELECT pg_temp.rde_errore(ARRAY[(SELECT attivita_id FROM tmp_af_rde WHERE slot = 'IN_FATTURA')]) AS e,
+       script.fn_check_attivita_riportabile_da_emettere(
+           ARRAY[(SELECT attivita_id FROM tmp_af_rde WHERE slot = 'IN_FATTURA')]) -> 0 ->> 'dettaglio' AS etichetta;
+
+SELECT is(
+  (SELECT jsonb_build_object(
+              'codice',         t.e ->> 'codice',
+              'frase_riempita', t.etichetta IS NOT NULL
+                                AND position(format(m.messaggio, t.etichetta) IN t.e ->> 'messaggio') > 0,
+              'segnaposto',     position('%s' IN t.e ->> 'messaggio') > 0,
+              'bersaglio',      t.e ->> 'bersaglio')
+     FROM tmp_errore_rde t, config.messaggi_errore m
+    WHERE m.codice = 'E_ATTIVITA_ANCORA_IN_FATTURA' AND m.lingua = 'it'),
+  jsonb_build_object(
+      'codice',         'E_ATTIVITA_ANCORA_IN_FATTURA',
+      'frase_riempita', true,
+      'segnaposto',     false,
+      'bersaglio',      'COMMESSA:' || (SELECT id FROM tmp_commessa_rde)
+                        || ',FATTURA:' || (SELECT fattura_id FROM tmp_fattura_rde)),
+  '16) il rifiuto porta la frase riempita con la commessa e il bersaglio commessa, poi fattura'
 );
 
 SELECT * FROM finish();

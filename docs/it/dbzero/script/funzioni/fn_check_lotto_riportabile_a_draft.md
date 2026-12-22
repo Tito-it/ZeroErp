@@ -23,7 +23,7 @@ AS $function$
 --   (che solleva il codice del primo motivo) e
 --   script.fn_available_actions_lotto (che espone enabled + reasons).
 -- Ritorna: [] se riportabile; altrimenti array ordinato di
---   {codice, reason, reason_key, dettaglio}.
+--   {codice, reason, reason_key, dettaglio, valori}.
 DECLARE
   v_motivi    jsonb := '[]'::jsonb;
   v_stato_cod   vendite.vw_lotti_fase.stato_codice_interno%TYPE;
@@ -32,7 +32,6 @@ DECLARE
   --   in un posto solo, e ha un NOME.
   v_pre_fiscale vendite.vw_lotti_fase.pre_fiscale%TYPE;
   v_trovato   boolean;
-  v_numerate  integer;
 BEGIN
   -- Guard parametro (AGENTS.md).
   IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
@@ -79,69 +78,22 @@ BEGIN
       'codice',     'E_LOTTO_NON_RIPORTABILE_A_DRAFT',
       'reason',     'STATO_NON_PRE_FISCALE',
       'reason_key', 'vendite.lotti.azione_reason.stato_non_pre_fiscale',
-      'dettaglio',  COALESCE(v_stato_cod, '-'));
+      'dettaglio',  COALESCE(v_stato_cod, '-'),
+      'valori',     jsonb_build_array(COALESCE(v_stato_cod, '-')));
   END IF;
 
-  -- MOTIVO 2 — fatture oltre il pre-fiscale (sede unica).
+  -- MOTIVI 2-5 — sulle fatture del lotto: oltre il pre-fiscale, numerate,
+  --   righe rettificate, plafond consumato. Sede unica, condivisa con la
+  --   check sorella: qui resta solo il motivo sullo stato del lotto.
   v_motivi := v_motivi
-            || script.fn_check_lotto_fatture_pre_fiscali(p_lotto_id);
-
-  -- MOTIVO 3 — fatture gia' numerate.
-  -- ⚠️ Ridondante per costruzione rispetto al motivo 2 (a EMESSA
-  -- la fattura non e' numerata, C-19) e va tenuto lo stesso: il
-  -- danno sarebbe irreversibile, quindi si guarda il FATTO e non
-  -- lo stato che dovrebbe implicarlo.
-  SELECT count(*)
-    INTO v_numerate
-    FROM vendite.fatture f
-    JOIN vendite.fatturazione_lotti_fatture lf
-      ON lf.fattura_id = f.id
-   WHERE lf.lotto_id = p_lotto_id
-     AND f.numero IS NOT NULL;
-
-  IF v_numerate > 0 THEN
-    v_motivi := v_motivi || jsonb_build_object(
-      'codice',     'E_LOTTO_FATTURE_NUMERATE',
-      'reason',     'FATTURE_NUMERATE',
-      'reason_key', 'vendite.lotti.azione_reason.fatture_numerate',
-      'dettaglio',  v_numerate);
-  END IF;
-
-  -- ⭐ MOTIVO 4 (2026-08-22) — righe gia' RETTIFICATE.
-  -- Delegato: la domanda vive in un posto solo, condiviso dalle
-  -- tre porte di reset.
-  -- ⚠️ NON e' coperto dal motivo 3, ed e' il punto: la
-  -- protezione dei documenti numerati non arriva qui, perche'
-  -- l'accredito si registra PRIMA della numerazione — e' ancorato
-  -- alla coda dei resi, non al numero. Senza questo motivo il
-  -- reset passa il gate e poi esplode con una violazione di
-  -- chiave esterna grezza dentro fn_cleanup_fatture_by_ids.
-  v_motivi := v_motivi
-            || script.fn_check_fatture_con_rettifiche(
-                   ARRAY(SELECT lf.fattura_id
-                           FROM vendite.fatturazione_lotti_fatture lf
-                          WHERE lf.lotto_id = p_lotto_id));
-
-  -- ⭐ MOTIVO 5 (2026-10-04) — fatture che hanno gia' CONSUMATO plafond.
-  -- Delegato, come il 4: sede unica condivisa dalle tre porte di reset.
-  -- ⚠️ NON e' coperto dal motivo 3: il plafond si consuma PRIMA della
-  -- numerazione (consuma_plafond_lotto precede numera_fatture), quindi una
-  -- fattura puo' avere consumato senza avere ancora il numero. Senza
-  -- questo motivo il reset passa il gate e poi esplode con una violazione
-  -- di chiave esterna grezza dentro fn_cleanup_fatture_by_ids.
-  -- Brief: brief-db-bom-flag-quantita-e-kit-in-fattura §14 (strada A).
-  v_motivi := v_motivi
-            || script.fn_check_fatture_con_plafond_consumato(
-                   ARRAY(SELECT lf.fattura_id
-                           FROM vendite.fatturazione_lotti_fatture lf
-                          WHERE lf.lotto_id = p_lotto_id));
+            || script.fn_check_lotto_fatture_demolibili(p_lotto_id);
 
   RETURN v_motivi;
 END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_lotto_riportabile_a_draft(p_lotto_id bigint)
-IS 'Funzione PURA (fn_check_*): motivi ostativi al ritorno in bozza di un lotto. Ritorna [] se riportabile, altrimenti array ordinato di {codice, reason, reason_key, dettaglio}. Motivo 1: lotto oltre il pre-fiscale (codice 800). Motivo 2: fatture oltre il pre-fiscale (codice 799), delegato a script.fn_check_lotto_fatture_pre_fiscali. Motivo 3: fatture gia'' NUMERATE (codice 801) — ⚠️ deliberatamente ridondante rispetto al 2 e da NON semplificare via: guarda il numero e non lo stato che dovrebbe implicarlo. ⭐ Motivo 4 (2026-08-22): righe di fattura gia'' RETTIFICATE, delegato a script.fn_check_fatture_con_rettifiche — ⚠️ NON e'' coperto dal motivo 3, ed e'' il punto: l''accredito si registra PRIMA della numerazione (e'' ancorato alla coda dei resi), quindi la protezione dei documenti numerati non arriva fin li''. Senza, il reset passava il gate e poi esplodeva con un 23503 dentro fn_cleanup_fatture_by_ids. Sorgente UNICA condivisa da vendite.fn_riporta_lotto_a_draft (solleva) e script.fn_available_actions_lotto (espone enabled/reasons). rev 2026-08-22. rev 2026-09-09: la fase del lotto si legge da vendite.vw_lotti_fase (sede unica) e il confine pre-fiscale arriva gia'' fail-closed nel derivato pre_fiscale, invece di essere ricomposto qui con una COALESCE; parametri con %TYPE — nessuna decisione cambia. ⭐ Motivo 5 (2026-10-04): fatture che hanno gia'' CONSUMATO il plafond di un titolo IVA, delegato a script.fn_check_fatture_con_plafond_consumato — il consumo avviene PRIMA della numerazione, quindi il motivo sul numero non lo copre; un movimento e'' un fatto contabile e la fattura non si disfa piu'' (brief-db-bom-flag-quantita-e-kit-in-fattura §14, strada A).';
+IS 'Funzione pura (fn_check_*): i motivi che impediscono il ritorno in bozza di un lotto. Ritorna [] se riportabile, altrimenti l''array ordinato di {codice, reason, reason_key, dettaglio, valori}. Motivo 1: il lotto e'' oltre il pre-fiscale (E_LOTTO_NON_RIPORTABILE_A_DRAFT, dettaglio e valore lo stato): oltre EMESSA c''e'' la numerazione, il punto di non ritorno del documento fiscale. La soglia e'' il derivato pre_fiscale di vendite.vw_lotti_fase, falso su uno stato che non si risolve. Seguono i motivi sulle fatture del lotto, da script.fn_check_lotto_fatture_demolibili: oltre il pre-fiscale, numerate, righe rettificate, plafond consumato. La leggono vendite.fn_riporta_lotto_a_draft, che solleva il primo motivo con script.fn_raise_primo_motivo_se_presente, e script.fn_available_actions_lotto, che espone enabled e reasons. Errori: E_PARAMETRO_INVALIDO su un id assente o non positivo, E_LOTTO_NON_TROVATO.';
 ```
 
 </div>

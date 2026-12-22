@@ -23,12 +23,11 @@ AS $function$
 --   (che solleva il codice del primo motivo) e
 --   script.fn_available_actions_lotto (che espone enabled + reasons).
 -- Ritorna: [] se annullabile; altrimenti array ordinato di
---   {codice, reason, reason_key, dettaglio}.
+--   {codice, reason, reason_key, dettaglio, valori}.
 DECLARE
   v_motivi    jsonb := '[]'::jsonb;
   v_stato_cod vendite.vw_lotti_fase.stato_codice_interno%TYPE;
   v_trovato   boolean;
-  v_numerate  integer;
 BEGIN
   -- Guard parametro (AGENTS.md).
   IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
@@ -67,69 +66,22 @@ BEGIN
       'codice',     'E_LOTTO_NON_ANNULLABILE',
       'reason',     'STATO_NON_DRAFT',
       'reason_key', 'vendite.lotti.azione_reason.stato_non_draft',
-      'dettaglio',  COALESCE(v_stato_cod, '-'));
+      'dettaglio',  COALESCE(v_stato_cod, '-'),
+      'valori',     jsonb_build_array(COALESCE(v_stato_cod, '-')));
   END IF;
 
-  -- MOTIVO 2 — fatture oltre il pre-fiscale. Delegato: la
-  -- definizione di «pre-fiscale» sta in un posto solo.
+  -- MOTIVI 2-5 — sulle fatture del lotto: oltre il pre-fiscale, numerate,
+  --   righe rettificate, plafond consumato. Sede unica, condivisa con la
+  --   check sorella: qui resta solo il motivo sullo stato del lotto.
   v_motivi := v_motivi
-            || script.fn_check_lotto_fatture_pre_fiscali(p_lotto_id);
-
-  -- MOTIVO 3 — fatture gia' NUMERATE (aggiunto 2026-08-18).
-  -- ⚠️ DELIBERATAMENTE RIDONDANTE rispetto al 2, e da NON
-  --   semplificare via: il motivo 2 si affida allo stato, che
-  --   pre-fiscale IMPLICA non numerata (C-19); qui si guarda il
-  --   FATTO, perche' cancellare una fattura numerata apre un buco
-  --   nella numerazione fiscale e il danno non si ripara.
-  SELECT count(*)
-    INTO v_numerate
-    FROM vendite.fatture f
-    JOIN vendite.fatturazione_lotti_fatture lf
-      ON lf.fattura_id = f.id
-   WHERE lf.lotto_id = p_lotto_id
-     AND f.numero IS NOT NULL;
-
-  IF v_numerate > 0 THEN
-    v_motivi := v_motivi || jsonb_build_object(
-      'codice',     'E_LOTTO_FATTURE_NUMERATE',
-      'reason',     'FATTURE_NUMERATE',
-      'reason_key', 'vendite.lotti.azione_reason.fatture_numerate',
-      'dettaglio',  v_numerate);
-  END IF;
-
-  -- ⭐ MOTIVO 4 (2026-08-22) — righe gia' RETTIFICATE.
-  -- ⚠️ Qui il caso e' MENO probabile che sulle sorelle — questa
-  -- porta vuole il lotto in DRAFT — ma piu' GRAVE: ANNULLATA e'
-  -- terminale, quindi un annullamento passato per errore
-  -- toglierebbe anche la via d'uscita.
-  -- Il motivo 3 non copre questo: l'accredito si registra PRIMA
-  -- della numerazione (e' ancorato alla coda dei resi).
-  v_motivi := v_motivi
-            || script.fn_check_fatture_con_rettifiche(
-                   ARRAY(SELECT lf.fattura_id
-                           FROM vendite.fatturazione_lotti_fatture lf
-                          WHERE lf.lotto_id = p_lotto_id));
-
-  -- ⭐ MOTIVO 5 (2026-10-04) — fatture che hanno gia' CONSUMATO plafond.
-  -- Delegato, come il 4: sede unica condivisa dalle tre porte di reset.
-  -- ⚠️ NON e' coperto dal motivo 3: il plafond si consuma PRIMA della
-  -- numerazione (consuma_plafond_lotto precede numera_fatture), quindi una
-  -- fattura puo' avere consumato senza avere ancora il numero. Senza
-  -- questo motivo il reset passa il gate e poi esplode con una violazione
-  -- di chiave esterna grezza dentro fn_cleanup_fatture_by_ids.
-  -- Brief: brief-db-bom-flag-quantita-e-kit-in-fattura §14 (strada A).
-  v_motivi := v_motivi
-            || script.fn_check_fatture_con_plafond_consumato(
-                   ARRAY(SELECT lf.fattura_id
-                           FROM vendite.fatturazione_lotti_fatture lf
-                          WHERE lf.lotto_id = p_lotto_id));
+            || script.fn_check_lotto_fatture_demolibili(p_lotto_id);
 
   RETURN v_motivi;
 END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_lotto_annullabile(p_lotto_id bigint)
-IS 'Funzione PURA (fn_check_*): motivi ostativi all''annullamento di un lotto. Ritorna [] se annullabile, altrimenti array ordinato di {codice, reason, reason_key, dettaglio}. Motivo 1: lotto non in DRAFT (798) — ANNULLATA e'' terminale e non si riapre; da EMESSA la via d''uscita non distruttiva e'' fn_riporta_lotto_a_draft. Motivo 2: fatture oltre il pre-fiscale (799), delegato a script.fn_check_lotto_fatture_pre_fiscali. Motivo 3 (2026-08-18): fatture gia'' NUMERATE (801), deliberatamente ridondante rispetto al 2 e da NON semplificare via. ⭐ Motivo 4 (2026-08-22): righe di fattura gia'' RETTIFICATE, delegato a script.fn_check_fatture_con_rettifiche — ⚠️ meno probabile qui (questa porta vuole il DRAFT) ma piu'' grave, perche'' ANNULLATA e'' terminale e un annullamento passato per errore toglierebbe anche la via d''uscita. Il motivo 3 non lo copre: l''accredito si registra PRIMA della numerazione. Il tipo di lotto NON e'' un motivo: dal 2026-08-02 vale per MASSIVO e GIORNALIERO. rev 2026-08-22. rev 2026-09-09: lo stato del lotto si legge da vendite.vw_lotti_fase (sede unica della fase di un lotto) invece che con un join proprio, e i parametri usano %TYPE — nessuna decisione cambia, e i pgTAP di questa funzione restano verdi senza essere toccati. ⭐ Motivo 5 (2026-10-04): fatture che hanno gia'' CONSUMATO il plafond di un titolo IVA, delegato a script.fn_check_fatture_con_plafond_consumato — il consumo avviene PRIMA della numerazione, quindi il motivo sul numero non lo copre; un movimento e'' un fatto contabile e la fattura non si disfa piu'' (brief-db-bom-flag-quantita-e-kit-in-fattura §14, strada A).';
+IS 'Funzione pura (fn_check_*): i motivi che impediscono l''annullamento di un lotto. Ritorna [] se annullabile, altrimenti l''array ordinato di {codice, reason, reason_key, dettaglio, valori}. Motivo 1: il lotto non e'' in DRAFT (E_LOTTO_NON_ANNULLABILE, dettaglio e valore lo stato): ANNULLATA e'' terminale e non si riapre, e da EMESSA la via d''uscita e'' vendite.fn_riporta_lotto_a_draft. Seguono i motivi sulle fatture del lotto, da script.fn_check_lotto_fatture_demolibili: oltre il pre-fiscale, numerate, righe rettificate, plafond consumato. Il tipo di lotto non e'' un motivo: vale per MASSIVO e GIORNALIERO. Lo stato del lotto si legge da vendite.vw_lotti_fase. La leggono vendite.fn_annulla_lotto_da_draft, che solleva il primo motivo con script.fn_raise_primo_motivo_se_presente, e script.fn_available_actions_lotto, che espone enabled e reasons. Errori: E_PARAMETRO_INVALIDO su un id assente o non positivo, E_LOTTO_NON_TROVATO.';
 ```
 
 </div>

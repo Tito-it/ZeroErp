@@ -35,7 +35,8 @@ AS $function$
 --   Il lotto in quel caso va AVANTI: il passaggio a DEFINITIVA riprende
 --   fattura per fattura e il consumo e' idempotente.
 -- Ritorna: [] se nessuna fattura ha consumato; altrimenti un array con
---   {codice, reason, reason_key, dettaglio} — dettaglio = quante fatture.
+--   {codice, reason, reason_key, dettaglio, valori} — dettaglio e l'unico
+--   valore = quante fatture.
 DECLARE
     v_motivi  jsonb := '[]'::jsonb;
     -- ⚠️ `integer` esplicito: e' un conteggio (count), non il valore di
@@ -72,7 +73,9 @@ BEGIN
             -- ⚠️ La reason_key e' un debito verso il frontend finche' non
             --   esiste la voce i18n corrispondente (brief §14, R-FE-A1).
             'reason_key', 'vendite.lotti.azione_reason.plafond_consumato',
-            'dettaglio',  v_fatture);
+            'dettaglio',  v_fatture,
+            -- ⭐ `valori`: la frase riceve il conteggio dal motivo stesso.
+            'valori',     jsonb_build_array(v_fatture::text));
     END IF;
 
     RETURN v_motivi;
@@ -80,7 +83,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_fatture_con_plafond_consumato(p_fatture_ids bigint[])
-IS 'Funzione PURA (fn_check_*): dice se queste fatture hanno gia'' consumato il plafond di un titolo IVA, cioe'' se nel registro anagrafiche.soggetti_titoli_iva_movimenti c''e'' almeno una riga che le nomina. Ritorna [] oppure un array con {codice E_FATTURE_PLAFOND_CONSUMATO, reason PLAFOND_CONSUMATO, reason_key, dettaglio = quante fatture}. ⭐ Sede UNICA condivisa dalle tre porte di reset (riporta a draft, annulla lotto, elimina fattura) e dal guard di vendite.fn_cleanup_fatture_by_ids, sullo stampo di script.fn_check_fatture_con_rettifiche (brief-db-bom-flag-quantita-e-kit-in-fattura §14, strada A di Tid del 2026-10-04). ⭐ Il consumo del plafond e'' un PUNTO DI NON RITORNO come il numero: avviene all''emissione, PRIMA della numerazione, e un movimento e'' un fatto contabile — registro append-only, FK NO ACTION verso fattura e riga di proposito. Disfare la fattura vorrebbe dire cancellare il fatto, e uno storno non basterebbe perche'' nominerebbe anch''esso la fattura. Il lotto va AVANTI: il passaggio a DEFINITIVA riprende fattura per fattura e il consumo e'' idempotente. ⚠️ Conta qualunque movimento che nomini la fattura (anche un kit a netto zero ne ha due) e conta le FATTURE, non i movimenti. ⚠️ Legge sotto RLS: fuori perimetro non vede, e allora e'' la FK a fermare la cancellazione col 23503 di prima — nessun peggioramento.';
+IS 'Funzione pura (fn_check_*): dice se queste fatture hanno gia'' consumato il plafond di un titolo IVA, cioe'' se nel registro anagrafiche.soggetti_titoli_iva_movimenti c''e'' almeno una riga che le nomina. Ritorna [] oppure un motivo {codice E_FATTURE_PLAFOND_CONSUMATO, reason PLAFOND_CONSUMATO, reason_key, dettaglio, valori}: dettaglio e l''unico valore sono quante fatture. Un insieme vuoto o NULL ritorna []. Sede unica delle tre porte di reset (attraverso script.fn_check_lotto_fatture_demolibili e script.fn_check_fattura_eliminabile_da_lotto) e del guard di vendite.fn_cleanup_fatture_by_ids. Il consumo del plafond e'' un punto di non ritorno come il numero: avviene all''emissione, prima della numerazione, e un movimento e'' un fatto contabile (registro append-only, FK NO ACTION verso fattura e riga). Disfare la fattura vorrebbe dire cancellare il fatto, e uno storno non basterebbe perche'' nominerebbe anch''esso la fattura: il lotto va avanti, il passaggio a DEFINITIVA riprende fattura per fattura e il consumo e'' idempotente. Conta qualunque movimento che nomini la fattura (anche un kit a netto zero ne ha due) e conta le fatture, non i movimenti. Legge sotto RLS: fuori perimetro non vede, e allora e'' la FK a fermare la cancellazione col 23503.';
 ```
 
 </div>

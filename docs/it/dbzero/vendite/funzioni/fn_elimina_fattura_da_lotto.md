@@ -89,14 +89,11 @@ BEGIN
     -- PRIMO motivo; il context porta l'elenco completo, cosi'
     -- il BE puo' mostrarli tutti.
     v_motivi := script.fn_check_fattura_eliminabile_da_lotto(p_lotto_id, p_fattura_id);
-    IF jsonb_array_length(v_motivi) > 0 THEN
-        PERFORM script.fn_log_and_raise_error(
-            'vendite', 'fn_elimina_fattura_da_lotto',
-            v_motivi -> 0 ->> 'codice',
-            jsonb_build_object('lotto_id', p_lotto_id, 'fattura_id', p_fattura_id, 'motivi', v_motivi),
-            NULL::uuid,
-            v_motivi -> 0 ->> 'dettaglio');
-    END IF;
+    -- ⭐ Il primo motivo lo solleva l'helper, con i suoi `valori`: il
+    --   contesto resta quello di sempre (le chiavi qui sotto, poi `motivi`).
+    PERFORM script.fn_raise_primo_motivo_se_presente(
+        'vendite', 'fn_elimina_fattura_da_lotto', v_motivi,
+        p_context_extra => jsonb_build_object('lotto_id', p_lotto_id, 'fattura_id', p_fattura_id));
 
     -- C-22: NULL, non il lock_batch_id del lotto.
     SELECT c.deleted_fatture, c.deleted_righe, c.updated_attivita, c.riemesse_attivita

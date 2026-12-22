@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_preventivo_accettabile`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -47,8 +47,7 @@ porta nei `valori` il numero del preventivo e la data, che riempiono la frase de
 ### «Valido al» è l'ultimo giorno valido
 
 Il giorno stesso il preventivo si accetta, dal giorno dopo no; senza «Valido al» il preventivo non scade. È lo stesso
-confronto del job notturno delle scadenze, che qui è scritto per conto proprio e non chiama
-`script.fn_validita_finita`.
+confronto del job notturno delle scadenze: tutti e due chiamano `script.fn_validita_finita`.
 
 La regola non aspetta il job: fra la fine della validità e la sua corsa il preventivo è ancora emesso, e non si accetta
 lo stesso. La strada per riproporlo al cliente è la revisione: il motivo non porta un campo da correggere, perché fuori
@@ -92,6 +91,7 @@ motivi, e decide il chiamante; un identificativo mancante o non positivo è un e
   sé.
 * 2026-10-31 — nasce, con la validità finita come primo motivo e i prezzi non autorizzati come secondo: guard e
   capability leggono da qui.
+* 2026-12-22 — il confronto della validità si legge da `script.fn_validita_finita`; nessuna decisione cambia.
 
 ---
 

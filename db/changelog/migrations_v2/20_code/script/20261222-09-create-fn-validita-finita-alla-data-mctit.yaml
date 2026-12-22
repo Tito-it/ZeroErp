@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_validita_finita(date, date): la validita' e' finita ALLA DATA DATA
+#   Brief: brief-db-revisione-script §4.4 (C2-11).
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Il «validita' finita» era scritto a mano in quattro corpi accanto al BB
+#   script.fn_validita_finita(date). Due di quei corpi sono i verbi delle scadenze,
+#   che filtrano una tabella intera: li' la data operativa sta in una sottoquery
+#   scalare non correlata (InitPlan, una volta per istruzione). Il BB a un argomento,
+#   incorporato nel filtro, porterebbe script.fn_data_operativa() (plpgsql) a una
+#   chiamata per riga: e' la terza forma di linee-guida-sql §13.2. Si vede dal piano
+#   (EXPLAIN su dbdev, 2026-12-22): Filter con l'InitPlan prima, con la chiamata dopo.
+#   Il predicato va quindi in un gemello che riceve la data di riferimento; il BB a un
+#   argomento lo chiama con la data operativa (-10), e i job passano l'InitPlan.
+#
+# -- IL CORPO ------------------------------------------------------------------
+#   IMMUTABLE: dipende solo dagli argomenti. BEGIN ATOMIC da solo nel suo sql:
+#   (pgJDBC), COMMENT e GRANT nel secondo. Il GRANT a zeroerp_app come il gemello
+#   (20261216-10).
+#   Rollback: DROP, il gemello a un argomento lo chiama solo dopo -10.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261222-09-create-fn-validita-finita-alla-data-mctit.yaml
+
+  - changeSet:
+      id: 20261222-09-create-fn-validita-finita-alla-data
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_validita_finita(date, date): il predicato della validita' finita, con la data di riferimento come argomento.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_validita_finita(
+                  -- Tipo esplicito: serve colonne di tabelle diverse, nessuna lo ancora.
+                  p_valido_al date,
+                  -- Tipo esplicito: la data di riferimento del confronto, non una colonna.
+                  p_alla      date)
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                SELECT p_valido_al IS NOT NULL
+                   AND p_valido_al < p_alla;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_validita_finita(date, date) IS
+                  'Building block: la validita'' e'' FINITA alla data p_alla, cioe'' la sua fine (p_valido_al) c''e'' ed e'' anteriore a p_alla. Il giorno della fine e'' ancora dentro: una validita'' che finisce il giorno p_alla non e'' finita. Falso se la fine manca (validita'' aperta). E'' la sede del predicato: script.fn_validita_finita(date) la chiama con la data operativa. Si chiama direttamente dove la data di riferimento va calcolata una volta per istruzione e non per riga, come nei verbi delle scadenze (vendite.fn_chiudi_preventivi_scaduti, vendite.fn_cessa_contratti_scaduti), che le passano (SELECT script.fn_data_operativa()). Con p_alla NULL risponde NULL: la data di riferimento e'' obbligatoria. SECURITY INVOKER, IMMUTABLE, BEGIN ATOMIC.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_validita_finita(date, date) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION script.fn_validita_finita(date, date);

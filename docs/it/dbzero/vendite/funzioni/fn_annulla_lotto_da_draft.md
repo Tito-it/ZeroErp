@@ -141,14 +141,11 @@ BEGIN
     -- il codice del PRIMO motivo; il context porta l'elenco
     -- completo, cosi' il BE puo' mostrarli tutti.
     v_motivi := script.fn_check_lotto_annullabile(p_lotto_id);
-    IF jsonb_array_length(v_motivi) > 0 THEN
-        PERFORM script.fn_log_and_raise_error(
-            'vendite', 'fn_annulla_lotto_da_draft',
-            v_motivi -> 0 ->> 'codice',
-            jsonb_build_object('lotto_id', p_lotto_id, 'motivi', v_motivi),
-            NULL::uuid,
-            v_motivi -> 0 ->> 'dettaglio');
-    END IF;
+    -- ⭐ Il primo motivo lo solleva l'helper, con i suoi `valori`: il
+    --   contesto resta quello di sempre (le chiavi qui sotto, poi `motivi`).
+    PERFORM script.fn_raise_primo_motivo_se_presente(
+        'vendite', 'fn_annulla_lotto_da_draft', v_motivi,
+        p_context_extra => jsonb_build_object('lotto_id', p_lotto_id));
 
     -- rev 2026-09-23: anche il codice, per il motivo d'uscita degli esiti.
     SELECT fl.lock_batch_id, fl.codice

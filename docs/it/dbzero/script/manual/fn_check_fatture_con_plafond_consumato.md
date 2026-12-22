@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_fatture_con_plafond_consumato`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,7 +37,8 @@ scrive e non solleva errori di dominio.
 ### Il motivo
 
 Il motivo `PLAFOND_CONSUMATO`, col codice `E_FATTURE_PLAFOND_CONSUMATO`, porta nel dettaglio quanti documenti hanno
-mosso il plafond, e la `reason_key` `vendite.lotti.azione_reason.plafond_consumato`. La porta della singola fattura la
+mosso il plafond, lo stesso conteggio come testo nei `valori` che riempiono la frase del codice, e la `reason_key`
+`vendite.lotti.azione_reason.plafond_consumato`. La porta della singola fattura la
 sostituisce con quella al singolare.
 
 ---
@@ -93,6 +94,7 @@ passaggio a definitiva riprende fattura per fattura, e né il consumo né la res
 
 * 2026-10-04 — nasce, sullo stampo della check delle righe rettificate: prima il reset di una fattura che aveva
   consumato plafond passava il controllo e si fermava sulla chiave esterna dentro la pulizia.
+* 2026-12-22 — il motivo porta i `valori` della frase.
 
 ---
 

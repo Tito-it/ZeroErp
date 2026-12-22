@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_annulla_lotto_da_draft`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -133,7 +133,8 @@ dice la riga `ANNULLO_LOTTO` del giornale.
 * `E_LOTTO_NON_TROVATO` — il lotto non esiste, oppure il lotto o una sua fattura sono fuori dal
   perimetro di chi agisce.
 * `E_PERMESSO_NEGATO` — manca il livello `TUTTO` sull'area `vendite`.
-* I motivi di `script.fn_check_lotto_annullabile`, se il lotto non si può annullare.
+* I motivi di `script.fn_check_lotto_annullabile`, se il lotto non si può annullare: il primo esce da
+  `script.fn_raise_primo_motivo_se_presente`, con l'elenco completo e il lotto nel contesto.
 
 ---
 
@@ -155,6 +156,8 @@ dice la riga `ANNULLO_LOTTO` del giornale.
   row security), il permesso del passaggio prima della pulizia e con la ricaduta sull'area (prima
   arrivava dopo, da `fn_cambia_stato_lotto`), le porte spente all'ingresso
   (brief-db-porte-aperte-dalla-sola-guc, giro 1-7, D-X a, D-Y a).
+* 2026-12-22 — il primo motivo si solleva con `script.fn_raise_primo_motivo_se_presente`, che compone la frase
+  dai `valori` del motivo; prima il verbo la componeva lui dal `dettaglio`.
 
 ---
 

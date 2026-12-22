@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_riporta_attivita_da_emettere`
 
+> **Ultimo aggiornamento**: 22 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -122,7 +124,8 @@ trigger tiene comunque.
 | non è lucchettata | `E_ATTIVITA_GIA_DA_EMETTERE` | non c'è niente da fare: è già in coda |
 | è dentro un giro vivo | `E_ATTIVITA_IN_LAVORAZIONE` | si aspetta che il lotto finisca |
 
-⭐ **I motivi li compone `fn_check_*`, il verbo solleva il primo.** Le due metà
+⭐ **I motivi li compone `fn_check_*`, il verbo solleva il primo**, con
+`script.fn_raise_primo_motivo_se_presente` e il bersaglio nel contesto. Le due metà
 servono due interlocutori: l'interfaccia deve spiegare **prima** del click e
 mostrarli tutti, la mutazione deve fermare **dopo** e le basta il primo. Un
 pgTAP verifica che non si separino.
@@ -193,9 +196,11 @@ come per gli altri verbi.
   ordine opposto.
 * 🔴 Le `reason_key` `vendite.attivita.azione_reason.*` vanno presenti nei
   locales: `check_i18n_keys.py` fallisce se ne manca una.
-* Test: `db/pgtap/vendite/test-riporta-attivita-da-emettere-v1.sql` (15 test).
+* Test: `db/pgtap/vendite/test-riporta-attivita-da-emettere-v1.sql` (16 test).
   ⭐ Il **13** verifica che la `fn_check_*` e la mutazione **non si separino**; il
-  **14** che il verbo non si apra la strada da solo con la GUC.
+  **14** che il verbo non si apra la strada da solo con la GUC; il **16** che il
+  rifiuto porti la frase riempita dai `valori` e il bersaglio, commessa e poi
+  fattura.
 * Cantiere: `brief-db-lavoro-che-non-torna-indietro.md`, lotto L5 / D-4.
 
 ---
