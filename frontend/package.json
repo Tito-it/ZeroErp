@@ -44,8 +44,8 @@
     "primeicons": "^7.0.0",
     "primevue": "^4.5.5",
     "vue": "^3.5.48",
-    "vue-i18n": "^11.5.2",
-    "vue-router": "^5.7.5"
+    "vue-i18n": "^11.5.3",
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -53,14 +53,14 @@
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-oxlint": "~1.98.0",
-    "eslint-plugin-vue": "~10.13.0",
-    "globals": "^17.15.0",
+    "eslint-plugin-oxlint": "~1.99.0",
+    "eslint-plugin-vue": "~10.14.0",
+    "globals": "^17.15.1",
     "jsdom": "^31.3.0",
     "npm-run-all2": "^9.1.0",
-    "oxlint": "~1.98.0",
+    "oxlint": "~1.99.0",
     "prettier": "3.10.3",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vite-plugin-vue-devtools": "^8.2.1",
     "vitest": "^5.1.2"
   },
