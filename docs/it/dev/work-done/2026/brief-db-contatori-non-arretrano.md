@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-22
 
-**Chiuso il 2026-12-22.** Il giro è applicato su dbdev e sullo scratch, coi pgTAP verdi e la doc auto-generata rigenerata (§6.6), e committato. ⚠️ Resta da applicare `20261222-06`, che rimette i `%TYPE` nella firma del motore col corpo identico (§6.7): non cambia il comportamento. La fattura numerata e non inviata (la strada A e la procedura di recupero, §3.4 e §4.1) continua in [brief-db-fattura-numerata-non-inviata](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), aperto e non iniziato. Le due voci minori del §3.4 sono nel registro dei residui, alla voce «Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`».
+**Chiuso il 2026-12-22.** Il giro è applicato su dbdev e sullo scratch, coi pgTAP verdi e la doc auto-generata rigenerata (§6.6), e committato. Anche `20261222-06`, che rimette i `%TYPE` nella firma del motore col corpo identico (§6.7), è applicato su dbdev coi test verdi. La fattura numerata e non inviata (la strada A e la procedura di recupero, §3.4 e §4.1) continua in [brief-db-fattura-numerata-non-inviata](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), aperto e non iniziato. Le due voci minori del §3.4 sono nel registro dei residui, alla voce «Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`».
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -497,5 +497,6 @@ identico, verificato sul testo. Prova sullo scratch: `test-limite-emissione-v1` 
 pgTAP nuovo con la porta spenta 22, identici prima e dopo. `test-registri-progressivi` lo strumento non l'ha lanciato:
 lo scratch era occupato da un'altra sessione.
 
-Da fare: l'apply del `-06` (Tid). La doc auto-generata non cambia, perché mostra la firma sciolta dal catalogo.
+Applicato da Tid su dbdev il 2026-12-22 (11:19), coi pgTAP verdi; sullo scratch va applicato col prossimo giro. La doc
+auto-generata non cambia, perché mostra la firma sciolta dal catalogo.
 
