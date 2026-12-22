@@ -2,9 +2,12 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-22
 
-**Riparte la sessione DB con le altre due proposte accolte del §8.1**, poi il resto della riga 5, prima tutto il DB e
-poi il BE (Tid, 2026-12-21). Il team FE ha la richiesta delle cifre in aumento (§7), il team BE la rigenerazione delle
-policy d'errore per `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE` (§7).
+**Riparte la sessione DB, col via di Tid, con l'errore
+di parametro nella madre dell'annullo del titolo IVA, l'ultima proposta del §8.1, e il resto della riga 5, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il team FE ha la richiesta delle cifre in aumento
+(§7), il team BE la rigenerazione delle policy d'errore per `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE` (§7).
+*Prima, 2026-12-22:* il super admin su un oggetto la cui area non è a catalogo ha BLOCCATO come tutti: `20261221-43`
+scritto, provato sullo scratch, verificato, applicato (dbdev e scratch), pgTAP verde col runner, doc auto-generata
+rigenerata; pagine e guida aggiornate, committato (§8.1).
 *Prima, 2026-12-22:* il numero del documento che finisce le cifre si ferma, e le cifre di un registro che ha già
 numerato si possono aumentare (riga 5-ter): `20261221-40` … `-42` verificati, applicati, pgTAP verdi col runner, doc
 auto-generata rigenerata, committati.
@@ -40,6 +43,7 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 | 5-bis | ✅ Tid | D-21 con D-1, D-7 e Q-S-14: `20261221-35` … `-39` e tre righe di catalogo, scritti, verificati, applicati, pgTAP verdi col runner, doc rigenerata, commit `d97340618` (2026-12-21) | §4.4, fase 5 | — |
 | 5-ter | ✅ Tid | Il numero del documento che finisce le cifre si ferma, e le cifre si aumentano: `20261221-40` … `-42`, due righe di catalogo nuove e un messaggio riscritto, scritti, verificati, applicati, pgTAP verdi col runner, doc rigenerata, commit (2026-12-22) | §8.1, fase 5 | — |
 | 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate | §7 | — |
+| 5-quinquies | ✅ Tid | Il super admin su un oggetto fuori catalogo: `20261221-43` applicato, `script/test-permessi-tetto-area-v1.sql` verde col runner, doc auto-generata rigenerata, commit (2026-12-22) | §8.1, fase 5 | — |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 4, 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
@@ -84,6 +88,13 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 > `contratto-guc-app` e le linee guida §10.3 parlano degli adattatori come famiglia, e tredici restano;
 > `riclassificazione-vie` descrive la fusione delle vie, non la risalita ritirata. Le altre nominano oggetti che non cambiano. Nessuna
 > contraddetta.
+> Il super admin su un oggetto fuori catalogo (2026-12-22): sugli oggetti della catena degli oggetti lo script dà una
+> guida e una nota. `architettura-permessi-e-autorizzazioni` **coerente** in §3 (il super admin passa su ciò che il
+> catalogo ha, e con l'area si chiudono i suoi oggetti: era il codice a non raggiungerla) e **indietro** in §6.1 e §7.3,
+> dove il catalogo non precedeva il super admin: aggiornata nello stesso giro. La nota `anagrafiche/_identificativo-fiscale`
+> **coerente**: nomina il resolver dei soggetti, che ha un'area a catalogo. Orfana
+> `fn_get_user_object_permissions_map`: è un dettaglio interno della mappa di `/me/`, non un concetto di dominio.
+> Nessuna contraddetta.
 > D-21 (2026-12-21): sugli oggetti toccati lo script dà 7 guide e nessuna nota. **Indietro**, aggiornate nello stesso
 > giro: `gestione-listini` §6.1 (il guard unico), `gestione-preventivi` (quando parla `E_DOC_COMPONENTE_OBBLIGATORIO`) e
 > `distinta-dei-kit`, che lo script non trovava: non diceva che un obbligatorio non si toglie dal documento. **Coerenti**:
@@ -127,7 +138,9 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le fasi 1-3
     * [x] Il numero del documento che finisce le cifre, e le cifre in aumento: [x] scritto, [x] provato sullo scratch,
       [x] pagine e guida, [x] verifica critica (2026-12-21), [x] applicato da Tid, [x] pgTAP col runner, [x] doc
       rigenerata (2026-12-22)
-    * [ ] Il super admin su un oggetto fuori catalogo
+    * [x] Il super admin su un oggetto fuori catalogo: [x] censito chi chiama, [x] scritto, [x] provato sullo scratch,
+      [x] pagine e guida (2026-12-22), [x] verifica critica, [x] applicato da Tid (2026-12-22; il corpo vivo è identico
+      al file), [x] pgTAP col runner, [x] doc rigenerata (2026-12-22)
     * [ ] L'errore di parametro nella madre dell'annullo del titolo IVA
   * [ ] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
   * [ ] Le altre sedi uniche del §3.3
@@ -796,6 +809,28 @@ Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-sc
   il catalogo non ha, mentre ogni altro operatore è `BLOCCATO`. È lo stesso tema di Q-S-7, che nomina azioni e aree.
   **Domanda per Tid**: la regola vale anche per gli oggetti? ✅ Accolta la proposta (Tid, 2026-12-21). *Proposta della sessione DB:* sì, fuori catalogo è
   `BLOCCATO` per tutti, perché un nome sbagliato si vede subito e non solo quando prova un operatore normale.
+  ✅ **Chiusa:** `20261221-43`, scritto, provato sullo scratch, applicato, pgTAP verde col runner, doc rigenerata e
+  committato il 2026-12-22. «Fuori catalogo» è l'oggetto la cui
+  area, quella di `fn_area_di_oggetto`, `config.aree_funzionali` non ha (anche NULL, se manca l'`app_label`); un
+  oggetto fuori da `area_model_overrides` con l'`app_label` di un'area accesa vale la sua area e non cambia. Nella CTE
+  dei livelli l'area è **chiusa** quando il catalogo non la ha accesa (`NOT EXISTS` di un'area attiva, la condizione
+  del passo 2 di `fn_resolve_livello_area`), e i due `CASE` la guardano prima del super admin: un passo solo per
+  l'area assente e per quella spenta. Firma, ritorno, `SECURITY`, volatilità e ACL identici.
+  *Chi chiama, censito prima di scrivere:* le 24 chiamate dei verbi a `fn_guard_livello` con l'oggetto scritto nel corpo, i cinque verbi dei
+  documenti interni di magazzino e lo scambio delle righe di vendita (app `magazzino` e `vendite`) nominano oggetti
+  di aree accese; `config.fn_pannello_scrivi` passa l'oggetto di `config.tabelle_gestibili`, dove l'unica riga con
+  un'area fuori catalogo, `ui.lista_definizione`, ha `pannello = false` ed è rifiutata prima del guard. Nel backend
+  (in sola lettura) gli oggetti di `model_permission` sono tutti di `anagrafiche`, `catalogo`, `pagamenti`,
+  `pratiche` e `vendite`, nessuna view ha un `queryset` ORM, la CRUD di config dà l'oggetto solo alle tabelle del
+  pannello; nei test Django nessuna coppia ha un `app_label` che non sia un'area. Le mappe, il riepilogo e il
+  pannello leggono il catalogo, la cui area è una FK: non cambiano. Nessuna richiesta al BE.
+  *Prova:* `script/test-permessi-tetto-area-v1.sql`, caso nuovo 24-j (37): senza il changeSet rosso, `TUTTO` al super
+  admin nel resolver e nella catena, `TUTTO` con l'`app_label` NULL e il guard dei verbi che lo lascia passare; con,
+  verde. I sei pgTAP che leggono la catena (`test-area-model-relations-v1`, `test-fn-guard-azione-v1`,
+  `test-fn-guard-livello-v1`, `test-fn-resolve-regression-operatore`, `test-permessi-funzioni-risoluzione`,
+  `test-permessi-riepilogo-aree-v1`) danno lo stesso esito con e senza, tutti verdi. Pagine `manual/` di
+  `fn_get_permessi_effettivi_oggetti` (tolta la riga da «Che cosa oggi non copre») e di `fn_guard_livello`; guida
+  `architettura-permessi-e-autorizzazioni` (§3, §6.1, §7.3).
 * `vendite.fn_componi_numero_documento` (verifica del 2026-12-21): ha lo stesso difetto di G-4, sul numero dei
   documenti. Il progressivo si completa con `lpad`, che taglia le cifre oltre `lunghezza_numero` del registro. La
   chiama solo `vendite.fn_assegna_numero_documento`. **Domanda per Tid**: si ferma come il generatore dei codici, e in

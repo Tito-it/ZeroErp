@@ -22,7 +22,7 @@
 --   «resolver/mappa/limitato»: la mappa = resolver puntuale (R8 i) e la provenienza
 --   del pannello (R8 j) si provano in OGNI caso, non in uno a parte.
 --
--- Elenco test (plan 36):
+-- Elenco test (plan 37):
 --   La forma
 --    1) azioni_processo.livello_minimo_area: livello_accesso NOT NULL DEFAULT TUTTO
 --    2) un minimo BLOCCATO e' ammesso: dichiara un'azione SENZA tetto d'area
@@ -57,13 +57,17 @@
 --   La fixture dei pgTAP
 --   23) fn_pgtap_concedi_azione apre l'area AL MINIMO dell'azione (LETTURA, non TUTTO)
 --   24) ...e non scavalca un override d'area che il test ha scritto: RAISE
---   Cio' che il catalogo non ha, o ha ritirato (20261221-01, -02)
+--   Cio' che il catalogo non ha, o ha ritirato (20261221-01, -02, -43)
 --   24-a) super admin, codename fuori catalogo: negata, non limitata
 --   24-b) super admin, azione ritirata (attivo = false): negata, e la riga lo dice
 --         (un'azione con override o profili non si ritira: lo ferma il guard dei
 --         figli, quindi il caso di un altro operatore non si costruisce)
 --   24-c) super admin, area fuori catalogo: BLOCCATO; l'area a catalogo: TUTTO
 --   24-d) riaccesa l'azione, il super admin la ha di nuovo
+--   24-j) l'oggetto la cui area non e' a catalogo (20261221-43): BLOCCATO al super
+--         admin e all'operatore, nel resolver e nella catena, e il guard dei verbi
+--         rifiuta il super admin; anche con l'app_label NULL. Fuori da
+--         area_model_overrides con l'area di un'app accesa vale la sua area: TUTTO
 --   L'area spenta (config.aree_funzionali.attivo = false): 20261221-22, -23, -24
 --   24-e) l'area: BLOCCATO all'operatore con l'override TUTTO e al super admin
 --   24-f) le azioni: negate a tutti e due, anche quella senza tetto, e non limitate
@@ -81,7 +85,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(36);
+SELECT plan(37);
 
 -- ============================================================
 -- Fixture — catalogo: due azioni e due oggetti, con area e minimo noti
@@ -455,6 +459,18 @@ SELECT is(script.fn_resolve_livello_area(pg_temp.op('S'), 'pgtap_area_che_non_es
 UPDATE config.azioni_processo SET attivo = true WHERE permission_codename = 'pgtap_tetto_ritirata';
 SELECT is(pg_temp.una(pg_temp.op('S'), 'pgtap_tetto_ritirata'), 'true|t|t|f',
     '24-d) riaccesa, il super admin la ha di nuovo');
+
+-- L'oggetto: l'area la dice fn_area_di_oggetto, e qui non e' in config.aree_funzionali.
+SELECT is(
+    script.fn_resolve_livello_oggetto(pg_temp.op('S'), 'pgtap_area_che_non_esiste', 'pgtap_ogg', NULL)::text
+    || '|' || (SELECT e.livello_specifico::text || '/' || e.livello::text
+                 FROM script.fn_get_permessi_effettivi_oggetti(pg_temp.op('S'), 'pgtap_area_che_non_esiste', 'pgtap_ogg') e)
+    || '|' || script.fn_resolve_livello_oggetto(pg_temp.op('A'), 'pgtap_area_che_non_esiste', 'pgtap_ogg', NULL)::text
+    || '|' || script.fn_resolve_livello_oggetto(pg_temp.op('S'), NULL, 'pgtap_ogg', NULL)::text
+    || '|' || pg_temp.codice_di(format($q$ SELECT script.fn_guard_livello(%s, 'pgtap_area_che_non_esiste', 'pgtap_ogg', 'LETTURA') $q$, pg_temp.op('S')))
+    || '|' || script.fn_resolve_livello_oggetto(pg_temp.op('S'), 'vendite', 'pgtap_non_a_catalogo', NULL)::text,
+    'BLOCCATO|BLOCCATO/BLOCCATO|BLOCCATO|BLOCCATO|E_PERMESSO_NEGATO|TUTTO',
+    '24-j) oggetto con l''area fuori catalogo: BLOCCATO a super admin e operatore, il guard rifiuta; fuori da area_model_overrides vale la sua area');
 
 -- ============================================================
 -- 24-e … 24-i L'area spenta: chiusa a tutti, super admin compreso
