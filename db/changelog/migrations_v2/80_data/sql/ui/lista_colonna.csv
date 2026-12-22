@@ -1291,3 +1291,4 @@ id,lista_id,codice,etichetta,etichetta_estesa,campo_sorgente,tipo_colonna,tipo_d
 1295,128,partita_iva,Partita IVA,Campo grezzo del soggetto — a video vale id_fiscale (col. 1287),partita_iva,informazione,string,NULL,140,80,left,extra,20,t,f,t,f,f,f,2026-12-20 00:00:00,SEED,common.partita_iva,50,VISTA,f
 1296,128,data_update,Aggiornamento,Data ultimo aggiornamento del reseller,data_update,informazione,date,date_short,110,140,center,extra,20,t,t,t,f,f,t,2026-12-20 00:00:00,SEED,anagrafiche.resellers.col_data_update,50,VISTA,f
 1297,6,data,Data,Data dell offerta,data,informazione,date,date_short,110,25,center,Identificazione,1,t,t,t,f,f,t,2026-12-21 00:00:00,SEED,vendite.offerte.col_data,60,VISTA,f
+1298,31,allegati,Allegati,Numero dei file partiti con la mail,allegati_count,informazione,numeric,allegati,90,35,center,NULL,NULL,f,t,t,f,f,t,2026-12-22 00:00:00,SEED,amministrazione.email_allegati,40,VISTA,f

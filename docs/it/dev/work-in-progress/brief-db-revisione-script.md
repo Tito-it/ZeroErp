@@ -54,7 +54,7 @@ rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le 
 > al codice, le funzioni che non fanno ciò che la doc promette; per `script` in più i duplicati e i candidati building
 > block (regola del 2, `.codex/AGENTS.md`).
 > **Brief vicini verificati:**
-> [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) ha creato in `script` il BB
+> [brief-db-email-documenti-stampati](../work-done/2026/brief-db-email-documenti-stampati.md) ha creato in `script` il BB
 > `fn_sorgente_documento_richiesto` e le funzioni della controparte e delle altre parti (EH-12, chiuso: storia §4.1); il
 > suo lato DB è committato. [brief-db-reseller](../work-done/2026/brief-db-reseller.md) e
 > [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) nominano funzioni di `script`

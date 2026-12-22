@@ -12,6 +12,9 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-22, notte (chiuso `brief-db-email-documenti-stampati`: i suoi sei residui dichiarati
+> passano qui).
+>
 > Ultima revisione: 2026-12-22 (chiuso `brief-db-contatori-non-arretrano`: due decisioni di Tid passano qui; la
 > fattura numerata e non inviata ha il suo brief).
 >
@@ -512,6 +515,24 @@
   - **due registri della stessa azienda senza prefisso né suffisso**: il vincolo parziale sulla coppia
     prefisso+suffisso li lascia convivere, e i loro numeri hanno la stessa forma. Un registro nuovo parte da 1, e il
     suo seme non guarda gli altri registri. Da decidere se il vincolo li deve rifiutare.
+
+- **Residui di `work-done/2026/brief-db-email-documenti-stampati.md`** [DB, uno FE] (ereditati il 2026-12-22 dalla chiusura; l'analisi madre
+  `work-in-progress/analisi-email-documenti-stampati.md` la chiude Tid):
+  - **le pagine `manual/` delle funzioni minori del giro** (§5-bis.1, «Debito dichiarato»): i verbi minori della bozza,
+    i guard del lotto E, le funzioni di visibilità del lotto D, `script.fn_get_sorgente_altre_parti`,
+    `script.fn_sorgente_colonna_parte`. Oggi le descrive il loro COMMENT. Quelle di `script` le copre anche la
+    revisione dello schema `script`;
+  - **le copie a mano della fixture della stampa** (§5-bis.3): `dbops.fn_pgtap_crea_stampa` è nata nel giro, e cinque
+    pgTAP esistenti costruiscono ancora la stampa da sé. Regola del 2: vanno portati sulla fixture;
+  - **il contatore `tentativi` può scendere** su una riga del registro che non ha un esito finale (§5-bis.3, lotto E):
+    il guard giudica gli stati, non la monotonia. Non falsifica un invio concluso, allunga i tentativi;
+  - **il tempo riservato alla conferma non ha un tetto** (§5-bis.3, lotto G): `email_invio_attesa_minuti` deve stare
+    sotto l'ora dopo cui il presidio della coda dice «dovuta», e nessun vincolo lo chiede;
+  - **le prove come applicazione non fatte** (§5-bis.2, §7-bis): l'`EXPLAIN` delle policy nuove, dello storico per
+    controparte e di `documenti.vw_documenti_generati_azioni` (che chiama la check per riga); la mutazione dei test
+    del lotto G; il job vero (`send_pending_emails`) che chiude l'esito di una mail di reparto;
+  - **la mail proposta dopo l'emissione non ha un test suo in quattro drawer** [FE] (§7-septies): `EmailDopoEmissione`
+    è provato nel suo spec e nel drawer del preventivo; offerta, contratto, ordine e bolla no.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

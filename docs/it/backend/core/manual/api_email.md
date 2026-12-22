@@ -374,7 +374,7 @@ come inviato, anche se la bozza e' stata modificata prima dell'invio).
 Base path: `/api/v1/core/`
 Autenticazione: JWT (`DomainAPIView`). **Porta: l'azione di processo `invia_email`**, su
 ogni view della bozza e degli allegati, in lettura e in scrittura (`<metodo>_permission`;
-D-30 di [brief-db-email-documenti-stampati](../../../dev/work-in-progress/brief-db-email-documenti-stampati.md),
+D-30 di [brief-db-email-documenti-stampati](../../../dev/work-done/2026/brief-db-email-documenti-stampati.md),
 2026-12-20). Nessun livello d'area: un operatore di vendita spedisce la sua fattura senza
 vedere la configurazione, e `invia_email` non ha tetto d'area (D-33). ⚠️ Fino al 2026-12-20
 le view stavano sotto l'area `config` (`LETTURA` / `TUTTO`, Tid 2026-09-12), in attesa di

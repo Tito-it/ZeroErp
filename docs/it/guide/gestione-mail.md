@@ -1,6 +1,6 @@
 # Guida – Gestione Mail
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > Destinatari: amministratori di sistema, sviluppatori backend, analisti funzionali
 >
@@ -245,6 +245,10 @@ funziona anche sopra un documento in sola lettura: la mail non modifica il docum
 | Dialog delle stampe di un documento, scheda «Email» | Le mail partite con una qualunque stampa di quel documento |
 | Lista clienti, menu di riga «Email inviate» | Le mail mandate a quel cliente (la sua controparte) |
 | Strumenti › Email | Le mail del proprio perimetro, con il filtro **«Solo le mie»** |
+
+La colonna **«Allegati»** dice a colpo d'occhio se una mail ha allegati: una graffetta col numero
+dei file **partiti con quel tentativo**, non di quelli della bozza, e niente quando sono zero. Si
+ordina e si esporta, e come le altre colonne si sposta o si nasconde.
 
 Ogni riga apre il dettaglio della mail: destinatari, data, esito, tentativi, il testo partito e
 gli allegati scaricabili. Chi deve scegliere un'azienda e non l'ha scelta legge un avviso al posto

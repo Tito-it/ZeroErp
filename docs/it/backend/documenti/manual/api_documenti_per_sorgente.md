@@ -139,7 +139,7 @@ Risposta: envelope di lista `{count, results}` (`pagina_con_totale`, [api.md §P
 emittenti nello scope e nessun `emittente_fiscale_id`.
 
 ⭐ **La capability «Invia per email»** (dal 2026-12-20,
-[brief-db-email-documenti-stampati](../../../dev/work-in-progress/brief-db-email-documenti-stampati.md)):
+[brief-db-email-documenti-stampati](../../../dev/work-done/2026/brief-db-email-documenti-stampati.md)):
 ogni riga porta `invia_email_blocco_reason` e `invia_email_blocco_reason_key`, NULL quando la
 stampa si può spedire, letti dalla superficie del DB `documenti.vw_documenti_generati_azioni`
 (azione di riga `INVIA_EMAIL_DOCUMENTO`). Chiavi i18n:

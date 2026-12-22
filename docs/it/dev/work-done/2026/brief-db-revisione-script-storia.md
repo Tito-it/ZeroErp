@@ -47,7 +47,7 @@
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ sessione DB | Il censimento in sola lettura: forma delle pagine, chiamanti, nove aree lette da agenti, verifiche a campione (2026-12-20) | §2, §3, [censimento](../../work-in-progress/brief-db-revisione-script-censimento.md) | — |
-| 2 | ✅ Tid | EH-12: il preambolo comune va in un BB nel giro della mail, prima dell'apply; nota scritta in testa a [brief-db-email-documenti-stampati](../../work-in-progress/brief-db-email-documenti-stampati.md) (2026-12-20) | §4.1 | — |
+| 2 | ✅ Tid | EH-12: il preambolo comune va in un BB nel giro della mail, prima dell'apply; nota scritta in testa a [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) (2026-12-20) | §4.1 | — |
 | 3 | ✅ Tid | Le decisioni del §5: accolte come proposte, tranne Q-S-6 e Q-S-11 (2026-12-20) | §5 | 1 |
 | 3-bis | ✅ Tid | Il via al giro 0, da A1 a G in ordine (2026-12-20) | §6 | 3 |
 | 4 | ✅ sessione DB | Giro 0: la documentazione, un'area per volta (forma, contenuto falso, pagine mancanti, guide indietro), tutte e nove le aree (2026-12-20) | §6, §8, fase 3 | 3-bis |
@@ -153,7 +153,7 @@ Rilette sul catalogo di dbdev, per controllare i rapporti a campione:
 ### 4.1 Urgente, fuori dai giri: EH-12
 
 Nel working tree, non committate, ci sono `script.fn_get_sorgente_controparte_sr_id` e `script.fn_get_sorgente_altre_parti`
-(`20_code/script/20261219-28`, `-29`, giro di [brief-db-email-documenti-stampati](../../work-in-progress/brief-db-email-documenti-stampati.md)).
+(`20_code/script/20261219-28`, `-29`, giro di [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md)).
 Ripetono il preambolo di circa 40 righe di `fn_get_sorgente_emittente_sr_id` (tipo, `E_SORG_CONF`, `E_SORG_KEY_MISSING`,
 `fn_sorgente_documento`, lettura della colonna con `EXECUTE`), e le copie già divergono: per il documento assente
 l'emittente solleva `E_SORG_EMITTENTE_NON_RISOLTO`, la controparte `E_SORG_NOT_FOUND`; l'emittente sceglie la colonna
@@ -166,7 +166,7 @@ documento inesistente è confermata. Le due funzioni nuove non sono applicate n�
 della mail, prima dell'apply**: un BB che risolve tipo, chiave e documento con un codice solo (`E_SORG_NOT_FOUND`);
 le due nuove riscritte; la gemella sul BB nel lotto H, che già la ricrea (D-27 di quel brief). La nota, con la
 garanzia che cambia e i lettori del codice, è in testa a
-[brief-db-email-documenti-stampati](../../work-in-progress/brief-db-email-documenti-stampati.md). La scelta della colonna dell'emittente
+[brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md). La scelta della colonna dell'emittente
 resta qui (Q-S-5).
 
 
