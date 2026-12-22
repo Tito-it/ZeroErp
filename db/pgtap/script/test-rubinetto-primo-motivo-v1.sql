@@ -9,7 +9,7 @@
 --  2) ⭐⭐ IL RUBINETTO: zero punti IN PERIMETRO sollevano il primo motivo a mano
 --  3) ⭐ zero punti NON CLASSIFICATI — un presidio che non sa leggere un sito
 --        deve diventare ROSSO, non saltarlo
---  4) il debito FUORI perimetro non cresce (soglia 6, puo' solo calare)
+--  4) il debito FUORI perimetro e' chiuso: zero siti (era una soglia che poteva solo calare)
 --  5) le funzioni bonificate CHIAMANO davvero l'helper (una
 --        chiamata, non una menzione: i commenti sono fuori dal conteggio)
 --  6) ⚠️ il marcatore non e' troppo LARGO: un codice LETTERALE resta fuori
@@ -105,6 +105,26 @@ $f$;
 --   il file ha un MOMENTO solo e la copia contiene esattamente le righe della
 --   vista viva. Si fotografa la vista intera, com'e': il filtro sui testimoni e
 --   l'aggregazione restano nella TEMP VIEW sopra, non riscritti nella copia.
+-- Il testimone del test 6, per la stessa ragione: un sito che solleva un codice
+--   LETTERALE e dal primo motivo legge solo il valore della frase.
+--   ⭐ DAL 2026-12-22 E' COSTRUITO: il sito vivo che faceva da esempio,
+--   vendite.fn_cleanup_fatture_by_ids, solleva ora coll'helper (20261222-23), e
+--   un test sul suo nome sarebbe rimasto verde a vuoto.
+CREATE FUNCTION pg_temp.pgtap_codice_letterale() RETURNS void
+LANGUAGE plpgsql AS $f$
+DECLARE
+    v_motivi jsonb;
+BEGIN
+    v_motivi := script.fn_check_fatture_con_rettifiche(ARRAY[1::bigint]);
+    IF jsonb_array_length(v_motivi) > 0 THEN
+        PERFORM script.fn_log_and_raise_error(
+            'dbops', 'pgtap_codice_letterale', 'E_FATTURE_RIGHE_RETTIFICATE',
+            jsonb_build_object('motivi', v_motivi), NULL::uuid,
+            v_motivi -> 0 ->> 'dettaglio');
+    END IF;
+END
+$f$;
+
 CREATE TEMP TABLE _vw_punti_primo_motivo AS
 SELECT * FROM dbops.vw_punti_primo_motivo;
 
@@ -156,15 +176,20 @@ SELECT is(
 --    aperto nel §6 del brief.
 --    ⛔ Non si alza per far passare la CI: un numero piu' alto significa che
 --    qualcuno ha scritto una coda nuova, ed e' esattamente la cosa da vedere.
-SELECT cmp_ok(
+--    ⭐ 2026-12-22: da «<= 6» a «= 0», col giro delle check di
+--    brief-db-revisione-script (C2-9): le quattro check del lotto e delle attivita'
+--    emettono `valori` (20261222-11 … -18) e i quattro verbi passano all'helper
+--    (-19 … -22). Il registro e' vuoto: un sito nuovo fuori perimetro e' una check
+--    che non emette `valori`, e la cura e' insegnarglieli, non alzare il numero.
+SELECT is(
     (SELECT count(*)::int FROM punti_primo_motivo WHERE NOT in_perimetro),
-    '<=', 6,
+    0,
     -- ⭐ 2026-09-09: da 13 a 6. Sei funzioni sono uscite dal debito con C-1/C-2
     --   (escludi_documento_da_giro, riapri_riconsegna_reso, i guard di
     --   transizione di commesse/ordini/preventivi e il guard della chiusura
     --   sorgente), perche' le loro check hanno imparato a emettere `valori`.
     --   ⛔ Non e' un allentamento: la soglia CALA, ed e' l'unico verso ammesso.
-    'il debito dei siti FUORI perimetro non cresce (soglia 6, puo'' solo calare)');
+    'nessun sito FUORI perimetro: ogni check che da'' il primo motivo emette i suoi valori');
 
 -- 5) La bonifica e' arrivata dove diceva: dieci funzioni chiamano l'helper.
 --    ⭐ E' il test che ha morso nella prova per mutazione, quando il 2 non
@@ -184,7 +209,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    84,
+    89,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -472,17 +497,22 @@ SELECT is(
     --   (C2-1): script.fn_check_preventivo_annullabile porta i `valori` (20261220-08), e
     --   vendite.trgfn_preventivi_guard_annullamento (20261220-09), che componeva lui la
     --   frase, solleva il primo motivo con l'helper. Senza, il test 2 era rosso.
-    'le ottantaquattro funzioni bonificate chiamano l''helper');
+    -- ⭐ 2026-12-22: da 84 a 89. Cinque bonifiche col giro delle check dello stesso
+    --   brief (C2-9): vendite.fn_annulla_lotto_da_draft, fn_riporta_lotto_a_draft,
+    --   fn_elimina_fattura_da_lotto, fn_riporta_attivita_da_emettere (20261222-19 …
+    --   -22), le cui check imparano i `valori`, e vendite.fn_cleanup_fatture_by_ids
+    --   (-23), che sollevava come letterale il codice che il motivo porta gia'.
+    'le ottantanove funzioni bonificate chiamano l''helper');
 
--- 6) ⚠️ Il marcatore non e' troppo LARGO. vendite.fn_cleanup_fatture_by_ids
---    solleva un codice LETTERALE e dal primo motivo legge solo un valore per la
+-- 6) ⚠️ Il marcatore non e' troppo LARGO. Il testimone pgtap_codice_letterale
+--    (in testa al file) solleva un codice LETTERALE e dal primo motivo legge solo un valore per la
 --    frase (`-> 0 ->> 'dettaglio'`): con un marcatore su `-> 0` entrerebbe nel
 --    perimetro e sarebbe un falso positivo. Se questo test diventa rosso,
 --    qualcuno ha allargato il marcatore e il cancello ha cominciato a bocciare
 --    il caso giusto.
 SELECT ok(
-    NOT EXISTS (SELECT 1 FROM punti_primo_motivo
-                 WHERE sch = 'vendite' AND fn = 'fn_cleanup_fatture_by_ids'),
+    NOT EXISTS (SELECT 1 FROM _vw_punti_primo_motivo
+                 WHERE sch ~ '^pg_temp' AND fn = 'pgtap_codice_letterale'),
     'un sito che solleva un codice LETTERALE resta fuori dal perimetro');
 
 -- 7) ⭐⭐ LA CANARINA: il marcatore non e' troppo STRETTO. L'helper e' l'unico

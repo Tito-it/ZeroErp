@@ -50,8 +50,10 @@ BEGIN
         SELECT c.id
           FROM vendite.contratti c
          WHERE c.stato_doc_contratto_id = v_attivo_id
-           AND c.valido_al IS NOT NULL
-           AND c.valido_al < (SELECT script.fn_data_operativa())
+           -- ⭐ Il predicato dal building block, col gemello a due argomenti:
+           --   la data operativa resta una sottoquery non correlata, calcolata
+           --   una volta per istruzione e non per riga (linee-guida-sql §13.2).
+           AND script.fn_validita_finita(c.valido_al, (SELECT script.fn_data_operativa()))
            AND script.fn_scope_ef_whitelist_via_contratto(v_utente, c.id)
          ORDER BY c.id
            FOR UPDATE OF c

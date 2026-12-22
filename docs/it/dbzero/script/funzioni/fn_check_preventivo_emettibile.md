@@ -141,8 +141,9 @@ BEGIN
     --   LA VALIDITA' E' GIA' FINITA: un preventivo che arriva al cliente gia'
     --   scaduto non si potrebbe accettare (E-2), e il job delle scadenze lo
     --   chiuderebbe la notte dopo. Si emette solo con una validita' viva.
-    -- ⭐ Lo stesso confronto dell'accettazione e del job: validita_al e'
-    --   l'ultimo giorno valido (< script.fn_data_operativa()); NULL non scade.
+    -- ⭐ Lo stesso confronto dell'accettazione e del job, dal building block
+    --   script.fn_validita_finita: validita_al e' l'ultimo giorno valido;
+    --   NULL non scade.
     -- ⭐ DATO_ERRATO, con il campo: in bozza «Valido al» si corregge sullo
     --   stesso documento, e il frontend accende quel campo.
     -- ⚠️ La data si legge per id, come gli altri motivi della testata, anche
@@ -150,8 +151,7 @@ BEGIN
     --   EMESSO lo scrive solo script.fn_doc_scrivi_stato, con un UPDATE della
     --   SOLA colonna di stato. In quella istruzione validita_al non cambia, e
     --   la riga in tabella ha gia' la data che conta.
-    IF v_validita_al IS NOT NULL
-       AND v_validita_al < (SELECT script.fn_data_operativa()) THEN
+    IF script.fn_validita_finita(v_validita_al) THEN
         v_motivi := v_motivi || jsonb_build_object(
             'codice',     'E_PREV_EMISSIONE_VALIDITA_SCADUTA',
             'reason',     'VALIDITA_SCADUTA',

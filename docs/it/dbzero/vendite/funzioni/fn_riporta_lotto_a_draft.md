@@ -121,14 +121,11 @@ BEGIN
     -- danno sarebbe irreversibile, quindi si guarda il fatto e non
     -- lo stato che dovrebbe implicarlo.
     v_motivi := script.fn_check_lotto_riportabile_a_draft(p_lotto_id);
-    IF jsonb_array_length(v_motivi) > 0 THEN
-        PERFORM script.fn_log_and_raise_error(
-            'vendite', 'fn_riporta_lotto_a_draft',
-            v_motivi -> 0 ->> 'codice',
-            jsonb_build_object('lotto_id', p_lotto_id, 'motivi', v_motivi),
-            NULL::uuid,
-            v_motivi -> 0 ->> 'dettaglio');
-    END IF;
+    -- ⭐ Il primo motivo lo solleva l'helper, con i suoi `valori`: il
+    --   contesto resta quello di sempre (le chiavi qui sotto, poi `motivi`).
+    PERFORM script.fn_raise_primo_motivo_se_presente(
+        'vendite', 'fn_riporta_lotto_a_draft', v_motivi,
+        p_context_extra => jsonb_build_object('lotto_id', p_lotto_id));
 
     -- ⭐ RD-7: si legge anche DA DOVE il lotto sta tornando, ed e'
     -- l'unico fatto che dopo l'UPDATE non sarebbe piu' ricostruibile

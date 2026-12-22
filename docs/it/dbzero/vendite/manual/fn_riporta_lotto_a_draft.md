@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_riporta_lotto_a_draft`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -256,7 +256,8 @@ indaga a mesi di distanza non ha altro modo di saperlo.
 * `E_PERMESSO_NEGATO` — da `EMESSA` manca `numera_fatture_lotti`; da `DRAFT` manca il livello
   `TUTTO` sull'area `vendite`.
 * `E_LOTTO_FATTURE_NUMERATE` e gli altri motivi di `script.fn_check_lotto_riportabile_a_draft`, se
-  il lotto non si può riportare in bozza.
+  il lotto non si può riportare in bozza: il primo esce da `script.fn_raise_primo_motivo_se_presente`,
+  con l'elenco completo e il lotto nel contesto.
 
 ---
 
@@ -277,6 +278,8 @@ indaga a mesi di distanza non ha altro modo di saperlo.
   livello sull'area (prima il permesso arrivava dopo, da `fn_cambia_stato_lotto`, e sul lotto in
   bozza non c'era), le porte spente all'ingresso (brief-db-porte-aperte-dalla-sola-guc, giro 1-7,
   D-X a, D-Y a).
+* 2026-12-22 — il primo motivo si solleva con `script.fn_raise_primo_motivo_se_presente`, che compone la frase
+  dai `valori` del motivo; prima il verbo la componeva lui dal `dettaglio`.
 
 ---
 

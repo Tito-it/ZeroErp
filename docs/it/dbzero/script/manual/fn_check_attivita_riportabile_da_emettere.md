@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_attivita_riportabile_da_emettere`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -101,8 +101,10 @@ bersaglio.
 
 Delle altre il dettaglio nomina «commessa e competenza», come l'operatore le vede sulla card, mai un id tecnico. Ogni
 motivo porta anche gli id dell'attività, della commessa e, nel motivo 2, della fattura: non servono all'interfaccia, ma
-al verbo, che compone da lì il bersaglio dell'errore, con in testa la commessa e poi la fattura da sistemare. I motivi
-non portano i `valori` della frase: il verbo compone lui il messaggio dal `dettaglio` del primo.
+al verbo, che compone da lì il bersaglio dell'errore, con in testa la commessa e poi la fattura da sistemare. Ogni
+motivo porta nei `valori` ciò che riempie la frase del suo codice: il conteggio per il primo, l'etichetta di commessa e
+competenza per gli altri. Il verbo solleva il primo con `script.fn_raise_primo_motivo_se_presente`, e aggiunge al
+contesto il bersaglio.
 
 ---
 
@@ -135,6 +137,8 @@ non portano i `valori` della frase: il verbo compone lui il messaggio dal `detta
   perimetro lo dava solo il passaggio per la riga di commessa.
 * 2026-09-12 — l'attività libera con la riga ancora `EMESSA` smette di essere «già disponibile»: se il lotto del marchio
   non è più in gioco è riportabile, se lo è nasce il motivo del transito.
+* 2026-12-22 — i motivi portano i `valori` della frase, e il verbo solleva il primo con l'helper comune invece di
+  comporre lui il messaggio.
 
 ---
 

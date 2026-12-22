@@ -94,18 +94,14 @@ BEGIN
   --    e' il comportamento attuale, non un peggioramento.
   v_motivi_rettifiche := script.fn_check_fatture_con_rettifiche(p_fatture_ids);
 
-  IF jsonb_array_length(v_motivi_rettifiche) > 0 THEN
-    PERFORM script.fn_log_and_raise_error(
-      'vendite',
-      'fn_cleanup_fatture_by_ids',
-      'E_FATTURE_RIGHE_RETTIFICATE',
-      jsonb_build_object(
-        'detail',      'Righe di fattura gia rettificate: pulizia rifiutata',
-        'fatture_ids', to_jsonb(p_fatture_ids),
-        'motivi',      v_motivi_rettifiche),
-      NULL::uuid,
-      (v_motivi_rettifiche -> 0 ->> 'dettaglio'));
-  END IF;
+  -- ⭐ Il codice (E_FATTURE_RIGHE_RETTIFICATE) lo porta il motivo: l'helper lo
+  --   solleva coi suoi `valori`, e il contesto resta detail, fatture_ids,
+  --   motivi. Scriverlo qui come letterale ne farebbe una seconda copia.
+  PERFORM script.fn_raise_primo_motivo_se_presente(
+    'vendite', 'fn_cleanup_fatture_by_ids', v_motivi_rettifiche,
+    p_context_extra => jsonb_build_object(
+      'detail',      'Righe di fattura gia rettificate: pulizia rifiutata',
+      'fatture_ids', to_jsonb(p_fatture_ids)));
 
   -- ══ GUARD FAIL-LOUD (2026-10-04) — il plafond consumato ══════════
   -- ⛔ Una fattura che ha gia' consumato il plafond di un titolo IVA non
@@ -119,18 +115,14 @@ BEGIN
   -- Brief: brief-db-bom-flag-quantita-e-kit-in-fattura §14 (strada A).
   v_motivi_plafond := script.fn_check_fatture_con_plafond_consumato(p_fatture_ids);
 
-  IF jsonb_array_length(v_motivi_plafond) > 0 THEN
-    PERFORM script.fn_log_and_raise_error(
-      'vendite',
-      'fn_cleanup_fatture_by_ids',
-      'E_FATTURE_PLAFOND_CONSUMATO',
-      jsonb_build_object(
-        'detail',      'Fatture che hanno consumato plafond: pulizia rifiutata',
-        'fatture_ids', to_jsonb(p_fatture_ids),
-        'motivi',      v_motivi_plafond),
-      NULL::uuid,
-      (v_motivi_plafond -> 0 ->> 'dettaglio'));
-  END IF;
+  -- ⭐ Il codice (E_FATTURE_PLAFOND_CONSUMATO) lo porta il motivo: l'helper lo
+  --   solleva coi suoi `valori`, e il contesto resta detail, fatture_ids,
+  --   motivi. Scriverlo qui come letterale ne farebbe una seconda copia.
+  PERFORM script.fn_raise_primo_motivo_se_presente(
+    'vendite', 'fn_cleanup_fatture_by_ids', v_motivi_plafond,
+    p_context_extra => jsonb_build_object(
+      'detail',      'Fatture che hanno consumato plafond: pulizia rifiutata',
+      'fatture_ids', to_jsonb(p_fatture_ids)));
 
   -- ⭐ LA PORTA DEL RESET (brief-db-porte-aperte-dalla-sola-guc, giro
   --   1-7): si accende qui e si SPEGNE prima di uscire. Le sette funzioni

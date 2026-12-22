@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_raise_primo_motivo_se_presente`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -78,8 +78,8 @@ contesto del chiamante  <  dettaglio del motivo  <  motivi  <  campo
 ### ⛔ Chi solleva il primo motivo passa da qui
 
 Un punto che solleva a mano il codice del primo motivo di una check è un debito. La vista
-`dbops.vw_punti_primo_motivo` li elenca, e il test del rubinetto vuole che fra i punti del perimetro
-non ce ne sia nessuno, e che quelli fuori perimetro non crescano.
+`dbops.vw_punti_primo_motivo` li elenca, e il test del rubinetto vuole che non ce ne sia nessuno, né
+fra i punti del perimetro né fuori.
 
 La funzione non difende dall'ordine sbagliato dei **valori** dentro la check: quello lo prova solo un
 test che legge la frase resa.
@@ -100,7 +100,7 @@ Solleva il codice del primo motivo, quello che la check ha nominato, attraverso
   assenti o `null`; il campo e l'ordine di fusione; il secondo motivo non esce mai; il bersaglio dal
   contesto del chiamante; l'elenco completo dei motivi nel registro.
 * `db/pgtap/script/test-rubinetto-primo-motivo-v1.sql` — il rubinetto: nessun punto del perimetro
-  solleva a mano, nessun punto resta non classificato, il debito fuori perimetro non cresce.
+  solleva a mano, nessun punto resta non classificato, nessun punto fuori perimetro solleva a mano.
 
 ---
 

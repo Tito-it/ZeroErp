@@ -103,7 +103,8 @@ SELECT is(
   (SELECT count(*)::integer FROM pg_proc p
      JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'script'
-      AND p.proname IN ('fn_check_lotto_fatture_pre_fiscali',
+      -- dal 20261222-11 la sede dei motivi sulle fatture e' fn_check_lotto_fatture_demolibili
+      AND p.proname IN ('fn_check_lotto_fatture_demolibili',
                         'fn_check_lotto_annullabile',
                         'fn_check_lotto_riportabile_a_draft',
                         'fn_available_actions_lotto')),

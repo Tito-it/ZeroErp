@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_elimina_fattura_da_lotto`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -92,7 +92,8 @@ in archivio un documento vuoto.
 * `p_lotto_id` e `p_fattura_id` obbligatori e `> 0`.
 * Le precondizioni **non sono scritte qui**: arrivano da
   `script.fn_check_fattura_eliminabile_da_lotto`, che è anche la sorgente dei messaggi.
-  Si solleva il codice del **primo** motivo, con l'elenco completo nel contesto.
+  Si solleva il **primo** motivo con `script.fn_raise_primo_motivo_se_presente`, con l'elenco
+  completo, il lotto e la fattura nel contesto.
 * La pulizia è **tutta** di `vendite.fn_cleanup_fatture_by_ids`: questa funzione decide
   *cosa* si toglie, non *come* si ripulisce.
 * ⚠️ Alla primitiva si passa **`NULL`** come `lock_batch_id` (C-22): passando quello del
@@ -149,6 +150,8 @@ sono fatti diversi.
 * 2026-11-25 — `SECURITY DEFINER`: il permesso dell'endpoint in prima riga, il perimetro su lotto e
   fattura all'ingresso (prima lo dava la row security), le porte spente all'ingresso
   (brief-db-porte-aperte-dalla-sola-guc, giro 1-7, D-Y a).
+* 2026-12-22 — il primo motivo si solleva con `script.fn_raise_primo_motivo_se_presente`, che compone la frase
+  dai `valori` del motivo; prima il verbo la componeva lui dal `dettaglio`.
 
 ---
 

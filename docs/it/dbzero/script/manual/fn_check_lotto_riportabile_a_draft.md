@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_lotto_riportabile_a_draft`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,9 +18,8 @@
 > * [vendite.fn_riporta_lotto_a_draft](/dbzero/vendite/funzioni/fn_riporta_lotto_a_draft) — il verbo che la chiama e rifiuta col primo motivo
 > * [script.fn_available_actions_lotto](/dbzero/script/funzioni/fn_available_actions_lotto) — spegne l'azione «riporta in bozza» col motivo
 > * [script.fn_check_lotto_annullabile](/dbzero/script/funzioni/fn_check_lotto_annullabile) — la gemella dell'annullamento
-> * [script.fn_check_lotto_fatture_pre_fiscali](/dbzero/script/funzioni/fn_check_lotto_fatture_pre_fiscali) — il motivo 2
-> * [script.fn_check_fatture_con_rettifiche](/dbzero/script/funzioni/fn_check_fatture_con_rettifiche) — il motivo 4
-> * [script.fn_check_fatture_con_plafond_consumato](/dbzero/script/funzioni/fn_check_fatture_con_plafond_consumato) — il motivo 5
+> * [script.fn_check_lotto_fatture_demolibili](/dbzero/script/funzioni/fn_check_lotto_fatture_demolibili) — i motivi 2-5, sulle fatture del lotto
+> * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — con cui il verbo solleva il primo motivo
 >
 > Guide:
 >
@@ -48,8 +47,9 @@ il motivo, e il verbo del ritorno, che rifiuta col primo. La funzione non scrive
 | 4 | `RIGHE_RETTIFICATE` | `E_FATTURE_RIGHE_RETTIFICATE` | su una riga di una fattura del lotto è già registrato un accredito |
 | 5 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` | almeno un documento del lotto ha già mosso il plafond di una dichiarazione d'intento |
 
-Il dettaglio di ogni motivo è lo stato del lotto (motivo 1) o quante fatture o righe sono coinvolte (gli altri). I
-motivi non portano i `valori` della frase: il verbo compone lui il messaggio dal `dettaglio` del primo motivo.
+Il dettaglio di ogni motivo è lo stato del lotto (motivo 1) o quante fatture o righe sono coinvolte (gli altri), e
+`valori` lo stesso dato come testo: è ciò che riempie la frase quando il verbo solleva il primo motivo con
+`script.fn_raise_primo_motivo_se_presente`.
 
 ---
 
@@ -65,10 +65,11 @@ Il derivato è già fail-closed: un lotto con lo stato non risolvibile non è pr
 
 ### I motivi 2-5 guardano le fatture, ognuno da un lato diverso
 
-Il ritorno in bozza cancella le fatture del lotto. Ognuno dei quattro motivi dice perché una fattura non si può più
-cancellare:
+Il ritorno in bozza cancella le fatture del lotto. I quattro motivi che dicono perché una fattura non si può più
+cancellare stanno in `script.fn_check_lotto_fatture_demolibili`, la stessa sede che usa l'annullamento: qui resta solo
+il motivo 1. Ognuno guarda da un lato diverso:
 
-* **oltre il pre-fiscale** (motivo 2): la soglia la tiene `script.fn_check_lotto_fatture_pre_fiscali`;
+* **oltre il pre-fiscale** (motivo 2): lo stato della fattura è già congelato;
 * **numerata** (motivo 3): ridondante di proposito. Un lotto emesso ha fatture senza numero, e il motivo 1 basterebbe;
   ma cancellare una fattura numerata aprirebbe un buco irreparabile nella numerazione fiscale, e su un danno che non si
   ripara si guarda il fatto, non lo stato che dovrebbe implicarlo. Non va semplificato via;
@@ -77,8 +78,8 @@ cancellare:
   non si cancella.
 
 Senza i motivi 4 e 5 il ritorno partirebbe e si fermerebbe su una chiave esterna dentro la pulizia delle fatture, con
-un errore tecnico invece della frase giusta. I motivi 2, 4 e 5 sono delegati alle loro sedi, condivise con le altre
-porte del reset; il motivo 3 è scritto qui e, nella stessa forma, nella gemella dell'annullamento.
+un errore tecnico invece della frase giusta. I motivi 4 e 5 sono a loro volta delegati alle sedi condivise con la terza
+porta del reset, l'eliminazione di una fattura dal lotto.
 
 ---
 
@@ -93,6 +94,7 @@ porte del reset; il motivo 3 è scritto qui e, nella stessa forma, nella gemella
 
 ### Test
 
+* `script/test-check-lotto-motivi-valori-v1.sql` — il motivo 1 col suo valore, poi i motivi della sede.
 * `test-riporta-lotto-a-draft-v1.sql` — il ritorno in bozza e i suoi rifiuti, righe rettificate comprese.
 * `test-available-actions-lotto-v1.sql` — l'azione spenta coi motivi.
 * `test-soglia-congelamento-sede-unica.sql` — il confine letto dal vocabolario.
@@ -109,6 +111,8 @@ porte del reset; il motivo 3 è scritto qui e, nella stessa forma, nella gemella
 * 2026-09-09 — la fase del lotto si legge da `vendite.vw_lotti_fase`, col fail-closed già dentro il derivato; nessuna
   decisione cambia.
 * 2026-10-04 — entra il motivo del plafond consumato.
+* 2026-12-22 — i motivi 2-5 si leggono da `script.fn_check_lotto_fatture_demolibili`, invece di essere ripetuti qui e
+  nella gemella; ogni motivo porta i suoi `valori`, e il verbo solleva il primo con l'helper.
 
 ---
 

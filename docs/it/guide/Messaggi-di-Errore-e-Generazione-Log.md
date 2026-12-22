@@ -1,6 +1,6 @@
 # Guida — Gestione dei Messaggi di Errore e Generazione Log
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e devops
 >
@@ -309,11 +309,12 @@ coda — e quello e' silenzioso: lo presidia `db/pgtap/script/test-rubinetto-pri
 l'helper, stai usando l'attrezzo sbagliato: quel motivo lo conosci gia', e il
 `-> 0` non sceglie niente.
 
-⚠️ **E c'è un caso in cui l'helper NON si usa anche se hai i motivi**: quando
-la `fn_check_*` **non emette `valori`**. Lì la frase la compone il chiamante
-dai propri dati, e delegare la spezzerebbe — uscirebbero i `%s` grezzi a video.
-Sono **sei** siti, dichiarati come debito nel presidio
-(`test-rubinetto-primo-motivo-v1.sql`, test 4), a soglia che **può solo calare**.
+⚠️ **L'helper presuppone che la `fn_check_*` emetta i `valori`**: la frase la
+compone da lì, e senza uscirebbero i `%s` grezzi a video. Ogni check letta da un
+punto che solleva li emette, e il presidio (`test-rubinetto-primo-motivo-v1.sql`,
+test 4) vuole **zero** punti che sollevano il primo motivo a mano, dentro e fuori
+perimetro. Se la check che stai chiamando non emette `valori`, non si ricompone la
+frase nel chiamante: si insegnano i `valori` alla check.
 
 ⭐ **La domanda che viene PRIMA**, quando scrivi un guard nuovo, non e' quale
 funzione chiamare: e' **«questa regola deve anche accendere o spegnere un

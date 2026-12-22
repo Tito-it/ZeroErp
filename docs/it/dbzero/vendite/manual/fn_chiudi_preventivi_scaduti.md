@@ -26,7 +26,8 @@ preventivo è sotto la porta, e lo stato lo scrive solo un verbo.
 
 * **Solo i preventivi scaduti**: nello stato di emissione (`EMESSO`) e con «Valido al» prima
   di oggi. «Valido al» è l'ultimo giorno valido: un preventivo che scade oggi resta emesso
-  fino a domani.
+  fino a domani. Il confronto è quello di `script.fn_validita_finita`, a due argomenti con la
+  data operativa calcolata una volta per tutta la query.
 * **Senza «Valido al» non scade mai.**
 * **Lo stato di arrivo** è quello che il vocabolario dichiara di scadenza (colonna
   `scadenza`, oggi `SCADUTO`), non un codice scritto nel corpo.
