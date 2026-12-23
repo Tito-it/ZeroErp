@@ -38,7 +38,7 @@
   "dependencies": {
     "@primeuix/themes": "^2.0.3",
     "@vue/devtools-api": "^8.2.1",
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "chart.js": "^4.6.3",
     "pinia": "^4.1.1",
     "primeicons": "^7.0.0",

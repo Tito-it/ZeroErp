@@ -1,6 +1,6 @@
 # Governo della qualità del backend Django
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: chi sviluppa o rivede codice nel backend.
 >
@@ -70,6 +70,8 @@ I presidi in `tests/db/` girano sul database provvisto (opt-in
 | --- | --- |
 | `test_error_codes_declared_guardrail.py` | un codice `E_*` scritto nel codice di produzione (ogni literal che è per intero un codice) e non dichiarato in `error_policies_generated.py`, o ritirato. Il registro `_DEBITO` è vuoto |
 | `test_error_codes_db_policy_guardrail.py` | un codice `E_*` sollevato da una funzione PL/pgSQL viva senza policy; il debito sta nel CSV `codici_errore_senza_policy.csv` e deve calare (sul DB) |
+| `test_error_policies_divergenza_db.py` | un `error_policies_generated.py` committato diverso da quello che la vista `vw_codici_errore_identita` rende ora (sul DB) |
+| `test_ui_action_e_canale_campi.py` | un codice con `ui_action = highlight_form_fields` senza alcun punto (Python o PL/pgSQL) che manda il campo; un'esenzione che resta a registro dopo che il campo arriva (sul DB) |
 | `test_event_codes_declared_guardrail.py` | un `event_code` scritto su `vendite.event_log` e assente da `config.eventi_dominio`, o deprecato; un `entity_type` senza modo di risoluzione dell'emittente |
 
 ### Contratto dell'API
@@ -85,6 +87,7 @@ I presidi in `tests/db/` girano sul database provvisto (opt-in
 | `test_patch_vuota_e_400.py` | una PATCH senza campi che risponde 200 o 404 invece di 400 |
 | `test_envelope_lista_forma_unica.py` | un envelope di lista scritto a mano invece che dai BB `pagina_con_totale` / `collezione_completa` |
 | `test_paginazione_fonte_unica.py` | un tetto o un default di pagina scritto a mano, fuori da `apps.core.api.constants` |
+| `api/test_rotte.py` | una rotta condizionale dichiarata il cui urlconf non si carica, una rotta contata due volte |
 | `api/test_superficie_pubblica.py` | admin Django, redirect della root, Swagger esposto senza `API_DOCS_ENABLED` |
 | `api/test_https_header.py` | redirect HTTPS e HSTS fuori contratto, uno smoke bash che non passa dal BB `smoke_login` |
 
@@ -93,6 +96,7 @@ I presidi in `tests/db/` girano sul database provvisto (opt-in
 | Presidio | Cosa impedisce |
 | --- | --- |
 | `test_skip_area_check_registro.py` | uno `skip_area_check = True` che convive con un'area dichiarata, che scrive senza permesso dichiarato, o non registrato |
+| `db/test_aree_dichiarate_a_catalogo.py` | un'`area_funzionale` dichiarata da una view (anche su una rotta condizionale) che non è a catalogo o non è attiva (sul DB) |
 | `test_catalogo_oggetti_rotte.py` | una rotta che chiede il livello di un oggetto che il catalogo non offre, o un override a catalogo che nessuna rotta chiede |
 | `test_passaggio_rotte.py` | una dichiarazione `<metodo>_passaggio` con un `documento_kwarg` che la rotta non ha, o un'azione che la matrice non dichiara |
 | `test_perimetro_emittente_copertura.py` | una lista configurabile senza view che dichiara `lista_codice` e fuori dal registro delle esenzioni |
@@ -118,13 +122,15 @@ I presidi in `tests/db/` girano sul database provvisto (opt-in
 | `test_presidio_fuso_sql.py` | un SQL del backend che prende «oggi» dalla sessione (`CURRENT_DATE`, `LOCALTIMESTAMP`, `now()::date`) invece di `script.fn_data_operativa()` |
 | `db/test_presidio_fuso_sql_db.py` | una colonna istante che passa al calendario della sessione (sul DB) |
 | `test_comandi_fuso_aziendale.py` | un management command che non eredita da `ComandoAziendale` |
+| `test_unita_di_lavoro.py` | una view che dichiara `unita_di_lavoro=A_PASSI` fuori dal registro delle view a passi, o una voce del registro che non lo dichiara più |
+| `test_naming_codice_interno_python.py` | un `codice_interno AS <x>_codice` nuovo nel SQL del backend; le regole sono quelle del guardrail SQL e il registro del debito può solo calare |
 | `test_archiviazione_code_non_e_un_annullo.py` | claim, drainer, reaper, `mark_*` e `count_*` delle code che leggono la bandiera `archiviato` |
 | `vendite/tests/services/test_whitelist_service_dentro_repository.py` | una chiave che il service manda al repository fuori dalle colonne che il repository sa scrivere |
 
 ### Registri e vocabolari: Python contro DB
 
 Il backend tiene una copia di un vocabolario o di un registro che il DB possiede; il
-presidio li legge insieme. Girano tutti sul DB.
+presidio li legge insieme. Girano sul DB, tranne `test_contratto_liveness_vs_deploy.py`, che legge il seed.
 
 | Presidio | Cosa impedisce |
 | --- | --- |
@@ -133,6 +139,10 @@ presidio li legge insieme. Girano tutti sul DB.
 | `core/tests/db/test_coda_lavori_tipi_handler_guardrail.py` | un tipo di coda attivo senza handler, un handler orfano, filtri del service diversi dai `CHECK` |
 | `core/tests/db/test_email_log_stati_guardrail.py` | un mirror degli stati di `email_log` diverso dal `CHECK` |
 | `core/tests/db/test_email_outbox_ambito_guardrail.py` | un mirror di `config.email_outbox.ambito` diverso dal `CHECK` |
+| `core/tests/test_stati_check_scrittori_python.py` | una dichiarazione `DICHIARATO_APPLICAZIONE` che nessun file Python scrive più, o uno stato scritto da Python senza dichiarazione |
+| `core/tests/db/test_presidi_catalogo.py` | un mirror di nature, cadenze o perimetri del catalogo dei presidi diverso dai `CHECK`; una cadenza che il digest non guarda |
+| `core/tests/db/test_vocabolari_dei_filtri_db.py` | un vocabolario dei filtri di lista che non esiste o che accetta un valore inventato |
+| `core/tests/services/test_contratto_liveness_vs_deploy.py` | una sveglia `timer` con intervallo oltre la tolleranza del contratto del suo processo; un segno di vita `SESSIONE` su un processo che non è un servizio, o viceversa |
 | `vendite/tests/db/test_esito_esecuzione_lotto_guardrail.py` | un vocabolario dell'esito di lotto diverso dai `CHECK` delle due tabelle che lo possiedono |
 
 ### I test e il catalogo
@@ -140,6 +150,8 @@ presidio li legge insieme. Girano tutti sul DB.
 | Presidio | Cosa impedisce |
 | --- | --- |
 | `test_presidio_autospec_repository.py` | una patch di un repository senza `autospec=True`, che resta verde quando il metodo sparisce |
+| `test_coercizione_jsonb_dal_bb.py` | una conversione JSONB scritta a mano invece che dai due BB (registro a zero) |
+| `test_segnaposto_dal_builtin.py` | un segnaposto `NOME = object()` a livello di modulo, nei sorgenti e nei test, invece del `sentinel` di `payload_helpers` (registro a zero) |
 | `test_indice_building_block.py` | un generatore dell'indice BB che nasconde o inventa una voce; il pre-commit rifiuta un indice non rigenerato |
 
 Fuori dai test Django: `ruff` (`ruff.toml`), gitleaks, l'header di licenza
