@@ -1,6 +1,45 @@
 # Brief DB — La fattura numerata e non ancora inviata
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-23, dopo l'apply della domanda
+## ⏭️ Chi riparte — aggiornato al 2026-12-23, dopo l'apply del passo 2
+
+**Riparte: Tid**, col range dei changeSet per il verbo. **Il passo 2 è applicato** (Tid, 2026-12-23):
+`20261223-72 … -75` su dbdev coi mirror dei cinque CSV, verifica critica fatta, pgTAP verdi, doc rigenerata,
+committato. Esistono il permesso `recupera_numeri_fatture`, la traccia (`vendite.recuperi_numeri`,
+`vendite.recuperi_numeri_fatture`) e il vincolo «una fattura in un lotto solo». La baseline B-7 non cambia: la
+misura non legge `E_RECUPERO_TRACCIA_IMMUTABILE` (lo solleva un trigger generico, dal suo argomento).
+
+**Da dove si riparte: la sessione DB, dal passo 3, il verbo**, con proposta in chat prima degli YAML (note nel
+§8.4, «Note per il verbo»). Il verbo porta con sé: la riga dell'azione nella guida dei permessi §2.3, il commento
+«ammette 1:N» nel guard di coerenza del lotto (§10.1, debito dichiarato), le guide contraddette in testata
+(numerazione §6.7, cruscotti §7.2, iva-risolutore-di-riga).
+
+**Decisione aperta di Tid, facoltativa**: V-P2-1 del §10.1 (l'unicità di coppia del ponte: lasciarla, o sostituirla
+con un indice su `lotto_id`). **Aperto fuori dal DB**: K-5, K-6, K-7 e K-8, al team BE/FE.
+
+⚠️ Superato dal blocco qui sopra (2026-12-23), resta come storia del giro:
+
+### Dopo la scrittura del passo 2
+
+**Riparte: Tid.** Q-1, Q-2 e Q-3 accolte come da proposta (Tid, 2026-12-23), sui numeri `20261223-72 … -75` dei
+segnaposto. **Il passo 2 è scritto e provato sullo scratch, non applicato e non committato**: il permesso della
+procedura, la traccia dei recuperi, il vincolo «una fattura in un lotto solo». Il dettaglio è nel §10.1. La domanda
+(`-64 … -71`) è applicata e **committata** (2026-12-23).
+
+Che cosa fa Tid, in ordine:
+
+1. ~~`/verifica-db` in una sessione nuova~~: fatta il 2026-12-23 (§10.1 «Verifica critica»). Una decisione
+   facoltativa per Tid: V-P2-1;
+2. apply di `-72 … -75` coi mirror dei cinque CSV toccati (§10.1);
+3. i pgTAP elencati nel §10.1, dal runner su dbdev;
+4. rigenerazione della doc auto-generata;
+5. al team BE/FE: K-8 del §9, insieme a K-5, K-6 e K-7 ancora aperte.
+
+**Da dove riparte poi la sessione DB**: la baseline B-7 se la misura legge il codice nuovo, poi il passo 3, il
+**verbo**, con proposta in chat prima degli YAML. Il range per il verbo lo dà Tid.
+
+⚠️ Superato dal blocco qui sopra (2026-12-23), resta come storia del giro:
+
+### Dopo l'apply della domanda
 
 **Riparte: Tid**, con l'ok alla proposta del passo 2 (§10) e il range dei changeSet. **La domanda è applicata**
 (Tid, 2026-12-23): `20261223-64 … -71` su dbdev col mirror dei CSV, verifica critica fatta, pgTAP verdi, doc
@@ -958,7 +997,12 @@ chiedevano una scelta di Tid: C-1, C-2 e C-3, decise il 2026-12-23.
     verdi, doc rigenerata** (2026-12-23); baseline B-7 allineata per la riga del giro. Dettaglio nel §8.4: predicato SDI
     (D-2, S-6), motivi del gruppo sulla regola `ferma_recupero`, avviso del PDF uscito (S-6) e del titolo sopra il
     tetto (S-3), seme (D-7), lotti interi su tutti i loro contatori (D-8, P-1), punti di partenza.
-  * [ ] Il resto (prossimo passo: la tabella della traccia C-3 e l'azione di permesso S-8, con proposta in chat): verbo, porte (D-3, D-9, D-10), le due righe nuove del lotto nella matrice (D-8), la pulizia che svuota le fatture senza cancellarle e porta lotto e fatture in bozza (D-6, C-1, C-2), la tabella della traccia (C-3), guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), l'evento «superato» del PDF col suo motivo di blocco della mail (S-4), l'avviso del PDF scaricato nella domanda (S-6), l'avviso del titolo sopra il tetto (S-3), l'azione di permesso della procedura (S-8)
+  * [x] **Il permesso, la traccia, il vincolo del ponte** (2026-12-23; Q-1, Q-2, Q-3 accolte da Tid, numeri
+    `20261223-72 … -75`). Scritti e provati sullo scratch. ✅ **Applicati da Tid su dbdev, verifica critica fatta,
+    pgTAP verdi, doc rigenerata, committato** (2026-12-23). Dettaglio nel §10.1: l'azione
+    `recupera_numeri_fatture` (S-8), `vendite.recuperi_numeri` e `vendite.recuperi_numeri_fatture` (C-3), l'unicità
+    su `fatturazione_lotti_fatture.fattura_id` (D-8, P-5).
+  * [ ] Il resto (prossimo passo: il verbo, con proposta in chat): verbo, porte (D-3, D-9, D-10), le due righe nuove del lotto nella matrice (D-8), la pulizia che svuota le fatture senza cancellarle e porta lotto e fatture in bozza (D-6, C-1, C-2), la tabella della traccia (C-3), guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), l'evento «superato» del PDF col suo motivo di blocco della mail (S-4), l'avviso del PDF scaricato nella domanda (S-6), l'avviso del titolo sopra il tetto (S-3), l'azione di permesso della procedura (S-8)
 * [ ] Richiesta al team BE/FE: la mail dopo lo SDI, la lista della procedura, il rifiuto dell'invio SDI su una fattura senza numero, il pannello dei legami, lo stato «in invio» scritto e confermato prima della chiamata allo SDI (S-6)
 * [ ] Guide aggiornate: fatturazione, numerazione §6.7, cruscotti-fatturazione §7.2, iva-risolutore-di-riga (D-10), e l'esito delle guide aggiunte in testata; documenti-e-stampe e gestione-mail per il PDF superato (S-4)
 * [ ] Secondo giro, la strada A (S-7): analisi, poi il verbo; al team BE/FE la rigenerazione delle righe sul posto
@@ -1347,7 +1391,8 @@ elenco suo dei motivi. Mostra i punti che riceve, e si ferma dove si ferma la ri
 
 ## 10. Proposta del passo 2 — il permesso, la traccia, il vincolo del ponte (2026-12-23)
 
-Presentata in chat il 2026-12-23. **Nessun changeSet scritto: si aspetta l'ok di Tid.**
+Presentata in chat il 2026-12-23. ✅ **Accolta da Tid il 2026-12-23**: Q-1, Q-2 e Q-3 come da proposta, sui numeri
+dei segnaposto `-72 … -75` (Q-4: quattro numeri sono bastati). Che cosa è scritto: §10.1.
 
 **Guide confrontate** (`scripts/guide_coinvolte.py --oggetti` su `config.azioni_processo`,
 `config.profili_accesso_azioni`, `script.fn_guard_azione`, `vendite.fatturazione_lotti_fatture`,
@@ -1367,6 +1412,7 @@ nominata accanto alle tabelle che scadono. Le altre citano solo oggetti generici
 * la policy per emittente dei lotti (`rls_fatturazione_lotti_ef_whitelist`) è la forma per la testata della traccia;
 * l'unicità di coppia del ponte (`uq_fatturazione_lotti_fatture_lotto_fattura`) la nominano due funzioni
   (`vendite.fn_accoda_stampe_lotto`, `vendite.fn_prepare_sdi_payload`) e il backend negli `ON CONFLICT`: **resta**.
+  ⚠️ Smentito dalla verifica del 2026-12-23 (§10.1): nessun `ON CONFLICT` la nomina. Resta per il suo indice.
 
 **La proposta:**
 
@@ -1395,4 +1441,101 @@ nominata accanto alle tabelle che scadono. Le altre citano solo oggetti generici
 * **Q-3 — Il nome dell'azione**: `recupera_numeri_fatture`.
 * **Q-4 — Il range**: restano `-72 … -75`; il passo ne chiede sei o sette (azione nel CSV a parte: due tabelle, due
   trigger di sola aggiunta, policy, porta in `90_end`, vincolo). Serve un range oltre `-81`.
+
+### 10.1 Che cosa è scritto (2026-12-23)
+
+Niente è applicato né committato.
+
+| ChangeSet | Oggetto | Che cosa fa |
+| --- | --- | --- |
+| `00_schema/vendite/20261223-72` | `vendite.recuperi_numeri`, `vendite.recuperi_numeri_fatture` | la traccia: le due tabelle, la sola aggiunta, la row security con le due policy di sola lettura, i commenti |
+| `00_schema/vendite/20261223-73` | `uq_fatturazione_lotti_fatture_fattura` | una fattura in un lotto solo. Si ferma (`HALT`) se trova doppioni, con la query nell'intestazione |
+| `90_end/20261223-74` | la porta | a `zeroerp_app` la sola lettura delle due tabelle; stessa voce nel loop `20260205-41` e nel provisioning |
+| `90_end/20261223-75` | `fk_recuperi_numeri_auth_user` | la chiave verso `django.auth_user`, ponte django con `CONTINUE` |
+
+**Seed, cinque CSV** (li caricano i loro mirror all'apply; il caricatore non è provato da qui):
+
+* `config/azioni_processo.csv`: l'azione `recupera_numeri_fatture`, id 47, area vendite, pericolosa, livello minimo
+  `TUTTO`. Nessun seed assegna azioni ai profili: la dà Tid a chi vuole;
+* `config/codici_errore.csv` e `messaggi_errore.csv`: `E_RECUPERO_TRACCIA_IMMUTABILE` (id 1755, un segnaposto);
+* `dbops/automazione_attivo_eccezioni.csv`: tre righe. Le chiavi della traccia verso azienda e registro non si
+  legano sull'attivo: è storia, come `vendite.event_log`;
+* `dbops/fk_index_policy.csv`: quattro decisioni `SENZA_INDICE`, col perché.
+
+**Scelte fatte scrivendo, da confermare con la verifica:**
+
+* **le due tabelle in un changeSet solo**: la riga della fattura non esiste senza l'atto e la sua policy lo nomina;
+* **trigger e policy stanno in `00_schema` con le tabelle**, come le altre tabelle nuove: le funzioni che nominano
+  esistono già;
+* **la policy della riga è «via padre»** (si vede la fattura liberata se si vede il suo atto), come
+  `rls_identita_scope_bindings_via_veste`; l'atto ha la policy per azienda dei lotti. Tutte e due `FOR SELECT`:
+  l'applicazione non scrive, e il verbo scrive da proprietario;
+* **la sola aggiunta è il building block generico** (`script.trgfn_prevent_modification_generic`), senza porte:
+  rifiuta anche il proprietario e anche la riga vecchia;
+* **il conto del cliente ha la chiave esterna**, fattura e lotto no (Q-1): un conto non si cancella;
+* **nella riga della fattura gli anni sono due**: `anno` è quello che la fattura portava, `contatore_anno` quello
+  del contatore (`0` se continuo);
+* **l'unicità di coppia del ponte resta**, per il suo indice che comincia da `lotto_id` (le fatture di un lotto,
+  il controllo della chiave verso il lotto). ⚠️ Corretto dalla verifica del 2026-12-23: la proposta diceva che la
+  nominano gli `ON CONFLICT` di due funzioni e del backend, e non è vero. Quello di `vendite.fn_accoda_stampe_lotto`
+  è su `vendite.fatture_stampa_coda`, quello di `vendite.fn_prepare_sdi_payload` su `vendite.fatture_sdi`, e né il
+  backend né i pgTAP ne hanno uno sul ponte. Come regola è implicata dall'unicità nuova;
+* **il caso 37 del pgTAP della domanda** contava i codici `E_RECUPERO_*` per prefisso: ora li nomina, perché la
+  procedura ne aggiunge altri.
+
+**pgTAP**: `vendite/test-recuperi-numeri-traccia-v1.sql`, nuovo, 16 casi, **runner proprietario** (la traccia la
+scrive solo il proprietario; il perimetro si esercita col `FORCE` dentro la transazione). Nel test della domanda il
+caso 38 è ora il rifiuto del vincolo, e il 37 è ancorato ai nove nomi.
+
+**Prova sullo scratch** (2026-12-23, da proprietario, seed simulato dai CSV):
+
+* i changeSet `-72`, `-73` e `-74` passano per intero e il catalogo torna identico. `-75` è un
+  `addForeignKeyConstraint`, che lo strumento non estrae: provato con la stessa istruzione in una simulazione;
+* il pgTAP nuovo: **16 su 16**; il test della domanda 37 su 38, rosso il 30 per costruzione da proprietario;
+* 80 pgTAP in regressione (i trentuno che toccano il ponte, quelli che leggono le azioni e la row security, i
+  presidi trasversali): nessun rosso nuovo. ⚠️ Lo scratch non ha dati;
+* guardrail verdi sui quattro changeSet e sui due pgTAP.
+
+**Da lanciare su dbdev dopo l'apply**: `vendite/test-recuperi-numeri-traccia-v1`,
+`vendite/test-recupero-fatture-domanda-v1`, `config/test-fk-auth-user-ponte-django-v1`,
+`dbops/test-postura-proprietario-rls-v1`, `dbops/test-fk-nome-dice-cosa-porta-v1`,
+`dbops/test-automazione-attivo-eccezioni-v1`, `dbops/test-fk-index-policy-decisione-v1`,
+`dbops/test-immutabilita-parla-per-prima-v1`, `dbops/test-storico-scope-policy-v1`, e la suite di `vendite` per i
+test che scrivono il ponte.
+
+**Documentazione**: due pagine `manual/` nuove (`vendite/manual/recuperi_numeri.md`,
+`recuperi_numeri_fatture.md`); nella guida della fatturazione il vincolo, il permesso e la traccia, dentro la
+sezione del recupero; in [audit-e-tracciabilita](../../guide/audit-e-tracciabilita.md) il registro che non scade;
+in [automazione-db](../../guide/automazione-db.md) §4.2 la riga delle eccezioni. La riga dell'azione nella tabella
+di esempio di [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md) §2.3
+entra col verbo.
+
+**Debito dichiarato**: il commento dentro il corpo di `vendite.trgfn_lotto_fatture_guard_stato_coerente` dice ancora
+«ammette 1:N»: si corregge quando il verbo tocca quel guard, non ha un changeSet suo.
+
+**Verifica critica (2026-12-23, `/verifica-db` in una sessione nuova).** Niente applicato (`databasechangelog` di
+dbdev e dello scratch fermi a `20261223-76`).
+
+* Riprovati sullo scratch `-72`, `-73`, `-74`, con `-75` e i cinque CSV simulati (rigenerati dai CSV di oggi,
+  `fk_index_policy` compreso): il pgTAP della traccia 16 su 16, quello della domanda 37 su 38 (il 30 è rosso da
+  proprietario); verdi i presidi di postura, chiavi esterne, eccezioni ATTIVO, immutabilità, perimetro scoperto,
+  costo e forma delle policy, catalogo degli errori, storico.
+* **Corretto: il motivo per cui resta l'unicità di coppia.** Intestazione e `COMMENT` di `-73` e questo brief
+  dicevano che la nominano gli `ON CONFLICT` di due funzioni e del backend. Non è vero (dettaglio nelle «Scelte
+  fatte scrivendo», sopra). Ora dicono perché resta davvero: l'indice che comincia da `lotto_id`.
+* Controllato e a posto: gli id dei seed (`messaggi_errore` 1755 e `azioni_processo` 47 sono il massimo più uno su
+  dbdev), l'area 2 è `vendite`, `anagrafiche.billing_account` non ha `attivo` e quindi la chiave del conto non
+  chiede un'eccezione, lo storico è a registro e la traccia non ci entra, nessun'altra funzione scrive il ponte
+  oltre a `vendite.fn_get_or_create_fattura_header`, che mette la fattura nel suo lotto.
+* **V-P2-1, per Tid, facoltativa.** L'unicità di coppia `uq_fatturazione_lotti_fatture_lotto_fattura` come regola è
+  ormai implicata da quella nuova. Si può lasciare (proposta: serve da indice per lotto e non costa niente in più)
+  oppure sostituire con un indice semplice su `lotto_id`, in un changeSet suo.
+* `pre-commit` sui file del perimetro: verde, tranne `check-i18n-keys`, rosso per le chiavi già chieste in K-4 e
+  K-5.
+
+**Al team BE/FE (K-8, da aggiungere alle richieste del §9):**
+
+| # | Che cosa | File | Quando |
+| --- | --- | --- | --- |
+| K-8 | Rigenerare il file generato degli errori: entra `E_RECUPERO_TRACCIA_IMMUTABILE`. ⚠️ Il ponte lotto–fattura ha un vincolo nuovo: un `INSERT` che mette una fattura in un secondo lotto riceve `23505` su `uq_fatturazione_lotti_fatture_fattura`. Censito in sola lettura: nel backend lo scrive direttamente solo una fixture (`apps/vendite/tests/db/test_lotto_soggetto_da_verificare_db.py`), che mette una fattura in un lotto. L'azione nuova `recupera_numeri_fatture` non ha ancora un endpoint: arriva col passo 5 | `backend/apps/core/services/error_policies_generated.py` | dopo l'apply |
 

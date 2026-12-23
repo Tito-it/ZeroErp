@@ -409,6 +409,14 @@
 #   `90_end/20261223-33`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/vendite/test-tipi-legami-fattura-v1.sql`.
 #
+# ── ⭐ LA TRACCIA DEI RECUPERI DI NUMERI (dal 2026-12-23) ────────────────────
+#   Brief: brief-db-fattura-numerata-non-inviata, C-3
+#   `vendite.recuperi_numeri` e `vendite.recuperi_numeri_fatture` entrano in
+#   `v_tabelle_sola_lettura_app`: la traccia la scrive il verbo della procedura
+#   di recupero, da proprietario. Forward su dev `90_end/20261223-74`; terza
+#   sede il blocco del provisioning; pgTAP
+#   `db/pgtap/vendite/test-recuperi-numeri-traccia-v1.sql`.
+#
 # ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
 #   Entrano in `v_fn_riservate` dieci funzioni che l'app raggiunge solo dai
@@ -825,7 +833,12 @@ databaseChangeLog:
                   'config.tipi_token_monouso',
                   -- ⭐ Dal 2026-12-23 i TIPI DI LEGAME DELLA FATTURA: li possiede il CSV
                   --   (brief-db-fattura-numerata-non-inviata, D-12). Forward 90_end/20261223-33.
-                  'vendite.tipi_legami_fattura'
+                  'vendite.tipi_legami_fattura',
+                  -- ⭐ Dal 2026-12-23 la TRACCIA DEI RECUPERI DI NUMERI: la scrive il verbo
+                  --   della procedura di recupero, da proprietario
+                  --   (brief-db-fattura-numerata-non-inviata, C-3). Forward 90_end/20261223-74.
+                  'vendite.recuperi_numeri',
+                  'vendite.recuperi_numeri_fatture'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

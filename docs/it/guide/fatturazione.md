@@ -38,6 +38,7 @@
 > * [script.fn_check_fatture_legami_fermano_pulizia](/dbzero/script/funzioni/fn_check_fatture_legami_fermano_pulizia) — i legami che fermano un'uscita dal lotto
 > * [vendite.fn_recupero_fatture_punti_di_partenza](/dbzero/vendite/funzioni/fn_recupero_fatture_punti_di_partenza) · [vendite.fn_recupero_fatture_insieme](/dbzero/vendite/funzioni/fn_recupero_fatture_insieme) — recupero dei numeri: da dove si può ripartire e che cosa si libera
 > * [script.fn_check_fatture_recuperabili](/dbzero/script/funzioni/fn_check_fatture_recuperabili) · [script.fn_check_fatture_recupero_avvisi](/dbzero/script/funzioni/fn_check_fatture_recupero_avvisi) — che cosa ferma il recupero, e che cosa avvisa soltanto
+> * [vendite.recuperi_numeri](/dbzero/vendite/tabelle/recuperi_numeri) · [vendite.recuperi_numeri_fatture](/dbzero/vendite/tabelle/recuperi_numeri_fatture) — la traccia dei recuperi: quali numeri sono stati liberati, da chi e perché
 > * [vendite.fn_guard_passaggio_lotto](/dbzero/vendite/funzioni/fn_guard_passaggio_lotto) — il permesso dell'annullo e del ritorno in bozza
 > * [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) — il livello `TUTTO` sull'area `vendite`, quando il passaggio non ha azione
 > * [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) — il criterio dei fondi che il reset non tocca
@@ -861,6 +862,17 @@ fatture, resterebbe sopra il tetto. Li legge l'operatore prima di confermare.
 
 Quando il registro ha cambiato politica di azzeramento, un contatore libera solo i numeri che ha dato lui: quelli
 sotto il suo punto di ripartenza appartengono alla numerazione di prima.
+
+**Una fattura sta in un lotto solo.** Lo garantisce un vincolo sul legame fra lotto e fattura. «Lotti interi» conta
+su questo: il lotto di una fattura è uno, e riportarlo in bozza la riporta tutta.
+
+**Chi può lanciarlo.** Il recupero ha un permesso suo, `recupera_numeri_fatture`. Non lo riceve nessun profilo alla
+nascita: lo assegna chi amministra, a chi deve poterlo fare. Avere il permesso di numerare non basta.
+
+**Che cosa resta scritto.** Ogni recupero lascia un atto in `vendite.recuperi_numeri`, con le fatture liberate in
+`vendite.recuperi_numeri_fatture`: da dove si è partiti, chi, perché, e i contatori prima e dopo. È un registro in
+sola aggiunta e senza scadenza, a differenza dei diari del lotto. Nomina fattura e lotto senza un legame, perché il
+lotto liberato si rigenera e la fattura può non esistere più: i valori che servono stanno copiati nella riga.
 
 ### Regole operative del modello lotti
 

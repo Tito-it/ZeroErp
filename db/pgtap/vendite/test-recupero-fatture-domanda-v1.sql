@@ -84,8 +84,8 @@
 --   35) D-7: il numero al seme non si libera
 --   36) D-7: il contatore d'anno, superato, non libera piu' niente
 --   37) i nove codici sono vivi, con la loro classe e la frase italiana
---   38) ⭐ P-5: una fattura in DUE lotti (il ponte ha l'unicita' su lotto e
---       fattura, non sulla fattura): entrano tutti e due, con le loro fatture
+--   38) ⭐ P-5: una fattura sta in UN lotto solo: il ponte rifiuta la seconda
+--       riga (uq_fatturazione_lotti_fatture_fattura, 00_schema/20261223-73)
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -595,7 +595,13 @@ SELECT is(
     (SELECT string_agg(ce.codice || ':' || ce.classe, ',' ORDER BY ce.codice)
        FROM config.codici_errore ce
        JOIN config.messaggi_errore me ON me.codice = ce.codice AND me.lingua = 'it'
-      WHERE ce.codice LIKE 'E#_RECUPERO#_%' ESCAPE '#'
+      -- I nove della domanda, per nome: la procedura ne aggiunge altri (la traccia, il verbo).
+      WHERE ce.codice = ANY (ARRAY[
+                'E_RECUPERO_CONTATORE_NON_TROVATO', 'E_RECUPERO_FATTURA_FUORI_DAL_LOTTO',
+                'E_RECUPERO_FATTURA_PARTITA_SDI', 'E_RECUPERO_FATTURA_SENZA_LOTTO',
+                'E_RECUPERO_FATTURA_SOTTO_IL_SEME', 'E_RECUPERO_FONDO_CONTABILIZZATO',
+                'E_RECUPERO_NUMERO_FUORI_FASCIA', 'E_RECUPERO_REGISTRO_NON_DI_FATTURE',
+                'E_RECUPERO_SEQUENZA_NON_INTERA'])
         AND ce.obsoleto_dal IS NULL),
     'E_RECUPERO_CONTATORE_NON_TROVATO:NON_TROVATO,'
         || 'E_RECUPERO_FATTURA_FUORI_DAL_LOTTO:CONFLITTO_STATO,'
@@ -609,31 +615,23 @@ SELECT is(
     '37) i nove codici del recupero sono vivi, con la loro classe e la frase italiana');
 
 -- ============================================================
--- 38) P-5: una fattura in due lotti
+-- 38) P-5: una fattura sta in un lotto solo
 -- ============================================================
--- Il ponte ammette la stessa fattura in piu' lotti. F9 (numero 8 del contatore
--- continuo, lotto L5) entra anche in L6, che porta F11 senza numero: il punto
--- di partenza trascina L5 E L6, e con L6 anche F11. Resta fermo per F10, come
--- al test 34: qui si guarda l'insieme.
+-- F9 sta in L5. Un secondo lotto non la puo' prendere: lo rifiuta l'unicita'
+-- del ponte su fattura_id. La domanda conta su questo quando libera lotti
+-- interi: i lotti di una fattura sono uno.
 INSERT INTO t_l (k, lotto_id)
 SELECT 'L6', l.lotto_id
   FROM dbops.fn_pgtap_crea_lotto(
            'recupero L6', 'DRAFT', (SELECT billing_account_id FROM t_mondo)) l;
 
-INSERT INTO t_f (k, l, fattura_id, registro_id)
-SELECT 'F11', 'L6', f.fattura_id, f.registro_id
-  FROM dbops.fn_pgtap_crea_fattura(
-           'recupero F11', 'DRAFT', (SELECT billing_account_id FROM t_mondo)) f;
-
-INSERT INTO vendite.fatturazione_lotti_fatture (lotto_id, fattura_id)
-SELECT (SELECT lotto_id FROM t_l WHERE k = 'L6'), f.fattura_id
-  FROM t_f f
- WHERE f.k IN ('F9', 'F11');
-
-SELECT is(
-    pg_temp.insieme(0::smallint, '', 8),
-    'da=8 liberabile=false lotti=L5,L6 fatture=F9,F10,F11 contatori=1 motivi=E_RECUPERO_FATTURA_SOTTO_IL_SEME',
-    '38) P-5: F9 sta in due lotti: entrano L5 e L6, e con L6 la sua F11 senza numero');
+SELECT matches(
+    pg_temp.esito(format(
+        'INSERT INTO vendite.fatturazione_lotti_fatture (lotto_id, fattura_id) VALUES (%s, %s)',
+        (SELECT lotto_id FROM t_l WHERE k = 'L6'),
+        (SELECT fattura_id FROM t_f WHERE k = 'F9'))),
+    '^23505: .*uq_fatturazione_lotti_fatture_fattura',
+    '38) P-5: F9 sta gia'' in L5, e il ponte non la lascia entrare in L6');
 
 SELECT * FROM finish();
 ROLLBACK;

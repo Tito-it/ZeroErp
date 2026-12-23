@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -363,6 +363,7 @@ Il suffisso finale è un hash corto della FK, aggiunto di norma solo quando il n
 | `catalogo.unita_misura_conversioni.uom_from_id` e `.uom_to_id` | la conversione generale è storia allo stesso modo: un'unità che ha avuto una conversione non si spegnerebbe mai |
 | `vendite.ddt.vettore_soggetto_ruolo_id` | la bolla è **storia**: nomina il vettore che ha portato la merce. Senza `attivo` sulla bolla il block conterebbe ogni bolla, e un vettore che ne ha portata una non si spegnerebbe mai. Che il vettore sia acceso quando la bolla lo sceglie lo dice un guard del documento |
 | `vendite.event_log.emittente_soggetto_ruolo_id` | il registro degli eventi è **storia**, append-only: nomina l'azienda in cui l'evento è successo. Col block un'azienda che ha registrato un evento non si spegnerebbe più; col require l'evento di una correzione su un'azienda spenta non si scriverebbe |
+| `vendite.recuperi_numeri.emittente_soggetto_ruolo_id` e `.registro_id`, `vendite.recuperi_numeri_fatture.registro_id` | la traccia dei recuperi di numeri è **storia**, in sola aggiunta e senza scadenza: nomina l'azienda e il registro su cui un recupero è avvenuto. Col block un'azienda o un registro che hanno avuto un recupero non si spegnerebbero più; col require il recupero su un registro spento nel frattempo non lascerebbe la sua traccia |
 | `anagrafiche.contatti`, `.dati_societari`, `.indirizzi_soggetti`, `.soggetti_conti_bancari` · `soggetto_id` | sono **parti** del soggetto, non entità che dipendono da lui, come le righe di composizione di `ui`: senza `attivo` il block conterebbe ogni riga, e un soggetto che ha sempre un contatto e gli indirizzi della sua natura non si spegnerebbe mai. Il soggetto spento le tiene, e restano modificabili |
 | `anagrafiche.soggetti_ruoli.soggetto_id` · **solo blocco** | il ruolo non ha `attivo`, e un ruolo nominato da un documento non si cancella: col block il soggetto non si spegnerebbe mai. Lo spegnimento lo ferma il ruolo **acceso**, con un guard del soggetto che legge `anagrafiche.vw_soggetti_ruoli_stato`; il require resta, perché un ruolo nasce solo su un soggetto acceso |
 | `magazzino.note_asset.target_id`, `magazzino.note_evento_asset.target_id` · **solo blocco** | una nota **annota**, non usa: senza `attivo` sulla nota il block conterebbe ogni nota, e un asset o un evento annotato non si spegnerebbe più. Il require resta: una nota nuova nasce solo su un asset o un evento acceso |
