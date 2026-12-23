@@ -1,0 +1,48 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.azioni_processo.livello_minimo_area: IL COMMENT NOMINA IL CONFRONTO COL NOME NUOVO
+#   Brief: brief-db-revisione-script §4.4 (A1-12; D-SP-1), dalla verifica critica.
+#
+#   Il COMMENT della colonna dice che la regola «l'area consente se livello <=
+#   minimo» sta in script.fn_area_consente_azione, che 20261223-51 ritira: la
+#   sede e' script.fn_livello_arriva_al_minimo (20261223-45). Cambia il solo
+#   nome della funzione; il resto del testo e' gia' al presente.
+#   ⚠️ Fase 00_schema: su un database ricostruito da zero gira prima del
+#   20_code che crea la funzione nominata. E' un testo, non una dipendenza.
+#   Gemello per la mappa delle azioni: 20261223-58.
+# La rollback rimette il COMMENT che il changeSet ha trovato (vivo di dbdev).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261223-59-comment-azioni-processo-livello-minimo-area-nome-del-confronto-mctit.yaml
+
+  - changeSet:
+      id: 20261223-59-comment-azioni-processo-livello-minimo-area-nome-del-confronto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.azioni_processo.livello_minimo_area: il COMMENT nomina script.fn_livello_arriva_al_minimo, la
+        sede del confronto. Nessun cambio di struttura. Brief: brief-db-revisione-script §4.4, A1-12.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN config.azioni_processo.livello_minimo_area IS
+                'Il livello d''area che l''operatore deve avere perche'' l''azione valga: l''area e'' un tetto, e un''azione abilitata (override o profilo) sotto un''area piu'' restrittiva di questo minimo resta negata. TUTTO (default) = l''azione scrive e vuole l''area aperta; LETTURA = l''azione non scrive (consultazione, export) e le basta l''area in lettura; BLOCCATO = l''azione NON HA tetto d''area: vale per chi ce l''ha abilitata, qualunque sia il suo livello sull''area, anche chiusa. E'' il valore delle azioni trasversali, che stanno in un''area ma le usa chi lavora in altre. ⚠️ L''enum e'' ordinato TUTTO < LETTURA < BLOCCATO: l''area consente se livello_area <= minimo, e la regola sta in script.fn_livello_arriva_al_minimo. Valore dal CSV 80_data/sql/config/azioni_processo.csv.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN config.azioni_processo.livello_minimo_area IS
+                'Il livello d''area che l''operatore deve avere perche'' l''azione valga: l''area e'' un tetto, e un''azione abilitata (override o profilo) sotto un''area piu'' restrittiva di questo minimo resta negata. TUTTO (default) = l''azione scrive e vuole l''area aperta; LETTURA = l''azione non scrive (consultazione, export) e le basta l''area in lettura; BLOCCATO = l''azione NON HA tetto d''area: vale per chi ce l''ha abilitata, qualunque sia il suo livello sull''area, anche chiusa. E'' il valore delle azioni trasversali, che stanno in un''area ma le usa chi lavora in altre. ⚠️ L''enum e'' ordinato TUTTO < LETTURA < BLOCCATO: l''area consente se livello_area <= minimo, e la regola sta in script.fn_area_consente_azione. Valore dal CSV 80_data/sql/config/azioni_processo.csv.';

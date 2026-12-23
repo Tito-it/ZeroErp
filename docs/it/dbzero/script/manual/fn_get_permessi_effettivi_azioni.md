@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_permessi_effettivi_azioni`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 >
 > * [script.fn_get_permessi_ereditati_azioni](/dbzero/script/funzioni/fn_get_permessi_ereditati_azioni) — ciò che l'operatore avrebbe dal solo profilo
 > * [script.fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) — il livello dell'operatore sull'area dell'azione
-> * [script.fn_area_consente_azione](/dbzero/script/funzioni/fn_area_consente_azione) — la regola del tetto: il livello d'area arriva al minimo?
+> * [script.fn_livello_arriva_al_minimo](/dbzero/script/funzioni/fn_livello_arriva_al_minimo) — la regola del tetto: il livello d'area arriva al minimo?
 > * [script.fn_check_azione_processo](/dbzero/script/funzioni/fn_check_azione_processo) — il controllo puntuale, che legge da qui
 > * [script.fn_get_user_actions_map](/dbzero/script/funzioni/fn_get_user_actions_map) — la mappa delle azioni di `/me/`, che legge da qui
 > * [script.fn_get_permessi_effettivi_oggetti](/dbzero/script/funzioni/fn_get_permessi_effettivi_oggetti) — la gemella sugli oggetti
@@ -72,6 +72,7 @@ Senza codename restituisce una riga per ogni azione del catalogo, attive e spent
 
 * 2026-10-04 — nasce come sede unica della catena delle azioni, quando entra il tetto d'area: il controllo puntuale e la mappa smettono di avere ciascuno la propria copia.
 * 2026-12-21 — l'azione fuori catalogo, ritirata o di un'area spenta è negata anche al super admin.
+* 2026-12-23 — la regola del tetto si chiama `script.fn_livello_arriva_al_minimo`: stessa regola, nome nuovo.
 
 ---
 

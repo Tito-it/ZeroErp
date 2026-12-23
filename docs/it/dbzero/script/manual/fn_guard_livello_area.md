@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_guard_livello_area`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,6 +16,7 @@
 > * [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) — il guard dell'azione di processo
 > * [vendite.fn_guard_passaggio_lotto](/dbzero/vendite/funzioni/fn_guard_passaggio_lotto) — un chiamante: il passaggio del lotto senza azione
 > * [dbops.fn_pgtap_concedi_livello_area](/dbzero/dbops/funzioni/fn_pgtap_concedi_livello_area) — come un test concede il livello d'area
+> * [script.fn_livello_arriva_al_minimo](/dbzero/script/funzioni/fn_livello_arriva_al_minimo) — il confronto col minimo chiesto dal verbo
 >
 > Guide:
 >
@@ -58,12 +59,6 @@ Gira con i diritti di chi chiama, come la gemella: non legge niente da proprieta
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-**Il confronto col minimo è scritto nel corpo.** La regola «il livello arriva al minimo» ha la sua funzione, `script.fn_area_consente_azione`, ma questo guard la riscrive da sé, come la gemella sull'oggetto: una correzione fatta in un punto non arriva agli altri.
-
----
-
 ### Codici errore
 
 * `E_PERMESSO_NEGATO` — livello sotto il minimo, oppure utente, area o minimo mancanti.
@@ -79,6 +74,7 @@ Gira con i diritti di chi chiama, come la gemella: non legge niente da proprieta
 ### Note di migrazione
 
 * 2026-11-25 — nasce con l'annullo della sistemazione e i verbi del reset del lotto, che passano a girare come proprietario e chiedono il livello d'area del loro endpoint.
+* 2026-12-23 — il confronto col minimo si legge da `script.fn_livello_arriva_al_minimo`: prima era riscritto nel corpo.
 
 ---
 

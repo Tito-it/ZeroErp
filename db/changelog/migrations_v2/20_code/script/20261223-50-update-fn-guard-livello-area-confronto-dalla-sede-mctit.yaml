@@ -1,0 +1,111 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_guard_livello_area: IL CONFRONTO COL MINIMO DALLA SEDE
+#   Brief: brief-db-revisione-script §4.4 (A1-12).
+#   Il guard riscriveva a mano, negato, il confronto di script.fn_livello_arriva_al_minimo
+#   (20261223-45): ora lo chiama. Stesso rifiuto, stessi casi, NULL compresi.
+#   Corpo: il vivo di dbdev, cambiato nel solo punto detto.
+# La rollback rimette il corpo che il changeSet ha trovato (vivo di dbdev).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-50-update-fn-guard-livello-area-confronto-dalla-sede-mctit.yaml
+
+  - changeSet:
+      id: 20261223-50-update-fn-guard-livello-area-confronto-dalla-sede
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_guard_livello_area: il confronto col minimo e' script.fn_livello_arriva_al_minimo, non
+        piu' scritto a mano. Comportamento invariato. Brief: brief-db-revisione-script §4.4, A1-12.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_guard_livello_area(
+                  p_auth_user_id   config.user_override_aree.auth_user_id%TYPE,
+                  p_area_schema_db config.aree_funzionali.schema_db%TYPE,
+                  p_livello_minimo config.user_override_aree.livello%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: applicare un livello minimo su un'AREA, senza oggetto, nella prima
+              --   riga di un verbo di scrittura. E' il gate del backend sulle view che non
+              --   dichiarano un modello: decide il livello sull'area. La regola la decide
+              --   script.fn_resolve_livello_area (la stessa del backend: gate di contesto,
+              --   SUPER_ADMIN, override, profilo).
+              -- Uso: PERFORM script.fn_guard_livello_area(v_utente, 'vendite', 'TUTTO');
+              -- Gemella di script.fn_guard_livello (oggetto, con la ricaduta sull'area):
+              --   stesso codice e stessa forma del rifiuto.
+              DECLARE
+                  v_livello config.user_override_aree.livello%TYPE;
+              BEGIN
+                  IF p_auth_user_id IS NOT NULL AND p_area_schema_db IS NOT NULL THEN
+                      v_livello := script.fn_resolve_livello_area(p_auth_user_id, p_area_schema_db);
+                  END IF;
+
+                  -- Il confronto sta in script.fn_livello_arriva_al_minimo, sede unica:
+                  --    NULL da qualunque parte vale no (fail-closed).
+                  IF NOT script.fn_livello_arriva_al_minimo(v_livello, p_livello_minimo) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_guard_livello_area', 'E_PERMESSO_NEGATO',
+                          jsonb_build_object('area',           p_area_schema_db,
+                                             'livello',        v_livello,
+                                             'livello_minimo', p_livello_minimo,
+                                             'auth_user_id',   p_auth_user_id,
+                                             'senza_utente',   p_auth_user_id IS NULL),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_guard_livello_area(p_auth_user_id integer, p_area_schema_db character varying, p_livello_minimo config.livello_accesso)
+               RETURNS void
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: applicare un livello minimo su un'AREA, senza oggetto, nella prima
+              --   riga di un verbo di scrittura. E' il gate del backend sulle view che non
+              --   dichiarano un modello: decide il livello sull'area. La regola la decide
+              --   script.fn_resolve_livello_area (la stessa del backend: gate di contesto,
+              --   SUPER_ADMIN, override, profilo).
+              -- Uso: PERFORM script.fn_guard_livello_area(v_utente, 'vendite', 'TUTTO');
+              -- Gemella di script.fn_guard_livello (oggetto, con la ricaduta sull'area):
+              --   stesso codice e stessa forma del rifiuto.
+              DECLARE
+                  v_livello config.user_override_aree.livello%TYPE;
+              BEGIN
+                  IF p_auth_user_id IS NOT NULL AND p_area_schema_db IS NOT NULL THEN
+                      v_livello := script.fn_resolve_livello_area(p_auth_user_id, p_area_schema_db);
+                  END IF;
+
+                  -- ⛔ L'enum e' TUTTO < LETTURA < BLOCCATO: sotto il minimo vuol dire
+                  --    livello > minimo. NULL da qualunque parte vale no (fail-closed).
+                  IF v_livello IS NULL OR p_livello_minimo IS NULL
+                     OR v_livello > p_livello_minimo THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_guard_livello_area', 'E_PERMESSO_NEGATO',
+                          jsonb_build_object('area',           p_area_schema_db,
+                                             'livello',        v_livello,
+                                             'livello_minimo', p_livello_minimo,
+                                             'auth_user_id',   p_auth_user_id,
+                                             'senza_utente',   p_auth_user_id IS NULL),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END;
+              $function$;

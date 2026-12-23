@@ -1,0 +1,49 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_get_user_actions_map: IL COMMENT NOMINA IL CONFRONTO COL NOME NUOVO
+#   Brief: brief-db-revisione-script §4.4 (A1-12; D-SP-1), dalla verifica critica.
+#
+#   Il COMMENT della mappa delle azioni nomina script.fn_area_consente_azione,
+#   che 20261223-51 ritira: il corpo non la chiama (legge la catena da
+#   script.fn_get_permessi_effettivi_azioni), quindi la preCondition del -51 non
+#   lo vede, e il COMMENT resterebbe a indicare una funzione che non c'e'.
+#   Si riscrive al presente (linee-guida-sql §5d): il nome nuovo, senza la marca
+#   di revisione e il rimando al brief che il testo di ottobre portava.
+#   Il corpo non cambia. Gemello per la colonna: 20261223-59.
+#   Nessuna fase tardiva riscrive questo COMMENT (cercato in migrations_v2,
+#   2026-12-23).
+# La rollback rimette il COMMENT che il changeSet ha trovato (vivo di dbdev).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-58-comment-fn-get-user-actions-map-nome-del-confronto-mctit.yaml
+
+  - changeSet:
+      id: 20261223-58-comment-fn-get-user-actions-map-nome-del-confronto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_user_actions_map: il COMMENT nomina script.fn_livello_arriva_al_minimo, al presente.
+        Nessun cambio di comportamento. Brief: brief-db-revisione-script §4.4, A1-12.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_user_actions_map(anagrafiche.identita_digitali.auth_user_id%TYPE) IS
+                'Mappa delle azioni di processo di un utente, tutte le azioni attive in una chiamata ({permission_codename: bool}). Legge la catena da script.fn_get_permessi_effettivi_azioni, la stessa di script.fn_check_azione_processo: gate di contesto (veste diversa da OPERATORE -> tutto false), identita'' OPERATORE attiva, super admin -> true, override utente, ereditato dal profilo, default negata, e il TETTO D''AREA (livello_minimo_area dell''azione, script.fn_livello_arriva_al_minimo). La catena non si riscrive qui.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_user_actions_map(integer) IS 'Mappa delle azioni di processo di un utente, tutte le azioni attive in una chiamata ({permission_codename: bool}). Legge la catena da script.fn_get_permessi_effettivi_azioni, la stessa di script.fn_check_azione_processo: gate di contesto (veste diversa da OPERATORE -> tutto false), identita'' OPERATORE attiva, super admin -> true, override utente, ereditato dal profilo, default negata, e il TETTO D''AREA (livello_minimo_area dell''azione, script.fn_area_consente_azione). Rev 20261004-56 (brief-db-permessi-tetto-area R3): la catena non si riscrive qui.';

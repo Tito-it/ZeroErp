@@ -14,7 +14,24 @@ il range `20261223-01` … `-30` (2026-12-23). Il giro è scritto e provato sull
 2026-12-23), verificato (2026-12-23, §4.4 «Esito della verifica critica»: prova e rollback confermate; V-1 decisa da
 Tid, strada b, e scritta nel `-05`), **applicato da Tid su dbdev, pgTAP verdi col runner e doc rigenerata
 (2026-12-23)** e committato lo stesso giorno, su richiesta di Tid; gli scheletri `-20` … `-30` sono tolti e i numeri
-tornano liberi. **Il giro è chiuso: riparte Tid col via al giro dopo.** Poi il resto della riga 5, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il
+tornano liberi. Quel giro è chiuso. **Il giro dopo, le righe del §3.3 senza giro (A1-11, A1-12, A2-9, C1-B4 con D-25,
+G-30), ha il via di Tid ed è censito e analizzato in sola lettura (2026-12-23, §4.4); Tid ha accolto D-SP-1 … D-SP-4
+come proposte e dato il range `20261223-41` … `-60` (2026-12-23). Il giro è scritto e provato sullo scratch, rollback
+compresa (`20261223-41` … `-57`, tre pgTAP nuovi e quattro ritoccati, pagine e guida dei permessi; §4.4 «Esito»,
+2026-12-23). G-30 resta fuori, dentro Q-S-17. Verificato (`/verifica-db`, 2026-12-23, §4.4 «Esito della verifica
+critica»): prova confermata, due COMMENT che nominavano ancora il nome ritirato corretti con `20261223-58` e `-59`.
+Le tre cose da guardare (§4.4 «Esito»: il ripiego di D-25 è un BB a sé, la misura del lettore generico, il limite
+del test di A2-9) Tid le ha viste, ok (2026-12-23), e il caso di A2-9 ora è costruito (`20261223-60`). **Applicato
+da Tid su dbdev (`20261223-41` … `-60`), pgTAP verdi col runner, doc rigenerata e committato (2026-12-23), su
+richiesta di Tid. Quel giro è chiuso. Il BE ha la richiesta del nome nuovo (§7): finché non la fa, il pannello del
+profilo di reparto è rotto.**
+
+**Da dove si riparte.** Il resto della riga 5, prima tutto il DB e poi il BE (Tid, 2026-12-21), nell'ordine del §0.
+La prima voce che non aspetta nessuno è **Q-S-18** (l'esecuzione delle trigger function DEFINER tolta
+all'applicazione, nei nove schemi, dal loop dei grant: il censimento è al §5.1): parte la sessione DB, col via di
+Tid, da censimento e analisi. Q-S-1 viene prima nell'elenco ma aspetta la richiesta al BE (§7). Delle righe del §3.3
+restano tre, e nessuna è un giro da aprire adesso: A1-1 la decide Tid, C1-1 aspetta il modello di `target_table`,
+G-30 si fa dentro Q-S-17. Il
 team FE ha la richiesta delle cifre in aumento (§7), il team BE la rigenerazione delle policy d'errore per
 `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE`, per `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE` e per i due testi di D-21, con le righe
 di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi sono nell'archivio
@@ -22,7 +39,7 @@ di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23). Il giro delle sedi uniche di sorgenti e anagrafiche è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-01` … `-19`, 2026-12-23). Restano le righe del §3.3 senza giro, Q-S-1 e Q-S-18 | §4.4, fase 5 | il via di Tid al giro dopo; per Q-S-1 la richiesta al BE (§7) |
+| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23). Il giro delle sedi uniche di sorgenti e anagrafiche è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-01` … `-19`, 2026-12-23). Il giro delle righe del §3.3 (A1-11, A1-12, A2-9, C1-B4 con D-25) è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-41` … `-60`, 2026-12-23); G-30 va dentro Q-S-17. Si riparte da Q-S-18; Q-S-1 aspetta il BE | §4.4, fase 5 | Il via di Tid per Q-S-18; per Q-S-1 la richiesta al BE (§7) |
 | 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate | §7 | — |
 | 5-septies | team BE | `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`: policy rigenerate e una riga di fallback | §7 | — |
 | 5-octies | team BE | D-21: le policy rigenerate, i due testi di ripiego (`E_DOC_COMPONENTE_OBBLIGATORIO`, `E_COMPONENTE_PREZZO_PENDENTE`), il ritiro di `purge_componenti_riga`. Mancava nella tabella: al 2026-12-22 nel backend non è fatta | §7 | — |
@@ -103,6 +120,18 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
     * [ ] Le righe del §3.3 che non hanno ancora un giro: A1 (la catena d'area; «il livello arriva al minimo»), A2-9,
       C1 (`fn_get_stato_testata_documento`), G (il messaggio nella lingua di sessione), A1-1 (lo decide Tid), C1-1
       (quando si decide il modello di `target_table`)
+      * [x] Il via di Tid alla ripresa (2026-12-23)
+      * [x] Censito e analizzato sul catalogo di dbdev, in sola lettura; piano e scelte D-SP-1 … D-SP-4 per Tid
+        (§4.4, 2026-12-23)
+      * [x] Le scelte di Tid e il range: D-SP-1 … D-SP-4 accolte, `20261223-41` … `-60` (2026-12-23)
+      * [x] Scritto, provato sullo scratch (rollback e mutazione comprese), pagine e guida dei permessi
+        (`20261223-41` … `-57`, 2026-12-23; G-30 fuori, dentro Q-S-17)
+      * [x] Verifica critica (2026-12-23): `20261223-58` e `-59`, i due COMMENT rimasti sul nome ritirato; riprovato
+        sullo scratch
+      * [x] Applicato da Tid su dbdev (`20261223-41` … `-60`), pgTAP verdi col runner, doc rigenerata; committato su
+        richiesta di Tid (2026-12-23). Gli scheletri non ci sono più: `-58` … `-60` sono changeSet della verifica
+      * [ ] Restano fuori dal giro: A1-1 (la decide Tid), C1-1 (aspetta il modello di `target_table`), G-30 (dentro
+        Q-S-17)
   * [ ] Q-S-1: il BB del perimetro, i 13 adattatori vivi, il registro (dopo la richiesta al BE, §7)
   * [ ] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
   * [ ] La misura di Q-S-2 (il costo della veste di sessione nelle policy) e l'allineamento delle 7 funzioni
@@ -187,9 +216,9 @@ operativo) sono nell'archivio, §3.3:
 
 | Id | La regola | Dove sta | Proposta |
 | --- | --- | --- | --- |
-| A1 | la catena d'area | `fn_resolve_livello_area` e ricopiata in `fn_get_user_permissions_map` | un BB `fn_get_permessi_effettivi_aree`, gemello di azioni e oggetti |
-| A1 | «il livello arriva al minimo» | `fn_area_consente_azione` e inline nei due guard di livello | una sede |
-| A2-9 | quale veste si guarda | tre ordinamenti diversi (`fn_veste_di_riferimento`, `fn_get_auth_user_id_for_risorsa_umana`, `fn_denominazione_della_credenziale`) | una regola |
+| A1 | la catena d'area | `fn_resolve_livello_area` e ricopiata in `fn_get_user_permissions_map` | un BB `fn_get_permessi_effettivi_aree`, gemello di azioni e oggetti. **Scritto** (`20261223-41` … `-44`, 2026-12-23) |
+| A1 | «il livello arriva al minimo» | `fn_area_consente_azione` e inline nei due guard di livello | una sede. **Scritto** (`20261223-45` … `-51`, 2026-12-23): `fn_livello_arriva_al_minimo`, il nome vecchio ritirato |
+| A2-9 | quale veste si guarda | tre ordinamenti diversi (`fn_veste_di_riferimento`, `fn_get_auth_user_id_for_risorsa_umana`, `fn_denominazione_della_credenziale`) | una regola **Scritto** per `fn_get_auth_user_id_for_risorsa_umana` (`20261223-52`, 2026-12-23); `fn_denominazione_della_credenziale` ha un ordine suo dichiarato e non è una copia |
 | A2-7 | la veste e l'identità di sessione | 366 letture inline nelle policy, 7 funzioni con due significati della GUC assente; la sede dichiarata la usa una sola funzione | Q-S-2 |
 | B-13 | `check(u, resolve(modo, id))` | 32 adattatori `via_*`, e inline in più di 17 verbi | Q-S-1 |
 | C1-B1 | l'ossatura della capability | 8 `fn_available_actions_*` di vendita, già divergenti su `can_change_state`, `reason`/`reasons`, il motivo «senza righe» | Q-S-4 |
@@ -886,6 +915,215 @@ team BE/FE (§7).
   e doc autogenerata rigenerata, riferiti da Tid. Tolti gli scheletri `-20` … `-30`. Committato lo stesso giorno, su
   richiesta di Tid: nel commit i soli file del giro, non quelli della fattura numerata e non inviata. Resta di Tid
   la decisione del punto (1): portare «cambia nome, crea, rimpiazza, togli» in §5f delle linee guida SQL.
+* **Le righe del §3.3 senza giro: la catena d'area (A1-11), «il livello arriva al minimo» (A1-12), quale veste si
+  guarda (A2-9), lo stato della testata (C1-B4, con D-25), il messaggio nella lingua di sessione (G-30)** (via di Tid
+  alla ripresa, 2026-12-23; censito e analizzato lo stesso giorno, in sola lettura sul catalogo di dbdev: corpi da
+  `pg_get_functiondef`, chiamanti da `prosrc`, viste e policy, vincoli da `pg_constraint` e `pg_indexes`; i lettori
+  del backend censiti in lettura). **Tid ha accolto D-SP-1 … D-SP-4 come proposte e dato il range `20261223-41` …
+  `-60` (2026-12-23); il giro è scritto e provato sullo scratch, vedi «Esito» in fondo alla voce.** A1-1 e C1-1
+  restano fuori, come dice il §3.3: la prima la decide Tid, la seconda aspetta il modello di `target_table`.
+
+  **Che cosa esiste già**:
+
+  | Oggetto | Che cosa garantisce | Chi lo legge |
+  | --- | --- | --- |
+  | `script.fn_get_permessi_ereditati_aree` | sede unica del passo «ereditato dal profilo» della catena d'area | `fn_resolve_livello_area`, `fn_get_user_permissions_map`; nel backend il pannello e `permissions_resolver` |
+  | `script.fn_get_permessi_effettivi_azioni`, `_oggetti` | sede unica della catena di azioni e oggetti, una riga per voce, con un argomento per la voce puntuale | resolver, mappe, pannello: è la forma che alle aree manca |
+  | `script.fn_area_consente_azione` | il confronto `livello <= minimo`, NULL → no; `IMMUTABLE` | `fn_get_permessi_effettivi_azioni`, la fixture `dbops.fn_pgtap_concedi_azione`, e il backend (`amm_software_repository.py:1030`) |
+  | `script.fn_veste_di_riferimento` | fra le vesti di un tipo di una **credenziale**: l'accesa, poi la spenta più recente (`data_insert`, poi `id`) | `fn_get_user_profile`, `fn_get_operatore_detail`, due repository del backend |
+  | `script.fn_doc_stato_modello`, `fn_doc_stato_codice(regclass, bigint)` | per una testata: colonna di stato, vocabolario, e il codice di uno stato dal suo id | il verbo comune e altri tredici lettori |
+  | `config.sorgenti` (`target_table`, `etichetta`, `label_selector`; `codice_interno` unico) con `config.fn_sorgente_livelli` | la testata di un codice sorgente, la parola che la nomina e la colonna del suo numero | `script.fn_sorgente_documento`, che già costruisce la lettura dal catalogo |
+  | `script.fn_get_messaggio` | la frase del catalogo nella lingua di sessione, col ripiego su `it` | `fn_log_and_raise_error`, `vendite.fn_ddt_riga_componenti_preview`, tre file del backend |
+
+  **I fatti, riga per riga**:
+
+  * **A1-11, la catena d'area.** `fn_resolve_livello_area` la scrive per un'area (gate di contesto, veste
+    OPERATORE, area a catalogo e accesa, super admin, override valido, ereditato, BLOCCATO).
+    `fn_get_user_permissions_map` la riscrive per tutte le aree accese, con un `CASE` suo; il COMMENT dice «stessa
+    catena di». `fn_get_permessi_riepilogo_aree` chiama il resolver una volta per (operatore, area). Nel backend
+    `permissions_resolver.py:393-406` rilegge override ed ereditato per sapere se il livello è una scelta o il
+    default: la domanda è un'altra, le due sedi lette sono le stesse. Le due copie oggi rispondono uguale: la mappa
+    non rifà il passo dell'area accesa perché filtra `af.attivo`.
+    **Proposta**: `script.fn_get_permessi_effettivi_aree(p_auth_user_id, p_area_schema_db DEFAULT NULL)`, gemella
+    delle altre due: una riga per area con `livello_override`, `livello_ereditato`, il profilo che lo dà, `livello`
+    e `scelto` (c'è un override o un profilo, anche BLOCCATO). Con l'area valorizzata risponde una riga anche per
+    un'area fuori catalogo, BLOCCATO, come fa la gemella delle azioni. Il resolver, la mappa e il riepilogo la
+    leggono; la copia nella mappa si ritira nello stesso giro. I contratti letti dal backend non cambiano. Al team
+    BE va la richiesta di leggere `scelto` dalla funzione invece che dalla sua query (§7, al via).
+  * **A1-12, «il livello arriva al minimo».** `fn_guard_livello` e `fn_guard_livello_area` scrivono
+    `v_livello IS NULL OR p_livello_minimo IS NULL OR v_livello > p_livello_minimo`, che è la negazione esatta di
+    `fn_area_consente_azione`, NULL compresi. **Proposta**: i due guard la chiamano. Resta il nome (D-SP-1): dice
+    «area» e «azione», e nel guard dell'oggetto il livello passato è quello dell'oggetto.
+  * **A2-9, quale veste si guarda.** Gli indici unici dicono che per una credenziale, e per un `soggetto_ruolo`, la
+    veste OPERATORE accesa è al più una: le regole divergono solo fra le spente.
+    `fn_get_auth_user_id_for_risorsa_umana` ordina `attivo DESC, id DESC`, il BB `attivo DESC, data_insert DESC, id
+    DESC`. Il BB non si può chiamare così com'è: entra dalla credenziale, la funzione entra dal `soggetto_ruolo`
+    della risorsa umana. L'unico lettore DB è `anagrafiche.fn_notify_cambio_reparto`, che mette l'`auth_user_id`
+    nel NOTIFY. `fn_denominazione_della_credenziale` fa un'altra domanda (il nome di una persona, fra vesti di tipi
+    diversi) e il suo COMMENT dichiara l'ordine: non è una copia (D-SP-2).
+  * **C1-B4 e D-25, lo stato della testata.** I sette rami-documento di `fn_get_stato_testata_documento` ricopiano
+    due cose già dichiarate: testata, colonna di stato e vocabolario (`fn_doc_stato_modello`), e parola più colonna
+    del numero (`config.sorgenti.etichetta`, `label_selector`). Confrontati uno a uno il 2026-12-23, coincidono:
+    DDT, Ordine, Contratto, Reso e Preventivo su `numero`, Offerta e Commessa su `codice`. Fuori dal catalogo
+    restano due cose: il suffisso « rev. n» del preventivo e il ramo `EMAIL`, che non ha un vocabolario e usa
+    l'oggetto come etichetta. La fattura sta nel modello e nelle sorgenti ma non ha un ramo: chi la passa riceve
+    `E_DOC_TIPO_NON_GESTITO`. È la divergenza che la copia produce; al via si legge chi la può passare fra i tre
+    lettori che ricevono il documento come parametro (`fn_documento_ritira_legami`, `fn_articolo_riga_contesto`,
+    `fn_check_listino_cambiabile`). La funzione è `SECURITY DEFINER` e la chiamano 23 funzioni, fra cui i lock
+    «solo in bozza» montati su una cinquantina di tabelle di righe, note e indirizzi: gira a ogni riga scritta.
+    Il ripiego dell'etichetta, `COALESCE(etichetta, …)`, è riscritto in tre chiamanti (D-25). Scelta D-SP-3.
+  * **G-30, il messaggio nella lingua di sessione.** La riga del catalogo si legge in quattro query fra
+    `fn_get_messaggio`, `fn_log_and_raise_error` (due volte: la frase dal BB, poi causa e soluzione da sé) e
+    `fn_log_error_only` (due volte, la seconda per `E_MESSAGGIO_NON_DEFINITO`). **Proposta**: un BB che rende la
+    riga (`messaggio`, `causa`, `soluzione`) per codice e lingua, letto dalle tre. Le due funzioni che registrano
+    sono quelle che Q-S-17 riscrive (D-SP-4).
+
+  **Le scelte per Tid** (accolte tutte e quattro come proposte, 2026-12-23):
+
+  | Id | Domanda | Proposta |
+  | --- | --- | --- |
+  | D-SP-1 | `fn_area_consente_azione` cambia nome, ora che la leggono anche i due guard di livello? | **Sì**, un nome che dice la regola (`fn_livello_arriva_al_minimo`), col vecchio ritirato nello stesso giro. Il backend la chiama in un punto (`amm_software_repository.py:1030`): il pannello permessi resta rotto finché il BE non cambia il nome, e la richiesta va nel §7. L'altra strada: il nome resta e il COMMENT dice che vale per ogni livello |
+  | D-SP-2 | `fn_get_auth_user_id_for_risorsa_umana`: stesso ordine del BB, o un ordine suo dichiarato? | **Lo stesso del BB** (`data_insert`, poi `id`), detto nel COMMENT come regola del BB, con un pgTAP che costruisce due vesti spente. Una sede sola dell'ordine chiederebbe un BB che entra da tutte e due le chiavi: per un lettore solo non lo propongo |
+  | D-SP-3 | `fn_get_stato_testata_documento` diventa generica (lettura costruita dal catalogo), o restano i rami con un presidio che li confronta col modello? | **Generica**: testata da `config.sorgenti`, stato da `fn_doc_stato_codice`, etichetta da `etichetta` e `label_selector`; restano scritti a mano il ramo `EMAIL` e il suffisso del preventivo; il ripiego di D-25 entra nella funzione e le tre copie si ritirano. Una testata nuova entra dal modello e dalle sorgenti, e la fattura smette di essere rifiutata. Il costo: la lettura diventa dinamica dentro i trigger di riga. Prima dell'apply si misura sullo scratch contro i rami di oggi; se la misura smentisce, si torna ai rami col presidio |
+  | D-SP-4 | G-30 si fa adesso o dentro il giro di Q-S-17? | **Dentro Q-S-17**: sono le stesse due funzioni, `fn_log_and_raise_error` ha 928 chiamanti, e riscriverla una volta sola dimezza il rischio. In questo giro resta fuori |
+
+  **Il giro, come era proposto**: un BB nuovo e tre lettori riscritti (A1-11); il rinomino, i due guard e i
+  tre lettori del nome vecchio (A1-12); una funzione (A2-9); la funzione generica e i tre chiamanti di D-25 (C1).
+  Una quindicina di changeSet, tutti in `20_code/script`, nessun dato. I numeri `20261223-31` … `-40` sono occupati
+  dal cantiere della fattura numerata e non inviata: serve un range di venti. pgTAP: i file che già provano
+  resolver, mappa, guard e stato della testata (27 nominano queste funzioni) restano il presidio del comportamento
+  invariato, e al via si scelgono quelli da lanciare; nuovi i casi della gemella delle aree,
+  delle due vesti spente e della fattura nella funzione generica.
+
+  **Guide verificate** (`scripts/guide_coinvolte.py` sui quindici oggetti, 2026-12-23: 14 guide, nessuna nota di
+  dominio). `architettura-permessi-e-autorizzazioni` (§7.4 e l'elenco delle sedi): **guida indietro** se nasce la
+  gemella delle aree e se cambia il nome di D-SP-1, si aggiorna nel giro. `modello-documento-di-vendita` (riga 368):
+  **coerente**, lo stato e l'etichetta restano quelli. `Messaggi-di-Errore-e-Generazione-Log`: tocca a G-30, fuori da
+  questo giro. `contratto-guc-app`: **coerente**. Le altre dieci nominano `fn_log_and_raise_error` o i guard come
+  chiamati: **coerenti**, i contratti non cambiano. Nomi che nessuna guida cita: `fn_area_consente_azione`,
+  `fn_get_user_permissions_map`, `fn_get_permessi_riepilogo_aree`, `fn_veste_di_riferimento`,
+  `fn_get_auth_user_id_for_risorsa_umana`; i primi tre entrano nell'elenco delle sedi della guida dei permessi
+  quando la si aggiorna. Dalla verifica (2026-12-23): `sorgente-polimorfa` entra nell'elenco, perché dal `-53` il
+  lettore della testata legge `config.sorgenti` (`etichetta`, `label_selector`). **Coerente**: la guida dice già che
+  nessuna funzione tiene un elenco di documenti scritto dentro, e il lettore a rami era l'eccezione.
+
+  **Esito: scritto e provato sullo scratch (2026-12-23).** Diciassette changeSet, `20261223-41` … `-57`, sedici in
+  `20_code/script` e uno in `20_code/dbops`; nessun dato. Dalla verifica critica altri due, di solo COMMENT: `-58` in
+  `20_code/script` e `-59` in `00_schema/config` (vedi «Esito della verifica critica»). Il numero `-60`, che era uno scheletro riservato, è ora il changeSet
+  della fixture delle vesti in `20_code/dbops` (punto 3 qui sotto): in tutto venti changeSet, `-41` … `-60`.
+
+  | changeSet | Che cosa fa |
+  | --- | --- |
+  | `-41` | nasce `script.fn_get_permessi_effettivi_aree`, la sede della catena d'area: per ogni area livello che vale, override, ereditato col suo profilo, `accesa`, `scelto` |
+  | `-42`, `-43`, `-44` | `fn_resolve_livello_area`, `fn_get_user_permissions_map` e `fn_get_permessi_riepilogo_aree` la leggono; la copia della catena nella mappa è ritirata |
+  | `-45` | nasce `script.fn_livello_arriva_al_minimo` (D-SP-1) |
+  | `-46`, `-47`, `-48` | `fn_get_permessi_effettivi_azioni`, `fn_check_azione_processo` (solo il COMMENT lo nomina) e `dbops.fn_pgtap_concedi_azione` passano al nome nuovo |
+  | `-49`, `-50` | `fn_guard_livello` e `fn_guard_livello_area` la chiamano invece di riscrivere il confronto |
+  | `-51` | ritira `fn_area_consente_azione`; la preCondition ferma l'apply se una funzione la nomina ancora |
+  | `-52` | `fn_get_auth_user_id_for_risorsa_umana` con l'ordine di `fn_veste_di_riferimento` (D-SP-2), `BEGIN ATOMIC` |
+  | `-53` | `fn_get_stato_testata_documento` dal catalogo (D-SP-3): stessa firma, stesso contratto, `SECURITY DEFINER` e `search_path` ripetuti |
+  | `-54` | nasce `script.fn_doc_etichetta`, il ripiego di D-25 |
+  | `-55`, `-56`, `-57` | `fn_articolo_riga_contesto` e i due guard della data di consegna leggono `fn_doc_etichetta` |
+  | `-60` | `dbops.fn_pgtap_imposta_veste` scrive anche `data_insert`: serve al caso delle due vesti spente (A2-9) |
+  | `-58`, `-59` | dalla verifica: i COMMENT di `script.fn_get_user_actions_map` e della colonna `config.azioni_processo.livello_minimo_area` nominano `fn_livello_arriva_al_minimo` |
+
+  **Tre cose che Tid deve sapere prima dell'apply.**
+
+  1. **Il ripiego di D-25 non è entrato nel lettore: è un BB a sé, `script.fn_doc_etichetta`.** È uno scarto dalla
+     proposta accolta di D-SP-3. Il lettore risponde zero righe quando la testata non c'è, e i suoi chiamanti contano
+     su quel segnale (il blocco delle righe lo legge come cancellazione a cascata): un ripiego dentro il lettore
+     l'avrebbe tolto. **Cambia una frase**: a testata assente il ripiego dice la parola della sorgente
+     (`config.sorgenti.etichetta`), «Offerta #12», dove prima riscriveva il codice, «Offerta Commerciale #12». Il
+     pgTAP che fissava la frase vecchia è allineato (`vendite/test-grammatica-eccezioni-codice-sorgente-v1`, caso 12).
+  2. **La misura di D-SP-3** (fatto datato: scratch `zeroerp_ruoli`, 2026-12-23, 20.000 chiamate per tre giri su un
+     ordine in bozza): il lettore a rami costa circa 13 microsecondi a chiamata, quello dal catalogo circa 122. La
+     differenza è la lettura costruita, che si ripianifica a ogni chiamata. Sono circa 0,1 millisecondi in più per
+     ogni riga che passa dai guard di riga. La proposta accolta diceva «se la misura smentisce, si torna ai rami col
+     presidio»: per me non smentisce, ma la soglia è di Tid.
+  3. **Il test di A2-9 non costruisce il caso in cui l'ordine conta** (due vesti OPERATORE spente dello stesso
+     `soggetto_ruolo`, con data e id in ordine opposto): i guard e l'audit delle vesti non lo lasciano fabbricare
+     senza scavalcarli. La proposta di D-SP-2 parlava di «un pgTAP che costruisce due vesti spente». Il test confronta
+     l'`ORDER BY` delle due funzioni, testo contro testo, e prova il comportamento su veste accesa, veste spenta e
+     risorsa assente. Il limite è scritto in testa al test e nella pagina della funzione.
+     **Chiuso il 2026-12-23, su richiesta di Tid: il caso è costruito.** I guard non c'entravano: mancava solo
+     il modo di scrivere `data_insert`, che in una transazione sola nasce uguale per tutte le vesti (il DEFAULT
+     è `now()`), mentre l'applicazione non aggiorna `identita_digitali` direttamente. `20261223-60` aggiunge
+     `data_insert` alle colonne che `dbops.fn_pgtap_imposta_veste` scrive (corpo vivo, una voce in più
+     nell'elenco; attributi e permessi invariati). Il test ha due casi in più, 7 e 8: una seconda veste
+     OPERATORE nasce con un altro operatore (id più alto, un'altra credenziale), si spegne, passa sul
+     `soggetto_ruolo` del primo e nasce un giorno prima; la funzione deve rendere la credenziale del primo.
+     Provato sullo scratch nei due versi: con la funzione di prima il caso 8 è rosso (vinceva l'id più alto),
+     con `-52` il test è 8 su 8. Gli altri 25 pgTAP che usano la fixture sono senza differenze prima e dopo.
+
+  **pgTAP.** Nuovi: `script/test-permessi-effettivi-aree-v1` (16, runner owner: fabbrica due aree), `script/test-stato-testata-dal-catalogo-v1`
+  (14), `script/test-veste-della-risorsa-umana-v1` (8, coi due casi delle vesti spente). Ritoccati: `script/test-permessi-tetto-area-v1` (il nome
+  nuovo; il caso 5 chiede anche a resolver, mappa e guard di leggere le sedi), `script/test-fn-get-permessi-ereditati-v1`
+  (il caso 4: resolver e mappa d'area leggono la catena effettiva, che chiama il BB dell'ereditato),
+  `script/test-permessi-riepilogo-aree-v1` (il caso 3 cerca la sede), `vendite/test-grammatica-eccezioni-codice-sorgente-v1`
+  (il caso 12, vedi sopra).
+
+  **Che cosa è stato provato**, tutto con `scripts/prova_changeset.py` sullo scratch, in `ROLLBACK`:
+
+  * i diciassette changeSet in fila: eseguiti per intero, catalogo identico prima e dopo. La preCondition del `-51`
+    letta sullo stato di oggi dà 3 (i tre lettori del nome vecchio): diventa 0 dopo `-46` … `-48`, e all'apply la
+    valuta Liquibase a quel punto;
+  * i tre pgTAP nuovi verdi sopra l'estratto (16, 14, 6);
+  * la regressione: 175 pgTAP, quelli che nominano le funzioni toccate e i tre presidi `dbops` su riferimenti morti,
+    `search_path` dei DEFINER e DEFINER senza PUBLIC, ognuno senza e con l'estratto. 154 verdi con l'estratto; 20
+    con gli stessi rossi senza e con (da owner sullo scratch i test di perimetro lo sono per costruzione: li lancia
+    Tid col runner); uno, `vendite/test-documenti-numerazione-trasloco-v1`, lo strumento non lo lancia perché non apre
+    con `BEGIN;`. Tre rossi nati dal giro, tutti nei test e tutti corretti: i due casi di forma dei test ritoccati e
+    la frase del ripiego;
+  * le rollback: i diciassette in avanti, poi le diciassette rollback in ordine inverso, e le funzioni tornano quelle
+    di prima per corpo, COMMENT e GRANT (confronto funzione per funzione; cambia solo l'ordine delle voci nell'ACL di
+    `fn_area_consente_azione`, a parità di privilegi);
+  * la mutazione: cinque difetti iniettati nei changeSet (area spenta giudicata dopo il super admin, override scaduto
+    che vale, `scelto` senza l'override, preventivo senza revisione, ordine per solo id) e cinque rossi;
+  * i cancelli: `guardrail_forme_changeset`, `guardrail_comment_al_presente`, `guardrail_pgtap_preambolo`,
+    `guardrail_pgtap_testo_catalogo` verdi. Il `-53` dichiara in testa l'eccezione di dominio per «rev.» nel COMMENT
+    (è il formato dell'etichetta del preventivo), come già `20261113-30`.
+
+  **Non fatto, e di chi è**: i pgTAP col runner su dbdev e l'apply (Tid); la doc auto-generata, dopo l'apply (la
+  pagina `funzioni/fn_area_consente_azione.md` sparisce lì; la pagina `manual/` è già ritirata, e al suo posto c'è
+  `manual/fn_livello_arriva_al_minimo.md`); la verifica critica (`/verifica-db`, sessione nuova).
+
+  **Pagine e guide.** Nuove in `script/manual/`: `fn_get_permessi_effettivi_aree`, `fn_livello_arriva_al_minimo`,
+  `fn_doc_etichetta`. Aggiornate: i due guard, la catena delle azioni, resolver, mappa e riepilogo d'area, la veste
+  della risorsa umana, il lettore della testata, i tre chiamanti dell'etichetta, e `dbops/manual/fn_pgtap_concedi_azione`;
+  dove il giro chiude un «Che cosa oggi non copre», la sezione è tolta. Guida `architettura-permessi-e-autorizzazioni`:
+  le due sedi nuove nell'elenco, nel §3 e nel §7.3 (2026-12-23). `mappa-concentrica-changelog` nomina il nome vecchio
+  in una voce datata del 31-10: è storia, resta.
+
+  **Esito della verifica critica (2026-12-23, `/verifica-db`, sessione di revisione).** Niente è applicato: il
+  `databasechangelog` di dbdev e dello scratch si ferma a `20261223-40`.
+
+  * **Trovato e corretto: due COMMENT sul nome ritirato.** `script.fn_get_user_actions_map` e la colonna
+    `config.azioni_processo.livello_minimo_area` nominano `script.fn_area_consente_azione` nel COMMENT. Il corpo non
+    la chiama, quindi la preCondition del `-51` non li vede: dopo l'apply avrebbero indicato una funzione che non c'è.
+    Scritti `20261223-58` (`20_code/script`) e `-59` (`00_schema/config`, che da zero gira prima del `20_code`: è un
+    testo, non una dipendenza), al posto di due scheletri. Cercato sul catalogo di dbdev: nessun altro COMMENT, vista,
+    policy o dipendenza nomina il nome vecchio.
+  * **Confermato, senza correzioni:**
+    * i corpi e i COMMENT di tutte le rollback, confrontati col vivo di dbdev funzione per funzione: uguali;
+    * gli attributi fuori dal corpo (§13.7: `COST`, `ROWS`, `SET`, `SECURITY`, volatilità, proprietario, ACL), letti da
+      `pg_proc` prima e dopo l'estratto: invariati su tutte le funzioni riscritte, e una sola firma per nome (i `%TYPE`
+      nuovi delle firme si sciolgono negli stessi tipi);
+    * la prova: i diciannove changeSet in fila eseguiti per intero, catalogo identico dopo; i tre pgTAP nuovi e i
+      quattro ritoccati verdi (16, 14, 6, 27, 16, 37, 12), lanciati anche col `search_path` del runner;
+    * `config.sorgenti`: le sette parole e le sette colonne del numero coincidono coi rami ritirati (letto su dbdev);
+      `label_selector` ha il CHECK di identificatore e `target_table` è `regclass`, quindi la lettura costruita del
+      `-53` non riceve mai testo libero, anche se la tabella la scrive l'applicazione dal pannello;
+    * `pre-commit run --files` sul perimetro: verde.
+  * **Da sapere, oltre alle tre cose di sopra:** `fn_resolve_livello_area` non ha più le uscite anticipate. Prima il
+    super admin, la veste spenta e l'area spenta rispondevano senza leggere override ed ereditato; ora la sede li
+    legge sempre e decide nel `CASE`. Il risultato è lo stesso; il costo si guarda su dbdev dopo l'apply, come
+    applicazione (§13.1), perché il resolver è chiamato da ogni guard d'area (la misura può solo smentire).
+  * **Corretto in un secondo passo (2026-12-23, chiesto da Tid):** il COMMENT dei due guard della data di consegna
+    diceva «TG_ARGV[0] = documento (ORDINE, PREVENTIVO)», mentre il montaggio passa `ORDINE_VENDITA`, e portava una
+    data. `20261223-56` e `-57`, che riscrivono quelle due funzioni e non erano applicati, portano ora anche il
+    COMMENT al presente (col codice della sorgente giusto e `script.fn_doc_etichetta` come fonte dell'etichetta); la
+    rollback rimette il testo vivo. Riprovati sullo scratch: `test-data-consegna-vs-data-documento` 22 su 22,
+    `test-date-consegna-ordine` 13 su 13, senza differenze.
 * **Le 7 funzioni che leggono le GUC della veste con due significati**: si allineano comunque (Q-S-2). La scelta
   della sede aspetta la misura del costo nelle policy, che è una voce del piano (fase 5) e la fa la sessione DB.
 * **C1-B1 e C1-2, le capability di vendita**: cantiere a sé con il team BE/FE (Q-S-4), in un brief nuovo alla chiusura.
@@ -989,6 +1227,28 @@ scorciatoia del super admin, le due segnalazioni dell'area C2) sono nell'archivi
   TECNICO, applicato il 2026-12-22. Si rigenera `backend/apps/core/services/error_policies_generated.py`, e il testo di ripiego
   va in `backend/apps/core/services/error_messages_fallback.py`, come per `E_CODICE_CIFRE_ESAURITE`. Nessun percorso
   cambia: il documento che prima riceveva un numero tagliato ora riceve l'errore;
+* **Il nome nuovo del confronto fra livelli (2026-12-23): richiesta al BE e al FE, cambia per primo il DB.**
+  `script.fn_area_consente_azione` diventa `script.fn_livello_arriva_al_minimo` (D-SP-1): stessa firma, stessa
+  regola, il nome vecchio è ritirato dal `20261223-51`. **Dall'apply, finché il BE non cambia il nome, la lettura
+  del profilo di reparto per area fallisce** (funzione inesistente): scelta di Tid, il progetto non è in produzione.
+  Censito dal DB il 2026-12-23, in lettura. Elenco chiuso dei file:
+  `backend/apps/amm_software/db/amm_software_repository.py`, riga 1030 (la chiamata nella query di `limitata_da_area`)
+  e riga 1017 (il commento); `backend/apps/amm_software/tests/api/test_permessi_effettivi_operatore.py`, riga 144
+  (`assertNotIn` sul nome vecchio: col nome nuovo, altrimenti il presidio non guarda più niente);
+  `backend/apps/amm_software/tests/db/test_profilo_reparto_tetto_area_db.py`, riga 7 (commento);
+  `frontend/src/amministrazione/components/OperatorePermessiTab.vue`, riga 34, e `RepartoProfiloEditor.vue`, riga 20
+  (commenti). Nessun contratto di risposta cambia;
+* **La sede della catena d'area (2026-12-23): proposta al BE, niente si rompe.**
+  `backend/apps/core/services/permissions_resolver.py`, intorno alle righe 393-406, chiede «sull'area c'è una scelta
+  di qualcuno?» rileggendo `config.user_override_aree` e `script.fn_get_permessi_ereditati_aree`: è la colonna
+  `scelto` di `script.fn_get_permessi_effettivi_aree(utente, area)`, che nasce col `20261223-41`. La query di oggi
+  resta valida; passare alla sede toglie una seconda lettura della stessa regola;
+* **L'etichetta di ripiego del documento (2026-12-23): un controllo al BE.** A testata assente il DB ora dice la
+  parola della sorgente e l'id («Offerta #12»), non più il codice riscritto («Offerta Commerciale #12»). A testata
+  presente niente cambia. `backend/apps/vendite/services/_righe_bozza_guard.py` tiene in `PAROLA_ETICHETTA` una copia
+  voluta delle parole con cui il DB apre l'etichetta, presidiata da `test_righe_bozza_guard`: oggi coincide con
+  `config.sorgenti.etichetta`, che dal `20261223-53` è l'unica fonte del DB. La richiesta è censire se un test o una
+  schermata fissa la frase di ripiego vecchia; dal DB, in lettura, non ne risultano;
 * Q-S-4 e Q-S-2 cambiano contratti letti dal backend: se decisi, la richiesta al team BE/FE si scrive col percorso intero;
 * Q-S-1 (aggiunta il 2026-12-20, mancava): il BE chiama un adattatore vivo, `fn_scope_ef_whitelist_via_sr`, in
   `pagamenti_repository.py` (riga 1969 al 2026-12-20), e ha i modelli Django delle due tabelle del registro in

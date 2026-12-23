@@ -1,0 +1,122 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_guard_livello: IL CONFRONTO COL MINIMO DALLA SEDE
+#   Brief: brief-db-revisione-script §4.4 (A1-12).
+#   Il guard riscriveva a mano, negato, il confronto di script.fn_livello_arriva_al_minimo
+#   (20261223-45): ora lo chiama. Stesso rifiuto, stessi casi, NULL compresi.
+#   Corpo: il vivo di dbdev, cambiato nel solo punto detto.
+# La rollback rimette il corpo che il changeSet ha trovato (vivo di dbdev).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-49-update-fn-guard-livello-confronto-dalla-sede-mctit.yaml
+
+  - changeSet:
+      id: 20261223-49-update-fn-guard-livello-confronto-dalla-sede
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_guard_livello: il confronto col minimo e' script.fn_livello_arriva_al_minimo, non piu'
+        scritto a mano. Comportamento invariato. Brief: brief-db-revisione-script §4.4, A1-12.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_guard_livello(
+                  p_auth_user_id    config.user_override_oggetti.auth_user_id%TYPE,
+                  p_app_label       config.user_override_oggetti.app_label%TYPE,
+                  p_model_name      config.user_override_oggetti.model_name%TYPE,
+                  p_livello_minimo  config.user_override_oggetti.livello%TYPE
+              )
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: applicare un livello minimo su un oggetto nella prima riga di un verbo
+              --   di scrittura. La regola la decide script.fn_resolve_livello_oggetto (la
+              --   stessa del backend), con l'area di script.fn_area_di_oggetto.
+              -- Uso: PERFORM script.fn_guard_livello(
+              --          NULLIF(current_setting('app.current_user_id', true), '')::integer,
+              --          'magazzino', 'causali', 'TUTTO');
+              DECLARE
+                  v_area    config.aree_funzionali.schema_db%TYPE;
+                  v_livello config.user_override_oggetti.livello%TYPE;
+              BEGIN
+                  IF p_auth_user_id IS NOT NULL AND p_app_label IS NOT NULL
+                     AND p_model_name IS NOT NULL THEN
+                      v_area    := script.fn_area_di_oggetto(p_app_label, p_model_name);
+                      v_livello := script.fn_resolve_livello_oggetto(
+                                       p_auth_user_id, p_app_label, p_model_name, v_area);
+                  END IF;
+
+                  -- Il confronto sta in script.fn_livello_arriva_al_minimo, sede unica:
+                  --    NULL da qualunque parte vale no (fail-closed).
+                  IF NOT script.fn_livello_arriva_al_minimo(v_livello, p_livello_minimo) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_guard_livello', 'E_PERMESSO_NEGATO',
+                          jsonb_build_object('app_label',      p_app_label,
+                                             'model_name',     p_model_name,
+                                             'area',           v_area,
+                                             'livello',        v_livello,
+                                             'livello_minimo', p_livello_minimo,
+                                             'auth_user_id',   p_auth_user_id,
+                                             'senza_utente',   p_auth_user_id IS NULL),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_guard_livello(p_auth_user_id integer, p_app_label character varying, p_model_name character varying, p_livello_minimo config.livello_accesso)
+               RETURNS void
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: applicare un livello minimo su un oggetto nella prima riga di un verbo
+              --   di scrittura. La regola la decide script.fn_resolve_livello_oggetto (la
+              --   stessa del backend), con l'area di script.fn_area_di_oggetto.
+              -- Uso: PERFORM script.fn_guard_livello(
+              --          NULLIF(current_setting('app.current_user_id', true), '')::integer,
+              --          'magazzino', 'causali', 'TUTTO');
+              DECLARE
+                  v_area    config.aree_funzionali.schema_db%TYPE;
+                  v_livello config.user_override_oggetti.livello%TYPE;
+              BEGIN
+                  IF p_auth_user_id IS NOT NULL AND p_app_label IS NOT NULL
+                     AND p_model_name IS NOT NULL THEN
+                      v_area    := script.fn_area_di_oggetto(p_app_label, p_model_name);
+                      v_livello := script.fn_resolve_livello_oggetto(
+                                       p_auth_user_id, p_app_label, p_model_name, v_area);
+                  END IF;
+
+                  -- ⛔ L'enum e' TUTTO < LETTURA < BLOCCATO: sotto il minimo vuol dire
+                  --    livello > minimo. NULL da qualunque parte vale no (fail-closed).
+                  IF v_livello IS NULL OR p_livello_minimo IS NULL
+                     OR v_livello > p_livello_minimo THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_guard_livello', 'E_PERMESSO_NEGATO',
+                          jsonb_build_object('app_label',      p_app_label,
+                                             'model_name',     p_model_name,
+                                             'area',           v_area,
+                                             'livello',        v_livello,
+                                             'livello_minimo', p_livello_minimo,
+                                             'auth_user_id',   p_auth_user_id,
+                                             'senza_utente',   p_auth_user_id IS NULL),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END;
+              $function$;

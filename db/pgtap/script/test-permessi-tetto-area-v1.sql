@@ -26,7 +26,7 @@
 --   La forma
 --    1) azioni_processo.livello_minimo_area: livello_accesso NOT NULL DEFAULT TUTTO
 --    2) un minimo BLOCCATO e' ammesso: dichiara un'azione SENZA tetto d'area
---    3) fn_area_consente_azione, tutti e due i versi dell'enum rovesciato
+--    3) fn_livello_arriva_al_minimo, tutti e due i versi dell'enum rovesciato
 --    4) fn_livello_con_tetto_area: lo specifico restringe, non allarga
 --    5) ⭐ sede unica: resolver e mappe LEGGONO i building block, che chiamano le
 --       due regole e non riscrivono il confronto
@@ -197,17 +197,17 @@ SELECT lives_ok(
 
 SELECT is(
     concat_ws(' ',
-        script.fn_area_consente_azione('LETTURA', 'TUTTO'),
-        script.fn_area_consente_azione('LETTURA', 'LETTURA'),
-        script.fn_area_consente_azione('TUTTO', 'LETTURA'),
-        script.fn_area_consente_azione('BLOCCATO', 'LETTURA'),
-        script.fn_area_consente_azione(NULL, 'TUTTO'),
-        script.fn_area_consente_azione('TUTTO', NULL),
-        script.fn_area_consente_azione('BLOCCATO', 'BLOCCATO'),
-        script.fn_area_consente_azione('TUTTO', 'BLOCCATO'),
-        script.fn_area_consente_azione(NULL, 'BLOCCATO')),
+        script.fn_livello_arriva_al_minimo('LETTURA', 'TUTTO'),
+        script.fn_livello_arriva_al_minimo('LETTURA', 'LETTURA'),
+        script.fn_livello_arriva_al_minimo('TUTTO', 'LETTURA'),
+        script.fn_livello_arriva_al_minimo('BLOCCATO', 'LETTURA'),
+        script.fn_livello_arriva_al_minimo(NULL, 'TUTTO'),
+        script.fn_livello_arriva_al_minimo('TUTTO', NULL),
+        script.fn_livello_arriva_al_minimo('BLOCCATO', 'BLOCCATO'),
+        script.fn_livello_arriva_al_minimo('TUTTO', 'BLOCCATO'),
+        script.fn_livello_arriva_al_minimo(NULL, 'BLOCCATO')),
     'f t t f f f t t f',   -- concat_ws su boolean stampa t/f
-    '3) fn_area_consente_azione: LETTURA non basta a TUTTO, basta a LETTURA; al minimo BLOCCATO (senza tetto) arriva ogni livello; NULL vale no (enum TUTTO < LETTURA < BLOCCATO)');
+    '3) fn_livello_arriva_al_minimo: LETTURA non basta a TUTTO, basta a LETTURA; al minimo BLOCCATO (senza tetto) arriva ogni livello; NULL vale no (enum TUTTO < LETTURA < BLOCCATO)');
 
 SELECT is(
     concat_ws(' ',
@@ -236,28 +236,39 @@ SELECT is(
                         WHEN 'fn_get_user_object_permissions_map' THEN
                              s ~ 'script\.fn_get_permessi_effettivi_oggetti\s*\(' AND s !~ 'user_override_oggetti\s'
                         WHEN 'fn_get_permessi_effettivi_azioni' THEN
-                             s ~ 'script\.fn_area_consente_azione\s*\(' AND s !~ '<='
+                             s ~ 'script\.fn_livello_arriva_al_minimo\s*\(' AND s !~ '<='
                         WHEN 'fn_get_permessi_effettivi_oggetti' THEN
                              s ~ 'script\.fn_livello_con_tetto_area\s*\(' AND s !~* 'greatest'
+                        -- La catena d'area e il confronto col minimo (20261223-41 … -50).
+                        WHEN 'fn_resolve_livello_area' THEN
+                             s ~ 'script\.fn_get_permessi_effettivi_aree\s*\(' AND s !~ 'user_override_aree\s'
+                        WHEN 'fn_get_user_permissions_map' THEN
+                             s ~ 'script\.fn_get_permessi_effettivi_aree\s*\(' AND s !~ 'user_override_aree\s'
+                        WHEN 'fn_guard_livello' THEN
+                             s ~ 'script\.fn_livello_arriva_al_minimo\s*\(' AND s !~ 'v_livello\s*[<>]'
+                        WHEN 'fn_guard_livello_area' THEN
+                             s ~ 'script\.fn_livello_arriva_al_minimo\s*\(' AND s !~ 'v_livello\s*[<>]'
                     END AS ok
                FROM pg_proc p
                CROSS JOIN LATERAL (SELECT regexp_replace(p.prosrc, '--[^\n]*', '', 'g') AS s) t
               WHERE p.pronamespace = 'script'::regnamespace
                 AND p.proname IN ('fn_check_azione_processo', 'fn_get_user_actions_map',
                                   'fn_resolve_livello_oggetto', 'fn_get_user_object_permissions_map',
-                                  'fn_get_permessi_effettivi_azioni', 'fn_get_permessi_effettivi_oggetti')) x),
+                                  'fn_get_permessi_effettivi_azioni', 'fn_get_permessi_effettivi_oggetti',
+                                  'fn_resolve_livello_area', 'fn_get_user_permissions_map',
+                                  'fn_guard_livello', 'fn_guard_livello_area')) x),
     NULL,
-    '5) sede unica: resolver e mappe leggono i building block, che chiamano le due regole senza riscriverle');
+    '5) sede unica: resolver, mappe e guard leggono i building block, che chiamano le due regole senza riscriverle');
 
 SELECT is(
     (SELECT string_agg(p.proname || '=' || p.prosecdef::text || '/'
                        || has_function_privilege('zeroerp_app', p.oid, 'EXECUTE')::text, ',' ORDER BY p.proname)
        FROM pg_proc p
       WHERE p.pronamespace = 'script'::regnamespace
-        AND p.proname IN ('fn_area_consente_azione', 'fn_livello_con_tetto_area',
+        AND p.proname IN ('fn_livello_arriva_al_minimo', 'fn_livello_con_tetto_area',
                           'fn_get_permessi_effettivi_azioni', 'fn_get_permessi_effettivi_oggetti')),
-    'fn_area_consente_azione=false/true,fn_get_permessi_effettivi_azioni=false/true,'
-    || 'fn_get_permessi_effettivi_oggetti=false/true,fn_livello_con_tetto_area=false/true',
+    'fn_get_permessi_effettivi_azioni=false/true,fn_get_permessi_effettivi_oggetti=false/true,'
+    || 'fn_livello_arriva_al_minimo=false/true,fn_livello_con_tetto_area=false/true',
     '6) i quattro nuovi sono INVOKER e l''app li esegue');
 
 -- ============================================================

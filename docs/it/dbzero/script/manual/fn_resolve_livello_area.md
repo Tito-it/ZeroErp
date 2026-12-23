@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_resolve_livello_area`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,6 +11,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [script.fn_get_permessi_effettivi_aree](/dbzero/script/funzioni/fn_get_permessi_effettivi_aree) — la sede della catena d'area, da cui legge
 > * [script.fn_has_identita_attiva](/dbzero/script/funzioni/fn_has_identita_attiva) — l'operatore ha una veste OPERATORE attiva?
 > * [script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin) — il super admin scavalca la catena
 > * [script.fn_get_permessi_ereditati_aree](/dbzero/script/funzioni/fn_get_permessi_ereditati_aree) — ciò che l'operatore avrebbe dal solo profilo
@@ -28,11 +29,15 @@
 
 Dice il livello d'accesso di un operatore su un'area funzionale: tutto, lettura o bloccato.
 
-È la catena d'area che leggono il guard d'area dei verbi, le catene degli oggetti e delle azioni (per cui l'area è il tetto), il riepilogo per area e il controllo del backend.
+Lo leggono il guard d'area dei verbi, le catene degli oggetti e delle azioni (per cui l'area è il tetto) e il controllo del backend.
+
+Non calcola niente da sé: chiede l'area alla sede della catena, `fn_get_permessi_effettivi_aree`, e ne rende il livello. Un'area non indicata dà BLOCCATO.
 
 ---
 
 ### La catena, nell'ordine
+
+È quella della sede, riportata qui per chi arriva da un guard:
 
 1. **Contesto**: se la sessione dichiara una veste che non è OPERATORE, BLOCCATO.
 2. **Identità**: senza una veste OPERATORE attiva, BLOCCATO.
@@ -56,13 +61,13 @@ Il livello d'area decide che cosa l'operatore può fare, non quali righe vede: n
 
 ### ⚠️ Che cosa oggi non copre
 
-* **La stessa catena è scritta anche nella mappa d'area di `/me/`** (`fn_get_user_permissions_map`), che la ricalcola da sé invece di leggerla: le due copie oggi coincidono, ma una correzione fatta qui non arriva là da sola. Per gli oggetti e le azioni la catena ha invece una sede unica.
 * **Una veste di contesto con un valore che non è un ruolo applicativo** non dà BLOCCATO come le altre vesti non OPERATORE: la lettura del contesto si interrompe con un errore grezzo di conversione.
 
 ---
 
 ### Test
 
+* `db/pgtap/script/test-permessi-effettivi-aree-v1.sql`: il livello è quello della sede, per ogni operatore e area; area non indicata.
 * `db/pgtap/script/test-permessi-funzioni-risoluzione.sql`: la catena passo per passo.
 * `db/pgtap/script/test-permessi-tetto-area-v1.sql`: il super admin è BLOCCATO su un'area fuori catalogo e ha TUTTO su una che c'è; l'area spenta è BLOCCATO per tutti, e riaccesa torna.
 * `db/pgtap/script/test-fn-get-permessi-ereditati-v1.sql`: l'ereditato della sola veste OPERATORE, uguale a ciò che la catena legge.
@@ -76,6 +81,7 @@ Il livello d'area decide che cosa l'operatore può fare, non quali righe vede: n
 * 2026-05-04 — i profili si leggono dal modello generale dei profili d'accesso, al posto dei profili di reparto separati.
 * 2026-09-25 — l'ereditato si legge dalla sua sede, e conta solo la veste OPERATORE: prima contavano i profili di tutte le vesti dell'utente.
 * 2026-12-21 — il super admin ha TUTTO solo sulle aree a catalogo, e un'area spenta è chiusa a tutti.
+* 2026-12-23 — la catena si legge dalla sua sede, `fn_get_permessi_effettivi_aree`: prima era scritta qui e, in copia, nella mappa d'area di `/me/`.
 
 ---
 

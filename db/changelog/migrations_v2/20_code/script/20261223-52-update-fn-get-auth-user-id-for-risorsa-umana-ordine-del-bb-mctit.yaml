@@ -1,0 +1,95 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_get_auth_user_id_for_risorsa_umana: LA VESTE CHE SI GUARDA, CON L'ORDINE DEL BB
+#   Brief: brief-db-revisione-script §4.4 (A2-9; D-SP-2, Tid 2026-12-23).
+#
+#   «Fra le vesti di un tipo, quale si guarda» ha una regola in
+#   script.fn_veste_di_riferimento: l'accesa, altrimenti la spenta piu' recente
+#   per data_insert, poi id. Questa funzione fa la stessa domanda entrando dalla
+#   risorsa umana invece che dalla credenziale, e fra le spente ordinava per id.
+#   Il BB non si puo' chiamare (entra da un'altra chiave): l'ordine si allinea
+#   al suo e il COMMENT lo dichiara.
+#   La funzione passa a BEGIN ATOMIC: legge due tabelle sotto RLS, e le sue
+#   dipendenze entrano in pg_depend.
+# ⛔ La CREATE ... BEGIN ATOMIC sta in un change suo: pgjdbc la esegue intera solo
+#   se e' sola nel testo.
+# La rollback rimette la funzione che il changeSet ha trovato (vivo di dbdev).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-52-update-fn-get-auth-user-id-for-risorsa-umana-ordine-del-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261223-52-update-fn-get-auth-user-id-for-risorsa-umana-ordine-del-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_auth_user_id_for_risorsa_umana: fra le vesti spente sceglie la piu' recente per
+        data_insert, poi id, come script.fn_veste_di_riferimento; BEGIN ATOMIC. Brief: brief-db-
+        revisione-script §4.4, A2-9.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_auth_user_id_for_risorsa_umana(
+                  p_risorsa_umana_id anagrafiche.risorse_umane.id%TYPE)
+               RETURNS anagrafiche.identita_digitali.auth_user_id%TYPE
+               LANGUAGE sql
+               STABLE
+              BEGIN ATOMIC
+                  -- La catena risorsa umana -> veste OPERATORE -> credenziale. Nessun filtro
+                  -- su attivo: l'accesa (al piu' una per soggetto_ruolo), altrimenti la spenta
+                  -- piu' recente. L'ordine e' quello di script.fn_veste_di_riferimento.
+                  SELECT idg.auth_user_id
+                    FROM anagrafiche.identita_digitali idg
+                    JOIN anagrafiche.risorse_umane ru
+                      ON ru.soggetto_ruolo_id = idg.soggetto_ruolo_id
+                   WHERE ru.id = p_risorsa_umana_id
+                     AND idg.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
+                   ORDER BY idg.attivo DESC, idg.data_insert DESC, idg.id DESC
+                   LIMIT 1;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_auth_user_id_for_risorsa_umana(anagrafiche.risorse_umane.id%TYPE) IS
+                'La credenziale (auth_user_id) della veste OPERATORE di una risorsa umana: dalla risorsa umana al suo soggetto_ruolo, alla veste in anagrafiche.identita_digitali. Fra le vesti OPERATORE di quel soggetto_ruolo si guarda l''accesa (al piu'' una: l''indice unico vale WHERE attivo), altrimenti la spenta piu'' recente (data_insert, poi id): e'' l''ordine di script.fn_veste_di_riferimento, che fa la stessa domanda entrando dalla credenziale. Nessun filtro su attivo: chi la legge vuole la credenziale anche di una veste spenta. NULL se la risorsa umana non ha una veste OPERATORE o l''id e'' NULL. Gemella nel verso opposto di script.fn_get_uo_id_for_user. La legge anagrafiche.fn_notify_cambio_reparto. BEGIN ATOMIC, STABLE, INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_auth_user_id_for_risorsa_umana(p_risorsa_umana_id bigint)
+               RETURNS integer
+               LANGUAGE sql
+               STABLE
+              AS $function$
+                  -- La catena risorsa umana -> identita' OPERATORE -> auth_user, dalla madre.
+                  -- Nessun filtro su attivo (vedi intestazione): attiva prima, poi la piu' recente.
+                  SELECT id.auth_user_id
+                    FROM anagrafiche.identita_digitali id
+                    JOIN anagrafiche.risorse_umane     ru
+                      ON ru.soggetto_ruolo_id = id.soggetto_ruolo_id
+                   WHERE ru.id                = p_risorsa_umana_id
+                     AND id.ruolo_applicativo = 'OPERATORE'
+                   ORDER BY id.attivo DESC, id.id DESC
+                   LIMIT 1;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_auth_user_id_for_risorsa_umana(bigint) IS 'auth_user_id dell''identita'' OPERATORE collegata a una risorsa umana (identita_digitali JOIN risorse_umane su soggetto_ruolo_id). Nessun filtro su attivo: attiva prima, poi la piu'' recente; NULL se non collegata. Gemella nel verso opposto di script.fn_get_uo_id_for_user. Nata il 12-09-2026 ritirando la vista risorse_umane_auth_user (regola del 2: due lettori).';

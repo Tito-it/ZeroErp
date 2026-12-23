@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_guard_livello`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,6 +11,7 @@
 > * [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) — la gemella, sull'area senza un oggetto
 > * [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) — il guard dell'azione di processo
 > * [script.fn_guard_super_admin](/dbzero/script/funzioni/fn_guard_super_admin) — il guard delle porte riservate al super admin
+> * [script.fn_livello_arriva_al_minimo](/dbzero/script/funzioni/fn_livello_arriva_al_minimo) — il confronto col minimo chiesto dal verbo
 >
 > Guide:
 >
@@ -54,12 +55,6 @@ L'utente arriva come parametro: il verbo lo legge con `script.fn_utente_di_sessi
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-**Il confronto col minimo è scritto nel corpo.** La regola «il livello arriva al minimo» ha la sua funzione, `script.fn_area_consente_azione`, ma il guard la riscrive da sé, uguale anche nel trattamento dei valori mancanti, e così fa la gemella sull'area: una correzione fatta in un punto non arriva agli altri.
-
----
-
 ### Codici errore
 
 * `E_PERMESSO_NEGATO` — livello sotto il minimo, veste che non è OPERATORE, area dell'oggetto fuori catalogo o spenta, oppure utente, oggetto o minimo mancanti.
@@ -79,6 +74,7 @@ L'utente arriva come parametro: il verbo lo legge con `script.fn_utente_di_sessi
 * 2026-09-25 — nasce col verbo generico del pannello di configurazione.
 * 2026-10-04 — la regola che applica riceve il tetto d'area: l'eccezione sull'oggetto non allarga più il livello dell'area.
 * 2026-12-22 — il super admin è rifiutato, come ogni operatore, su un oggetto la cui area non è a catalogo: prima passava.
+* 2026-12-23 — il confronto col minimo si legge da `script.fn_livello_arriva_al_minimo`: prima era riscritto nel corpo.
 
 ---
 

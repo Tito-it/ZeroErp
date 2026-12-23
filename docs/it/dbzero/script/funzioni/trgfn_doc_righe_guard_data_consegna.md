@@ -27,8 +27,7 @@ DECLARE
     -- script.fn_doc_date_consegna_anteriori): composta, nessuna
     -- colonna di cui sia il riflesso.
     v_fuori      record;
-    -- La frase (script.fn_get_stato_testata_documento, RETURNS
-    -- TABLE di text): composta.
+    -- La frase (script.fn_doc_etichetta): composta.
     v_etichetta  text;
 BEGIN
     -- =========================================================
@@ -48,9 +47,7 @@ BEGIN
      LIMIT 1;
 
     IF FOUND THEN
-        SELECT t.etichetta
-          INTO v_etichetta
-          FROM script.fn_get_stato_testata_documento(v_documento, v_testata_id) AS t;
+        v_etichetta := script.fn_doc_etichetta(v_documento, v_testata_id);
 
         PERFORM script.fn_log_and_raise_error(
             'vendite', TG_NAME::text,
@@ -59,7 +56,7 @@ BEGIN
                                'riga_id',    NEW.id,
                                v_col_padre,  v_testata_id),
             NULL::uuid,
-            COALESCE(v_etichetta, initcap(v_documento) || ' #' || v_testata_id::text),
+            v_etichetta,
             to_char(v_fuori.data_consegna,  'DD/MM/YYYY'),
             to_char(v_fuori.data_documento, 'DD/MM/YYYY'));
     END IF;
@@ -69,7 +66,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_doc_righe_guard_data_consegna()
-IS 'Guard di riga (2026-10-13, collaudo date di consegna): una data di consegna di una riga non viene prima della data del documento. Rifiuto E_DOC_RIGA_DATA_CONSEGNA_ANTERIORE (DATO_ERRATO), campo = la colonna fuori regola; valori: etichetta del documento, data di consegna, data del documento. La data NULL resta ammessa («nessuna data»), la stessa data del documento pure. Il predicato non sta qui: lo dice script.fn_doc_date_consegna_anteriori (DEFINER, sede unica dell''elenco delle colonne di consegna), che in UPDATE giudica solo le date cambiate — tutte se la riga torna attiva o cambia testata — e non giudica una riga spenta. Montaggio: TG_ARGV[0] = documento (ORDINE, PREVENTIVO), TG_ARGV[1] = colonna della testata. BEFORE INSERT OR UPDATE FOR EACH ROW, fascia _a10_. Il lato opposto (la testata che si sposta oltre le righe) e'' script.trgfn_doc_testata_guard_data_consegna_righe.';
+IS 'Guard di riga: una data di consegna di una riga non viene prima della data del documento. Rifiuto E_DOC_RIGA_DATA_CONSEGNA_ANTERIORE (DATO_ERRATO), campo = la colonna fuori regola; valori: etichetta del documento (script.fn_doc_etichetta), data di consegna, data del documento. La data NULL resta ammessa («nessuna data»), la stessa data del documento pure. Il predicato non sta qui: lo dice script.fn_doc_date_consegna_anteriori (DEFINER, sede unica dell''elenco delle colonne di consegna), che in UPDATE giudica solo le date cambiate — tutte se la riga torna attiva o cambia testata — e non giudica una riga spenta. Montaggio: TG_ARGV[0] = il codice della sorgente del documento (ORDINE_VENDITA, PREVENTIVO), TG_ARGV[1] = colonna della testata. BEFORE INSERT OR UPDATE FOR EACH ROW, fascia _a10_. Il lato opposto (la testata che si sposta oltre le righe) e'' script.trgfn_doc_testata_guard_data_consegna_righe.';
 ```
 
 </div>

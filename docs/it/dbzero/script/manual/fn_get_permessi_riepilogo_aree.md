@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_permessi_riepilogo_aree`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) — il livello effettivo sull'area
+> * [script.fn_get_permessi_effettivi_aree](/dbzero/script/funzioni/fn_get_permessi_effettivi_aree) — il livello effettivo sull'area, dalla sede della catena
 > * [script.fn_get_permessi_effettivi_azioni](/dbzero/script/funzioni/fn_get_permessi_effettivi_azioni) — le azioni fermate dal tetto d'area
 > * [script.fn_get_permessi_effettivi_oggetti](/dbzero/script/funzioni/fn_get_permessi_effettivi_oggetti) — gli oggetti fermati dal tetto d'area
 >
@@ -66,6 +66,7 @@ Una riga per ogni operatore chiesto e ogni area attiva, anche senza eccezioni. U
 ### Note di migrazione
 
 * 2026-10-06 — nasce per la lista operatori, che prima non mostrava i permessi senza aprire il pannello del singolo operatore.
+* 2026-12-23 — il livello d'area si legge dalla sede della catena, `fn_get_permessi_effettivi_aree`, una volta per operatore.
 
 ---
 
