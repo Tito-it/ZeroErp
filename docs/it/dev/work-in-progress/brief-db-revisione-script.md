@@ -29,7 +29,16 @@ profilo di reparto è rotto.**
 **Da dove si riparte.** Il resto della riga 5, prima tutto il DB e poi il BE (Tid, 2026-12-21), nell'ordine del §0.
 La prima voce che non aspetta nessuno è **Q-S-18** (l'esecuzione delle trigger function DEFINER tolta
 all'applicazione, nei nove schemi, dal loop dei grant: il censimento è al §5.1): parte la sessione DB, col via di
-Tid, da censimento e analisi. Q-S-1 viene prima nell'elenco ma aspetta la richiesta al BE (§7). Delle righe del §3.3
+Tid, da censimento e analisi. **Ripresa il 2026-12-23: censita di nuovo sul catalogo di dbdev e analizzata in sola
+lettura (§5.2). Tid ha accolto D-TF-1 e D-TF-2 come proposte e dato il range `20261223-76` … `-81` (2026-12-23). Il
+giro è scritto e provato sullo scratch, rollback e mutazioni comprese (`20261223-76`, il loop, il provisioning, un
+pgTAP nuovo, linee guida e due pagine; §5.2 «Esito»). Verifica critica fatta il 2026-12-23 (`/verifica-db`,
+§5.2 «Esito della verifica critica»: una correzione alle linee guida dei trigger; il range da `-77` in poi è
+libero, Tid 2026-12-23). Applicato da Tid, pgTAP verdi col runner, doc rigenerata (Tid, 2026-12-23; §5.2 «Dopo
+l'apply») e committato su richiesta di Tid (2026-12-23), coi soli file di questo giro. Quel giro è chiuso.
+Riparte la sessione DB, col via di Tid, dalla voce successiva del §0: Q-S-1, il cui primo passo è del DB (il BB
+nasce accanto agli adattatori, poi il BE passa al BB, poi il DB ritira: §7), oppure, se Tid la rimanda, la misura
+di Q-S-2.** Delle righe del §3.3
 restano tre, e nessuna è un giro da aprire adesso: A1-1 la decide Tid, C1-1 aspetta il modello di `target_table`,
 G-30 si fa dentro Q-S-17. Il
 team FE ha la richiesta delle cifre in aumento (§7), il team BE la rigenerazione delle policy d'errore per
@@ -39,11 +48,11 @@ di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23). Il giro delle sedi uniche di sorgenti e anagrafiche è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-01` … `-19`, 2026-12-23). Il giro delle righe del §3.3 (A1-11, A1-12, A2-9, C1-B4 con D-25) è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-41` … `-60`, 2026-12-23); G-30 va dentro Q-S-17. Si riparte da Q-S-18; Q-S-1 aspetta il BE | §4.4, fase 5 | Il via di Tid per Q-S-18; per Q-S-1 la richiesta al BE (§7) |
+| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23). Il giro delle sedi uniche di sorgenti e anagrafiche è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-01` … `-19`, 2026-12-23). Il giro delle righe del §3.3 (A1-11, A1-12, A2-9, C1-B4 con D-25) è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-41` … `-60`, 2026-12-23); G-30 va dentro Q-S-17. Q-S-18 è scritta, verificata, applicata, verde col runner e con la doc rigenerata (`20261223-76`, 2026-12-23, §5.2), e committata (2026-12-23): giro chiuso; Q-S-1 è la voce successiva, primo passo del DB | §4.4, §5.2, fase 5 | Il via di Tid per Q-S-1 (il BB accanto agli adattatori; la richiesta al BE è al §7) |
 | 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate | §7 | — |
 | 5-septies | team BE | `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`: policy rigenerate e una riga di fallback | §7 | — |
 | 5-octies | team BE | D-21: le policy rigenerate, i due testi di ripiego (`E_DOC_COMPONENTE_OBBLIGATORIO`, `E_COMPONENTE_PREZZO_PENDENTE`), il ritiro di `purge_componenti_riga`. Mancava nella tabella: al 2026-12-22 nel backend non è fatta | §7 | — |
-| 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
+| 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
 
@@ -133,7 +142,17 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
       * [ ] Restano fuori dal giro: A1-1 (la decide Tid), C1-1 (aspetta il modello di `target_table`), G-30 (dentro
         Q-S-17)
   * [ ] Q-S-1: il BB del perimetro, i 13 adattatori vivi, il registro (dopo la richiesta al BE, §7)
-  * [ ] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
+  * [x] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
+    * [x] Il via di Tid alla ripresa, senza YAML (2026-12-23)
+    * [x] Censito di nuovo e analizzato sul catalogo di dbdev, in sola lettura; piano e scelte D-TF-1, D-TF-2 per
+      Tid (§5.2, 2026-12-23)
+    * [x] Le scelte di Tid e il range: D-TF-1 e D-TF-2 accolte, `20261223-76` … `-81`, occupato coi segnaposto
+      (2026-12-23)
+    * [x] Scritto e provato sullo scratch, rollback e mutazioni comprese: il forward `20261223-76`, il loop, il
+      provisioning, il pgTAP di postura, linee guida SQL §11.8 e dei trigger, due pagine `manual/` (2026-12-23)
+    * [x] Verifica critica (2026-12-23, §5.2 «Esito della verifica critica»)
+    * [x] Applicato da Tid, pgTAP verdi col runner, doc rigenerata (Tid, 2026-12-23)
+    * [x] Committato su richiesta di Tid, coi soli file del giro (2026-12-23)
   * [ ] La misura di Q-S-2 (il costo della veste di sessione nelle policy) e l'allineamento delle 7 funzioni
   * [ ] Q-S-11, le righe e i kit: D-6, D-2, D-4, D-5, ognuno col pgTAP che costruisce il caso; la guida
     `distinta-dei-kit` §5 resta com'è, è il codice che la raggiunge
@@ -1179,7 +1198,7 @@ lo dà Tid giro per giro.
 | Q-S-11 | (D-6) il componente si giudica contro la distinta solo quando il legame nasce o cambia; (D-2) al cambio d'articolo la riga rilegge unità e fattore; (D-4) niente componenti sotto ADESIONE ed ESCLUSIONE, regola di tabella con un codice suo; (D-5) il kit su una riga a quantità a valle è ammesso, i componenti senza quantità finché il padre non ce l'ha | §4.5 |
 | Q-S-13 | il cambio password obbligato si accende quando la password la imposta un amministratore per l'utente: richiesta al BE | §4.5, §7 |
 | Q-S-17 | il registro degli errori conserva i **valori**, non la frase | §4.5 |
-| Q-S-18 | l'esecuzione delle trigger function DEFINER tolta all'app, dal loop dei grant (linee guida SQL §11.8), in un giro suo; `fn_log_error_only` passa a `zeroerp_owner` e perde `PUBLIC` | §4.5, §5.1 |
+| Q-S-18 | l'esecuzione delle trigger function DEFINER tolta all'app, dal loop dei grant (linee guida SQL §11.8), in un giro suo. ⚠️ La metà su `fn_log_error_only` (passa a `zeroerp_owner` e perde `PUBLIC`) è **ritirata** da D-TF-2 (Tid, 2026-12-23): la funzione resta l'eccezione di linee guida SQL §11.8 | §4.5, §5.1, §5.2 |
 
 Restano senza giro, per decisione: Q-S-9 e Q-S-16 (i verbi senza consumatore restano, §3.4).
 
@@ -1201,6 +1220,129 @@ conteggi sono fatti datati.
   si controlla quando il trigger si crea, non quando scatta: toglierlo all'app non ferma i trigger montati.
 * `fn_log_error_only`: fra le 57 funzioni DEFINER di `script` è la sola di proprietà di `postgres` e la sola
   eseguibile da `PUBLIC`. ⚠️ Il testo di Q-S-18 dice «che è la regola dello schema»: per le funzioni DEFINER non lo è.
+
+⚠️ Due righe qui sopra sono corrette dal §5.2 (2026-12-23): l'app monta un trigger anche su una tabella temporanea,
+non solo in `django`; e `fn_log_error_only` è di `postgres` e aperta a `PUBLIC` per una decisione scritta, non per
+una dimenticanza.
+
+### 5.2 Q-S-18: il censimento alla ripresa e l'analisi (2026-12-23)
+
+Sola lettura sul catalogo di dbdev, a `20261223-63` applicato. Niente YAML scritto. Sono letture di struttura (ACL,
+`prosecdef`, proprietario, ACL di default); i conteggi sono fatti datati.
+
+**Che cosa esiste già.**
+
+| Oggetto | Che cosa garantisce | Presidio |
+| --- | --- | --- |
+| il loop `90_end/ci_apply/20260205-41`, ramo delle funzioni | dà `EXECUTE` all'app su ogni funzione del migratore, per nome; toglie `PUBLIC` a ogni DEFINER, **per specie** (Tid, 2026-11-29) | `dbops/test-definer-senza-public-v1` |
+| `v_fn_riservate`, nel loop, nel provisioning (fase `post`) e nei forward | toglie `EXECUTE` a `PUBLIC` e all'app, **per nome**. Una sola trigger function ci sta: `script.trgfn_storico_generic` (`20261128-51`) | `storico/test-storico-scritto-dal-proprietario-v1` |
+| il guard nel corpo di `trgfn_storico_generic` | risponde solo per una madre del proprietario (`fn_is_proprietario_tabella`) | lo stesso |
+| `dbops.sec_functions_owner` e linee guida SQL §11.8, «Eccezione» | le DEFINER di `postgres` restano di `PUBLIC`, non si chiudono con l'ACL, e il presidio lo dichiara | `dbops/test-definer-senza-public-v1`, test 2 |
+| ACL di default del migratore, in ogni schema | ogni funzione nuova **nasce** con `EXECUTE` all'app: la chiude solo la passata `ci_apply` | — |
+
+**Il censimento regge.** Le trigger function DEFINER sono ancora 26 nei nove schemi, tutte di `zeroerp_owner`, tutte
+col `search_path` fissato. L'app ne esegue 25, e nessuna delle 25 ha il controllo del proprietario. `PUBLIC`,
+`zeroerp_job` e `zeroerp_log` non ne eseguono nessuna. Le INVOKER restano fuori: montate dall'app girano come l'app.
+
+**Tre fatti nuovi.**
+
+* **La tabella temporanea.** `zeroerp_app` ha `TEMP` sul database: il trigger lo monta anche su una tabella
+  temporanea sua, senza passare da `django`. La chiusura con l'ACL copre tutti e due i casi. Ne viene un caso
+  costruibile nel pgTAP **come app**: `CREATE TEMP TABLE`, poi `CREATE TRIGGER … EXECUTE FUNCTION` su una delle 25,
+  atteso `42501`.
+* **La funzione di domani.** Per le ACL di default una trigger function DEFINER nuova nasce eseguibile dall'app.
+  Un elenco per nome la lascerebbe aperta finché qualcuno non la aggiunge in tre sedi.
+* **`fn_log_error_only` non si può costruire come dice Q-S-18.** Vedi D-TF-2.
+
+**Il piano, se D-TF-1 è la strada per specie.** Un changeSet forward in `90_end` che toglie `EXECUTE` a `PUBLIC` e
+all'app sulle trigger function DEFINER del migratore; nel loop, lo stesso criterio accanto a quello delle DEFINER,
+senza il `GRANT` all'app; nel provisioning, fase `post`, il blocco gemello, perché il `GRANT … ON ALL FUNCTIONS` che
+lo precede le riapre; la voce `script.trgfn_storico_generic` esce dai due elenchi per nome, che la specie copre. Un
+pgTAP nuovo di postura in `dbops`: il criterio sul catalogo, la prova che non guarda il vuoto, il caso della tabella
+temporanea come app. Nessun corpo si ricrea: i 25 non prendono il guard del proprietario, come dice la proposta
+accolta. Linee guida SQL §11.8 prende il capoverso. Nessuna ricaduta su BE e FE: l'app non crea trigger.
+
+**Le scelte per Tid.**
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| D-TF-1 | La chiusura si dichiara per specie (trigger function DEFINER) o per nome (25 voci in `v_fn_riservate`)? | Per specie, come le DEFINER e `PUBLIC` dal 2026-11-29: vale per la funzione di domani. `trgfn_storico_generic` esce dagli elenchi per nome |
+| D-TF-2 | `fn_log_error_only` «passa a `zeroerp_owner` e perde `PUBLIC`» (Q-S-18, 2026-12-20): revoca la decisione del registro e l'eccezione di §11.8 (2026-09-26, confermata il 2026-11-29) senza citarle | Si ritira questa metà di Q-S-18: la funzione resta l'eccezione dichiarata |
+
+Perché D-TF-2. Il proprietario: il registro la vuole di `postgres` perché il canale `dblink` legge il servizio e la
+password dalla casa di `postgres`, e la guida `Messaggi-di-Errore-e-Generazione-Log` dà `2F003` quando il
+proprietario non è superuser (letto dalla guida e dal registro, non riprovato). `PUBLIC`: la chiamano
+`fn_log_and_raise_error`, che è INVOKER, due trigger function INVOKER di `dbops` e undici `fn_run_automations_*`.
+Chiunque sollevi un errore deve poterla eseguire, e `zeroerp_job` e `zeroerp_log` oggi la ricevono solo da
+`PUBLIC`: tolto quello, sotto un job ogni errore diventerebbe `42501`. Togliere il superuser dal canale di log è un
+tema del canale, non di questo giro.
+
+**Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, 11 guide e 2 note, lette nei passi che nominano gli
+oggetti): `Messaggi-di-Errore-e-Generazione-Log` §«Hardening ownership funzioni» è **contraddetta** dalla seconda
+metà di Q-S-18 (D-TF-2; coerente se si ritira); `architettura-permessi-e-autorizzazioni` §«Le porte»,
+`automazione-db`, `storicizzazione-tabelle`, `audit-e-tracciabilita`, `sorgente-polimorfa`, `righe-del-documento`,
+`messaggi-audit`, `processi-pgagent-funzionali`, `generazione-cliente`, `gestione-degli-indirizzi` e le due note:
+**coerenti**, nominano le funzioni per ciò che fanno e non per chi le esegue. La sede della regola è linee guida SQL
+§11.8, che si aggiorna nel giro.
+
+**Le scelte di Tid (2026-12-23).** D-TF-1 e D-TF-2 accolte come proposte: la chiusura è per specie, e la metà di
+Q-S-18 su `fn_log_error_only` è ritirata. Range `20261223-76` … `-81`.
+
+**Esito (2026-12-23): scritto e provato sullo scratch, non applicato.**
+
+| Sede | Che cosa |
+| --- | --- |
+| `90_end/20261223-76` | il forward: toglie `EXECUTE` a `PUBLIC` e all'app su ogni funzione trigger DEFINER del migratore. Idempotente. La rollback ridà l'`EXECUTE` all'app, tranne che sullo storico, già chiuso da `20261128-51` |
+| il loop `90_end/ci_apply/20260205-41` | il campo `fn_trigger_definer` e un ramo in testa: la specie non riceve il `GRANT` e perde `PUBLIC` e l'app. `script.trgfn_storico_generic` esce da `v_fn_riservate` |
+| `scripts/sql/provision_zeroerp.sql`, fase `post` | il blocco gemello dopo il `GRANT … ON ALL FUNCTIONS`; lo storico esce dall'elenco per nome |
+| `db/pgtap/dbops/test-trigger-definer-non-montabili-v1.sql` | nuovo, 5 test: il criterio non è vuoto; nessun `EXECUTE` fuori dal proprietario nell'ACL; l'app non ne esegue nessuna; il gemello (un trigger proprio sulla tabella temporanea si monta); nessuna delle funzioni si lascia montare |
+| documenti | linee guida SQL §11.8 e linee guida dei trigger (la regola); le pagine `manual/` di `trgfn_seed_primo_impianto` (esce la riga di G-8 da «Che cosa oggi non copre») e di `trgfn_storico_generic`; l'intestazione del pgTAP dello storico |
+
+Senza l'eccezione del registro delle funzioni di `postgres`: quelle restano di `PUBLIC` perché qualcuno le chiama, e
+una funzione trigger non la chiama nessuno. Oggi nessuna funzione trigger DEFINER è di `postgres`: se ne nasce una,
+il forward e il loop non la possono chiudere e il presidio lo dice.
+
+**Le prove**, con `scripts/prova_changeset.py` sullo scratch, in rollback:
+
+* forward e loop nuovo: il pgTAP nuovo passa da 3 su 5 a 5 su 5; `test-storico-scritto-dal-proprietario-v1`,
+  `test-definer-senza-public-v1` e `test-seed-primo-impianto-postura-v1` senza differenze;
+* **mutazione del loop**: forward e loop di prima, il pgTAP torna rosso sui test 2 e 3. Senza la modifica del loop
+  il forward muore alla prima passata;
+* **mutazione del provisioning** (simulato: il `GRANT` largo, poi il blocco preso dal file): col blocco verde,
+  senza blocco rosso, e cade anche il test 3 dello storico;
+* forward e rollback: lo stato torna quello di prima, lo storico resta chiuso;
+* il pgTAP nuovo lanciato **come app** sullo scratch, prima dell'apply: rossi 2, 3 e 5, verdi 1 e 4. È la prova in
+  rosso del test 5, che dal proprietario si salta dichiarandolo.
+
+**Che cosa non è provato.** Il test 5 in verde: chiede l'app su un database col forward applicato, cioè il runner
+dopo l'apply. Il provisioning vero, da superuser: è provato il suo `SELECT`, eseguito come proprietario. Il migrate
+da zero.
+
+**Per l'apply.** Dopo il migrate serve la passata `ci_apply` (`make db-ci-apply`): il loop è `runAlways` e porta la
+regola. Poi i pgTAP col runner: il nuovo, quello dello storico, `test-definer-senza-public-v1`. I segnaposto
+`20261223-77` … `-81` restano per la verifica e si tolgono ad apply fatto.
+
+**Ricadute su BE e FE.** Nessuna: censito dal DB in lettura, il backend non crea trigger.
+
+**Esito della verifica critica (2026-12-23, `/verifica-db`, sessione di revisione).** Niente era applicato
+(`databasechangelog` di dbdev e dello scratch fermo a `20261223-63`). Riletti forward, loop, blocco del provisioning
+e pgTAP; riprovato sullo scratch: forward più loop, e il loop **da solo** (la strada di un database ricostruito),
+portano il pgTAP nuovo da 3 su 5 a 5 su 5 (il 5 saltato, dal proprietario); `test-storico-scritto-dal-proprietario-v1`
+e `test-definer-senza-public-v1` senza differenze. Nel provisioning nessun `GRANT EXECUTE` largo viene dopo il blocco
+nuovo. Le mutazioni e la corsa come app non sono state rifatte.
+
+* **Corretto**: in `docs/it/linee-guida-trigger.md` il punto nuovo era stato inserito **in mezzo** al punto
+  precedente, staccandone le ultime due righe («Ogni guard su una tabella così si rilegge…»), che finivano sotto la
+  regola delle funzioni trigger DEFINER. Rimesso dopo.
+* ⚠️ **I segnaposto `20261223-77` … `-81` non ci sono** nel working tree: esiste solo `-76`. Il range dichiarato
+  occupato qui sopra non lo è, e `scripts/prossimo_changeset.py` darebbe `-77` alla prima sessione che lo chiede. La
+  verifica non ne ha avuto bisogno. **Deciso da Tid (2026-12-23): da `20261223-77` in poi i numeri sono liberi.**
+
+**Dopo l'apply (riferito da Tid, 2026-12-23).** `20261223-76` è applicato, i pgTAP sono verdi col runner, la doc
+autogenerata è rigenerata. Col runner che gira come applicazione il test 5 (nessuna delle funzioni si lascia
+montare) non si salta più: delle tre voci di «Che cosa non è provato» resta aperto il provisioning vero da
+superuser e il migrate da zero, che vede la CI. Le righe «Per l'apply» qui sopra sono storia: i segnaposto non ci
+sono e non c'è niente da togliere. Committato su richiesta di Tid lo stesso giorno: il giro è chiuso.
 
 ## 7. Ricadute su BE e FE
 

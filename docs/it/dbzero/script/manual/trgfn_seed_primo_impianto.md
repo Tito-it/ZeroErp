@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_seed_primo_impianto`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -129,15 +129,9 @@ inserimento lo vede rimesso da `OLD`: deve aprire anche questa porta.
 Scrive il registro, che l'applicazione legge soltanto. Chi scrive si riconosce da `session_user`,
 che la `SECURITY DEFINER` non cambia. `search_path` bloccato su `pg_catalog, pg_temp`.
 
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **L'applicazione può montarla su una tabella sua.** La funzione gira col proprietario, e il ruolo dell'applicazione ha
-  il permesso di eseguirla, che per una funzione trigger serve solo a montarla. Il corpo non controlla che la tabella su
-  cui scatta sia del proprietario: montata dall'applicazione su una tabella che può creare (lo schema `django`), farebbe
-  scrivere il registro `dbops.seed_righe` col proprietario. Lo storico, per la stessa ragione, ha il controllo del
-  proprietario e il permesso tolto all'applicazione; questa no.
+L'esecuzione della funzione è negata all'applicazione e a tutti gli altri ruoli: nessuno, oltre al
+proprietario, la può montare su una tabella. È la regola di ogni funzione trigger `SECURITY DEFINER`
+([linee guida SQL §11.8](/linee-guida-sql)).
 
 ---
 
