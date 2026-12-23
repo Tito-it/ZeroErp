@@ -12,6 +12,8 @@
 > Approfondimento funzioni:
 >
 > * [vendite.fn_fatture_legami](/dbzero/vendite/funzioni/fn_fatture_legami) — i legami che questa check legge
+> * [script.fn_motivo_fatture_legami_fermano](/dbzero/script/funzioni/fn_motivo_fatture_legami_fermano) — compone il terzo motivo
+> * [script.fn_check_fatture_recuperabili](/dbzero/script/funzioni/fn_check_fatture_recuperabili) — la check sorella, per la procedura di recupero
 > * [script.fn_check_lotto_fatture_demolibili](/dbzero/script/funzioni/fn_check_lotto_fatture_demolibili) — la chiama per le fatture di un lotto
 > * [script.fn_check_fattura_eliminabile_da_lotto](/dbzero/script/funzioni/fn_check_fattura_eliminabile_da_lotto) — la chiama per la fattura da togliere dal lotto
 > * [vendite.fn_cleanup_fatture_by_ids](/dbzero/vendite/funzioni/fn_cleanup_fatture_by_ids) — la pulizia comune, che la chiama prima di cancellare
@@ -66,6 +68,9 @@ Il terzo motivo non ha un codice per ogni tipo di legame: ne ha uno solo, e port
 elemento per tipo, con quanti sono, su quante fatture e la frase «come si disfa» del vocabolario. Un tipo nuovo ha
 così il suo messaggio con la sola riga nel vocabolario.
 
+Il motivo non lo compone questa check: lo chiede alla sua sede, che lo dà nella stessa forma anche alla check del
+recupero. Qui passa la regola della pulizia e i tipi che hanno già un motivo proprio.
+
 Restano fuori solo i tipi dei primi due motivi. Nessun altro si esclude a mano: su una fattura numerata l'elenco
 nomina quindi anche il numero, il PDF e il tentativo di invio allo SDI. È vero, e non cambia ciò che l'operatore
 legge: chi chiama mette davanti il proprio motivo sul numero, e si solleva il primo.
@@ -105,6 +110,8 @@ Senza fatture la risposta è l'elenco vuoto: un lotto può non averne, e chi chi
   nello stesso gruppo, prima scritta a mano, è ora la regola della controparte nel vocabolario.
 * 2026-12-23 — entra il motivo generico degli altri legami che fermano: prima, dove stato e numero non
   arrivavano, la pulizia si fermava sull'errore di chiave esterna.
+* 2026-12-23 — la composizione del motivo generico esce in una funzione sua, perché serve anche alla check del
+  recupero. Motivi, ordine e frasi non cambiano.
 
 ---
 

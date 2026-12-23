@@ -217,6 +217,7 @@ search:
 - [fn_espandi_listino_versione](funzioni/fn_espandi_listino_versione.md)
 - [fn_fail_lotto_task_run](funzioni/fn_fail_lotto_task_run.md) — Chiude un task run in errore impostando `task_stato = ERRORE`, codice e messaggio.
 - [fn_fattura_origini](funzioni/fn_fattura_origini.md) — **I documenti a monte che una fattura cita**: la bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito anche la fattura che corregge e il reso. Sono tutte sorgenti, di tipo diverso: una regola sola per ogni documento. Non la commessa, che per il cliente è un contenitore interno. La stampa e il dettaglio della fattura leggono la stessa risposta.
+- [fn_fattura_partita_sdi](funzioni/fn_fattura_partita_sdi.md) — Dice se una fattura è partita verso il Sistema di Interscambio. È la sede unica di questa regola: chi deve sapere se una fattura è ancora «solo nostra» lo chiede qui.
 - [fn_fattura_proietta_stato](funzioni/fn_fattura_proietta_stato.md)
 - [fn_fatture_legami](funzioni/fn_fatture_legami.md) — Dato un gruppo di fatture, elenca tutto ciò che ci sta attaccato: una riga per ogni legame, col suo tipo, dove sta, in che stato è, chi lo disfa e se ferma.
 - [fn_fondo_fattura_proponibile](funzioni/fn_fondo_fattura_proponibile.md) — **Che cosa farebbe l'automatismo, adesso.**
@@ -336,6 +337,9 @@ search:
 - [fn_provision_registri_famiglia](funzioni/fn_provision_registri_famiglia.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_push_offerta_a_contratto](funzioni/fn_push_offerta_a_contratto.md) — `vendite.fn_push_offerta_a_contratto` genera un **contratto in bozza** (DRAFT) da un'offerta commerciale **accettata**, copiando eccezioni, componenti e utility, e scrive sul contratto e sulle sue righe la provenienza dall'offerta.
 - [fn_push_preventivo_a_ordine](funzioni/fn_push_preventivo_a_ordine.md) — (latest review 08-07-2026)
+- [fn_recupero_fatture_contatore](funzioni/fn_recupero_fatture_contatore.md) — Legge un contatore di fatture (registro, anno, serie) e ne dice la fascia liberabile: l'ultimo numero consegnato e il seme. È il primo passo della domanda di recupero, e l'unico posto in cui si decide se un contatore si può interrogare.
+- [fn_recupero_fatture_insieme](funzioni/fn_recupero_fatture_insieme.md) — Risponde alla domanda «se riparto da questo numero, che cosa libero, e posso farlo?». Dato un contatore (registro, anno, serie) e un numero, restituisce l'insieme completo delle fatture che tornerebbero in bozza, i contatori che scenderebbero e, se qualcosa lo impedisce, i motivi.
+- [fn_recupero_fatture_punti_di_partenza](funzioni/fn_recupero_fatture_punti_di_partenza.md) — Risponde alla domanda «su questo contatore, da dove posso ripartire?». Restituisce i punti di partenza possibili, dall'ultimo numero consegnato all'indietro, ognuno con tutto ciò che libererebbe.
 - [fn_regime_fiscale_fattura](funzioni/fn_regime_fiscale_fattura.md)
 - [fn_registro_che_copre_coppia](funzioni/fn_registro_che_copre_coppia.md)
 - [fn_rendi_commessa_emittibile](funzioni/fn_rendi_commessa_emittibile.md) — (2026-10-12, brief-db-annullo-a-valle-riapre-a-monte, D-10; ultima revisione 2026-10-26)

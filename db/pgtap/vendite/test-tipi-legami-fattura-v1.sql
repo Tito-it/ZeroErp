@@ -10,9 +10,10 @@
 --            il blocco «I TIPI DI LEGAME DELLA FATTURA» di
 --            scripts/sql/provision_zeroerp.sql (la porta),
 --            20_code/vendite/20261223-34 e -35 (vendite.fn_fatture_legami),
---            20_code/script/20261223-36 e -61
+--            20_code/script/20261223-36, -61 e -66
 --            (script.fn_check_fatture_legami_fermano_pulizia), -62
---            (script.fn_check_fattura_eliminabile_da_lotto, la chiave al singolare)
+--            (script.fn_check_fattura_eliminabile_da_lotto, la chiave al singolare),
+--            -65 (script.fn_motivo_fatture_legami_fermano, la sede del motivo generico)
 -- Brief: brief-db-fattura-numerata-non-inviata, D-12
 --
 -- ⭐ A COSA SERVE. Una tabella nuova attaccata alla fattura, o a un suo

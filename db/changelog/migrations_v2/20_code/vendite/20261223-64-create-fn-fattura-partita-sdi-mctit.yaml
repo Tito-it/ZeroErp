@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_fattura_partita_sdi: il predicato «questa fattura e' partita per lo SDI»
+#   Brief: brief-db-fattura-numerata-non-inviata, D-2 e S-6 (Tid, 2026-12-22 e -23), §8.
+#
+#   Nessuna funzione leggeva lo stato di vendite.fatture_sdi (censimento §4.3):
+#   la regola nasce qui, in un posto solo. E' partita la fattura che ha un
+#   tentativo in uno stato DIVERSO da «da inviare»: inviata, consegnata,
+#   scartata, e lo stato «in invio» quando il backend lo scrivera' (S-6).
+#   La leggono la domanda della procedura di recupero (20261223-67) e, quando
+#   nascono, il verbo e il controllo della mail della fattura.
+#   Rollback: DROP della funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261223-64-create-fn-fattura-partita-sdi-mctit.yaml
+
+  - changeSet:
+      id: 20261223-64-create-fn-fattura-partita-sdi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_fattura_partita_sdi: vero se la fattura ha un tentativo SDI in uno stato diverso
+        da «da inviare». Brief: brief-db-fattura-numerata-non-inviata, D-2 e S-6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_fattura_partita_sdi(
+                  p_fattura_id vendite.fatture.id%TYPE)
+              -- una risposta si'/no: nessuna colonna dietro
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  -- Scopo: dire se la fattura e' PARTITA per lo SDI, cioe' se ha
+                  --   almeno un tentativo in uno stato diverso da «da inviare».
+                  -- ⛔ IS DISTINCT FROM, non <>: un tentativo il cui stato non si
+                  --   risolve conta come partito. Si sbaglia dal lato sicuro.
+                  -- ⚠️ La regola e' «diverso da DA_INVIARE», non un elenco degli
+                  --   stati partiti: uno stato nuovo (l'«in invio») conta da se'.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM vendite.fatture_sdi t
+                        LEFT JOIN config.stati_sdi s ON s.id = t.stato_sdi_id
+                       WHERE t.fattura_id = p_fattura_id
+                         AND s.codice_interno IS DISTINCT FROM 'DA_INVIARE');
+              END
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_fattura_partita_sdi(vendite.fatture.id%TYPE) IS
+                'Vero se la fattura e'' partita per lo SDI: ha almeno un tentativo in vendite.fatture_sdi in uno stato diverso da DA_INVIARE (inviata, consegnata, scartata, e ogni stato che si aggiunga). Il tentativo ancora da inviare non conta: il file non e'' uscito. Un tentativo il cui stato non si risolve conta come partito. Una fattura partita non si recupera e il suo numero non si libera; la leggono script.fn_check_fatture_recuperabili e chi deve sapere se la fattura e'' uscita. Id nullo o fattura senza tentativi: falso. STABLE, SECURITY INVOKER: vede i tentativi che la RLS di chi chiama mostra, e un verbo che decide su questa risposta la chiede da proprietario.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_fattura_partita_sdi(vendite.fatture.id%TYPE);
