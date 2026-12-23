@@ -46,10 +46,9 @@ BEGIN
        FOR UPDATE;
 
     IF v_riga.id IS NULL
-       OR NOT COALESCE(script.fn_check_user_emittente_scope(
+       OR NOT script.fn_scope_ef_via(
               p_utente,
-              script.fn_resolve_emittente_fiscale_id('contabile', v_contabile_id)),
-              false) THEN
+              'contabile', v_contabile_id) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', p_chi,
             'E_RIGA_CONTABILE_NON_TROVATA',

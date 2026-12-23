@@ -69,15 +69,15 @@ BEGIN
     IF EXISTS (
            SELECT 1
              FROM anagrafiche.fn_aziende_dei_conti_del_soggetto(p_soggetto_id) a
-            WHERE NOT coalesce(script.fn_scope_ef_whitelist_via_sr(
-                                   v_utente, a.emittente_soggetto_ruolo_id), false))
+            WHERE NOT script.fn_scope_ef_via(
+                                   v_utente, 'soggetto_ruolo', a.emittente_soggetto_ruolo_id))
        OR EXISTS (
            SELECT 1
              FROM anagrafiche.soggetti_ruoli sr
              JOIN anagrafiche.emittenti_fiscali ef ON ef.soggetto_ruolo_id = sr.id
             WHERE sr.soggetto_id = p_soggetto_id
-              AND NOT coalesce(script.fn_scope_ef_whitelist_via_sr(
-                                   v_utente, ef.soggetto_ruolo_id), false)) THEN
+              AND NOT script.fn_scope_ef_via(
+                                   v_utente, 'soggetto_ruolo', ef.soggetto_ruolo_id)) THEN
         v_motivi := v_motivi || jsonb_build_object(
             'codice',     'E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA',
             'reason',     'NON_SOLO_DELL_AZIENDA',
@@ -111,7 +111,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_check_correzione_id_fiscale(p_soggetto_id uuid)
-IS 'Check PURA della finestra di correzione dell''identificativo fiscale (codice fiscale, partita IVA, stato) per l''utente di sessione (script.fn_utente_di_sessione): [] = la finestra e'' aperta, altrimenti i motivi, in quest''ordine. E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE (reason HA_DOCUMENTO_FISCALE): un documento fiscale porta gia'' la sua identita'' (anagrafiche.fn_soggetto_ha_documento_fiscale). E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA (reason NON_SOLO_DELL_AZIENDA): un conto del soggetto ha un''azienda fuori dal perimetro dell''utente, o non ne ha una (anagrafiche.fn_aziende_dei_conti_del_soggetto), oppure il soggetto e'' un''azienda fuori dal perimetro (script.fn_scope_ef_whitelist_via_sr); un soggetto senza conti che non e'' un''azienda non e'' di nessuna azienda. E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI (reason CONTI_LEGATI_A_UN_ALTRO_SOGGETTO): un conto del soggetto e'' padre o figlio di un conto di un altro soggetto (il soggetto dell''istanza), legame che regge solo sull''identificativo uguale. reason_key: anagrafiche.soggetti.correzione_id_fiscale_reason.documento_fiscale, .altra_azienda, .gerarchia_conti. Valori: il nome del soggetto. Il SUPER_ADMIN non ha finestra: []. Il livello TUTTO sul soggetto non sta qui: lo giudica anagrafiche.fn_id_fiscale_bloccato, che legge questa check per il form e per il guard anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile, che ne solleva il primo motivo col campo. Soggetto inesistente: []. Id NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER: conti, fatture e aziende sono sotto RLS; le frasi non dicono quale altra azienda.';
+IS 'Check PURA della finestra di correzione dell''identificativo fiscale (codice fiscale, partita IVA, stato) per l''utente di sessione (script.fn_utente_di_sessione): [] = la finestra e'' aperta, altrimenti i motivi, in quest''ordine. E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE (reason HA_DOCUMENTO_FISCALE): un documento fiscale porta gia'' la sua identita'' (anagrafiche.fn_soggetto_ha_documento_fiscale). E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA (reason NON_SOLO_DELL_AZIENDA): un conto del soggetto ha un''azienda fuori dal perimetro dell''utente, o non ne ha una (anagrafiche.fn_aziende_dei_conti_del_soggetto), oppure il soggetto e'' un''azienda fuori dal perimetro (script.fn_scope_ef_via, modo soggetto_ruolo); un soggetto senza conti che non e'' un''azienda non e'' di nessuna azienda. E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI (reason CONTI_LEGATI_A_UN_ALTRO_SOGGETTO): un conto del soggetto e'' padre o figlio di un conto di un altro soggetto (il soggetto dell''istanza), legame che regge solo sull''identificativo uguale. reason_key: anagrafiche.soggetti.correzione_id_fiscale_reason.documento_fiscale, .altra_azienda, .gerarchia_conti. Valori: il nome del soggetto. Il SUPER_ADMIN non ha finestra: []. Il livello TUTTO sul soggetto non sta qui: lo giudica anagrafiche.fn_id_fiscale_bloccato, che legge questa check per il form e per il guard anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile, che ne solleva il primo motivo col campo. Soggetto inesistente: []. Id NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. SECURITY DEFINER: conti, fatture e aziende sono sotto RLS; le frasi non dicono quale altra azienda.';
 ```
 
 </div>

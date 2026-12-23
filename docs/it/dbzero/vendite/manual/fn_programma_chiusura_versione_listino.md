@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_programma_chiusura_versione_listino(p_versione_id, p_valido_al)`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -20,7 +20,7 @@ modifica diretta della data che faceva il backend.
 
 1. La riga del listino, bloccata (i gesti sulle versioni dello stesso listino passano uno alla volta), poi la
    versione, bloccata per la durata dell'operazione, nel perimetro dell'utente
-   (`script.fn_scope_ef_whitelist_via_listino_versione`). Non trovata o fuori perimetro:
+   (`script.fn_scope_ef_via`, modo `listino_versione`). Non trovata o fuori perimetro:
    `E_VENDITE_LISTINO_VERSIONE_NOT_FOUND`.
 2. Prima ciò che vieta: il primo motivo di
    [`script.fn_check_versione_listino_chiudibile`](/dbzero/script/funzioni/fn_check_versione_listino_chiudibile)

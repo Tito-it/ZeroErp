@@ -1963,9 +1963,14 @@ Il padre partizionato delle note, che non eredita le policy delle partizioni,
 smista su `target_tipo` con una funzione di scope che riceve lo stesso perimetro
 come primo argomento: [`fn_scope_note_ef_perimetro`](/dbzero/script/funzioni/fn_scope_note_ef_perimetro)
 e [`fn_scope_note_magazzino_ef_perimetro`](/dbzero/script/manual/fn_scope_note_magazzino_ef_perimetro).
-⚠️ Gli adattatori `fn_scope_ef_whitelist_via_*` restano per la domanda su **un**
-emittente (verbi, guard, backend), non nelle policy: il presidio (test 5) non ne
-ammette nessuno, e nemmeno uno smistatore che li chiami.
+⚠️ La domanda su **una** chiave (verbi, guard, letture `SECURITY DEFINER`) si fa a
+[`fn_scope_ef_via(utente, modo, valore)`](/dbzero/script/manual/fn_scope_ef_via), che compone
+la regola del perimetro col risolutore: un nome solo per tutti i modi del registro, e mai
+`NULL`, quindi senza `COALESCE` attorno (rev 2026-12-23, `20261223-77…-86`; ha preso il
+posto di undici adattatori `fn_scope_ef_whitelist_via_<documento>`). La composizione non si
+riscrive sul posto. Non va nelle policy: il presidio (test 5) non la ammette, come non
+ammette gli adattatori rimasti (`_via_sr`, per il backend, e `_via_efba`) né uno smistatore
+che li chiami.
 
 ⭐ **La stessa forma per le vesti di controparte** (rev 2026-10-21, `20261021-29…-32`;
 il cliente sui conti dal 2026-12-04, `20261203-28…-34`).

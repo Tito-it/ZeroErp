@@ -27,8 +27,8 @@ BEGIN
   -- Scopo: il padre di un'ubicazione (parent_id) sta nello stesso magazzino
   --   della figlia, e la catena dei padri non torna mai su se stessa.
   --   Un padre fuori dal perimetro dell'operatore in sessione non risolve, e
-  --   si rifiuta lo stesso (fail-closed). Il perimetro si chiede col predicato
-  --   esplicito (fn_scope_ef_whitelist_via_magazzino), non alla RLS: dentro un
+  --   si rifiuta lo stesso (fail-closed). Il perimetro si chiede a
+  --   script.fn_scope_ef_via (modo magazzino), non alla RLS: dentro un
   --   verbo SECURITY DEFINER la RLS non filtra, e la frase direbbe il magazzino
   --   di un'altra azienda. Senza operatore in sessione decide la RLS di chi
   --   scrive (il migratore vede tutto, l'app nulla).
@@ -70,7 +70,7 @@ BEGIN
     LEFT JOIN magazzino.magazzini m ON m.id = u.magazzino_id
    WHERE u.id = NEW.parent_id
      AND (v_utente IS NULL
-          OR script.fn_scope_ef_whitelist_via_magazzino(v_utente, u.magazzino_id));
+          OR script.fn_scope_ef_via(v_utente, 'magazzino', u.magazzino_id));
 
   IF v_padre_magazzino_id IS NULL OR v_padre_magazzino_id <> NEW.magazzino_id THEN
     SELECT m.codice INTO v_mag_codice
@@ -138,7 +138,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.trgfn_ubicazioni_guard_parent()
-IS 'Guard delle ubicazioni: il padre (parent_id) sta nello stesso magazzino della figlia, altrimenti E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO (DATO_ERRATO, campo parent_id); e la gerarchia non ha cicli di nessuna lunghezza: E_MAG_UBICAZIONE_PADRE_CICLICO (stessa classe, stesso campo). Fail-closed: un padre fuori dal perimetro dell''operatore in sessione non risolve e si rifiuta lo stesso; lo chiede col predicato esplicito script.fn_scope_ef_whitelist_via_magazzino, così la risposta è la stessa dall''applicazione e dentro un verbo SECURITY DEFINER. Il cambio di magazzino_id non passa di qui: è una colonna immutabile (automation_lock_columns).';
+IS 'Guard delle ubicazioni: il padre (parent_id) sta nello stesso magazzino della figlia, altrimenti E_MAG_UBICAZIONE_PADRE_DI_ALTRO_MAGAZZINO (DATO_ERRATO, campo parent_id); e la gerarchia non ha cicli di nessuna lunghezza: E_MAG_UBICAZIONE_PADRE_CICLICO (stessa classe, stesso campo). Fail-closed: un padre fuori dal perimetro dell''operatore in sessione non risolve e si rifiuta lo stesso; lo chiede con script.fn_scope_ef_via, modo magazzino, così la risposta è la stessa dall''applicazione e dentro un verbo SECURITY DEFINER. Il cambio di magazzino_id non passa di qui: è una colonna immutabile (automation_lock_columns).';
 ```
 
 </div>

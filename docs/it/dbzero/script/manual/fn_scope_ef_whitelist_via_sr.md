@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_sr`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 > * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la regola del perimetro su un emittente
 > * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — la strada dalla riga all'emittente, modo `soggetto_ruolo`
 > * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto che usano le policy
-> * [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste) — uno dei controlli anagrafici che la usano
+> * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) — la stessa domanda per ogni modo: è quella che il database usa
 >
 > Guide:
 >
@@ -39,20 +39,19 @@ La risposta è quella di `script.fn_check_user_emittente_scope`, che ha le sue r
 
 ### Chi la usa
 
-* Tre controlli dell'anagrafica: `anagrafiche.fn_guard_gestione_veste`, `anagrafiche.fn_check_verifica_soggetto`, `anagrafiche.fn_check_correzione_id_fiscale`, sulle aziende con cui il soggetto ha rapporti.
-* Il backend dei pagamenti (`pagamenti_repository.py`), per sapere se un'azienda è nel perimetro dell'utente in sessione.
+Solo il backend dei pagamenti (`pagamenti_repository.py`), per sapere se un'azienda è nel perimetro dell'utente in sessione. Nel database nessuna funzione la chiama: verbi, guard e controlli fanno la stessa domanda a `script.fn_scope_ef_via` col modo `soggetto_ruolo`.
 
 ---
 
 ### ⛔ Non sta nelle policy
 
-Nessuna policy la chiama: le policy confrontano il perimetro con `script.fn_scope_ef_perimetro`, che riceve il perimetro calcolato una volta per istruzione, mentre questa funzione lo ricalcolerebbe a ogni riga. Il presidio `test-scope-ef-perimetro-una-volta-per-istruzione-v1` rifiuta ogni adattatore `fn_scope_ef_whitelist_via_*` in una policy.
+Nessuna policy la chiama: le policy confrontano il perimetro con `script.fn_scope_ef_perimetro`, che riceve il perimetro calcolato una volta per istruzione, mentre questa funzione lo ricalcolerebbe a ogni riga. Il presidio `test-scope-ef-perimetro-una-volta-per-istruzione-v1` rifiuta ogni adattatore `fn_scope_ef_whitelist_via_*` in una policy, e `script.fn_scope_ef_via` con loro.
 
 ---
 
 ### ⚠️ Che cosa oggi non copre
 
-La stessa domanda, risolutore col modo `soggetto_ruolo` più regola del perimetro, è scritta anche direttamente in altri verbi: `pagamenti.fn_conferma_sistemazione`, `pagamenti.fn_annulla_sistemazione`, `pagamenti.fn_modifica_ente_incasso`, `vendite.fn_applica_cancellazione_fondo_fattura`. Due scritture della stessa composizione.
+È una seconda scrittura della composizione di `script.fn_scope_ef_via`, col modo `soggetto_ruolo` fissato nel nome. Resta finché il backend la chiama per nome.
 
 ---
 
@@ -65,6 +64,7 @@ La stessa domanda, risolutore col modo `soggetto_ruolo` più regola del perimetr
 
 ### Note di migrazione
 
+* 2026-12-23 — i controlli dell'anagrafica e i verbi passano a `script.fn_scope_ef_via`; gli altri undici adattatori `fn_scope_ef_whitelist_via_<documento>` sono ritirati.
 * 2026-10-18 — l'emittente si chiede al risolutore invece di leggerlo sotto la RLS della riga di partenza, con le stesse risposte; nello stesso giro le policy smettono di chiamarla e passano a `script.fn_scope_ef_perimetro`.
 
 ---

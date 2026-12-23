@@ -38,7 +38,15 @@ libero, Tid 2026-12-23). Applicato da Tid, pgTAP verdi col runner, doc rigenerat
 l'apply») e committato su richiesta di Tid (2026-12-23), coi soli file di questo giro. Quel giro è chiuso.
 Riparte la sessione DB, col via di Tid, dalla voce successiva del §0: Q-S-1, il cui primo passo è del DB (il BB
 nasce accanto agli adattatori, poi il BE passa al BB, poi il DB ritira: §7), oppure, se Tid la rimanda, la misura
-di Q-S-2.** Delle righe del §3.3
+di Q-S-2. Ripresa il 2026-12-23: Q-S-1 è censita di nuovo sul catalogo di dbdev e analizzata in sola lettura
+(§5.3). Tid ha accolto D-PE-1, D-PE-2, D-PE-3 e D-PE-5; D-PE-4 è rivista, dentro il giro; il via e il range
+(da `20261223-77`) li ha dati Tid (2026-12-23). Il passo 1 è scritto e provato sullo scratch: `20261223-77` …
+`-86`, non applicato né committato (§5.3 «Esito del passo 1»). Verifica critica fatta il 2026-12-23 (`/verifica-db`,
+sessione nuova, §5.3 «Verifica critica del passo 1»): riprovato, nessun difetto nei changeSet, il test 16 del BB
+ora vede anche le `BEGIN ATOMIC`. Applicato da Tid, pgTAP verdi col runner, doc rigenerata e committato su
+richiesta di Tid, coi soli file di questo giro (2026-12-23, §5.3 «Dopo l'apply»). Il passo 1 è chiuso. Ora tocca
+al team BE: la richiesta del passo 2 è al §7, voce Q-S-1, con l'elenco chiuso. Il passo 3 (DB) riparte quando il
+BE ha fatto, col via di Tid.** Delle righe del §3.3
 restano tre, e nessuna è un giro da aprire adesso: A1-1 la decide Tid, C1-1 aspetta il modello di `target_table`,
 G-30 si fa dentro Q-S-17. Il
 team FE ha la richiesta delle cifre in aumento (§7), il team BE la rigenerazione delle policy d'errore per
@@ -48,7 +56,7 @@ di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23). Il giro delle sedi uniche di sorgenti e anagrafiche è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-01` … `-19`, 2026-12-23). Il giro delle righe del §3.3 (A1-11, A1-12, A2-9, C1-B4 con D-25) è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-41` … `-60`, 2026-12-23); G-30 va dentro Q-S-17. Q-S-18 è scritta, verificata, applicata, verde col runner e con la doc rigenerata (`20261223-76`, 2026-12-23, §5.2), e committata (2026-12-23): giro chiuso; Q-S-1 è la voce successiva, primo passo del DB | §4.4, §5.2, fase 5 | Il via di Tid per Q-S-1 (il BB accanto agli adattatori; la richiesta al BE è al §7) |
+| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23). Il giro delle sedi uniche di sorgenti e anagrafiche è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-01` … `-19`, 2026-12-23). Il giro delle righe del §3.3 (A1-11, A1-12, A2-9, C1-B4 con D-25) è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-41` … `-60`, 2026-12-23); G-30 va dentro Q-S-17. Q-S-18 è scritta, verificata, applicata, verde col runner e con la doc rigenerata (`20261223-76`, 2026-12-23, §5.2), e committata (2026-12-23): giro chiuso; Q-S-1 è la voce successiva, primo passo del DB: censita e analizzata il 2026-12-23 (§5.3), passo 1 scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-77` … `-86`, 2026-12-23): chiuso | §4.4, §5.2, §5.3, fase 5 | Team BE: il passo 2 di Q-S-1 (§7). Poi Tid: il via al passo 3 |
 | 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate | §7 | — |
 | 5-septies | team BE | `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`: policy rigenerate e una riga di fallback | §7 | — |
 | 5-octies | team BE | D-21: le policy rigenerate, i due testi di ripiego (`E_DOC_COMPONENTE_OBBLIGATORIO`, `E_COMPONENTE_PREZZO_PENDENTE`), il ritiro di `purge_componenti_riga`. Mancava nella tabella: al 2026-12-22 nel backend non è fatta | §7 | — |
@@ -142,6 +150,20 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
       * [ ] Restano fuori dal giro: A1-1 (la decide Tid), C1-1 (aspetta il modello di `target_table`), G-30 (dentro
         Q-S-17)
   * [ ] Q-S-1: il BB del perimetro, i 13 adattatori vivi, il registro (dopo la richiesta al BE, §7)
+    * [x] Censita di nuovo e analizzata sul catalogo di dbdev, in sola lettura; piano in tre passi e scelte
+      D-PE-1 … D-PE-5 per Tid (§5.3, 2026-12-23)
+    * [x] Le scelte di Tid: D-PE-1, D-PE-2, D-PE-3, D-PE-5 accolte; D-PE-4 rivista, gli involucri `COALESCE`
+      escono dentro il giro (2026-12-23)
+    * [x] Il via e il range, da `20261223-77` (Tid, 2026-12-23)
+    * [x] Passo 1 (DB): il BB, i due presidi estesi, i chiamanti del DB sul BB, il ritiro degli adattatori che il
+      BE non chiama (2026-12-23)
+      * [x] Scritto e provato sullo scratch: `20261223-77` … `-86`, il pgTAP del BB, i due presidi con la prova
+        in rosso, pagine e guide (2026-12-23, §5.3 «Esito del passo 1»)
+      * [x] Verifica critica (`/verifica-db`, sessione nuova, 2026-12-23, §5.3 «Verifica critica del passo 1»)
+      * [x] Apply, suite col runner, doc autogenerata (Tid, 2026-12-23)
+      * [x] Commit, su richiesta di Tid (2026-12-23)
+    * [ ] Passo 2 (BE): `via_sr` nel repository dei pagamenti e i due modelli del registro (§7)
+    * [ ] Passo 3 (DB): il ritiro di `via_sr`, delle tre funzioni del registro e delle due tabelle
   * [x] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
     * [x] Il via di Tid alla ripresa, senza YAML (2026-12-23)
     * [x] Censito di nuovo e analizzato sul catalogo di dbdev, in sola lettura; piano e scelte D-TF-1, D-TF-2 per
@@ -325,7 +347,9 @@ Ogni ritiro toglie anche i pgTAP che provano l'oggetto, la pagina `manual/` e le
 
 ✅ **Il primo elenco è ritirato** (`20261221-30` … `-34`, 2026-12-21): esito, censimento e prova nell'archivio, §4.3.
 **Resta**: altre undici policy hanno un COMMENT che nomina un adattatore ancora vivo. Vanno col giro di Q-S-1, che
-ritira quegli adattatori.
+ritira quegli adattatori. ⚠️ Riletto il 2026-12-23 (§5.3 «Esito del passo 1»): sei nominano un adattatore che il
+passo 1 ritira e sono riscritti in `20261223-86`; quattro nominano `via_sr` e vanno col passo 3; uno nomina
+`via_efba`, che resta.
 
 ### 4.4 Building block e sedi uniche
 
@@ -335,7 +359,8 @@ team BE/FE (§7).
 * **Q-S-1, il perimetro.** Un BB al posto dei 13 adattatori vivi e delle composizioni inline; il registro si ritira.
   È un cambio di modello: revoca il §4.4 di `work-done/2026/sviluppo-multi-face-auth.md` (2026-04-18), che ha creato
   `config.scope_policy` e `config.identita_scope_bindings` (`20260418-50`, `-51`) come sede generale degli scope. Il
-  giro ha la sezione «Garanzie ritirate» per le due tabelle. Il BE ne ha due lettori (§7).
+  giro ha la sezione «Garanzie ritirate» per le due tabelle. Il BE ne ha due lettori (§7). ⚠️ Corretto dal §5.3
+  (2026-12-23): gli adattatori che il BB sostituisce sono 12, `via_efba` è un'altra domanda; il piano è in tre passi.
 * ✅ **D-21, il prezzo in attesa sui componenti**, con D-1, D-7 e Q-S-14: `20261221-35` … `-39`, chiuso il
   2026-12-21 (`d97340618`). Il giro, chi scrive sui componenti e la verifica sono nell'archivio, §4.4.
 * ✅ **Le copie nelle check dei documenti: C2-8, C2-9, C2-11** (analisi del 2026-12-22, in sola lettura sul catalogo di
@@ -1344,6 +1369,248 @@ montare) non si salta più: delle tre voci di «Che cosa non è provato» resta 
 superuser e il migrate da zero, che vede la CI. Le righe «Per l'apply» qui sopra sono storia: i segnaposto non ci
 sono e non c'è niente da togliere. Committato su richiesta di Tid lo stesso giorno: il giro è chiuso.
 
+### 5.3 Q-S-1: il censimento alla ripresa e l'analisi (2026-12-23)
+
+Sola lettura sul catalogo di dbdev, a `20261223-76` applicato, e su `backend/`, `frontend/` e `db/pgtap/` in lettura.
+Niente YAML scritto. Sono letture di struttura (corpi, `pg_depend`, policy, COMMENT, vincoli); i conteggi sono fatti
+datati.
+
+**La storia della decisione.** Q-S-1 (Tid, 2026-12-20) non revoca solo il §4.4 di `sviluppo-multi-face-auth`
+(2026-04-18, il registro). Chiude anche due decisioni successive sugli adattatori, che il brief non citava:
+
+* 2026-10-18 (`20261018-32`, `-33`, oggi in linee guida SQL §10.3): le policy smettono di chiamarli e gli adattatori
+  «restano per la domanda su un emittente (verbi, guard, backend)». Q-S-1 la **revoca** per questa metà;
+* 2026-11-07 (revisione di `dbops`, il registro dei modi): gli adattatori restano scritti a mano, e «il loro ritiro,
+  se servirà, è un giro suo con il team BE». Q-S-1 è quel giro: la **completa**.
+
+**Che cosa esiste già.**
+
+| Oggetto | Che cosa garantisce | Presidio |
+| --- | --- | --- |
+| `script.fn_check_user_emittente_scope(utente, emittente)` | la regola del perimetro su un emittente; non risponde mai NULL | `script/test-scope-emittenti-fail-closed-v1` |
+| `script.fn_resolve_emittente_fiscale_id(modo, valore)`, DEFINER, generato dal registro | la strada da una chiave al suo emittente, una per modo; un modo sconosciuto è un errore | `dbops/test-emittente-modi-registro-v1` |
+| `dbops.emittente_modi`, 36 modi | la sede dei modi: `contabile`, che non ha adattatore, c'è già | lo stesso, test 13: ogni modo **letterale passato al risolutore** è nel registro |
+| `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1`, test 5 | nessuna policy chiama un adattatore `fn_scope_ef_whitelist_via_*` per riga | — |
+
+Il BB di Q-S-1 non aggiunge una regola: dà un nome solo alla composizione delle prime due.
+
+**Il censimento regge, con cinque correzioni.**
+
+* **Gli adattatori che sono la composizione sono 12, non 13.** `via_efba` è un'altra domanda: confronta il perimetro
+  in convenzione soggetto-ruolo con `fn_get_ba_emittente_sr_id`, e l'emittente di un conto non è un fatto della riga,
+  quindi non è un modo. Un BB `(utente, modo, valore)` non lo sostituisce. Lo chiama solo
+  `script.trgfn_doc_guard_emittente_ba` (D-PE-2).
+* **Chi li chiama nel DB.** 43 funzioni chiamano uno dei dodici: 31 di `vendite`, 9 di `magazzino`, 3 di
+  `anagrafiche`. ⚠️ Corretto scrivendo il passo 1: la prima stesura ne contava 44, con l'helper
+  `script.fn_pgtap_emittente_sr_operatore`, che però nomina `via_sr` solo in un commento; non si ricrea adesso, il
+  commento si aggiorna quando `via_sr` si ritira (passo 3). Due delle 31 sono `BEGIN ATOMIC`
+  (`vendite.fn_listini_attivi_uom_non_convertibili`, `vendite.fn_prezzi_legame_oltre_la_fine`): il corpo non le
+  mostra, le dà `pg_depend`, e l'adattatore non si lascia togliere finché non sono ricreate. Nessuna vista e nessuna
+  policy li chiama.
+* **La composizione scritta sul posto**: 17 volte in 15 funzioni, 14 di `pagamenti` e
+  `vendite.fn_applica_cancellazione_fondo_fattura`, coi modi `contabile` (9), `fattura` (4), `soggetto_ruolo` (4).
+* **I COMMENT.** Le policy con un COMMENT che nomina un nome da ritirare sono 19, non undici: 11 nominano un
+  adattatore `via_*`, 8 la funzione del registro `fn_scope_ef_whitelist`. Con loro i COMMENT di
+  `config.user_emittenti_fiscali`, di `magazzino.magazzini.emittente_fiscale_id`, di `fn_check_user_emittente_scope`,
+  di `fn_resolve_emittente_fiscale_id` e delle funzioni chiamanti.
+* **Il backend chiama un adattatore solo**, `via_sr`, in un punto solo (§7). Gli altri undici non hanno lettori
+  fuori dal DB: si possono ritirare senza aspettare il BE.
+
+**Due presidi che il BB accecherebbe.** Il test 13 riconosce i modi dal nome del risolutore: una chiamata
+`BB(utente, 'fattura', id)` non la vede, e i 43 chiamanti uscirebbero dal presidio restando verdi. Il test 5 riconosce
+gli adattatori dal nome `fn_scope_ef_whitelist_via_*`: il BB in una policy passerebbe. Tutti e due si estendono al
+nome del BB **nello stesso changeSet che lo crea**, con la prova in rosso.
+
+**Il registro, per il passo 3.** `config.scope_policy` e `config.identita_scope_bindings` non hanno lettori nel DB:
+nessuna vista, nessun corpo (solo un commento in `fn_scope_fornitore_ownership`). Intorno hanno: le due ombre in
+`storico`, le righe in `config/storico_set_storicizza.csv` e in `dbops/storico_scope_policy.csv`, il seed
+`scope_policy.csv` con `20260418-70`, il backfill `80_data/20260418-71` che è `runOnChange` e **scrive** nei legami,
+una policy RLS, i trigger d'automazione. ⚠️ Su un database ricostruito da zero `80_data` gira dopo `00_schema`: il
+ritiro segue il precedente del registro dei canali (`80_data/20261106-62`, `vendite/test-registro-canali-ritirato-v1`),
+non un `DROP` messo dove il seed lo trova già fatto. Il dettaglio si censisce al via del passo 3. ⚠️ Nei pgTAP e nei
+CSV il nome `scope_policy` è quasi sempre `dbops.storico_scope_policy`, un'altra tabella che resta.
+
+**Il piano in tre passi.**
+
+1. **DB.** Il BB, sql `STABLE` `INVOKER` come gli adattatori, coi due presidi estesi, il pgTAP e la pagina. I 43
+   chiamanti e le 15 funzioni con la composizione sul posto passano al BB. Si ritirano gli undici adattatori senza
+   lettori nel backend, coi loro pgTAP, le pagine `manual/`, i COMMENT e le righe delle guide. `via_sr` resta, senza
+   più chiamanti nel DB, per il solo backend.
+2. **BE.** La chiamata passa al BB e i due modelli del registro si tolgono (§7).
+3. **DB.** Si ritirano `via_sr`, le tre funzioni del registro e le due tabelle, con la sezione «Garanzie ritirate».
+
+Il passo 1 ricrea 58 corpi (43 chiamanti e 15 con la composizione sul posto). Ognuno si prende dal catalogo, e la firma si ri-ancora ai suoi `%TYPE`.
+
+**Le scelte per Tid.**
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| D-PE-1 | Nome e firma del BB | `script.fn_scope_ef_via(p_auth_user_id, p_modo, p_valore)`, come nel censimento (B-13) |
+| D-PE-2 | `via_efba` non è la composizione: esce da Q-S-1? | Sì: resta col suo nome e il suo unico chiamante. «Il conto è nel perimetro» ha tre scritture (B-12) ed è un tema del BE, già al §7 |
+| D-PE-3 | Il passo 1 tocca i verbi di annullo e di cambio stato di **tutti** i documenti di vendita (preventivo, offerta, contratto, ordine, DDT, reso, commessa, lotto, listino): è il caso del fermo dei temi trasversali | L'ok esplicito: è la sostituzione di un nome con un pezzo comune, nessuna regola cambia. Un giro solo, scritto e provato per famiglia (magazzino, anagrafiche, pagamenti, vendite) |
+| D-PE-4 | Sette chiamanti avvolgono l'adattatore in `COALESCE(…, false)`, che non serve: la canonica non risponde NULL | ~~Fuori dal giro~~. Rivista il 2026-12-23, sotto: **dentro il giro** |
+| D-PE-5 | Sette verbi del lotto (`fn_annulla_lotto_da_draft`, `fn_riporta_lotto_a_draft`, `fn_cambia_stato_lotto`, `fn_elimina_fattura_da_lotto`, i due `proietta_stato`, `fn_escludi_documento_da_giro`) li nomina anche il passo 2 di [brief-db-fattura-numerata-non-inviata](brief-db-fattura-numerata-non-inviata.md), che aspetta l'ok | L'ordine fra i due giri lo dà Tid. Chi arriva secondo riparte dal catalogo dopo l'apply del primo |
+
+**Le scelte di Tid (2026-12-23).** D-PE-1, D-PE-2, D-PE-3 e D-PE-5 accolte come proposte. Su D-PE-4 Tid chiede
+perché fuori dal giro, e la proposta è **rivista: dentro il giro**. Il motivo dato (la prova per confronto dei
+corpi) era una comodità della sessione, non una ragione: i corpi si ricreano comunque, e un `COALESCE` lasciato lì
+resta un debito che nessun giro riprende. Riletto sul catalogo: gli involucri sono 26 (4 nei controlli
+dell'anagrafica, 14 nei verbi di pagamenti, 8 nei verbi di lotto e fattura; la prima rilettura ne contava 21),
+tutti in corpi che il passo 1 ricrea. Che non servano lo dice la struttura:
+`fn_check_user_emittente_scope` ritorna `fn_scope_ef_perimetro`, che è `perimetro IS NULL OR coalesce(emittente =
+ANY (perimetro), false)` e non risponde NULL per nessun ingresso. Il pgTAP del BB lo fissa (utente NULL, valore
+NULL, chiave che non si risolve, perimetro vuoto), così la garanzia che gli involucri davano a mano passa al BB.
+Un fatto da scrivere nella pagina del BB, che il `COALESCE` non cambia: col perimetro «tutte» (super admin) una
+chiave che non si risolve dà `true`; il «non trovato» lo dice il verbo, non il perimetro. Restano il via e il range.
+
+**Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, 5 guide e 2 note; esiti del censimento del 2026-12-20,
+rilette oggi `architettura-multi-face-auth` §«Il registro delle regole» e linee guida SQL §10.3):
+
+* `architettura-multi-face-auth`, `architettura-permessi-e-autorizzazioni`, `contratto-guc-app`,
+  `risorse-umane-e-accessi`, `storicizzazione-tabelle`: descrivono il registro, che Q-S-1 ritira. **Contraddette, per
+  decisione già presa**: si aggiornano nel passo 3;
+* linee guida SQL §10.3 («gli adattatori restano per la domanda su un emittente») e §2, `gestione-magazzino` (la riga
+  degli adattatori di magazzino): **contraddette, per decisione già presa**: si aggiornano nel passo 1;
+* le note `_identificativo-fiscale` e `_veste-esterna` nominano `via_sr`: coerenti fino al passo 3.
+
+**Ricadute su BE e FE.** Al §7, voce Q-S-1, con l'elenco chiuso. Nel frontend nessuna.
+
+#### Esito del passo 1 (2026-12-23)
+
+Scritto e provato sullo scratch. **Non applicato, non committato.**
+
+**Che cosa c'è.**
+
+| ChangeSet | Che cosa fa |
+| --- | --- |
+| `script/20261223-77` | crea `script.fn_scope_ef_via(utente, modo, valore)`: sql, `STABLE`, `INVOKER`, `COST 5000`, `EXECUTE` all'app |
+| `anagrafiche/20261223-78` | 3 funzioni al BB |
+| `magazzino/20261223-79` | 9 funzioni al BB |
+| `pagamenti/20261223-80` | 14 funzioni al BB (qui c'era la composizione scritta sul posto) |
+| `vendite/20261223-81` … `-84` | 32 funzioni al BB: annullo (7), stato (11), lotto e fattura (8), listino (6, due `BEGIN ATOMIC`) |
+| `script/20261223-85` | ritira gli undici adattatori che il backend non chiama; la preCondition chiede che nessuna funzione e nessuna policy li nomini più |
+| `script/20261223-86` | otto COMMENT che nominavano un adattatore ritirato: sei policy di `vendite`, `config.user_emittenti_fiscali`, `magazzino.magazzini.emittente_fiscale_id` |
+
+* I 58 corpi vengono dal catalogo di dbdev, cambiati nei soli punti della sostituzione: 50 chiamate a un adattatore,
+  17 composizioni sul posto, 26 involucri `COALESCE(…, false)` tolti e un `IS TRUE` in
+  `pagamenti.fn_prenota_fatture_distinta`. La testata viene dall'ultimo changeSet che dichiara la funzione, coi suoi
+  `%TYPE`. 34 COMMENT di funzione sono riscritti al presente, dove nominavano l'adattatore.
+* Restano `via_sr` (lo chiama il backend) e `via_efba` (un'altra domanda, D-PE-2).
+* pgTAP nuovo: `script/test-fn-scope-ef-via-v1` (16 asserzioni: forma, dentro e fuori perimetro, mai `NULL`, ogni
+  modo del registro, modo sbagliato, gli adattatori rimasti, chi scrive la composizione).
+* Presidi estesi: il test 13 di `dbops/test-emittente-modi-registro-v1` legge anche il modo passato al BB (nei corpi
+  fra apici, negli apici raddoppiati di un `format()` e nelle `BEGIN ATOMIC`); il test 5 di
+  `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1` rifiuta il BB in una policy.
+* pgTAP adeguati: `rls/test-rls-lotti-satelliti` e `rls/test-rls-listini-satelliti` (chiamavano un adattatore
+  ritirato), `dbops/test-comment-al-presente-v1` (l'elenco degli oggetti fuori schema).
+* Doc: pagina nuova `script/manual/fn_scope_ef_via`; tolte le pagine `manual/` di `via_commessa`, `via_fattura`,
+  `via_magazzino`; aggiornate quelle di `via_sr`, `via_efba`, `fn_check_user_emittente_scope`, le pagine di
+  magazzino, listino, anagrafiche e coda di stampa che nominavano un adattatore, le note `_identificativo-fiscale` e
+  `_veste-esterna`, le linee guida SQL §10.3, `gestione-magazzino`, `contratto-guc-app`, `api.md` e
+  `api_gestione_code`.
+
+**Un fatto di modello fissato nel test e nella pagina.** L'azienda attiva di sessione restringe chiunque: con lei
+accesa una chiave che non si risolve dà «no» anche al super admin. Senza, al super admin dà «sì». Il COMMENT del BB
+lo dice così.
+
+**Che cosa è provato**, sullo scratch `zeroerp_ruoli`, con `scripts/prova_changeset.py`, in `ROLLBACK`:
+
+* i dieci changeSet girano per intero; dopo `-77` … `-84` la preCondition di `-85` legge 0 (prima 40);
+* per le 58 funzioni, prima e dopo: argomenti, risultato, `SECURITY`, volatilità, `SET`, `COST`, `ROWS`, parallelismo,
+  ACL e proprietario identici; il corpo cambia solo nelle righe della sostituzione; il corpo di partenza dello
+  scratch è uguale a quello di dbdev;
+* la rollback, simulata dall'ultimo al primo, riporta funzioni, COMMENT e adattatori allo stato di partenza (cambia
+  solo l'ordine delle voci nell'ACL degli adattatori ricreati);
+* il pgTAP del BB: 16 su 16; i due presidi: verdi, e **rossi sotto mutazione** (un modo finto in tre forme per il
+  test 13, il BB in una policy per il test 5, il BB che risponde `NULL` per i test 7 e 8 del suo pgTAP);
+* 21 pgTAP di regressione (uno per ogni funzione ricreata che un test nomina, più `test-riferimenti-morti-v1`,
+  `test-catalogo-messaggi-errore-completo`, `test-security-definer-search-path-v1`,
+  `test-definer-senza-public-v1`): nessun rosso nuovo;
+* i guardrail delle forme, dei COMMENT al presente, di `runOnChange`, del preambolo e del testo di catalogo.
+
+**Che cosa NON è provato.**
+
+* La prova gira da proprietario su uno scratch senza dati di dominio: la suite col runner dell'applicazione, su
+  dbdev, è di Tid dopo l'apply. In particolare il pgTAP nuovo crea due aziende e spegne la GUC dell'azienda attiva:
+  col runner va visto.
+* `magazzino.fn_guard_magazzino_nel_perimetro` non è nominata da nessun pgTAP: la esercitano i verbi che la chiamano.
+* ~~Il test 16 del pgTAP del BB non vede una composizione riscritta dentro una `BEGIN ATOMIC`.~~ Chiuso dalla
+  verifica (2026-12-23): il test legge anche `pg_get_function_sqlbody`.
+* La doc autogenerata non è rigenerata: si rigenera dopo l'apply. Fino ad allora i link alla scheda
+  `funzioni/fn_scope_ef_via` puntano a una pagina che non c'è ancora.
+
+**Debito residuo, dichiarato.**
+
+* Il COMMENT di `script.fn_resolve_emittente_fiscale_id` dice «gli adattatori `fn_scope_ef_whitelist_via_*`»: lo
+  scrive il generatore `dbops.fn_genera_risolutori_emittente`, e resta vero finché c'è `via_sr`. Va col passo 3.
+* Cinque policy nominano nel COMMENT `via_sr` (quattro) o `via_efba` (una, `rls_attivita_consumi_ef_whitelist`), e
+  otto la funzione del registro: passo 3.
+* Sette pgTAP nominano un adattatore ritirato in un commento datato, che racconta com'era la policy
+  (`vendite/test-lista-commessa-attivita-fatturata-v1`, `vendite/test-numerazione-guard-coerenza-v1`,
+  `vendite/test-fn-preventivo-ha-residuo-commessa-v1`, `vendite/test-preventivi-approvazione-prezzo`,
+  `rls/test-rls-fatture-residuo`, `rls/test-rls-fatture-stampa-coda`, `script/test-policy-funzioni-cost-v1`): non
+  toccati.
+* `via_sr` resta una seconda scrittura della composizione fino al passo 3.
+* Il COMMENT di `script.fn_check_user_emittente_scope` dice ancora che la usano «gli adapter RLS
+  (`fn_scope_ef_whitelist` e famiglia)» e porta marche di revisione: non nomina il BB, che ora è il suo chiamante
+  principale. Nomina la funzione del registro, quindi si riscrive col passo 3 (aggiunto dalla verifica, 2026-12-23).
+
+**Per l'apply.** I dieci file vanno insieme e nell'ordine dei numeri. D-PE-5: sette verbi del lotto li ricrea
+`vendite/20261223-83`; il cantiere della fattura numerata non inviata, se li tocca dopo, riparte dal catalogo.
+
+#### Verifica critica del passo 1 (2026-12-23)
+
+`/verifica-db` in una sessione nuova. Niente applicato né committato (`databasechangelog` di dbdev e dello scratch
+fermi a `20261223-76`).
+
+**Che cosa è stato riguardato, senza partire dagli strumenti di chi ha scritto.**
+
+* I dieci changeSet rilanciati sullo scratch nell'ordine dei numeri, e il catalogo letto prima e dopo dentro la
+  stessa transazione di prova (`pg_get_functiondef`, attributi di `pg_proc`, ACL, proprietario, COMMENT). Cambiano
+  58 funzioni, e in nessuna cambiano argomenti, risultato, `SECURITY`, volatilità, `SET`, `COST`, `ROWS`,
+  parallelismo, ACL o proprietario. Nei corpi cambiano solo le righe della sostituzione. Spariscono gli undici
+  adattatori, nasce il BB, restano `via_sr` e `via_efba`. La preCondition di `-85` passa da 40 a 0.
+* Ogni chiamata sostituita porta il modo che l'adattatore passava al risolutore: i dodici corpi letti dal catalogo
+  hanno ciascuno il modo del proprio nome (`via_sr` è `soggetto_ruolo`).
+* I 26 involucri `COALESCE` tolti e l'`IS TRUE`: la canonica finisce in `script.fn_scope_ef_perimetro`, che è
+  `perimetro IS NULL OR coalesce(…, false)`, e non risponde `NULL`.
+* L'ordine da zero (linee guida SQL §11.14): `00_schema` e `20_code` girano per numero, quindi `-77` precede i
+  chiamanti e `-85` li segue. Nelle fasi dopo (`80_data`, `90_end`) nessun changeSet pretende un adattatore
+  ritirato: i due che lo nominano lo fanno in un testo e in una rollback.
+* I 34 COMMENT di funzione, parola per parola: cambiano il nome dell'adattatore e le marche di storia.
+* Nomi ritirati fuori dal DB: nessuna chiamata in `backend/`, `frontend/` e nei pgTAP.
+
+**Corretto.**
+
+* `script/test-fn-scope-ef-via-v1`, test 16: leggeva solo `prosrc` e non vedeva una composizione riscritta in una
+  `BEGIN ATOMIC`. Ora legge `coalesce(pg_get_function_sqlbody, prosrc)`. Provato in rosso con un mutante `BEGIN
+  ATOMIC` che riscrive la composizione: cade il solo test 16.
+* `docs/it/backend/vendite/manual/api_fattura_dettaglio.md`: la riga di storia dava `fn_scope_ef_whitelist_via_fattura`
+  senza dire che è ritirato.
+
+**Guide.** `scripts/guide_coinvolte.py` sui dieci changeSet dà 49 guide e 17 note, perché i verbi ricreati sono
+nominati quasi ovunque. Nessuna guida e nessuna nota nomina più un adattatore ritirato, e le regole non cambiano:
+**coerenti**. Restano gli esiti scritti sopra per il registro (passo 3).
+
+**Regressione.** 28 pgTAP sullo scratch, da proprietario: nessun rosso nuovo. ⚠️ In una corsa del lotto il test 16
+è uscito rosso una volta e verde nelle quattro corse successive (da solo, in un lotto piccolo, nel lotto intero),
+senza che niente fosse cambiato in mezzo: non riprodotto e non spiegato. Se col runner esce rosso, è il primo da
+guardare. `pre-commit` sui file del perimetro: verde, tranne `check-i18n-keys`, che è rosso per le chiavi già
+chieste al FE in K-4 e K-5 di [brief-db-fattura-numerata-non-inviata](brief-db-fattura-numerata-non-inviata.md).
+
+**Non rifatto.** La rollback dei dieci changeSet (provata da chi ha scritto) e le tre prove in rosso dei presidi.
+
+#### Dopo l'apply (2026-12-23)
+
+`20261223-77` … `-86` applicati da Tid su dbdev: i dieci sono nel registro dei changeSet, `script.fn_scope_ef_via`
+esiste, e degli adattatori `fn_scope_ef_whitelist_via_*` restano due, `via_sr` e `via_efba` (riletto dal catalogo,
+in sola lettura). pgTAP verdi col runner dell'applicazione (Tid). Doc autogenerata rigenerata (Tid): la scheda
+`funzioni/fn_scope_ef_via` c'è, le undici degli adattatori ritirati non ci sono più. Committato su richiesta di
+Tid, coi soli file di questo giro.
+
+Dei punti lasciati «non provati» nell'esito del passo 1 si chiudono la suite col runner e la doc. Resta aperto
+il debito dichiarato lì, tutto del passo 3. **La richiesta al BE (§7, voce Q-S-1) ora può partire.**
+
 ## 7. Ricadute su BE e FE
 
 Nessuna nel giro 0. Qui restano le richieste aperte; quelle fatte (D-3, G-6, il giro 1b col ritiro della
@@ -1396,7 +1663,21 @@ scorciatoia del super admin, le due segnalazioni dell'area C2) sono nell'archivi
   `pagamenti_repository.py` (riga 1969 al 2026-12-20), e ha i modelli Django delle due tabelle del registro in
   `apps/config/models.py`. La richiesta è «censisci i lettori degli adattatori `via_*` e delle due tabelle», con questi
   due file come elenco di partenza. **Cambia per primo il DB** per il BB (che nasce accanto agli adattatori), **poi il
-  BE** passa al BB e toglie i modelli, **poi il DB** ritira adattatori e tabelle;
+  BE** passa al BB e toglie i modelli, **poi il DB** ritira adattatori e tabelle.
+  **Censito dal DB il 2026-12-23, in lettura** (§5.3): il backend chiama un adattatore solo, `via_sr`, in
+  `backend/apps/pagamenti/db/pagamenti_repository.py`, riga 1969; i due modelli `ScopePolicy` e
+  `IdentitaScopeBinding` stanno in `backend/apps/config/models.py`, righe 379-430, e nessun altro file del backend
+  li nomina. Quattro commenti nominano un nome che si ritira: `apps/anagrafiche/db/titoli_iva_repository.py` riga 21,
+  `apps/vendite/services/vendite_service.py` riga 2018, `apps/core/api/base_views.py` riga 325,
+  `apps/pagamenti/tests/db/test_perimetro_conti_incasso.py` riga 22. Nel frontend niente. La richiesta parte quando
+  il BB è applicato (passo 1), col suo nome.
+  **La richiesta, scritta il 2026-12-23 (parte ad apply fatto).** Il BB è `script.fn_scope_ef_via(utente, modo,
+  valore)`, con `EXECUTE` all'applicazione. Elenco chiuso: (1) in `pagamenti_repository.py` la chiamata
+  `script.fn_scope_ef_whitelist_via_sr(utente, sr)` diventa `script.fn_scope_ef_via(utente, 'soggetto_ruolo', sr)`:
+  stessa risposta, mai `NULL`; (2) i modelli `ScopePolicy` e `IdentitaScopeBinding` si tolgono da
+  `apps/config/models.py`; (3) i quattro commenti nominati sopra prendono il nome nuovo. Gli altri undici adattatori
+  il backend non li chiama: dopo l'apply non esistono più. Quando il BE ha fatto, il DB ritira `via_sr`, le funzioni
+  del registro e le due tabelle (passo 3);
 * **Il codice di invocazione dell'annullo (2026-12-22): richiesta al BE, cambia per primo il DB.** Q-S-21 è rivista
   (§8.1): `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`, `TECNICO`, nasce coi changeSet `20261222-07` e `-08`. Lo sollevano il
   guard di parametro di `script.fn_check_annullo_movimento_titolo_iva`, che prima sollevava `E_PARAMETRO_INVALIDO`, e i

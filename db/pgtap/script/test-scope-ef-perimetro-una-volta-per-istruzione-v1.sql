@@ -75,8 +75,9 @@
 --     riceve il perimetro in UNA sottoquery (non la forma a due, con «IS NULL»)
 --  4) ⭐ il PIANO di ogni tabella con quelle policy: il perimetro in InitPlan,
 --     nessuna funzione della catena nel Filter
---  5) ⭐ nessuna policy chiama un adattatore fn_scope_ef_whitelist_via_* (la
---     canonica per riga, e sotto la policy del padre) ne' uno smistatore delle
+--  5) ⭐ nessuna policy chiama un adattatore fn_scope_ef_whitelist_via_*, ne'
+--     script.fn_scope_ef_via che fa la stessa domanda per ogni chiave (la
+--     canonica per riga, e sotto la policy del padre), ne' uno smistatore delle
 --     note che li chiama (fn_scope_note_*ef_whitelist): l'emittente per riga
 --     lo da' script.fn_resolve_emittente_fiscale_id, il billing account
 --     script.fn_get_ba_emittente_sr_id col perimetro in convenzione SR (giro
@@ -233,9 +234,9 @@ SELECT is(
 -- ============================================================
 SELECT is(
   (SELECT coalesce(string_agg(DISTINCT m[1], ', ' ORDER BY m[1]), '')
-     FROM _pol, regexp_matches(testo, '(fn_scope_ef_whitelist_via_\w+|fn_scope_note_\w*ef_whitelist)\(', 'g') m),
+     FROM _pol, regexp_matches(testo, '(fn_scope_ef_whitelist_via_\w+|fn_scope_ef_via|fn_scope_note_\w*ef_whitelist)\(', 'g') m),
   '',
-  '5) nessuna policy chiama un adattatore via_* ne'' uno smistatore delle note per riga');
+  '5) nessuna policy chiama un adattatore via_*, fn_scope_ef_via ne'' uno smistatore delle note per riga');
 
 -- ============================================================
 -- 6) Le funzioni di scope di controparte per riga. ⚠️ L'elenco e' il DEBITO

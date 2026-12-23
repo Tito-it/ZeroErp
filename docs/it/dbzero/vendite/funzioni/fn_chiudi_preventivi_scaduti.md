@@ -53,7 +53,7 @@ BEGIN
            --   la data operativa resta una sottoquery non correlata, calcolata
            --   una volta per istruzione e non per riga (linee-guida-sql §13.2).
            AND script.fn_validita_finita(p.validita_al, (SELECT script.fn_data_operativa()))
-           AND script.fn_scope_ef_whitelist_via_preventivo(v_utente, p.id)
+           AND script.fn_scope_ef_via(v_utente, 'preventivo', p.id)
          ORDER BY p.id
            FOR UPDATE OF p
     LOOP
@@ -66,7 +66,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_chiudi_preventivi_scaduti()
-IS 'VERBO della scadenza dei preventivi: i preventivi nello stato di emissione (EMESSO, script.fn_stato_emissione_id) con validita_al passata (< script.fn_data_operativa(): validita_al e'' l''ultimo giorno valido; NULL non scade), nel perimetro dell''utente della sessione (script.fn_scope_ef_whitelist_via_preventivo: DEFINER, la RLS non c''e''), presi FOR UPDATE, passano allo stato di scadenza (script.fn_stato_scadenza_id, oggi SCADUTO) dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta; il guard di transizione giudica la matrice, dove EMESSO -> SCADUTO e'' di processo). Passaggio di processo per causa (la data): niente prima riga, nessuna azione. Nessun parametro: chiude solo cio'' che la chiusura per scadenza chiuderebbe. Dichiarato in dbops.automazione_chiusura_scadenze.verbo_chiusura: lo chiama dbops.fn_apply_chiusura_scadenze. Gemello di vendite.fn_cessa_contratti_scaduti. Ritorna quanti preventivi ha portato allo stato di scadenza. EXECUTE solo all''applicazione.';
+IS 'VERBO della scadenza dei preventivi: i preventivi nello stato di emissione (EMESSO, script.fn_stato_emissione_id) con validita_al passata (< script.fn_data_operativa(): validita_al e'' l''ultimo giorno valido; NULL non scade), nel perimetro dell''utente della sessione (script.fn_scope_ef_via, modo preventivo: DEFINER, la RLS non c''e''), presi FOR UPDATE, passano allo stato di scadenza (script.fn_stato_scadenza_id, oggi SCADUTO) dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta; il guard di transizione giudica la matrice, dove EMESSO -> SCADUTO e'' di processo). Passaggio di processo per causa (la data): niente prima riga, nessuna azione. Nessun parametro: chiude solo cio'' che la chiusura per scadenza chiuderebbe. Dichiarato in dbops.automazione_chiusura_scadenze.verbo_chiusura: lo chiama dbops.fn_apply_chiusura_scadenze. Gemello di vendite.fn_cessa_contratti_scaduti. Ritorna quanti preventivi ha portato allo stato di scadenza. EXECUTE solo all''applicazione.';
 ```
 
 </div>

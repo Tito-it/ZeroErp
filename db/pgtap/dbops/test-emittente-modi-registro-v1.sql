@@ -37,6 +37,7 @@
 --  11)   un modo sconosciuto: E_PARAMETRO_INVALIDO, coi modi del registro nel messaggio
 --  12)   un registro con una colonna che non c'e': E_EMITTENTE_MODI_INVALIDO, col modo nominato
 --  13)   PRESIDIO: ogni modo letterale dei montaggi del guard, delle funzioni e delle policy e' nel registro
+--        (i modi passati ai due risolutori e a script.fn_scope_ef_via, che lo gira al risolutore)
 --  14)   PRESIDIO: ogni bersaglio su una tabella col guard dichiara la via e la colonna del guard
 --  15)   padre non e' una via (FK verso il registro)
 --  16)   magazzino si', che il CHECK di prima non ammetteva
@@ -189,6 +190,17 @@ SELECT is_empty(
                    'fn_resolve_emittente_(?:fiscale|sr)_id\s*\(\s*''([a-z_]+)''', 'g') AS m
            WHERE p.oid NOT IN ('script.fn_resolve_emittente_fiscale_id(text, bigint)'::regprocedure,
                                'script.fn_resolve_emittente_sr_id(text, bigint)'::regprocedure)
+          UNION ALL
+          -- il modo letterale passato a script.fn_scope_ef_via, che lo gira al
+          --   risolutore: nei corpi fra apici (anche raddoppiati, dentro un
+          --   format()) e nelle BEGIN ATOMIC, che non hanno prosrc. Il nome
+          --   si cerca senza schema: il testo di una ATOMIC lo perde.
+          SELECT m[1], p.oid::regprocedure::text
+            FROM pg_catalog.pg_proc p
+           CROSS JOIN LATERAL regexp_matches(
+                   coalesce(pg_catalog.pg_get_function_sqlbody(p.oid),
+                            dbops.fn_testo_senza_commenti(p.prosrc)),
+                   'fn_scope_ef_via\s*\(\s*(?:[^(),'']|\([^()]*\))*,\s*''{1,2}([a-z_]+)''', 'g') AS m
           UNION ALL
           SELECT m[1], format('policy %s su %s.%s', pol.policyname, pol.schemaname, pol.tablename)
             FROM pg_catalog.pg_policies pol

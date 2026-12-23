@@ -1,6 +1,6 @@
 # Guida — Contratto GUC `app.*`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: backend Django (authentication class, middleware), autori di funzioni DB e policy RLS
 >
@@ -333,8 +333,8 @@ Attenzione al **primo parametro**, perché le due famiglie non concordano:
 
 Il perimetro si calcola **una volta per istruzione**, in una sottoquery della policy, e il confronto con la riga è
 una funzione senza letture. Prendono lo stesso primo parametro anche
-funzioni che nessuna policy chiama: `fn_check_user_emittente_scope` e gli adattatori `fn_scope_ef_whitelist_via_*`
-(l'`auth_user`) servono al guard di scrittura e ai verbi; `fn_scope_ef_whitelist` (l'`auth_user`),
+funzioni che nessuna policy chiama: `fn_check_user_emittente_scope` e `fn_scope_ef_via`, che la compone col risolutore
+(l'`auth_user`), servono al guard di scrittura e ai verbi; `fn_scope_ef_whitelist` (l'`auth_user`),
 `fn_scope_ba_ownership` e `fn_scope_fornitore_ownership` (l'identità) restano solo come voci del registro
 `config.scope_policy`, che nessuno legge.
 

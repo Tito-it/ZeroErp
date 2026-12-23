@@ -82,7 +82,7 @@ BEGIN
     -- policy di vendite.fatturazione_lotti, rimessa qui perche' il verbo
     -- legge da proprietario. Fuori perimetro il lotto «non c'e'», come un
     -- lotto che non esiste, e prima di dire qualunque cosa sul suo stato.
-    IF NOT COALESCE(script.fn_scope_ef_whitelist_via_lotto(v_utente, p_lotto_id), false) THEN
+    IF NOT script.fn_scope_ef_via(v_utente, 'lotto', p_lotto_id) THEN
         PERFORM script.fn_log_and_raise_error(
             'vendite', 'fn_riporta_lotto_a_draft', 'E_LOTTO_NON_TROVATO',
             jsonb_build_object('detail', 'lotto inesistente o fuori perimetro', 'lotto_id', p_lotto_id),
@@ -96,7 +96,7 @@ BEGIN
     IF EXISTS (SELECT 1
                  FROM vendite.fatturazione_lotti_fatture lf
                 WHERE lf.lotto_id = p_lotto_id
-                  AND NOT COALESCE(script.fn_scope_ef_whitelist_via_fattura(v_utente, lf.fattura_id), false)) THEN
+                  AND NOT script.fn_scope_ef_via(v_utente, 'fattura', lf.fattura_id)) THEN
         PERFORM script.fn_log_and_raise_error(
             'vendite', 'fn_riporta_lotto_a_draft', 'E_LOTTO_NON_TROVATO',
             jsonb_build_object('detail', 'lotto con fatture fuori perimetro', 'lotto_id', p_lotto_id),

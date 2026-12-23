@@ -47,7 +47,7 @@ BEGIN
       INTO v_stato_da
       FROM vendite.fatture f
      WHERE f.id = p_fattura_id
-       AND script.fn_scope_ef_whitelist_via_fattura(v_utente, f.id)
+       AND script.fn_scope_ef_via(v_utente, 'fattura', f.id)
        FOR UPDATE OF f;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -87,7 +87,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_fattura_proietta_stato(p_fattura_id bigint, p_stato_doc_fiscale_id bigint)
-IS 'Il verbo della FATTURA (F-1, Q-F3): lo stato fiscale di una fattura, scritto dalla pipeline che ne e'' la causa. Oggi le righe della fattura in config.stati_doc_fiscale_transizioni (solo_fattura) sono tutte di processo, quindi il verbo e'' di processo: la sola scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta), senza la prima riga. Regola: lo stato che la fattura ha gia'' = no-op; un passaggio la cui riga e'' manuale (script.fn_doc_passaggio) non si scrive da qui (E_LOTTO_PARAMETRO_NON_COERENTE, parametro passaggio_manuale): e'' di un verbo con la prima riga, che arrivera'' con l''esito SDI; il resto lo giudica il guard di transizione vendite.trgfn_fatture_guard_stato. Chiamanti: vendite.fn_sync_lotto_fatture_stato (la fattura segue il lotto), vendite.fn_numera_fattura_opz_emessa, vendite.fn_close_giornaliero_lotto. SECURITY DEFINER con search_path bloccato: la fattura FOR UPDATE col predicato della policy (script.fn_scope_ef_whitelist_via_fattura; fuori perimetro E_FATTURA_NON_TROVATA). EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §15 (F-1, Q-F3, Tid 2026-10-27).';
+IS 'Il verbo della FATTURA: lo stato fiscale di una fattura, scritto dalla pipeline che ne e'' la causa. Oggi le righe della fattura in config.stati_doc_fiscale_transizioni (solo_fattura) sono tutte di processo, quindi il verbo e'' di processo: la sola scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta), senza la prima riga. Regola: lo stato che la fattura ha gia'' = no-op; un passaggio la cui riga e'' manuale (script.fn_doc_passaggio) non si scrive da qui (E_LOTTO_PARAMETRO_NON_COERENTE, parametro passaggio_manuale): e'' di un verbo con la prima riga, che arrivera'' con l''esito SDI; il resto lo giudica il guard di transizione vendite.trgfn_fatture_guard_stato. Chiamanti: vendite.fn_sync_lotto_fatture_stato (la fattura segue il lotto), vendite.fn_numera_fattura_opz_emessa, vendite.fn_close_giornaliero_lotto. SECURITY DEFINER con search_path bloccato: la fattura FOR UPDATE col perimetro dell''operatore (script.fn_scope_ef_via, modo fattura; fuori perimetro E_FATTURA_NON_TROVATA). EXECUTE solo all''applicazione.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_gestione_veste`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,7 +11,7 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_guard_livello](/dbzero/script/funzioni/fn_guard_livello) — il livello sull'oggetto
-> * [script.fn_scope_ef_whitelist_via_sr](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_sr) — l'azienda nel perimetro
+> * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) (modo `soggetto_ruolo`) — l'azienda nel perimetro
 > * [script.fn_guard_super_admin](/dbzero/script/funzioni/fn_guard_super_admin) — la veste dell'operatore
 > * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) — l'invito
 > * [anagrafiche.fn_revoca_veste](/dbzero/anagrafiche/funzioni/fn_revoca_veste) — la revoca

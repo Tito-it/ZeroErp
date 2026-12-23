@@ -368,7 +368,7 @@ sono incluse (lì non c'è niente di nascosto da dichiarare).
   `CHECK` gemelli sulle due code: **la** sede del criterio di archiviabilità e
   degli scrittori di `archiviato_il`/`archiviato_da`.
 - Policy RLS `rls_fatture_stampa_coda_ef_whitelist` (`FOR ALL`, scope delegato
-  alla testata via `script.fn_scope_ef_whitelist_via_fattura`), armata il
+  alla testata: l'emittente della fattura dal risolutore, confrontato col perimetro), armata il
   2026-09-04.
 - Seed `ui.lista_colonna`: **712** (colonna `azioni` sulla lista 35 — senza,
   il kebab della coda stampa non avrebbe dove attaccarsi), **713**/**714**

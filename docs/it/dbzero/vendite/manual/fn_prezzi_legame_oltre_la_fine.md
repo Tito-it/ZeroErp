@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_prezzi_legame_oltre_la_fine`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 >
 > * [catalogo.fn_chiudi_legame_distinta](/dbzero/catalogo/funzioni/fn_chiudi_legame_distinta) — il verbo che chiude legame e prezzi
 > * [script.fn_check_legame_distinta_chiudibile](/dbzero/script/funzioni/fn_check_legame_distinta_chiudibile) — i motivi che vietano, letti da qui
-> * [script.fn_scope_ef_whitelist_via_listino_versione](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_listino_versione) — il perimetro, la regola della policy delle righe
+> * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) — il perimetro dell'operatore, modo `listino_versione`
 
 ---
 
@@ -56,8 +56,8 @@ mostra a ciascuno solo i suoi. Chi chiude un legame deve però sapere che ci son
 chiusura li toccherebbe.
 
 Per questo la funzione è `SECURITY DEFINER` e legge tutti i prezzi, ma di quelli fuori dal perimetro restituisce
-solo che esistono e il loro esito: `nel_perimetro = false`, e tutte le altre colonne vuote. Il perimetro è la regola
-della policy delle righe, `script.fn_scope_ef_whitelist_via_listino_versione`. L'ordine mette prima le righe nel
+solo che esistono e il loro esito: `nel_perimetro = false`, e tutte le altre colonne vuote. Il perimetro è lo stesso
+della policy delle righe, chiesto con `script.fn_scope_ef_via` (modo `listino_versione`). L'ordine mette prima le righe nel
 perimetro.
 
 ---

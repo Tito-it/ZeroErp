@@ -23,7 +23,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1
                      FROM magazzino.magazzini mg
                     WHERE mg.id = p_magazzino_id
-                      AND script.fn_scope_ef_whitelist_via_magazzino(p_auth_user_id, mg.id)) THEN
+                      AND script.fn_scope_ef_via(p_auth_user_id, 'magazzino', mg.id)) THEN
         PERFORM script.fn_log_and_raise_error(
             'magazzino', p_porta, 'E_MAG_MAGAZZINO_NON_TROVATO',
             jsonb_build_object('magazzino_id', p_magazzino_id),
@@ -34,7 +34,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_guard_magazzino_nel_perimetro(p_magazzino_id bigint, p_auth_user_id integer, p_porta text)
-IS 'Guard: il magazzino esiste ed e'' nel perimetro dell''utente (script.fn_scope_ef_whitelist_via_magazzino, il predicato della policy), altrimenti E_MAG_MAGAZZINO_NON_TROVATO, senza dire se non esiste o non e'' suo. p_porta e'' la funzione che rifiuta: il log e'' suo. Serve ai verbi SECURITY DEFINER che fanno nascere qualcosa dentro un magazzino (un''ubicazione, la testata di un documento interno), dove la RLS non filtra. Non controlla il permesso: lo ha gia'' controllato il verbo. INVOKER.';
+IS 'Guard: il magazzino esiste ed e'' nel perimetro dell''utente (script.fn_scope_ef_via, modo magazzino), altrimenti E_MAG_MAGAZZINO_NON_TROVATO, senza dire se non esiste o non e'' suo. p_porta e'' la funzione che rifiuta: il log e'' suo. Serve ai verbi SECURITY DEFINER che fanno nascere qualcosa dentro un magazzino (un''ubicazione, la testata di un documento interno), dove la RLS non filtra. Non controlla il permesso: lo ha gia'' controllato il verbo. INVOKER.';
 ```
 
 </div>
