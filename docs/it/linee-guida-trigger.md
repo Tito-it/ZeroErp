@@ -1,6 +1,6 @@
 # Linee guida Trigger (PostgreSQL + Liquibase)
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: chi scrive o modifica un trigger o una funzione trigger
 >
@@ -276,6 +276,11 @@ proposito. Un dato di dominio, invece, passa dai trigger.
   riga da una strada può non vedere il padre dell'altra, e il guard che lo legge da invocante tace.
   Ogni guard su una tabella così si rilegge per ciascuna strada della policy, e si prova con il
   ruolo dell'applicazione: da proprietario la row level security non c'è.
+* ⛔ **Una funzione trigger `SECURITY DEFINER` non si esegue da nessun ruolo tranne il
+  proprietario.** L'`EXECUTE` di una funzione trigger serve solo a montarla, e chi la monta su una
+  tabella sua la fa girare come proprietario. Lo toglie il loop dei grant, per specie, a ogni
+  passata `ci_apply`: chi ne scrive una nuova non aggiunge niente a nessun elenco
+  ([linee guida SQL §11.8](linee-guida-sql.md)).
 * ⛔ **Un trigger che scrive una colonna lucchettata non la «difende».** Riassegnare
   `NEW.colonna := OLD.colonna` «per sicurezza» annulla anche le scritture che passano dalla porta del
   lucchetto (`zeroerp.allow_lock_columns_override`), e lo fa senza errore. A parità di condizione

@@ -1,0 +1,1381 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PERIMETRO DAL BUILDING BLOCK: VENDITE, I VERBI D'ANNULLO
+#   Brief: brief-db-revisione-script §5.3 (Q-S-1, passo 1; D-PE-1 … D-PE-5, Tid 2026-12-23).
+#
+#   «L'utente vede l'emittente di questa chiave?» ha un nome solo,
+#   script.fn_scope_ef_via(utente, modo, valore), nato in 20261223-77. Qui passano al BB
+#   7 chiamate a un adattatore script.fn_scope_ef_whitelist_via_*.
+#   Nessuna regola cambia: stessi modi, stessi rifiuti, stessi codici. Dove il COMMENT
+#   nominava l'adattatore, nomina il BB e il modo.
+#
+#   Corpo: il vivo di dbdev, cambiato nei soli punti detti. Testata: l'ultimo changeSet
+#   che la dichiara, con i suoi %TYPE e le sue clausole (SECURITY, SET, COST, ROWS).
+#     vendite.fn_annulla_preventivo  (testata: 20261123-24; COMMENT)
+#     vendite.fn_annulla_offerta  (testata: 20261123-24; COMMENT)
+#     vendite.fn_annulla_contratto  (testata: 20261123-24; COMMENT)
+#     vendite.fn_annulla_ordine  (testata: 20261123-24; COMMENT)
+#     vendite.fn_annulla_ddt  (testata: 20261123-24; COMMENT)
+#     vendite.fn_annulla_reso  (testata: 20261211-19)
+#     vendite.fn_annulla_commessa  (testata: 20261123-24; COMMENT)
+# La rollback rimette corpo e COMMENT che il changeSet ha trovato (vivo di dbdev).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261223-81-update-perimetro-dal-bb-annullo-documenti-mctit.yaml
+
+  - changeSet:
+      id: 20261223-81-update-perimetro-dal-bb-annullo-documenti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il perimetro dell'operatore su una chiave si chiede a script.fn_scope_ef_via: 7 funzioni di
+        vendite lasciano gli adattatori via_* e la composizione scritta sul posto. Comportamento invariato.
+        Brief: brief-db-revisione-script §5.3, Q-S-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_preventivo(
+                  p_preventivo_id     vendite.preventivi.id%TYPE,
+                  p_legami_confermati integer DEFAULT NULL)
+               RETURNS integer
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- =========================================================
+              -- Scopo: annullare un preventivo. Con legami: conferma e ritiro
+              --   dal BB vendite.fn_documento_ritira_legami, poi lo stato.
+              --   p_legami_confermati e' un CONTEGGIO: tipo nudo. Vedi
+              --   l'intestazione del changeSet.
+              -- Ritorna: i legami confermati (0 se non ce n'erano).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_trovato boolean;
+                  -- CONTEGGIO dei legami confermati.
+                  v_legami  integer;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_preventivo');
+
+                  -- 1. Parametri.
+                  IF p_preventivo_id IS NULL OR p_preventivo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_preventivo',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_preventivo_id', p_preventivo_id),
+                          NULL::uuid, 'vendite.fn_annulla_preventivo',
+                          'p_preventivo_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.preventivi t
+                   WHERE t.id = p_preventivo_id
+                     AND script.fn_scope_ef_via(v_utente, 'preventivo', t.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_preventivo',
+                          'E_PREV_NOT_FOUND', jsonb_build_object('id', p_preventivo_id), NULL::uuid,
+                          p_preventivo_id::text);
+                  END IF;
+
+                  -- 3. Conferma e ritiro: il BB apre la porta e la lascia aperta.
+                  v_legami := vendite.fn_documento_ritira_legami('PREVENTIVO', p_preventivo_id, p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato (rev 2026-10-25, 20261025-43:
+                  --    firma senza p_user). I guard della tabella fanno il resto:
+                  --    matrice, freni (righe di commessa EMESSA, figli vivi), avviso.
+                  --    L'azione del passaggio (emetti_preventivo sull'annullo
+                  --    dell'emesso e dell'accettato) la chiede la sua prima riga.
+                  --    rev 2026-10-25 (20261025-77): lo stato d'annullo dal
+                  --    vocabolario, non dal letterale.
+                  PERFORM vendite.fn_cambia_stato_preventivo(
+                      p_preventivo_id,
+                      script.fn_doc_stato_codice('vendite.preventivi'::regclass,
+                                                 script.fn_stato_abortito_id('vendite.preventivi'::regclass)));
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+
+                  RETURN v_legami;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_preventivo(bigint, integer) IS
+                'VERBO: annulla un preventivo. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_via, modo preventivo; fuori perimetro E_PREV_NOT_FOUND). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''PREVENTIVO'', id): righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato passa ad ANNULLATO dal verbo di stato vendite.fn_cambia_stato_preventivo (la riga del passaggio chiede emetti_preventivo sull''annullo dell''emesso e dell''accettato; i guard della tabella applicano matrice e freni) e la porta del ritiro si chiude. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato: la porta del ritiro vuole il proprietario. EXECUTE solo all''app. Lo stato d''annullo viene dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice).';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_offerta(
+                  p_offerta_id        vendite.offerte_commerciali.id%TYPE,
+                  p_motivazione       vendite.offerte_commerciali.motivazione_rifiuto%TYPE,
+                  p_legami_confermati integer DEFAULT NULL)
+               RETURNS integer
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- =========================================================
+              -- Scopo: annullare un'offerta. Con legami (la revisione
+              --   precedente che torna emessa): conferma dal BB
+              --   vendite.fn_documento_ritira_legami, poi lo stato col verbo
+              --   di stato, che chiede la motivazione.
+              --   p_legami_confermati e' un CONTEGGIO: tipo nudo. Vedi
+              --   l'intestazione del changeSet.
+              -- Ritorna: i legami confermati (0 se non ce n'erano).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_trovato boolean;
+                  -- CONTEGGIO dei legami confermati.
+                  v_legami  integer;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_offerta');
+
+                  -- 1. Parametri.
+                  IF p_offerta_id IS NULL OR p_offerta_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_offerta',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_offerta_id', p_offerta_id),
+                          NULL::uuid, 'vendite.fn_annulla_offerta',
+                          'p_offerta_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.offerte_commerciali t
+                   WHERE t.id = p_offerta_id
+                     AND script.fn_scope_ef_via(v_utente, 'offerta', t.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_offerta',
+                          'E_OFFERTA_NON_TROVATA', jsonb_build_object('id', p_offerta_id), NULL::uuid,
+                          p_offerta_id::text);
+                  END IF;
+
+                  -- 3. Prima cio' che vieta, poi la conferma: il BB apre la
+                  --    porta e la lascia aperta.
+                  v_legami := vendite.fn_documento_ritira_legami('OFFERTA_COMMERCIALE', p_offerta_id,
+                                                                 p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato, con la motivazione (O-3):
+                  --    lo stato d'annullo dal vocabolario. La prima riga del
+                  --    verbo dice lo stato che ha gia' e l'azione (emetti_offerta
+                  --    sull'annullo dell'accettata); i guard della tabella fanno
+                  --    il resto: matrice, documenti vivi, avviso.
+                  PERFORM vendite.fn_cambia_stato_offerta(
+                      p_offerta_id,
+                      script.fn_doc_stato_codice('vendite.offerte_commerciali'::regclass,
+                                                 script.fn_stato_abortito_id('vendite.offerte_commerciali'::regclass)),
+                      p_motivazione);
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+
+                  RETURN v_legami;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_offerta(bigint, text, integer) IS
+                'VERBO d''annullo dell''offerta. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_via, modo offerta; fuori perimetro E_OFFERTA_NON_TROVATA). Dal BB vendite.fn_documento_ritira_legami: prima cio'' che vieta (script.fn_check_offerta_annullabile: un contratto o un ordine vivo nato dall''offerta, E_OFFERTA_ANNULLO_CON_DOCUMENTI_VIVI), poi la conferma: chi annulla DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''OFFERTA_COMMERCIALE'', id): la revisione precedente, superata, che torna emessa); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato d''annullo (dal vocabolario) col verbo di stato vendite.fn_cambia_stato_offerta, con la motivazione (obbligatoria: E_OFFERTA_MOTIVAZIONE_OBBLIGATORIA) e l''azione del passaggio (emetti_offerta sull''annullo dell''accettata); la revisione precedente torna emessa dalla proiezione vendite.fn_offerta_proietta_stato_revisione. Poi la porta del ritiro si chiude. UNA transazione. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''app.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_contratto(
+                  p_contratto_id      vendite.contratti.id%TYPE,
+                  p_legami_confermati integer DEFAULT NULL)
+               RETURNS integer
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- =========================================================
+              -- Scopo: annullare un contratto. Con legami: conferma e ritiro
+              --   dal BB vendite.fn_documento_ritira_legami, poi lo stato.
+              --   p_legami_confermati e' un CONTEGGIO: tipo nudo. Vedi
+              --   l'intestazione del changeSet.
+              -- Ritorna: i legami confermati (0 se non ce n'erano).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_trovato boolean;
+                  -- CONTEGGIO dei legami confermati.
+                  v_legami  integer;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_contratto');
+
+                  -- 1. Parametri.
+                  IF p_contratto_id IS NULL OR p_contratto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_contratto',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_contratto_id', p_contratto_id),
+                          NULL::uuid, 'vendite.fn_annulla_contratto',
+                          'p_contratto_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.contratti t
+                   WHERE t.id = p_contratto_id
+                     AND script.fn_scope_ef_via(v_utente, 'contratto', t.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_contratto',
+                          'E_CONTRATTO_NON_TROVATO', jsonb_build_object('id', p_contratto_id), NULL::uuid,
+                          p_contratto_id::text);
+                  END IF;
+
+                  -- 3. Conferma e ritiro: il BB apre la porta e la lascia aperta.
+                  v_legami := vendite.fn_documento_ritira_legami('CONTRATTO', p_contratto_id, p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato (rev 2026-10-26, 20261026-09):
+                  --    lo stato d'annullo dal vocabolario, non dal letterale. I guard
+                  --    della tabella fanno il resto: matrice, freni (righe di
+                  --    commessa EMESSA, figli vivi), avviso. La prima riga del verbo
+                  --    dice lo stato che ha gia' (E_DOC_GIA_NELLO_STATO).
+                  PERFORM vendite.fn_cambia_stato_contratto(
+                      p_contratto_id,
+                      script.fn_doc_stato_codice('vendite.contratti'::regclass,
+                                                 script.fn_stato_abortito_id('vendite.contratti'::regclass)));
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+
+                  RETURN v_legami;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_contratto(bigint, integer) IS
+                'VERBO: annulla un contratto. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_via, modo contratto; fuori perimetro E_CONTRATTO_NON_TROVATO). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''CONTRATTO'', id): offerta d''origine, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato passa ad ANNULLATO (i guard della tabella applicano matrice e freni) e la porta del ritiro si chiude. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato: la porta del ritiro vuole il proprietario. EXECUTE solo all''app. Lo stato lo scrive il verbo di stato vendite.fn_cambia_stato_contratto (porta, prima riga comune), e lo stato d''annullo si legge dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice).';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_ordine(
+                  p_ordine_id         vendite.ordini.id%TYPE,
+                  p_legami_confermati integer DEFAULT NULL)
+               RETURNS integer
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+
+              -- =========================================================
+              -- Scopo: annullare un ordine. Con legami: conferma e ritiro
+              --   dal BB vendite.fn_documento_ritira_legami, poi lo stato.
+              --   p_legami_confermati e' un CONTEGGIO: tipo nudo. Vedi
+              --   l'intestazione del changeSet.
+              -- Ritorna: i legami confermati (0 se non ce n'erano).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_trovato boolean;
+                  -- CONTEGGIO dei legami confermati.
+                  v_legami  integer;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_ordine');
+
+                  -- 1. Parametri.
+                  IF p_ordine_id IS NULL OR p_ordine_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_ordine',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_ordine_id', p_ordine_id),
+                          NULL::uuid, 'vendite.fn_annulla_ordine',
+                          'p_ordine_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.ordini t
+                   WHERE t.id = p_ordine_id
+                     AND script.fn_scope_ef_via(v_utente, 'ordine', t.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_ordine',
+                          'E_ORD_NOT_FOUND', jsonb_build_object('id', p_ordine_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 3. Conferma e ritiro: il BB apre la porta e la lascia aperta.
+                  v_legami := vendite.fn_documento_ritira_legami('ORDINE_VENDITA', p_ordine_id, p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato (rev 2026-10-25, 20261025-76):
+                  --    lo stato d'annullo dal vocabolario, non dal letterale. I guard
+                  --    della tabella fanno il resto: matrice, freni (righe di
+                  --    commessa EMESSA, figli vivi), avviso. L'azione del passaggio
+                  --    (emetti_ordine sull'annullo del confermato) la chiede la sua
+                  --    prima riga.
+                  PERFORM vendite.fn_cambia_stato_ordine(
+                      p_ordine_id,
+                      script.fn_doc_stato_codice('vendite.ordini'::regclass,
+                                                 script.fn_stato_abortito_id('vendite.ordini'::regclass)));
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+
+                  RETURN v_legami;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_ordine(bigint, integer) IS
+                'VERBO: annulla un ordine. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_via, modo ordine; fuori perimetro E_ORD_NOT_FOUND). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''ORDINE_VENDITA'', id): righe di preventivo, offerta d''origine, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato passa ad ANNULLATO (i guard della tabella applicano matrice e freni) e la porta del ritiro si chiude. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato: la porta del ritiro vuole il proprietario. EXECUTE solo all''app. Lo stato lo scrive il verbo di stato vendite.fn_cambia_stato_ordine (porta, permesso del passaggio: emetti_ordine sull''annullo del confermato), e lo stato d''annullo si legge dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice).';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_ddt(
+                  p_ddt_id            vendite.ddt.id%TYPE,
+                  p_legami_confermati integer DEFAULT NULL)
+              RETURNS TABLE(
+                  movimento_id magazzino.movimenti.id%TYPE,
+                  prelievo_id  vendite.ddt_righe_prelievi.id%TYPE,
+                  qta          magazzino.movimenti.qta%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+
+              #variable_conflict use_column
+              -- =========================================================
+              -- Scopo: annullare una bolla. Con legami: conferma e ritiro dal
+              --   BB vendite.fn_documento_ritira_legami, poi lo stato dal verbo
+              --   di stato. p_legami_confermati e' un CONTEGGIO: tipo nudo.
+              --   Vedi l'intestazione del changeSet.
+              -- Ritorna: i movimenti di storno del verbo di stato (nessuno se
+              --   la bolla non muove merce).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_trovato boolean;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_ddt');
+
+                  -- 1. Parametri.
+                  IF p_ddt_id IS NULL OR p_ddt_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_ddt',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_ddt_id', p_ddt_id),
+                          NULL::uuid, 'vendite.fn_annulla_ddt',
+                          'p_ddt_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.ddt d
+                   WHERE d.id = p_ddt_id
+                     AND script.fn_scope_ef_via(v_utente, 'ddt', d.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_ddt',
+                          'E_DDT_NOT_FOUND', jsonb_build_object('ddt_id', p_ddt_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 3. Conferma e ritiro: il BB apre la porta e la lascia aperta.
+                  PERFORM vendite.fn_documento_ritira_legami('DDT_VENDITA', p_ddt_id, p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato: matrice, permesso, storno. Lo stato
+                  --    di annullo e' quello che il vocabolario marca (is_abortito; rev
+                  --    2026-11-14, giro 6d), come in vendite.fn_annulla_ordine.
+                  RETURN QUERY
+                      SELECT c.movimento_id, c.prelievo_id, c.qta
+                        FROM vendite.fn_cambia_stato_ddt(
+                                 p_ddt_id,
+                                 script.fn_doc_stato_codice('vendite.ddt'::regclass,
+                                                            script.fn_stato_abortito_id('vendite.ddt'::regclass))) AS c;
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_ddt(bigint, integer) IS
+                'VERBO: annulla una bolla. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_via, modo ddt; fuori perimetro E_DDT_NOT_FOUND). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma dichiara quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''DDT_VENDITA'', id): legami con ordini e resi, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato da vendite.fn_cambia_stato_ddt (matrice, permesso emetti_ddt sull''annullo di una emessa, storno del magazzino), verso lo stato di annullo che il vocabolario marca (is_abortito, script.fn_stato_abortito_id); ne restituisce i movimenti, e la porta del ritiro si chiude. Una transazione. Una bolla senza legami non ha niente da confermare. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''app.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_reso(p_reso_id vendite.resi.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- rev 2026-11-14 (brief-db-stati-documento-dal-vocabolario, giro 6e): la destinazione e' lo stato
+              --   di annullo (script.fn_stato_abortito_id); E_RESO_STATO_NON_ANNULLABILE dove
+              --   la matrice non ha il passaggio (script.fn_doc_passaggio); lo storno se lo
+              --   stato di partenza e' quello di emissione. Dove sotto si legge DRAFT,
+              --   CONFERMATO o ANNULLATO, vale lo stato che il vocabolario e la matrice
+              --   dicono.
+              -- ⭐ rev 2026-09-28 (brief-db-magazzino-lotto-3-bis-carico-da-reso, D-3b-f):
+              --   VERBO del modello «una scrittura = un verbo». SECURITY DEFINER con
+              --   search_path bloccato (ogni nome qui dentro e' qualificato), testata presa
+              --   FOR UPDATE con il predicato della policy nella WHERE (fuori perimetro:
+              --   E_RESO_NOT_FOUND, no-leak, come prima sotto RLS).
+              -- ⭐ rev 2026-10-25 (20261025-18, brief-modello-documento-vendita §7): il
+              --   permesso dalla riga del passaggio (script.fn_guard_passaggio:
+              --   CONFERMATO -> ANNULLATO chiede conferma_reso, DRAFT -> ANNULLATO il solo
+              --   permesso sul documento, M-4), prima di qualunque scrittura; lo stato del
+              --   reso e quello della bolla dalla scrittura comune (script.fn_doc_scrivi_stato),
+              --   attraverso la porta.
+              -- rev 2026-11-03 (20261103-32, brief-db-addebito-trasporto-ordine §8.1):
+              --   il ri-flip RESO -> CONSEGNATO (non piu' totale) conta solo la MERCE della bolla
+              --   (script.fn_natura_e_merce): un onere non si rende, e senza il
+              --   filtro una bolla con un onere non cambierebbe mai stato.
+              DECLARE
+                  v_utente            config.user_override_azioni.auth_user_id%TYPE;
+                  v_reso              vendite.resi%ROWTYPE;
+                  v_stato            config.stati_doc_reso.codice_interno%TYPE;
+                  v_emissione        config.stati_doc_reso.emissione%TYPE;
+                  v_stato_ann_id     config.stati_doc_reso.id%TYPE;
+                  v_ddt_id           vendite.ddt.id%TYPE;
+                  v_ddt_stato        config.stati_doc_ddt.codice_interno%TYPE;
+                  v_stato_cons_id    config.stati_doc_ddt.id%TYPE;
+                  v_tutto_reso       boolean;
+                  v_ord              RECORD;
+                  v_sorgente_id      config.sorgenti.id%TYPE;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_reso');
+                  IF p_reso_id IS NULL OR p_reso_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite','fn_annulla_reso','E_VALIDAZIONE',
+                          jsonb_build_object('p_reso_id', p_reso_id),
+                          NULL::uuid, 'p_reso_id deve essere > 0');
+                  END IF;
+
+                  -- La testata, FOR UPDATE, nel perimetro (predicato della policy: DEFINER).
+                  SELECT r.* INTO v_reso
+                    FROM vendite.resi r
+                   WHERE r.id = p_reso_id
+                     AND script.fn_scope_ef_via(v_utente, 'reso', r.id)
+                     FOR UPDATE;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite','fn_annulla_reso','E_RESO_NOT_FOUND',
+                          jsonb_build_object('reso_id', p_reso_id),
+                          NULL::uuid, p_reso_id::text);
+                  END IF;
+
+                  SELECT sdr.codice_interno, sdr.emissione INTO v_stato, v_emissione
+                    FROM config.stati_doc_reso sdr
+                   WHERE sdr.id = v_reso.stato_doc_reso_id;
+
+                  -- Il permesso del passaggio, prima di scrivere qualunque cosa: dalla sua
+                  -- riga della matrice (M-3). Chi fa disfa: l'annullo di un reso CONFERMATO
+                  -- chiede conferma_reso; quello di una bozza solo il permesso sul documento,
+                  -- che controlla il backend (M-4).
+                  -- La destinazione: lo stato di annullo del vocabolario.
+                  v_stato_ann_id := script.fn_stato_abortito_id('vendite.resi'::regclass);
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.resi'::regclass,
+                                                    v_reso.stato_doc_reso_id, v_stato_ann_id);
+
+                  -- Da dove si annulla lo dice la matrice: il passaggio che il guard ha
+                  -- appena letto. Senza, lo stato non e' annullabile.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM script.fn_doc_passaggio('vendite.resi'::regclass,
+                                                                v_reso.stato_doc_reso_id, v_stato_ann_id)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite','fn_annulla_reso','E_RESO_STATO_NON_ANNULLABILE',
+                          jsonb_build_object('reso_id', p_reso_id, 'stato', v_stato),
+                          NULL::uuid, p_reso_id::text, v_stato);
+                  END IF;
+
+                  -- Si puo' annullare? La check condivisa col pulsante, prima di ogni
+                  -- scrittura: ri-spedito, accreditato, merce gia' ripartita. Si solleva il
+                  -- primo motivo. Da proprietario (DEFINER) la check vede tutto il registro.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_annulla_reso',
+                      script.fn_check_reso_annullabile(p_reso_id),
+                      NULL, NULL::uuid,
+                      jsonb_build_object('reso_id', p_reso_id));
+
+                  -- Transizione -> ANNULLATO, dalla scrittura comune: la porta si apre per
+                  -- QUESTO reso.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.resi'::regclass, p_reso_id, v_stato_ann_id);
+
+                  -- Ordine e bolla solo se il reso era emesso: quegli effetti
+                  -- nascono alla conferma, che e' l'emissione (la colonna
+                  -- emissione dello stato di partenza).
+                  IF v_emissione THEN
+                      FOR v_ord IN
+                          SELECT DISTINCT orr.ordine_id
+                            FROM vendite.resi_righe rr
+                            JOIN vendite.ordini_righe orr ON orr.id = rr.ordine_riga_id
+                            JOIN config.tipi_reso tr      ON tr.id = rr.tipo_reso_id
+                           WHERE rr.reso_id = p_reso_id
+                             AND tr.riapre_residuo IS TRUE
+                      LOOP
+                          -- ⭐ rev 2026-10-11: la proiezione e' il building block
+                          --    vendite.fn_ordine_proietta_stato_evasione (brief-db-ddt-righe-evase-dall-ordine).
+                          PERFORM vendite.fn_ordine_proietta_stato_evasione(v_ord.ordine_id);
+                      END LOOP;
+
+                      -- Ri-flip DDT RESO->CONSEGNATO se non piu' reso totale (passaggio di
+                      -- processo: lo scrive questo verbo, con la sola scrittura comune).
+                      SELECT d.id, sdd.codice_interno
+                        INTO v_ddt_id, v_ddt_stato
+                        FROM vendite.ddt d
+                        JOIN config.stati_doc_ddt sdd ON sdd.id = d.stato_doc_ddt_id
+                       WHERE d.id = v_reso.sorgente_id;
+
+                      IF v_ddt_id IS NOT NULL AND v_ddt_stato = 'RESO' THEN
+                          SELECT bool_and(COALESCE(reso_riga.tot, 0) >= dr.quantita)
+                            INTO v_tutto_reso
+                            FROM vendite.ddt_righe dr
+                            LEFT JOIN (
+                                -- rev 2026-07-17 (step 2): fonte unica
+                                -- vw_resi_righe_effettive (CONFERMATE + attive,
+                                -- tutti i tipi). Il ri-flip non filtra il tipo.
+                                SELECT e.ddt_riga_id, SUM(e.quantita) AS tot
+                                  FROM vendite.vw_resi_righe_effettive e
+                                 GROUP BY e.ddt_riga_id
+                            ) reso_riga ON reso_riga.ddt_riga_id = dr.id
+                           WHERE dr.ddt_id = v_ddt_id
+                             AND dr.attivo IS TRUE
+                             -- rev 2026-11-03: solo la merce (un onere non si rende).
+                             AND script.fn_natura_e_merce(dr.natura_vendita_id);
+
+                          IF NOT COALESCE(v_tutto_reso, false) THEN
+                              SELECT id INTO v_stato_cons_id FROM config.stati_doc_ddt
+                               WHERE codice_interno = 'CONSEGNATO' AND attivo IS TRUE;
+                              PERFORM script.fn_doc_scrivi_stato('vendite.ddt'::regclass, v_ddt_id, v_stato_cons_id);
+                          END IF;
+                      END IF;
+                  END IF;
+
+                  -- Lo storno dei carichi: la merce riesce con una riga opposta, al costo e
+                  -- al valore del carico. Se nel frattempo e' gia' uscita di nuovo, l'ha
+                  -- fermato la check qui sopra; la primitiva resta l'ultima difesa.
+                  -- Per DOCUMENTO, tutte le righe, e SEMPRE: decide il registro. Un reso mai
+                  -- confermato non ha carichi e non si scrive niente. «Muove merce» non si
+                  -- chiede: sarebbe una seconda risposta alla stessa domanda.
+                  -- ⛔ Il tipo che manca non e' «niente da stornare»: e' una
+                  --    configurazione rotta, e un annullo che non storna lascerebbe
+                  --    in giacenza merce che non c'e'.
+                  SELECT s.id INTO v_sorgente_id
+                    FROM config.sorgenti s
+                   WHERE s.codice_interno = 'RESO_VENDITA';
+                  IF v_sorgente_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'vendite.fn_annulla_reso',
+                          'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.sorgenti.RESO_VENDITA'),
+                          NULL::uuid, VARIADIC ARRAY['sorgente RESO_VENDITA (config.sorgenti)']);
+                  END IF;
+                  PERFORM 1 FROM magazzino.fn_storna_movimenti_sorgente(
+                                     v_sorgente_id, NULL::bigint[], p_sorgente_id => p_reso_id);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_commessa(
+                  p_commessa_id        vendite.commesse.id%TYPE,
+                  p_legami_confermati  integer DEFAULT NULL)
+              RETURNS integer
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- =========================================================
+              -- Scopo: annullare una commessa. Con legami: prima cio' che
+              --   vieta, poi conferma e ritiro dal BB
+              --   vendite.fn_documento_ritira_legami, poi lo stato.
+              --   p_legami_confermati e' un CONTEGGIO: tipo nudo. Vedi
+              --   l'intestazione del changeSet.
+              -- Ritorna: i legami confermati (0 se non ce n'erano).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  -- Esito della presa della testata (SELECT true): un flag, nessuna
+                  -- colonna di cui sia il riflesso.
+                  v_trovato boolean;
+                  -- CONTEGGIO dei legami confermati.
+                  v_legami  integer;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_commessa');
+
+                  -- 1. Parametri.
+                  IF p_commessa_id IS NULL OR p_commessa_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_commessa',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_commessa_id', p_commessa_id),
+                          NULL::uuid, 'vendite.fn_annulla_commessa',
+                          'p_commessa_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.commesse t
+                   WHERE t.id = p_commessa_id
+                     AND script.fn_scope_ef_via(v_utente, 'commessa', t.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_commessa',
+                          'E_COMMESSA_NON_TROVATA',
+                          jsonb_build_object('p_commessa_id', p_commessa_id), NULL::uuid,
+                          p_commessa_id::text);
+                  END IF;
+
+                  -- 3. Prima cio' che vieta (righe EMESSA), poi conferma e ritiro:
+                  --    il BB apre la porta e la lascia aperta.
+                  v_legami := vendite.fn_documento_ritira_legami('COMMESSA', p_commessa_id, p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato (rev 2026-10-26, 20261026-33,
+                  --    brief-modello-documento-vendita §14): firma senza p_user (C-4),
+                  --    lo stato d'annullo dal vocabolario, non dal letterale. La prima
+                  --    riga del verbo chiede l'azione del passaggio (cambia_stato_commessa
+                  --    sull'annullo di una commessa non in bozza, C-1); i guard della
+                  --    tabella fanno il resto: matrice, motivi, avviso (che con le righe
+                  --    ritirate non ha piu' niente da dire).
+                  PERFORM vendite.fn_cambia_stato_commessa(
+                      p_commessa_id,
+                      script.fn_doc_stato_codice('vendite.commesse'::regclass,
+                                                 script.fn_stato_abortito_id('vendite.commesse'::regclass)));
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+
+                  RETURN v_legami;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_commessa(bigint, integer) IS
+                'VERBO: annulla una commessa. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_via, modo commessa; fuori perimetro E_COMMESSA_NON_TROVATA). Dal BB vendite.fn_documento_ritira_legami: prima i motivi che vietano (script.fn_check_commessa_annullabile, righe EMESSA: E_COMMESSA_ANNULLA_CON_RIGHE_EMESSE), poi la conferma — chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''COMMESSA'', id): le righe NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI — poi il ritiro: righe con sorgente ANNULLATA col registro (il documento o il consumo torna da mandare, il preventivo EVASO torna ACCETTATO dal trigger delle righe), accrediti annullati (il reso torna da accreditare), oneri annullati. Poi lo stato passa ad ANNULLATA (vendite.fn_cambia_stato_commessa: matrice e guard) e la porta del ritiro si chiude. L''ordine non cambia stato: torna solo da mandare. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato. EXECUTE solo all''app. Il verbo di stato chiede l''azione del passaggio (cambia_stato_commessa sull''annullo di una commessa non in bozza); lo stato d''annullo viene dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_preventivo(
+                  p_preventivo_id     vendite.preventivi.id%TYPE,
+                  p_legami_confermati integer DEFAULT NULL)
+               RETURNS integer
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- =========================================================
+              -- Scopo: annullare un preventivo. Con legami: conferma e ritiro
+              --   dal BB vendite.fn_documento_ritira_legami, poi lo stato.
+              --   p_legami_confermati e' un CONTEGGIO: tipo nudo. Vedi
+              --   l'intestazione del changeSet.
+              -- Ritorna: i legami confermati (0 se non ce n'erano).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_trovato boolean;
+                  -- CONTEGGIO dei legami confermati.
+                  v_legami  integer;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_preventivo');
+
+                  -- 1. Parametri.
+                  IF p_preventivo_id IS NULL OR p_preventivo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_preventivo',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_preventivo_id', p_preventivo_id),
+                          NULL::uuid, 'vendite.fn_annulla_preventivo',
+                          'p_preventivo_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.preventivi t
+                   WHERE t.id = p_preventivo_id
+                     AND script.fn_scope_ef_whitelist_via_preventivo(v_utente, t.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_preventivo',
+                          'E_PREV_NOT_FOUND', jsonb_build_object('id', p_preventivo_id), NULL::uuid,
+                          p_preventivo_id::text);
+                  END IF;
+
+                  -- 3. Conferma e ritiro: il BB apre la porta e la lascia aperta.
+                  v_legami := vendite.fn_documento_ritira_legami('PREVENTIVO', p_preventivo_id, p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato (rev 2026-10-25, 20261025-43:
+                  --    firma senza p_user). I guard della tabella fanno il resto:
+                  --    matrice, freni (righe di commessa EMESSA, figli vivi), avviso.
+                  --    L'azione del passaggio (emetti_preventivo sull'annullo
+                  --    dell'emesso e dell'accettato) la chiede la sua prima riga.
+                  --    rev 2026-10-25 (20261025-77): lo stato d'annullo dal
+                  --    vocabolario, non dal letterale.
+                  PERFORM vendite.fn_cambia_stato_preventivo(
+                      p_preventivo_id,
+                      script.fn_doc_stato_codice('vendite.preventivi'::regclass,
+                                                 script.fn_stato_abortito_id('vendite.preventivi'::regclass)));
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+
+                  RETURN v_legami;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_preventivo(bigint, integer) IS
+                'VERBO (2026-10-11, brief-db-annullo-documento-con-legami D-1/D-4): annulla un preventivo. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_preventivo; fuori perimetro E_PREV_NOT_FOUND). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''PREVENTIVO'', id): righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato passa ad ANNULLATO dal verbo di stato vendite.fn_cambia_stato_preventivo (la riga del passaggio chiede emetti_preventivo sull''annullo dell''emesso e dell''accettato; i guard della tabella applicano matrice e freni) e la porta del ritiro si chiude. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato: la porta del ritiro vuole il proprietario. EXECUTE solo all''app. rev 2026-10-25 (20261025-43, brief-modello-documento-vendita §8): il verbo di stato con la firma (id, stato). rev 2026-10-25 (20261025-77, brief-modello-documento-vendita §9, Z-3): lo stato d''annullo dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice), non dal letterale ''ANNULLATO''.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_offerta(
+                  p_offerta_id        vendite.offerte_commerciali.id%TYPE,
+                  p_motivazione       vendite.offerte_commerciali.motivazione_rifiuto%TYPE,
+                  p_legami_confermati integer DEFAULT NULL)
+               RETURNS integer
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- =========================================================
+              -- Scopo: annullare un'offerta. Con legami (la revisione
+              --   precedente che torna emessa): conferma dal BB
+              --   vendite.fn_documento_ritira_legami, poi lo stato col verbo
+              --   di stato, che chiede la motivazione.
+              --   p_legami_confermati e' un CONTEGGIO: tipo nudo. Vedi
+              --   l'intestazione del changeSet.
+              -- Ritorna: i legami confermati (0 se non ce n'erano).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_trovato boolean;
+                  -- CONTEGGIO dei legami confermati.
+                  v_legami  integer;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_offerta');
+
+                  -- 1. Parametri.
+                  IF p_offerta_id IS NULL OR p_offerta_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_offerta',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_offerta_id', p_offerta_id),
+                          NULL::uuid, 'vendite.fn_annulla_offerta',
+                          'p_offerta_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.offerte_commerciali t
+                   WHERE t.id = p_offerta_id
+                     AND script.fn_scope_ef_whitelist_via_offerta(v_utente, t.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_offerta',
+                          'E_OFFERTA_NON_TROVATA', jsonb_build_object('id', p_offerta_id), NULL::uuid,
+                          p_offerta_id::text);
+                  END IF;
+
+                  -- 3. Prima cio' che vieta, poi la conferma: il BB apre la
+                  --    porta e la lascia aperta.
+                  v_legami := vendite.fn_documento_ritira_legami('OFFERTA_COMMERCIALE', p_offerta_id,
+                                                                 p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato, con la motivazione (O-3):
+                  --    lo stato d'annullo dal vocabolario. La prima riga del
+                  --    verbo dice lo stato che ha gia' e l'azione (emetti_offerta
+                  --    sull'annullo dell'accettata); i guard della tabella fanno
+                  --    il resto: matrice, documenti vivi, avviso.
+                  PERFORM vendite.fn_cambia_stato_offerta(
+                      p_offerta_id,
+                      script.fn_doc_stato_codice('vendite.offerte_commerciali'::regclass,
+                                                 script.fn_stato_abortito_id('vendite.offerte_commerciali'::regclass)),
+                      p_motivazione);
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+
+                  RETURN v_legami;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_offerta(bigint, text, integer) IS
+                'VERBO d''annullo dell''offerta (brief-modello-documento-vendita §13, O-3 e O-4 di Tid, 2026-10-26). Testata FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_offerta; fuori perimetro E_OFFERTA_NON_TROVATA). Dal BB vendite.fn_documento_ritira_legami: prima cio'' che vieta (script.fn_check_offerta_annullabile: un contratto o un ordine vivo nato dall''offerta, E_OFFERTA_ANNULLO_CON_DOCUMENTI_VIVI), poi la conferma: chi annulla DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''OFFERTA_COMMERCIALE'', id): la revisione precedente, superata, che torna emessa); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato d''annullo (dal vocabolario) col verbo di stato vendite.fn_cambia_stato_offerta, con la motivazione (obbligatoria: E_OFFERTA_MOTIVAZIONE_OBBLIGATORIA) e l''azione del passaggio (emetti_offerta sull''annullo dell''accettata); la revisione precedente torna emessa dalla proiezione vendite.fn_offerta_proietta_stato_revisione. Poi la porta del ritiro si chiude. UNA transazione. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''app.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_contratto(
+                  p_contratto_id      vendite.contratti.id%TYPE,
+                  p_legami_confermati integer DEFAULT NULL)
+               RETURNS integer
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- =========================================================
+              -- Scopo: annullare un contratto. Con legami: conferma e ritiro
+              --   dal BB vendite.fn_documento_ritira_legami, poi lo stato.
+              --   p_legami_confermati e' un CONTEGGIO: tipo nudo. Vedi
+              --   l'intestazione del changeSet.
+              -- Ritorna: i legami confermati (0 se non ce n'erano).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_trovato boolean;
+                  -- CONTEGGIO dei legami confermati.
+                  v_legami  integer;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_contratto');
+
+                  -- 1. Parametri.
+                  IF p_contratto_id IS NULL OR p_contratto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_contratto',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_contratto_id', p_contratto_id),
+                          NULL::uuid, 'vendite.fn_annulla_contratto',
+                          'p_contratto_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.contratti t
+                   WHERE t.id = p_contratto_id
+                     AND script.fn_scope_ef_whitelist_via_contratto(v_utente, t.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_contratto',
+                          'E_CONTRATTO_NON_TROVATO', jsonb_build_object('id', p_contratto_id), NULL::uuid,
+                          p_contratto_id::text);
+                  END IF;
+
+                  -- 3. Conferma e ritiro: il BB apre la porta e la lascia aperta.
+                  v_legami := vendite.fn_documento_ritira_legami('CONTRATTO', p_contratto_id, p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato (rev 2026-10-26, 20261026-09):
+                  --    lo stato d'annullo dal vocabolario, non dal letterale. I guard
+                  --    della tabella fanno il resto: matrice, freni (righe di
+                  --    commessa EMESSA, figli vivi), avviso. La prima riga del verbo
+                  --    dice lo stato che ha gia' (E_DOC_GIA_NELLO_STATO).
+                  PERFORM vendite.fn_cambia_stato_contratto(
+                      p_contratto_id,
+                      script.fn_doc_stato_codice('vendite.contratti'::regclass,
+                                                 script.fn_stato_abortito_id('vendite.contratti'::regclass)));
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+
+                  RETURN v_legami;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_contratto(bigint, integer) IS
+                'VERBO (2026-10-11, brief-db-annullo-documento-con-legami D-1/D-4): annulla un contratto. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_contratto; fuori perimetro E_CONTRATTO_NON_TROVATO). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''CONTRATTO'', id): offerta d''origine, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato passa ad ANNULLATO (i guard della tabella applicano matrice e freni) e la porta del ritiro si chiude. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato: la porta del ritiro vuole il proprietario. EXECUTE solo all''app. ⭐ rev 2026-10-26 (20261026-09, brief-modello-documento-vendita §11): lo stato lo scrive il verbo di stato vendite.fn_cambia_stato_contratto (porta, prima riga comune), e lo stato d''annullo si legge dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice) invece del letterale ''ANNULLATO''.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_ordine(
+                  p_ordine_id         vendite.ordini.id%TYPE,
+                  p_legami_confermati integer DEFAULT NULL)
+               RETURNS integer
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+
+              -- =========================================================
+              -- Scopo: annullare un ordine. Con legami: conferma e ritiro
+              --   dal BB vendite.fn_documento_ritira_legami, poi lo stato.
+              --   p_legami_confermati e' un CONTEGGIO: tipo nudo. Vedi
+              --   l'intestazione del changeSet.
+              -- Ritorna: i legami confermati (0 se non ce n'erano).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_trovato boolean;
+                  -- CONTEGGIO dei legami confermati.
+                  v_legami  integer;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_ordine');
+
+                  -- 1. Parametri.
+                  IF p_ordine_id IS NULL OR p_ordine_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_ordine',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_ordine_id', p_ordine_id),
+                          NULL::uuid, 'vendite.fn_annulla_ordine',
+                          'p_ordine_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.ordini t
+                   WHERE t.id = p_ordine_id
+                     AND script.fn_scope_ef_whitelist_via_ordine(v_utente, t.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_ordine',
+                          'E_ORD_NOT_FOUND', jsonb_build_object('id', p_ordine_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 3. Conferma e ritiro: il BB apre la porta e la lascia aperta.
+                  v_legami := vendite.fn_documento_ritira_legami('ORDINE_VENDITA', p_ordine_id, p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato (rev 2026-10-25, 20261025-76):
+                  --    lo stato d'annullo dal vocabolario, non dal letterale. I guard
+                  --    della tabella fanno il resto: matrice, freni (righe di
+                  --    commessa EMESSA, figli vivi), avviso. L'azione del passaggio
+                  --    (emetti_ordine sull'annullo del confermato) la chiede la sua
+                  --    prima riga.
+                  PERFORM vendite.fn_cambia_stato_ordine(
+                      p_ordine_id,
+                      script.fn_doc_stato_codice('vendite.ordini'::regclass,
+                                                 script.fn_stato_abortito_id('vendite.ordini'::regclass)));
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+
+                  RETURN v_legami;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_ordine(bigint, integer) IS
+                'VERBO (2026-10-11, brief-db-annullo-documento-con-legami D-1/D-4): annulla un ordine. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_ordine; fuori perimetro E_ORD_NOT_FOUND). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''ORDINE'', id): righe di preventivo, offerta d''origine, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato passa ad ANNULLATO (i guard della tabella applicano matrice e freni) e la porta del ritiro si chiude. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato: la porta del ritiro vuole il proprietario. EXECUTE solo all''app. ⭐ rev 2026-10-19 (20261019-61, brief-db-grammatica-unica-documenti lotto 2a, G-1 di Tid): la grammatica delle testate passa ai codici delle sorgenti (DDT -> DDT_VENDITA, ORDINE -> ORDINE_VENDITA, OFFERTA -> OFFERTA_COMMERCIALE, RESO -> RESO_VENDITA, EMAIL_BOZZA -> EMAIL; PREVENTIVO, CONTRATTO, COMMESSA, FATTURA invariati); dove sopra si legge un codice corto come selettore, oggi vale il codice della sorgente. ⭐ rev 2026-10-25 (20261025-76, brief-modello-documento-vendita §9): lo stato lo scrive il verbo di stato vendite.fn_cambia_stato_ordine (porta, permesso del passaggio: emetti_ordine sull''annullo del confermato), e lo stato d''annullo si legge dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice) invece del letterale ''ANNULLATO''.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_ddt(
+                  p_ddt_id            vendite.ddt.id%TYPE,
+                  p_legami_confermati integer DEFAULT NULL)
+              RETURNS TABLE(
+                  movimento_id magazzino.movimenti.id%TYPE,
+                  prelievo_id  vendite.ddt_righe_prelievi.id%TYPE,
+                  qta          magazzino.movimenti.qta%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+
+              #variable_conflict use_column
+              -- =========================================================
+              -- Scopo: annullare una bolla. Con legami: conferma e ritiro dal
+              --   BB vendite.fn_documento_ritira_legami, poi lo stato dal verbo
+              --   di stato. p_legami_confermati e' un CONTEGGIO: tipo nudo.
+              --   Vedi l'intestazione del changeSet.
+              -- Ritorna: i movimenti di storno del verbo di stato (nessuno se
+              --   la bolla non muove merce).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  v_trovato boolean;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_ddt');
+
+                  -- 1. Parametri.
+                  IF p_ddt_id IS NULL OR p_ddt_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_ddt',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_ddt_id', p_ddt_id),
+                          NULL::uuid, 'vendite.fn_annulla_ddt',
+                          'p_ddt_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.ddt d
+                   WHERE d.id = p_ddt_id
+                     AND script.fn_scope_ef_whitelist_via_ddt(v_utente, d.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_ddt',
+                          'E_DDT_NOT_FOUND', jsonb_build_object('ddt_id', p_ddt_id), NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 3. Conferma e ritiro: il BB apre la porta e la lascia aperta.
+                  PERFORM vendite.fn_documento_ritira_legami('DDT_VENDITA', p_ddt_id, p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato: matrice, permesso, storno. Lo stato
+                  --    di annullo e' quello che il vocabolario marca (is_abortito; rev
+                  --    2026-11-14, giro 6d), come in vendite.fn_annulla_ordine.
+                  RETURN QUERY
+                      SELECT c.movimento_id, c.prelievo_id, c.qta
+                        FROM vendite.fn_cambia_stato_ddt(
+                                 p_ddt_id,
+                                 script.fn_doc_stato_codice('vendite.ddt'::regclass,
+                                                            script.fn_stato_abortito_id('vendite.ddt'::regclass))) AS c;
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_ddt(bigint, integer) IS
+                'VERBO: annulla una bolla. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_ddt; fuori perimetro E_DDT_NOT_FOUND). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma dichiara quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''DDT_VENDITA'', id): legami con ordini e resi, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato da vendite.fn_cambia_stato_ddt (matrice, permesso emetti_ddt sull''annullo di una emessa, storno del magazzino), verso lo stato di annullo che il vocabolario marca (is_abortito, script.fn_stato_abortito_id); ne restituisce i movimenti, e la porta del ritiro si chiude. Una transazione. Una bolla senza legami non ha niente da confermare. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''app.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_reso(p_reso_id vendite.resi.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- rev 2026-11-14 (brief-db-stati-documento-dal-vocabolario, giro 6e): la destinazione e' lo stato
+              --   di annullo (script.fn_stato_abortito_id); E_RESO_STATO_NON_ANNULLABILE dove
+              --   la matrice non ha il passaggio (script.fn_doc_passaggio); lo storno se lo
+              --   stato di partenza e' quello di emissione. Dove sotto si legge DRAFT,
+              --   CONFERMATO o ANNULLATO, vale lo stato che il vocabolario e la matrice
+              --   dicono.
+              -- ⭐ rev 2026-09-28 (brief-db-magazzino-lotto-3-bis-carico-da-reso, D-3b-f):
+              --   VERBO del modello «una scrittura = un verbo». SECURITY DEFINER con
+              --   search_path bloccato (ogni nome qui dentro e' qualificato), testata presa
+              --   FOR UPDATE con il predicato della policy nella WHERE (fuori perimetro:
+              --   E_RESO_NOT_FOUND, no-leak, come prima sotto RLS).
+              -- ⭐ rev 2026-10-25 (20261025-18, brief-modello-documento-vendita §7): il
+              --   permesso dalla riga del passaggio (script.fn_guard_passaggio:
+              --   CONFERMATO -> ANNULLATO chiede conferma_reso, DRAFT -> ANNULLATO il solo
+              --   permesso sul documento, M-4), prima di qualunque scrittura; lo stato del
+              --   reso e quello della bolla dalla scrittura comune (script.fn_doc_scrivi_stato),
+              --   attraverso la porta.
+              -- rev 2026-11-03 (20261103-32, brief-db-addebito-trasporto-ordine §8.1):
+              --   il ri-flip RESO -> CONSEGNATO (non piu' totale) conta solo la MERCE della bolla
+              --   (script.fn_natura_e_merce): un onere non si rende, e senza il
+              --   filtro una bolla con un onere non cambierebbe mai stato.
+              DECLARE
+                  v_utente            config.user_override_azioni.auth_user_id%TYPE;
+                  v_reso              vendite.resi%ROWTYPE;
+                  v_stato            config.stati_doc_reso.codice_interno%TYPE;
+                  v_emissione        config.stati_doc_reso.emissione%TYPE;
+                  v_stato_ann_id     config.stati_doc_reso.id%TYPE;
+                  v_ddt_id           vendite.ddt.id%TYPE;
+                  v_ddt_stato        config.stati_doc_ddt.codice_interno%TYPE;
+                  v_stato_cons_id    config.stati_doc_ddt.id%TYPE;
+                  v_tutto_reso       boolean;
+                  v_ord              RECORD;
+                  v_sorgente_id      config.sorgenti.id%TYPE;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_reso');
+                  IF p_reso_id IS NULL OR p_reso_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite','fn_annulla_reso','E_VALIDAZIONE',
+                          jsonb_build_object('p_reso_id', p_reso_id),
+                          NULL::uuid, 'p_reso_id deve essere > 0');
+                  END IF;
+
+                  -- La testata, FOR UPDATE, nel perimetro (predicato della policy: DEFINER).
+                  SELECT r.* INTO v_reso
+                    FROM vendite.resi r
+                   WHERE r.id = p_reso_id
+                     AND script.fn_scope_ef_whitelist_via_reso(v_utente, r.id)
+                     FOR UPDATE;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite','fn_annulla_reso','E_RESO_NOT_FOUND',
+                          jsonb_build_object('reso_id', p_reso_id),
+                          NULL::uuid, p_reso_id::text);
+                  END IF;
+
+                  SELECT sdr.codice_interno, sdr.emissione INTO v_stato, v_emissione
+                    FROM config.stati_doc_reso sdr
+                   WHERE sdr.id = v_reso.stato_doc_reso_id;
+
+                  -- Il permesso del passaggio, prima di scrivere qualunque cosa: dalla sua
+                  -- riga della matrice (M-3). Chi fa disfa: l'annullo di un reso CONFERMATO
+                  -- chiede conferma_reso; quello di una bozza solo il permesso sul documento,
+                  -- che controlla il backend (M-4).
+                  -- La destinazione: lo stato di annullo del vocabolario.
+                  v_stato_ann_id := script.fn_stato_abortito_id('vendite.resi'::regclass);
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.resi'::regclass,
+                                                    v_reso.stato_doc_reso_id, v_stato_ann_id);
+
+                  -- Da dove si annulla lo dice la matrice: il passaggio che il guard ha
+                  -- appena letto. Senza, lo stato non e' annullabile.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM script.fn_doc_passaggio('vendite.resi'::regclass,
+                                                                v_reso.stato_doc_reso_id, v_stato_ann_id)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite','fn_annulla_reso','E_RESO_STATO_NON_ANNULLABILE',
+                          jsonb_build_object('reso_id', p_reso_id, 'stato', v_stato),
+                          NULL::uuid, p_reso_id::text, v_stato);
+                  END IF;
+
+                  -- Si puo' annullare? La check condivisa col pulsante, prima di ogni
+                  -- scrittura: ri-spedito, accreditato, merce gia' ripartita. Si solleva il
+                  -- primo motivo. Da proprietario (DEFINER) la check vede tutto il registro.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'vendite.fn_annulla_reso',
+                      script.fn_check_reso_annullabile(p_reso_id),
+                      NULL, NULL::uuid,
+                      jsonb_build_object('reso_id', p_reso_id));
+
+                  -- Transizione -> ANNULLATO, dalla scrittura comune: la porta si apre per
+                  -- QUESTO reso.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.resi'::regclass, p_reso_id, v_stato_ann_id);
+
+                  -- Ordine e bolla solo se il reso era emesso: quegli effetti
+                  -- nascono alla conferma, che e' l'emissione (la colonna
+                  -- emissione dello stato di partenza).
+                  IF v_emissione THEN
+                      FOR v_ord IN
+                          SELECT DISTINCT orr.ordine_id
+                            FROM vendite.resi_righe rr
+                            JOIN vendite.ordini_righe orr ON orr.id = rr.ordine_riga_id
+                            JOIN config.tipi_reso tr      ON tr.id = rr.tipo_reso_id
+                           WHERE rr.reso_id = p_reso_id
+                             AND tr.riapre_residuo IS TRUE
+                      LOOP
+                          -- ⭐ rev 2026-10-11: la proiezione e' il building block
+                          --    vendite.fn_ordine_proietta_stato_evasione (brief-db-ddt-righe-evase-dall-ordine).
+                          PERFORM vendite.fn_ordine_proietta_stato_evasione(v_ord.ordine_id);
+                      END LOOP;
+
+                      -- Ri-flip DDT RESO->CONSEGNATO se non piu' reso totale (passaggio di
+                      -- processo: lo scrive questo verbo, con la sola scrittura comune).
+                      SELECT d.id, sdd.codice_interno
+                        INTO v_ddt_id, v_ddt_stato
+                        FROM vendite.ddt d
+                        JOIN config.stati_doc_ddt sdd ON sdd.id = d.stato_doc_ddt_id
+                       WHERE d.id = v_reso.sorgente_id;
+
+                      IF v_ddt_id IS NOT NULL AND v_ddt_stato = 'RESO' THEN
+                          SELECT bool_and(COALESCE(reso_riga.tot, 0) >= dr.quantita)
+                            INTO v_tutto_reso
+                            FROM vendite.ddt_righe dr
+                            LEFT JOIN (
+                                -- rev 2026-07-17 (step 2): fonte unica
+                                -- vw_resi_righe_effettive (CONFERMATE + attive,
+                                -- tutti i tipi). Il ri-flip non filtra il tipo.
+                                SELECT e.ddt_riga_id, SUM(e.quantita) AS tot
+                                  FROM vendite.vw_resi_righe_effettive e
+                                 GROUP BY e.ddt_riga_id
+                            ) reso_riga ON reso_riga.ddt_riga_id = dr.id
+                           WHERE dr.ddt_id = v_ddt_id
+                             AND dr.attivo IS TRUE
+                             -- rev 2026-11-03: solo la merce (un onere non si rende).
+                             AND script.fn_natura_e_merce(dr.natura_vendita_id);
+
+                          IF NOT COALESCE(v_tutto_reso, false) THEN
+                              SELECT id INTO v_stato_cons_id FROM config.stati_doc_ddt
+                               WHERE codice_interno = 'CONSEGNATO' AND attivo IS TRUE;
+                              PERFORM script.fn_doc_scrivi_stato('vendite.ddt'::regclass, v_ddt_id, v_stato_cons_id);
+                          END IF;
+                      END IF;
+                  END IF;
+
+                  -- Lo storno dei carichi: la merce riesce con una riga opposta, al costo e
+                  -- al valore del carico. Se nel frattempo e' gia' uscita di nuovo, l'ha
+                  -- fermato la check qui sopra; la primitiva resta l'ultima difesa.
+                  -- Per DOCUMENTO, tutte le righe, e SEMPRE: decide il registro. Un reso mai
+                  -- confermato non ha carichi e non si scrive niente. «Muove merce» non si
+                  -- chiede: sarebbe una seconda risposta alla stessa domanda.
+                  -- ⛔ Il tipo che manca non e' «niente da stornare»: e' una
+                  --    configurazione rotta, e un annullo che non storna lascerebbe
+                  --    in giacenza merce che non c'e'.
+                  SELECT s.id INTO v_sorgente_id
+                    FROM config.sorgenti s
+                   WHERE s.codice_interno = 'RESO_VENDITA';
+                  IF v_sorgente_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'vendite.fn_annulla_reso',
+                          'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.sorgenti.RESO_VENDITA'),
+                          NULL::uuid, VARIADIC ARRAY['sorgente RESO_VENDITA (config.sorgenti)']);
+                  END IF;
+                  PERFORM 1 FROM magazzino.fn_storna_movimenti_sorgente(
+                                     v_sorgente_id, NULL::bigint[], p_sorgente_id => p_reso_id);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_commessa(
+                  p_commessa_id        vendite.commesse.id%TYPE,
+                  p_legami_confermati  integer DEFAULT NULL)
+              RETURNS integer
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- =========================================================
+              -- Scopo: annullare una commessa. Con legami: prima cio' che
+              --   vieta, poi conferma e ritiro dal BB
+              --   vendite.fn_documento_ritira_legami, poi lo stato.
+              --   p_legami_confermati e' un CONTEGGIO: tipo nudo. Vedi
+              --   l'intestazione del changeSet.
+              -- Ritorna: i legami confermati (0 se non ce n'erano).
+              -- =========================================================
+              DECLARE
+                  v_utente  config.user_override_azioni.auth_user_id%TYPE;
+                  -- Esito della presa della testata (SELECT true): un flag, nessuna
+                  -- colonna di cui sia il riflesso.
+                  v_trovato boolean;
+                  -- CONTEGGIO dei legami confermati.
+                  v_legami  integer;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_commessa');
+
+                  -- 1. Parametri.
+                  IF p_commessa_id IS NULL OR p_commessa_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_commessa',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_commessa_id', p_commessa_id),
+                          NULL::uuid, 'vendite.fn_annulla_commessa',
+                          'p_commessa_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. La testata FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  SELECT true
+                    INTO v_trovato
+                    FROM vendite.commesse t
+                   WHERE t.id = p_commessa_id
+                     AND script.fn_scope_ef_whitelist_via_commessa(v_utente, t.id)
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_annulla_commessa',
+                          'E_COMMESSA_NON_TROVATA',
+                          jsonb_build_object('p_commessa_id', p_commessa_id), NULL::uuid,
+                          p_commessa_id::text);
+                  END IF;
+
+                  -- 3. Prima cio' che vieta (righe EMESSA), poi conferma e ritiro:
+                  --    il BB apre la porta e la lascia aperta.
+                  v_legami := vendite.fn_documento_ritira_legami('COMMESSA', p_commessa_id, p_legami_confermati);
+
+                  -- 4. Lo stato, dal verbo di stato (rev 2026-10-26, 20261026-33,
+                  --    brief-modello-documento-vendita §14): firma senza p_user (C-4),
+                  --    lo stato d'annullo dal vocabolario, non dal letterale. La prima
+                  --    riga del verbo chiede l'azione del passaggio (cambia_stato_commessa
+                  --    sull'annullo di una commessa non in bozza, C-1); i guard della
+                  --    tabella fanno il resto: matrice, motivi, avviso (che con le righe
+                  --    ritirate non ha piu' niente da dire).
+                  PERFORM vendite.fn_cambia_stato_commessa(
+                      p_commessa_id,
+                      script.fn_doc_stato_codice('vendite.commesse'::regclass,
+                                                 script.fn_stato_abortito_id('vendite.commesse'::regclass)));
+
+                  -- 5. Porta chiusa.
+                  PERFORM set_config('zeroerp.doc_ritira_legami', '', true);
+
+                  RETURN v_legami;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_annulla_commessa(bigint, integer) IS
+                'VERBO (2026-10-12, brief-db-annullo-a-valle-riapre-a-monte D-1/D-2/D-3/D-7 di Tid): annulla una commessa. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_commessa; fuori perimetro E_COMMESSA_NON_TROVATA). Dal BB vendite.fn_documento_ritira_legami: prima i motivi che vietano (script.fn_check_commessa_annullabile, righe EMESSA: E_COMMESSA_ANNULLA_CON_RIGHE_EMESSE), poi la conferma — chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''COMMESSA'', id): le righe NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI — poi il ritiro: righe con sorgente ANNULLATA col registro (il documento o il consumo torna da mandare, il preventivo EVASO torna ACCETTATO dal trigger delle righe), accrediti annullati (il reso torna da accreditare), oneri annullati. Poi lo stato passa ad ANNULLATA (vendite.fn_cambia_stato_commessa: matrice e guard) e la porta del ritiro si chiude. L''ordine non cambia stato (D-6): torna solo da mandare. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato. EXECUTE solo all''app. ⭐ rev 2026-10-26 (20261026-33, brief-modello-documento-vendita §14): lo stato dal verbo di stato vendite.fn_cambia_stato_commessa nella firma nuova (senza p_user, C-4), che chiede l''azione del passaggio (cambia_stato_commessa sull''annullo di una commessa non in bozza, C-1); lo stato d''annullo dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice) invece del letterale ''ANNULLATA''.';

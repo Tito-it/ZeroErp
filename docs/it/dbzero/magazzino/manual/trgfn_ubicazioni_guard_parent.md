@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `magazzino.trgfn_ubicazioni_guard_parent`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,7 +11,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_scope_ef_whitelist_via_magazzino](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_magazzino) — il perimetro dell'operatore, chiesto per il magazzino del padre
+> * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) (modo `magazzino`) — il perimetro dell'operatore, chiesto per il magazzino del padre
 
 ---
 

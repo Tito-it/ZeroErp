@@ -55,7 +55,7 @@ BEGIN
     SELECT d.* INTO v_ddt
       FROM vendite.ddt d
      WHERE d.id = p_ddt_id
-       AND script.fn_scope_ef_whitelist_via_ddt(v_utente, d.id)
+       AND script.fn_scope_ef_via(v_utente, 'ddt', d.id)
        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error('vendite', 'vendite.fn_cambia_stato_ddt',

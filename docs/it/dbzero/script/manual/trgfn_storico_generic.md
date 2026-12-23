@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_storico_generic`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -81,7 +81,9 @@ lettura. Per questo:
   `E_SCRIPT_CHIAMATA_NON_VALIDA`. Un trigger che scrive coi privilegi del proprietario non si presta
   a una tabella d'altri;
 * l'esecuzione della funzione è negata all'applicazione e a tutti gli altri ruoli: nessuno, oltre al
-  proprietario, la può montare. Scattare, scatta per chiunque modifichi la madre.
+  proprietario, la può montare. Scattare, scatta per chiunque modifichi la madre. È la regola di ogni
+  funzione trigger `SECURITY DEFINER` ([linee guida SQL §11.8](/linee-guida-sql)); il controllo in
+  testa resta come seconda difesa.
 
 ---
 

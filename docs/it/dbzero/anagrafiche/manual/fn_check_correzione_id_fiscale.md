@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_correzione_id_fiscale`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,7 @@
 > * [anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_id_fiscale_immutabile) — il guard che ne solleva il primo motivo
 > * [anagrafiche.fn_soggetto_ha_documento_fiscale](/dbzero/anagrafiche/funzioni/fn_soggetto_ha_documento_fiscale) — il primo motivo
 > * [anagrafiche.fn_aziende_dei_conti_del_soggetto](/dbzero/anagrafiche/funzioni/fn_aziende_dei_conti_del_soggetto) — le aziende dei conti, per il secondo
-> * [script.fn_scope_ef_whitelist_via_sr](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_sr) — l'azienda è nel perimetro di chi agisce?
+> * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) (modo `soggetto_ruolo`) — l'azienda è nel perimetro di chi agisce?
 >
 > Guide:
 >

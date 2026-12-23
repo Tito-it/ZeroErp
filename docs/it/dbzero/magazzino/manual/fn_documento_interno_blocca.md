@@ -1,13 +1,13 @@
 ## 📘 Documentazione Concettuale – Funzione `magazzino.fn_documento_interno_blocca`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento funzioni:
 >
 > * [magazzino.fn_documento_interno_famiglia](/dbzero/magazzino/funzioni/fn_documento_interno_famiglia) — il registro da cui legge nomi e variabile
-> * [script.fn_scope_ef_whitelist_via_magazzino](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_magazzino) — il predicato della policy, il perimetro
+> * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) — il perimetro dell'operatore, modo `magazzino`
 
 ---
 

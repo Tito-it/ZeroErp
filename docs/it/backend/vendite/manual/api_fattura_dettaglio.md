@@ -1,6 +1,6 @@
 # API dettaglio fattura (Django)
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 
 ## Scopo
 
@@ -146,8 +146,8 @@ Nessuna modifica applicativa è stata necessaria: il percorso operatore legge gl
 > (la veste `CLIENTE`, sui conti della sua azienda, dal 2026-12-04; dal
 > 2026-10-21 era il soggetto, con `fn_resolve_controparte_sr_id`, ritirata).
 > Forma in vigore dal 2026-10-21; fino ad allora erano gli
-> adattatori `fn_scope_ef_whitelist_via_fattura` e
-> `fn_scope_ba_ownership_via_fattura` (quest'ultimo ritirato con 20261021-40).
+> adattatori `fn_scope_ef_whitelist_via_fattura` (ritirato con 20261223-85) e
+> `fn_scope_ba_ownership_via_fattura` (ritirato con 20261021-40).
 > È ciò che rende il filtro **tutto-o-niente per fattura** e tiene completi il
 > `count` di `fn_assign_numero_fattura` e la `SUM` di
 > `fn_ricalcola_riepilogo_iva_fattura`. Un criterio proprio o una colonna

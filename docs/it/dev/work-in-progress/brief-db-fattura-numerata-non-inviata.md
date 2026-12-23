@@ -1,6 +1,96 @@
 # Brief DB — La fattura numerata e non ancora inviata
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-23, dopo l'apply di `20261223-61 … -63`
+## ⏭️ Chi riparte — aggiornato al 2026-12-23, dopo l'apply del passo 2
+
+**Riparte: Tid**, col range dei changeSet per il verbo. **Il passo 2 è applicato** (Tid, 2026-12-23):
+`20261223-72 … -75` su dbdev coi mirror dei cinque CSV, verifica critica fatta, pgTAP verdi, doc rigenerata,
+committato. Esistono il permesso `recupera_numeri_fatture`, la traccia (`vendite.recuperi_numeri`,
+`vendite.recuperi_numeri_fatture`) e il vincolo «una fattura in un lotto solo». La baseline B-7 non cambia: la
+misura non legge `E_RECUPERO_TRACCIA_IMMUTABILE` (lo solleva un trigger generico, dal suo argomento).
+
+**Da dove si riparte: la sessione DB, dal passo 3, il verbo**, con proposta in chat prima degli YAML (note nel
+§8.4, «Note per il verbo»). Il verbo porta con sé: la riga dell'azione nella guida dei permessi §2.3, il commento
+«ammette 1:N» nel guard di coerenza del lotto (§10.1, debito dichiarato), le guide contraddette in testata
+(numerazione §6.7, cruscotti §7.2, iva-risolutore-di-riga).
+
+**V-P2-1 decisa (Tid, 2026-12-23): l'unicità di coppia del ponte resta.** **Range del verbo: da `20261223-87`**
+(Tid, 2026-12-23). **Aperto fuori dal DB**: K-5, K-6, K-7 e K-8, al team BE/FE.
+
+⚠️ Superato dal blocco qui sopra (2026-12-23), resta come storia del giro:
+
+### Dopo la scrittura del passo 2
+
+**Riparte: Tid.** Q-1, Q-2 e Q-3 accolte come da proposta (Tid, 2026-12-23), sui numeri `20261223-72 … -75` dei
+segnaposto. **Il passo 2 è scritto e provato sullo scratch, non applicato e non committato**: il permesso della
+procedura, la traccia dei recuperi, il vincolo «una fattura in un lotto solo». Il dettaglio è nel §10.1. La domanda
+(`-64 … -71`) è applicata e **committata** (2026-12-23).
+
+Che cosa fa Tid, in ordine:
+
+1. ~~`/verifica-db` in una sessione nuova~~: fatta il 2026-12-23 (§10.1 «Verifica critica»). Una decisione
+   facoltativa per Tid: V-P2-1;
+2. apply di `-72 … -75` coi mirror dei cinque CSV toccati (§10.1);
+3. i pgTAP elencati nel §10.1, dal runner su dbdev;
+4. rigenerazione della doc auto-generata;
+5. al team BE/FE: K-8 del §9, insieme a K-5, K-6 e K-7 ancora aperte.
+
+**Da dove riparte poi la sessione DB**: la baseline B-7 se la misura legge il codice nuovo, poi il passo 3, il
+**verbo**, con proposta in chat prima degli YAML. Il range per il verbo lo dà Tid.
+
+⚠️ Superato dal blocco qui sopra (2026-12-23), resta come storia del giro:
+
+### Dopo l'apply della domanda
+
+**Riparte: Tid**, con l'ok alla proposta del passo 2 (§10) e il range dei changeSet. **La domanda è applicata**
+(Tid, 2026-12-23): `20261223-64 … -71` su dbdev col mirror dei CSV, verifica critica fatta, pgTAP verdi, doc
+rigenerata. **Non committata.** P-3 non esiste (tolto dalla verifica), **P-4 accolta come da proposta**, **P-5
+decisa: una fattura non sta in più lotti** (è D-8: manca il vincolo, entra col passo 2). Dettaglio nel §8.5.
+
+Fatto dalla sessione DB dopo l'apply (2026-12-23): la baseline B-7, una riga
+(`E_RECUPERO_CONTATORE_NON_TROVATO`, la sola del giro che la misura legge); presentata in chat la proposta del
+passo 2, scritta nel §10. **Nessun changeSet del passo 2 è scritto**: si aspetta l'ok.
+
+I segnaposto `20261223-72 … -75` restano: servono al passo 2. L'altra sessione ha `-76 … -81`: se quattro numeri
+non bastano il range lo dà Tid.
+
+**Aperto fuori dal DB**: K-5, K-6 e K-7 del §9 (chiavi nei locales e file generato degli errori), al team BE/FE.
+⚠️ `scripts/codici-errore-baseline.sh` su dbdev è rosso per `E_SORG_CONF` (famiglia `ENUM` in più) e segnala due
+codici del listino rientrati: non sono di questo giro, e la baseline non è stata toccata per loro.
+
+⚠️ Superato dal blocco qui sopra (2026-12-23), resta come storia del giro:
+
+**Riparte: Tid.** P-1 e P-2 sono accolte (Tid, 2026-12-23, col range da `20261223-64`). La **domanda** della
+procedura di recupero è **scritta, verificata e provata sullo scratch, non applicata e non committata**: otto
+changeSet `20261223-64 … -71`, nove codici d'errore nei due CSV, un pgTAP nuovo di 38 casi, sette pagine `manual/`,
+la guida della fatturazione. Il dettaglio è nel §8.4 (in fondo, «Esito della verifica critica»), la richiesta al
+team BE/FE nel §9.
+
+Che cosa fa Tid, in ordine:
+
+1. ✅ `/verifica-db` in una sessione nuova (fatta il 2026-12-23: cinque correzioni, §8.4);
+2. apply di `-64 … -71` col mirror dei CSV degli errori;
+3. i pgTAP elencati nel §8.4, dal runner su dbdev;
+4. rigenerazione della doc auto-generata. ⚠️ Dopo, `scripts/check_i18n_keys.py` torna rosso finché il team BE/FE non
+   aggiunge le chiavi di K-5 (§9);
+5. le due risposte del §8.5 (P-4, P-5), che servono al verbo e non fermano l'apply. La verifica ha aggiunto
+   una riga a P-4: l'esito `WARN` della mail.
+
+Il range `20261223-72 … -75` resta occupato dai segnaposto per le correzioni della verifica: si liberano a giro
+chiuso. **Da dove riparte poi la sessione DB**: la baseline B-7 per i codici nuovi (si misura su un database che ha
+le funzioni), poi il passo 2 della procedura, la tabella della traccia e l'azione di permesso, con proposta in chat
+prima degli YAML.
+
+⚠️ Superato dal blocco qui sopra (2026-12-23), resta come storia del giro:
+
+**Ripartiva: Tid**, con le risposte a P-1 e P-2, l'ok alla forma della domanda e il range dei changeSet (§8). La
+sessione DB ha ripreso il brief, ha riletto sul catalogo gli oggetti che la procedura attraversa e ha presentato in
+chat la proposta del primo passo, la **domanda** «che cosa si può recuperare». **Nessun changeSet è scritto**: si
+aspetta l'ok. Dalla rilettura è uscito un fatto di struttura che D-8 non copriva: **un lotto numera su più
+registri e più serie**, e «lotti interi» vuol dire allora liberare il lotto in tutti i suoi registri (P-1).
+
+**Decisioni aperte di Tid:** P-1 e P-2 del §8. **Da committare:** questo aggiornamento del brief.
+
+⚠️ Superato dal blocco qui sopra (2026-12-23), resta come storia del giro:
 
 **Il motivo generico dei legami è applicato** (Tid, 2026-12-23): `20261223-61`, `-62` e `-63` su dbdev, verifica
 critica fatta, pgTAP verdi, doc rigenerata, committato. Con questo sono chiusi il primo pezzo (i legami della
@@ -740,7 +830,8 @@ chiedevano una scelta di Tid: C-1, C-2 e C-3, decise il 2026-12-23.
 * [x] D-10 (cancellazione del consumo di plafond) e D-11 (il fondo blocca solo verso una fattura numerata) confermate da Tid (2026-12-22)
 * [x] Le risposte fiscali decise da Tid (D-4): scartata con stesso numero e data, numero mai trasmesso riusabile, la data la cambia solo l'operatore dentro l'intervallo che il programma propone, fuori termine si avvisa (2026-12-23)
 * [ ] Le stesse, confermate dal commercialista: non ferma il giro
-* [ ] Le righe del ponte che violano l'unicità su `fattura_id`, sistemate con delle query (D-8)
+* [ ] Le righe del ponte che violano l'unicità su `fattura_id`, sistemate con delle query (D-8). Su dbdev, il
+  2026-12-23, non ce n'è nessuna. Il vincolo entra col passo 2 (§10)
 * [x] S-1, S-2 e S-5 decise da Tid: il lotto liberato torna in bozza e si rigenera, «liberabile» si decide sul numero; D-6 e D-8 riscritte (2026-12-22)
 * [x] S-4, S-6 e S-7 decise da Tid: il PDF resta e si marca superato, lo stato SDI «in invio», la strada A è il secondo giro (2026-12-23)
 * [x] S-3 e S-8 decise da Tid: si cancellano tutti i movimenti di plafond e si avvisa, la procedura ha un permesso suo (2026-12-23)
@@ -901,7 +992,17 @@ chiedevano una scelta di Tid: C-1, C-2 e C-3, decise il 2026-12-23.
       su dbdev dopo l'apply (la misura può solo smentire);
     * pagine `manual/` delle tre check e guida della fatturazione allineate; richiesta al team: K-4 e K-1 del §7;
     * il motivo sulla regola `ferma_recupero` nasce col verbo della procedura, riusando lo stesso pezzo.
-  * [ ] Il resto, **da qui si riparte** (ordine dei passi in testata; prossimo numero `20261223-64`): domanda, verbo, porte (D-3, D-9, D-10), le due righe nuove del lotto nella matrice (D-8), la pulizia che svuota le fatture senza cancellarle e porta lotto e fatture in bozza (D-6, C-1, C-2), la tabella della traccia (C-3), guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), l'evento «superato» del PDF col suo motivo di blocco della mail (S-4), l'avviso del PDF scaricato nella domanda (S-6), l'avviso del titolo sopra il tetto (S-3), l'azione di permesso della procedura (S-8)
+  * [x] **La domanda «che cosa si può recuperare»** (2026-12-23; P-1 e P-2 accolte da Tid, range da
+    `20261223-64`). Scritta e provata sullo scratch. ✅ **Applicata da Tid su dbdev, verifica critica fatta, pgTAP
+    verdi, doc rigenerata** (2026-12-23); baseline B-7 allineata per la riga del giro. Dettaglio nel §8.4: predicato SDI
+    (D-2, S-6), motivi del gruppo sulla regola `ferma_recupero`, avviso del PDF uscito (S-6) e del titolo sopra il
+    tetto (S-3), seme (D-7), lotti interi su tutti i loro contatori (D-8, P-1), punti di partenza.
+  * [x] **Il permesso, la traccia, il vincolo del ponte** (2026-12-23; Q-1, Q-2, Q-3 accolte da Tid, numeri
+    `20261223-72 … -75`). Scritti e provati sullo scratch. ✅ **Applicati da Tid su dbdev, verifica critica fatta,
+    pgTAP verdi, doc rigenerata, committato** (2026-12-23). Dettaglio nel §10.1: l'azione
+    `recupera_numeri_fatture` (S-8), `vendite.recuperi_numeri` e `vendite.recuperi_numeri_fatture` (C-3), l'unicità
+    su `fatturazione_lotti_fatture.fattura_id` (D-8, P-5).
+  * [ ] Il resto (prossimo passo: il verbo, con proposta in chat): verbo, porte (D-3, D-9, D-10), le due righe nuove del lotto nella matrice (D-8), la pulizia che svuota le fatture senza cancellarle e porta lotto e fatture in bozza (D-6, C-1, C-2), la tabella della traccia (C-3), guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), l'evento «superato» del PDF col suo motivo di blocco della mail (S-4), l'avviso del PDF scaricato nella domanda (S-6), l'avviso del titolo sopra il tetto (S-3), l'azione di permesso della procedura (S-8)
 * [ ] Richiesta al team BE/FE: la mail dopo lo SDI, la lista della procedura, il rifiuto dell'invio SDI su una fattura senza numero, il pannello dei legami, lo stato «in invio» scritto e confermato prima della chiamata allo SDI (S-6)
 * [ ] Guide aggiornate: fatturazione, numerazione §6.7, cruscotti-fatturazione §7.2, iva-risolutore-di-riga (D-10), e l'esito delle guide aggiunte in testata; documenti-e-stampe e gestione-mail per il PDF superato (S-4)
 * [ ] Secondo giro, la strada A (S-7): analisi, poi il verbo; al team BE/FE la rigenerazione delle righe sul posto
@@ -1054,3 +1155,387 @@ sotto la RLS di chi chiama. Una riga per legame, già ordinata da `ordine`:
 B, un codice nuovo) nasce col primo passo della procedura; la sua riga entra nella richiesta della procedura (§5),
 insieme alla mail dopo lo SDI, alla lista della procedura, al rifiuto dell'invio SDI senza numero e allo stato «in
 invio».
+
+## 8. Proposta del resto della procedura — primo passo, la domanda (2026-12-23)
+
+Presentata in chat a Tid il 2026-12-23, alla ripresa del brief. **Niente è scritto**: i changeSet partono col suo
+ok e col range. I fatti qui sotto sono di **struttura** (corpi delle funzioni e vincoli, dalla doc auto-generata
+rigenerata dopo `20261223-63`).
+
+### 8.1 Che cosa esiste già, e che cosa la domanda riusa
+
+| Oggetto | Che cosa dà | La domanda |
+| --- | --- | --- |
+| `vendite.fn_fatture_legami` | per un gruppo di fatture, ogni legame con `ferma_recupero` (ferma chi non ha nessuno che lo disfa, o la controparte fuori dal gruppo) | la legge così com'è: nessun secondo elenco di tipi |
+| `script.fn_check_fatture_legami_fermano_pulizia` | il motivo generico coi legami e «come si disfa», sulla regola `ferma_pulizia` | il pezzo che compone `legami` si condivide, sulla regola `ferma_recupero` (regola del 2) |
+| `vendite.fn_seme_secchio_progressivo` | il pavimento del secchio (D-7) | la chiama |
+| `vendite.fn_blocca_sequenza_progressivo` | il lock della sequenza (registro, serie) | la domanda non lo prende; lo prende il verbo, che richiede la domanda sotto il lock |
+| `vendite.fn_get_next_progressivo` | calcola l'anno del secchio dalla politica del registro, **scritto dentro il motore** | ⚠️ **corretto scrivendo (§8.4)**: non si estrae. La politica di oggi non dice in quale contatore sta una fattura già numerata; il motore resta com'è |
+| predicato «inviata allo SDI» | **non esiste**: nessuna funzione legge lo stato di `vendite.fatture_sdi` (§4.3) | nasce qui, in un posto solo, con la regola di S-6 (un tentativo in uno stato diverso da `DA_INVIARE`) |
+
+### 8.2 I punti per Tid
+
+* **P-1 — Un lotto numera su più registri e più serie.** `vendite.fn_get_or_create_fattura_header` mette registro
+  e serie nella chiave della testata: lo stesso lotto può avere fatture su un registro e note di credito su un
+  altro. D-8 ragionava su «più lotti nello stesso secchio», non su «un lotto in più secchi». Se il lotto si libera
+  intero, si libera in **tutti** i suoi secchi, e lì i suoi numeri devono essere in coda: se sopra ce ne sono di un
+  altro lotto, anche quello entra, con tutti i suoi secchi, e così via.
+  * **Proposta**: la domanda calcola l'insieme completo dei lotti che un punto di partenza trascina, e lo mostra
+    prima della conferma; se una sola fattura trascinata blocca, quel punto di partenza non è disponibile, col
+    motivo. Il verbo abbassa tutti i contatori coinvolti nella stessa transazione, prendendo i lock delle sequenze
+    in ordine fisso.
+  * **Scartata**: liberare il lotto in un secchio solo. Resterebbe in bozza con fatture numerate, contro D-8 e
+    contro il guard di coerenza fra lotto e fatture.
+* **P-2 — La mappa dei legami è più severa di D-6 e D-11 in due punti.** Il vocabolario (riletto da Tid il
+  2026-12-23, dopo D-6 e D-11 del 2026-12-22) dà `NESSUNO` al riporto e `CONTROPARTE` all'atto di fondo dato:
+  * il **riporto** (`pagamenti.sistemazioni`) ferma il recupero, in partenza e in arrivo. D-6 diceva «non blocca»;
+  * il **fondo dato** a una fattura fuori dalla coda ferma sempre. D-11 diceva «solo se quella è numerata».
+  * **Proposta**: vale la mappa, che è la decisione più recente e sbaglia dal lato sicuro: prima si annulla la
+    sistemazione o si disfa il fondo, poi si recupera. Chiude anche il punto «non chiuso» del §4.3 (il riporto
+    sulla fattura che si rigenera). Niente eccezioni scritte nella domanda.
+
+### 8.3 La forma proposta della domanda
+
+Non scrive niente. Tre pezzi nuovi e due estratti:
+
+* **«questa fattura è partita per lo SDI?»**: il predicato di D-2 e S-6, in un posto solo;
+* **«che cosa ferma il recupero di queste fatture?»**: una `fn_check_*` sul gruppo. Motivi: una fattura partita per
+  lo SDI; una fattura REGISTRATA (§6.3); i legami che fermano il recupero, col «come si disfa» del vocabolario; un
+  fondo già eseguito (D-11). Avvisi, che non fermano: il PDF già scaricato (S-6), il titolo di plafond che
+  resterebbe sopra il tetto (S-3);
+* **«da dove si può partire in questo secchio?»**: i punti di partenza dall'alto, uno per lotto, ciascuno con i
+  lotti che trascina (P-1), i contatori che scenderebbero e a quanto, i motivi e gli avvisi; si ferma al primo
+  che blocca, e lo dice. Tiene conto del seme (D-7);
+* estratti: la composizione di `legami` (dalla check della pulizia). ⚠️ L'anno del secchio dal motore, proposto
+  qui, **non si estrae** (§8.4).
+
+La leggono la lista della procedura (richiesta al team BE/FE, col passo 5) e il verbo, che la richiede sotto il
+lock prima di toccare qualunque cosa.
+
+### 8.4 Che cosa è scritto (2026-12-23)
+
+P-1 e P-2 accolte da Tid il 2026-12-23. Niente è applicato né committato.
+
+| ChangeSet | Oggetto | Che cosa fa |
+| --- | --- | --- |
+| `20_code/vendite/20261223-64` | `vendite.fn_fattura_partita_sdi` | il predicato: un tentativo in uno stato diverso da `DA_INVIARE`, o con uno stato che non si legge (fail-closed) |
+| `20_code/script/20261223-65` | `script.fn_motivo_fatture_legami_fermano` | la sede del motivo generico dei legami: regola `PULIZIA` o `RECUPERO`, tipi esclusi, chiave di traduzione |
+| `20_code/script/20261223-66` | `script.fn_check_fatture_legami_fermano_pulizia` | la composizione del terzo motivo esce nella sede di `-65` (regola del 2: la copia si ritira nello stesso giro). Corpo generato dal vivo di dbdev; motivi, ordine e frasi invariati |
+| `20_code/script/20261223-67` | `script.fn_check_fatture_recuperabili` | i cinque motivi del gruppo |
+| `20_code/script/20261223-68` | `script.fn_check_fatture_recupero_avvisi` | i due avvisi |
+| `20_code/vendite/20261223-69` | `vendite.fn_recupero_fatture_contatore` | il contatore, la sua fascia, i rifiuti sul contatore |
+| `20_code/vendite/20261223-70` | `vendite.fn_recupero_fatture_insieme` | l'insieme completo di un punto di partenza (P-1) |
+| `20_code/vendite/20261223-71` | `vendite.fn_recupero_fatture_punti_di_partenza` | i punti da proporre |
+
+Tutte `STABLE`, `SECURITY INVOKER`: leggono sotto la RLS di chi chiama, non scrivono e non prendono lock.
+
+**Catalogo errori**: nove codici e nove frasi (id `1746 … 1754`) nei due CSV; aggiornata la nota di
+`E_FATTURE_LEGAMI_FERMANO`, che ora nomina la sede e il recupero. Li carica il mirror all'apply: il caricatore non è
+provato da qui.
+
+**Scelte fatte scrivendo, da confermare con la verifica:**
+
+* **Il contatore di una fattura numerata si trova dal numero, non dalla politica del registro.** La politica può
+  cambiare dopo la numerazione (D-7). Il contatore è quello, d'anno o continuo, nella cui fascia (sopra il seme, fino
+  all'ultimo consegnato) il numero cade; le fasce di due contatori non si sovrappongono. Per questo l'estrazione
+  dell'anno del secchio dal motore **non serve** e non è stata fatta;
+* **dopo un cambio di politica il contatore di prima non libera più niente**: il seme del contatore d'anno diventa
+  l'ultimo numero del continuo, e la sua fascia è vuota. Una fattura numerata prima del cambio, trascinata da un
+  lotto, ferma (`E_RECUPERO_FATTURA_SOTTO_IL_SEME`);
+* **«sequenza non intera» copre due casi con una risposta sola**, di proposito: un numero consegnato senza fattura,
+  e una fattura che chi chiede non vede. È il fail-closed della RLS;
+* **il numero di partenza può scendere**: chiesto un numero a metà lotto, la risposta parte dal primo numero del
+  lotto e lo dice (`numero_da`);
+* **la data del contatore dopo il recupero** (`ultima_data_nuova`) è la data più alta fra le fatture che restano
+  numerate lì; nessuna, torna vuota. Letta sotto la RLS di chi chiede: il verbo la ricalcola da proprietario;
+* **«fuori dal ciclo del lotto»** è lo stato con `applica_lotto` non vero in `config.stati_doc_fiscale`, non il nome
+  `REGISTRATA` scritto nella funzione. `ANNULLATA` non è uno stato della fattura (`applica_fattura` falso): è del solo lotto;
+* **l'avviso del PDF** conta lo scaricato e anche la mail spedita con esito buono (vedi P-4).
+
+**pgTAP**: `vendite/test-recupero-fatture-domanda-v1.sql`, nuovo, 37 casi (38 dopo la verifica, §8.6), runner dell'applicazione. Il mondo si
+costruisce: due aziende, i contatori mossi dal motore, cinque lotti e dieci fatture su due contatori dello stesso
+registro.
+Aggiornata l'intestazione di `vendite/test-tipi-legami-fattura-v1.sql`.
+
+**Prova sullo scratch** (2026-12-23, da proprietario, catalogo errori simulato dal CSV):
+
+* gli otto changeSet passano per intero e il catalogo torna identico;
+* il pgTAP nuovo: **36 verdi su 37**. Il rosso è il 30, il caso RLS: il proprietario non subisce la row security,
+  quindi è rosso per costruzione. Con `FORCE ROW LEVEL SECURITY` su `vendite.fatture` nella transazione di prova:
+  **37 su 37**;
+* altri 66 pgTAP che toccano legami, verbi d'uscita dal lotto, contatori e catalogo errori: nessuna differenza prima
+  e dopo. ⚠️ Lo scratch non ha dati: i casi che pescano righe vere possono essere saltati;
+* guardrail verdi: forme dei changeSet, COMMENT al presente, letterali, runOnChange, preambolo e testo di catalogo
+  del pgTAP.
+
+**Non costruiti, debito dichiarato**: il motivo `E_RECUPERO_FONDO_CONTABILIZZATO` (serve un atto di fondo passato
+in contabilità) e l'avviso `PLAFOND_SOPRA_IL_TETTO` (serve un titolo IVA coi movimenti). Non hanno una fixture: i
+due rami sono scritti e non provati su un caso.
+
+**Da lanciare su dbdev dopo l'apply**: `vendite/test-recupero-fatture-domanda-v1`,
+`vendite/test-tipi-legami-fattura-v1`, `script/test-check-lotto-motivi-valori-v1`,
+`vendite/test-available-actions-lotto-v1`, `vendite/test-elimina-fattura-da-lotto-v1`,
+`vendite/test-riporta-lotto-a-draft-v1`, `vendite/test-reset-fattura-plafond-consumato-v1`,
+`vendite/test-cleanup-fattura-copertura-figlie-v1`, `script/test-rubinetto-primo-motivo-v1`.
+
+**Dopo l'apply, lato DB**: la baseline B-7 (`db/baseline-codici-errore-famiglie.tsv`) per i nove codici, a mano e
+per le sole righe di questo giro, misurata su un database che ha le funzioni.
+
+**Documentazione**: sette pagine `manual/` nuove (le sette funzioni), aggiornata
+`script/manual/fn_check_fatture_legami_fermano_pulizia.md`; nella guida della fatturazione la sezione «Recuperare i
+numeri di fatture non inviate: la domanda», che dice che il gesto non c'è ancora. ⚠️ I «Vedi anche» puntano alle
+pagine auto-generate, che nascono con la rigenerazione dopo l'apply.
+
+**Note per il verbo (passo 3)**:
+
+* la matrice `config.stati_doc_fiscale_transizioni` non ha la riga di fattura EMESSA → DRAFT. Con C-1 la testata
+  resta: servirà insieme a DEFINITIVA → DRAFT e INVIATA → DRAFT, per il lotto numerato a metà;
+* il verbo richiama `vendite.fn_recupero_fatture_insieme` sotto `vendite.fn_blocca_sequenza_progressivo` per
+  **ogni** contatore dell'insieme, in ordine fisso, e ricalcola la data da proprietario;
+* la porta del guard «non arretra» è oggi del solo migratore: il verbo ne vuole una sua.
+
+### 8.5 Punti nuovi per Tid
+
+Non fermano l'apply della domanda. Servono prima del verbo. **Decisi tutti e due da Tid il 2026-12-23.**
+
+* ✅ **P-4 — L'avviso del PDF conta anche la mail.** S-6 parlava del PDF scaricato. La check avvisa anche quando il
+  documento è stato spedito per posta con esito buono: è uscito allo stesso modo.
+  * **Proposta**: tenerlo. Se Tid vuole la mail come **motivo** e non come avviso (il cliente ha in mano il numero),
+    è una riga da spostare da una check all'altra.
+  * **Decisa (Tid, 2026-12-23): come da proposta.** Resta un avviso, e conta anche la mail simulata (`WARN`, §8.6).
+* ✅ **P-5 — Una fattura in più lotti.** Il ponte ha l'unicità su (lotto, fattura), non sulla fattura: per struttura
+  una fattura può stare in due lotti. La domanda regge il caso (entrano tutti i suoi lotti), ma il verbo dovrà
+  riportarli in bozza entrambi.
+  * **Domanda**: è un caso del modello, o manca un vincolo? Se manca, è un giro a sé, con la bonifica del ponte
+    già aperta in D-8.
+  * **Decisa (Tid, 2026-12-23): una fattura non può stare in più lotti.** Era già D-8 («entra un vincolo di
+    unicità su `fatturazione_lotti_fatture.fattura_id`»): il vincolo manca, e si scrive col passo 2 (§10). Il caso
+    38 del pgTAP della domanda, che costruisce una fattura in due lotti, diventa allora il rifiuto del vincolo.
+
+### 8.6 Esito della verifica critica (2026-12-23, `/verifica-db`, sessione di revisione)
+
+Niente era applicato, né su dbdev né sullo scratch (`databasechangelog` fermo a `20261223-63`). Riletti gli otto
+changeSet sul catalogo: il corpo di `-66` è quello vivo con la sola composizione del motivo generico spostata nella
+sede (confronto riga per riga, attributi di `pg_proc` invariati); l'anno del contatore è quello che scrive il motore,
+il seme è il massimo **di oggi** dei contatori che collidono, e le fasce di due contatori non si sovrappongono.
+
+**Corretto:**
+
+| Dove | Difetto | Correzione |
+| --- | --- | --- |
+| `-67`, quarto motivo | contava le **fatture** (`count(DISTINCT fattura_id)`), mentre la frase 1748 dice «%s fondo/i» e la nota del codice «quanti atti» | conta gli **atti** di fondo; COMMENT allineato. ⚠️ Il ramo resta senza caso costruito (debito già dichiarato) |
+| `config/codici_errore.csv` e `messaggi_errore.csv`, `E_RECUPERO_FATTURA_FUORI_DAL_LOTTO` | nota e spiegazione nominavano la fattura **annullata**: non esiste. `ANNULLATA` ha `applica_fattura` falso (seed `config/stati_doc_fiscale.csv`), è uno stato del solo lotto, e `vendite.trgfn_fatture_guard_stato` rifiuta ogni stato d'arrivo che non si applica alla fattura. ⚠️ Il punto P-3 del §8.5 partiva dalla stessa premessa sbagliata (letto `applica_lotto`, non `applica_fattura`): **tolto, Tid 2026-12-23** | tolta l'annullata dalla frase; la nota dice che è uno stato del lotto |
+| intestazioni di `-67` e `-68` | nominavano `-69` come chiamante e sede dell'insieme: è `-70` | corrette (righe di commento fuori dal changeSet) |
+| `vendite/test-recupero-fatture-domanda-v1.sql` | il caso di **P-5** (una fattura in due lotti) era dichiarato retto dalla domanda e non costruito; l'intestazione dava il test RLS per 29 | caso 38: F9 in L5 e in L6, entrano i due lotti e la F11 di L6; intestazione corretta. Piano a 38 |
+| `docs/it/linee-guida-trigger.md` (giro di Q-S-18, stesso working tree) | vedi `brief-db-revisione-script` §5.2 | — |
+
+**Prova rifatta sullo scratch** (da proprietario, catalogo errori simulato dai CSV **dopo** le correzioni): gli otto
+changeSet passano per intero, catalogo identico prima e dopo; il pgTAP nuovo 37 su 38, rosso il 30 per costruzione;
+con `FORCE ROW LEVEL SECURITY` su `vendite.fatture` **38 su 38**; `test-tipi-legami-fattura-v1` senza differenze
+(20 su 21, il 6 rosso da proprietario). Gli altri pgTAP del §8.4 non sono stati rilanciati dalla verifica.
+
+**Guide verificate** (`scripts/guide_coinvolte.py` sugli otto changeSet, 2026-12-23):
+
+* [fatturazione](../../guide/fatturazione.md): **guida indietro**, aggiornata nel giro (sezione «Recuperare i numeri
+  di fatture non inviate: la domanda»). Dice solo «registrata» per il terzo motivo: coerente col codice;
+* [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §6.7 e
+  [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md): la contraddizione è quella già dichiarata in
+  testata, e la porta il **verbo**. La domanda legge soltanto: per questo giro sono **coerenti**;
+* [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md): **coerente**. La domanda legge il criterio
+  `vendite.fn_check_fondo_cancellabile` senza cambiarlo;
+* [documenti-e-stampe](../../guide/documenti-e-stampe.md): **coerente**, con un punto per Tid. La guida dice che
+  l'evento `INVIATO_EMAIL` ha tre esiti: riuscito, **con avviso (mail solo simulata, in sviluppo)**, fallito. L'avviso
+  `PDF_USCITO` conta ogni esito diverso da `KO`, quindi anche la mail simulata, che non è uscita. Sbaglia dal lato
+  dell'avviso in più, e non ferma: va deciso con P-4;
+* le altre che lo strumento trova citano solo oggetti generici (`config.sorgenti`, `script.fn_log_and_raise_error`,
+  `vendite.fatture`, `vendite.fatturazione_lotti`): niente da confrontare;
+* nomi senza guida: `vendite.fatture_sdi` e `config.stati_sdi` (la guida dello SDI che manca, già in testata),
+  `vendite.fn_blocca_sequenza_progressivo` (dettaglio interno del motore).
+
+**Per Tid, oltre a P-4 e P-5:**
+
+* **P-4, una riga in più**: la mail **simulata** (`WARN`) conta come uscita nell'avviso. Proposta: lasciarla, finché
+  è un avviso; se la mail diventa un motivo, il `WARN` va escluso;
+* nel §8.4 il conteggio «nove codici» comprende sette motivi e due rifiuti: resta com'è.
+
+## 9. Richiesta al team BE/FE — la domanda di recupero (2026-12-23)
+
+Il lato DB è scritto e non applicato. **Cambia per primo il DB**; il backend oggi non chiama nessuna delle funzioni
+nuove, quindi niente si rompe all'apply. Le righe qui sotto sono ciò che l'apply e la rigenerazione della doc
+accendono. La lista della procedura e i suoi endpoint restano nella richiesta del passo 5.
+
+| # | Che cosa | File | Quando |
+| --- | --- | --- | --- |
+| K-5 | Nove chiavi `reason_key` nuove, italiano e inglese, sotto `vendite.fatture.recupero_reason`: `fattura_non_trovata`, `fattura_partita_sdi`, `fattura_fuori_dal_lotto`, `fondo_contabilizzato`, `legami_fermano`, `numero_fuori_fascia`, `fattura_sotto_il_seme`, `sequenza_non_intera`, `fattura_senza_lotto`. I valori che riempiono la frase stanno in `valori`, nell'ordine dei segnaposto della frase italiana in `config/messaggi_errore.csv` (id `1746 … 1754`, e `1745` per i legami) | `frontend/src/locales/it.json`, `en.json` | **prima o insieme** alla rigenerazione della doc: dopo, `scripts/check_i18n_keys.py` è rosso finché mancano |
+| K-6 | Due chiavi `avviso_key` nuove sotto `vendite.fatture.recupero_avviso`: `pdf_uscito`, `plafond_sopra_il_tetto`. ⚠️ `scripts/check_i18n_keys.py` presidia `label_key`, `reason_key` e `nessuna_azione_key`, **non** `avviso_key`: queste due non le vede. Lo stesso vale per `recupero_reason.legami_fermano` di K-5, che la check passa come argomento e non come proprietà. Da decidere col team se il guard impara la proprietà nuova o se gli avvisi escono con un nome che già conosce | `frontend/src/locales/it.json`, `en.json`; eventualmente `scripts/check_i18n_keys.py` | con K-5 |
+| K-7 | Rigenerare il file generato degli errori (`genera_error_policies`): entrano i nove codici `E_RECUPERO_*` e cambia la descrizione di `E_FATTURE_LEGAMI_FERMANO`. `test_error_policies_divergenza_db.py` resta rosso finché non si rigenera | `backend/apps/core/services/error_policies_generated.py`; se serve `error_messages_fallback.py` | **subito dopo l'apply**: sblocca la CI |
+
+**Classi dei codici nuovi**: `E_RECUPERO_CONTATORE_NON_TROVATO` è `NON_TROVATO`, `E_RECUPERO_REGISTRO_NON_DI_FATTURE`
+è `DATO_ERRATO`, gli altri sette `CONFLITTO_STATO`. Solo i primi due si sollevano dalla domanda; gli altri sono
+motivi dentro la risposta, e li solleverà il verbo.
+
+**Il contratto, per chi leggerà la domanda col passo 5.** Due funzioni, eseguibili dall'applicazione, sotto la RLS
+di chi chiama:
+
+* `vendite.fn_recupero_fatture_punti_di_partenza(registro_id, anno, serie)`: i punti da proporre su un contatore,
+  dall'ultimo numero all'indietro. `anno` è quello del contatore: `0` per un registro a numerazione continua;
+* `vendite.fn_recupero_fatture_insieme(registro_id, anno, serie, numero_da)`: l'insieme di un punto.
+
+Ogni riga: `numero_da`, `liberabile`, `lotti_ids`, `fatture_ids`, `contatori` (per contatore: `progressivo_id`,
+`registro_id`, `registro_codice`, `anno`, `serie`, `last_numero`, `last_numero_nuovo`, `ultima_data`,
+`ultima_data_nuova`), `motivi` (forma delle `fn_check_*`), `avvisi` (`avviso`, `avviso_key`, `dettaglio`, `valori`,
+più `fatture` o `titoli`).
+
+⛔ La lista non ricalcola niente: non decide da sé quali numeri sono liberabili, non filtra i lotti, non tiene un
+elenco suo dei motivi. Mostra i punti che riceve, e si ferma dove si ferma la risposta.
+
+## 10. Proposta del passo 2 — il permesso, la traccia, il vincolo del ponte (2026-12-23)
+
+Presentata in chat il 2026-12-23. ✅ **Accolta da Tid il 2026-12-23**: Q-1, Q-2 e Q-3 come da proposta, sui numeri
+dei segnaposto `-72 … -75` (Q-4: quattro numeri sono bastati). Che cosa è scritto: §10.1.
+
+**Guide confrontate** (`scripts/guide_coinvolte.py --oggetti` su `config.azioni_processo`,
+`config.profili_accesso_azioni`, `script.fn_guard_azione`, `vendite.fatturazione_lotti_fatture`,
+`vendite.event_log`, 2026-12-23): [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md)
+§2.3, §4.2 e §7.4: **coerente** (un'azione nuova nasce nel CSV insieme al codice che la applica; la chiede il verbo
+con `script.fn_guard_azione`); la tabella degli esempi di §2.3 prende una riga quando nasce il verbo.
+[fatturazione](../../guide/fatturazione.md): **guida indietro** per il vincolo del ponte, si aggiorna nel giro.
+[audit-e-tracciabilita](../../guide/audit-e-tracciabilita.md) §7: **guida indietro**, la traccia senza scadenza va
+nominata accanto alle tabelle che scadono. Le altre citano solo oggetti generici.
+
+**Che cosa esiste già e si riusa:**
+
+* il catalogo delle azioni è il solo CSV `config/azioni_processo.csv` (ultimo id 46, su dbdev e sullo scratch);
+  nessun seed assegna azioni ai profili: «non la dà a nessun profilo» è il comportamento di una riga nuova;
+* la sola aggiunta è `script.trgfn_prevent_modification_generic`, col codice d'errore della tabella (come il
+  registro del plafond);
+* la policy per emittente dei lotti (`rls_fatturazione_lotti_ef_whitelist`) è la forma per la testata della traccia;
+* l'unicità di coppia del ponte (`uq_fatturazione_lotti_fatture_lotto_fattura`) la nominano due funzioni
+  (`vendite.fn_accoda_stampe_lotto`, `vendite.fn_prepare_sdi_payload`) e il backend negli `ON CONFLICT`: **resta**.
+  ⚠️ Smentito dalla verifica del 2026-12-23 (§10.1): nessun `ON CONFLICT` la nomina. Resta per il suo indice.
+
+**La proposta:**
+
+1. **L'azione** (S-8): una riga nel CSV, area vendite, pericolosa, livello minimo `TUTTO`, codename proposto
+   `recupera_numeri_fatture`. La chiederà il verbo; in questo passo nasce solo la riga.
+2. **La traccia** (C-3), due tabelle in `vendite`, sola aggiunta, senza regola di pulizia, in sola lettura per
+   l'applicazione (le scrive il verbo):
+   * `recuperi_numeri`, un atto: emittente, punto di partenza chiesto (registro, anno, serie, numero), motivo
+     scritto dall'operatore (obbligatorio), chi e quando, e tre fotografie in jsonb: i contatori prima e dopo
+     (la forma `contatori` della domanda), gli avvisi accettati, i movimenti di plafond cancellati;
+   * `recuperi_numeri_fatture`, una riga per fattura liberata: atto, fattura, lotto, registro, anno, serie, numero
+     e data che aveva, cliente.
+3. **Il vincolo del ponte** (D-8, P-5): unicità su `fattura_id`, accanto a quella di coppia; commento del guard di
+   coerenza allineato; il caso 38 del pgTAP della domanda diventa il rifiuto.
+
+**Punti per Tid:**
+
+* **Q-1 — La traccia non ha chiavi esterne verso fattura e lotto.** Il lotto liberato torna in bozza e si rigenera,
+  e la rigenerazione può cancellare la fattura. Una chiave esterna fermerebbe la rigenerazione, oppure toglierebbe
+  la riga a una tabella che è sola aggiunta. **Proposta**: gli id restano come fatto, con accanto i valori copiati
+  (numero, data, cliente); chiave esterna solo verso registro ed emittente. **Scartata**: la chiave esterna con un
+  tipo nuovo nel vocabolario dei legami, che fermerebbe ogni cancellazione di una fattura già recuperata.
+* **Q-2 — Le fotografie in jsonb.** Contatori, avvisi e movimenti di plafond sono lo stato di un momento, e i
+  movimenti dopo l'atto non esistono più. **Proposta**: jsonb sulla testata. **Alternativa**: tabelle figlie per
+  contatori e movimenti, se li si vuole interrogare per colonna.
+* **Q-3 — Il nome dell'azione**: `recupera_numeri_fatture`.
+* **Q-4 — Il range**: restano `-72 … -75`; il passo ne chiede sei o sette (azione nel CSV a parte: due tabelle, due
+  trigger di sola aggiunta, policy, porta in `90_end`, vincolo). Serve un range oltre `-81`.
+
+### 10.1 Che cosa è scritto (2026-12-23)
+
+Niente è applicato né committato.
+
+| ChangeSet | Oggetto | Che cosa fa |
+| --- | --- | --- |
+| `00_schema/vendite/20261223-72` | `vendite.recuperi_numeri`, `vendite.recuperi_numeri_fatture` | la traccia: le due tabelle, la sola aggiunta, la row security con le due policy di sola lettura, i commenti |
+| `00_schema/vendite/20261223-73` | `uq_fatturazione_lotti_fatture_fattura` | una fattura in un lotto solo. Si ferma (`HALT`) se trova doppioni, con la query nell'intestazione |
+| `90_end/20261223-74` | la porta | a `zeroerp_app` la sola lettura delle due tabelle; stessa voce nel loop `20260205-41` e nel provisioning |
+| `90_end/20261223-75` | `fk_recuperi_numeri_auth_user` | la chiave verso `django.auth_user`, ponte django con `CONTINUE` |
+
+**Seed, cinque CSV** (li caricano i loro mirror all'apply; il caricatore non è provato da qui):
+
+* `config/azioni_processo.csv`: l'azione `recupera_numeri_fatture`, id 47, area vendite, pericolosa, livello minimo
+  `TUTTO`. Nessun seed assegna azioni ai profili: la dà Tid a chi vuole;
+* `config/codici_errore.csv` e `messaggi_errore.csv`: `E_RECUPERO_TRACCIA_IMMUTABILE` (id 1755, un segnaposto);
+* `dbops/automazione_attivo_eccezioni.csv`: tre righe. Le chiavi della traccia verso azienda e registro non si
+  legano sull'attivo: è storia, come `vendite.event_log`;
+* `dbops/fk_index_policy.csv`: quattro decisioni `SENZA_INDICE`, col perché.
+
+**Scelte fatte scrivendo, da confermare con la verifica:**
+
+* **le due tabelle in un changeSet solo**: la riga della fattura non esiste senza l'atto e la sua policy lo nomina;
+* **trigger e policy stanno in `00_schema` con le tabelle**, come le altre tabelle nuove: le funzioni che nominano
+  esistono già;
+* **la policy della riga è «via padre»** (si vede la fattura liberata se si vede il suo atto), come
+  `rls_identita_scope_bindings_via_veste`; l'atto ha la policy per azienda dei lotti. Tutte e due `FOR SELECT`:
+  l'applicazione non scrive, e il verbo scrive da proprietario;
+* **la sola aggiunta è il building block generico** (`script.trgfn_prevent_modification_generic`), senza porte:
+  rifiuta anche il proprietario e anche la riga vecchia;
+* **il conto del cliente ha la chiave esterna**, fattura e lotto no (Q-1): un conto non si cancella;
+* **nella riga della fattura gli anni sono due**: `anno` è quello che la fattura portava, `contatore_anno` quello
+  del contatore (`0` se continuo);
+* **l'unicità di coppia del ponte resta**, per il suo indice che comincia da `lotto_id` (le fatture di un lotto,
+  il controllo della chiave verso il lotto). ⚠️ Corretto dalla verifica del 2026-12-23: la proposta diceva che la
+  nominano gli `ON CONFLICT` di due funzioni e del backend, e non è vero. Quello di `vendite.fn_accoda_stampe_lotto`
+  è su `vendite.fatture_stampa_coda`, quello di `vendite.fn_prepare_sdi_payload` su `vendite.fatture_sdi`, e né il
+  backend né i pgTAP ne hanno uno sul ponte. Come regola è implicata dall'unicità nuova;
+* **il caso 37 del pgTAP della domanda** contava i codici `E_RECUPERO_*` per prefisso: ora li nomina, perché la
+  procedura ne aggiunge altri.
+
+**pgTAP**: `vendite/test-recuperi-numeri-traccia-v1.sql`, nuovo, 16 casi, **runner proprietario** (la traccia la
+scrive solo il proprietario; il perimetro si esercita col `FORCE` dentro la transazione). Nel test della domanda il
+caso 38 è ora il rifiuto del vincolo, e il 37 è ancorato ai nove nomi.
+
+**Prova sullo scratch** (2026-12-23, da proprietario, seed simulato dai CSV):
+
+* i changeSet `-72`, `-73` e `-74` passano per intero e il catalogo torna identico. `-75` è un
+  `addForeignKeyConstraint`, che lo strumento non estrae: provato con la stessa istruzione in una simulazione;
+* il pgTAP nuovo: **16 su 16**; il test della domanda 37 su 38, rosso il 30 per costruzione da proprietario;
+* 80 pgTAP in regressione (i trentuno che toccano il ponte, quelli che leggono le azioni e la row security, i
+  presidi trasversali): nessun rosso nuovo. ⚠️ Lo scratch non ha dati;
+* guardrail verdi sui quattro changeSet e sui due pgTAP.
+
+**Da lanciare su dbdev dopo l'apply**: `vendite/test-recuperi-numeri-traccia-v1`,
+`vendite/test-recupero-fatture-domanda-v1`, `config/test-fk-auth-user-ponte-django-v1`,
+`dbops/test-postura-proprietario-rls-v1`, `dbops/test-fk-nome-dice-cosa-porta-v1`,
+`dbops/test-automazione-attivo-eccezioni-v1`, `dbops/test-fk-index-policy-decisione-v1`,
+`dbops/test-immutabilita-parla-per-prima-v1`, `dbops/test-storico-scope-policy-v1`, e la suite di `vendite` per i
+test che scrivono il ponte.
+
+**Documentazione**: due pagine `manual/` nuove (`vendite/manual/recuperi_numeri.md`,
+`recuperi_numeri_fatture.md`); nella guida della fatturazione il vincolo, il permesso e la traccia, dentro la
+sezione del recupero; in [audit-e-tracciabilita](../../guide/audit-e-tracciabilita.md) il registro che non scade;
+in [automazione-db](../../guide/automazione-db.md) §4.2 la riga delle eccezioni. La riga dell'azione nella tabella
+di esempio di [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md) §2.3
+entra col verbo.
+
+**Debito dichiarato**: il commento dentro il corpo di `vendite.trgfn_lotto_fatture_guard_stato_coerente` dice ancora
+«ammette 1:N»: si corregge quando il verbo tocca quel guard, non ha un changeSet suo.
+
+**Verifica critica (2026-12-23, `/verifica-db` in una sessione nuova).** Niente applicato (`databasechangelog` di
+dbdev e dello scratch fermi a `20261223-76`).
+
+* Riprovati sullo scratch `-72`, `-73`, `-74`, con `-75` e i cinque CSV simulati (rigenerati dai CSV di oggi,
+  `fk_index_policy` compreso): il pgTAP della traccia 16 su 16, quello della domanda 37 su 38 (il 30 è rosso da
+  proprietario); verdi i presidi di postura, chiavi esterne, eccezioni ATTIVO, immutabilità, perimetro scoperto,
+  costo e forma delle policy, catalogo degli errori, storico.
+* **Corretto: il motivo per cui resta l'unicità di coppia.** Intestazione e `COMMENT` di `-73` e questo brief
+  dicevano che la nominano gli `ON CONFLICT` di due funzioni e del backend. Non è vero (dettaglio nelle «Scelte
+  fatte scrivendo», sopra). Ora dicono perché resta davvero: l'indice che comincia da `lotto_id`.
+* Controllato e a posto: gli id dei seed (`messaggi_errore` 1755 e `azioni_processo` 47 sono il massimo più uno su
+  dbdev), l'area 2 è `vendite`, `anagrafiche.billing_account` non ha `attivo` e quindi la chiave del conto non
+  chiede un'eccezione, lo storico è a registro e la traccia non ci entra, nessun'altra funzione scrive il ponte
+  oltre a `vendite.fn_get_or_create_fattura_header`, che mette la fattura nel suo lotto.
+* ✅ **V-P2-1 — decisa (Tid, 2026-12-23): l'unicità di coppia resta.** L'unicità di coppia `uq_fatturazione_lotti_fatture_lotto_fattura` come regola è
+  ormai implicata da quella nuova. Si può lasciare (proposta: serve da indice per lotto e non costa niente in più)
+  oppure sostituire con un indice semplice su `lotto_id`, in un changeSet suo.
+* `pre-commit` sui file del perimetro: verde, tranne `check-i18n-keys`, rosso per le chiavi già chieste in K-4 e
+  K-5.
+
+**Al team BE/FE (K-8, da aggiungere alle richieste del §9):**
+
+| # | Che cosa | File | Quando |
+| --- | --- | --- | --- |
+| K-8 | Rigenerare il file generato degli errori: entra `E_RECUPERO_TRACCIA_IMMUTABILE`. ⚠️ Il ponte lotto–fattura ha un vincolo nuovo: un `INSERT` che mette una fattura in un secondo lotto riceve `23505` su `uq_fatturazione_lotti_fatture_fattura`. Censito in sola lettura: nel backend lo scrive direttamente solo una fixture (`apps/vendite/tests/db/test_lotto_soggetto_da_verificare_db.py`), che mette una fattura in un lotto. L'azione nuova `recupera_numeri_fatture` non ha ancora un endpoint: arriva col passo 5 | `backend/apps/core/services/error_policies_generated.py` | dopo l'apply |
+

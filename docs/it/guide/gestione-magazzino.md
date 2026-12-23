@@ -1,6 +1,6 @@
 # Guida — Il magazzino
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori di magazzino, sviluppatori backend/frontend, DBA
 >
@@ -79,7 +79,7 @@
 > * [vendite.fn_annulla_reso](/dbzero/vendite/funzioni/fn_annulla_reso) e [script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile) — quando un reso si annulla
 > * [script.fn_check_ddt_merce](/dbzero/script/funzioni/fn_check_ddt_merce) — se la merce di una bolla si può emettere
 > * [script.fn_magazzino_dell_emittente](/dbzero/script/funzioni/fn_magazzino_dell_emittente) — il magazzino che un documento nomina è della sua azienda
-> * [script.fn_scope_ef_whitelist_via_magazzino](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_magazzino) — il perimetro di un magazzino, per verbi e guard
+> * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) (modo `magazzino`) — il perimetro di un magazzino, per verbi e guard
 > * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — l'azienda di un asset, di un suo evento, di un inventario, di una rettifica, di un trasferimento o di un movimento: è quella che le policy confrontano col perimetro. Il modo `lotto` è il lotto di fatturazione, non quello di magazzino
 > * [script.fn_scope_note_magazzino_ef_perimetro](/dbzero/script/funzioni/fn_scope_note_magazzino_ef_perimetro) — il perimetro delle note
 >

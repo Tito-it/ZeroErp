@@ -52,7 +52,7 @@ BEGIN
     PERFORM 1
        FROM vendite.contratti c
       WHERE c.id = p_contratto_id
-        AND script.fn_scope_ef_whitelist_via_contratto(v_utente, c.id)
+        AND script.fn_scope_ef_via(v_utente, 'contratto', c.id)
         FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -94,7 +94,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_cambia_stato_contratto(p_contratto_id bigint, p_stato character varying)
-IS 'VERBO di ogni cambio di stato manuale di un contratto (modello del documento, brief-modello-documento-vendita §11). Permesso: dalla riga del passaggio (config.transizioni_stati_contratti.azione_processo_codename: emetti_contratto su DRAFT -> ATTIVO e ATTIVO -> CESSATO) con script.fn_guard_passaggio, prima di ogni scrittura (lo stato che il contratto ha gia'': E_DOC_GIA_NELLO_STATO); l''annullo della bozza al permesso sul documento, che controlla il backend. SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE col predicato della policy nella WHERE (script.fn_scope_ef_whitelist_via_contratto; fuori perimetro E_CONTRATTO_NON_TROVATO, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id; nessuno stato attivo: E_STATO_WORKFLOW_NON_TROVATO). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo), e il guard di transizione (vendite.trgfn_contratti_guard_transizione_stato) giudica matrice (E_CONTRATTO_STATO_TRANSIZIONE_INVALIDA) e condizioni: prezzi, indirizzi, righe e sovrapposto all''attivazione; alla cessazione la data di fine valorizzata e arrivata. La cessazione con la data passa da vendite.fn_cessa_contratto, l''annullo con legami da vendite.fn_annulla_contratto: tutti e due finiscono qui o nella scrittura comune. Ritorna contratto_id, stato_precedente, stato_nuovo (codice_interno). EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §11 (Y-1, Tid 2026-10-26).';
+IS 'VERBO di ogni cambio di stato manuale di un contratto (modello del documento). Permesso: dalla riga del passaggio (config.transizioni_stati_contratti.azione_processo_codename: emetti_contratto su DRAFT -> ATTIVO e ATTIVO -> CESSATO) con script.fn_guard_passaggio, prima di ogni scrittura (lo stato che il contratto ha gia'': E_DOC_GIA_NELLO_STATO); l''annullo della bozza al permesso sul documento, che controlla il backend. SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE col perimetro dell''operatore nella WHERE (script.fn_scope_ef_via, modo contratto; fuori perimetro E_CONTRATTO_NON_TROVATO, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id; nessuno stato attivo: E_STATO_WORKFLOW_NON_TROVATO). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo), e il guard di transizione (vendite.trgfn_contratti_guard_transizione_stato) giudica matrice (E_CONTRATTO_STATO_TRANSIZIONE_INVALIDA) e condizioni: prezzi, indirizzi, righe e sovrapposto all''attivazione; alla cessazione la data di fine valorizzata e arrivata. La cessazione con la data passa da vendite.fn_cessa_contratto, l''annullo con legami da vendite.fn_annulla_contratto: tutti e due finiscono qui o nella scrittura comune. Ritorna contratto_id, stato_precedente, stato_nuovo (codice_interno). EXECUTE solo all''applicazione.';
 ```
 
 </div>

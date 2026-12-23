@@ -1,6 +1,6 @@
 ### 🪪 L'identificativo fiscale del soggetto
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 
 Un soggetto si riconosce dal suo **stato** e dal suo **identificativo fiscale**. La colonna generata
 `id_fiscale_univoco_cf_piva` lo ricava da codice fiscale e partita IVA con la regola di un building block,
@@ -59,7 +59,7 @@ La finestra è aperta finché l'identificativo non è uscito dal soggetto. Ne di
 2. `E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA`: il soggetto non è solo dell'azienda di chi corregge. Le sue aziende
    sono quelle dei suoi billing account (`anagrafiche.fn_aziende_dei_conti_del_soggetto`, lo stesso percorso che legge la
    verifica del soggetto) più quella che il soggetto è, se è un emittente fiscale; ognuna deve stare nel
-   perimetro di chi agisce (`script.fn_scope_ef_whitelist_via_sr`). Un billing account senza azienda conta come fuori.
+   perimetro di chi agisce (`script.fn_scope_ef_via`, modo `soggetto_ruolo`). Un billing account senza azienda conta come fuori.
    Un soggetto senza billing account e che non è un'azienda ha la finestra aperta.
 3. `E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI`: un billing account del soggetto è padre o figlio del billing
    account di un altro soggetto. Il legame regge solo sull'identificativo uguale e si giudica quando si scrive

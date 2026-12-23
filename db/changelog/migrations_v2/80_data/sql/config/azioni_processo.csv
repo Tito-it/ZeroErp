@@ -45,3 +45,4 @@ id,area_id,permission_codename,descrizione,pericolosa,attivo,meta,data_insert,us
 44,2,attiva_listino,Attiva una versione di listino: mette i suoi prezzi in uso e chiude la versione precedente,f,t,{},2026-10-28 00:00:00+01,mctit,2026-10-28 00:00:00+01,mctit,TUTTO
 45,9,invia_email,"Prepara e spedisce una mail: la bozza, i suoi allegati, la conferma e l'annullo",f,t,{},2026-12-20 00:00:00+01,mctit,2026-12-20 00:00:00+01,mctit,BLOCCATO
 46,9,consulta_email_tutte,"Vede le mail di reparto e personali dei colleghi, dentro l'azienda in cui lavora; sola lettura",f,t,{},2026-12-20 00:00:00+01,mctit,2026-12-20 00:00:00+01,mctit,TUTTO
+47,2,recupera_numeri_fatture,Recupera i numeri di fatture numerate e mai inviate: abbassa il contatore del registro e riporta in bozza i lotti,t,t,{},2026-12-23 00:00:00+01,mctit,2026-12-23 00:00:00+01,mctit,TUTTO

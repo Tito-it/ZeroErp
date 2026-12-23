@@ -1,0 +1,107 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_scope_ef_via: IL PERIMETRO DELL'OPERATORE SU UNA CHIAVE, UN NOME SOLO
+#   Brief: brief-db-revisione-script §5.3 (Q-S-1, passo 1; D-PE-1, Tid 2026-12-23).
+#
+# -- PERCHE' -----------------------------------------------------
+#   «L'utente vede l'emittente di questa chiave?» era scritta in dodici adattatori
+#   script.fn_scope_ef_whitelist_via_<documento>, uguali fra loro tranne il modo
+#   passato al risolutore, e un'altra volta sul posto, in quindici funzioni di
+#   pagamenti e vendite. I modi sono gia' righe di dbops.emittente_modi: il nome
+#   del documento nel nome della funzione ne era una seconda copia, e un modo
+#   senza adattatore (contabile) si scriveva per esteso.
+#
+# -- CHE COSA FA -------------------------------------------------
+#   La stessa composizione, col modo come argomento:
+#     script.fn_check_user_emittente_scope(utente,
+#         script.fn_resolve_emittente_fiscale_id(modo, valore))
+#   Stessa forma degli adattatori: sql, STABLE, INVOKER, COST 5000 (in una WHERE si
+#   valuta dopo i confronti di chiave), nessuna clausola SET, cosi' il planner la
+#   espande in linea. Non aggiunge regole: la regola e' della canonica, la strada
+#   del risolutore.
+#   I chiamanti passano qui in 20261223-78 … -84; gli adattatori che il backend non
+#   chiama si tolgono in 20261223-85. script.fn_scope_ef_whitelist_via_efba resta:
+#   chiede un'altra cosa (il conto, in convenzione soggetto-ruolo), non e' un modo.
+# La rollback toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-77-create-fn-scope-ef-via-mctit.yaml
+
+  - changeSet:
+      id: 20261223-77-create-fn-scope-ef-via
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_scope_ef_via(utente, modo, valore): sede unica della domanda «l'utente vede l'emittente
+        di questa chiave?», composizione della canonica del perimetro e del risolutore dei modi. Prende il
+        posto degli adattatori script.fn_scope_ef_whitelist_via_*. Brief: brief-db-revisione-script §5.3, Q-S-1.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_scope_ef_via';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_scope_ef_via(
+                  p_auth_user_id config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  -- il modo del risolutore, una riga di dbops.emittente_modi: testo come in
+                  -- script.fn_resolve_emittente_fiscale_id, a cui passa cosi' com'e'
+                  p_modo         text,
+                  -- polimorfo: l'id di cio' che p_modo nomina
+                  p_valore       bigint)
+               RETURNS boolean   -- risposta della regola, non la proiezione di una colonna
+               LANGUAGE sql
+               STABLE COST 5000
+               SECURITY INVOKER
+              AS $function$
+                  -- Scopo: l'utente vede l'emittente della chiave p_valore, letta nel modo
+                  --   p_modo? La domanda su UNA chiave, per chi non sta in una policy
+                  --   (verbi, guard, funzioni di lettura DEFINER, backend).
+                  -- La regola e' della canonica script.fn_check_user_emittente_scope,
+                  --   l'emittente lo trova script.fn_resolve_emittente_fiscale_id: qui c'e'
+                  --   solo la composizione, scritta una volta.
+                  -- ⛔ Non risponde mai NULL: utente NULL, valore NULL o chiave che non si
+                  --   risolve danno una risposta, e chi chiama non la avvolge in COALESCE.
+                  -- ⚠️ A chi vede tutte le aziende, senza un'azienda attiva di sessione,
+                  --   una chiave che non si risolve da' true: «non trovato» lo dice chi
+                  --   chiama, leggendo la riga.
+                  -- ⛔ Un modo che non e' in dbops.emittente_modi solleva, dal risolutore.
+                  -- ⛔ Non va in una policy: li' il perimetro si calcola una volta per
+                  --   istruzione e si confronta con script.fn_scope_ef_perimetro.
+                  SELECT script.fn_check_user_emittente_scope(
+                      p_auth_user_id,
+                      script.fn_resolve_emittente_fiscale_id(p_modo, p_valore))
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_scope_ef_via(integer, text, bigint) IS
+                'L''utente vede l''emittente della chiave data? La domanda su una chiave sola, per chi non sta in una policy: verbi, guard, funzioni di lettura SECURITY DEFINER, backend. p_modo e'' un modo di dbops.emittente_modi (fattura, ordine, magazzino, contabile, soggetto_ruolo…), p_valore l''id di cio'' che il modo nomina. Compone script.fn_check_user_emittente_scope, che ha la regola del perimetro, con script.fn_resolve_emittente_fiscale_id, che trova l''emittente della chiave. Non risponde mai NULL: utente NULL da'' false. Una chiave che non si risolve da'' false a chi ha un perimetro o un''azienda attiva di sessione, e true a chi vede tutte le aziende senza averne una attiva: che la riga non esista lo dice chi chiama. Un modo fuori registro solleva E_PARAMETRO_INVALIDO dal risolutore. Nelle policy non si usa: li'' il perimetro si calcola una volta per istruzione e si confronta con script.fn_scope_ef_perimetro.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_scope_ef_via(integer, text, bigint) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_scope_ef_via(integer, text, bigint);

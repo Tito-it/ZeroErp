@@ -46,7 +46,7 @@ BEGIN
       INTO v_stato_da, v_tipo_lotto
       FROM vendite.fatturazione_lotti l
      WHERE l.id = p_lotto_id
-       AND script.fn_scope_ef_whitelist_via_lotto(v_utente, l.id)
+       AND script.fn_scope_ef_via(v_utente, 'lotto', l.id)
        FOR UPDATE OF l;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -94,7 +94,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_lotto_proietta_stato_step(p_lotto_id bigint, p_stato_doc_fiscale_id bigint)
-IS 'Verbo di PROCESSO dello stato fiscale del lotto: il giro della pipeline porta il lotto nello stato del suo step (il runner del backend lo chiama negli stessi punti in cui faceva l''UPDATE, F-4). Passaggio di processo: lo scrive la causa, con la sola scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta), senza la prima riga del verbo; il permesso di «numera» si chiede quando l''operatore preme (P-2). Regola: lo stato che il lotto ha gia'' = no-op; altrimenti deve essere lo stato di uno step attivo di vendite.fatturazione_pipeline per il tipo del lotto, e non lo stato iniziale del vocabolario (il ritorno in bozza e'' vendite.fn_riporta_lotto_a_draft), o E_LOTTO_PARAMETRO_NON_COERENTE (parametro stato_step). Matrice e fermo li giudica il guard di transizione vendite.trgfn_fatturazione_lotti_guard_stato. SECURITY DEFINER con search_path bloccato: il lotto FOR UPDATE col predicato della policy (script.fn_scope_ef_whitelist_via_lotto; fuori perimetro E_LOTTO_NON_TROVATO). Le fatture del lotto le allinea vendite.fn_sync_lotto_fatture_stato. EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §15 (F-4, P-2, Tid 2026-10-27).';
+IS 'Verbo di PROCESSO dello stato fiscale del lotto: il giro della pipeline porta il lotto nello stato del suo step (lo chiama il runner del backend). Passaggio di processo: lo scrive la causa, con la sola scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta), senza la prima riga del verbo; il permesso di «numera» si chiede quando l''operatore preme. Regola: lo stato che il lotto ha gia'' = no-op; altrimenti deve essere lo stato di uno step attivo di vendite.fatturazione_pipeline per il tipo del lotto, e non lo stato iniziale del vocabolario (il ritorno in bozza e'' vendite.fn_riporta_lotto_a_draft), o E_LOTTO_PARAMETRO_NON_COERENTE (parametro stato_step). Matrice e fermo li giudica il guard di transizione vendite.trgfn_fatturazione_lotti_guard_stato. SECURITY DEFINER con search_path bloccato: il lotto FOR UPDATE col perimetro dell''operatore (script.fn_scope_ef_via, modo lotto; fuori perimetro E_LOTTO_NON_TROVATO). Le fatture del lotto le allinea vendite.fn_sync_lotto_fatture_stato. EXECUTE solo all''applicazione.';
 ```
 
 </div>

@@ -53,7 +53,7 @@ BEGIN
     PERFORM 1
        FROM vendite.preventivi p
       WHERE p.id = p_preventivo_id
-        AND script.fn_scope_ef_whitelist_via_preventivo(v_utente, p.id)
+        AND script.fn_scope_ef_via(v_utente, 'preventivo', p.id)
         FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -96,7 +96,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_cambia_stato_preventivo(p_preventivo_id bigint, p_stato character varying)
-IS 'VERBO di ogni cambio di stato manuale di un preventivo (modello del documento, brief-modello-documento-vendita §8). Permesso: dalla riga del passaggio (config.transizioni_stati_preventivi.azione_processo_codename: emetti_preventivo su DRAFT -> EMESSO, EMESSO -> ANNULLATO e ACCETTATO -> ANNULLATO) con script.fn_guard_passaggio, prima di ogni scrittura; un passaggio di processo (ACCETTATO <-> EVASO della proiezione dello smistamento, EMESSO -> SCADUTO) chiesto qui: E_DOC_PASSAGGIO_DI_PROCESSO; gli altri passaggi al permesso sul documento, che controlla il backend. SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE col predicato della policy nella WHERE (script.fn_scope_ef_whitelist_via_preventivo; fuori perimetro E_PREV_NOT_FOUND, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id; nessuno stato attivo: E_STATO_WORKFLOW_NON_TROVATO). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo), e i guard della tabella giudicano il resto: matrice (E_PREV_TRANSIZIONE_NON_AMMESSA), righe e condizioni dell''emissione (vendite.trgfn_preventivi_guard_transizione), prezzi all''accettazione, annullabilita'' e legami. Ritorna preventivo_id, stato_precedente, stato_nuovo (codice_interno). rev 2026-10-25 (20261025-42): il verbo comune; firma (id, stato) senza p_user (user_update lo scrive il trigger di audit); ritirate dal corpo le copie della matrice e dell''annullabilita''. Storia precedente: analisi-hardcoded-codice §3a #1 (2026-06-28), solo presenza righe (2026-07-16), brief-db-vie-uscita-operatore (2026-08-04/05), brief-db-be-terzo-lato-presidio-codici §11.2 (2026-08-06). rev 2026-10-25 (20261025-50): la regola delle righe all''emissione esce dal verbo e sta nel guard di transizione (20261025-49), la sede del passaggio.';
+IS 'VERBO di ogni cambio di stato manuale di un preventivo (modello del documento). Permesso: dalla riga del passaggio (config.transizioni_stati_preventivi.azione_processo_codename: emetti_preventivo su DRAFT -> EMESSO, EMESSO -> ANNULLATO e ACCETTATO -> ANNULLATO) con script.fn_guard_passaggio, prima di ogni scrittura; un passaggio di processo (ACCETTATO <-> EVASO della proiezione dello smistamento, EMESSO -> SCADUTO) chiesto qui: E_DOC_PASSAGGIO_DI_PROCESSO; gli altri passaggi al permesso sul documento, che controlla il backend. SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE col perimetro dell''operatore nella WHERE (script.fn_scope_ef_via, modo preventivo; fuori perimetro E_PREV_NOT_FOUND, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id; nessuno stato attivo: E_STATO_WORKFLOW_NON_TROVATO). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo), e i guard della tabella giudicano il resto: matrice (E_PREV_TRANSIZIONE_NON_AMMESSA), righe e condizioni dell''emissione (vendite.trgfn_preventivi_guard_transizione), prezzi all''accettazione, annullabilita'' e legami. Ritorna preventivo_id, stato_precedente, stato_nuovo (codice_interno).';
 ```
 
 </div>

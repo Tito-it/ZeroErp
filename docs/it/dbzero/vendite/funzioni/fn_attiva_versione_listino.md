@@ -55,7 +55,7 @@ BEGIN
       WHERE l.id = (SELECT lv.listino_id
                       FROM vendite.listini_versioni lv
                      WHERE lv.id = p_versione_id
-                       AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id))
+                       AND script.fn_scope_ef_via(v_utente, 'listino_versione', lv.id))
         FOR NO KEY UPDATE;
 
     -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
@@ -64,7 +64,7 @@ BEGIN
     PERFORM 1
        FROM vendite.listini_versioni lv
       WHERE lv.id = p_versione_id
-        AND script.fn_scope_ef_whitelist_via_listino_versione(v_utente, lv.id)
+        AND script.fn_scope_ef_via(v_utente, 'listino_versione', lv.id)
         FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -128,7 +128,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_attiva_versione_listino(p_versione_id bigint)
-IS 'VERBO dell''attivazione di una versione di listino (BOZZA -> ATTIVA), in una transazione: prima la riga del listino (FOR NO KEY UPDATE: i gesti sulle versioni dello stesso listino passano uno alla volta), poi la versione FOR UPDATE, nel perimetro (script.fn_scope_ef_whitelist_via_listino_versione: DEFINER, la RLS non c''e''; fuori perimetro E_VENDITE_LISTINO_VERSIONE_NOT_FOUND); la prima riga comune (script.fn_guard_passaggio: E_DOC_GIA_NELLO_STATO, l''azione attiva_listino della riga del passaggio); prima cio'' che vieta (il primo motivo di script.fn_check_versione_listino_attivabile); poi le versioni precedenti che si sovrappongono e non sono ancora finite prendono valido_al = decorrenza - 1 (vendite.fn_versioni_listino_da_chiudere, lo stesso lettore dell''anteprima), una alla volta con la porta aperta sulla loro versione (GUC transazionale zeroerp.listino_versione_fine = id: la onora vendite.trgfn_listini_versioni_guard_per_stato insieme al proprietario della tabella); infine lo stato dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta). ATTIVA vuol dire «non e'' piu'' una bozza»: se la versione e'' futura, in vigore o finita lo dicono le date. Il codice e'' scritto qui perche'' questo verbo e'' l''unico che lo scrive. Una bozza con la fine gia'' passata si attiva, e nasce finita. Ritorna versione, stati (codice_interno) e quante versioni ha chiuso. Il permesso d''area resta al backend. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''applicazione.';
+IS 'VERBO dell''attivazione di una versione di listino (BOZZA -> ATTIVA), in una transazione: prima la riga del listino (FOR NO KEY UPDATE: i gesti sulle versioni dello stesso listino passano uno alla volta), poi la versione FOR UPDATE, nel perimetro (script.fn_scope_ef_via, modo listino_versione: DEFINER, la RLS non c''e''; fuori perimetro E_VENDITE_LISTINO_VERSIONE_NOT_FOUND); la prima riga comune (script.fn_guard_passaggio: E_DOC_GIA_NELLO_STATO, l''azione attiva_listino della riga del passaggio); prima cio'' che vieta (il primo motivo di script.fn_check_versione_listino_attivabile); poi le versioni precedenti che si sovrappongono e non sono ancora finite prendono valido_al = decorrenza - 1 (vendite.fn_versioni_listino_da_chiudere, lo stesso lettore dell''anteprima), una alla volta con la porta aperta sulla loro versione (GUC transazionale zeroerp.listino_versione_fine = id: la onora vendite.trgfn_listini_versioni_guard_per_stato insieme al proprietario della tabella); infine lo stato dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta). ATTIVA vuol dire «non e'' piu'' una bozza»: se la versione e'' futura, in vigore o finita lo dicono le date. Il codice e'' scritto qui perche'' questo verbo e'' l''unico che lo scrive. Una bozza con la fine gia'' passata si attiva, e nasce finita. Ritorna versione, stati (codice_interno) e quante versioni ha chiuso. Il permesso d''area resta al backend. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''applicazione.';
 ```
 
 </div>

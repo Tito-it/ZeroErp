@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_attiva_versione_listino(p_versione_id)`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -19,7 +19,7 @@ in uso e chiude le versioni precedenti che si sovrappongono, in una transazione.
 
 1. La riga del listino, bloccata: i gesti sulle versioni dello stesso listino passano uno alla volta (così
    nessuno riapre l'ultima versione finita mentre un altro ne attiva una successiva). Poi la versione, presa `FOR UPDATE`, nel perimetro dell'utente
-   (`script.fn_scope_ef_whitelist_via_listino_versione`; la funzione è `SECURITY DEFINER`).
+   (`script.fn_scope_ef_via`, modo `listino_versione`; la funzione è `SECURITY DEFINER`).
    Fuori perimetro o inesistente: `E_VENDITE_LISTINO_VERSIONE_NOT_FOUND`.
 2. La prima riga comune (`script.fn_guard_passaggio`): già attiva → `E_DOC_GIA_NELLO_STATO`;
    l'azione `attiva_listino` del passaggio.

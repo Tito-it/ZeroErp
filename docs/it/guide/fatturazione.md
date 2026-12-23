@@ -36,6 +36,9 @@
 > * [vendite.fn_porta_reset_lotto_aperta](/dbzero/vendite/funzioni/fn_porta_reset_lotto_aperta) — la porta del reset del lotto: la GUC e il proprietario
 > * [vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura) · [vendite.fn_fatture_legami](/dbzero/vendite/funzioni/fn_fatture_legami) — che cosa sta attaccato a una fattura, chi lo disfa e come
 > * [script.fn_check_fatture_legami_fermano_pulizia](/dbzero/script/funzioni/fn_check_fatture_legami_fermano_pulizia) — i legami che fermano un'uscita dal lotto
+> * [vendite.fn_recupero_fatture_punti_di_partenza](/dbzero/vendite/funzioni/fn_recupero_fatture_punti_di_partenza) · [vendite.fn_recupero_fatture_insieme](/dbzero/vendite/funzioni/fn_recupero_fatture_insieme) — recupero dei numeri: da dove si può ripartire e che cosa si libera
+> * [script.fn_check_fatture_recuperabili](/dbzero/script/funzioni/fn_check_fatture_recuperabili) · [script.fn_check_fatture_recupero_avvisi](/dbzero/script/funzioni/fn_check_fatture_recupero_avvisi) — che cosa ferma il recupero, e che cosa avvisa soltanto
+> * [vendite.recuperi_numeri](/dbzero/vendite/tabelle/recuperi_numeri) · [vendite.recuperi_numeri_fatture](/dbzero/vendite/tabelle/recuperi_numeri_fatture) — la traccia dei recuperi: quali numeri sono stati liberati, da chi e perché
 > * [vendite.fn_guard_passaggio_lotto](/dbzero/vendite/funzioni/fn_guard_passaggio_lotto) — il permesso dell'annullo e del ritorno in bozza
 > * [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) — il livello `TUTTO` sull'area `vendite`, quando il passaggio non ha azione
 > * [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) — il criterio dei fondi che il reset non tocca
@@ -824,6 +827,52 @@ legami e, per ognuno, come si disfa.
 
 L'elenco dei tipi e la regola di ognuno stanno nella scheda di
 [vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura).
+
+### Recuperare i numeri di fatture non inviate: la domanda
+
+Una fattura numerata non esce più dal lotto coi verbi ordinari: il numero è un atto fiscale. Finché non è partita
+per lo SDI, però, quel numero lo conosce solo l'azienda, e si può liberare per rifare il lavoro. Lo fa una procedura
+a parte, il **recupero**.
+
+⚠️ Oggi del recupero esiste la **domanda**: che cosa si può liberare, e perché no. Il gesto che libera davvero non
+c'è ancora.
+
+La domanda si fa su un contatore (registro, anno, serie) e segue tre regole.
+
+* **Si libera una coda.** Dal numero scelto fino all'ultimo consegnato: mai un numero in mezzo, che lascerebbe un
+  buco.
+* **Si liberano lotti interi.** È il lotto che torna in bozza, con tutte le sue fatture, anche quelle rimaste senza
+  numero. Per questo i punti da cui si può ripartire sono i confini fra i lotti, e li propone il database
+  (`fn_recupero_fatture_punti_di_partenza`).
+* **Un lotto può trascinarne altri.** Un lotto numera su più registri e serie: per liberarlo intero i suoi numeri
+  devono essere in fondo a ognuno dei suoi contatori. Se sopra ci sono i numeri di un altro lotto, entra anche
+  quello. `fn_recupero_fatture_insieme` calcola l'insieme completo e dice dove scenderebbe ogni contatore.
+
+**Che cosa ferma.** Una fattura partita per lo SDI, una fattura che il lotto non governa più (registrata in
+contabilità), un fondo già passato in contabilità, e i legami che il recupero non scioglie: incasso, distinta,
+riporto, nota di credito o fondo verso una fattura che resta fuori. Per i legami vale il vocabolario, con una regola
+più corta di quella delle uscite ordinarie: numero, PDF, tentativo SDI ancora da inviare e consumo di plafond qui
+non fermano, perché è il recupero a disfarli.
+
+Ferma anche la sequenza che non si legge per intero: se chi chiede non vede tutte le fatture della coda, la
+risposta è no. Non si decide su ciò che non si vede.
+
+**Che cosa avvisa e non ferma.** Il PDF già scaricato o spedito per posta, e il plafond che, tolti i movimenti delle
+fatture, resterebbe sopra il tetto. Li legge l'operatore prima di confermare.
+
+Quando il registro ha cambiato politica di azzeramento, un contatore libera solo i numeri che ha dato lui: quelli
+sotto il suo punto di ripartenza appartengono alla numerazione di prima.
+
+**Una fattura sta in un lotto solo.** Lo garantisce un vincolo sul legame fra lotto e fattura. «Lotti interi» conta
+su questo: il lotto di una fattura è uno, e riportarlo in bozza la riporta tutta.
+
+**Chi può lanciarlo.** Il recupero ha un permesso suo, `recupera_numeri_fatture`. Non lo riceve nessun profilo alla
+nascita: lo assegna chi amministra, a chi deve poterlo fare. Avere il permesso di numerare non basta.
+
+**Che cosa resta scritto.** Ogni recupero lascia un atto in `vendite.recuperi_numeri`, con le fatture liberate in
+`vendite.recuperi_numeri_fatture`: da dove si è partiti, chi, perché, e i contatori prima e dopo. È un registro in
+sola aggiunta e senza scadenza, a differenza dei diari del lotto. Nomina fattura e lotto senza un legame, perché il
+lotto liberato si rigenera e la fattura può non esistere più: i valori che servono stanno copiati nella riga.
 
 ### Regole operative del modello lotti
 

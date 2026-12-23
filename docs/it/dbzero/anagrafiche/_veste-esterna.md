@@ -1,6 +1,6 @@
 ### 🧩 La veste esterna: nascita, invito, revoca
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 
 Una **veste esterna** è la veste con cui una persona entra nel software da fuori: `CLIENTE`, nell'area clienti
 di un'azienda, e `FORNITORE_PORTALE`, nel portale dei fornitori. La veste del cliente è **per azienda**: porta
@@ -63,7 +63,7 @@ veste e sulla sua azienda:
 | `OPERATORE`, e ogni altro tipo | il SUPER_ADMIN | `E_PERMESSO_NEGATO` |
 
 L'operatore di un'azienda non invita, non revoca e non reinvita la veste che un cliente ha su un'altra. Il
-perimetro è quello canonico dello scope emittente (`script.fn_scope_ef_whitelist_via_sr`): anche il SUPER_ADMIN
+perimetro è quello canonico dello scope emittente (`script.fn_scope_ef_via`, modo `soggetto_ruolo`): anche il SUPER_ADMIN
 che lavora su un'azienda tocca solo le vesti di quella; senza azienda di lavoro le tocca tutte. Senza utente in
 sessione la risposta è `E_PERMESSO_NEGATO`: il guard chiude, non apre.
 

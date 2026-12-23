@@ -49,7 +49,7 @@ BEGIN
       INTO v_trovato
       FROM vendite.ordini t
      WHERE t.id = p_ordine_id
-       AND script.fn_scope_ef_whitelist_via_ordine(v_utente, t.id)
+       AND script.fn_scope_ef_via(v_utente, 'ordine', t.id)
        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -80,7 +80,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_annulla_ordine(p_ordine_id bigint, p_legami_confermati integer)
-IS 'VERBO (2026-10-11, brief-db-annullo-documento-con-legami D-1/D-4): annulla un ordine. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_ordine; fuori perimetro E_ORD_NOT_FOUND). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''ORDINE'', id): righe di preventivo, offerta d''origine, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato passa ad ANNULLATO (i guard della tabella applicano matrice e freni) e la porta del ritiro si chiude. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato: la porta del ritiro vuole il proprietario. EXECUTE solo all''app. ⭐ rev 2026-10-19 (20261019-61, brief-db-grammatica-unica-documenti lotto 2a, G-1 di Tid): la grammatica delle testate passa ai codici delle sorgenti (DDT -> DDT_VENDITA, ORDINE -> ORDINE_VENDITA, OFFERTA -> OFFERTA_COMMERCIALE, RESO -> RESO_VENDITA, EMAIL_BOZZA -> EMAIL; PREVENTIVO, CONTRATTO, COMMESSA, FATTURA invariati); dove sopra si legge un codice corto come selettore, oggi vale il codice della sorgente. ⭐ rev 2026-10-25 (20261025-76, brief-modello-documento-vendita §9): lo stato lo scrive il verbo di stato vendite.fn_cambia_stato_ordine (porta, permesso del passaggio: emetti_ordine sull''annullo del confermato), e lo stato d''annullo si legge dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice) invece del letterale ''ANNULLATO''.';
+IS 'VERBO: annulla un ordine. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_via, modo ordine; fuori perimetro E_ORD_NOT_FOUND). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''ORDINE_VENDITA'', id): righe di preventivo, offerta d''origine, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato passa ad ANNULLATO (i guard della tabella applicano matrice e freni) e la porta del ritiro si chiude. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato: la porta del ritiro vuole il proprietario. EXECUTE solo all''app. Lo stato lo scrive il verbo di stato vendite.fn_cambia_stato_ordine (porta, permesso del passaggio: emetti_ordine sull''annullo del confermato), e lo stato d''annullo si legge dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice).';
 ```
 
 </div>

@@ -30,8 +30,8 @@ AS $function$
 --   Prima riga: script.fn_guard_azione('registra_magazzino'), lo stesso
 --   permesso che il backend chiede all'endpoint. SECURITY DEFINER del
 --   proprietario: l'app non chiama piu' la primitiva, la chiama il verbo.
---   La RLS dei documenti qui non vale: il perimetro lo rimette il predicato
---   della policy (fn_scope_ef_whitelist_via_magazzino) nella WHERE del
+--   La RLS dei documenti qui non vale: il perimetro lo rimette
+--   script.fn_scope_ef_via (modo magazzino) nella WHERE del
 --   FOR UPDATE — fuori perimetro resta NON TROVATO, e senza lock.
 DECLARE
     v_utente       config.user_override_azioni.auth_user_id%TYPE;
@@ -60,7 +60,7 @@ BEGIN
       INTO v_magazzino_id, v_data, v_stato
       FROM magazzino.rettifiche t
      WHERE t.id = p_rettifica_id
-       AND script.fn_scope_ef_whitelist_via_magazzino(v_utente, t.magazzino_id)
+       AND script.fn_scope_ef_via(v_utente, 'magazzino', t.magazzino_id)
        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_posta_rettifica',
@@ -126,7 +126,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_posta_rettifica(p_rettifica_id bigint)
-IS 'VERBO: registra una rettifica confermata. Prima riga: script.fn_guard_azione(utente, ''registra_magazzino''), lo stesso permesso dell''endpoint (E_PERMESSO_NEGATO, anche senza utente). SECURITY DEFINER del proprietario con search_path bloccato: è la sola strada verso la primitiva. La RLS qui non vale: la testata si prende FOR UPDATE col perimetro del suo magazzino (script.fn_scope_ef_whitelist_via_magazzino) nella WHERE, e fuori perimetro è E_MAG_DOCUMENTO_NON_TROVATO, senza lucchetto. La check è quella della capability (script.fn_check_documento_interno_registrabile, RETTIFICA): il primo motivo si solleva. Poi per ogni riga scrive qta_delta con RETT_POS o RETT_NEG dal segno, attraverso la primitiva: provenienza RETTIFICA con la riga (script.fn_sorgente_provenienza), il costo della riga solo su un''entrata; is_rettifica: i blocchi non fermano, il fisico sì. Infine porta la testata a POSTED con la GUC transazionale zeroerp.magazzino_posting_rettifica. Una transazione. Ritorna (movimento_id, riga_id, qta) per riga.';
+IS 'VERBO: registra una rettifica confermata. Prima riga: script.fn_guard_azione(utente, ''registra_magazzino''), lo stesso permesso dell''endpoint (E_PERMESSO_NEGATO, anche senza utente). SECURITY DEFINER del proprietario con search_path bloccato: è la sola strada verso la primitiva. La RLS qui non vale: la testata si prende FOR UPDATE col perimetro del suo magazzino (script.fn_scope_ef_via, modo magazzino) nella WHERE, e fuori perimetro è E_MAG_DOCUMENTO_NON_TROVATO, senza lucchetto. La check è quella della capability (script.fn_check_documento_interno_registrabile, RETTIFICA): il primo motivo si solleva. Poi per ogni riga scrive qta_delta con RETT_POS o RETT_NEG dal segno, attraverso la primitiva: provenienza RETTIFICA con la riga (script.fn_sorgente_provenienza), il costo della riga solo su un''entrata; is_rettifica: i blocchi non fermano, il fisico sì. Infine porta la testata a POSTED con la GUC transazionale zeroerp.magazzino_posting_rettifica. Una transazione. Ritorna (movimento_id, riga_id, qta) per riga.';
 ```
 
 </div>

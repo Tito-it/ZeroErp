@@ -41,7 +41,7 @@ BEGIN
        FROM magazzino.ubicazioni u
       WHERE u.id = p_id
         AND u.magazzino_id = p_magazzino_id
-        AND script.fn_scope_ef_whitelist_via_magazzino(v_utente, u.magazzino_id)
+        AND script.fn_scope_ef_via(v_utente, 'magazzino', u.magazzino_id)
         FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -61,7 +61,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_modifica_ubicazione(p_magazzino_id bigint, p_id bigint, p_dati jsonb)
-IS 'VERBO: il gesto «modifica l''ubicazione» dell''operatore, individuata dentro il suo magazzino (p_magazzino_id, p_id). p_dati e'' il delta: si scrivono solo le chiavi mandate, una chiave a null scrive NULL, un delta vuoto non scrive niente. Passi: script.fn_guard_livello(utente, magazzino, ubicazioni, TUTTO) (E_PERMESSO_NEGATO); p_dati oggetto (E_SCRIPT_CHIAMATA_NON_VALIDA) con le sole chiavi della lista modifica di magazzino.fn_ubicazioni_colonne_ammesse (E_CAMPO_NON_AMMESSO col nome del campo); l''ubicazione c''e'', e'' di quel magazzino e il magazzino e'' nel perimetro dell''operatore (script.fn_scope_ef_whitelist_via_magazzino), letta FOR UPDATE, altrimenti E_MAG_UBICAZIONE_NON_TROVATA senza dire quale dei tre; la scrittura con script.fn_scrivi_riga_da_jsonb, coi trigger della tabella. Nessun DELETE: si disattiva con attivo. SECURITY DEFINER del proprietario, search_path bloccato. Ritorna la riga: id e colonne modificabili.';
+IS 'VERBO: il gesto «modifica l''ubicazione» dell''operatore, individuata dentro il suo magazzino (p_magazzino_id, p_id). p_dati e'' il delta: si scrivono solo le chiavi mandate, una chiave a null scrive NULL, un delta vuoto non scrive niente. Passi: script.fn_guard_livello(utente, magazzino, ubicazioni, TUTTO) (E_PERMESSO_NEGATO); p_dati oggetto (E_SCRIPT_CHIAMATA_NON_VALIDA) con le sole chiavi della lista modifica di magazzino.fn_ubicazioni_colonne_ammesse (E_CAMPO_NON_AMMESSO col nome del campo); l''ubicazione c''e'', e'' di quel magazzino e il magazzino e'' nel perimetro dell''operatore (script.fn_scope_ef_via, modo magazzino), letta FOR UPDATE, altrimenti E_MAG_UBICAZIONE_NON_TROVATA senza dire quale dei tre; la scrittura con script.fn_scrivi_riga_da_jsonb, coi trigger della tabella. Nessun DELETE: si disattiva con attivo. SECURITY DEFINER del proprietario, search_path bloccato. Ritorna la riga: id e colonne modificabili.';
 ```
 
 </div>

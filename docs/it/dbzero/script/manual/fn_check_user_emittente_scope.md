@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_user_emittente_scope`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -50,9 +50,8 @@ sia a questa funzione. Cambiare questa funzione **non** cambia ciò che le polic
 ### Chi la usa
 
 * il guard di scrittura `trgfn_guard_emittente_scope` e i guard di tabella che controllano l'azienda della riga;
-* i verbi che leggono la riga da modificare con il lucchetto e controllano l'azienda, scrivendo questa funzione
-  insieme al risolutore `fn_resolve_emittente_fiscale_id`, o passando da un adattatore `fn_scope_ef_whitelist_via_*`
-  che fa la stessa composizione;
+* i verbi che leggono la riga da modificare con il lucchetto e controllano l'azienda: passano da
+  `script.fn_scope_ef_via`, che compone questa funzione col risolutore `fn_resolve_emittente_fiscale_id`;
 * il backend, per scegliere l'azienda di lavoro fra quelle dell'utente.
 
 Le policy **non** la chiamano: calcolano il perimetro una volta per istruzione e confrontano ogni riga con

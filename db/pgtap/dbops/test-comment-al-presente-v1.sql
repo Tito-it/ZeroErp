@@ -49,8 +49,9 @@ CREATE TEMP TABLE _schemi ON COMMIT DROP AS
 SELECT unnest(ARRAY['anagrafiche', 'dbops', 'maintenance', 'catalogo', 'documenti', 'ui', 'magazzino', 'pagamenti']) AS nome;
 
 -- Gli oggetti fuori da quegli schemi riscritti con una famiglia: i cinque nati col
--- ritiro degli articoli (obsoleto_dal), riscritti con catalogo; le tre funzioni di
--- script del perimetro di magazzino, riscritte con magazzino; la check dell'eliminabilita'
+-- ritiro degli articoli (obsoleto_dal), riscritti con catalogo; le due funzioni di
+-- script del perimetro di magazzino, riscritte con magazzino, e la domanda di perimetro
+-- su una chiave (script.fn_scope_ef_via), che quel perimetro lo serve a ogni schema; la check dell'eliminabilita'
 -- di una riga contabile, riscritta con pagamenti.
 CREATE TEMP TABLE _fuori ON COMMIT DROP AS
 SELECT unnest(ARRAY[
@@ -59,7 +60,7 @@ SELECT unnest(ARRAY[
     'vendite.fn_clona_versione_listino(bigint,character varying,pg_catalog.date,pg_catalog.date)',
     'trg_commesse_attivita_a10_onere_articolo_non_obsoleto_ins_upd on vendite.commesse_attivita',
     'trg_listini_kit_a10_articoli_require_non_obsoleto_ins_upd on vendite.listini_kit',
-    'script.fn_scope_ef_whitelist_via_magazzino(integer,bigint)',
+    'script.fn_scope_ef_via(integer,pg_catalog.text,bigint)',
     'script.fn_scope_note_magazzino_ef_perimetro(bigint[],character varying,bigint)',
     'script.fn_magazzino_dell_emittente(bigint,bigint)',
     'script.fn_check_riga_contabile_eliminabile(bigint)'

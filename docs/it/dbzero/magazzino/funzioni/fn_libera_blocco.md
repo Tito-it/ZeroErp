@@ -41,7 +41,7 @@ BEGIN
       FROM magazzino.movimenti_attesi a
      WHERE a.id = p_blocco_id
        AND a.sorgente_tipo_id IS NULL
-       AND script.fn_scope_ef_whitelist_via_magazzino(v_utente, a.magazzino_id)
+       AND script.fn_scope_ef_via(v_utente, 'magazzino', a.magazzino_id)
        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_libera_blocco',

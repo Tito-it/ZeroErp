@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -1963,9 +1963,14 @@ Il padre partizionato delle note, che non eredita le policy delle partizioni,
 smista su `target_tipo` con una funzione di scope che riceve lo stesso perimetro
 come primo argomento: [`fn_scope_note_ef_perimetro`](/dbzero/script/funzioni/fn_scope_note_ef_perimetro)
 e [`fn_scope_note_magazzino_ef_perimetro`](/dbzero/script/manual/fn_scope_note_magazzino_ef_perimetro).
-⚠️ Gli adattatori `fn_scope_ef_whitelist_via_*` restano per la domanda su **un**
-emittente (verbi, guard, backend), non nelle policy: il presidio (test 5) non ne
-ammette nessuno, e nemmeno uno smistatore che li chiami.
+⚠️ La domanda su **una** chiave (verbi, guard, letture `SECURITY DEFINER`) si fa a
+[`fn_scope_ef_via(utente, modo, valore)`](/dbzero/script/manual/fn_scope_ef_via), che compone
+la regola del perimetro col risolutore: un nome solo per tutti i modi del registro, e mai
+`NULL`, quindi senza `COALESCE` attorno (rev 2026-12-23, `20261223-77…-86`; ha preso il
+posto di undici adattatori `fn_scope_ef_whitelist_via_<documento>`). La composizione non si
+riscrive sul posto. Non va nelle policy: il presidio (test 5) non la ammette, come non
+ammette gli adattatori rimasti (`_via_sr`, per il backend, e `_via_efba`) né uno smistatore
+che li chiami.
 
 ⭐ **La stessa forma per le vesti di controparte** (rev 2026-10-21, `20261021-29…-32`;
 il cliente sui conti dal 2026-12-04, `20261203-28…-34`).
@@ -3047,6 +3052,24 @@ riceve per nome dal provisioning, fase `post`: oggi `zeroerp_job` su
 restano di PUBLIC: girano coi permessi di chi chiama. Le DEFINER di `postgres`
 sono l'eccezione qui sotto. Il forward che ha chiuso quelle esistenti è
 `90_end/20261128-32`; il presidio è `db/pgtap/dbops/test-definer-senza-public-v1.sql`.
+
+⛔ **Una funzione trigger `SECURITY DEFINER` la monta solo il proprietario** (Tid,
+2026-12-23). L'`EXECUTE` di una funzione trigger PostgreSQL lo controlla al
+`CREATE TRIGGER`, non quando il trigger scatta: chi lo ha la monta su una tabella
+sua e la fa lavorare come proprietario, sulle righe che sceglie lui. L'applicazione
+una tabella sua la può avere: una temporanea (ha `TEMP` sul database) o una nello
+schema `django` (§11.9). Per questo l'`EXECUTE` è tolto **a PUBLIC e all'app**, per
+specie e non per nome: i privilegi di default lo danno all'app su ogni funzione
+che nasce, e un elenco lascerebbe aperta quella di domani. Le tre sedi sono le
+solite: il forward `90_end/20261223-76`, il ramo delle funzioni del loop (la
+specie non riceve il `GRANT`), il blocco del provisioning dopo il `GRANT … ON ALL
+FUNCTIONS`. Qui non vale l'eccezione delle funzioni di `postgres`: quelle restano
+aperte perché qualcuno le chiama, e una funzione trigger non la chiama nessuno.
+I trigger già montati continuano a scattare. Le funzioni trigger INVOKER restano
+fuori: montate da un altro ruolo girano coi permessi di chi scrive. ⚠️ Su un
+database di sviluppo una funzione trigger DEFINER nuova nasce aperta all'app e
+si chiude alla passata `ci_apply` successiva: fino ad allora il presidio,
+`db/pgtap/dbops/test-trigger-definer-non-montabili-v1.sql`, è rosso.
 
 ⛔ **Eccezione: una `SECURITY DEFINER` di `postgres` non si chiude con l'ACL.**
 Un privilegio dato al migratore mentre la possiede in prestito non sopravvive

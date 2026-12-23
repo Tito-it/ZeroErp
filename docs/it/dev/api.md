@@ -1,6 +1,6 @@
 # Linee guida API
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: chi scrive il backend di ZeroErp (persone e agenti), e chi scrive il
 > frontend per la parte che legge le risposte.
@@ -1387,7 +1387,8 @@ testate sensibili (`vendite.fatture`, `fatture_scadenze`, `fatturazione_lotti`, 
 `pratiche.pratiche`, `anagrafiche.billing_account`, …) **e sui loro satelliti**: righe,
 componenti, indirizzi, riepiloghi IVA, note, log, gruppi di lotto, link delle pratiche. Ogni
 tabella figlia di una testata protetta porta la propria policy
-(`script.fn_scope_ef_whitelist_via_<testata>`), e un presidio a criterio transitivo
+(il perimetro confrontato con l'emittente della testata, `script.fn_scope_ef_perimetro`
+sopra `script.fn_resolve_emittente_fiscale_id`), e un presidio a criterio transitivo
 (`dbops.vw_rls_perimetro_scoperto`, pgTAP `rls/test-rls-perimetro-scoperto.sql`) fa rosso su
 una tabella nuova con una FK verso una protetta e nessuna policy.
 

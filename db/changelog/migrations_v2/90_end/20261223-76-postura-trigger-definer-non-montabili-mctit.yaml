@@ -1,0 +1,124 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNA FUNZIONE TRIGGER SECURITY DEFINER LA MONTA SOLO IL PROPRIETARIO
+#   Decisione di Tid: Q-S-18 (2026-12-20) e D-TF-1 (2026-12-23), la chiusura
+#   si dichiara PER SPECIE, non per nome.
+#
+# ── PERCHE' ─────────────────────────────────────────────────────────
+#   Una funzione trigger SECURITY DEFINER scrive e legge come il proprietario.
+#   L'EXECUTE di una funzione trigger PostgreSQL lo controlla al CREATE
+#   TRIGGER, non quando il trigger scatta: chi ha l'EXECUTE la puo' montare su
+#   una tabella sua e farla girare, come proprietario, sulle proprie righe.
+#   L'applicazione una tabella sua la puo' avere: una temporanea (ha TEMP sul
+#   database) o una nello schema django (ha CREATE). E l'EXECUTE lo riceve
+#   alla nascita di ogni funzione, dai privilegi di default del migratore.
+#   Tolto l'EXECUTE, il montaggio risponde 42501; i trigger gia' montati dal
+#   proprietario continuano a scattare.
+#
+# ── CHE COSA FA ─────────────────────────────────────────────────────
+#   Per ogni funzione trigger SECURITY DEFINER posseduta da chi migra (non di
+#   un'estensione): REVOKE EXECUTE … FROM PUBLIC, e da zeroerp_app se il ruolo
+#   c'e'. Idempotente: su una funzione gia' chiusa non cambia niente.
+#   Non c'e' l'eccezione delle funzioni di postgres (dbops.sec_functions_owner):
+#   quelle restano di PUBLIC perche' qualcuno le CHIAMA, e una funzione trigger
+#   non la chiama nessuno.
+#   Le funzioni trigger INVOKER restano fuori: montate da un altro ruolo girano
+#   coi permessi di chi scrive la tabella, e non danno niente in piu'.
+#
+# ── LE ALTRE SEDI (linee-guida-sql §11.8) ───────────────────────────
+#   * il loop 90_end/ci_apply/20260205-41: la stessa specie non riceve il
+#     GRANT all'app e perde PUBLIC a ogni passata, cosi' la funzione di domani
+#     si chiude da sola;
+#   * scripts/sql/provision_zeroerp.sql, fase post: il blocco gemello, dopo il
+#     GRANT EXECUTE ON ALL FUNCTIONS che altrimenti la riapre;
+#   * il presidio: db/pgtap/dbops/test-trigger-definer-non-montabili-v1.sql.
+#   script.trgfn_storico_generic era chiusa per nome (90_end/20261128-51): la
+#   specie la copre, ed esce dai due elenchi per nome.
+#
+# ── %TYPE ───────────────────────────────────────────────────────────
+#   Nessuno: le variabili sono righe del catalogo, non il riflesso di una
+#   colonna di dominio.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261223-76-postura-trigger-definer-non-montabili-mctit.yaml
+
+  - changeSet:
+      id: 20261223-76-postura-trigger-definer-non-montabili
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le funzioni trigger SECURITY DEFINER del proprietario perdono l'EXECUTE di PUBLIC e di
+        zeroerp_app: le monta solo il proprietario. Per specie, non per nome.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $postura$
+              DECLARE
+                  -- Nudo: una riga del catalogo (pg_proc), non una tabella di dominio.
+                  v_fn      record;
+                  -- Il ruolo manca su un database parziale: allora si chiude solo PUBLIC.
+                  v_app_c_e boolean := EXISTS (SELECT 1 FROM pg_catalog.pg_roles
+                                                WHERE rolname = 'zeroerp_app');
+              BEGIN
+                  FOR v_fn IN
+                      SELECT p.oid::regprocedure AS firma
+                        FROM pg_catalog.pg_proc p
+                       WHERE p.prosecdef
+                         AND p.prorettype = 'pg_catalog.trigger'::regtype
+                         AND p.proowner = current_user::regrole
+                         AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
+                                          WHERE d.classid = 'pg_catalog.pg_proc'::regclass
+                                            AND d.objid   = p.oid
+                                            AND d.deptype = 'e')
+                  LOOP
+                      EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', v_fn.firma);
+                      IF v_app_c_e THEN
+                          EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM zeroerp_app', v_fn.firma);
+                      END IF;
+                  END LOOP;
+              END
+              $postura$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Lo stato di prima: l'app esegue le funzioni trigger DEFINER, tranne quella
+              -- dello storico, che 90_end/20261128-51 aveva gia' chiuso. PUBLIC era gia'
+              -- tolto (90_end/20261128-32) e non si riapre.
+              DO $postura$
+              DECLARE
+                  -- Nudo: una riga del catalogo (pg_proc), non una tabella di dominio.
+                  v_fn record;
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  FOR v_fn IN
+                      SELECT p.oid::regprocedure AS firma
+                        FROM pg_catalog.pg_proc p
+                       WHERE p.prosecdef
+                         AND p.prorettype = 'pg_catalog.trigger'::regtype
+                         AND p.proowner = current_user::regrole
+                         AND p.oid IS DISTINCT FROM to_regprocedure('script.trgfn_storico_generic()')
+                         AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
+                                          WHERE d.classid = 'pg_catalog.pg_proc'::regclass
+                                            AND d.objid   = p.oid
+                                            AND d.deptype = 'e')
+                  LOOP
+                      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO zeroerp_app', v_fn.firma);
+                  END LOOP;
+              END
+              $postura$;

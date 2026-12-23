@@ -50,7 +50,8 @@
 #   SECURITY DEFINER del proprietario. All'app SELECT e REVOKE di INSERT, UPDATE,
 #   DELETE (fino al 2026-11-28 era senza DELETE soltanto, perche' il trigger era
 #   INVOKER e scriveva coi privilegi dell'app). Anche i privilegi di default dello
-#   schema danno il solo SELECT. Il trigger e' in `v_fn_riservate`.
+#   schema danno il solo SELECT. Il trigger lo chiude la specie delle funzioni
+#   trigger DEFINER (sotto, dal 2026-12-23); fino ad allora stava in `v_fn_riservate`.
 #   Su dev agisce subito il forward 90_end/20261128-51; shadow per shadow
 #   converge `dbops.fn_storico_arma_scope` (20261128-41). Presidio:
 #   `db/pgtap/storico/test-storico-scritto-dal-proprietario-v1.sql`.
@@ -408,6 +409,14 @@
 #   `90_end/20261223-33`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/vendite/test-tipi-legami-fattura-v1.sql`.
 #
+# ── ⭐ LA TRACCIA DEI RECUPERI DI NUMERI (dal 2026-12-23) ────────────────────
+#   Brief: brief-db-fattura-numerata-non-inviata, C-3
+#   `vendite.recuperi_numeri` e `vendite.recuperi_numeri_fatture` entrano in
+#   `v_tabelle_sola_lettura_app`: la traccia la scrive il verbo della procedura
+#   di recupero, da proprietario. Forward su dev `90_end/20261223-74`; terza
+#   sede il blocco del provisioning; pgTAP
+#   `db/pgtap/vendite/test-recuperi-numeri-traccia-v1.sql`.
+#
 # ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
 #   Entrano in `v_fn_riservate` dieci funzioni che l'app raggiunge solo dai
@@ -419,6 +428,18 @@
 #   provisioning; pgTAP `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql`.
 #   `anagrafiche.fn_utility_aperte_iscrizione`, chiusa da quel forward, ne e' uscita
 #   (D12, `90_end/20261214-64`): la legge per nome il modulo d'iscrizione.
+#
+# ── ⭐ LE FUNZIONI TRIGGER DEFINER (dal 2026-12-23) ─────────────────────────
+#   Brief: brief-db-revisione-script §5.2 (Q-S-18, D-TF-1)
+#   Una funzione trigger SECURITY DEFINER non riceve l'EXECUTE dell'app e perde
+#   quello di PUBLIC: l'EXECUTE di una funzione trigger si controlla al CREATE
+#   TRIGGER, e chi lo ha la monta su una tabella sua (una temporanea, una in
+#   `django`) e la fa girare come proprietario. PER SPECIE, non per nome: i
+#   privilegi di default danno l'EXECUTE all'app su ogni funzione che nasce, e
+#   quella di domani si chiude alla prima passata. `script.trgfn_storico_generic`
+#   esce da `v_fn_riservate`: la specie la copre. Forward su dev
+#   `90_end/20261223-76`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/dbops/test-trigger-definer-non-montabili-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -531,11 +552,8 @@ databaseChangeLog:
                   --   guard del SUPER_ADMIN.
                   --   Brief: brief-db-porte-aperte-dalla-sola-guc, giro 10-quater (20261126-63).
                   'config.fn_applica_imposta_override',
-                  -- ⭐ Dal 2026-11-29 il trigger dello storico: SECURITY DEFINER del
-                  --   proprietario, scrive le shadow. Senza EXECUTE nessun altro ruolo
-                  --   lo puo' montare su una tabella sua; scattare scatta lo stesso.
-                  --   Brief: brief-db-storico-scrivibile-dall-app (giro 1), forward 90_end/20261128-51.
-                  'script.trgfn_storico_generic',
+                  -- (Dal 2026-12-23 il trigger dello storico non sta piu' qui: lo chiude
+                  --   la specie delle funzioni trigger DEFINER, nel ramo delle funzioni.)
                   -- ⭐ Dal 2026-12-04 la madre della veste: crea una veste senza permesso;
                   --   l'app ci arriva solo dal verbo dell'invito anagrafiche.fn_invita_veste
                   --   (guard per azienda). Brief: brief-db-accessi-area-clienti §5.13,
@@ -815,7 +833,12 @@ databaseChangeLog:
                   'config.tipi_token_monouso',
                   -- ⭐ Dal 2026-12-23 i TIPI DI LEGAME DELLA FATTURA: li possiede il CSV
                   --   (brief-db-fattura-numerata-non-inviata, D-12). Forward 90_end/20261223-33.
-                  'vendite.tipi_legami_fattura'
+                  'vendite.tipi_legami_fattura',
+                  -- ⭐ Dal 2026-12-23 la TRACCIA DEI RECUPERI DI NUMERI: la scrive il verbo
+                  --   della procedura di recupero, da proprietario
+                  --   (brief-db-fattura-numerata-non-inviata, C-3). Forward 90_end/20261223-74.
+                  'vendite.recuperi_numeri',
+                  'vendite.recuperi_numeri_fatture'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.
@@ -941,13 +964,23 @@ databaseChangeLog:
                                        WHERE s.schema_name = n.nspname
                                          AND s.function_name = p.proname)
                       AND p.oid IS DISTINCT FROM to_regprocedure('dbops.fn_sync_functions_owner()') AS fn_definer,
+                      -- ⭐ La specie che monta solo il proprietario (dal 2026-12-23).
+                      --   Senza l'eccezione del registro: una funzione trigger non la
+                      --   chiama nessuno, PUBLIC non le serve.
+                      p.prosecdef AND p.prorettype = 'pg_catalog.trigger'::regtype AS fn_trigger_definer,
                       n.nspname || '.' || p.proname AS nome_qualificato
                     FROM pg_proc p
                     JOIN pg_namespace n ON n.oid = p.pronamespace
                     WHERE n.nspname = v_schema
                       AND pg_get_userbyid(p.proowner) = current_user
                   LOOP
-                    IF v_fn.fn_kind = 'f' AND v_fn.nome_qualificato = ANY (v_fn_riservate) THEN
+                    IF v_fn.fn_kind = 'f' AND v_fn.fn_trigger_definer THEN
+                      -- Funzione trigger DEFINER: niente EXECUTE a nessuno tranne il
+                      -- proprietario. Chi lo ha la monta su una tabella sua, e li'
+                      -- gira come proprietario. Presidio
+                      -- dbops/test-trigger-definer-non-montabili-v1.
+                      EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC, %I', v_fn.fn_sig, v_app_role);
+                    ELSIF v_fn.fn_kind = 'f' AND v_fn.nome_qualificato = ANY (v_fn_riservate) THEN
                       -- Porta riservata: la chiusura va anche a PUBLIC, che sulle
                       -- funzioni ha EXECUTE per default (`=X`). Il proprietario
                       -- esegue sempre; i grant espliciti (ruoli batch) restano.

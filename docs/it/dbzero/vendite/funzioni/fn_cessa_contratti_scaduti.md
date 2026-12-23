@@ -54,7 +54,7 @@ BEGIN
            --   la data operativa resta una sottoquery non correlata, calcolata
            --   una volta per istruzione e non per riga (linee-guida-sql §13.2).
            AND script.fn_validita_finita(c.valido_al, (SELECT script.fn_data_operativa()))
-           AND script.fn_scope_ef_whitelist_via_contratto(v_utente, c.id)
+           AND script.fn_scope_ef_via(v_utente, 'contratto', c.id)
          ORDER BY c.id
            FOR UPDATE OF c
     LOOP
@@ -67,7 +67,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_cessa_contratti_scaduti()
-IS 'VERBO della cessazione automatica dei contratti (brief-modello-documento-vendita §11, Y-2 di Tid 2026-10-26): i contratti nello stato di emissione (ATTIVO, script.fn_stato_emissione_id) con valido_al passata (< script.fn_data_operativa()), nel perimetro dell''utente della sessione (script.fn_scope_ef_whitelist_via_contratto: DEFINER, la RLS non c''e''), presi FOR UPDATE, passano allo stato di cessazione (script.fn_stato_cessazione_id, dal 2026-10-31, §17; oggi CESSATO) dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta; il guard di transizione giudica matrice e data arrivata). Passaggio di processo per causa (la data): niente prima riga. Nessun parametro: cessa solo cio'' che la chiusura per scadenza cesserebbe. La chiama dbops.fn_apply_chiusura_scadenze per il bersaglio vendite.contratti (sotto la porta). Prende il posto dell''UPDATE dinamico del framework e della GUC app.cessazione_automatica. Ritorna quanti contratti ha cessato. EXECUTE solo all''applicazione.';
+IS 'VERBO della cessazione automatica dei contratti: i contratti nello stato di emissione (ATTIVO, script.fn_stato_emissione_id) con valido_al passata (< script.fn_data_operativa()), nel perimetro dell''utente della sessione (script.fn_scope_ef_via, modo contratto: DEFINER, la RLS non c''e''), presi FOR UPDATE, passano allo stato di cessazione (script.fn_stato_cessazione_id; oggi CESSATO) dalla scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta; il guard di transizione giudica matrice e data arrivata). Passaggio di processo per causa (la data): niente prima riga. Nessun parametro: cessa solo cio'' che la chiusura per scadenza cesserebbe. La chiama dbops.fn_apply_chiusura_scadenze per il bersaglio vendite.contratti (sotto la porta). Ritorna quanti contratti ha cessato. EXECUTE solo all''applicazione.';
 ```
 
 </div>

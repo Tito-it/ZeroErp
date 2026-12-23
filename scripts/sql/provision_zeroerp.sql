@@ -821,6 +821,17 @@ FROM (VALUES ('vendite.tipi_legami_fattura')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ LA TRACCIA DEI RECUPERI DI NUMERI (dal 2026-12-23): brief
+--   brief-db-fattura-numerata-non-inviata, C-3. La traccia la scrive il verbo
+--   della procedura di recupero, da proprietario: l'applicazione la legge
+--   soltanto. Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41
+--   e del forward 90_end/20261223-74;
+--   `db/pgtap/vendite/test-recuperi-numeri-traccia-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('vendite.recuperi_numeri'), ('vendite.recuperi_numeri_fatture')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'
@@ -917,10 +928,8 @@ WHERE (n.nspname, p.proname) IN (
         --   dai tre verbi DEFINER col guard del SUPER_ADMIN. Forward 90_end/20261126-63;
         --   presidio config/test-porta-override-permessi-v1.
         ('config', 'fn_applica_imposta_override'),
-        -- ⭐ Dal 2026-11-29 il trigger dello storico: scrive le shadow come proprietario,
-        --   e senza EXECUTE nessun altro ruolo lo monta. Forward 90_end/20261128-51;
-        --   presidio storico/test-storico-scritto-dal-proprietario-v1.
-        ('script', 'trgfn_storico_generic'),
+        -- (Dal 2026-12-23 il trigger dello storico non sta piu' qui: lo chiude il blocco
+        --   delle funzioni trigger DEFINER, subito sotto.)
         -- ⭐ Dal 2026-12-04 la madre della veste: ci si arriva solo dal verbo dell'invito
         --   anagrafiche.fn_invita_veste (guard per azienda). Forward 90_end/20261203-52;
         --   il pgTAP di postura arriva col lotto G del brief degli accessi.
@@ -979,6 +988,24 @@ WHERE (n.nspname, p.proname) IN (
         ('anagrafiche', 'fn_get_storia_emittente_ba'),
         ('anagrafiche', 'fn_soggetto_ha_documento_fiscale'))
   AND p.prokind = 'f'
+\gexec
+
+-- ⭐ E LE FUNZIONI TRIGGER SECURITY DEFINER (dal 2026-12-23): brief
+--   brief-db-revisione-script §5.2 (Q-S-18, D-TF-1). L'EXECUTE di una funzione
+--   trigger si controlla al CREATE TRIGGER: chi lo ha la monta su una tabella sua
+--   (una temporanea, una in `django`) e la fa girare come proprietario. Il
+--   `GRANT EXECUTE ON ALL FUNCTIONS` qui sopra le riapre tutte: questo blocco le
+--   richiude. PER SPECIE, non per nome: vale per la funzione di domani. Stessa
+--   regola nel loop 20260205-41 e nel forward 90_end/20261223-76;
+--   `db/pgtap/dbops/test-trigger-definer-non-montabili-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE EXECUTE ON FUNCTION %I.%I(%s) FROM PUBLIC, %I',
+              n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), :'app_role')
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE p.prosecdef
+  AND p.prorettype = 'pg_catalog.trigger'::regtype
+  AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                   WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
 \gexec
 
 -- ------------------------------------------------------------------

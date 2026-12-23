@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_varia_prezzi_versione_listino(p_listino_versione_id, p_variazione_pct, p_decimali, p_filtro_articoli, p_dry_run)`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -57,7 +57,7 @@ guard, che in bozza le lascia scrivere.
 ### Sicurezza
 
 `SECURITY DEFINER` con `search_path` bloccato; il perimetro lo dice
-`script.fn_scope_ef_whitelist_via_listino_versione`. Il permesso d'area resta al backend. EXECUTE
+`script.fn_scope_ef_via` (modo `listino_versione`). Il permesso d'area resta al backend. EXECUTE
 solo all'applicazione.
 
 ### Test
