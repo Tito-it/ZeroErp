@@ -31,9 +31,7 @@ SELECT sr.id AS soggetto_ruolo_id,
     s.stato_id,
     s.comune_id,
     s.titolo_cortesia_id,
-    ( SELECT c.id
-           FROM anagrafiche.contatti c
-          WHERE ((c.soggetto_id = s.id) AND (c.soggetto_ruolo_id IS NULL) AND (c.istanza_utility_id IS NULL) AND c.is_default)) AS default_contatto_id,
+    cps.contatto_id AS default_contatto_id,
     s.tipo_soggetto_dettaglio_id,
     s.attivo AS soggetto_attivo,
     s.tx_id AS soggetto_tx_id,
@@ -49,10 +47,11 @@ SELECT sr.id AS soggetto_ruolo_id,
     sr.user_insert AS soggetto_ruolo_user_insert,
     sr.data_update AS soggetto_ruolo_data_update,
     sr.user_update AS soggetto_ruolo_user_update
-   FROM (((anagrafiche.soggetti_ruoli sr
+   FROM ((((anagrafiche.soggetti_ruoli sr
      JOIN anagrafiche.soggetti s ON ((s.id = sr.soggetto_id)))
      JOIN config.tipi_ruoli tr ON ((tr.id = sr.tipo_ruolo_id)))
-     LEFT JOIN config.titoli_cortesia tc ON ((tc.id = s.titolo_cortesia_id)));
+     LEFT JOIN config.titoli_cortesia tc ON ((tc.id = s.titolo_cortesia_id)))
+     LEFT JOIN anagrafiche.vw_contatti_predefiniti_soggetto cps ON ((cps.soggetto_id = s.id)));
 ```
 
 </div>

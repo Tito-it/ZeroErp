@@ -1,0 +1,274 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_get_testata_id_di_riga: righe e colonna della testata dal catalogo
+#   Brief: brief-db-revisione-script §4.4 (Q-S-8, EH-13, lotto A).
+#
+# ── ⭐ PERCHE' ─────────────────────────────────────────────────────
+#   Il corpo aveva sei rami scritti a mano (CONTRATTO -> contratti_righe.contratto_id,
+#   ...), uno per uno uguali a config.sorgenti.righe_table e righe_fk_column, che
+#   config.fn_sorgente_livelli gia' espone. Due sedi per lo stesso fatto. Il motivo
+#   dell'elenco a mano («nessun SQL dinamico in una DEFINER») vale contro un nome passato
+#   da chi chiama, non contro un nome letto dal catalogo: il chiamante passa ancora il
+#   solo codice del tipo.
+#
+# ── ⚠️ GARANZIA CHE CAMBIA ─────────────────────────────────────────
+#   · «risponde per sei tipi scritti nel corpo»: ora per ogni tipo che dichiara le righe.
+#     L'elenco resta chiuso, nel catalogo. Lettori: vendite.trgfn_doc_righe_lock_fuori_bozza,
+#     script.trgfn_componenti_guard_obbligatorio, vendite.trgfn_ddt_riga_legame_guard;
+#     nessuno conta sul rifiuto degli altri tipi (il primo chiede poi lo stato a
+#     script.fn_get_stato_testata_documento, che ha il suo elenco);
+#   · che la colonna dichiarata sia la FK dalla tabella delle righe all'id della tabella
+#     del documento lo giudica la funzione a ogni chiamata (E_SORG_CONF): config.sorgenti
+#     la scrive anche l'applicazione, dal pannello, e una dichiarazione spostata farebbe
+#     risalire i guard alla testata di un altro documento (V-1, scelta (b) di Tid,
+#     2026-12-23). Che sia NOT NULL e che la tabella delle righe abbia un id lo asserisce
+#     config/test-sorgenti-livelli-v1 su ogni tipo: prima lo garantiva il corpo per i suoi sei.
+#   · il tipo spento risponde come prima: non si guarda attivo.
+#
+# Il COMMENT torna al presente (linee-guida-sql §5d): quello vivo porta date, brief e «rev».
+# Firma ancorata come in 20261019-41; proprieta', SECURITY DEFINER e ACL restano
+#   (CREATE OR REPLACE).
+#
+# Rollback: corpo e COMMENT di 20261019-41.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-05-update-fn-get-testata-id-di-riga-dal-catalogo-mctit.yaml
+
+  - changeSet:
+      id: 20261223-05-update-fn-get-testata-id-di-riga-dal-catalogo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_testata_id_di_riga legge la tabella delle righe e la colonna della testata da
+        config.fn_sorgente_livelli invece che da sei rami nel corpo. COMMENT al presente. Brief: brief-
+        db-revisione-script §4.4 (Q-S-8).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_testata_id_di_riga(
+                  p_documento config.sorgenti.codice_interno%TYPE,
+                  p_riga_id bigint)   -- polimorfo: l'id della tabella di righe del tipo, nessuna colonna da ancorare
+              RETURNS bigint          -- polimorfo: l'id della testata del tipo
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+
+              -- ⚠️ Tipi nudi DICHIARATI: p_riga_id e il ritorno sono POLIMORFI
+              --   (l'id della tabella di righe e l'id della testata di ogni tipo
+              --   di documento): non c'e' UNA colonna da ancorare.
+              DECLARE
+                v_tipo_id    config.sorgenti.id%TYPE;
+                v_doc_relid  pg_catalog.pg_class.oid%TYPE;
+                v_relid      pg_catalog.pg_class.oid%TYPE;
+                v_schema     pg_catalog.pg_namespace.nspname%TYPE;
+                v_tabella    pg_catalog.pg_class.relname%TYPE;
+                v_colonna    config.sorgenti.righe_fk_column%TYPE;
+                v_testata_id bigint;   -- polimorfo come il ritorno: la testata del tipo
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   Rispondere a «di quale testata e' questa riga?» SENZA
+                --   passare dalla RLS delle righe. Serve ai guard montati
+                --   sulle tabelle NIPOTI (componenti, rientri, legami), che
+                --   hanno la FK verso la riga e non verso la testata.
+                --
+                -- Contratto:
+                --   - NULL     -> la riga NON esiste (cascade partito dalla
+                --     riga, o FK che parlera'). Il chiamante la tratta come
+                --     il gemello tratta la testata assente: passa.
+                --   - un id    -> la testata della riga.
+                --
+                -- ⛔ Elenco CHIUSO di tabelle, e sta nel CATALOGO: la tabella
+                --    delle righe e la colonna che punta alla testata le
+                --    dichiara config.sorgenti (righe_table, righe_fk_column),
+                --    lette con config.fn_sorgente_livelli. Nessun nome arriva
+                --    dal chiamante: lui passa il CODICE del tipo.
+                -- ⛔ Il catalogo lo scrive anche l'applicazione, dal pannello
+                --    di configurazione: la dichiarazione non basta. La colonna
+                --    si legge solo se e' la FK, a una colonna sola, dalla
+                --    tabella delle righe verso l'id della tabella del
+                --    documento dello STESSO tipo; altrimenti E_SORG_CONF. Un
+                --    DEFINER che leggesse la colonna che il catalogo nomina,
+                --    senza giudicarla, sarebbe una porta su ogni colonna
+                --    bigint del database, e i guard risalirebbero alla
+                --    testata di un altro documento.
+                -- ⚠️ Non guarda `attivo`: il lucchetto di un documento vale
+                --    anche quando il suo tipo e' spento.
+                -- =========================================================
+                IF p_riga_id IS NULL OR p_riga_id <= 0 THEN
+                  RETURN NULL;   -- il chiamante lo legge come «assente»
+                END IF;
+
+                SELECT s.id, l.documento_relid, l.righe_relid,
+                       l.righe_schema, l.righe_tabella, l.righe_fk_column
+                  INTO v_tipo_id, v_doc_relid, v_relid,
+                       v_schema, v_tabella, v_colonna
+                  FROM config.sorgenti s
+                 CROSS JOIN LATERAL config.fn_sorgente_livelli(s.id) l
+                 WHERE s.codice_interno = p_documento;
+
+                -- Tipo che non c'e', o che non dichiara le righe: errore di
+                -- CHIAMANTE, non di dato. Nessuna persona sceglie questo valore
+                -- (stesso codice del gemello script.fn_get_stato_testata_documento).
+                IF v_tabella IS NULL OR v_colonna IS NULL THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'script',
+                    'fn_get_testata_id_di_riga',
+                    'E_DOC_TIPO_NON_GESTITO',
+                    jsonb_build_object('documento', p_documento,
+                                       'riga_id',   p_riga_id),
+                    NULL::uuid,
+                    COALESCE(p_documento, '<null>'));
+                END IF;
+
+                -- La colonna dichiarata e' davvero quella che lega la riga alla
+                -- testata di questo tipo: lo dice la sua FK, non il catalogo.
+                IF NOT EXISTS (
+                       SELECT 1
+                         FROM pg_constraint c
+                         JOIN pg_attribute a
+                           ON a.attrelid = c.conrelid
+                          AND a.attnum   = c.conkey[1]
+                         JOIN pg_attribute fa
+                           ON fa.attrelid = c.confrelid
+                          AND fa.attnum   = c.confkey[1]
+                        WHERE c.contype   = 'f'
+                          AND c.conrelid  = v_relid
+                          AND c.confrelid = v_doc_relid
+                          AND cardinality(c.conkey) = 1
+                          AND a.attname   = v_colonna::name
+                          AND fa.attname  = 'id') THEN
+                  PERFORM script.fn_log_and_raise_error(
+                    'script',
+                    'fn_get_testata_id_di_riga',
+                    'E_SORG_CONF',
+                    jsonb_build_object('detail', 'righe_fk_column: la colonna non e'' la FK dalla tabella delle righe all''id della tabella del documento',
+                                       'documento', p_documento,
+                                       'righe_table', v_schema || '.' || v_tabella,
+                                       'righe_fk_column', v_colonna),
+                    NULL::uuid,
+                    v_tipo_id::text);
+                END IF;
+
+                EXECUTE format('SELECT r.%I::bigint FROM %I.%I r WHERE r.id = $1',
+                               v_colonna, v_schema, v_tabella)
+                   INTO v_testata_id
+                  USING p_riga_id;
+
+                RETURN v_testata_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_get_testata_id_di_riga(config.sorgenti.codice_interno%TYPE, bigint) IS
+                'Lettore SECURITY DEFINER della testata di una riga di documento: risponde a «di quale testata e'' questa riga?» senza passare dalla RLS delle righe. Serve ai guard montati sulle tabelle nipoti (i componenti di una riga, i rientri di una riga di reso, i legami fra righe), che hanno la FK verso la riga e non verso la testata: vendite.trgfn_doc_righe_lock_fuori_bozza a livello RIGA, script.trgfn_componenti_guard_obbligatorio, vendite.trgfn_ddt_riga_legame_guard. SECURITY DEFINER del proprietario, non di un superuser: le righe hanno RLS, e un guard che le leggesse da invoker non distinguerebbe «la riga non c''e'' piu''» (cascade) da «non la vedo», diventando fail-open per chi sta fuori perimetro; e'' la stessa ragione del gemello script.fn_get_stato_testata_documento. Risponde NULL se la riga non esiste, altrimenti l''id della sua testata. Perimetro: p_documento e'' il codice del tipo (config.sorgenti.codice_interno); la tabella delle righe e la colonna che punta alla testata sono quelle che il catalogo dichiara (righe_table, righe_fk_column, lette con config.fn_sorgente_livelli). L''elenco e'' chiuso e sta nel catalogo: nessun nome di tabella arriva dal chiamante. Il catalogo lo scrive anche l''applicazione, dal pannello di configurazione, quindi la dichiarazione non basta: la colonna si legge solo se e'' la FK, a una colonna sola, dalla tabella delle righe verso l''id della tabella del documento dello stesso tipo, altrimenti E_SORG_CONF; cosi'' i guard non risalgono alla testata di un altro documento. Un tipo che non esiste o non dichiara le righe e'' un errore di chiamante (E_DOC_TIPO_NON_GESTITO, TECNICO). Non guarda attivo: il lucchetto vale anche sul tipo spento. Un tipo nuovo entra dichiarando le sue righe nel catalogo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_testata_id_di_riga(
+                  p_documento config.sorgenti.codice_interno%TYPE,
+                  p_riga_id bigint)   -- polimorfo: l'id della tabella di righe del tipo
+              RETURNS bigint          -- polimorfo: l'id della testata del tipo
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+
+              -- ⚠️ Tipi nudi DICHIARATI: p_riga_id e il ritorno sono POLIMORFI
+              --   (l'id di sei tabelle di righe, l'id di sei testate): non c'e'
+              --   UNA colonna da ancorare.
+              DECLARE
+                v_testata_id bigint;
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   Rispondere a «di quale testata e' questa riga?» SENZA
+                --   passare dalla RLS delle righe. Serve al lock delle
+                --   tabelle NIPOTI (vendite.trgfn_doc_righe_lock_fuori_bozza
+                --   montato a livello RIGA): componenti e rientri hanno la
+                --   FK verso la riga, non verso la testata.
+                --
+                -- Contratto:
+                --   - NULL     -> la riga NON esiste (cascade partito dalla
+                --     riga, o FK che parlera'). Il chiamante la tratta come
+                --     il gemello tratta la testata assente: passa.
+                --   - un id    -> la testata della riga (la FK e' NOT NULL
+                --     su tutte e sei le tabelle).
+                --
+                -- ⛔ Elenco CHIUSO di tabelle, scelto dal tipo di documento:
+                --    nessun nome arriva dal chiamante, nessun SQL dinamico.
+                --    Un DEFINER che leggesse una tabella qualunque per id
+                --    sarebbe una porta su ogni colonna bigint del database.
+                -- =========================================================
+                IF p_riga_id IS NULL OR p_riga_id <= 0 THEN
+                  RETURN NULL;   -- il chiamante lo legge come «assente»
+                END IF;
+
+                IF p_documento = 'CONTRATTO' THEN
+                  SELECT r.contratto_id INTO v_testata_id
+                    FROM vendite.contratti_righe r
+                   WHERE r.id = p_riga_id;
+
+                ELSIF p_documento = 'OFFERTA_COMMERCIALE' THEN
+                  SELECT e.offerta_id INTO v_testata_id
+                    FROM vendite.offerte_commerciali_eccezioni e
+                   WHERE e.id = p_riga_id;
+
+                ELSIF p_documento = 'PREVENTIVO' THEN
+                  -- rev 2026-10-08 (brief-db-righe-e-componenti-le-altre-famiglie
+                  -- §2.2): PREVENTIVO, ORDINE e DDT, per il lock dei loro componenti.
+                  SELECT r.preventivo_id INTO v_testata_id
+                    FROM vendite.preventivi_righe r
+                   WHERE r.id = p_riga_id;
+
+                ELSIF p_documento = 'ORDINE_VENDITA' THEN
+                  SELECT r.ordine_id INTO v_testata_id
+                    FROM vendite.ordini_righe r
+                   WHERE r.id = p_riga_id;
+
+                ELSIF p_documento = 'DDT_VENDITA' THEN
+                  SELECT r.ddt_id INTO v_testata_id
+                    FROM vendite.ddt_righe r
+                   WHERE r.id = p_riga_id;
+
+                ELSIF p_documento = 'RESO_VENDITA' THEN
+                  SELECT r.reso_id INTO v_testata_id
+                    FROM vendite.resi_righe r
+                   WHERE r.id = p_riga_id;
+
+                ELSE
+                  -- Errore di CHIAMANTE, non di dato: nessuna persona sceglie
+                  -- questo valore (stesso codice del gemello
+                  -- script.fn_get_stato_testata_documento).
+                  PERFORM script.fn_log_and_raise_error(
+                    'script',
+                    'fn_get_testata_id_di_riga',
+                    'E_DOC_TIPO_NON_GESTITO',
+                    jsonb_build_object('documento', p_documento,
+                                       'riga_id',   p_riga_id),
+                    NULL::uuid,
+                    COALESCE(p_documento, '<null>'));
+                END IF;
+
+                RETURN v_testata_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_get_testata_id_di_riga(config.sorgenti.codice_interno%TYPE, bigint) IS
+                'Lettore SECURITY DEFINER della testata di una riga di documento: risponde a «di quale testata e'' questa riga?» senza passare dalla RLS delle righe. Nasce il 2026-10-05 per vendite.trgfn_doc_righe_lock_fuori_bozza montato a livello RIGA, cioe'' sulle tabelle NIPOTI (componenti di una riga di contratto o di offerta, rientri di una riga di reso), che hanno la FK verso la riga e non verso la testata. ⛔ SECURITY DEFINER del PROPRIETARIO, non di un superuser: le righe hanno RLS, e un guard che le leggesse da invoker non distinguerebbe «la riga non c''e'' piu''» (cascade) da «non la vedo», diventando fail-open per chi sta fuori perimetro — la stessa ragione del gemello script.fn_get_stato_testata_documento. CONTRATTO: NULL = riga assente; un id = la sua testata (la FK e'' NOT NULL). PERIMETRO: legge una colonna di una riga da un elenco CHIUSO di tabelle scelto dal tipo — CONTRATTO (vendite.contratti_righe.contratto_id), OFFERTA (vendite.offerte_commerciali_eccezioni.offerta_id), RESO (vendite.resi_righe.reso_id), PREVENTIVO (vendite.preventivi_righe.preventivo_id), ORDINE (vendite.ordini_righe.ordine_id), DDT (vendite.ddt_righe.ddt_id); nessun nome di tabella dal chiamante, nessun SQL dinamico. Qualunque altro tipo e'' un errore di chiamante (E_DOC_TIPO_NON_GESTITO, TECNICO). Un tipo nuovo entra col suo primo adottante. Brief: brief-db-righe-esclusione-solo-non-si-vende (§8.2 B3). rev 2026-10-08 (brief-db-righe-e-componenti-le-altre-famiglie §2.2): + PREVENTIVO, ORDINE, DDT, per il lock dei componenti delle tre famiglie fuori bozza. ⭐ rev 2026-10-19 (20261019-41, brief-db-grammatica-unica-documenti lotto 2a, G-1 di Tid): la grammatica delle testate passa ai codici delle sorgenti (DDT -> DDT_VENDITA, ORDINE -> ORDINE_VENDITA, OFFERTA -> OFFERTA_COMMERCIALE, RESO -> RESO_VENDITA, EMAIL_BOZZA -> EMAIL; PREVENTIVO, CONTRATTO, COMMESSA, FATTURA invariati); dove sopra si legge un codice corto come selettore, oggi vale il codice della sorgente. p_documento ancorato a config.sorgenti.codice_interno%TYPE: la firma passa da text a character varying (DROP + CREATE, nessun dipendente registrato).';

@@ -1,0 +1,102 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_snapshot_indirizzo_componi: LA FORMA DELLO SNAPSHOT IN UNA SEDE
+#   Brief: brief-db-revisione-script §4.4 (F-13).
+#
+#   script.fn_snapshot_indirizzo e script.fn_snapshot_indirizzo_soggetto
+#   avevano identici il calcolo della via e il jsonb a sette chiavi, tenuti
+#   uguali da un commento («deve restare identica nello shape»). Il BB compone
+#   lo snapshot dai pezzi; le due gemelle (20261223-15) tengono cio' che le
+#   distingue: la vista letta, la chiave d'ingresso, che cosa vuol dire «non
+#   trovato». Non legge tabelle; LANGUAGE sql STABLE senza SET.
+# La rollback toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-14-create-fn-snapshot-indirizzo-componi-mctit.yaml
+
+  - changeSet:
+      id: 20261223-14-create-fn-snapshot-indirizzo-componi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_snapshot_indirizzo_componi: BB che compone lo snapshot canonico di un indirizzo dai
+        suoi pezzi, sola sede della forma. Brief: brief-db-revisione-script §4.4, F-13.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_snapshot_indirizzo_componi';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_snapshot_indirizzo_componi(
+                  -- testo, non %TYPE: lo stesso pezzo arriva da due viste (il layer di ruolo e
+                  -- quello di soggetto) con tipi di larghezza diversa; chi chiama converte
+                  p_intestazione     text,
+                  p_is_normalizzato  boolean,   -- un interruttore: quale forma della via vale
+                  p_via_norm         text,
+                  p_civico           text,
+                  p_indirizzo_libero text,
+                  p_cap              text,
+                  p_citta            text,
+                  p_prov             text,
+                  p_stato            text,
+                  p_display          text)
+               RETURNS jsonb
+               LANGUAGE sql
+               STABLE
+              AS $function$
+                  -- Scopo: lo snapshot canonico di un indirizzo, dai suoi pezzi. E' la sola
+                  --   sede della forma: le chiavi intestazione, via, cap, citta, prov, stato,
+                  --   display.
+                  -- La via: normalizzato -> via_norm + civico; libero -> indirizzo_libero.
+                  -- ⚠️ NULLIF(btrim(...)) su OGNI valore: `prov` e `stato` arrivano da colonne
+                  --   a larghezza fissa, e senza btrim lo snapshot congelerebbe il riempimento
+                  --   a spazi. Le chiavi vuote spariscono con jsonb_strip_nulls.
+                  -- ⚠️ STABLE e non IMMUTABLE: jsonb_build_object lo e'. Nessun SET: si
+                  --   espande in linea.
+                  SELECT jsonb_strip_nulls(jsonb_build_object(
+                      'intestazione', NULLIF(btrim(p_intestazione), ''),
+                      'via',          NULLIF(btrim(
+                                          CASE
+                                            WHEN p_is_normalizzato
+                                              THEN NULLIF(trim(both ' ' FROM
+                                                     COALESCE(p_via_norm, '') || ' ' ||
+                                                     COALESCE(p_civico, '')), '')
+                                            ELSE p_indirizzo_libero
+                                          END), ''),
+                      'cap',          NULLIF(btrim(p_cap), ''),
+                      'citta',        NULLIF(btrim(p_citta), ''),
+                      'prov',         NULLIF(btrim(p_prov), ''),
+                      'stato',        NULLIF(btrim(p_stato), ''),
+                      'display',      NULLIF(btrim(p_display), '')
+                  ));
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_snapshot_indirizzo_componi(text, boolean, text, text, text, text, text, text, text, text) IS
+                'BB: lo snapshot canonico di un indirizzo (intestazione, via, cap, citta, prov, stato, display), composto dai suoi pezzi. E'' la sola sede della forma: la via e'' via_norm piu'' civico se l''indirizzo e'' normalizzato, indirizzo_libero altrimenti; ogni valore passa da NULLIF(btrim(...)), perche'' prov e stato arrivano da colonne a larghezza fissa e senza btrim lo snapshot congelerebbe il riempimento a spazi (la Provincia della FatturaPA e'' di due caratteri); le chiavi vuote spariscono con jsonb_strip_nulls. Non legge tabelle: i pezzi li trova chi chiama, nel suo layer. Lettori: script.fn_snapshot_indirizzo (il layer di ruolo, da un id che deve esistere) e script.fn_snapshot_indirizzo_soggetto (il layer di soggetto, da soggetto e tipo, dove l''assenza non e'' un errore). LANGUAGE sql STABLE senza SET: si espande in linea.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_snapshot_indirizzo_componi(text, boolean, text, text, text, text, text, text, text, text) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_snapshot_indirizzo_componi(text, boolean, text, text, text, text, text, text, text, text);

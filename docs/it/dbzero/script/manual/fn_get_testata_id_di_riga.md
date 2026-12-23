@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_testata_id_di_riga`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -41,14 +41,18 @@ testata: è questo il passo che la funzione fa.
 
 ---
 
-### I tipi ammessi sono i codici di `config.sorgenti`
+### I tipi ammessi li dice il catalogo
 
-La funzione riconosce sei tipi, scritti con il codice del catalogo delle sorgenti: `CONTRATTO`, `OFFERTA_COMMERCIALE`,
-`PREVENTIVO`, `ORDINE_VENDITA`, `DDT_VENDITA`, `RESO_VENDITA`. Per ciascuno legge la tabella delle righe e la colonna
-della testata che il catalogo dichiara per quel tipo (per l'offerta, le eccezioni dell'offerta).
+Il tipo si scrive col codice del catalogo delle sorgenti (`CONTRATTO`, `PREVENTIVO`, `ORDINE_VENDITA`…). La funzione
+gestisce **ogni tipo che nel catalogo dichiara le sue righe**: legge la tabella delle righe e la colonna della testata
+che il catalogo espone per quel tipo (`config.fn_sorgente_livelli`), e non ha un elenco suo. Un tipo di documento
+nuovo con righe entra dichiarandole nel catalogo, senza toccare la funzione.
 
-Qualunque altro valore, compresi i nomi brevi come `OFFERTA` o `DDT`, non è un dato sbagliato ma un chiamante rotto:
-`E_DOC_TIPO_NON_GESTITO`, come per il gemello.
+Conta la dichiarazione, non l'interruttore: un tipo spento resta gestito, perché le sue righe esistono ancora e il
+lock deve continuare a risalire alla testata.
+
+Un tipo che non esiste, o che non dichiara righe (un'attività, un'email), e i nomi brevi come `OFFERTA` o `DDT`, non
+sono un dato sbagliato ma un chiamante rotto: `E_DOC_TIPO_NON_GESTITO`, come per il gemello.
 
 ---
 
@@ -61,6 +65,12 @@ lascerebbe passare proprio chi sta fuori perimetro. È la stessa ragione del gem
 La funzione gira quindi coi diritti del proprietario, che è anche il proprietario delle tabelle di righe. Il perimetro
 è stretto apposta: legge una colonna di una riga, scelta dal tipo di documento; nessun nome di tabella arriva dal
 chiamante.
+
+Il catalogo delle sorgenti però si modifica anche dal pannello di configurazione, quindi ciò che dichiara non basta.
+Prima di leggere, la funzione controlla che la colonna dichiarata sia davvero la chiave esterna che lega la tabella
+delle righe alla tabella del documento **dello stesso tipo**. Se qualcuno sposta la dichiarazione su un'altra colonna,
+o sulle righe di un altro tipo di documento, la funzione si ferma con `E_SORG_CONF` invece di rispondere la testata di
+un altro documento: il lock non si apre per un errore di configurazione.
 
 ---
 
@@ -75,22 +85,19 @@ chiamante.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-L'elenco dei sei tipi è scritto a mano nel corpo, e ricopia ciò che `config.sorgenti` dichiara già per ogni tipo
-(tabella delle righe e colonna della testata). Un tipo di documento nuovo con righe nipoti non entra dal catalogo:
-va aggiunto un ramo alla funzione, altrimenti la chiamata finisce in `E_DOC_TIPO_NON_GESTITO`.
-
----
-
 ### Codici errore
 
-* `E_DOC_TIPO_NON_GESTITO` — il tipo di documento non è fra i sei che la funzione conosce (tecnico).
+* `E_DOC_TIPO_NON_GESTITO` — il tipo di documento non esiste nel catalogo o non dichiara righe (tecnico).
+* `E_SORG_CONF` — la colonna che il catalogo dichiara non è la chiave esterna dalle righe alla tabella del documento
+  di quel tipo: è il catalogo a essere sbagliato.
 
 ---
 
 ### Test
 
+* `db/pgtap/config/test-sorgenti-livelli-v1.sql` — ogni tabella di righe dichiarata ha l'`id` e la colonna della
+  testata obbligatoria; un tipo di prova passa da non gestito a gestito dichiarando le righe, e resta gestito da spento;
+  una dichiarazione spostata su un'altra colonna, o sulle righe di un altro tipo, è rifiutata.
 * `db/pgtap/vendite/test-righe-gemelle-secondo-giro-v1.sql` — la risalita dalla riga e il lock dei componenti di
   contratto, offerta e reso.
 * `db/pgtap/vendite/test-righe-e-componenti-le-altre-famiglie-v1.sql` — gli stessi casi per preventivo, ordine e DDT.
@@ -104,6 +111,8 @@ va aggiunto un ramo alla funzione, altrimenti la chiamata finisce in `E_DOC_TIPO
 * 2026-10-08 — impara preventivo, ordine e DDT, per il lock dei loro componenti.
 * 2026-10-19 — i rami passano ai codici di `config.sorgenti` rinominati (`OFFERTA_COMMERCIALE`, `ORDINE_VENDITA`,
   `DDT_VENDITA`, `RESO_VENDITA`); i nomi brevi non sono più accettati.
+* 2026-12-23 — i tipi gestiti vengono dal catalogo: l'elenco dei sei rami scritto nel corpo non c'è più. La colonna
+  dichiarata si legge solo se è la chiave esterna verso la tabella del documento dello stesso tipo.
 
 ---
 

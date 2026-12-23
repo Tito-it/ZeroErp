@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.sorgenti`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -48,6 +48,7 @@ Il **nome del tipo** è il `codice_interno`, ed è uno solo per database e backe
 | `dettaglio_table`, `dettaglio_fk_column` | il terzo livello: il dettaglio di una riga (il prelievo di una bolla, il rientro di un reso). Richiede le righe |
 | `label_selector` | la colonna che porta il **numero leggibile** (`numero`, o `codice` per offerta e commessa). Vuota = il tipo non ha un numero, come il consumo |
 | `data_selector` | la colonna che porta la **data del documento** (`data` quasi ovunque, `data_apertura` per la commessa, `data_emissione` per la ricevuta, `data_contabile` per la distinta d'incasso). È un giorno, non un istante. Vuota = il tipo non ne ha una, come la mail |
+| `emittente_selector` | la colonna che porta **chi emette** il documento: un soggetto-ruolo (commessa, fattura), un emittente fiscale (i documenti di vendita) o un conto di fatturazione (attività, ricevuta); che cosa porta lo dice la sua chiave esterna. Vuota = il tipo non ha un emittente da chiedere (magazzino, acquisti). Richiede la tabella del documento |
 | `etichetta` | il nome del tipo come lo legge una persona sulla carta («Ordine», «DDT»): lo usa la stampa |
 | `apribile` | il documento ha una sua pagina, e chi lo mostra lo può aprire |
 | `citato_in_fattura` | un documento di questo tipo si cita fra le origini di una fattura |
@@ -108,7 +109,7 @@ tipo di questo catalogo: l'import avrà una sua tabella di collegamento.
 * `config/test-sorgenti-scope-pulizia-v1` — i valori ammessi di `scope` e di `categoria`.
 * `config/test-grammatica-catalogo-sorgenti-entita-v1`, `config/test-grammatica-etichetta-sorgenti-v1`
   — il nome del tipo è uno solo, e ogni tipo ha la sua etichetta. Il primo controlla anche che le
-  colonne dichiarate per nome (numero, data, controparte) esistano e siano del tipo giusto.
+  colonne dichiarate per nome (numero, data, controparte, emittente) esistano e siano del tipo giusto.
 * `dbops/test-sorgenti-struttura-v1` — ogni tabella con la provenienza monta il guard unico, salvo
   le esenzioni dichiarate.
 * `dbops/test-sorgenti-orfane-v1` — il presidio delle provenienze rimaste orfane.
@@ -126,6 +127,7 @@ tipo di questo catalogo: l'import avrà una sua tabella di collegamento.
   `ROW_VALIDATOR` esce, perché nessun tipo lo usa più. Esce anche `MAGAZZINO`, che nessun
   meccanismo leggeva: l'evento d'asset diventa `CATALOGO` come gli altri documenti di magazzino.
 * 2026-12-21 — entra `data_selector`, la colonna della data del documento.
+* 2026-12-23 — entra `emittente_selector`: chi emette si dichiara, non si ricava dalle colonne che la tabella ha.
 
 ---
 

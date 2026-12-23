@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_snapshot_indirizzo_soggetto`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,15 +51,9 @@ il ruolo senza fermarsi. La gemella invece riceve un id che deve esistere, e sol
 ### La forma è quella della gemella
 
 Le sette chiavi (`intestazione`, `via`, `cap`, `citta`, `prov`, `stato`, `display`), la via composta da via e civico o
-dal testo libero, e la pulizia degli spazi su ogni valore sono le stesse di `script.fn_snapshot_indirizzo`: lo stesso
-indirizzo non deve cambiare forma a seconda del layer da cui viene. La spiegazione della forma sta nella pagina della
-gemella.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-La forma dello snapshot è scritta due volte, qui e nella gemella, e la parità fra le due si tiene a mano.
+dal testo libero, e la pulizia degli spazi su ogni valore le compone `script.fn_snapshot_indirizzo_componi`, la stessa sede
+di `script.fn_snapshot_indirizzo`: lo stesso indirizzo non cambia forma a seconda del layer da cui viene. La
+spiegazione della forma sta nella pagina della gemella.
 
 ---
 
@@ -81,6 +75,7 @@ La forma dello snapshot è scritta due volte, qui e nella gemella, e la parità 
 * 2026-07-31 — ogni valore passa dalla pulizia degli spazi, come nella gemella. La correzione era stata rinviata per
   parità con la gemella, ed è arrivata dopo che un documento aveva già congelato una provincia con gli spazi di
   riempimento.
+* 2026-12-23 — la forma dello snapshot passa alla sede comune `script.fn_snapshot_indirizzo_componi`.
 
 ---
 

@@ -34,6 +34,7 @@
 | controparte_selector | character varying(63) | YES |  |
 | altre_parti_selector | text[] | YES |  |
 | data_selector | character varying(63) | YES |  |
+| emittente_selector | character varying(63) | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -47,6 +48,8 @@
 | CHECK | chk_sorgenti_dettaglio_coppia |  |
 | CHECK | chk_sorgenti_dettaglio_fk_column_identificatore |  |
 | CHECK | chk_sorgenti_dettaglio_sotto_righe |  |
+| CHECK | chk_sorgenti_emittente_selector_identificatore |  |
+| CHECK | chk_sorgenti_emittente_sotto_documento |  |
 | CHECK | chk_sorgenti_etichetta_non_vuota |  |
 | CHECK | chk_sorgenti_key_selector_values |  |
 | CHECK | chk_sorgenti_label_selector_identificatore |  |

@@ -6,6 +6,9 @@
 > In testa restano le righe di revisione degli ultimi quattro giorni; le più vecchie stanno nell'archivio
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
+> Ultima revisione: 2026-12-23, dopo l'apply (revisione dello schema `script`: il giro delle sedi uniche di sorgenti e anagrafiche, `20261223-01` … `-19`, è applicato da Tid su dbdev, pgTAP verdi col runner, doc rigenerata, scheletri `-20` … `-30` tolti, committato: giro chiuso, §4.4 del brief; riparte Tid col via al giro dopo).
+> Ultima revisione: 2026-12-23, notte, dopo la verifica (revisione dello schema `script`: il giro delle sedi uniche, `20261223-01` … `-19`, verificato: prova e rollback confermate sullo scratch, niente applicato né committato; V-1 decisa da Tid, strada (b): il `-05` giudica la FK della colonna che il catalogo dichiara, perché `config.sorgenti` la scrive anche l'applicazione dal pannello, §4.4 del brief; riparte Tid con l'apply).
+> Ultima revisione: 2026-12-23, notte (revisione dello schema `script`: il giro delle sedi uniche di sorgenti e anagrafiche, Q-S-5, Q-S-8, EH-2, Q-S-10, F-13, F-19, è scritto e provato sullo scratch, rollback compresa: `20261223-01` … `-19`, sette pgTAP, pagine e guide; niente è applicato né committato, riparte Tid con `/verifica-db` in una sessione nuova, §4.4 del brief).
 > Ultima revisione: 2026-12-23, più tardi (revisione dello schema `script`: C2-10 coi due residui, `20261222-28` … `-36`, applicato, pgTAP verdi col runner, doc rigenerata, committato).
 > Ultima revisione: 2026-12-23 (revisione dello schema `script`: C2-10 coi due residui, `20261222-28` … `-36`, verificato; un test in più sulla riga del motivo del giorno chiuso; riparte Tid con l'apply).
 > Ultima revisione: 2026-12-22, notte, ultima (revisione dello schema `script`: C2-10 coi due residui, `20261222-28` … `-36`, scritto e provato sullo scratch; riparte la verifica critica, poi l'apply).

@@ -6,8 +6,15 @@
 dopo, C2-10 (i motivi delegati, con due BB nuovi) coi due residui del giro delle check, è scritto e provato sullo
 scratch (`20261222-28` … `-36`, §4.4, 2026-12-22; D-C10-1 … 3 accolte da Tid), verificato (`/verifica-db`,
 2026-12-23: un test in più; poi, su decisione di Tid, il seriale fuori posto esce dal BB nel `-33`), applicato da Tid
-su dbdev, pgTAP verdi col runner, doc rigenerata e committato (2026-12-23). Poi riparte la sessione DB col giro
-dopo della fase 5 (§0), al via di Tid: il resto della riga 5, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il
+su dbdev, pgTAP verdi col runner, doc rigenerata e committato (2026-12-23, `cc3c514b6`). Il giro dopo, le sedi
+uniche del catalogo delle sorgenti e delle anagrafiche (Q-S-5, Q-S-8, EH-2, Q-S-10, F-13, F-19), ha il via di Tid ed
+è censito e analizzato sul catalogo di dbdev (2026-12-23, §4.4); Tid ha accolto D-SU-1 … D-SU-6 come proposte e dato
+il range `20261223-01` … `-30` (2026-12-23). Il giro è scritto e provato sullo scratch, rollback compresa
+(`20261223-01` … `-19`, il CSV e il caricatore delle sorgenti, sette pgTAP nuovi o estesi, pagine e guide; §4.4,
+2026-12-23), verificato (2026-12-23, §4.4 «Esito della verifica critica»: prova e rollback confermate; V-1 decisa da
+Tid, strada b, e scritta nel `-05`), **applicato da Tid su dbdev, pgTAP verdi col runner e doc rigenerata
+(2026-12-23)** e committato lo stesso giorno, su richiesta di Tid; gli scheletri `-20` … `-30` sono tolti e i numeri
+tornano liberi. **Il giro è chiuso: riparte Tid col via al giro dopo.** Poi il resto della riga 5, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il
 team FE ha la richiesta delle cifre in aumento (§7), il team BE la rigenerazione delle policy d'errore per
 `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE`, per `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE` e per i due testi di D-21, con le righe
 di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi sono nell'archivio
@@ -15,7 +22,7 @@ di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23) | §4.4, fase 5 | il via di Tid al giro dopo; per Q-S-1 la richiesta al BE (§7) |
+| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23). Il giro delle sedi uniche di sorgenti e anagrafiche è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-01` … `-19`, 2026-12-23). Restano le righe del §3.3 senza giro, Q-S-1 e Q-S-18 | §4.4, fase 5 | il via di Tid al giro dopo; per Q-S-1 la richiesta al BE (§7) |
 | 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate | §7 | — |
 | 5-septies | team BE | `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`: policy rigenerate e una riga di fallback | §7 | — |
 | 5-octies | team BE | D-21: le policy rigenerate, i due testi di ripiego (`E_DOC_COMPONENTE_OBBLIGATORIO`, `E_COMPONENTE_PREZZO_PENDENTE`), il ritiro di `purge_componenti_riga`. Mancava nella tabella: al 2026-12-22 nel backend non è fatta | §7 | — |
@@ -68,6 +75,34 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
       * [x] Scritto, provato sullo scratch, pagine e guide (2026-12-22)
       * [x] Verifica critica (2026-12-23)
       * [x] Applicato da Tid, pgTAP verdi col runner, doc rigenerata, committato (2026-12-23)
+    * [x] Le sedi uniche del catalogo delle sorgenti e delle anagrafiche: Q-S-5, Q-S-8, EH-2 (lotto A), Q-S-10, F-13,
+      F-19 (lotto B), in un giro solo (§4.4)
+      * [x] Il via di Tid al giro, dal censimento (2026-12-23)
+      * [x] Censito e analizzato sul catalogo di dbdev, in sola lettura; piano e scelte per Tid (2026-12-23)
+      * [x] Il range `20261223-01` … `-30` e D-SU-1 … D-SU-6 accolte da Tid come proposte; range occupato con
+        trenta scheletri senza changeSet (2026-12-23)
+      * [x] Lotto A scritto, provato sullo scratch, pagine e guide (2026-12-23)
+        * [x] Q-S-5 e Q-S-8: `20261223-01` … `-05`, il CSV e il caricatore delle sorgenti, i pgTAP; provati sullo
+          scratch (2026-12-23)
+        * [x] EH-2: `20261223-06` (il costruttore con l'articolo, i sette dipendenti rimpiazzati sul posto) e `-07`
+          (chi passa l'articolo); provati sullo scratch, rollback compresa (2026-12-23)
+        * [x] Pagine `manual/` (sei) e le guide `sorgente-polimorfa`, `modello-documento-di-vendita`,
+          `gestione-commesse` (2026-12-23)
+      * [x] Lotto B scritto, provato sullo scratch, pagine e guide (2026-12-23)
+        * [x] Q-S-10 (`20261223-08` … `-13`), F-13 (`-14`, `-15`), F-19 (`-16` … `-19`) coi loro pgTAP; provati
+          sullo scratch, rollback compresa (2026-12-23)
+        * [x] Pagine `manual/` (undici, più tre nuove), la nota di dominio del contatto predefinito e la guida
+          `configurazione-e-gestione-parametri` (2026-12-23)
+      * [x] Verifica critica (2026-12-23): prova e rollback confermate; aperta V-1 per Tid (§4.4)
+      * [x] V-1 decisa da Tid, strada (b), e il `-05` allineato: la funzione giudica la FK a ogni chiamata;
+        caso 18 in `config/test-sorgenti-livelli-v1`, riprovato sullo scratch (2026-12-23)
+      * [x] Applicato da Tid su dbdev (`databasechangelog`: `20261223-01` … `-19` `EXECUTED`), pgTAP verdi col
+        runner, doc rigenerata (2026-12-23)
+      * [x] Tolti gli undici scheletri `20261223-20` … `-30`: i numeri tornano liberi (2026-12-23)
+      * [x] Committato, su richiesta di Tid, da un indice privato: solo i file del giro (2026-12-23)
+    * [ ] Le righe del §3.3 che non hanno ancora un giro: A1 (la catena d'area; «il livello arriva al minimo»), A2-9,
+      C1 (`fn_get_stato_testata_documento`), G (il messaggio nella lingua di sessione), A1-1 (lo decide Tid), C1-1
+      (quando si decide il modello di `target_table`)
   * [ ] Q-S-1: il BB del perimetro, i 13 adattatori vivi, il registro (dopo la richiesta al BE, §7)
   * [ ] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
   * [ ] La misura di Q-S-2 (il costo della veste di sessione nelle policy) e l'allineamento delle 7 funzioni
@@ -556,11 +591,301 @@ team BE/FE (§7).
   merce già uscita, la merce del movimento), e il seriale fuori posto nasce completo nella check, senza passare dal BB.
   Il vivo di dbdev lo conferma (quattro chiamate al BB, una a `fn_primo_registro_chiuso`). I pgTAP sono tutti verdi
   col runner, la doc auto-generata è rigenerata (nascono le pagine di `fn_motivo_delegato` e
-  `fn_primo_registro_chiuso`). Da committare.
+  `fn_primo_registro_chiuso`). Committato (`cc3c514b6`).
 
-* **Q-S-5, Q-S-8, Q-S-10** (accolte): `emittente_selector` nel catalogo, `fn_get_testata_id_di_riga` dal catalogo, il
-  BB del «proposto da parametro».
-* **EH-2**: `:A:<articolo>` della segment key entra in `fn_segment_key` come parametro; oggi lo compone un chiamante.
+* **Le sedi uniche del catalogo delle sorgenti e delle anagrafiche: Q-S-5, Q-S-8, EH-2, Q-S-10, F-13, F-19** (via di
+  Tid e analisi del 2026-12-23, in sola lettura sul catalogo di dbdev; scritto e provato lo stesso giorno, vedi «Scritto» più sotto). Due lotti in un giro: **A**,
+  le sorgenti (Q-S-5, Q-S-8, EH-2); **B**, le anagrafiche (Q-S-10, F-13, F-19). Nessuna firma letta dal backend cambia
+  (censito in lettura, sotto).
+
+  **Che cosa esiste già**:
+
+  | Oggetto | Che cosa garantisce | Chi lo prova |
+  | --- | --- | --- |
+  | `config.sorgenti.controparte_selector`, `altre_parti_selector` | la colonna di una parte si **dichiara**; i CHECK ne giudicano la forma e che ci sia la `target_table` | `config/test-grammatica-catalogo-sorgenti-entita-v1` (la colonna esiste e ha la FK giusta) |
+  | `script.fn_sorgente_colonna_parte` | che cosa porta una colonna di parte, dalla sua FK: `RUOLO` (anche attraverso una specializzazione) o `CONTO` | `script/test-sorgente-controparte-v1` |
+  | `script.fn_sorgente_documento_richiesto` | tipo, chiave e documento, un codice solo per parte | i pgTAP della sorgente |
+  | `config.sorgenti.righe_table`, `righe_fk_column`, `config.fn_sorgente_livelli` | dove stanno le righe di un tipo e con quale colonna puntano alla testata | `config/test-sorgenti-livelli-v1`, `test-grammatica-catalogo-sorgenti-entita-v1` |
+  | `config.parameter_fk_surrogate`, `script.fn_parameter_fk_surrogate_regola`, `fn_check_parameter_fk_surrogate` | parametro → tabella → colonna, e il lookup dinamico; rifiuta **alla scrittura** del parametro | `config/test-parameter-fk-surrogate-dispatch-v1`, `-vuoto-v1`, `dbops/test-vw-parameter-fk-surrogate-dangling-v1` |
+  | `script.fn_parametro_obbligatorio_di_sessione` | il parametro c'è e non è vuoto (`E_CONFIG_MANCANTE`) | `script/test-fn-parametro-obbligatorio-di-sessione-v1` |
+  | `uq_contatti_predefinito_contesto` (`NULLS NOT DISTINCT`) | al più un predefinito per contesto: la lettura dà al più una riga | i pgTAP dei contatti |
+
+  **Il fatto** (catalogo di dbdev, 2026-12-23; letture di struttura):
+
+  * **Q-S-5.** `fn_get_sorgente_emittente_sr_id` sceglie la colonna per **presenza**, in ordine fisso
+    (`emittente_soggetto_ruolo_id`, `emittente_fiscale_id`, `billing_account_id`). Le FK dicono già che cosa portano:
+    `emittente_fiscale_id` punta a `emittenti_fiscali.id`; `emittente_soggetto_ruolo_id` punta a
+    `emittenti_fiscali.soggetto_ruolo_id`, che è a sua volta FK di `soggetti_ruoli.id` (per il BB esistente è già
+    `RUOLO`); `billing_account_id` è un `CONTO`. Dei 18 tipi, 12 hanno una delle tre colonne; i tipi d'acquisto e di
+    magazzino e l'evento d'asset non ne hanno nessuna e oggi ricevono `E_SORG_CONF`.
+  * **Q-S-8.** I sei rami di `fn_get_testata_id_di_riga` coincidono con `righe_table` e `righe_fk_column` del
+    catalogo. Il catalogo dichiara le righe di 14 tipi: su tutti la colonna è `NOT NULL` e ha la FK alla testata.
+    La funzione è `SECURITY DEFINER` ed eseguibile da `zeroerp_app`. La chiamano tre trigger function
+    (`trgfn_doc_righe_lock_fuori_bozza`, `trgfn_componenti_guard_obbligatorio`, `trgfn_ddt_riga_legame_guard`).
+  * **EH-2.** Un solo chiamante compone un segmento a mano: `vendite.fn_contratto_canone_pezzi` scrive `:A:<articolo>`
+    dentro l'argomento `p_uid`, **solo quando la riga manca**. Riga e articolo sono quindi alternativi, e la chiave è
+    `…:A:<articolo>:D:<giorno>` oppure `…:R:<riga>:D:<giorno>`. `fn_segment_key` ha sette dipendenti registrati
+    (quattro viste, tre funzioni `BEGIN ATOMIC`): cambiarne la firma vuol dire ricrearli (linee guida SQL §5f).
+  * **Q-S-10.** Le copie non sono tre ma **sette**: alle tre del censimento si aggiungono le quattro dentro
+    `anagrafiche.fn_iscrizione_cliente_proposto` (categoria, valuta, modalità e termine di pagamento), che leggono il
+    parametro con l'emittente esplicito e non dalla sessione, e per tre di essi il vuoto è ammesso. La parte comune è
+    quindi il **giudizio** («il valore nomina una riga della tabella che il registro dichiara, altrimenti
+    `E_DEFAULT_ERRATO` con tabella, parametro, valore»), non la lettura. `fn_fuso_operativo` non è una copia: giudica
+    il fuso con un'altra regola e un altro codice. I tre corpi dicono che la rete deve reggere «col registro spento»,
+    mentre `fn_parameter_fk_surrogate_regola` legge le sole regole abilitate.
+  * **F-13.** Le due gemelle hanno identici il calcolo di `via` e il `jsonb_build_object` a sette chiavi; cambiano la
+    vista letta, la chiave d'ingresso e che cosa vuol dire «non trovato». Le chiama solo
+    `fn_resolve_indirizzo_documento` (e il backend, per firma). Il BB sta sotto la catena di Q-S-6 e non la tocca.
+  * **F-19.** La stessa sottoquery sta in `anagrafiche.vw_soggetti_ruoli_dettaglio`, `vw_risorse_umane_dettaglio` e
+    `script.fn_get_soggetto_dati_by_ruolo`. `fn_get_contatto_default` risponde a un'altra domanda (il predefinito più
+    specifico fra i contesti). Le due viste non hanno viste dipendenti.
+
+  **Il piano**:
+
+  | Lotto | Che cosa | Oggetti |
+  | --- | --- | --- |
+  | A | Q-S-5: la colonna `config.sorgenti.emittente_selector`, con CHECK di forma e sotto `chk_sorgenti_parti_sotto_documento`; i valori nel CSV, uguali a ciò che oggi sceglie la presenza; `fn_sorgente_colonna_parte` impara il verdetto `EMITTENTE` (FK a `emittenti_fiscali.id`); `fn_get_sorgente_emittente_sr_id` legge la colonna dichiarata; controparte e altre parti accettano in modo esplicito le sole loro porte | 1 colonna, 3-4 funzioni, CSV |
+  | A | Q-S-8: `fn_get_testata_id_di_riga` legge tabella e colonna da `config.fn_sorgente_livelli`; senza righe dichiarate o tipo ignoto resta `E_DOC_TIPO_NON_GESTITO`; non filtra `attivo` (un lucchetto vale anche su un tipo spento, come oggi) | 1 funzione |
+  | A | EH-2: il segmento dell'articolo entra nel costruttore (D-SU-3) | 1 funzione, i dipendenti, 1 chiamante, 1 COMMENT |
+  | B | Q-S-10: un BB del giudizio, guidato dal registro; le sette copie lo chiamano; i nomi parlanti restano | 1 BB, 4 funzioni |
+  | B | F-13: un BB che compone lo snapshot dai componenti; le due gemelle lo chiamano, firme invariate | 1 BB, 2 funzioni |
+  | B | F-19: una sede del «predefinito del contesto del soggetto» (D-SU-6); i tre lettori la leggono | 1 oggetto, 2 viste, 1 funzione |
+
+  Ogni voce ha il pgTAP che **costruisce** il caso, e un presidio di struttura dove la regola è «dichiarato, non
+  indovinato»: ogni tipo la cui `target_table` ha una FK a `emittenti_fiscali` dichiara l'`emittente_selector`; ogni
+  parametro che un lettore passa al BB ha la sua regola nel registro. I COMMENT degli oggetti ricreati tornano al
+  presente (quello di `fn_get_testata_id_di_riga` porta date, brief e «rev»).
+
+  **Le scelte**, tutte accolte da Tid come proposte (2026-12-23):
+
+  | # | La domanda | La proposta accolta |
+  | --- | --- | --- |
+  | D-SU-1 | Un tipo senza `emittente_selector` (acquisti, magazzino, evento d'asset): la funzione solleva o risponde NULL? | **Solleva** `E_SORG_CONF`, come oggi: i due guard della commessa contano su «mai un NULL». Per la controparte NULL è una risposta, per l'emittente no. Che un ordine d'acquisto non abbia una colonna dell'emittente è un fatto del cantiere acquisti, non di questo giro |
+  | D-SU-2 | Consumi e ricevuta trovano l'emittente dal conto: si dichiara `billing_account_id` come `emittente_selector`, la stessa colonna della controparte? | **Sì**: la FK dice `CONTO`, e il conto dice l'emittente. Il CHECK non lo vieta |
+  | D-SU-3 | EH-2, la forma: (a) `p_articolo` in coda a `fn_segment_key`, con `DROP` + `CREATE` e i sette dipendenti ricreati identici; (b) un costruttore fratello `fn_segment_key_articolo` scritto sopra `fn_segment_key`, senza toccare i dipendenti | **(a)**: un costruttore solo è la regola che il COMMENT dichiara; (b) lascia la grammatica in due funzioni. Il costo di (a) sono sette oggetti ricreati dal catalogo, tutti nel lotto A |
+  | D-SU-4 | EH-2, la grammatica: riga e articolo insieme sono ammessi? | **No per costruzione del chiamante, sì per il costruttore**: l'ordine è `[:R:][:A:][:D:]`, quello che `fn_segment_key_uid` già documenta; le chiavi scritte finora restano identiche perché i due non compaiono mai insieme |
+  | D-SU-5 | Q-S-10: il BB giudica anche col registro **spento**? E un parametro senza regola? | **Sì**, legge la regola anche se `enabled` è falso: l'interruttore spegne il rifiuto alla scrittura, non la rete di chi legge. Un parametro senza nessuna regola è un errore di montaggio, e solleva. Il perimetro sono le sette copie, comprese le quattro dell'iscrizione |
+  | D-SU-6 | F-19, la forma della sede: una vista `anagrafiche.vw_contatti_predefiniti_soggetto` (soggetto, contatto) messa in join dai tre lettori, o una funzione chiamata per riga? | **La vista**: una funzione che legge una tabella non si espande in linea, e nelle due viste di dettaglio diventerebbe una chiamata per riga (§13.2) |
+
+  **Garanzie ritirate**:
+
+  * `fn_get_sorgente_emittente_sr_id`: «una tabella che ha la colonna è interrogabile da sola». Dopo, la colonna va
+    dichiarata. Lettori lato DB: `vendite.fn_check_commessa_sorgente_emittente_omogeneo` e
+    `fn_guard_commessa_sorgente_emittente`; non ne dipendono, perché i tipi che interrogano restano dichiarati con la
+    stessa colonna. Il presidio di struttura ferma il tipo nuovo che se la dimentica.
+  * `fn_get_testata_id_di_riga`: «risponde solo per sei tipi scritti nel corpo». Dopo, per ogni tipo che dichiara le
+    righe (oggi 14): l'elenco chiuso passa dal corpo al catalogo. ⚠️ «Che scrive solo il proprietario», com'era scritto qui, è
+    falso: vedi V-1 nell'esito della verifica critica. Lettori: i tre
+    trigger; nessuno conta sul rifiuto degli altri tipi (`trgfn_doc_righe_lock_fuori_bozza` chiede poi lo stato a
+    `fn_get_stato_testata_documento`, che ha il suo elenco).
+
+  **Fuori dal giro**: `fn_get_stato_testata_documento` (C1), gemello di `fn_get_testata_id_di_riga`. Il suo elenco
+  non è dichiarato nel catalogo nella stessa forma (tabella di stato ed etichetta cambiano per tipo): ha la sua voce
+  nel piano (§0).
+
+  **Backend e frontend** (censito in lettura, 2026-12-23): chiamano `fn_stato_proposto_id`
+  (`anagrafiche/db/geo_repository.py`), `fn_garanzia_tipo_proposto` (`anagrafiche/db/clienti_repository.py`), le due
+  `fn_snapshot_indirizzo*` e leggono `default_contatto_id` dalle viste (`anagrafiche/db/soggetti_repository.py`).
+  Firme e colonne restano: nessuna richiesta. `fn_segment_key` è solo nominata in un commento.
+
+  **Guide verificate** (`scripts/guide_coinvolte.py` sui 13 oggetti: 13 guide, 2 note di dominio):
+  `sorgente-polimorfa` §«Aggiungere un tipo di documento al catalogo» è **indietro** (nomina controparte e altre
+  parti, non l'emittente) e `modello-documento-di-vendita` dice «elenco chiuso; un tipo nuovo entra col primo blocco»:
+  **indietro**, si aggiornano nel giro. `_contatto-predefinito` è **coerente** e guadagna il nome della sede.
+  `gestione-commesse`, `gestione-dei-contatti`, `gestione-degli-indirizzi`, `generazione-cliente`,
+  `configurazione-e-gestione-parametri`, `_indirizzo-libero-o-dettaglio`: **coerenti** nei passi che nominano gli
+  oggetti. `gestione-contratti`, `automazione-db`, `fatturazione`, `gestione-mail`, `gestione-pratiche`,
+  `pgtap-come-si-scrive-un-test` nominano `config.sorgenti` o la chiave per altre parti: si rileggono alla scrittura.
+  Orfani: `fn_segment_key_uid` e le due `fn_snapshot_indirizzo*` sono dettagli interni.
+
+  **Guide, alla scrittura** (2026-12-23, `guide_coinvolte.py` rilanciato sui diciannove changeSet e sul CSV):
+  aggiornate `sorgente-polimorfa` (l'`emittente_selector` e le righe fra ciò che un tipo dichiara),
+  `modello-documento-di-vendita` (i tipi della risalita vengono dal catalogo), `gestione-commesse` (l'articolo
+  nella chiave), `configurazione-e-gestione-parametri` (il registro serve anche a chi legge, pure da spento) e la
+  nota `_contatto-predefinito` (la vista come sede). `gestione-contratti`, `automazione-db`, `fatturazione`,
+  `gestione-mail`, `gestione-pratiche`, `pgtap-come-si-scrive-un-test` e le altre note d'anagrafica che lo
+  strumento elenca: **coerenti**, nessuna frase dice ciò che il giro cambia. Oggetti nuovi, ognuno con la sua
+  pagina `manual/`: `script.fn_parametro_riga_proposta_id`, `script.fn_snapshot_indirizzo_componi`,
+  `anagrafiche.vw_contatti_predefiniti_soggetto`. Le pagine generate (`funzioni/`, `views/`, `tabelle/`) le
+  rigenera Tid dopo l'apply.
+
+  **Da guardare nella verifica critica.** (1) Le due firme cambiate col «cambia nome, crea, rimpiazza, togli»
+  (`-06`, `-08`) al posto del `DROP` + `CREATE` di §5f: stesso esito, nessun oggetto tolto; se piace, è una frase da
+  portare nelle linee guida. (2) I `- sql:` con `BEGIN ATOMIC` del `-06` sono i testi di `20261218-21`, uno per
+  change, ma non sono passati dal jar di pgJDBC in questa sessione. (3) I presidi sulla forma del corpo (chi scrive
+  un pezzo della chiave, chi compone lo snapshot, il codice letterale passato al BB) leggono `prosrc` con una
+  regex: dichiarati come tali nei test.
+
+  **Scritto finora, lotto A** (2026-12-23; niente è applicato):
+
+  | File | Che cosa |
+  | --- | --- |
+  | `00_schema/config/20261223-01` | la colonna `emittente_selector`, con due CHECK suoi (forma, e «sotto il documento»: non si è toccato `chk_sorgenti_parti_sotto_documento`) |
+  | `20_code/script/20261223-02` | `fn_sorgente_colonna_parte`: il verdetto `EMITTENTE` (FK a `emittenti_fiscali.id`) |
+  | `-03` | `fn_get_sorgente_controparte_sr_id` nomina le sue porte (`RUOLO`, `CONTO`): rifiutava il solo NULL, e col verdetto nuovo avrebbe letto un emittente come un ruolo |
+  | `-04` | `fn_get_sorgente_emittente_sr_id` legge la colonna dichiarata; un ruolo vale solo se è quello di un emittente (`E_SORG_EMITTENTE_NON_RISOLTO` altrimenti) |
+  | `-05` | `fn_get_testata_id_di_riga` dal catalogo, COMMENT al presente |
+  | `80_data/sql/config/sorgenti.csv` e il caricatore `20251002-21` | la colonna in più, coi valori che sceglieva la presenza; il caricatore esteso in place |
+
+  | `20_code/script/20261223-06` | `fn_segment_key`: `p_articolo` in coda con `DEFAULT NULL`, il pezzo `:A:` fra la riga e il giorno |
+  | `20_code/vendite/20261223-07` | `fn_contratto_canone_pezzi` passa l'articolo al costruttore, solo per la quota del listino: chiavi identiche |
+
+  **EH-2, come cambia la firma senza togliere chi legge.** D-SU-3 metteva in conto sette oggetti ricreati, e il
+  precedente (`20261218-16` e `-21`) ne aveva tolti venticinque, perché sopra i sette stanno altre viste. Qui il
+  costruttore di prima **cambia nome**, nasce quello nuovo, i sette (tre funzioni `BEGIN ATOMIC`, quattro viste)
+  si rimpiazzano con `CREATE OR REPLACE` e lo **stesso testo** di `20261218-21`, che ora si lega al nuovo, e solo
+  allora quello di prima si toglie: se un dipendente fosse rimasto indietro la `DROP` si fermerebbe. Colonne,
+  `COMMENT`, `GRANT`, `security_invoker` e chi li legge non si toccano: nessuna garanzia ritirata. Il verso
+  «due firme insieme» non si poteva: una chiamata a quattro argomenti preferisce la firma che non usa default, e i
+  dipendenti sarebbero rimasti sul vecchio.
+
+  Provato sullo scratch (2026-12-23): l'impronta dei sette (definizione, privilegi, commento, numero di chi li
+  legge) è identica senza e con l'estratto; i sette dipendono dal costruttore nuovo e quello di prima non c'è più;
+  della funzione dei canoni cambia solo il corpo. La rollback, simulata in avanti dopo i due changeSet, riporta
+  ogni impronta a prima. pgTAP: nasce `script/test-fn-segment-key-grammatica-v1` (12: una firma sola, ogni forma
+  della chiave, le tre lettrici, e il presidio «nessun'altra funzione né vista scrive un pezzo della chiave a
+  mano», sulla forma del corpo); verdi e invariati `vendite/test-push-contratto-canoni-v1` (23) e
+  `test-listino-kit-e-periodicita-v1` (21), che asseriscono `…:A:<articolo>:D:<giorno>` sul caso costruito.
+  ⚠️ Il costruttore scrive ogni pezzo che riceve: «l'articolo solo senza riga» resta di chi chiama.
+
+  **Scritto, lotto B** (2026-12-23; niente è applicato):
+
+  | File | Che cosa |
+  | --- | --- |
+  | `20_code/script/20261223-08` | `fn_parameter_fk_surrogate_regola`: `p_anche_spente` in coda (`DEFAULT false`). Stesso giro di EH-2: il risolutore di prima cambia nome, la vista `dbops.vw_parameter_fk_surrogate_dangling` (il solo dipendente registrato) si rimpiazza con lo stesso testo, poi si toglie |
+  | `-09` | nasce il BB `script.fn_parametro_riga_proposta_id(p_code, p_valore, p_sede, p_dettaglio)`: l'id della riga che il valore nomina, dove il registro dichiara; nessuna riga `E_DEFAULT_ERRATO`; nessuna regola, o più righe, `E_SCRIPT_CHIAMATA_NON_VALIDA` |
+  | `-10`, `-11` | `script.fn_tipo_contatto_proposto_id`, `script.fn_stato_proposto_id` sul BB (lo stato scioglie prima l'ambiguità con `fn_stato_id_da_iso2`: `codice_iso2` non è unico) |
+  | `20_code/anagrafiche/-12`, `-13` | `fn_garanzia_tipo_proposto` (rende il codice: del BB usa il solo giudizio) e `fn_iscrizione_cliente_proposto` (quattro chiamate, col codice scritto come letterale) |
+  | `20_code/script/-14`, `-15` | nasce il BB `script.fn_snapshot_indirizzo_componi` (dieci pezzi in testo, `LANGUAGE sql`); le due gemelle lo chiamano, firme invariate |
+  | `20_code/anagrafiche/-16` | nasce `anagrafiche.vw_contatti_predefiniti_soggetto` (`soggetto_id`, `contatto_id`), `security_invoker`, all'applicazione il solo `SELECT` (i privilegi di default le darebbero la scrittura: `REVOKE` e `GRANT` nel changeSet, come `20261219-59`) |
+  | `-17`, `-18`, `20_code/script/-19` | i tre lettori la mettono in `LEFT JOIN` al posto della sottoquery; colonne e firme invariate |
+
+  **Scelte di scrittura, dentro le D-SU accolte.** (1) Il BB di Q-S-10 **rende l'id** e cerca dove il registro
+  dichiara: le copie non ripetono più né la tabella né la colonna. (2) Chi lo chiama passa il codice del parametro
+  come **letterale**, perché il presidio lo possa leggere dal corpo. (3) Un valore che nomina più righe è un
+  errore di montaggio, non una riga a caso. (4) Assente e vuoto restano di chi chiama: è lui a sapere se il
+  parametro è obbligatorio (le tre facoltative dell'iscrizione).
+
+  pgTAP nuovi: `script/test-fn-parametro-riga-proposta-id-v1` (14: tabella e regola di prova; la regola spenta
+  che chi scrive non vede e chi legge sì; il lettore vero col registro spento; i presidi «codice letterale»,
+  «ogni parametro passato ha la sua regola `EXACT` su una tabella con `id`», «i lettori sono i quattro»),
+  `script/test-fn-snapshot-indirizzo-componi-v1` (7), `anagrafiche/test-vw-contatti-predefiniti-soggetto-v1`
+  (10: il cliente costruito, i predefiniti di ruolo e d'istanza che non contano, il predefinito che passa a un
+  altro contatto e i lettori che lo seguono, le dipendenze registrate delle due viste).
+
+  **Prova sullo scratch** (2026-12-23): l'estratto intero dei diciannove changeSet con la simulazione del CSV;
+  verdi i sette test nuovi o estesi e, invariati, `vendite/test-push-contratto-canoni-v1` (23),
+  `test-listino-kit-e-periodicita-v1` (21), `test-indirizzi-documenti-simmetria-v1` (14),
+  `anagrafiche/test-iscrizione-v1` (56), `test-tipo-contatto-proposto-v1` (12), `test-contatti-soggetto-cliente`
+  (12), `test-contatto-predefinito-per-contesto-v1` (20), `test-spegnimento-soggetto-v1` (19),
+  `test-emittente-denominazione-da-soggetto-v1` (14), `test-funzioni-interne-riservate-v1` (13),
+  `test-ruolo-natura-richiesta-v1` (11), `test-indirizzo-libero-due-forme-v1` (28),
+  `config/test-parameter-fk-surrogate-dispatch-v1` (14), `-vuoto-v1` (9),
+  `dbops/test-vw-parameter-fk-surrogate-dangling-v1` (6), `test-character-n-v1` (8),
+  `script/test-fn-crea-utente-tecnico` (14), `test-fn-parametro-obbligatorio-di-sessione-v1` (8),
+  `test-fuso-operativo-v1` (22), `test-fn-get-soggetto-dati-and-user-profile` (30). La **rollback** di `-19` … `-06`,
+  simulata in avanti dopo l'estratto, riporta definizione e COMMENT di ogni oggetto a prima (cambia solo
+  l'ordine delle voci nei privilegi delle due funzioni ricreate). Guardrail delle forme, dei COMMENT e dei
+  pgTAP (preambolo, testo di catalogo) verdi.
+  Rossi che c'erano già e non sono del giro, uguali senza e con l'estratto, da proprietario sullo scratch:
+  `anagrafiche/test-clienti-garanzia-tipo-catalogo-v1` si interrompe dopo 27 asserzioni (cancella una riga di
+  seed), `dbops/test-viste-app-solo-select-v1` ha 2 rossi.
+  Limiti: gira da proprietario, senza RLS; la conferma col runner su dbdev è di Tid dopo l'apply.
+  Gli scheletri `20261223-20` … `-30` sono tolti a giro applicato (2026-12-23).
+
+  `fn_get_sorgente_altre_parti` non cambia: chiedeva già `RUOLO` per nome, e il suo numero resta libero.
+
+  pgTAP: nasce `script/test-sorgente-emittente-dal-catalogo-v1` (10 casi costruiti: le tre porte, «dichiarata, non
+  presente», i rifiuti); `config/test-grammatica-catalogo-sorgenti-entita-v1` passa da 17 a 22 (la FK della colonna
+  dichiarata, il seed tipo per tipo, il presidio «ogni tabella con una FK ad `emittenti_fiscali` dichiara
+  l'emittente», i due CHECK); `config/test-sorgenti-livelli-v1` da 13 a 17 (la colonna della testata `NOT NULL` e
+  l'`id` su ogni tabella di righe dichiarata, la commessa, «decide il catalogo» anche da spento, i tipi non gestiti).
+
+  **Prova sullo scratch** (`prova_changeset.py`, 2026-12-23): estratto intero dei cinque changeSet più la
+  simulazione del mirror del CSV; verdi con l'estratto i tre pgTAP sopra (22, 10, 17) e, senza differenze,
+  `script/test-sorgente-controparte-v1` (22), `vendite/test-commessa-sorgente-emittente-omogeneo-v1` (7),
+  `test-righe-e-componenti-le-altre-famiglie-v1` (26), `test-righe-gemelle-secondo-giro-v1` (31); catalogo identico
+  dopo il `ROLLBACK`. Limiti: gira da proprietario, e il caricatore del CSV è simulato con degli `UPDATE` (il token
+  `NULL` e i tipi li prova l'apply). ⚠️ Da zero, fra `20_code` e `80_data` ogni tipo ha `emittente_selector` a NULL
+  e la funzione solleva: nessun changeSet di quella finestra la chiama.
+
+  **Range**: `20261223-01` … `-30` (Tid, 2026-12-23), occupato subito con trenta scheletri
+  `20261223-NN-riservato-revisione-script-sedi-uniche-mctit.yaml` in `20_code/script/`, senza changeSet: ognuno si
+  sostituisce col file vero, e quelli che avanzano si tolgono a giro chiuso. Lotto A da `-01` a `-07`, lotto B da `-08` a `-19`.
+  Gli undici avanzati, `-20` … `-30`, sono tolti il 2026-12-23, dopo l'apply: i numeri tornano liberi.
+
+  **Esito della verifica critica** (2026-12-23, `/verifica` sul solo giro; niente applicato né committato).
+
+  Confermato, rifacendo la prova sullo scratch (da proprietario, in `ROLLBACK`):
+
+  * i diciannove changeSet si applicano per intero; il catalogo dopo differisce dal vivo di dbdev solo nelle
+    righe che il giro dichiara (confronto di `pg_get_functiondef`, `pg_get_viewdef`, COMMENT, ACL e opzioni di
+    ogni oggetto toccato, prima e dopo): nessuna revisione intermedia regredita;
+  * i sette dipendenti di `fn_segment_key` e la vista del presidio dei parametri escono identici (definizione,
+    ACL, COMMENT, colonne, numero di lettori), e resta una firma sola per nome;
+  * le **rollback** di tutti e diciannove, simulate in avanti in ordine inverso, riportano ogni oggetto a prima
+    (cambia solo l'ordine delle voci in due ACL), colonna e CHECK compresi;
+  * i valori del CSV sono quelli che sceglieva la presenza, tipo per tipo, sui 18 tipi (letto dal catalogo di
+    dbdev); le sette regole del registro nominano tabella e colonna che le copie avevano scritte nel corpo, e
+    sei colonne su sette sono uniche (`config.stati.codice_iso2` no, e lo scioglie `fn_stato_id_da_iso2`);
+  * ogni `CREATE … BEGIN ATOMIC` del `-06` sta solo nel suo change, in avanti e in rollback, e fuori dai blocchi
+    `$…$` non c'è un `?` (pgJDBC);
+  * verdi i sette pgTAP del giro e, senza differenze, quattordici vicini (le famiglie di documento, la commessa e
+    il suo emittente, le testate, le righe gemelle, la controparte, documento e chiave, lo scope delle sorgenti);
+    verdi i guardrail delle forme, dei COMMENT, dei letterali, del fuso, di `runOnChange`, delle preCondition sul
+    seed e i due dei pgTAP.
+
+  Corretto: la guida `configurazione-e-gestione-parametri` non aveva `fn_parametro_riga_proposta_id` nell'header
+  «Vedi anche»; in questo brief la riga 5, «niente è scritto» e i numeri dei due lotti.
+
+  **V-1, per Tid: il catalogo che la DEFINER del `-05` legge non lo scrive solo il proprietario.** Il corpo e il
+  COMMENT di `fn_get_testata_id_di_riga` dicono «il catalogo lo scrive solo il proprietario», ed è l'argomento
+  con cui l'SQL dinamico entra in una `SECURITY DEFINER`. Sul catalogo di dbdev (struttura, 2026-12-23):
+  `zeroerp_app` ha `INSERT`, `UPDATE`, `DELETE` su `config.sorgenti`; la tabella è nel pannello di configurazione
+  (`config.tabelle_gestibili`: `pannello`, `ammette_righe_nuove`, non `solo_super_admin`), e
+  `config.fn_pannello_colonne_scrivibili` rende scrivibili `target_table`, `righe_table`, `righe_fk_column` e i
+  selettori (ci entrerà anche `emittente_selector`); nessun trigger li blocca. Che la colonna dichiarata sia la FK
+  verso la testata lo asserisce un pgTAP sul seed, non la funzione. Dopo il `-05`, chi ha il livello TUTTO su
+  `config.sorgenti` sposta la tabella da cui tre guard risalgono alla testata: con le righe a NULL i guard
+  sollevano (chiuso), con la tabella di un altro tipo leggono la testata di un altro documento. Prima l'elenco
+  nel corpo non dipendeva dal catalogo. Le gemelle della controparte e dell'emittente leggono già così una
+  colonna dichiarata, ma verificano la sua FK a ogni chiamata. Tre strade:
+  (a) si accetta, e la frase del `-05` diventa vera («lo scrive chi amministra il catalogo dal pannello»);
+  (b) la funzione verifica a ogni chiamata che `righe_fk_column` abbia la FK verso la `target_table` del tipo,
+  come fanno le gemelle con `fn_sorgente_colonna_parte`;
+  (c) le colonne di struttura del catalogo escono dalla scrittura dell'applicazione (postura o `LOCK_COLUMNS`):
+  è l'unica che rende vera la frase com'è, e tocca il pannello.
+
+  **V-1 decisa: (b)** (Tid, 2026-12-23). Il `-05`, non ancora applicato, è corretto sul posto: prima di leggere,
+  `fn_get_testata_id_di_riga` vuole che `righe_fk_column` sia la FK, a una colonna sola, dalla tabella delle righe
+  verso l'`id` della tabella del documento dello stesso tipo (sul catalogo di dbdev le quattordici FK dichiarate
+  puntano tutte a `id`); altrimenti `E_SORG_CONF`, il codice delle gemelle per il catalogo incoerente. Corpo,
+  COMMENT, testata del file e pagina `manual/` non dicono più «lo scrive solo il proprietario». pgTAP:
+  `config/test-sorgenti-livelli-v1` passa da 17 a 18 (una FK verso un'altra tabella, e le righe di un altro tipo
+  con la loro FK vera: `E_SORG_CONF`); col controllo tolto dal corpo il caso 18 è rosso, provato. Riprovati verdi
+  sullo scratch, con l'estratto intero: i due test del catalogo (18, 22), `test-righe-gemelle-secondo-giro-v1`
+  (31), `test-righe-e-componenti-le-altre-famiglie-v1` (26), `test-testata-dopo-emissione-rdb-v1` (38),
+  `test-delete-righe-documento-bozza-v1` (10). La rollback del `-05` non cambia.
+  ⚠️ Resta fuori, dichiarato: chi sposta **insieme** `target_table` e `righe_table`, in modo coerente, passa il
+  controllo. È la strada (c), che tocca il pannello e vale per tutte le funzioni della sorgente: non è di questo giro.
+
+  **Un fatto misurato, non una richiesta** (scratch, 2026-12-23, 20.000 chiamate su righe che non esistono):
+  `fn_get_testata_id_di_riga` passa da circa 3 µs a circa 105 µs a chiamata (circa 128 µs col giudizio sulla FK
+  di V-1), e gira per riga nei tre guard dei nipoti. Letta direttamente da `config.sorgenti`, senza `config.fn_sorgente_livelli`, sarebbero circa 38 µs: il
+  grosso è l'`EXECUTE`.
+
+  **Sui tre punti lasciati alla verifica.** (1) «Cambia nome, crea, rimpiazza, togli» regge: i dipendenti escono
+  identici e la `DROP` senza `CASCADE` è la prova che nessuno è rimasto sul vecchio. È fuori dalla lettera di §5f
+  delle linee guida (`DROP` + `CREATE`): portarcelo è una decisione di Tid. (2) I `BEGIN ATOMIC` del `-06`
+  restano non passati dal jar di pgJDBC: li prova l'apply. (3) I presidi sul corpo con la regex sono dichiarati
+  tali nei test.
+
+  **Chiusura del giro** (2026-12-23). Tid ha applicato su dbdev: in `databasechangelog` i diciannove changeSet
+  `20261223-01` … `-19` sono `EXECUTED`, quindi i `BEGIN ATOMIC` del `-06` sono passati dal jar di pgJDBC e il
+  caricatore vero ha letto il CSV delle sorgenti (i due limiti della prova sullo scratch). pgTAP verdi col runner
+  e doc autogenerata rigenerata, riferiti da Tid. Tolti gli scheletri `-20` … `-30`. Committato lo stesso giorno, su
+  richiesta di Tid: nel commit i soli file del giro, non quelli della fattura numerata e non inviata. Resta di Tid
+  la decisione del punto (1): portare «cambia nome, crea, rimpiazza, togli» in §5f delle linee guida SQL.
 * **Le 7 funzioni che leggono le GUC della veste con due significati**: si allineano comunque (Q-S-2). La scelta
   della sede aspetta la misura del costo nelle policy, che è una voce del piano (fase 5) e la fa la sessione DB.
 * **C1-B1 e C1-2, le capability di vendita**: cantiere a sé con il team BE/FE (Q-S-4), in un brief nuovo alla chiusura.

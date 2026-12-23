@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_stato_proposto_id`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,7 +42,9 @@ Non è «il paese dell'installazione»: è un valore di partenza che chi scrive 
 
 * Parametro assente o vuoto: `E_CONFIG_MANCANTE`, dalla lettura del parametro obbligatorio.
 * Codice che indica più nazioni: `E_STATO_ISO2_AMBIGUO`, dalla ricerca per codice ISO2.
-* Codice che non indica nessuna nazione: `E_DEFAULT_ERRATO`. L'esistenza del codice la controlla già il registro delle chiavi surrogate dei parametri quando il parametro si scrive; qui resta come rete, per un codice scritto col registro spento o una nazione tolta dopo.
+* Codice che non indica nessuna nazione: `E_DEFAULT_ERRATO`, dal giudizio comune (`script.fn_parametro_riga_proposta_id`), che cerca la riga dove il registro delle chiavi surrogate dei parametri dichiara. Lo stesso registro controlla già il codice quando il parametro si scrive; qui resta come rete, per un codice scritto col registro spento o una nazione tolta dopo.
+
+L'ambiguità si scioglie prima del giudizio: il codice ISO2 non è unico nel catalogo delle nazioni, e il giudizio comune vuole un valore che nomini una riga sola.
 
 Mai un ripiego su un paese scritto nel codice.
 
@@ -70,6 +72,7 @@ Il controllo di codice fiscale e partita IVA, la forma della sigla di provincia 
 
 ### Test
 
+* `db/pgtap/script/test-fn-parametro-riga-proposta-id-v1.sql` — il codice senza nazione scritto col registro spento: la funzione rifiuta ancora.
 * `db/pgtap/anagrafiche/test-indirizzo-libero-due-forme-v1.sql` — la nazione non detta di un indirizzo libero diventa quella proposta.
 * `db/pgtap/script/test-fn-get-parameter-di-sessione-v1.sql` — l'override per utente arriva allo stato proposto e al trigger di un indirizzo.
 * `db/pgtap/script/test-fn-parametro-obbligatorio-di-sessione-v1.sql` e `db/pgtap/config/test-toponomastica-stradario-generale.sql` — la lettura obbligatoria e un normalize che la usa.
@@ -80,6 +83,7 @@ Il controllo di codice fiscale e partita IVA, la forma della sigla di provincia 
 
 * 2026-10-18 — prende il posto di due parametri che dicevano la stessa cosa in due modi: un codice ISO3 letto dai trigger di normalizzazione con una ricerca senza ordine (una riga a caso quando il codice ne indicava più d'una), e un codice ISO2 letto a mano dalle creazioni dei soggetti con un ripiego silenzioso sull'Italia.
 * 2026-10-18 — utente, gruppi e azienda della cascata arrivano dalla sessione; prima arrivavano vuoti, e i loro override non scattavano.
+* 2026-12-23 — il rifiuto del codice senza nazione passa al giudizio comune delle funzioni del valore proposto.
 
 ---
 

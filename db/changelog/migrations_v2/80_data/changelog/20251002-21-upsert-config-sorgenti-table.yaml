@@ -140,3 +140,13 @@ databaseChangeLog:
               #   Che la colonna dichiarata esista e sia un date lo verifica
               #   config/test-grammatica-catalogo-sorgenti-entita-v1.
               - column: { name: data_selector, type: STRING }
+
+              # emittente_selector: quale colonna della target_table porta CHI
+              #   EMETTE il documento, aggiunta 2026-12-23 (colonna da 20261223-01,
+              #   brief-db-revisione-script §4.4, Q-S-5). La legge
+              #   script.fn_get_sorgente_emittente_sr_id. Loader esteso IN PLACE, come per
+              #   `etichetta`. NULL (token) = il tipo non dichiara un emittente
+              #   (acquisti, magazzino, evento d'asset). Che la colonna dichiarata
+              #   esista e abbia la FK giusta lo verifica
+              #   config/test-grammatica-catalogo-sorgenti-entita-v1.
+              - column: { name: emittente_selector, type: STRING }

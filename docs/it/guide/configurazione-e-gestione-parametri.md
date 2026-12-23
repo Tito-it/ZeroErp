@@ -1,6 +1,6 @@
 # Guida — Configurazione e Gestione Parametri
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -20,6 +20,7 @@
 > * [script.fn_list_parameters_for_user](/dbzero/script/funzioni/fn_list_parameters_for_user) — la lista per la UI admin: default, override di ogni livello, valore risolto, famiglia
 > * [config.trgfn_parameters_fk_surrogate_dispatch](/dbzero/config/funzioni/trgfn_parameters_fk_surrogate_dispatch) · [config.trgfn_parameter_overrides_fk_surrogate_dispatch](/dbzero/config/funzioni/trgfn_parameter_overrides_fk_surrogate_dispatch) — il controllo sul *valore* scritto nel default e in un override
 > * [script.fn_check_parameter_fk_surrogate](/dbzero/script/funzioni/fn_check_parameter_fk_surrogate) — la regola condivisa dai due trigger
+> * [script.fn_parametro_riga_proposta_id](/dbzero/script/funzioni/fn_parametro_riga_proposta_id) — il giudizio di chi legge un parametro che propone una riga: l'id della riga che il valore nomina, `E_DEFAULT_ERRATO` se non ne nomina nessuna
 > * [config.trgfn_parameter_overrides_guard_ammette_override](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_ammette_override) · [config.trgfn_parameters_guard_ammette_override](/dbzero/config/funzioni/trgfn_parameters_guard_ammette_override) — il rispetto della famiglia: nessun override su un parametro che vale per tutti
 > * [script.fn_valore_parametro_non_conforme](/dbzero/script/funzioni/fn_valore_parametro_non_conforme) — la regola delle forme del valore (`tipo_valore`)
 > * [config.trgfn_parameters_guard_tipo_valore](/dbzero/config/funzioni/trgfn_parameters_guard_tipo_valore) · [config.trgfn_parameter_overrides_guard_tipo_valore](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_tipo_valore) — la forma del valore rispettata quando si scrive il default o un override
@@ -328,6 +329,13 @@ Il **framework FK-surrogata** controlla il codice già alla **scrittura**:
   `E_PARAMETER_OVERRIDE_VALUE_INVALID` su un override.
 
 Un parametro nuovo di questo tipo si aggiunge con una riga del registro, accanto al parametro.
+
+Il registro serve anche **quando il parametro si legge**. Una funzione che propone una riga (lo stato, il
+tipo di contatto, il tipo di garanzia, le condizioni del cliente che si iscrive) traduce il codice in id con
+[`script.fn_parametro_riga_proposta_id`](/dbzero/script/funzioni/fn_parametro_riga_proposta_id), che cerca la
+riga dove il registro dichiara. Se il codice non nomina nessuna riga solleva `E_DEFAULT_ERRATO`, senza ripiegare
+su un valore di comodo. Questo controllo vale anche con la regola spenta: l'interruttore del registro spegne il
+rifiuto alla scrittura, non la rete di chi legge.
 
 ---
 

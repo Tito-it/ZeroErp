@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_sorgente_controparte_sr_id`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -36,7 +36,8 @@ di documenti, e non indovina dalla presenza di una colonna: una bolla ha un mitt
 catalogo dice quale dei due è la controparte.
 
 Che cosa la colonna porti, un ruolo o un conto, lo dice la sua chiave esterna e non il suo nome
-(`script.fn_sorgente_colonna_parte`).
+(`script.fn_sorgente_colonna_parte`). La funzione accetta **solo** queste due risposte, e le nomina: una colonna che
+porta altro (un emittente fiscale) non è una controparte, ed è un errore di catalogo.
 
 ---
 

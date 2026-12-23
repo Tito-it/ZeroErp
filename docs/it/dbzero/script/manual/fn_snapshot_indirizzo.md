@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_snapshot_indirizzo`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,6 +46,9 @@ congelato, così com'è.
 
 ### La forma dello snapshot
 
+La forma la compone `script.fn_snapshot_indirizzo_componi`, la stessa sede da cui la prende la gemella del layer di
+soggetto: lo stesso indirizzo non cambia forma a seconda del layer da cui viene.
+
 Sette chiavi con etichette umane: `intestazione` (la ragione sociale completa del soggetto), `via` (via e civico se
 l'indirizzo è normalizzato, altrimenti il testo libero), `cap`, `citta`, `prov`, `stato` (il codice ISO a due lettere),
 `display` (l'indirizzo leggibile pronto per la stampa). Una chiave senza valore non compare.
@@ -59,13 +62,6 @@ dell'indirizzo digitato a mano.
 
 `origine_soggetto_ruolo_id` è il ruolo di provenienza, così chi congela valorizza la provenienza senza una seconda
 lettura.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-La stessa forma dello snapshot, con la stessa pulizia dei valori, è scritta anche nella gemella
-`script.fn_snapshot_indirizzo_soggetto`: le due devono restare identiche a mano.
 
 ---
 
@@ -88,6 +84,7 @@ La stessa forma dello snapshot, con la stessa pulizia dei valori, è scritta anc
 
 * 2026-07-11 — nasce come sede unica lato server dello snapshot, al posto degli snapshot composti dal client.
 * 2026-07-31 — ogni valore passa dalla pulizia degli spazi, dopo una provincia congelata con gli spazi di riempimento.
+* 2026-12-23 — la forma dello snapshot passa alla sede comune `script.fn_snapshot_indirizzo_componi`.
 
 ---
 

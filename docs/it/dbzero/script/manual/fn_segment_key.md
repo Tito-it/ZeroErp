@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_segment_key`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,8 +25,8 @@
 ### 🎯 Scopo Principale
 
 Il costruttore della chiave d'idempotenza del push di un documento verso la commessa: il codice della
-sorgente, l'uid del documento e, quando servono, la riga e il giorno d'inizio di ciò che la riga
-addebita.
+sorgente, l'uid del documento e, quando servono, la riga, l'articolo e il giorno d'inizio di ciò che
+si addebita.
 
 La chiave identifica una riga di commessa dentro la sua commessa: rimandare lo stesso documento non
 crea righe nuove, perché la stessa origine produce la stessa chiave. Per questo la chiave si costruisce
@@ -37,7 +37,7 @@ crea righe nuove, perché la stessa origine produce la stessa chiave. Per questo
 ### La grammatica
 
 ```text
-<sorgente>:<uid>[:R:<riga>][:D:<AAAA-MM-DD>]
+<sorgente>:<uid>[:R:<riga>][:A:<articolo>][:D:<AAAA-MM-DD>]
 ```
 
 * **sorgente** — il codice del tipo di documento nel catalogo (`ORDINE_VENDITA`, `DDT_VENDITA`,
@@ -45,6 +45,9 @@ crea righe nuove, perché la stessa origine produce la stessa chiave. Per questo
   commessa non ha una provenienza propria.
 * **uid** — l'uid della testata, anche per i tipi che la provenienza cita per id.
 * **riga** — la riga del documento, quando la riga di commessa ne viene una per una.
+* **articolo** — l'articolo di ciò che si addebita, quando nessuna riga del documento lo dice: la
+  quota fissa del listino di un contratto, che si addebita per articolo e non per riga di listino (una
+  versione nuova del listino cambia la riga, non la quota).
 * **giorno** — il giorno d'inizio del periodo addebitato (il pezzo di canone, l'addebito una tantum di
   un contratto). È il giorno e non il mese: due pezzi che cominciano nello stesso mese devono avere
   chiavi diverse.
@@ -62,19 +65,22 @@ proprio, che non nomina un documento.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Ogni pezzo che riceve, lo scrive
 
-La quota fissa di un contratto, che si addebita per **articolo** e non per riga di listino, ha nella
-chiave un segmento in più, l'articolo, fra l'uid e il giorno. Questo segmento non lo compone il
-costruttore: lo compone il calcolo dei pezzi di canone, che lo attacca all'uid del contratto e passa il
-tutto come se fosse l'uid. La grammatica descritta qui sopra non lo nomina, mentre i lettori della
-chiave devono già sapere che esiste. Una parte della grammatica vive così fuori dal suo unico
-costruttore.
+Il costruttore non decide quali pezzi servono: scrive quelli che chi chiama gli passa, nell'ordine della
+grammatica. Riga e articolo oggi sono alternativi (la riga propria di un contratto si nomina da sé, la
+quota del listino si nomina con l'articolo), ed è il calcolo dei pezzi di canone a passare l'uno o
+l'altro. L'articolo è l'ultimo parametro e sta in mezzo alla chiave: il giorno resta l'ultimo pezzo, e
+chi cerca i pezzi già addebitati di una quota li trova per prefisso.
+
+Nessun altro compone un pezzo della chiave a mano.
 
 ---
 
 ### Test
 
+* `db/pgtap/script/test-fn-segment-key-grammatica-v1.sql` — ogni forma della chiave, le tre lettrici
+  sulla chiave intera, e il presidio che nessun'altra funzione o vista scriva un pezzo a mano.
 * `db/pgtap/vendite/test-push-contratto-canoni-v1.sql` — le chiavi dei pezzi di canone, col giorno e
   con l'articolo, e la riga letta dalla chiave.
 * `db/pgtap/vendite/test-fn-list-preventivi-da-pushare-v2.sql`, `db/pgtap/vendite/test-fn-list-contratti-da-pushare-v1.sql`,
@@ -87,6 +93,8 @@ costruttore.
 * 2026-10-20 — le chiavi del push prendono come prefisso il codice della sorgente, e nasce il
   costruttore unico.
 * 2026-12-18 — la chiave del contratto passa dal mese al giorno d'inizio.
+* 2026-12-23 — l'articolo entra nel costruttore: prima lo componeva a mano il calcolo dei pezzi di
+  canone, dentro l'uid che passava. Le chiavi scritte restano le stesse.
 
 ---
 

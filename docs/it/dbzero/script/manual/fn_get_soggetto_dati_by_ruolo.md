@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_soggetto_dati_by_ruolo`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,8 @@
 >
 > Approfondimento viste:
 >
-> * [anagrafiche.vw_soggetti_ruoli_dettaglio](/dbzero/anagrafiche/views/vw_soggetti_ruoli_dettaglio) — il dettaglio del ruolo per le liste, con la stessa lettura del predefinito
+> * [anagrafiche.vw_soggetti_ruoli_dettaglio](/dbzero/anagrafiche/views/vw_soggetti_ruoli_dettaglio) — il dettaglio del ruolo per le liste, con lo stesso predefinito
+> * [anagrafiche.vw_contatti_predefiniti_soggetto](/dbzero/anagrafiche/views/vw_contatti_predefiniti_soggetto) — il contatto predefinito del soggetto, da cui viene `default_contatto_id`
 >
 > Approfondimento funzioni:
 >
@@ -47,15 +48,16 @@ riga porta anche l'id della riga di catalogo, per chi deve aprirla o modificarla
 
 ---
 
-### Il contatto predefinito si legge dai contatti
+### Il contatto predefinito ha una sede
 
 `default_contatto_id` non è una colonna del soggetto: è il contatto che in `anagrafiche.contatti` è
 segnato come predefinito nel contesto del soggetto, cioè senza ruolo e senza istanza. Se il soggetto non
 ha un predefinito in quel contesto, la colonna è vuota. I predefiniti dei contesti di ruolo o di istanza
 non entrano qui.
 
-La stessa lettura sta anche in due viste di `anagrafiche`, `vw_soggetti_ruoli_dettaglio` e
-`vw_risorse_umane_dettaglio`: le tre copie oggi coincidono, ma ognuna è scritta a mano.
+La funzione lo legge da `anagrafiche.vw_contatti_predefiniti_soggetto`, la sola sede di «quale contatto è il
+predefinito del soggetto»: la stessa da cui lo leggono le due viste di dettaglio, `vw_soggetti_ruoli_dettaglio` e
+`vw_risorse_umane_dettaglio`.
 
 ---
 
@@ -72,6 +74,12 @@ La stessa lettura sta anche in due viste di `anagrafiche`, `vw_soggetti_ruoli_de
   zero, e il suo uso nel profilo;
 * `test-character-n-v1.sql` — la elenca fra le funzioni che espongono un campo a lunghezza fissa (il
   sesso).
+
+---
+
+### Note di migrazione
+
+* 2026-12-23 — il contatto predefinito si legge dalla vista comune, non più da una sottoquery propria.
 
 ---
 

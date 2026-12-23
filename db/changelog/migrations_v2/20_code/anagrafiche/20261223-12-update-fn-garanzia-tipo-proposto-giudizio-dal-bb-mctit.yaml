@@ -1,0 +1,138 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.fn_garanzia_tipo_proposto: IL GIUDIZIO SUL CODICE DAL BB
+#   Brief: brief-db-revisione-script §4.4 (Q-S-10; D-SU-5, Tid 2026-12-23).
+#
+#   La ricerca del tipo e il rifiuto E_DEFAULT_ERRATO passano a
+#   script.fn_parametro_riga_proposta_id (20261223-09). La funzione rende il
+#   codice, non l'id: del BB usa il solo giudizio. Firma invariata, EXECUTE
+#   invariato, STABLE ridetto. E' il DEFAULT di anagrafiche.clienti.garanzia_tipo:
+#   CREATE OR REPLACE, il DEFAULT resta legato.
+# La rollback rimette corpo e COMMENT di 20261201-14.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261223-12-update-fn-garanzia-tipo-proposto-giudizio-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261223-12-update-fn-garanzia-tipo-proposto-giudizio-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_garanzia_tipo_proposto chiama script.fn_parametro_riga_proposta_id per il
+        giudizio sul codice. Firma e codici d'errore invariati. Brief: brief-db-revisione-script §4.4,
+        Q-S-10.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_garanzia_tipo_proposto(
+                  p_chi text DEFAULT NULL)   -- il nome di chi lo chiede: nessuna colonna
+               RETURNS config.tipi_garanzia.codice_interno%TYPE
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              DECLARE
+                  v_codice  config.parameters.default_value%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il codice_interno del tipo di garanzia che vale alla
+                  --   nascita del cliente quando chi lo crea non lo dice.
+                  --   p_chi: chi lo chiede, per il livello «function» della
+                  --   cascata e per il log.
+                  --
+                  -- Regole:
+                  --   - il tipo proposto e' un DATO (GARANZIA_TIPO_PROPOSTO),
+                  --     mai una costante nel codice;
+                  --   - e' una PROPOSTA: cascata degli override col contesto
+                  --     della SESSIONE;
+                  --   - fail-loud su due guasti: assente o vuoto (il BB
+                  --     script.fn_parametro_obbligatorio_di_sessione), codice
+                  --     senza tipo (il BB script.fn_parametro_riga_proposta_id).
+                  --     Mai un ripiego. Spento o ritirato: lo giudicano i
+                  --     require della FK di anagrafiche.clienti.garanzia_tipo.
+                  -- =========================================================
+                  -- 1) Assente o vuoto: E_CONFIG_MANCANTE dal BB.
+                  v_codice := script.fn_parametro_obbligatorio_di_sessione('GARANZIA_TIPO_PROPOSTO', p_chi);
+
+                  -- 2) Nessun tipo: E_DEFAULT_ERRATO dal BB. Qui serve il codice, non
+                  --    l'id della riga: del BB si usa il solo giudizio.
+                  PERFORM script.fn_parametro_riga_proposta_id(
+                              'GARANZIA_TIPO_PROPOSTO', v_codice, 'anagrafiche.fn_garanzia_tipo_proposto',
+                              jsonb_build_object('chi', p_chi));
+
+                  RETURN v_codice;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_garanzia_tipo_proposto(text) IS
+                'Il codice_interno di config.tipi_garanzia che vale alla nascita del cliente quando chi lo crea non dice il tipo di garanzia: lo chiama il DEFAULT di anagrafiche.clienti.garanzia_tipo. Legge config.parameters.GARANZIA_TIPO_PROPOSTO da script.fn_parametro_obbligatorio_di_sessione, cioe'' con la cascata degli override e il contesto della SESSIONE: utente, gruppi, emittente attivo, funzione (p_chi), default. E'' una PROPOSTA, l''override e'' legittimo. Valida e non ripiega: assente o vuoto E_CONFIG_MANCANTE, codice senza tipo E_DEFAULT_ERRATO da script.fn_parametro_riga_proposta_id, che cerca la riga dove il registro config.parameter_fk_surrogate dichiara; lo stesso registro rifiuta gia'' alla scrittura un codice che non e'' un tipo. Spento o ritirato lo giudicano i require della FK. Gemella di script.fn_tipo_contatto_proposto_id.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_garanzia_tipo_proposto(
+                  p_chi text DEFAULT NULL)
+               RETURNS config.tipi_garanzia.codice_interno%TYPE
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              DECLARE
+                  v_codice  config.parameters.default_value%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il codice_interno del tipo di garanzia che vale alla
+                  --   nascita del cliente quando chi lo crea non lo dice.
+                  --   p_chi: chi lo chiede, per il livello «function» della
+                  --   cascata e per il log.
+                  --
+                  -- Regole:
+                  --   - il tipo proposto e' un DATO (GARANZIA_TIPO_PROPOSTO),
+                  --     mai una costante nel codice;
+                  --   - e' una PROPOSTA: cascata degli override col contesto
+                  --     della SESSIONE;
+                  --   - fail-loud su due guasti: assente o vuoto (il BB
+                  --     script.fn_parametro_obbligatorio_di_sessione), codice
+                  --     senza tipo. Mai un ripiego. Spento o ritirato: lo
+                  --     giudicano i require della FK di
+                  --     anagrafiche.clienti.garanzia_tipo.
+                  -- =========================================================
+                  -- 1) Assente o vuoto: E_CONFIG_MANCANTE dal BB.
+                  v_codice := script.fn_parametro_obbligatorio_di_sessione('GARANZIA_TIPO_PROPOSTO', p_chi);
+
+                  -- 2) Nessun tipo. ⭐ Rete: il registro
+                  --    config.parameter_fk_surrogate lo rifiuta gia' alla
+                  --    scrittura; qui arriva un codice scritto col registro
+                  --    spento, o un tipo tolto dopo.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM config.tipi_garanzia t
+                                  WHERE t.codice_interno = v_codice) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_garanzia_tipo_proposto', 'E_DEFAULT_ERRATO',
+                          jsonb_build_object('tabella', 'config.tipi_garanzia',
+                                             'parametro', 'GARANZIA_TIPO_PROPOSTO',
+                                             'valore', v_codice,
+                                             'chi', p_chi),
+                          NULL::uuid,
+                          'config.tipi_garanzia', 'GARANZIA_TIPO_PROPOSTO', v_codice);
+                  END IF;
+
+                  RETURN v_codice;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_garanzia_tipo_proposto(text) IS
+                  'Il codice_interno di config.tipi_garanzia che vale alla nascita del cliente quando chi lo crea non dice il tipo di garanzia: lo chiama il DEFAULT di anagrafiche.clienti.garanzia_tipo. Legge config.parameters.GARANZIA_TIPO_PROPOSTO da script.fn_parametro_obbligatorio_di_sessione, cioe'' con la cascata degli override e il contesto della SESSIONE: utente, gruppi, emittente attivo, funzione (p_chi), default. E'' una PROPOSTA, l''override e'' legittimo. Valida e non ripiega: assente o vuoto E_CONFIG_MANCANTE (dal BB), codice senza tipo E_DEFAULT_ERRATO; il registro config.parameter_fk_surrogate rifiuta gia'' alla scrittura un codice che non e'' un tipo. Spento o ritirato lo giudicano i require della FK. Gemella di script.fn_tipo_contatto_proposto_id.';
