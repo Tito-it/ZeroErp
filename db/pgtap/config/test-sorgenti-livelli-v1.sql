@@ -9,9 +9,11 @@
 --   Brief: brief-db-sorgente-documento-e-riga §7.2 lotto 0 (S-2, S-3, D-2, D-5).
 --   ChangeSet: 20261106-04 (colonne e CHECK), sorgenti.csv (80_data, mirror
 --   20251002-21), 20261106-10 (config.fn_sorgente_livelli, fn_sorgente_tabella),
---   20261220-23 (data_selector e documento_ha_data).
+--   20261220-23 (data_selector e documento_ha_data), 20261223-05
+--   (script.fn_get_testata_id_di_riga legge le righe dal catalogo;
+--   brief-db-revisione-script §4.4, Q-S-8).
 --
--- Elenco test (plan 13):
+-- Elenco test (plan 18):
 --  1) le quattro colonne esistono
 --  2) i sei CHECK di forma esistono
 --  3) ⭐ ogni tabella delle righe dichiarata ha davvero la FK dichiarata verso la
@@ -28,9 +30,25 @@
 -- 11) fn_sorgente_livelli dichiara ROWS 1
 -- 12) config.fn_sorgente_tabella e' invariata: ORDINE_VENDITA -> vendite.ordini
 -- 13) la colonna della data: presente sulla commessa (data_apertura), assente sulla mail
+--  di quale testata e' una riga: script.fn_get_testata_id_di_riga, dal catalogo
+-- 14) ⭐ ogni tabella delle righe dichiarata ha la colonna id, e la colonna che
+--       punta alla testata e' NOT NULL: lo garantiva il corpo per i suoi sei tipi,
+--       ora lo deve garantire il catalogo per tutti
+-- 15) la commessa, che il corpo a sei rami non conosceva: l'attivita' costruita
+--       risponde la sua commessa
+-- 16) decide il catalogo: una sorgente di prova che dichiara le righe della bolla
+--       risponde la bolla della riga, anche da spenta; prima di dichiararle e' un
+--       tipo non gestito
+-- 17) un tipo senza righe (ATTIVITA_CONSUMI) e un tipo che non esiste:
+--       E_DOC_TIPO_NON_GESTITO
+-- 18) ⭐ la dichiarazione non basta: config.sorgenti la scrive anche l'applicazione
+--       (il pannello). Una colonna che non e' la FK verso la tabella del documento
+--       dello stesso tipo, sia una FK verso altro sia le righe di un altro tipo, e'
+--       E_SORG_CONF: i guard non risalgono alla testata di un altro documento
 --
--- ⭐ Legge il SEED e il catalogo di PostgreSQL, non una popolazione: le righe le
---   porta il CSV di 80_data, presente anche sul database ricostruito da zero.
+-- ⭐ 1-14 leggono il SEED e il catalogo di PostgreSQL, non una popolazione: le righe
+--   le porta il CSV di 80_data, presente anche sul database ricostruito da zero.
+--   15-18 COSTRUISCONO il caso (una commessa, una bolla, una sorgente di prova).
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -39,7 +57,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(13);
+SELECT plan(18);
 
 -- 1) le colonne
 SELECT is(
@@ -198,6 +216,90 @@ SELECT results_eq(
        ORDER BY 1$$,
     $$VALUES ('COMMESSA', 'data_apertura', true), ('EMAIL', NULL, false)$$,
     '13) fn_sorgente_livelli dice quale colonna porta la data, e se c''e''');
+
+-- ============================================================
+-- 14..17. Di quale testata e' una riga, dal catalogo
+-- ============================================================
+SELECT is_empty(
+    $$SELECT s.codice_interno
+        FROM config.sorgenti s
+       WHERE s.righe_table IS NOT NULL
+         AND (   NOT EXISTS (SELECT 1 FROM pg_attribute a
+                              WHERE a.attrelid = s.righe_table AND a.attname = 'id'
+                                AND a.attnum > 0 AND NOT a.attisdropped)
+              OR NOT EXISTS (SELECT 1 FROM pg_attribute a
+                              WHERE a.attrelid = s.righe_table
+                                AND a.attname = s.righe_fk_column::name
+                                AND a.attnotnull
+                                AND a.attnum > 0 AND NOT a.attisdropped))$$,
+    '14) ogni tabella delle righe dichiarata ha la colonna id e la colonna della testata NOT NULL');
+
+-- Ogni builder in un'istruzione sua.
+CREATE TEMP TABLE _c AS
+SELECT * FROM dbops.fn_pgtap_crea_commessa('PGT-LIV-C', p_con_attivita := true);
+CREATE TEMP TABLE _d AS
+SELECT * FROM dbops.fn_pgtap_crea_ddt_senza_ordine('PGT-LIV-D', 'DRAFT');
+CREATE TEMP TABLE _s AS
+SELECT dbops.fn_pgtap_crea_sorgente('PGT_LIV_RIGHE', 'vendite.ddt'::regclass) AS id;
+
+SELECT ok(
+    (SELECT attivita_id FROM _c) IS NOT NULL
+    AND script.fn_get_testata_id_di_riga('COMMESSA', (SELECT attivita_id FROM _c))
+        = (SELECT commessa_id FROM _c),
+    '15) la commessa: l''attivita'' risponde la sua commessa, dal catalogo');
+
+CREATE TEMP TABLE _prima AS
+SELECT dbops.fn_pgtap_codice_errore(format(
+           'SELECT script.fn_get_testata_id_di_riga(%L, %s)',
+           'PGT_LIV_RIGHE', (SELECT ddt_riga_id FROM _d))) AS codice;
+
+UPDATE config.sorgenti
+   SET righe_table = 'vendite.ddt_righe'::regclass, righe_fk_column = 'ddt_id'
+ WHERE id = (SELECT id FROM _s);
+
+CREATE TEMP TABLE _accesa AS
+SELECT script.fn_get_testata_id_di_riga('PGT_LIV_RIGHE', (SELECT ddt_riga_id FROM _d)) AS testata;
+
+UPDATE config.sorgenti SET attivo = false WHERE id = (SELECT id FROM _s);
+
+SELECT is(
+    ARRAY[(SELECT codice FROM _prima),
+          ((SELECT testata FROM _accesa) = (SELECT ddt_id FROM _d))::text,
+          (script.fn_get_testata_id_di_riga('PGT_LIV_RIGHE', (SELECT ddt_riga_id FROM _d))
+              = (SELECT ddt_id FROM _d))::text],
+    ARRAY['E_DOC_TIPO_NON_GESTITO', 'true', 'true'],
+    '16) decide il catalogo: non gestito finche'' non dichiara le righe, poi la bolla della riga, anche da spento');
+
+SELECT is(
+    ARRAY[dbops.fn_pgtap_codice_errore(
+              $q$SELECT script.fn_get_testata_id_di_riga('ATTIVITA_CONSUMI', 1)$q$),
+          dbops.fn_pgtap_codice_errore(
+              $q$SELECT script.fn_get_testata_id_di_riga('PGT_LIV_NON_ESISTE', 1)$q$)],
+    ARRAY['E_DOC_TIPO_NON_GESTITO', 'E_DOC_TIPO_NON_GESTITO'],
+    '17) un tipo senza righe e un tipo che non esiste: E_DOC_TIPO_NON_GESTITO');
+
+-- 18) la colonna dichiarata si giudica dalla sua FK. La sorgente di prova sta sulla
+--   tabella delle bolle: (a) una colonna delle righe della bolla che e' una FK, ma
+--   verso un'altra tabella; (b) le righe dell'ordine, con la loro FK vera, che pero'
+--   punta all'ordine e non alla bolla.
+UPDATE config.sorgenti SET righe_fk_column = 'sorgente_tipo_id' WHERE id = (SELECT id FROM _s);
+
+CREATE TEMP TABLE _altra_fk AS
+SELECT dbops.fn_pgtap_codice_errore(format(
+           'SELECT script.fn_get_testata_id_di_riga(%L, %s)',
+           'PGT_LIV_RIGHE', (SELECT ddt_riga_id FROM _d))) AS codice;
+
+UPDATE config.sorgenti
+   SET righe_table = 'vendite.ordini_righe'::regclass, righe_fk_column = 'ordine_id'
+ WHERE id = (SELECT id FROM _s);
+
+SELECT is(
+    ARRAY[(SELECT codice FROM _altra_fk),
+          dbops.fn_pgtap_codice_errore(format(
+              'SELECT script.fn_get_testata_id_di_riga(%L, %s)',
+              'PGT_LIV_RIGHE', (SELECT ddt_riga_id FROM _d)))],
+    ARRAY['E_SORG_CONF', 'E_SORG_CONF'],
+    '18) una colonna che non e'' la FK verso la tabella del documento dello stesso tipo: E_SORG_CONF');
 
 SELECT * FROM finish();
 ROLLBACK;

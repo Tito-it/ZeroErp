@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -22,6 +22,8 @@
 > * [script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin) — il check di bypass
 > * [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste) — chi puo' gestire una veste: il tipo e l'azienda della veste
 > * [script.fn_get_profili_accesso_applicabili](/dbzero/script/funzioni/fn_get_profili_accesso_applicabili) — i profili applicabili a un utente
+> * [script.fn_get_permessi_effettivi_aree](/dbzero/script/funzioni/fn_get_permessi_effettivi_aree) — la catena d'area, sede unica
+> * [script.fn_livello_arriva_al_minimo](/dbzero/script/funzioni/fn_livello_arriva_al_minimo) — il confronto fra un livello e il minimo chiesto, sede unica
 > * [script.fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) / [script.fn_resolve_livello_oggetto](/dbzero/script/funzioni/fn_resolve_livello_oggetto) — la catena risolta lato DB
 > * [script.fn_get_permessi_effettivi_azioni](/dbzero/script/funzioni/fn_get_permessi_effettivi_azioni) / [script.fn_get_permessi_effettivi_oggetti](/dbzero/script/funzioni/fn_get_permessi_effettivi_oggetti) — la catena col tetto d'area, sede unica di resolver, mappe di `/me/` e pannello permessi
 > * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la regola di scope emittente, sede unica
@@ -241,6 +243,16 @@ per gli oggetti. Le leggono i resolver puntuali usati dal backend
 (`fn_check_azione_processo`, `fn_resolve_livello_oggetto`), le mappe che
 `/me/` consegna al frontend e il pannello permessi. Il frontend non ricalcola
 la catena: legge i livelli gia' risolti.
+
+Anche la catena d'area ha una sede sola,
+[script.fn_get_permessi_effettivi_aree](/dbzero/script/funzioni/fn_get_permessi_effettivi_aree):
+la leggono il livello su un'area (`fn_resolve_livello_area`), la mappa d'area
+di `/me/` (`fn_get_user_permissions_map`) e il riepilogo della lista operatori.
+Oltre al livello dice se sull'area c'e' una scelta di qualcuno (un override o
+un profilo) o solo il default. E il confronto «il livello arriva al minimo» e'
+scritto una volta,
+in [script.fn_livello_arriva_al_minimo](/dbzero/script/funzioni/fn_livello_arriva_al_minimo):
+lo leggono il tetto d'area sulle azioni e i guard dei verbi.
 
 Un livello cambiato mentre l'operatore lavora lo applica **subito** il backend,
 alla chiamata dopo. Lo schermo lo sa quando rilegge `/me/`, e lo rilegge in tre
@@ -1079,7 +1091,8 @@ un si' o un no. Tutte e tre applicano la catena del §3, nello stesso ordine:
    `script.fn_get_permessi_ereditati_aree` / `_azioni`;
 7. il **default sicuro**: `BLOCCATO`, o azione negata.
 
-Per l'oggetto e l'azione il risultato passa poi sotto il tetto dell'area. Le
+Per l'area la catena la leggono da `fn_get_permessi_effettivi_aree`. Per
+l'oggetto e l'azione il risultato passa poi sotto il tetto dell'area. Le
 due catene col tetto le leggono da `fn_get_permessi_effettivi_oggetti` e
 `fn_get_permessi_effettivi_azioni` (§3); i guard dei verbi le usano tramite
 `fn_guard_livello`, `fn_guard_livello_area` e `fn_guard_azione` (§7.4).

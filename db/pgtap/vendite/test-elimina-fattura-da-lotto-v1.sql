@@ -285,7 +285,9 @@ SELECT lf.lotto_id, lf.fattura_id
    --   se ne neutralizza uno solo, con la stessa funzione che il motivo 5
    --   delega. E il caso del RIFIUTO ha il suo presidio nel test 12 qui
    --   sotto, quindi non e' questa fixture a doverlo garantire.
-   AND script.fn_check_fatture_con_rettifiche(ARRAY[f.id]) = '[]'::jsonb
+   -- rev 2026-12-23: la sede e' script.fn_check_fatture_legami_fermano_pulizia, che porta anche il
+   --   motivo del plafond consumato (il 6): la fixture li neutralizza tutti e due.
+   AND script.fn_check_fatture_legami_fermano_pulizia(ARRAY[f.id]) = '[]'::jsonb
  ORDER BY lf.lotto_id DESC
  LIMIT 1;
 
@@ -313,7 +315,10 @@ END;
 CREATE TEMP TABLE tmp_efl_rett AS
 SELECT lf.lotto_id, lf.fattura_id
   FROM vendite.fatturazione_lotti_fatture lf
- WHERE script.fn_check_fatture_con_rettifiche(ARRAY[lf.fattura_id]) <> '[]'::jsonb
+ -- rev 2026-12-23: la sede porta due motivi, e qui serve quello delle rettifiche: si
+ --   chiede il CODICE, non «l'array non e' vuoto».
+ WHERE script.fn_check_fatture_legami_fermano_pulizia(ARRAY[lf.fattura_id])
+         @> '[{"codice": "E_FATTURE_RIGHE_RETTIFICATE"}]'::jsonb
  ORDER BY lf.lotto_id DESC
  LIMIT 1;
 

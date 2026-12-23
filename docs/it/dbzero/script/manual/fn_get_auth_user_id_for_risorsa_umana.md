@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_auth_user_id_for_risorsa_umana`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -32,7 +32,8 @@ Dice quale credenziale ha una risorsa umana: segue la catena risorsa umana → r
 
 La risposta comprende anche una veste spenta: chi la chiama vuole la persona collegata anche quando l'accesso è
 spento (la notifica del cambio di reparto deve poterla nominare). Se la risorsa ha più vesti operatore vince
-l'accesa, poi quella con l'id più alto. Chi vuole solo le vesti accese filtra da sé.
+l'accesa, poi la spenta più recente (per data di inserimento, poi per id): è la regola comune di
+`script.fn_veste_di_riferimento`, che fa la stessa domanda partendo dalla credenziale. Chi vuole solo le vesti accese filtra da sé.
 
 Nessun guard sul parametro: un id che non esiste dà NULL.
 
@@ -44,16 +45,11 @@ Nessun guard sul parametro: un id che non esiste dà NULL.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
-
-* La scelta della veste non segue la regola comune di `script.fn_veste_di_riferimento`, che fra le spente prende la
-  più recente per data di inserimento e poi per id: qui l'ordine è solo per id. Le due risposte coincidono finché
-  gli id crescono con le date.
-
----
-
 ### Test
 
+* `db/pgtap/script/test-veste-della-risorsa-umana-v1.sql` — veste accesa, veste spenta, risorsa assente, e l'ordine
+  fra le vesti uguale a quello di `script.fn_veste_di_riferimento`. Il caso di due vesti spente con data e id in
+  ordine opposto è costruito (casi 7 e 8): vince la più recente per data, non quella con l'id più alto.
 * `db/pgtap/anagrafiche/test-risorse-umane-guard-identita-attiva-v1.sql` — la fixture creata dalla madre
   dell'operatore è legata nel verso risorsa umana → credenziale da questa funzione.
 
@@ -64,6 +60,8 @@ Nessun guard sul parametro: un id che non esiste dà NULL.
 * 2026-09-12 — nasce quando si ritira la vista `anagrafiche.risorse_umane_auth_user`, che due funzioni leggevano
   per la stessa catena; oggi la sincronizzazione dell'accesso delle risorse umane passa da
   `anagrafiche.fn_sync_auth_user_is_active` per ogni veste operatore, e il chiamante è uno.
+* 2026-12-23 — fra le vesti spente vince la più recente per data di inserimento e poi per id, come in
+  `script.fn_veste_di_riferimento`: prima l'ordine era solo per id.
 
 ---
 

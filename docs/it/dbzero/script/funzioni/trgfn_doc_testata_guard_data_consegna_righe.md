@@ -23,7 +23,7 @@ DECLARE
     -- La data piu' bassa fuori regola (righe di
     -- script.fn_doc_date_consegna_anteriori): composta.
     v_fuori     record;
-    -- La frase (script.fn_get_stato_testata_documento): composta.
+    -- La frase (script.fn_doc_etichetta): composta.
     v_etichetta text;
 BEGIN
     -- =========================================================
@@ -39,9 +39,7 @@ BEGIN
      LIMIT 1;
 
     IF FOUND THEN
-        SELECT t.etichetta
-          INTO v_etichetta
-          FROM script.fn_get_stato_testata_documento(v_documento, NEW.id) AS t;
+        v_etichetta := script.fn_doc_etichetta(v_documento, NEW.id);
 
         PERFORM script.fn_log_and_raise_error(
             'vendite', TG_NAME::text,
@@ -51,7 +49,7 @@ BEGIN
                                'colonna_righe',      v_fuori.colonna,
                                'prima_data_consegna', v_fuori.data_consegna),
             NULL::uuid,
-            COALESCE(v_etichetta, initcap(v_documento) || ' #' || NEW.id::text),
+            v_etichetta,
             to_char(NEW.data,              'DD/MM/YYYY'),
             to_char(v_fuori.data_consegna, 'DD/MM/YYYY'));
     END IF;
@@ -61,7 +59,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_doc_testata_guard_data_consegna_righe()
-IS 'Guard di testata (2026-10-13, collaudo date di consegna): la data del documento non si sposta oltre una data di consegna gia'' scritta su una sua riga attiva — il lato opposto di script.trgfn_doc_righe_guard_data_consegna, senza il quale la regola si aggirerebbe dalla testata. Rifiuto E_DOC_DATA_OLTRE_CONSEGNA_RIGHE (DATO_ERRATO), campo data; valori: etichetta del documento, data nuova, la data di consegna piu'' bassa fra quelle che resterebbero prima (il limite oltre cui la testata non va). Righe e colonne le dice script.fn_doc_date_consegna_anteriori (DEFINER, sede unica dell''elenco). Montaggio: TG_ARGV[0] = documento (ORDINE, PREVENTIVO). BEFORE UPDATE FOR EACH ROW WHEN (OLD.data IS DISTINCT FROM NEW.data), fascia _a10_: fuori bozza parla prima il lock della testata (_a05_).';
+IS 'Guard di testata: la data del documento non si sposta oltre una data di consegna gia'' scritta su una sua riga attiva — il lato opposto di script.trgfn_doc_righe_guard_data_consegna, senza il quale la regola si aggirerebbe dalla testata. Rifiuto E_DOC_DATA_OLTRE_CONSEGNA_RIGHE (DATO_ERRATO), campo data; valori: etichetta del documento (script.fn_doc_etichetta), data nuova, la data di consegna piu'' bassa fra quelle che resterebbero prima (il limite oltre cui la testata non va). Righe e colonne le dice script.fn_doc_date_consegna_anteriori (DEFINER, sede unica dell''elenco). Montaggio: TG_ARGV[0] = il codice della sorgente del documento (ORDINE_VENDITA, PREVENTIVO). BEFORE UPDATE FOR EACH ROW WHEN (OLD.data IS DISTINCT FROM NEW.data), fascia _a10_: fuori bozza parla prima il lock della testata (_a05_).';
 ```
 
 </div>

@@ -1,0 +1,166 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_parameter_fk_surrogate_regola: LA REGOLA SI LEGGE ANCHE DA SPENTA
+#   Brief: brief-db-revisione-script §4.4 (Q-S-10; D-SU-5, Tid 2026-12-23).
+#
+#   Il registro config.parameter_fk_surrogate dichiara quale tabella nomina il
+#   valore di un parametro. Chi legge il parametro e ne giudica il valore
+#   (20261223-09) deve trovare la regola anche se e' spenta: `enabled` spegne
+#   il rifiuto alla scrittura, non la rete di chi legge. La scelta della
+#   regola resta in una sede: il risolutore prende p_anche_spente, in coda con
+#   DEFAULT false, e chi lo chiama oggi non cambia.
+#   Cambio di firma senza togliere chi legge: il risolutore di prima cambia
+#   nome, nasce il nuovo, la vista dbops.vw_parameter_fk_surrogate_dangling
+#   (il solo dipendente registrato) si rimpiazza con lo stesso testo di
+#   20261109-55 e si lega al nuovo, poi quello di prima si toglie. COMMENT e
+#   GRANT della vista restano. La check e i dispatcher sono plpgsql: lo
+#   risolvono per nome.
+# La rollback fa lo stesso giro al contrario, col risolutore di 20261109-54.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-08-recreate-fn-parameter-fk-surrogate-regola-anche-spente-mctit.yaml
+
+  - changeSet:
+      id: 20261223-08-recreate-fn-parameter-fk-surrogate-regola-anche-spente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_parameter_fk_surrogate_regola: parametro p_anche_spente in coda (DEFAULT false). Il
+        risolutore di prima cambia nome, la vista del presidio si rimpiazza con lo stesso testo, poi si
+        toglie. Brief: brief-db-revisione-script §4.4, Q-S-10.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Il risolutore di prima cambia nome finche' la vista che ne dipende non e'
+              -- passata al nuovo: lo toglie l'ultima istruzione.
+              ALTER FUNCTION script.fn_parameter_fk_surrogate_regola(text) RENAME TO fn_parameter_fk_surrogate_regola_ritirata;
+
+              CREATE FUNCTION script.fn_parameter_fk_surrogate_regola(
+                  -- testo, non config.parameters.code%TYPE: i chiamanti lo passano gia' in
+                  -- testo (la vista del presidio, la check), e da text a varchar non c'e'
+                  -- una conversione implicita
+                  p_code         text,
+                  -- un interruttore del chiamante: nessuna colonna di cui sia il riflesso
+                  p_anche_spente boolean DEFAULT false)
+               RETURNS config.parameter_fk_surrogate.id%TYPE
+               LANGUAGE sql
+               STABLE
+              AS $function$
+                  -- Scopo: l'id della regola del registro che governa un codice di
+                  --   parametro, al massimo una: EXACT prima di LIKE, poi il pattern piu'
+                  --   lungo. NULL = nessuna regola. E' la sola sede della scelta.
+                  -- p_anche_spente: falso (chi rifiuta alla scrittura, il presidio) guarda
+                  --   le sole regole abilitate; vero (chi legge il parametro e ne giudica
+                  --   il valore) anche le spente: l'interruttore spegne il rifiuto alla
+                  --   scrittura, non la dichiarazione di quale tabella il valore nomina.
+                  SELECT pfs.id
+                    FROM config.parameter_fk_surrogate pfs
+                   WHERE (pfs.enabled OR p_anche_spente)
+                     AND (
+                            (pfs.match_mode = 'EXACT' AND pfs.code_pattern = p_code)
+                         OR (pfs.match_mode = 'LIKE'  AND p_code LIKE pfs.code_pattern)
+                     )
+                   ORDER BY (pfs.match_mode = 'EXACT') DESC, length(pfs.code_pattern) DESC
+                   LIMIT 1;
+              $function$;
+
+              GRANT EXECUTE ON FUNCTION script.fn_parameter_fk_surrogate_regola(text, boolean) TO zeroerp_app;
+
+              COMMENT ON FUNCTION script.fn_parameter_fk_surrogate_regola(text, boolean) IS
+                'L''id della regola di config.parameter_fk_surrogate che governa un codice di parametro, al massimo una: fra le regole che lo prendono, EXACT prima di LIKE, poi il pattern piu'' lungo. NULL = nessuna regola. E'' la sola sede della scelta. p_anche_spente falso guarda le sole regole abilitate: e'' la lettura di chi rifiuta alla scrittura, script.fn_check_parameter_fk_surrogate (i dispatcher dei parametri), e del presidio dbops.vw_parameter_fk_surrogate_dangling, che quindi nominano la stessa regola; li'' NULL vuol dire che il parametro non e'' soggetto alla check. p_anche_spente vero guarda anche le spente: e'' la lettura di script.fn_parametro_riga_proposta_id, che giudica il valore quando lo si usa; l''interruttore spegne il rifiuto alla scrittura, non la dichiarazione di quale tabella il valore nomina. Due LIKE della stessa lunghezza che prendono lo stesso codice sono un''ambiguita'' del registro: la scelta fra loro non e'' definita.';
+
+              CREATE OR REPLACE VIEW dbops.vw_parameter_fk_surrogate_dangling AS
+               SELECT 'parameter'::text AS source,
+                  p.id AS source_id,
+                  p.code,
+                  p.default_value AS value,
+                  (((pfs.target_schema::text || '.'::text) || pfs.target_table::text) || '.'::text) || pfs.target_column::text AS target,
+                  pfs.code_pattern AS matched_pattern,
+                  pfs.match_mode AS matched_mode
+                 FROM config.parameters p
+                   JOIN config.parameter_fk_surrogate pfs ON pfs.id = script.fn_parameter_fk_surrogate_regola(p.code::text)
+                WHERE p.default_value IS NOT NULL AND NOT script.fn_check_parameter_fk_surrogate(p.code::text, p.default_value)
+              UNION ALL
+               SELECT 'parameter_override'::text AS source,
+                  po.id AS source_id,
+                  p.code,
+                  po.overridden_value AS value,
+                  (((pfs.target_schema::text || '.'::text) || pfs.target_table::text) || '.'::text) || pfs.target_column::text AS target,
+                  pfs.code_pattern AS matched_pattern,
+                  pfs.match_mode AS matched_mode
+                 FROM config.parameter_overrides po
+                   JOIN config.parameters p ON p.id = po.parameter_id
+                   JOIN config.parameter_fk_surrogate pfs ON pfs.id = script.fn_parameter_fk_surrogate_regola(p.code::text)
+                WHERE po.overridden_value IS NOT NULL AND NOT script.fn_check_parameter_fk_surrogate(p.code::text, po.overridden_value);
+
+              -- Se la vista fosse rimasta sul risolutore di prima, questa DROP si fermerebbe.
+              DROP FUNCTION script.fn_parameter_fk_surrogate_regola_ritirata(text);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION script.fn_parameter_fk_surrogate_regola(text, boolean) RENAME TO fn_parameter_fk_surrogate_regola_ritirata;
+
+              CREATE FUNCTION script.fn_parameter_fk_surrogate_regola(p_code text)
+               RETURNS config.parameter_fk_surrogate.id%TYPE
+               LANGUAGE sql
+               STABLE
+              AS $function$
+                  -- Scopo: l'id della regola del registro che governa un codice di
+                  --   parametro, al massimo una: EXACT prima di LIKE, poi il pattern piu'
+                  --   lungo. NULL = nessuna regola. E' la sola sede della scelta: la leggono
+                  --   la check e il presidio.
+                  SELECT pfs.id
+                    FROM config.parameter_fk_surrogate pfs
+                   WHERE pfs.enabled
+                     AND (
+                            (pfs.match_mode = 'EXACT' AND pfs.code_pattern = p_code)
+                         OR (pfs.match_mode = 'LIKE'  AND p_code LIKE pfs.code_pattern)
+                     )
+                   ORDER BY (pfs.match_mode = 'EXACT') DESC, length(pfs.code_pattern) DESC
+                   LIMIT 1;
+              $function$;
+
+              GRANT EXECUTE ON FUNCTION script.fn_parameter_fk_surrogate_regola(text) TO zeroerp_app;
+
+              COMMENT ON FUNCTION script.fn_parameter_fk_surrogate_regola(text) IS
+                  'L''id della regola di config.parameter_fk_surrogate che governa un codice di parametro, al massimo una: fra le regole abilitate che lo prendono, EXACT prima di LIKE, poi il pattern piu'' lungo. NULL = nessuna regola, il parametro non e'' soggetto alla check. E'' la sola sede della scelta: la leggono script.fn_check_parameter_fk_surrogate (i dispatcher dei parametri) e il presidio dbops.vw_parameter_fk_surrogate_dangling, che quindi nominano la stessa regola. Due LIKE della stessa lunghezza che prendono lo stesso codice sono un''ambiguita'' del registro: la scelta fra loro non e'' definita.';
+
+              CREATE OR REPLACE VIEW dbops.vw_parameter_fk_surrogate_dangling AS
+               SELECT 'parameter'::text AS source,
+                  p.id AS source_id,
+                  p.code,
+                  p.default_value AS value,
+                  (((pfs.target_schema::text || '.'::text) || pfs.target_table::text) || '.'::text) || pfs.target_column::text AS target,
+                  pfs.code_pattern AS matched_pattern,
+                  pfs.match_mode AS matched_mode
+                 FROM config.parameters p
+                   JOIN config.parameter_fk_surrogate pfs ON pfs.id = script.fn_parameter_fk_surrogate_regola(p.code::text)
+                WHERE p.default_value IS NOT NULL AND NOT script.fn_check_parameter_fk_surrogate(p.code::text, p.default_value)
+              UNION ALL
+               SELECT 'parameter_override'::text AS source,
+                  po.id AS source_id,
+                  p.code,
+                  po.overridden_value AS value,
+                  (((pfs.target_schema::text || '.'::text) || pfs.target_table::text) || '.'::text) || pfs.target_column::text AS target,
+                  pfs.code_pattern AS matched_pattern,
+                  pfs.match_mode AS matched_mode
+                 FROM config.parameter_overrides po
+                   JOIN config.parameters p ON p.id = po.parameter_id
+                   JOIN config.parameter_fk_surrogate pfs ON pfs.id = script.fn_parameter_fk_surrogate_regola(p.code::text)
+                WHERE po.overridden_value IS NOT NULL AND NOT script.fn_check_parameter_fk_surrogate(p.code::text, po.overridden_value);
+
+              DROP FUNCTION script.fn_parameter_fk_surrogate_regola_ritirata(text, boolean);

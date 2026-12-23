@@ -46,12 +46,26 @@
 --   29) un reso con la data di un giorno chiuso: la check lo dice
 --   30) ...e il verbo non lo conferma
 --   31) un parametro assente non e' «aperto»: E_MAG_CHIAMATA_NON_VALIDA
+--   32) il motivo del trasferimento verso A (24) e' quello della primitiva vestito
+--       dal documento: codice e valori suoi, reason REGISTRO_CHIUSO del documento,
+--       nel dettaglio la famiglia, la riga, riga_reason e riga_reason_key
+--   33) lo stesso per la bolla (25), col ddt_id
+--   34) lo stesso per il reso (29), col reso_id
+--   35) script.fn_primo_registro_chiuso guarda gli articoli nell'ordine dell'array
+--       e, per ognuno, i magazzini nel loro: W aperto ovunque, poi Y chiuso in A
+--       (B prima, aperto); con X prima di Y vince X
+--   36) ...e torna NULL se il giorno e' aperto per tutti o se un array e' vuoto
+--   37) una rettifica a D con tre righe, W aperto, poi Y e X chiusi: il motivo
+--       nomina Y, e la riga e' quella di Y (la seconda), non la prima del documento
+--
+-- ⭐ 32-34 confrontano i valori del motivo con quelli che la primitiva da'
+--   per lo stesso magazzino, articolo e giorno: si prova che la frase e' la sua.
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(31);
+SELECT plan(37);
 
 CREATE TEMP TABLE _az AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore();
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _az)); END $ctx$;
@@ -320,6 +334,96 @@ SELECT is(
     dbops.fn_pgtap_codice_errore('SELECT script.fn_check_registro_chiuso(a, x, NULL) FROM _f'),
     'E_MAG_CHIAMATA_NON_VALIDA',
     '31) un giorno assente non e'' «aperto»: la chiamata e'' rotta');
+
+-- ============================================================
+-- 32-34 Il motivo delegato: la primitiva, vestita dal documento
+-- ============================================================
+-- Il motivo, ridotto a cio' che si confronta: il dettaglio del documento e i
+--   valori, accanto a quelli che la primitiva da' per lo stesso caso.
+CREATE FUNCTION pg_temp.vestito(p_motivo jsonb, p_chiavi text[]) RETURNS jsonb LANGUAGE sql AS $$
+    SELECT jsonb_build_object(
+        'codice',     p_motivo ->> 'codice',
+        'reason',     p_motivo ->> 'reason',
+        'riga',       jsonb_build_array(p_motivo #> '{dettaglio,riga_reason}', p_motivo #> '{dettaglio,riga_reason_key}'),
+        'documento',  (SELECT jsonb_object_agg(k, p_motivo #> ARRAY['dettaglio', k]) FROM unnest(p_chiavi) k),
+        'valori_suoi', p_motivo -> 'valori' = script.fn_check_registro_chiuso(
+                           (p_motivo #>> '{dettaglio,magazzino_id}')::bigint,
+                           (p_motivo #>> '{dettaglio,articolo_id}')::uuid,
+                           (p_motivo #>> '{dettaglio,giorno}')::date) -> 0 -> 'valori')
+$$;
+SELECT is(
+    pg_temp.vestito(script.fn_check_documento_interno_registrabile('TRASFERIMENTO', (SELECT verso_a FROM _t)) -> 0,
+                    ARRAY['famiglia', 'documento_id', 'riga_id']),
+    jsonb_build_object(
+        'codice', 'E_MAG_REGISTRO_CHIUSO', 'reason', 'REGISTRO_CHIUSO',
+        'riga', jsonb_build_array('REGISTRO_CHIUSO', 'magazzino.registro.blocco.registro_chiuso'),
+        'documento', jsonb_build_object(
+            'famiglia', 'TRASFERIMENTO', 'documento_id', (SELECT verso_a FROM _t),
+            'riga_id', (SELECT r.id FROM magazzino.trasferimenti_righe r WHERE r.trasferimento_id = (SELECT verso_a FROM _t))),
+        'valori_suoi', true),
+    '32) il trasferimento verso A: il motivo della primitiva vestito dal documento, con la sua riga');
+SELECT is(
+    pg_temp.vestito((SELECT script.fn_check_ddt_merce(d) -> 0 FROM vendite.ddt d WHERE d.id = (SELECT chiusa FROM _b)),
+                    ARRAY['ddt_id']),
+    jsonb_build_object(
+        'codice', 'E_MAG_REGISTRO_CHIUSO', 'reason', 'REGISTRO_CHIUSO',
+        'riga', jsonb_build_array('REGISTRO_CHIUSO', 'magazzino.registro.blocco.registro_chiuso'),
+        'documento', jsonb_build_object('ddt_id', (SELECT chiusa FROM _b)),
+        'valori_suoi', true),
+    '33) la bolla: lo stesso vestito, col ddt_id');
+SELECT is(
+    pg_temp.vestito((SELECT script.fn_check_reso_merce(r) -> 0 FROM vendite.resi r WHERE r.id = (SELECT reso FROM _rs)),
+                    ARRAY['reso_id']),
+    jsonb_build_object(
+        'codice', 'E_MAG_REGISTRO_CHIUSO', 'reason', 'REGISTRO_CHIUSO',
+        'riga', jsonb_build_array('REGISTRO_CHIUSO', 'magazzino.registro.blocco.registro_chiuso'),
+        'documento', jsonb_build_object('reso_id', (SELECT reso FROM _rs)),
+        'valori_suoi', true),
+    '34) il reso: lo stesso vestito, col reso_id');
+
+-- ============================================================
+-- 35-36 Il primo articolo col giorno chiuso
+-- ============================================================
+SELECT is(
+    (SELECT (SELECT m #>> '{dettaglio,articolo_id}' FROM script.fn_primo_registro_chiuso(ARRAY[f.b, f.a], ARRAY[f.w, f.y, f.x], f.d) m)
+            || ' ' || (SELECT m #>> '{dettaglio,magazzino_id}' FROM script.fn_primo_registro_chiuso(ARRAY[f.b, f.a], ARRAY[f.w, f.y, f.x], f.d) m)
+            || ' ' || (SELECT m #>> '{dettaglio,articolo_id}' FROM script.fn_primo_registro_chiuso(ARRAY[f.b, f.a], ARRAY[f.x, f.y], f.d) m)
+       FROM _f f),
+    (SELECT f.y || ' ' || f.a || ' ' || f.x FROM _f f),
+    '35) gli articoli nell''ordine dell''array, per ognuno i magazzini nel loro: Y in A, e con X prima vince X');
+SELECT is(
+    (SELECT jsonb_build_array(script.fn_primo_registro_chiuso(ARRAY[f.a, f.b], ARRAY[f.w], f.d),
+                              script.fn_primo_registro_chiuso(ARRAY[f.a], '{}'::uuid[], f.d),
+                              script.fn_primo_registro_chiuso('{}'::bigint[], ARRAY[f.x], f.d))
+       FROM _f f),
+    '[null, null, null]'::jsonb,
+    '36) W aperto ovunque, o un array vuoto: nessun motivo');
+
+-- ============================================================
+-- 37 Piu' righe: la riga del motivo e' la prima riga dell'articolo chiuso
+-- ============================================================
+CREATE TEMP TABLE _r3 (id bigint, riga_w bigint, riga_y bigint, riga_x bigint);
+DO $r3$
+DECLARE v_id bigint; f record;
+BEGIN
+    SELECT * INTO f FROM _f;
+    v_id := dbops.fn_pgtap_crea_rettifica(f.a, jsonb_build_object('data', f.d));
+    PERFORM dbops.fn_pgtap_crea_riga_rettifica(v_id, f.w, 1, '{"costo_unitario": 5}'::jsonb);
+    PERFORM dbops.fn_pgtap_crea_riga_rettifica(v_id, f.y, 1, '{"costo_unitario": 5}'::jsonb);
+    PERFORM dbops.fn_pgtap_crea_riga_rettifica(v_id, f.x, 1, '{"costo_unitario": 5}'::jsonb);
+    PERFORM dbops.fn_pgtap_cambia_stato_documento_interno('RETTIFICA', v_id, 'CONFIRM');
+    INSERT INTO _r3
+    SELECT v_id,
+           (SELECT r.id FROM magazzino.rettifiche_righe r WHERE r.rettifica_id = v_id AND r.articolo_id = f.w),
+           (SELECT r.id FROM magazzino.rettifiche_righe r WHERE r.rettifica_id = v_id AND r.articolo_id = f.y),
+           (SELECT r.id FROM magazzino.rettifiche_righe r WHERE r.rettifica_id = v_id AND r.articolo_id = f.x);
+END $r3$;
+SELECT is(
+    (SELECT jsonb_build_array(m #>> '{dettaglio,articolo_id}', (m #>> '{dettaglio,riga_id}')::bigint,
+                              (SELECT t.riga_w < t.riga_y AND t.riga_y < t.riga_x FROM _r3 t))
+       FROM (SELECT script.fn_check_documento_interno_registrabile('RETTIFICA', (SELECT id FROM _r3)) -> 0 AS m) c),
+    (SELECT jsonb_build_array(f.y::text, t.riga_y, true) FROM _f f CROSS JOIN _r3 t),
+    '37) tre righe, W aperto e poi Y e X chiusi: il motivo nomina Y con la sua riga, la seconda');
 
 SELECT * FROM finish();
 ROLLBACK;

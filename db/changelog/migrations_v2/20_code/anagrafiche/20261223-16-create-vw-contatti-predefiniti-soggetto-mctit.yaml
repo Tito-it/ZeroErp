@@ -1,0 +1,81 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.vw_contatti_predefiniti_soggetto: IL PREDEFINITO DEL SOGGETTO IN UNA SEDE
+#   Brief: brief-db-revisione-script §4.4 (F-19; D-SU-6, Tid 2026-12-23).
+#
+#   «Il contatto predefinito del contesto del soggetto» (nessun ruolo, nessuna
+#   istanza, is_default) stava scritto come sottoquery in tre lettori:
+#   anagrafiche.vw_soggetti_ruoli_dettaglio, anagrafiche.vw_risorse_umane_dettaglio
+#   e script.fn_get_soggetto_dati_by_ruolo. La vista lo dice una volta; i tre
+#   la mettono in join (20261223-17, -18, -19).
+#   Una vista e non una funzione: una funzione che legge una tabella non si
+#   espande in linea, e nelle due viste di dettaglio sarebbe una chiamata per
+#   riga. Una riga al piu' per soggetto: uq_contatti_predefinito_contesto.
+#   security_invoker=on; all'applicazione il solo SELECT.
+# La rollback toglie la vista.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261223-16-create-vw-contatti-predefiniti-soggetto-mctit.yaml
+
+  - changeSet:
+      id: 20261223-16-create-vw-contatti-predefiniti-soggetto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.vw_contatti_predefiniti_soggetto: sola sede del contatto predefinito del contesto
+        del soggetto (soggetto_id, contatto_id). Brief: brief-db-revisione-script §4.4, F-19.
+      preConditions:
+        - onFail: HALT
+        - not:
+            - viewExists:
+                schemaName: anagrafiche
+                viewName: vw_contatti_predefiniti_soggetto
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE VIEW anagrafiche.vw_contatti_predefiniti_soggetto WITH (security_invoker=on) AS
+              SELECT c.soggetto_id,
+                     c.id AS contatto_id
+                FROM anagrafiche.contatti c
+               WHERE c.soggetto_ruolo_id IS NULL
+                 AND c.istanza_utility_id IS NULL
+                 AND c.is_default;
+
+              COMMENT ON VIEW anagrafiche.vw_contatti_predefiniti_soggetto IS
+                'Il contatto predefinito del contesto del soggetto: per ogni soggetto, il contatto con is_default che non appartiene a un ruolo ne'' a un''istanza. Una riga al piu'' per soggetto, per l''indice unico uq_contatti_predefinito_contesto (un predefinito per contesto): chi la mette in join non moltiplica le righe. E'' la sola sede di «quale contatto e'' il predefinito del soggetto»: la leggono in join anagrafiche.vw_soggetti_ruoli_dettaglio, anagrafiche.vw_risorse_umane_dettaglio e script.fn_get_soggetto_dati_by_ruolo, che lo espongono come default_contatto_id. Non e'' il predefinito piu'' specifico fra i contesti (ruolo, istanza): quello lo risolve script.fn_get_contatto_default.';
+
+              COMMENT ON COLUMN anagrafiche.vw_contatti_predefiniti_soggetto.soggetto_id IS
+                'Il soggetto: al piu'' una riga per soggetto.';
+              COMMENT ON COLUMN anagrafiche.vw_contatti_predefiniti_soggetto.contatto_id IS
+                'Il contatto predefinito del contesto del soggetto (anagrafiche.contatti.id).';
+
+              REVOKE ALL ON TABLE anagrafiche.vw_contatti_predefiniti_soggetto FROM PUBLIC;
+
+              DO $porta$
+              BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      -- I default privileges danno all'app anche la scrittura: la
+                      -- vista si legge soltanto.
+                      REVOKE ALL ON TABLE anagrafiche.vw_contatti_predefiniti_soggetto FROM zeroerp_app;
+                      GRANT SELECT ON TABLE anagrafiche.vw_contatti_predefiniti_soggetto TO zeroerp_app;
+                  END IF;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW anagrafiche.vw_contatti_predefiniti_soggetto;

@@ -93,6 +93,7 @@ search:
 - [stati_commessa](manual/stati_commessa.md) — (latest review 26-10-2026)   `vendite.stati_commessa` e` la lookup centrale degli stati lifecycle della commessa.
 - [tipi_doc_fiscale_registri](manual/tipi_doc_fiscale_registri.md) — (latest review 15-12-2026) La tabella **`vendite.tipi_doc_fiscale_registri`** definisce il mapping **tipo documento fiscale → registro di fatturazione**, necessario per la numerazione e la contabilizzazione dei documenti.
 - [tipi_fondi_fattura](manual/tipi_fondi_fattura.md) — (latest review 10-02-2026)   `vendite.tipi_fondi_fattura` definisce il **catalogo delle tipologie di fondo fattura** (addebiti/accrediti fatture precedenti, canone RAI, ecc.). Serve a normalizzare i motivi di addebito/accredito extra rispetto alle righe standard.
+- [tipi_legami_fattura](manual/tipi_legami_fattura.md) — È l'elenco dei tipi di cosa che può stare attaccata a una fattura: per ogni tipo dice dove sta, quale passo lo crea, chi lo disfa e come.
 - [transizioni_stati_commessa](manual/transizioni_stati_commessa.md) — (rev 2026-06-07; ultima revisione 2026-10-26) `vendite.transizioni_stati_commessa` definisce la **matrice delle transizioni ammesse** tra gli stati della commessa. Pattern identico a `config.transizioni_stati_ordini` / `config.transizioni_stati_preventivi`, ma collocato in schema `vendite` perché lì vive la tabella stati di riferimento `vendite.stati_commessa` (a differenza di preventivi/ordini, i cui stati sono in `config.stati_doc_*`).
 
 ## ⚙️ Funzioni (manuale)
@@ -184,6 +185,7 @@ search:
 - [fn_fail_lotto_task_run](manual/fn_fail_lotto_task_run.md) — Chiude un task run in errore impostando `task_stato = ERRORE`, codice e messaggio.
 - [fn_fattura_origini](manual/fn_fattura_origini.md) — **I documenti a monte che una fattura cita**: la bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito anche la fattura che corregge e il reso. Sono tutte sorgenti, di tipo diverso: una regola sola per ogni documento. Non la commessa, che per il cliente è un contenitore interno. La stampa e il dettaglio della fattura leggono la stessa risposta.
 - [fn_fattura_proietta_stato](manual/fn_fattura_proietta_stato.md)
+- [fn_fatture_legami](manual/fn_fatture_legami.md) — Dato un gruppo di fatture, elenca tutto ciò che ci sta attaccato: una riga per ogni legame, col suo tipo, dove sta, in che stato è, chi lo disfa e se ferma.
 - [fn_fondo_fattura_proponibile](manual/fn_fondo_fattura_proponibile.md) — **Che cosa farebbe l'automatismo, adesso.**
 - [fn_genera_ddt_da_ordine](manual/fn_genera_ddt_da_ordine.md) — **`vendite.fn_genera_ddt_da_ordine`** è la **funzione madre** dell'evasione: da un ordine di vendita crea un **DDT** (testata `DRAFT` + righe + componenti) e il **fulfillment** riga↔riga. È DB-first e **atomica** (una `SELECT`, `SECURITY INVOKER`), sullo stile di `fn_push_preventivo_a_ordine`.
 - [fn_genera_ddt_riconsegna](manual/fn_genera_ddt_riconsegna.md) — **Funzione madre atomica** (`SECURITY DEFINER`) che genera il **DDT di ri-spedizione** per un reso emesso (confermato) e chiude l'aggancio duro con la coda di ri-consegna.

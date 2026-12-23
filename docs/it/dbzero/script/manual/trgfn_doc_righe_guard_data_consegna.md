@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_doc_righe_guard_data_consegna`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 >
 > * [script.fn_data_consegna_ammessa](/dbzero/script/funzioni/fn_data_consegna_ammessa) — la regola, e perché esiste
 > * [script.fn_doc_date_consegna_anteriori](/dbzero/script/funzioni/fn_doc_date_consegna_anteriori) — il lettore che decide quali date giudicare
+> * [script.fn_doc_etichetta](/dbzero/script/funzioni/fn_doc_etichetta) — il nome del documento nel messaggio
 > * [script.trgfn_doc_testata_guard_data_consegna_righe](/dbzero/script/funzioni/trgfn_doc_testata_guard_data_consegna_righe) — il lato opposto, dalla testata
 >
 > Guide:
@@ -65,6 +66,8 @@ tutte.
 ### Note di migrazione
 
 * 2026-10-13 — nasce dal collaudo delle date di consegna, insieme al guard di testata.
+* 2026-12-23 — il nome del documento nel messaggio arriva da `script.fn_doc_etichetta`: quando la testata non c'è
+  è la parola del documento e l'id («Ordine #12»), non più il codice del documento riscritto.
 
 ---
 

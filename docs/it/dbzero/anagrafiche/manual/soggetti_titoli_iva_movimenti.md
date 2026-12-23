@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti_titoli_iva_movimenti`
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,7 +23,8 @@
 > * [anagrafiche.fn_annulla_movimento_titolo_iva](/dbzero/anagrafiche/funzioni/fn_annulla_movimento_titolo_iva) — l'annullo di una forzatura
 > * [script.fn_check_annullo_movimento_titolo_iva](/dbzero/script/funzioni/fn_check_annullo_movimento_titolo_iva) — quando una forzatura si può annullare
 > * [anagrafiche.trgfn_stiva_movimenti_guard_annullo](/dbzero/anagrafiche/funzioni/trgfn_stiva_movimenti_guard_annullo) — il presidio della riga di annullo
-> * [script.fn_check_fatture_con_plafond_consumato](/dbzero/script/funzioni/fn_check_fatture_con_plafond_consumato) — la fattura che ha consumato non si disfa
+> * [script.fn_check_fatture_legami_fermano_pulizia](/dbzero/script/funzioni/fn_check_fatture_legami_fermano_pulizia) — la fattura che ha mosso il plafond non si disfa
+> * [vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura) — i tipi `PLAFOND` e `PLAFOND_RIGA`: chi disfa il movimento, e come
 
 ---
 
@@ -122,7 +123,8 @@ Ne seguono tre cose:
   data di fine;
 * **un documento che ha mosso il plafond non si disfa**, la fattura che l'ha consumato come la nota di credito che
   l'ha restituito: le porte che riportano una fattura a bozza, annullano un
-  lotto o la eliminano la fermano con `E_FATTURE_PLAFOND_CONSUMATO` (`script.fn_check_fatture_con_plafond_consumato`).
+  lotto o la eliminano la fermano con `E_FATTURE_PLAFOND_CONSUMATO` (`script.fn_check_fatture_legami_fermano_pulizia`,
+  che legge i legami della fattura: il movimento è il legame `PLAFOND`, e `PLAFOND_RIGA` quando nomina la riga).
 
 ---
 
@@ -224,6 +226,7 @@ vincolo.
 * 2026-12-02 — nasce la restituzione della nota di credito, e il guard dei movimenti di documento: prima i movimenti
   `NOTA_CREDITO` non li scriveva nessuna funzione, il titolo non si confrontava col documento e un movimento di
   fattura poteva non nominare la riga.
+* 2026-12-23 — il motivo del plafond consumato lo dà la check dei legami della fattura; la check dedicata è ritirata.
 
 ---
 

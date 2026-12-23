@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_registro_chiuso`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -69,8 +69,11 @@ volte.
 
 La primitiva la chiama **dentro i lucchetti**, così una registrazione d'inventario in corso finisce
 prima che la domanda sia fatta. Le check dei documenti la chiamano prima, per spegnere il pulsante
-col motivo: è la stessa funzione, e le due risposte non possono divergere. Ogni check mette la
-propria `reason_key`, con le parole del suo documento.
+col motivo: è la stessa funzione, e le due risposte non possono divergere. Bolla, reso e
+documenti interni la chiedono per tutti i loro articoli attraverso
+[script.fn_primo_registro_chiuso](/dbzero/script/funzioni/fn_primo_registro_chiuso), e ognuno
+mette la propria `reason_key`, con le parole del suo documento
+([script.fn_motivo_delegato](/dbzero/script/funzioni/fn_motivo_delegato)).
 
 L'annullo di una bolla o di un reso non la incontra: lo storno porta il momento in cui avviene, e un
 inventario si registra solo a giorno finito.

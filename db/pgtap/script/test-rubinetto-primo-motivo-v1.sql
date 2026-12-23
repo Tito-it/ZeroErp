@@ -115,7 +115,7 @@ LANGUAGE plpgsql AS $f$
 DECLARE
     v_motivi jsonb;
 BEGIN
-    v_motivi := script.fn_check_fatture_con_rettifiche(ARRAY[1::bigint]);
+    v_motivi := script.fn_check_fatture_legami_fermano_pulizia(ARRAY[1::bigint]);
     IF jsonb_array_length(v_motivi) > 0 THEN
         PERFORM script.fn_log_and_raise_error(
             'dbops', 'pgtap_codice_letterale', 'E_FATTURE_RIGHE_RETTIFICATE',

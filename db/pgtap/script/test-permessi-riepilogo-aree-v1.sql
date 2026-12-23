@@ -161,12 +161,12 @@ SELECT is(
 --   parentesi.
 SELECT is(
     (SELECT concat_ws(' ',
-                s ~ 'script\.fn_resolve_livello_area\s*\(',
+                s ~ 'script\.fn_get_permessi_effettivi_aree\s*\(',
                 s ~ 'script\.vw_override_operatore_area\M',
                 s ~ 'script\.fn_get_permessi_effettivi_azioni\s*\(',
                 s ~ 'script\.fn_get_permessi_effettivi_oggetti\s*\(',
                 s ~ 'user_override_',
-                s ~ 'fn_area_consente_azione|fn_livello_con_tetto_area',
+                s ~ 'fn_livello_arriva_al_minimo|fn_livello_con_tetto_area',
                 s ~* 'greatest')
        FROM pg_proc p
       CROSS JOIN LATERAL (SELECT regexp_replace(p.prosrc, '--[^\n]*', '', 'g') AS s) t

@@ -1,6 +1,6 @@
 # Guida Tecnica – API Commesse (DB layer)
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > Destinatari: sviluppatori backend e database di Zero ERP
 >
@@ -406,8 +406,8 @@ dopo, la riga di commessa tiene la sua finché la stessa riga non torna dalla ma
 
 **La chiave d'idempotenza** di una riga che viene da un documento ha una grammatica sola, e
 la costruisce solo [script.fn_segment_key](/dbzero/script/funzioni/fn_segment_key): il codice
-del tipo di documento, l'uid della testata e, quando servono, la riga e il giorno d'inizio
-del periodo addebitato. Le liste «da pushare» la restituiscono già fatta, e chi chiama la
+del tipo di documento, l'uid della testata e, quando servono, la riga, l'articolo (per la quota
+fissa di un contratto, che non ha una riga sua) e il giorno d'inizio del periodo addebitato. Le liste «da pushare» la restituiscono già fatta, e chi chiama la
 passa così com'è: una chiave composta a mano non si riconosce come provenienza, e su una
 riga che dichiara il suo documento il database la rifiuta se non comincia col tipo e l'uid
 di quel documento.

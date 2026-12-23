@@ -418,7 +418,8 @@ END;
 --   esame sia quello che la funzione solleva davvero.
 --
 --   ⛔ SECONDO, e non si era ancora manifestato: la fixture ri-elencava a mano
---   UNA delle quattro sorgenti che `script.fn_check_fatture_con_rettifiche`
+--   UNA delle quattro sorgenti che la check delle rettifiche (dal 2026-12-23
+--   `script.fn_check_fatture_legami_fermano_pulizia`)
 --   guarda (`commesse_attivita`), ignorando `attivita_fatturabili`,
 --   `resi_righe_accrediti` e l'auto-riferimento fra righe di fattura. Cercava
 --   quindi meno soggetti di quanti ne esistano, e su un database dove

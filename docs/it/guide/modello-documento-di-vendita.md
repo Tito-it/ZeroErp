@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -363,8 +363,8 @@ appartiene. Due lettori rispondono:
 
 * [`script.fn_get_testata_id_di_riga`](/dbzero/script/funzioni/fn_get_testata_id_di_riga): di quale testata è
   una riga. Serve alle tabelle **nipoti** (i componenti di una riga, i rientri di una riga di reso), che
-  puntano alla riga e non alla testata. Risponde da un elenco chiuso di tipi di documento; un tipo nuovo entra
-  col primo blocco che lo usa;
+  puntano alla riga e non alla testata. I tipi che gestisce li legge dal catalogo delle sorgenti: un tipo nuovo
+  entra dichiarando lì la tabella delle sue righe e la colonna della testata;
 * [`script.fn_get_stato_testata_documento`](/dbzero/script/funzioni/fn_get_stato_testata_documento): lo stato
   della testata, l'etichetta da mostrare all'operatore («DDT 123») e se la testata è nata nella transazione in
   corso. Nessuna riga in risposta vuol dire che la testata non c'è più.

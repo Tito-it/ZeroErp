@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_sorgente_emittente_sr_id`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -43,17 +43,23 @@ comune con chi chiede la controparte (`script.fn_get_sorgente_controparte_sr_id`
 
 ---
 
-### Le tre strade, in ordine di direttezza
+### La strada è dichiarata nel catalogo
 
-1. **La colonna dell'emittente come soggetto-ruolo**: commesse, fatture, lotti. È già la risposta,
-   si copia.
-2. **L'emittente fiscale del documento**, tradotto in soggetto-ruolo: i documenti di vendita. È la
-   strada normale, e quella colonna non è mai vuota.
-3. **Il billing account**, da cui si ricava l'emittente: le tabelle di attività, che un emittente
-   proprio non ce l'hanno.
+Ogni tipo di documento dice nel catalogo delle sorgenti **quale colonna porta chi lo emette**
+(`config.sorgenti.emittente_selector`). La funzione legge quella colonna, e che cosa porta lo dice la
+sua chiave esterna:
 
-La strada la sceglie la tabella del tipo, non il documento: una tabella senza nessuna delle tre
-colonne è un difetto di catalogo, non di un documento.
+1. **Un soggetto-ruolo**: commesse, fatture, distinte d'incasso. È già la risposta, purché sia il
+   ruolo di un emittente: il ruolo di qualcun altro non è «chi emette».
+2. **Un emittente fiscale**, tradotto nel suo soggetto-ruolo: i documenti di vendita. È la strada
+   normale, e quella colonna non è mai vuota.
+3. **Un billing account**, da cui si ricava l'emittente che lo fattura: le attività e le ricevute,
+   che un emittente proprio non ce l'hanno.
+
+La strada è **dichiarata, non indovinata**: non conta quali colonne la tabella ha, conta quale il
+catalogo nomina. Una tabella con due colonne candidate non lascia la scelta all'ordine in cui la
+funzione le cercherebbe. Un tipo che non dichiara la colonna non ha un emittente da chiedere (i
+documenti di magazzino, gli acquisti): la domanda riceve un errore di configurazione, mai un vuoto.
 
 ---
 
@@ -93,16 +99,22 @@ senza un emittente risolvibile sono tutti e due un errore, ognuno col suo codice
 
 ### Codici errore
 
-* `E_SORG_CONF` — il tipo manca, è spento o non ha una tabella, oppure la tabella non ha nessuna
-  delle tre colonne da cui si ricava l'emittente.
+* `E_SORG_CONF` — il tipo manca, è spento o non ha una tabella; oppure non dichiara la colonna
+  dell'emittente; oppure la colonna dichiarata non esiste o non porta né un soggetto-ruolo, né un
+  emittente fiscale, né un billing account.
 * `E_SORG_KEY_MISSING` — non arriva nessuna delle due chiavi.
 * `E_SORG_NOT_FOUND` — il documento non esiste: lo stesso codice di chi chiede la controparte o le altre parti.
-* `E_SORG_EMITTENTE_NON_RISOLTO` — il documento c'è, ma non ha un emittente risolvibile.
+* `E_SORG_EMITTENTE_NON_RISOLTO` — il documento c'è, ma dalla colonna dichiarata non si arriva a un
+  emittente: è vuota, o porta un ruolo che non è quello di un emittente.
 
 ---
 
 ### Test
 
+* `db/pgtap/script/test-sorgente-emittente-dal-catalogo-v1.sql` — le tre strade su documenti
+  costruiti, la colonna dichiarata che vince su quella presente, i rifiuti.
+* `db/pgtap/config/test-grammatica-catalogo-sorgenti-entita-v1.sql` — ogni tipo la cui tabella ha una
+  chiave esterna all'emittente fiscale dichiara la sua colonna.
 * `db/pgtap/vendite/test-commessa-sorgente-emittente-omogeneo-v1.sql` — la regola «una commessa, un
   emittente», che si appoggia a questa funzione.
 * `db/pgtap/vendite/test-sorgente-commesse-sorgenti-v1.sql` — i documenti di una commessa con le
@@ -124,6 +136,9 @@ senza un emittente risolvibile sono tutti e due un errore, ognuno col suo codice
 * 2026-12-20 — il primo passo passa alla funzione comune alle tre parti del documento. Il documento
   che non esiste risponde `E_SORG_NOT_FOUND`; prima era `E_SORG_EMITTENTE_NON_RISOLTO`, lo stesso
   codice del documento senza emittente.
+* 2026-12-23 — la colonna dell'emittente si dichiara nel catalogo (`emittente_selector`); prima la
+  funzione provava tre nomi di colonna in ordine e prendeva il primo che la tabella aveva. Un tipo che
+  non dichiara risponde `E_SORG_CONF`.
 
 ---
 

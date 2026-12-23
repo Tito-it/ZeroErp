@@ -1,0 +1,92 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_motivo_delegato: il motivo di una check primitiva, vestito da motivo del documento
+#   Brief: brief-db-revisione-script §4.4 (C2-10, D-C10-1).
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Quattro check di magazzino (bolla, reso, annullo del reso, documento interno)
+#   prendono il primo motivo di una check primitiva (riga di magazzino, registro
+#   chiuso, disponibilita') e lo vestono da motivo del documento, a mano, in dieci
+#   punti: codice e valori della primitiva, cosi' la frase dell'errore e' quella di
+#   sempre; reason e reason_key del documento, perche' il pulsante parla del
+#   documento; il dettaglio della primitiva fuso con le chiavi del documento. Le
+#   copie avevano gia' divergito su riga_reason e riga_reason_key: cinque le
+#   scrivevano, cinque no. Qui la regola sta in un punto, e la traccia del motivo di
+#   partenza c'e' sempre (D-C10-1).
+#
+# -- IL CORPO ------------------------------------------------------------------
+#   L'etichetta e' un jsonb {reason, reason_key[, codice]} scritto dal chiamante con
+#   jsonb_build_object('reason', ..., 'reason_key', '...'): la chiave i18n resta
+#   letterale accanto a 'reason_key', che e' la forma che scripts/check_i18n_keys.py
+#   (controllo 4) vede. Un parametro p_reason_key => '...' non lo vedrebbe.
+#   Fusione del dettaglio nell'ordine di prima: primitiva, chiavi del documento, poi
+#   riga_reason e riga_reason_key (in jsonb || vince la destra). Il codice viene
+#   dall'etichetta solo se c'e': l'annullo del reso ha il suo.
+#   IMMUTABLE: dipende solo dagli argomenti. BEGIN ATOMIC da solo nel suo sql:
+#   (pgJDBC), COMMENT e GRANT nel secondo. GRANT a zeroerp_app come
+#   script.fn_validita_finita.
+#   Rollback: DROP; i chiamanti la chiamano solo dai changeSet successivi.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261222-28-create-fn-motivo-delegato-mctit.yaml
+
+  - changeSet:
+      id: 20261222-28-create-fn-motivo-delegato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_motivo_delegato: il motivo di una check primitiva vestito da motivo del documento, in un punto solo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_motivo_delegato(
+                  -- Tipo esplicito: un elemento dell'array di una fn_check_*, nessuna colonna dietro.
+                  p_motivo    jsonb,
+                  -- Tipo esplicito: {reason, reason_key[, codice]} del documento.
+                  p_etichetta jsonb,
+                  -- Tipo esplicito: le chiavi del documento da fondere nel dettaglio.
+                  p_dettaglio jsonb DEFAULT '{}'::jsonb)
+              RETURNS jsonb
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                SELECT CASE WHEN p_motivo IS NOT NULL THEN
+                         jsonb_build_object(
+                           'codice',     COALESCE(p_etichetta ->> 'codice', p_motivo ->> 'codice'),
+                           'reason',     p_etichetta ->> 'reason',
+                           'reason_key', p_etichetta ->> 'reason_key',
+                           'dettaglio',  COALESCE(p_motivo -> 'dettaglio', '{}'::jsonb)
+                                         || COALESCE(p_dettaglio, '{}'::jsonb)
+                                         || jsonb_build_object('riga_reason',     p_motivo ->> 'reason',
+                                                               'riga_reason_key', p_motivo ->> 'reason_key'),
+                           'valori',     COALESCE(p_motivo -> 'valori', '[]'::jsonb))
+                       END;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_motivo_delegato(jsonb, jsonb, jsonb) IS
+                  'Building block: il motivo di una check primitiva (p_motivo, un elemento dell''array di una fn_check_*) vestito da motivo del documento che la chiama. Il codice e i valori restano della primitiva, cosi'' la frase dell''errore e'' quella che darebbe lei; reason e reason_key vengono dall''etichetta (p_etichetta, un jsonb {reason, reason_key}), perche'' il pulsante parla del documento. Il dettaglio e'' quello della primitiva, poi le chiavi del documento (p_dettaglio), poi riga_reason e riga_reason_key, la reason e la chiave della primitiva: la traccia del motivo di partenza c''e'' sempre. Se l''etichetta porta un codice, vince sul codice della primitiva: e'' il motivo che ha una frase sua e tiene i valori della primitiva. Un motivo NULL torna NULL: il chiamante decide che cosa fare senza motivo. L''etichetta si scrive con jsonb_build_object(''reason'', ..., ''reason_key'', ...) e la chiave letterale, che scripts/check_i18n_keys.py ritrova nei locales. La chiamano script.fn_check_ddt_merce, fn_check_reso_merce, fn_check_reso_annullabile e fn_check_documento_interno_registrabile. SECURITY INVOKER, IMMUTABLE, BEGIN ATOMIC.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_motivo_delegato(jsonb, jsonb, jsonb) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION script.fn_motivo_delegato(jsonb, jsonb, jsonb);

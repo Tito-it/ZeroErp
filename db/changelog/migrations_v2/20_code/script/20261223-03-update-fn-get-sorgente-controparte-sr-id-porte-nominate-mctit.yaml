@@ -1,0 +1,289 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_get_sorgente_controparte_sr_id: le porte della controparte si nominano
+#   Brief: brief-db-revisione-script §4.4 (Q-S-5, lotto A).
+#
+# La funzione rifiutava una colonna dichiarata solo quando script.fn_sorgente_colonna_parte
+#   rispondeva NULL, e ogni altro verdetto che non fosse CONTO lo leggeva come un ruolo.
+#   Reggeva finche' i verdetti erano due. Dal 20261223-02 il BB risponde anche EMITTENTE:
+#   un controparte_selector che nominasse una colonna con la FK ad
+#   anagrafiche.emittenti_fiscali.id renderebbe l'id di un emittente come se fosse un
+#   soggetto_ruolo. Si accettano per nome RUOLO e CONTO; il resto e' E_SORG_CONF, col
+#   messaggio di prima.
+#
+# Cambia una riga del corpo (il rifiuto) e una frase del COMMENT. Firma ancorata come in
+#   20261219-28; proprieta', SECURITY DEFINER e ACL restano (CREATE OR REPLACE): niente
+#   REVOKE ne' GRANT.
+#
+# Rollback: corpo e COMMENT di 20261219-28.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-03-update-fn-get-sorgente-controparte-sr-id-porte-nominate-mctit.yaml
+
+  - changeSet:
+      id: 20261223-03-update-fn-get-sorgente-controparte-sr-id-porte-nominate
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_sorgente_controparte_sr_id accetta per nome i verdetti RUOLO e CONTO della colonna
+        dichiarata; ogni altro e' E_SORG_CONF. Brief: brief-db-revisione-script §4.4 (Q-S-5).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_sorgente_controparte_sr_id(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE,
+                  p_sorgente_id      bigint,   -- chiave polimorfa: la tabella la dice il tipo
+                  p_sorgente_uid     uuid      -- idem, per i tipi con chiave uid
+              )
+              RETURNS TABLE (
+                  soggetto_ruolo_id  anagrafiche.soggetti_ruoli.id%TYPE,
+                  billing_account_id anagrafiche.billing_account.id%TYPE
+              )
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              ROWS 1
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_colonna   config.sorgenti.controparte_selector%TYPE;
+                  v_relid     pg_catalog.pg_class.oid%TYPE;
+                  v_schema    pg_catalog.pg_namespace.nspname%TYPE;
+                  v_tabella   pg_catalog.pg_class.relname%TYPE;
+                  v_porta     text;      -- 'RUOLO' o 'CONTO': il verdetto di fn_sorgente_colonna_parte
+                  v_ha_conto  boolean;   -- la tabella ha billing_account_id, ed e' un conto
+                  v_doc_id    bigint;    -- id del documento: polimorfo, la tabella la dice il tipo
+                  v_valore    bigint;    -- la colonna dichiarata: un ruolo o un conto, secondo v_porta
+                  v_conto     anagrafiche.billing_account.id%TYPE;
+                  v_ruolo     anagrafiche.soggetti_ruoli.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dato (tipo sorgente, chiave del documento) dire DI CHI E'
+                  --   quel documento: la controparte, in convenzione
+                  --   soggetto_ruolo, e il suo conto quando il documento lo ha.
+                  --   La colonna la dichiara config.sorgenti.controparte_selector;
+                  --   tipo, chiave e documento li giudica il preambolo comune,
+                  --   script.fn_sorgente_documento_richiesto.
+                  --
+                  -- ⚠️ SECURITY DEFINER: le tabelle dei documenti hanno la RLS.
+                  --   Da INVOKER il documento di un'altra azienda sarebbe
+                  --   invisibile, e chi chiama concluderebbe «non esiste»
+                  --   invece di «e' di un altro».
+                  --
+                  -- ⛔ Solleva sul catalogo incoerente e sul documento che non
+                  --   c'e'. Risponde NULL solo per «nessuna controparte».
+                  -- =========================================================
+                  soggetto_ruolo_id  := NULL;
+                  billing_account_id := NULL;
+
+                  -- Tipo, chiave e documento: dal preambolo comune, che solleva.
+                  SELECT r.documento_relid, r.documento_schema, r.documento_tabella, r.documento_id
+                    INTO v_relid, v_schema, v_tabella, v_doc_id
+                    FROM script.fn_sorgente_documento_richiesto(
+                             p_sorgente_tipo_id, p_sorgente_id, p_sorgente_uid,
+                             'fn_get_sorgente_controparte_sr_id') r;
+
+                  SELECT s.controparte_selector INTO v_colonna
+                    FROM config.sorgenti s
+                   WHERE s.id = p_sorgente_tipo_id;
+
+                  -- Il tipo non ha una controparte: e' una risposta.
+                  IF v_colonna IS NULL THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  -- Che cosa porta la colonna dichiarata: lo dice la sua FK.
+                  v_porta := script.fn_sorgente_colonna_parte(v_relid, v_colonna::name);
+
+                  -- ⚠️ Le porte si nominano: il BB conosce anche EMITTENTE, che non e' una
+                  --   controparte.
+                  IF v_porta IS NULL OR v_porta NOT IN ('RUOLO', 'CONTO') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_get_sorgente_controparte_sr_id', 'E_SORG_CONF',
+                          jsonb_build_object('detail', 'controparte_selector: la colonna non esiste o non porta ne'' un ruolo ne'' un conto',
+                                             'sorgente_tipo_id', p_sorgente_tipo_id,
+                                             'target_table', v_schema || '.' || v_tabella,
+                                             'controparte_selector', v_colonna),
+                          NULL::uuid, p_sorgente_tipo_id::text);
+                  END IF;
+
+                  -- Il conto del documento quando la controparte e' un ruolo: dalla
+                  -- colonna billing_account_id, per presenza, se e' davvero un conto.
+                  v_ha_conto := v_porta = 'RUOLO'
+                                AND script.fn_sorgente_colonna_parte(v_relid, 'billing_account_id'::name)
+                                    IS NOT DISTINCT FROM 'CONTO';
+
+                  IF v_ha_conto THEN
+                      EXECUTE format('SELECT t.%I::bigint, t.billing_account_id::bigint FROM %I.%I t WHERE t.id = $1',
+                                     v_colonna, v_schema, v_tabella)
+                         INTO v_valore, v_conto
+                        USING v_doc_id;
+                  ELSE
+                      EXECUTE format('SELECT t.%I::bigint FROM %I.%I t WHERE t.id = $1',
+                                     v_colonna, v_schema, v_tabella)
+                         INTO v_valore
+                        USING v_doc_id;
+                  END IF;
+
+                  -- Il documento ha la colonna dichiarata vuota: nessuna controparte.
+                  IF v_valore IS NULL THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  IF v_porta = 'CONTO' THEN
+                      v_conto := v_valore;
+                      SELECT ba.soggetto_ruolo_id INTO v_ruolo
+                        FROM anagrafiche.billing_account ba
+                       WHERE ba.id = v_valore;
+                  ELSE
+                      v_ruolo := v_valore;
+                  END IF;
+
+                  soggetto_ruolo_id  := v_ruolo;
+                  billing_account_id := v_conto;
+                  RETURN NEXT;
+                  RETURN;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_get_sorgente_controparte_sr_id(config.sorgenti.id%TYPE, bigint, uuid) IS
+                '«Di chi e'' questo documento», per la sorgente polimorfa: dato il tipo (config.sorgenti) e la chiave del documento (sorgente_id o sorgente_uid) risponde la controparte, come soggetto_ruolo, e il suo conto (billing_account_id) quando il documento lo ha. Gemella di script.fn_get_sorgente_emittente_sr_id. La colonna della controparte non si indovina: la dichiara config.sorgenti.controparte_selector, e che cosa porti (un ruolo o un conto) lo dice la sua FK, letta da script.fn_sorgente_colonna_parte. Accetta quei due verdetti soli: una colonna che porta altro, per esempio un emittente, non e'' una controparte. Se la colonna e'' un conto, il ruolo e'' quello del conto; se e'' un ruolo, il conto e'' la colonna billing_account_id della stessa tabella, quando c''e'' ed e'' valorizzata (su bolle e resi puo'' mancare). Il conto serve a chi propone i contatti: l''istanza sta sul conto. Risponde sempre una riga; tutta NULL quando il tipo non ha una controparte o il documento ha la colonna vuota. Solleva quando a essere sbagliato e'' il catalogo o la domanda: tipo mancante, spento o senza target_table, colonna dichiarata che non esiste o non porta ne'' un ruolo ne'' un conto -> E_SORG_CONF; nessuna chiave -> E_SORG_KEY_MISSING; documento che non esiste -> E_SORG_NOT_FOUND. Tipo, chiave e documento li giudica script.fn_sorgente_documento_richiesto, prima della colonna: di un documento che non esiste si dice che non esiste. SECURITY DEFINER: da INVOKER il documento di un''altra azienda sarebbe invisibile sotto RLS, e chi chiama concluderebbe «non esiste» invece di «e'' di un altro». Le altre parti del documento (vettore, agente) le da'' script.fn_get_sorgente_altre_parti.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_sorgente_controparte_sr_id(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE,
+                  p_sorgente_id      bigint,   -- chiave polimorfa: la tabella la dice il tipo
+                  p_sorgente_uid     uuid      -- idem, per i tipi con chiave uid
+              )
+              RETURNS TABLE (
+                  soggetto_ruolo_id  anagrafiche.soggetti_ruoli.id%TYPE,
+                  billing_account_id anagrafiche.billing_account.id%TYPE
+              )
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              ROWS 1
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_colonna   config.sorgenti.controparte_selector%TYPE;
+                  v_relid     pg_catalog.pg_class.oid%TYPE;
+                  v_schema    pg_catalog.pg_namespace.nspname%TYPE;
+                  v_tabella   pg_catalog.pg_class.relname%TYPE;
+                  v_porta     text;      -- 'RUOLO' o 'CONTO': il verdetto di fn_sorgente_colonna_parte
+                  v_ha_conto  boolean;   -- la tabella ha billing_account_id, ed e' un conto
+                  v_doc_id    bigint;    -- id del documento: polimorfo, la tabella la dice il tipo
+                  v_valore    bigint;    -- la colonna dichiarata: un ruolo o un conto, secondo v_porta
+                  v_conto     anagrafiche.billing_account.id%TYPE;
+                  v_ruolo     anagrafiche.soggetti_ruoli.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dato (tipo sorgente, chiave del documento) dire DI CHI E'
+                  --   quel documento: la controparte, in convenzione
+                  --   soggetto_ruolo, e il suo conto quando il documento lo ha.
+                  --   La colonna la dichiara config.sorgenti.controparte_selector;
+                  --   tipo, chiave e documento li giudica il preambolo comune,
+                  --   script.fn_sorgente_documento_richiesto.
+                  --
+                  -- ⚠️ SECURITY DEFINER: le tabelle dei documenti hanno la RLS.
+                  --   Da INVOKER il documento di un'altra azienda sarebbe
+                  --   invisibile, e chi chiama concluderebbe «non esiste»
+                  --   invece di «e' di un altro».
+                  --
+                  -- ⛔ Solleva sul catalogo incoerente e sul documento che non
+                  --   c'e'. Risponde NULL solo per «nessuna controparte».
+                  -- =========================================================
+                  soggetto_ruolo_id  := NULL;
+                  billing_account_id := NULL;
+
+                  -- Tipo, chiave e documento: dal preambolo comune, che solleva.
+                  SELECT r.documento_relid, r.documento_schema, r.documento_tabella, r.documento_id
+                    INTO v_relid, v_schema, v_tabella, v_doc_id
+                    FROM script.fn_sorgente_documento_richiesto(
+                             p_sorgente_tipo_id, p_sorgente_id, p_sorgente_uid,
+                             'fn_get_sorgente_controparte_sr_id') r;
+
+                  SELECT s.controparte_selector INTO v_colonna
+                    FROM config.sorgenti s
+                   WHERE s.id = p_sorgente_tipo_id;
+
+                  -- Il tipo non ha una controparte: e' una risposta.
+                  IF v_colonna IS NULL THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  -- Che cosa porta la colonna dichiarata: lo dice la sua FK.
+                  v_porta := script.fn_sorgente_colonna_parte(v_relid, v_colonna::name);
+
+                  IF v_porta IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_get_sorgente_controparte_sr_id', 'E_SORG_CONF',
+                          jsonb_build_object('detail', 'controparte_selector: la colonna non esiste o non porta ne'' un ruolo ne'' un conto',
+                                             'sorgente_tipo_id', p_sorgente_tipo_id,
+                                             'target_table', v_schema || '.' || v_tabella,
+                                             'controparte_selector', v_colonna),
+                          NULL::uuid, p_sorgente_tipo_id::text);
+                  END IF;
+
+                  -- Il conto del documento quando la controparte e' un ruolo: dalla
+                  -- colonna billing_account_id, per presenza, se e' davvero un conto.
+                  v_ha_conto := v_porta = 'RUOLO'
+                                AND script.fn_sorgente_colonna_parte(v_relid, 'billing_account_id'::name)
+                                    IS NOT DISTINCT FROM 'CONTO';
+
+                  IF v_ha_conto THEN
+                      EXECUTE format('SELECT t.%I::bigint, t.billing_account_id::bigint FROM %I.%I t WHERE t.id = $1',
+                                     v_colonna, v_schema, v_tabella)
+                         INTO v_valore, v_conto
+                        USING v_doc_id;
+                  ELSE
+                      EXECUTE format('SELECT t.%I::bigint FROM %I.%I t WHERE t.id = $1',
+                                     v_colonna, v_schema, v_tabella)
+                         INTO v_valore
+                        USING v_doc_id;
+                  END IF;
+
+                  -- Il documento ha la colonna dichiarata vuota: nessuna controparte.
+                  IF v_valore IS NULL THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  IF v_porta = 'CONTO' THEN
+                      v_conto := v_valore;
+                      SELECT ba.soggetto_ruolo_id INTO v_ruolo
+                        FROM anagrafiche.billing_account ba
+                       WHERE ba.id = v_valore;
+                  ELSE
+                      v_ruolo := v_valore;
+                  END IF;
+
+                  soggetto_ruolo_id  := v_ruolo;
+                  billing_account_id := v_conto;
+                  RETURN NEXT;
+                  RETURN;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_get_sorgente_controparte_sr_id(config.sorgenti.id%TYPE, bigint, uuid) IS
+                '«Di chi e'' questo documento», per la sorgente polimorfa: dato il tipo (config.sorgenti) e la chiave del documento (sorgente_id o sorgente_uid) risponde la controparte, come soggetto_ruolo, e il suo conto (billing_account_id) quando il documento lo ha. Gemella di script.fn_get_sorgente_emittente_sr_id. La colonna della controparte non si indovina: la dichiara config.sorgenti.controparte_selector, e che cosa porti (un ruolo o un conto) lo dice la sua FK, letta da script.fn_sorgente_colonna_parte. Se la colonna e'' un conto, il ruolo e'' quello del conto; se e'' un ruolo, il conto e'' la colonna billing_account_id della stessa tabella, quando c''e'' ed e'' valorizzata (su bolle e resi puo'' mancare). Il conto serve a chi propone i contatti: l''istanza sta sul conto. Risponde sempre una riga; tutta NULL quando il tipo non ha una controparte o il documento ha la colonna vuota. Solleva quando a essere sbagliato e'' il catalogo o la domanda: tipo mancante, spento o senza target_table, colonna dichiarata che non esiste o non porta ne'' un ruolo ne'' un conto -> E_SORG_CONF; nessuna chiave -> E_SORG_KEY_MISSING; documento che non esiste -> E_SORG_NOT_FOUND. Tipo, chiave e documento li giudica script.fn_sorgente_documento_richiesto, prima della colonna: di un documento che non esiste si dice che non esiste. SECURITY DEFINER: da INVOKER il documento di un''altra azienda sarebbe invisibile sotto RLS, e chi chiama concluderebbe «non esiste» invece di «e'' di un altro». Le altre parti del documento (vettore, agente) le da'' script.fn_get_sorgente_altre_parti.';

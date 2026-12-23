@@ -20,8 +20,10 @@ AS $function$
 -- Scopo:
 --   Fixture dei test: mettere la veste p_identita_id nello stato e nella
 --   forma del caso (attivo, valido_dal, valido_al, invito_inviato_at,
---   ruolo_applicativo, soggetto_ruolo_id), senza chiedere permessi, solo
---   dove sono ammessi i dati di sviluppo.
+--   ruolo_applicativo, soggetto_ruolo_id, emittente_soggetto_ruolo_id,
+--   data_insert), senza chiedere permessi, solo dove sono ammessi i dati
+--   di sviluppo. data_insert serve ai casi in cui conta quale veste e'
+--   nata prima: in una transazione sola now() le fa nascere tutte insieme.
 --
 -- Regole:
 --   - in PRODUZIONE: E_DATI_DI_SVILUPPO_IN_PRODUZIONE, prima di ogni scrittura;
@@ -35,7 +37,7 @@ AS $function$
 DECLARE
     c_ammesse  CONSTANT text[] := ARRAY['attivo', 'valido_dal', 'valido_al', 'invito_inviato_at',
                                         'ruolo_applicativo', 'soggetto_ruolo_id',
-                                        'emittente_soggetto_ruolo_id'];
+                                        'emittente_soggetto_ruolo_id', 'data_insert'];
     -- La chiave della revoca senza la credenziale: tipo, ruolo anagrafico, azienda.
     c_coppia   CONSTANT text[] := ARRAY['ruolo_applicativo', 'soggetto_ruolo_id',
                                         'emittente_soggetto_ruolo_id'];
@@ -109,7 +111,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_imposta_veste(p_identita_id bigint, p_campi jsonb)
-IS 'Fixture dei test (pgTAP e test Django sul database vero): mette la veste p_identita_id nello stato e nella forma del caso, con le sole colonne nominate in p_campi fra attivo, valido_dal, valido_al, invito_inviato_at, ruolo_applicativo, soggetto_ruolo_id ed emittente_soggetto_ruolo_id (una chiave col valore null porta la colonna a NULL; il tipo CLIENTE vuole l''azienda nella stessa chiamata). Scrive con script.fn_scrivi_riga_da_jsonb, e i trigger della tabella scattano come per ogni scrittura: una veste revocata non si accende nemmeno da qui. Il segno della revoca non si scrive da qui: lo scrivono anagrafiche.fn_revoca_veste e anagrafiche.fn_togli_revoca_veste; e una veste revocata non cambia tipo, ruolo anagrafico ne'' azienda (E_VESTE_REVOCA_SOLO_DAL_VERBO). SECURITY DEFINER ed eseguibile dall''applicazione, che non aggiorna identita_digitali direttamente: per questo parte solo dove sono ammessi i dati di sviluppo (dbops.fn_dati_di_sviluppo_ammessi_su_valori sull''ambiente dell''installazione), e in PRODUZIONE solleva E_DATI_DI_SVILUPPO_IN_PRODUZIONE. id NULL o non positivo, p_campi vuoto o con una chiave fuori elenco: E_SCRIPT_CHIAMATA_NON_VALIDA; veste assente: E_VESTE_NON_TROVATA. Le gemelle: dbops.fn_pgtap_crea_veste (la nascita) e dbops.fn_pgtap_cancella_veste.';
+IS 'Fixture dei test (pgTAP e test Django sul database vero): mette la veste p_identita_id nello stato e nella forma del caso, con le sole colonne nominate in p_campi fra attivo, valido_dal, valido_al, invito_inviato_at, ruolo_applicativo, soggetto_ruolo_id, emittente_soggetto_ruolo_id e data_insert (la data di nascita della veste, per i casi in cui conta quale e'' nata prima: in una transazione sola nascono tutte allo stesso istante; una chiave col valore null porta la colonna a NULL; il tipo CLIENTE vuole l''azienda nella stessa chiamata). Scrive con script.fn_scrivi_riga_da_jsonb, e i trigger della tabella scattano come per ogni scrittura: una veste revocata non si accende nemmeno da qui. Il segno della revoca non si scrive da qui: lo scrivono anagrafiche.fn_revoca_veste e anagrafiche.fn_togli_revoca_veste; e una veste revocata non cambia tipo, ruolo anagrafico ne'' azienda (E_VESTE_REVOCA_SOLO_DAL_VERBO). SECURITY DEFINER ed eseguibile dall''applicazione, che non aggiorna identita_digitali direttamente: per questo parte solo dove sono ammessi i dati di sviluppo (dbops.fn_dati_di_sviluppo_ammessi_su_valori sull''ambiente dell''installazione), e in PRODUZIONE solleva E_DATI_DI_SVILUPPO_IN_PRODUZIONE. id NULL o non positivo, p_campi vuoto o con una chiave fuori elenco: E_SCRIPT_CHIAMATA_NON_VALIDA; veste assente: E_VESTE_NON_TROVATA. Le gemelle: dbops.fn_pgtap_crea_veste (la nascita) e dbops.fn_pgtap_cancella_veste.';
 ```
 
 </div>

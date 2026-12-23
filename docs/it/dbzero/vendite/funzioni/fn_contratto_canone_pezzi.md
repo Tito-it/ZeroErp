@@ -38,7 +38,7 @@ DECLARE
     v_q            record;
     v_p            record;
     v_prefisso     vendite.commesse_attivita.segment_key%TYPE;
-    v_uid_chiave   vendite.commesse_attivita.segment_key%TYPE;
+    v_art_chiave   catalogo.articoli.id%TYPE;
     -- nudo: i tratti gia' addebitati, nessuna colonna di questo tipo
     v_coperti      datemultirange;
     v_d            vendite.commesse_attivita.competenza_dal%TYPE;
@@ -77,10 +77,10 @@ BEGIN
     END IF;
 
     -- La chiave della quota fissa nomina l'ARTICOLO, non la riga di
-    -- listino: una versione nuova cambia la riga, non la quota.
-    v_uid_chiave := v_c.uid::text
-        || CASE WHEN p_riga_id IS NULL THEN ':A:' || p_articolo_id::text ELSE '' END;
-    v_prefisso := script.fn_segment_key('CONTRATTO', v_uid_chiave, p_riga_id);
+    -- listino: una versione nuova cambia la riga, non la quota. La riga
+    -- propria del contratto si nomina da se': l'articolo non entra.
+    v_art_chiave := CASE WHEN p_riga_id IS NULL THEN p_articolo_id END;
+    v_prefisso := script.fn_segment_key('CONTRATTO', v_c.uid::text, p_riga_id, NULL, v_art_chiave);
 
     -- I tratti gia' addebitati: le righe del canone, non le rettifiche. I
     -- componenti di un kit hanno la base del pezzo e contano.
@@ -269,7 +269,7 @@ BEGIN
             frazione              := v_p.frazione;
             periodo_intero_dal    := v_p.periodo_intero_dal;
             periodo_intero_al     := v_p.periodo_intero_al;
-            segment_key           := script.fn_segment_key('CONTRATTO', v_uid_chiave, p_riga_id, v_p.periodo_dal);
+            segment_key           := script.fn_segment_key('CONTRATTO', v_c.uid::text, p_riga_id, v_p.periodo_dal, v_art_chiave);
             periodicita           := v_per;
             generazione           := v_c.generazione;
             uom_id                := v_uom;

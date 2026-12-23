@@ -63,6 +63,7 @@
 | trg_stati_doc_fiscale_a10_fatture_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'fatture', 'stato_doc_fiscale_id', 'id', 'attivo')` |
 | trg_stati_doc_fiscale_a10_stati_doc_fiscale_transizioni_88be0f | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('config', 'stati_doc_fiscale_transizioni', 'stato_to_id', 'id', 'attivo')` |
 | trg_stati_doc_fiscale_a10_stati_doc_fiscale_transizioni_94ae32 | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('config', 'stati_doc_fiscale_transizioni', 'stato_from_id', 'id', 'attivo')` |
+| trg_stati_doc_fiscale_a10_tipi_legami_fattura_block_deact_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_prevent_deactivate_if_children('vendite', 'tipi_legami_fattura', 'nasce_nel_passo', 'codice_interno', 'attivo')` |
 | trg_stati_doc_fiscale_a15_codice_maiuscolo_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
 | trg_stati_doc_fiscale_a15_codice_maiuscolo_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_codice_maiuscolo('giudizio')` |
 | trg_stati_doc_fiscale_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |

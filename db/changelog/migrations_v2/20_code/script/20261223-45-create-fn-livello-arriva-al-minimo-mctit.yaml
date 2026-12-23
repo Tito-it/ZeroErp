@@ -1,0 +1,85 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_livello_arriva_al_minimo: IL CONFRONTO COL SUO NOME
+#   Brief: brief-db-revisione-script §4.4 (A1-12; D-SP-1, Tid 2026-12-23).
+#
+#   «Il livello arriva al minimo» stava in script.fn_area_consente_azione e,
+#   riscritto a mano e negato, nei due guard script.fn_guard_livello e
+#   script.fn_guard_livello_area. Il nome di prima diceva «area» e «azione»: nel
+#   guard dell'oggetto il livello e' quello dell'oggetto, e il minimo lo dichiara
+#   un verbo. La regola prende un nome che la dice, e i lettori passano qui:
+#   20261223-46 … -50. Il nome di prima si toglie in 20261223-51.
+#   Stesso corpo, stessa volatilita' (IMMUTABLE), INVOKER.
+# La rollback toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-45-create-fn-livello-arriva-al-minimo-mctit.yaml
+
+  - changeSet:
+      id: 20261223-45-create-fn-livello-arriva-al-minimo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_livello_arriva_al_minimo: sede unica del confronto livello <= minimo sull'enum
+        config.livello_accesso, fail-closed sui NULL. Prende il posto di script.fn_area_consente_azione.
+        Brief: brief-db-revisione-script §4.4, A1-12.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_livello_arriva_al_minimo';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_livello_arriva_al_minimo(
+                  -- il livello di un'area o di un oggetto: nessuna colonna sola di cui sia il riflesso
+                  p_livello        config.livello_accesso,
+                  -- il minimo dichiarato da un'azione o da un verbo: nessuna colonna sola
+                  p_livello_minimo config.livello_accesso)
+               RETURNS boolean   -- risposta della regola, non la proiezione di una colonna
+               LANGUAGE plpgsql
+               IMMUTABLE
+              AS $function$
+              -- Scopo: dire se un livello di accesso (di un'area o di un oggetto) arriva al
+              --   minimo che un'azione di processo o un verbo dichiara.
+              -- ⛔ L'enum config.livello_accesso e' ordinato TUTTO < LETTURA < BLOCCATO:
+              --   «arriva al minimo» e' livello <= minimo.
+              -- ⭐ Minimo BLOCCATO = nessun tetto: ogni livello arriva, anche quello
+              --   chiuso. Non e' un ramo a parte, e' lo stesso confronto.
+              -- NULL da qualunque parte vale no (fail-closed), anche senza tetto.
+              BEGIN
+                  RETURN COALESCE(p_livello <= p_livello_minimo, false);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_livello_arriva_al_minimo(config.livello_accesso, config.livello_accesso) IS
+                'Regola pura: true se un livello di accesso arriva al minimo richiesto. ⛔ L''enum livello_accesso e'' ordinato TUTTO < LETTURA < BLOCCATO: arriva se livello <= minimo. Un minimo BLOCCATO dichiara nessun tetto: ogni livello arriva, anche quello chiuso. NULL da qualunque parte -> false (fail-closed), anche senza tetto. Sede unica del confronto: la chiamano script.fn_get_permessi_effettivi_azioni per il tetto d''area di un''azione (il livello dell''area contro config.azioni_processo.livello_minimo_area; da li'' script.fn_check_azione_processo, script.fn_get_user_actions_map e il pannello permessi), i guard script.fn_guard_livello e script.fn_guard_livello_area (il livello dell''oggetto o dell''area contro il minimo del verbo), la fixture dbops.fn_pgtap_concedi_azione e il pannello permessi del backend. IMMUTABLE, INVOKER.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_livello_arriva_al_minimo(config.livello_accesso, config.livello_accesso) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_livello_arriva_al_minimo(config.livello_accesso, config.livello_accesso);

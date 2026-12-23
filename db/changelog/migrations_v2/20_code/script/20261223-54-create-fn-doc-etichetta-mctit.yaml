@@ -1,0 +1,96 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_doc_etichetta: IL NOME DI UN DOCUMENTO PER UNA FRASE, COL SUO RIPIEGO
+#   Brief: brief-db-revisione-script §4.4 (D-25; Tid 2026-12-23).
+#
+#   Tre funzioni leggevano l'etichetta da script.fn_get_stato_testata_documento e
+#   ripiegavano a mano su «initcap(codice) #id» quando la testata non c'e':
+#   script.fn_articolo_riga_contesto e i due guard delle date di consegna, con
+#   due scritture diverse dello stesso ripiego.
+#   Il ripiego non puo' entrare nel lettore: li' zero righe vuol dire «testata
+#   assente», e venti chiamanti ci contano. Sta qui, in una funzione che rende
+#   solo il testo. Il ripiego usa la parola della sorgente
+#   (config.sorgenti.etichetta), la stessa dell'etichetta piena: «Ordine #12».
+#   Chi la chiama: 20261223-55 … -57.
+#   STABLE, INVOKER, senza SET.
+# La rollback toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-54-create-fn-doc-etichetta-mctit.yaml
+
+  - changeSet:
+      id: 20261223-54-create-fn-doc-etichetta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_doc_etichetta: l'etichetta di un documento per una frase, da
+        script.fn_get_stato_testata_documento, col ripiego «<parola della sorgente> #id» se la testata
+        non c'e'. Brief: brief-db-revisione-script §4.4, D-25.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_doc_etichetta';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_doc_etichetta(
+                  p_documento  config.sorgenti.codice_interno%TYPE,
+                  -- polimorfo: l'id della testata di documenti diversi, nessuna colonna sola
+                  p_testata_id bigint)
+               RETURNS text   -- una frase composta: nessuna colonna di cui sia il riflesso
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              -- Scopo: il nome di un documento da mettere in una frase per l'operatore.
+              --   L'etichetta e' quella di script.fn_get_stato_testata_documento; se la
+              --   testata non c'e' (zero righe), la parola della sorgente e l'id.
+              DECLARE
+                  v_etichetta text;   -- composta: vedi RETURNS
+              BEGIN
+                  SELECT t.etichetta
+                    INTO v_etichetta
+                    FROM script.fn_get_stato_testata_documento(p_documento, p_testata_id) t;
+
+                  IF v_etichetta IS NULL THEN
+                      SELECT so.etichetta || ' #' || p_testata_id::text
+                        INTO v_etichetta
+                        FROM config.sorgenti so
+                       WHERE so.codice_interno = p_documento;
+                  END IF;
+
+                  RETURN v_etichetta;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_doc_etichetta(config.sorgenti.codice_interno%TYPE, bigint) IS
+                'BB: il nome di un documento da mettere in una frase per l''operatore. Rende l''etichetta di script.fn_get_stato_testata_documento («Ordine 2026/15»; il preventivo porta anche la revisione); se la testata non c''e'' ripiega sulla parola della sorgente e l''id («Ordine #12», da config.sorgenti.etichetta). NULL se l''id e'' NULL. Un codice che il lettore non gestisce solleva E_DOC_TIPO_NON_GESTITO, come il lettore. Serve a chi vuole solo il testo: chi deve sapere se la testata esiste legge il lettore, dove zero righe vuol dire assente. La leggono script.fn_articolo_riga_contesto, script.trgfn_doc_righe_guard_data_consegna e script.trgfn_doc_testata_guard_data_consegna_righe. plpgsql, STABLE, INVOKER.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_doc_etichetta(config.sorgenti.codice_interno%TYPE, bigint) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_doc_etichetta(config.sorgenti.codice_interno%TYPE, bigint);

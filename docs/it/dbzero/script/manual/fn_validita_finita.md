@@ -11,6 +11,7 @@
 > * [vendite.fn_listino_versione_ferma](/dbzero/vendite/funzioni/fn_listino_versione_ferma) — la versione di listino ferma, che la legge
 > * [script.fn_check_preventivo_accettabile](/dbzero/script/funzioni/fn_check_preventivo_accettabile) — l'accettazione del preventivo, che la legge
 > * [vendite.fn_chiudi_preventivi_scaduti](/dbzero/vendite/funzioni/fn_chiudi_preventivi_scaduti) — il job delle scadenze, che legge la forma a due argomenti
+> * [vendite.fn_versioni_listino_da_chiudere](/dbzero/vendite/funzioni/fn_versioni_listino_da_chiudere) e [catalogo.fn_articolo_righe_vive_non_ammesse](/dbzero/catalogo/funzioni/fn_articolo_righe_vive_non_ammesse) — i due lettori del listino che filtrano molte righe, con la forma a due argomenti
 >
 > Guide:
 >
@@ -49,8 +50,9 @@ La leggono anche le check d'accettazione e d'emissione del preventivo, nella for
 
 ### ⚠️ Nei filtri su molte righe, la forma a due argomenti
 
-I job che chiudono i preventivi e i contratti scaduti leggono la forma a due argomenti, e le passano la data
-operativa dentro una sottoselezione. La forma a due argomenti è una sola espressione, che il pianificatore porta
+I job che chiudono i preventivi e i contratti scaduti, l'attivazione che cerca le versioni di listino da chiudere e
+il controllo delle righe vive di un articolo leggono la forma a due argomenti, e le passano la data operativa dentro
+una sottoselezione. La forma a due argomenti è una sola espressione, che il pianificatore porta
 dentro il filtro; la sottoselezione la calcola una volta per tutta la query. La forma a un argomento, dentro un filtro
 su molte righe, chiederebbe la data operativa a ogni riga.
 
@@ -70,6 +72,7 @@ su molte righe, chiederebbe la data operativa a ogni riga.
 * 2026-12-16 — nasce, quando la versione di listino finita smette di essere uno stato e la dicono le date.
 * 2026-12-22 — nasce la forma a due argomenti, e la leggono anche le check del preventivo e i job delle scadenze,
   che prima scrivevano il confronto per conto proprio.
+* 2026-12-22 — anche i due lettori del listino che la usano dentro un filtro passano alla forma a due argomenti.
 
 ---
 

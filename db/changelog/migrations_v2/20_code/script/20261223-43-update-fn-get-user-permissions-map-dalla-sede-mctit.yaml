@@ -1,0 +1,178 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_get_user_permissions_map: LA COPIA DELLA CATENA SI RITIRA
+#   Brief: brief-db-revisione-script §4.4 (A1-11).
+#
+#   La mappa riscriveva gate, veste, super admin, override ed ereditato con un
+#   CASE suo, accanto a script.fn_resolve_livello_area. Ora aggrega le righe
+#   delle aree accese di script.fn_get_permessi_effettivi_aree (20261223-41).
+#   Il contratto non cambia: {schema_db: livello} sulle sole aree accese, {} se
+#   non ce ne sono, E_ADMIN_VALIDAZIONE su un utente NULL o <= 0.
+# La rollback rimette il corpo che il changeSet ha trovato (vivo di dbdev).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-43-update-fn-get-user-permissions-map-dalla-sede-mctit.yaml
+
+  - changeSet:
+      id: 20261223-43-update-fn-get-user-permissions-map-dalla-sede
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_user_permissions_map: aggrega script.fn_get_permessi_effettivi_aree sulle aree
+        accese, la copia della catena si ritira. Contratto invariato. Brief: brief-db-revisione-script
+        §4.4, A1-11.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_user_permissions_map(
+                  p_auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La mappa dei livelli di accesso di un utente su tutte le
+                  --   aree accese, in una chiamata: jsonb { "schema": "LIV" }.
+                  --   La catena non sta qui: sono le righe di
+                  --   script.fn_get_permessi_effettivi_aree, sede unica.
+                  -- =========================================================
+
+                  -- Guard parametro obbligatorio.
+                  IF p_auth_user_id IS NULL OR p_auth_user_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_get_user_permissions_map',
+                          'E_ADMIN_VALIDAZIONE',
+                          jsonb_build_object('p_auth_user_id', p_auth_user_id),
+                          NULL::uuid,
+                          'p_auth_user_id obbligatorio e > 0.'
+                      );
+                  END IF;
+
+                  RETURN (
+                      SELECT COALESCE(
+                                 jsonb_object_agg(e.area_schema_db, e.livello::text),
+                                 '{}'::jsonb)
+                        FROM script.fn_get_permessi_effettivi_aree(p_auth_user_id) e
+                       WHERE e.accesa
+                  );
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_user_permissions_map(anagrafiche.identita_digitali.auth_user_id%TYPE) IS
+                'La mappa dei livelli di accesso di un utente su tutte le aree accese, in una chiamata: jsonb {schema_db: livello}, {} se nessuna area e'' accesa. I livelli sono quelli di script.fn_get_permessi_effettivi_aree, sede unica della catena d''area: con una veste di sessione diversa da OPERATORE o senza veste OPERATORE utilizzabile tutte BLOCCATO, il super admin tutte TUTTO. Un''area spenta non compare. Utente NULL o <= 0 -> E_ADMIN_VALIDAZIONE. La leggono script.fn_get_user_profile, ui.fn_resolve_dashboard_config e il backend.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_get_user_permissions_map(p_auth_user_id integer)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              DECLARE
+                  v_has_identita boolean;   -- flag calcolato (fn_has_identita_attiva)
+                  v_is_super     boolean;   -- flag calcolato (fn_is_super_admin)
+                  v_ctx_ruolo    anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Mappa livello accesso per tutte le aree funzionali
+                  --   attive (single roundtrip). JSONB { "schema": "LIV", ... }.
+                  --
+                  -- Catena (context-aware dal 21-04-2026):
+                  --   1. Guard parametro obbligatorio
+                  --   2. Gate GUC: se app.ruolo_applicativo popolata e
+                  --      != OPERATORE -> v_has_identita=false, v_is_super=false
+                  --      (il CASE nel jsonb_object_agg produce BLOCCATO
+                  --      per tutte le aree).
+                  --   3. Altrimenti pre-calcolo dei due flag.
+                  --   4. Per area attiva: override, poi ereditato
+                  --      (fn_get_permessi_ereditati_aree), poi BLOCCATO.
+                  -- Rev 20260925-85: l'ereditato non si ricalcola qui (erano le
+                  -- CTE livelli_user/best_per_area): lo da' il building block,
+                  -- sede unica dello spareggio e della veste OPERATORE (D-1, D-2).
+                  -- =========================================================
+
+                  -- 1. Guard parametro obbligatorio.
+                  IF p_auth_user_id IS NULL OR p_auth_user_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_get_user_permissions_map',
+                          'E_ADMIN_VALIDAZIONE',
+                          jsonb_build_object('p_auth_user_id', p_auth_user_id),
+                          NULL::uuid,
+                          'p_auth_user_id obbligatorio e > 0.'
+                      );
+                  END IF;
+
+                  -- 2-3. Gate contesto GUC + pre-calcolo flag.
+                  v_ctx_ruolo := NULLIF(
+                      current_setting('app.ruolo_applicativo', true), ''
+                  )::config.ruolo_applicativo;
+
+                  IF v_ctx_ruolo IS NOT NULL
+                     AND v_ctx_ruolo <> 'OPERATORE'::config.ruolo_applicativo THEN
+                      -- Fail-closed: mappa produrra' BLOCCATO per ogni area.
+                      v_has_identita := false;
+                      v_is_super     := false;
+                  ELSE
+                      v_has_identita := script.fn_has_identita_attiva(
+                                            p_auth_user_id,
+                                            'OPERATORE'::config.ruolo_applicativo);
+                      v_is_super     := script.fn_is_super_admin(p_auth_user_id);
+                  END IF;
+
+                  -- 4. Aggregazione jsonb: override, poi ereditato, poi BLOCCATO.
+                  RETURN (
+                      SELECT COALESCE(
+                          jsonb_object_agg(
+                              af.schema_db,
+                              CASE
+                                  WHEN NOT v_has_identita
+                                      THEN 'BLOCCATO'
+                                  WHEN v_is_super
+                                      THEN 'TUTTO'
+                                  ELSE COALESCE(
+                                      uoa.livello,
+                                      e.livello,
+                                      'BLOCCATO'::config.livello_accesso
+                                  )::text
+                              END
+                          ),
+                          '{}'::jsonb
+                      )
+                        FROM config.aree_funzionali af
+                        LEFT JOIN config.user_override_aree uoa
+                          ON uoa.auth_user_id = p_auth_user_id
+                         AND uoa.area_id = af.id
+                         AND uoa.validita @> (SELECT script.fn_data_operativa())
+                        LEFT JOIN script.fn_get_permessi_ereditati_aree(p_auth_user_id) e
+                          ON e.area_id = af.id
+                       WHERE af.attivo = TRUE
+                  );
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_user_permissions_map(integer) IS 'Mappa dei livelli di accesso di un utente su tutte le aree attive, in una chiamata ({schema_db: livello}). Stessa catena di script.fn_resolve_livello_area: gate di contesto (veste diversa da OPERATORE -> tutto BLOCCATO), identita'' OPERATORE attiva, super admin -> TUTTO, override utente, ereditato dal profilo (script.fn_get_permessi_ereditati_aree: sola veste OPERATORE), default BLOCCATO. Rev 20260925-85 (brief-db-pgtap-permessi-ereditati, D-1 e D-2): l''ereditato non si ricalcola qui, e non conta piu'' i profili delle altre vesti dell''utente.';

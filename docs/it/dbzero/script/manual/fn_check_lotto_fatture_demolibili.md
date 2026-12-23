@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_lotto_fatture_demolibili`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,8 +13,8 @@
 >
 > * [script.fn_check_lotto_annullabile](/dbzero/script/funzioni/fn_check_lotto_annullabile) — la chiama dopo il suo motivo sullo stato del lotto
 > * [script.fn_check_lotto_riportabile_a_draft](/dbzero/script/funzioni/fn_check_lotto_riportabile_a_draft) — la chiama dopo il suo motivo sullo stato del lotto
-> * [script.fn_check_fatture_con_rettifiche](/dbzero/script/funzioni/fn_check_fatture_con_rettifiche) — il terzo motivo
-> * [script.fn_check_fatture_con_plafond_consumato](/dbzero/script/funzioni/fn_check_fatture_con_plafond_consumato) — il quarto motivo
+> * [script.fn_check_fatture_legami_fermano_pulizia](/dbzero/script/funzioni/fn_check_fatture_legami_fermano_pulizia) — il terzo e il quarto motivo, letti dai legami della fattura
+> * [vendite.fn_fatture_legami](/dbzero/vendite/funzioni/fn_fatture_legami) — i legami che quella check legge
 > * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — chi solleva il primo motivo, coi suoi `valori`
 >
 > Guide:
@@ -35,7 +35,7 @@ di dominio.
 
 ---
 
-### I quattro motivi, in quest'ordine
+### I cinque motivi, in quest'ordine
 
 1. **Fatture oltre il pre-fiscale** (`E_LOTTO_FATTURE_NON_PRE_FISCALI`). Una fattura è pre-fiscale quando il suo stato
    ha `congela_fiscale` falso nel vocabolario `config.stati_doc_fiscale`: la fotografia fiscale non è presa e il numero
@@ -43,10 +43,17 @@ di dominio.
 2. **Fatture già numerate** (`E_LOTTO_FATTURE_NUMERATE`). È ridondante col primo, e lo è di proposito: il primo si fida
    dello stato, questo guarda il numero. Una fattura numerata cancellata apre un buco nella numerazione fiscale, e quel
    danno non si ripara.
-3. **Righe già rettificate**, da `script.fn_check_fatture_con_rettifiche`.
-4. **Plafond IVA già consumato**, da `script.fn_check_fatture_con_plafond_consumato`.
+3. **Righe già rettificate** (`E_FATTURE_RIGHE_RETTIFICATE`).
+4. **Plafond IVA già consumato** (`E_FATTURE_PLAFOND_CONSUMATO`).
+5. **Altri legami che fermano** (`E_FATTURE_LEGAMI_FERMANO`): incasso, distinta, riporto, fondo dato a un'altra
+   fattura. Porta l'elenco dei legami, con «come si disfa» per ognuno.
 
-Il terzo e il quarto il numero non li copre: l'accredito e il consumo del plafond avvengono prima della numerazione.
+Il terzo, il quarto e il quinto vengono tutti da `script.fn_check_fatture_legami_fermano_pulizia`, in una chiamata sola e
+in quest'ordine. Quella check legge i legami delle fatture del lotto e tiene quelli che fermano la pulizia: che cosa
+ferma lo dice il vocabolario dei tipi di legame, non questa funzione. Per questo la nota di credito che sta nello
+stesso lotto della fattura che rettifica non blocca: le due si disfano insieme.
+
+Il numero non li copre: l'accredito e il consumo del plafond avvengono prima della numerazione.
 
 Nei primi due il `dettaglio` è quante fatture, e `valori` lo stesso numero come testo: è ciò che riempie la frase del
 messaggio quando il verbo solleva il primo motivo.
@@ -72,7 +79,8 @@ fatture risponde con un elenco vuoto.
 
 * `E_PARAMETRO_INVALIDO` — lotto assente o non positivo.
 * `E_LOTTO_FATTURE_NON_PRE_FISCALI`, `E_LOTTO_FATTURE_NUMERATE` — non li solleva: sono i codici dei suoi motivi, come
-  quelli delle due funzioni a cui delega.
+  quelli della check dei legami a cui delega (`E_FATTURE_RIGHE_RETTIFICATE`, `E_FATTURE_PLAFOND_CONSUMATO`,
+  `E_FATTURE_LEGAMI_FERMANO`).
 
 ---
 
@@ -82,6 +90,8 @@ fatture risponde con un elenco vuoto.
   frase sollevata dal verbo.
 * `vendite/test-stato-fiscale-dal-vocabolario-v1.sql` — la soglia letta dal vocabolario.
 * `vendite/test-available-actions-lotto-v1.sql` — i motivi visti dalle azioni del lotto.
+* `vendite/test-riporta-lotto-a-draft-v1.sql` — il lotto con una riga rettificata, costruito.
+* `vendite/test-reset-fattura-plafond-consumato-v1.sql` — il lotto con una fattura che ha consumato plafond.
 
 ---
 
@@ -92,6 +102,9 @@ fatture risponde con un elenco vuoto.
 * 2026-11-12 — la soglia si legge dal flag `congela_fiscale` invece che da un elenco di stati.
 * 2026-12-22 — diventa la sede di tutti e quattro i motivi sulle fatture, che le due check del lotto ripetevano, e
   prende il nome che dice che cosa guarda; ogni motivo porta i suoi `valori`.
+* 2026-12-23 — il terzo e il quarto motivo vengono da una check sola, che legge i legami della fattura; le due check
+  di prima, una per motivo, sono ritirate. Codici, frasi e ordine restano quelli.
+* 2026-12-23 — dalla stessa check arriva un quinto motivo, generico, per gli altri legami che fermano.
 
 ---
 

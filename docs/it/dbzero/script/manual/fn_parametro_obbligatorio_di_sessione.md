@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_parametro_obbligatorio_di_sessione`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,6 +10,7 @@
 > * [script.fn_stato_proposto_id](/dbzero/script/funzioni/fn_stato_proposto_id) — lo stato proposto
 > * [script.fn_tipo_contatto_proposto_id](/dbzero/script/funzioni/fn_tipo_contatto_proposto_id) — il tipo di contatto proposto
 > * [anagrafiche.fn_garanzia_tipo_proposto](/dbzero/anagrafiche/funzioni/fn_garanzia_tipo_proposto) — il tipo di garanzia proposto
+> * [script.fn_parametro_riga_proposta_id](/dbzero/script/funzioni/fn_parametro_riga_proposta_id) — il giudizio sul valore letto: nomina una riga?
 >
 > Guide:
 >
@@ -32,7 +33,7 @@ Chi chiede si dichiara nel secondo argomento: vale per gli override «per funzio
 | il parametro non esiste | lo ferma la cascata, con `E_ERRORE_PARAMETRI_TABELLA` |
 | il valore è vuoto o di soli spazi | `E_CONFIG_MANCANTE`, col codice del parametro |
 
-Non c'è un valore di ripiego. Che cosa il valore indica (uno stato, un tipo, un codice di catalogo) lo giudica chi la chiama.
+Non c'è un valore di ripiego. Che cosa il valore indica (uno stato, un tipo, un codice di catalogo) lo giudica chi la chiama, con `script.fn_parametro_riga_proposta_id`.
 
 ---
 
@@ -44,7 +45,7 @@ Le funzioni del **valore proposto** leggono da un parametro il codice da scriver
 * `script.fn_tipo_contatto_proposto_id` — `TIPO_CONTATTO_PROPOSTO`;
 * `anagrafiche.fn_garanzia_tipo_proposto` — `GARANZIA_TIPO_PROPOSTO`.
 
-Una funzione nuova della stessa famiglia passa da qui, e non riscrive la lettura né il rifiuto.
+Una funzione nuova della stessa famiglia passa da qui per la lettura e da `script.fn_parametro_riga_proposta_id` per il giudizio, e non riscrive né l'una né l'altro.
 
 ---
 

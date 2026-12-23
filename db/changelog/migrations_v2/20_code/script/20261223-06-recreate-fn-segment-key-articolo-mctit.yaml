@@ -1,0 +1,1944 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_segment_key: L'ARTICOLO ENTRA NEL COSTRUTTORE DELLA CHIAVE
+#   Brief: brief-db-revisione-script §4.4 (EH-2; D-SU-3 e D-SU-4, Tid 2026-12-23).
+#
+# -- PERCHE' -----------------------------------------------------
+#   La chiave del push dice <sorgente>:<uid>[:R:<riga>][:A:<articolo>][:D:<giorno>],
+#   ma il costruttore ne scriveva tre pezzi su quattro: il pezzo :A: lo componeva a
+#   mano vendite.fn_contratto_canone_pezzi, infilandolo nell'uid che passava. Il
+#   «solo costruttore» non lo era.
+#
+# -- CHE COSA FA -------------------------------------------------
+#   1. Il parametro p_articolo, in coda alla firma con DEFAULT NULL: nessun
+#      chiamante di oggi cambia. Il pezzo sta fra la riga e il giorno, dov'era.
+#   2. Il cambio di firma senza togliere chi legge. Sette oggetti dipendono dal
+#      costruttore in pg_depend (tre funzioni BEGIN ATOMIC e quattro viste di
+#      vendite), e sopra di loro altre viste. Invece di toglierli tutti:
+#        a. il costruttore di prima cambia nome (i dipendenti lo seguono per oid);
+#        b. nasce quello nuovo, il solo con questo nome;
+#        c. i sette si rimpiazzano con CREATE OR REPLACE e lo STESSO testo, che ora
+#           si lega al nuovo: colonne, COMMENT, GRANT, opzioni e chi li legge
+#           restano dove sono;
+#        d. si toglie quello di prima. Se un dipendente fosse rimasto indietro la
+#           DROP si fermerebbe: e' il controllo del passo c.
+#      Testo dei sette: i CREATE di 20261218-21 (firme ancorate, corpi vivi),
+#      l'ultimo YAML di ciascuno.
+#   Le funzioni plpgsql che chiamano il costruttore lo risolvono per nome a ogni
+#   esecuzione: non si toccano. Chi passa l'articolo: 20261223-07.
+#
+# ⛔ Ogni CREATE ... BEGIN ATOMIC sta in un change suo: pgjdbc la esegue intera solo
+#   se e' sola nel testo.
+# La rollback fa lo stesso giro al contrario, col costruttore a quattro parametri di
+# 20261218-20.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-06-recreate-fn-segment-key-articolo-mctit.yaml
+
+  - changeSet:
+      id: 20261223-06-recreate-fn-segment-key-articolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_segment_key: parametro p_articolo in coda (il pezzo :A: della chiave lo scrive il
+        costruttore). Il costruttore di prima cambia nome, i sette dipendenti registrati si rimpiazzano
+        con lo stesso testo, poi si toglie. Brief: brief-db-revisione-script §4.4, EH-2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Il costruttore di prima cambia nome finche' i suoi dipendenti registrati non
+              -- sono passati al nuovo: lo toglie l'ultimo change di questo changeSet.
+              ALTER FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE) RENAME TO fn_segment_key_ritirata;
+
+              CREATE FUNCTION script.fn_segment_key(
+                  p_sorgente config.sorgenti.codice_interno%TYPE,
+                  -- testo, non sorgente_uid%TYPE (uuid): l'uid del documento in testo
+                  p_uid      text,
+                  -- l'id della riga del documento: polimorfo (righe di tabelle diverse)
+                  p_riga     bigint DEFAULT NULL,
+                  -- il giorno d'inizio di cio' che la riga addebita (contratti: il pezzo di
+                  -- canone, l'addebito una tantum): competenza_dal della riga che nasce
+                  p_dal      vendite.commesse_attivita.competenza_dal%TYPE DEFAULT NULL,
+                  -- l'articolo di cio' che si addebita, quando non c'e' una riga del documento
+                  -- a dirlo (contratti: la quota fissa del listino)
+                  p_articolo catalogo.articoli.id%TYPE DEFAULT NULL)
+              RETURNS vendite.commesse_attivita.segment_key%TYPE
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: costruire la chiave d'idempotenza del push di un
+              --   documento verso la commessa: <sorgente>:<uid>[:R:<riga>]
+              --   [:A:<articolo>][:D:<AAAA-MM-DD>]. Il SOLO costruttore
+              --   (regola del 2): nessun chiamante compone un pezzo a mano.
+              -- Parametri: p_sorgente il codice della sorgente (ORDINE_VENDITA,
+              --   DDT_VENDITA, PREVENTIVO, CONTRATTO, ATTIVITA_CONSUMI); p_uid
+              --   l'uid della testata; p_riga, p_dal e p_articolo facoltativi.
+              --   p_dal e' il giorno, non il mese: due pezzi di canone che
+              --   cominciano nello stesso mese devono avere chiavi diverse.
+              --   p_articolo e' in coda alla firma e in mezzo alla chiave: il
+              --   giorno resta l'ultimo pezzo, e chi cerca i pezzi di una quota
+              --   li trova per prefisso.
+              -- ⚠️ La chiave scrive ogni pezzo che riceve: chi ha la riga e non
+              --   vuole l'articolo nella chiave non lo passa.
+              -- ⚠️ STABLE e non IMMUTABLE: to_char lo e'. Nessun SET: il
+              --   planner la espande in linea.
+              -- ⚠️ I suffissi (#CMP:<componente> del kit, #RET:<...> della
+              --   rettifica, #STO[:<n>] dello storno) li aggiunge chi scrive quella riga, alla chiave
+              --   che riceve da qui.
+              -- =========================================================
+              SELECT p_sorgente || ':' || p_uid
+                     || COALESCE(':R:' || p_riga::text, '')
+                     || COALESCE(':A:' || p_articolo::text, '')
+                     || COALESCE(':D:' || to_char(p_dal, 'YYYY-MM-DD'), '');
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE, catalogo.articoli.id%TYPE) IS
+                'La chiave d''idempotenza del push verso la commessa: <sorgente>:<uid>[:R:<riga>][:A:<articolo>][:D:<AAAA-MM-DD>], col codice della sorgente come prefisso. p_dal e'' il giorno d''inizio di cio'' che la riga addebita (il pezzo di canone, l''addebito una tantum di un contratto): due pezzi che cominciano nello stesso mese hanno chiavi diverse. p_articolo e'' l''articolo di cio'' che si addebita quando nessuna riga del documento lo dice (la quota fissa del listino di un contratto); la chiave scrive ogni pezzo che riceve. E'' il solo costruttore della chiave: nessun chiamante ne compone un pezzo a mano; i suffissi (#CMP:<componente>, #RET:<...>, #STO[:<n>]) li aggiunge chi scrive la riga. LANGUAGE sql STABLE senza SET: si espande in linea.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE, catalogo.articoli.id%TYPE) TO zeroerp_app;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_partite_merce(
+                  -- array espliciti: `colonna%TYPE[]` in firma e' un errore di sintassi;
+                  -- gli elementi sono vendite.ddt.id e vendite.ordini.id
+                  p_ddt_ids    bigint[] DEFAULT NULL::bigint[],
+                  p_ordine_ids bigint[] DEFAULT NULL::bigint[])
+               RETURNS TABLE(
+                  -- nudi (consegnato, reso, in_riconsegna, tenuti, fatturato_merce, fatturato_da_ordine, fatturato, misurabile, differenza, stato, e_riconsegna, sospetto_duplicato_ordine, rettificato, riconsegna_quota_nuova): valori calcolati o polimorfi: nessuna colonna di cui siano il riflesso
+                  ddt_riga_id               vendite.ddt_righe.id%TYPE,
+                  ddt_id                    vendite.ddt.id%TYPE,
+                  ddt_uid                   vendite.ddt.uid%TYPE,
+                  articolo_id               vendite.ddt_righe.articolo_id%TYPE,
+                  is_composito              catalogo.articoli.is_composito%TYPE,
+                  ordine_riga_id            vendite.ordini_righe.id%TYPE,
+                  ordine_id                 vendite.ordini_righe.ordine_id%TYPE,
+                  origine                   config.sorgenti.codice_interno%TYPE,
+                  fatturabile               config.causali_trasporto.fatturabile%TYPE,
+                  consegnato                numeric,
+                  reso                      numeric,
+                  in_riconsegna             numeric,
+                  tenuti                    numeric,
+                  fatturato_merce           numeric,
+                  fatturato_da_ordine       numeric,
+                  fatturato                 numeric,
+                  misurabile                boolean,
+                  differenza                numeric,
+                  stato                     character varying,
+                  e_riconsegna              boolean,
+                  sospetto_duplicato_ordine boolean,
+                  rettificato               numeric,
+                  riconsegna_quota_nuova    numeric)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+               WITH semi AS MATERIALIZED (
+                        SELECT dr.id AS ddt_riga_id
+                          FROM vendite.ddt_righe dr
+                         WHERE (dr.ddt_id = ANY (fn_partite_merce.p_ddt_ids))
+                       UNION
+                        SELECT f.ddt_riga_id
+                          FROM (vendite.ordini_righe_fulfillment f
+                            JOIN vendite.ordini_righe orr_1 ON ((orr_1.id = f.ordine_riga_id)))
+                         WHERE (orr_1.ordine_id = ANY (fn_partite_merce.p_ordine_ids))
+                       ), r1 AS MATERIALIZED (
+                        SELECT f2.ddt_riga_id
+                          FROM vendite.ordini_righe_fulfillment f2
+                         WHERE (f2.ordine_riga_id IN ( SELECT min(f.ordine_riga_id) AS min
+                                  FROM vendite.ordini_righe_fulfillment f
+                                 WHERE (f.ddt_riga_id IN ( SELECT s.ddt_riga_id
+                                          FROM semi s))
+                                 GROUP BY f.ddt_riga_id))
+                       ), chiusura AS MATERIALIZED (
+                        SELECT s.ddt_riga_id
+                          FROM semi s
+                       UNION
+                        SELECT r_1.ddt_riga_id
+                          FROM r1 r_1
+                       ), origini AS MATERIALIZED (
+                        SELECT c.ddt_riga_id
+                          FROM chiusura c
+                       UNION
+                        SELECT rr.ddt_riga_id
+                          FROM (vendite.resi_righe_riconsegne rc
+                            JOIN vendite.resi_righe rr ON ((rr.id = rc.resi_riga_id)))
+                         WHERE (rc.ddt_riga_id IN ( SELECT c.ddt_riga_id
+                                  FROM chiusura c))
+                       ), nature_merce AS MATERIALIZED (
+                        SELECT nv.id
+                          FROM config.nature_vendita nv
+                         WHERE script.fn_natura_e_merce(nv.id)
+                       ), dr_in AS MATERIALIZED (
+                        SELECT dr.id,
+                           dr.ddt_id,
+                           dr.articolo_id,
+                           dr.quantita
+                          FROM (vendite.ddt_righe dr
+                            JOIN chiusura c ON ((c.ddt_riga_id = dr.id)))
+                         WHERE ((dr.attivo IS TRUE) AND (dr.natura_vendita_id IN ( SELECT nm.id
+                                  FROM nature_merce nm)) AND (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))))
+                       UNION ALL
+                        SELECT dr.id,
+                           dr.ddt_id,
+                           dr.articolo_id,
+                           dr.quantita
+                          FROM vendite.ddt_righe dr
+                         WHERE ((dr.attivo IS TRUE) AND (dr.natura_vendita_id IN ( SELECT nm.id
+                                  FROM nature_merce nm)) AND ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       ), riconsegne_in AS MATERIALIZED (
+                        SELECT rr.ddt_riga_id AS ddt_riga_origine,
+                           rc.ddt_riga_id AS ddt_riga_nuova,
+                           rc.qta
+                          FROM ((vendite.resi_righe_riconsegne rc
+                            JOIN vendite.resi_righe rr ON ((rr.id = rc.resi_riga_id)))
+                            JOIN origini o_1 ON ((o_1.ddt_riga_id = rr.ddt_riga_id)))
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       UNION ALL
+                        SELECT rr.ddt_riga_id,
+                           rc.ddt_riga_id,
+                           rc.qta
+                          FROM (vendite.resi_righe_riconsegne rc
+                            JOIN vendite.resi_righe rr ON ((rr.id = rc.resi_riga_id)))
+                         WHERE ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))
+                       ), fulfillment_in AS MATERIALIZED (
+                        SELECT f.ddt_riga_id,
+                           f.ordine_riga_id
+                          FROM (vendite.ordini_righe_fulfillment f
+                            JOIN chiusura c ON ((c.ddt_riga_id = f.ddt_riga_id)))
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       UNION ALL
+                        SELECT f.ddt_riga_id,
+                           f.ordine_riga_id
+                          FROM vendite.ordini_righe_fulfillment f
+                         WHERE ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))
+                       ), resi_in AS MATERIALIZED (
+                        SELECT e.ddt_riga_id,
+                           e.quantita
+                          FROM (vendite.vw_resi_righe_effettive e
+                            JOIN chiusura c ON ((c.ddt_riga_id = e.ddt_riga_id)))
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       UNION ALL
+                        SELECT e.ddt_riga_id,
+                           e.quantita
+                          FROM vendite.vw_resi_righe_effettive e
+                         WHERE ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))
+                       ), ddt_in AS MATERIALIZED (
+                        SELECT DISTINCT dr.ddt_id
+                          FROM dr_in dr
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       ), chiavi_af AS MATERIALIZED (
+                        SELECT script.fn_segment_key('DDT_VENDITA'::character varying, (d.uid)::text, dr.id) AS k
+                          FROM ((origini o_1
+                            JOIN vendite.ddt_righe dr ON ((dr.id = o_1.ddt_riga_id)))
+                            JOIN vendite.ddt d ON ((d.id = dr.ddt_id)))
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       UNION
+                        SELECT script.fn_segment_key('ORDINE_VENDITA'::character varying, (od.uid)::text, orr_1.id) AS "varchar"
+                          FROM ((fulfillment_in f
+                            JOIN vendite.ordini_righe orr_1 ON ((orr_1.id = f.ordine_riga_id)))
+                            JOIN vendite.ordini od ON ((od.id = orr_1.ordine_id)))
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       ), af AS MATERIALIZED (
+                        SELECT a.corsia,
+                           a.riga_id,
+                           a.tipo_movimento,
+                           a.quantita,
+                           a.misurabile
+                          FROM vendite.fn_af_merce_per_riga(( SELECT COALESCE(array_agg(c.k), '{}'::character varying[]) AS "coalesce"
+                                  FROM chiavi_af c)) a(corsia, riga_id, tipo_movimento, quantita, misurabile, da_componenti, voci)
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       UNION ALL
+                        SELECT a.corsia,
+                           a.riga_id,
+                           a.tipo_movimento,
+                           a.quantita,
+                           a.misurabile
+                          FROM vendite.fn_af_merce_per_riga(NULL::character varying[]) a(corsia, riga_id, tipo_movimento, quantita, misurabile, da_componenti, voci)
+                         WHERE ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))
+                       ), ponte_riga AS (
+                        SELECT ri.ddt_riga_origine,
+                           ri.ddt_riga_nuova,
+                           d_new.data AS ddt_nuovo_data,
+                           sm_n.merce_partita AS emesso,
+                           sum(ri.qta) AS qta
+                          FROM (((riconsegne_in ri
+                            JOIN vendite.ddt_righe dr_new ON ((dr_new.id = ri.ddt_riga_nuova)))
+                            JOIN vendite.ddt d_new ON ((d_new.id = dr_new.ddt_id)))
+                            JOIN script.vw_stati_doc_ddt_merce_partita sm_n ON ((sm_n.id = d_new.stato_doc_ddt_id)))
+                         GROUP BY ri.ddt_riga_origine, ri.ddt_riga_nuova, d_new.data, sm_n.merce_partita
+                       ), ponte AS (
+                        SELECT p.ddt_riga_origine,
+                           COALESCE(sum(p.qta) FILTER (WHERE p.emesso), (0)::numeric) AS riconsegnato,
+                           COALESCE(sum(p.qta) FILTER (WHERE (NOT p.emesso)), (0)::numeric) AS in_riconsegna
+                          FROM ponte_riga p
+                         GROUP BY p.ddt_riga_origine
+                       ), acc_origine AS (
+                        SELECT DISTINCT p.ddt_riga_origine,
+                           GREATEST((0)::numeric, (- COALESCE(ret.quantita, (0)::numeric))) AS accreditato
+                          FROM (ponte_riga p
+                            LEFT JOIN af ret ON ((((ret.corsia)::text = 'DDT_VENDITA'::text) AND (ret.riga_id = p.ddt_riga_origine) AND ((ret.tipo_movimento)::text = 'RETTIFICA'::text))))
+                       ), migra AS (
+                        SELECT p.ddt_riga_nuova,
+                           p.ddt_riga_origine,
+                           GREATEST((0)::numeric, LEAST(p.qta, (a.accreditato - COALESCE(sum(p.qta) OVER (PARTITION BY p.ddt_riga_origine ORDER BY p.ddt_nuovo_data, p.ddt_riga_nuova ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), (0)::numeric)))) AS quota
+                          FROM (ponte_riga p
+                            JOIN acc_origine a ON ((a.ddt_riga_origine = p.ddt_riga_origine)))
+                         WHERE p.emesso
+                       ), migra_origine AS (
+                        SELECT m.ddt_riga_origine,
+                           sum(m.quota) AS quota_migrata
+                          FROM migra m
+                         GROUP BY m.ddt_riga_origine
+                       ), migra_nuova AS (
+                        SELECT m.ddt_riga_nuova,
+                           sum(m.quota) AS quota_nuova
+                          FROM migra m
+                         GROUP BY m.ddt_riga_nuova
+                       ), riga AS (
+                        SELECT dr.id AS ddt_riga_id,
+                           dr.ddt_id,
+                           d.uid AS ddt_uid,
+                           d.data AS ddt_data,
+                           dr.articolo_id,
+                           COALESCE(art.is_composito, false) AS is_composito,
+                           (EXISTS ( SELECT 1
+                                  FROM vendite.resi_righe_riconsegne rc
+                                 WHERE (rc.ddt_riga_id = dr.id))) AS e_riconsegna,
+                           COALESCE(mn.quota_nuova, (0)::numeric) AS quota_nuova,
+                           (((
+                               CASE
+                                   WHEN (EXISTS ( SELECT 1
+                                      FROM vendite.resi_righe_riconsegne rc
+                                     WHERE (rc.ddt_riga_id = dr.id))) THEN COALESCE(mn.quota_nuova, (0)::numeric)
+                                   ELSE dr.quantita
+                               END + COALESCE(pt.riconsegnato, (0)::numeric)) - COALESCE(mo.quota_migrata, (0)::numeric)))::numeric(18,6) AS consegnato,
+                           COALESCE(pt.in_riconsegna, (0)::numeric) AS in_riconsegna,
+                           COALESCE(caus.fatturabile, false) AS fatturabile
+                          FROM (((((((dr_in dr
+                            JOIN vendite.ddt d ON ((d.id = dr.ddt_id)))
+                            JOIN script.vw_stati_doc_ddt_merce_partita sm ON ((sm.id = d.stato_doc_ddt_id)))
+                            JOIN catalogo.articoli art ON ((art.id = dr.articolo_id)))
+                            LEFT JOIN config.causali_trasporto caus ON ((caus.id = d.causale_trasporto_id)))
+                            LEFT JOIN ponte pt ON ((pt.ddt_riga_origine = dr.id)))
+                            LEFT JOIN migra_origine mo ON ((mo.ddt_riga_origine = dr.id)))
+                            LEFT JOIN migra_nuova mn ON ((mn.ddt_riga_nuova = dr.id)))
+                         WHERE sm.merce_partita
+                       ), orig AS (
+                        SELECT f.ddt_riga_id,
+                           count(DISTINCT f.ordine_riga_id) AS n_origini,
+                           min(f.ordine_riga_id) AS ordine_riga_id
+                          FROM fulfillment_in f
+                         GROUP BY f.ddt_riga_id
+                       ), articoli_ordinati_per_ddt AS MATERIALIZED (
+                        SELECT DISTINCT dr2.ddt_id,
+                           orr_ord.articolo_id
+                          FROM ((((ddt_in k
+                            JOIN vendite.ddt_righe dr2 ON ((dr2.ddt_id = k.ddt_id)))
+                            JOIN vendite.ordini_righe_fulfillment f2 ON ((f2.ddt_riga_id = dr2.id)))
+                            JOIN vendite.ordini_righe orr_ful ON ((orr_ful.id = f2.ordine_riga_id)))
+                            JOIN vendite.ordini_righe orr_ord ON ((orr_ord.ordine_id = orr_ful.ordine_id)))
+                         WHERE ((dr2.attivo IS TRUE) AND (orr_ord.attivo IS TRUE) AND (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))))
+                       UNION
+                        SELECT DISTINCT dr2.ddt_id,
+                           orr_ord.articolo_id
+                          FROM (((vendite.ddt_righe dr2
+                            JOIN vendite.ordini_righe_fulfillment f2 ON ((f2.ddt_riga_id = dr2.id)))
+                            JOIN vendite.ordini_righe orr_ful ON ((orr_ful.id = f2.ordine_riga_id)))
+                            JOIN vendite.ordini_righe orr_ord ON ((orr_ord.ordine_id = orr_ful.ordine_id)))
+                         WHERE ((dr2.attivo IS TRUE) AND (orr_ord.attivo IS TRUE) AND ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       ), sospetto AS MATERIALIZED (
+                        SELECT dr.id AS ddt_riga_id
+                          FROM (vendite.ddt_righe dr
+                            JOIN articoli_ordinati_per_ddt k ON (((k.ddt_id = dr.ddt_id) AND (k.articolo_id = dr.articolo_id))))
+                         WHERE (NOT (EXISTS ( SELECT 1
+                                  FROM vendite.ordini_righe_fulfillment f
+                                 WHERE (f.ddt_riga_id = dr.id))))
+                       ), res AS (
+                        SELECT e.ddt_riga_id,
+                           sum(e.quantita) AS reso
+                          FROM resi_in e
+                         GROUP BY e.ddt_riga_id
+                       ), alloc AS (
+                        SELECT r_1.ddt_riga_id,
+                           GREATEST((0)::numeric, LEAST(r_1.consegnato, (COALESCE(fo.quantita, (0)::numeric) - COALESCE(sum(r_1.consegnato) OVER (PARTITION BY o_1.ordine_riga_id ORDER BY r_1.ddt_data, r_1.ddt_riga_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), (0)::numeric)))) AS fatturato_da_ordine,
+                           COALESCE(fo.misurabile, true) AS ord_misurabile
+                          FROM ((riga r_1
+                            JOIN orig o_1 ON ((o_1.ddt_riga_id = r_1.ddt_riga_id)))
+                            LEFT JOIN af fo ON ((((fo.corsia)::text = 'ORDINE_VENDITA'::text) AND (fo.riga_id = o_1.ordine_riga_id) AND ((fo.tipo_movimento)::text = 'NORMALE'::text))))
+                         WHERE (NOT r_1.e_riconsegna)
+                       )
+                SELECT r.ddt_riga_id,
+                   r.ddt_id,
+                   r.ddt_uid,
+                   r.articolo_id,
+                   r.is_composito,
+                   o.ordine_riga_id,
+                   orr.ordine_id,
+                   (
+                       CASE
+                           WHEN (o.ddt_riga_id IS NULL) THEN 'NESSUNA'::text
+                           WHEN (o.n_origini > 1) THEN 'MULTIPLA'::text
+                           ELSE 'ORDINE_VENDITA'::text
+                       END)::character varying AS origine,
+                   r.fatturabile,
+                   r.consegnato,
+                   COALESCE(res.reso, (0)::numeric) AS reso,
+                   r.in_riconsegna,
+                   v.tenuti,
+                   COALESCE(fd.quantita, (0)::numeric) AS fatturato_merce,
+                   COALESCE(al.fatturato_da_ordine, (0)::numeric) AS fatturato_da_ordine,
+                   v.fatturato,
+                   v.misurabile,
+                       CASE
+                           WHEN (w.conta_fatturazione AND v.misurabile AND ((NOT r.e_riconsegna) OR (r.quota_nuova > (0)::numeric))) THEN w.saldo
+                           ELSE NULL::numeric
+                       END AS differenza,
+                   (
+                       CASE
+                           WHEN (r.e_riconsegna AND (r.quota_nuova <= (0)::numeric)) THEN 'RICONSEGNA'::text
+                           WHEN (NOT w.conta_fatturazione) THEN 'NON_FATTURABILE'::text
+                           WHEN (NOT v.misurabile) THEN 'NON_MISURABILE'::text
+                           WHEN (w.saldo > (0)::numeric) THEN 'DA_FATTURARE'::text
+                           WHEN (w.saldo < (0)::numeric) THEN 'DA_ACCREDITARE'::text
+                           ELSE 'PAREGGIATA'::text
+                       END)::character varying AS stato,
+                   r.e_riconsegna,
+                   (sos.ddt_riga_id IS NOT NULL) AS sospetto_duplicato_ordine,
+                   COALESCE(fr.quantita, (0)::numeric) AS rettificato,
+                   r.quota_nuova AS riconsegna_quota_nuova
+                  FROM (((((((((riga r
+                    LEFT JOIN orig o ON ((o.ddt_riga_id = r.ddt_riga_id)))
+                    LEFT JOIN vendite.ordini_righe orr ON ((orr.id = o.ordine_riga_id)))
+                    LEFT JOIN res ON ((res.ddt_riga_id = r.ddt_riga_id)))
+                    LEFT JOIN sospetto sos ON ((sos.ddt_riga_id = r.ddt_riga_id)))
+                    LEFT JOIN alloc al ON ((al.ddt_riga_id = r.ddt_riga_id)))
+                    LEFT JOIN af fd ON ((((fd.corsia)::text = 'DDT_VENDITA'::text) AND (fd.riga_id = r.ddt_riga_id) AND ((fd.tipo_movimento)::text = 'NORMALE'::text))))
+                    LEFT JOIN af fr ON ((((fr.corsia)::text = 'DDT_VENDITA'::text) AND (fr.riga_id = r.ddt_riga_id) AND ((fr.tipo_movimento)::text = 'RETTIFICA'::text))))
+                    CROSS JOIN LATERAL ( SELECT (r.consegnato - COALESCE(res.reso, (0)::numeric)) AS tenuti,
+                           ((COALESCE(fd.quantita, (0)::numeric) + COALESCE(al.fatturato_da_ordine, (0)::numeric)) + COALESCE(fr.quantita, (0)::numeric)) AS fatturato,
+                           (COALESCE(fd.misurabile, true) AND COALESCE(al.ord_misurabile, true) AND COALESCE(fr.misurabile, true)) AS misurabile) v)
+                    CROSS JOIN LATERAL ( SELECT (r.fatturabile OR (v.fatturato > (0)::numeric)) AS conta_fatturazione,
+                           (v.tenuti - v.fatturato) AS saldo) w)
+                 WHERE (((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)) OR (r.ddt_id = ANY (fn_partite_merce.p_ddt_ids)) OR (orr.ordine_id = ANY (fn_partite_merce.p_ordine_ids)));
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_ddt_push_diagnosi(
+                  p_ddt_id vendite.ddt.id%TYPE DEFAULT NULL::bigint)
+               RETURNS TABLE(
+                  -- nudi (motivo_rank, motivo, segment, quantita_push): valori calcolati o polimorfi: nessuna colonna di cui siano il riflesso
+                  ddt_id             vendite.ddt.id%TYPE,
+                  riga_id            vendite.ddt_righe.id%TYPE,
+                  motivo_rank        integer,
+                  motivo             text,
+                  billing_account_id anagrafiche.billing_account.id%TYPE,
+                  ordine_riga_id     vendite.ordini_righe.id%TYPE,
+                  segment            text,
+                  quantita_push      numeric)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+               WITH docs AS (
+                        SELECT d.id,
+                           d.uid,
+                           d.stato_doc_ddt_id,
+                           d.causale_trasporto_id,
+                           d.billing_account_id,
+                           d.sorgente_tipo_id,
+                           d.sorgente_uid,
+                           d.sorgente_id
+                          FROM vendite.ddt d
+                         WHERE (d.id = fn_ddt_push_diagnosi.p_ddt_id)
+                       UNION ALL
+                        SELECT d.id,
+                           d.uid,
+                           d.stato_doc_ddt_id,
+                           d.causale_trasporto_id,
+                           d.billing_account_id,
+                           d.sorgente_tipo_id,
+                           d.sorgente_uid,
+                           d.sorgente_id
+                          FROM vendite.ddt d
+                         WHERE (fn_ddt_push_diagnosi.p_ddt_id IS NULL)
+                       ), pm AS MATERIALIZED (
+                        SELECT p.ddt_riga_id,
+                           p.differenza,
+                           p.stato
+                          FROM vendite.fn_partite_merce(
+                               CASE
+                                   WHEN (fn_ddt_push_diagnosi.p_ddt_id IS NULL) THEN NULL::bigint[]
+                                   ELSE ARRAY[fn_ddt_push_diagnosi.p_ddt_id]
+                               END, NULL::bigint[]) p(ddt_riga_id, ddt_id, ddt_uid, articolo_id, is_composito, ordine_riga_id, ordine_id, origine, fatturabile, consegnato, reso, in_riconsegna, tenuti, fatturato_merce, fatturato_da_ordine, fatturato, misurabile, differenza, stato, e_riconsegna, sospetto_duplicato_ordine, rettificato, riconsegna_quota_nuova)
+                       ), righe AS (
+                        SELECT d.id AS d_id,
+                           d.uid AS d_uid,
+                           d.stato_doc_ddt_id,
+                           d.causale_trasporto_id,
+                           d.billing_account_id AS d_ba,
+                           d.sorgente_tipo_id AS d_src_tipo,
+                           d.sorgente_uid AS d_src_uid,
+                           d.sorgente_id AS d_src_id,
+                           dr.id AS dr_id,
+                           dr.quantita,
+                           (script.fn_natura_e_merce(dr.natura_vendita_id) IS FALSE) AS e_onere
+                          FROM (docs d
+                            JOIN vendite.ddt_righe dr ON (((dr.ddt_id = d.id) AND (dr.attivo IS TRUE))))
+                       ), src AS MATERIALIZED (
+                        SELECT r.dr_id,
+                               CASE
+                                   WHEN (s.src_ordine_riga_id IS NOT NULL) THEN s.src_fatturazione_trigger
+                                   WHEN r.e_onere THEN vendite.fn_ddt_trigger_ordine_testata(r.d_src_tipo, r.d_src_uid, r.d_src_id)
+                                   ELSE NULL::character varying
+                               END AS src_fatturazione_trigger,
+                           s.src_ordine_riga_id
+                          FROM (righe r
+                            LEFT JOIN LATERAL ( SELECT o.fatturazione_trigger AS src_fatturazione_trigger,
+                                   orr.id AS src_ordine_riga_id
+                                  FROM ((vendite.ordini_righe_fulfillment ful
+                                    JOIN vendite.ordini_righe orr ON ((orr.id = ful.ordine_riga_id)))
+                                    JOIN vendite.ordini o ON ((o.id = orr.ordine_id)))
+                                 WHERE (ful.ddt_riga_id = r.dr_id)
+                                 ORDER BY ful.id
+                                LIMIT 1) s ON (true))
+                       ), ba_vis AS MATERIALIZED (
+                        SELECT b.id
+                          FROM anagrafiche.billing_account b
+                         WHERE (b.id IN ( SELECT DISTINCT r.d_ba
+                                  FROM righe r
+                                 WHERE (r.d_ba IS NOT NULL)))
+                       ), cand AS (
+                        SELECT r.d_id,
+                           r.dr_id,
+                           ba.id AS ba_id,
+                           s.src_ordine_riga_id,
+                           sdd.codice_interno AS sdd_cod,
+                           sdd.ordine AS sdd_ord,
+                           sdd.is_abortito AS sdd_abort,
+                           caus.fatturabile AS caus_fatt,
+                           s.src_fatturazione_trigger AS trg,
+                           sdd_trg.ordine AS trg_ord,
+                           pm.ddt_riga_id AS pm_presente,
+                           pm.stato AS pm_stato,
+                           r.e_onere,
+                           script.fn_get_stato_push_segment(script.fn_segment_key('DDT_VENDITA'::character varying, (r.d_uid)::text, r.dr_id)) AS segment,
+                               CASE
+                                   WHEN r.e_onere THEN r.quantita
+                                   ELSE GREATEST((0)::numeric, LEAST(r.quantita, COALESCE(pm.differenza, (0)::numeric)))
+                               END AS qta_push
+                          FROM ((((((righe r
+                            JOIN config.stati_doc_ddt sdd ON ((sdd.id = r.stato_doc_ddt_id)))
+                            LEFT JOIN src s ON ((s.dr_id = r.dr_id)))
+                            LEFT JOIN config.causali_trasporto caus ON ((caus.id = r.causale_trasporto_id)))
+                            LEFT JOIN pm ON ((pm.ddt_riga_id = r.dr_id)))
+                            LEFT JOIN ba_vis ba ON ((ba.id = r.d_ba)))
+                            LEFT JOIN config.stati_doc_ddt sdd_trg ON (((sdd_trg.codice_interno)::text = (s.src_fatturazione_trigger)::text)))
+                       ), diag AS (
+                        SELECT c.d_id,
+                           c.dr_id,
+                           c.ba_id,
+                           c.src_ordine_riga_id,
+                           c.sdd_cod,
+                           c.sdd_ord,
+                           c.sdd_abort,
+                           c.caus_fatt,
+                           c.trg,
+                           c.trg_ord,
+                           c.pm_presente,
+                           c.pm_stato,
+                           c.e_onere,
+                           c.segment,
+                           c.qta_push,
+                           ( SELECT r.rank
+                                  FROM ( VALUES (1,c.sdd_abort), (1,((c.sdd_cod)::text = 'RESO'::text)), (2,(c.caus_fatt IS NOT TRUE)), (3,(c.ba_id IS NULL)), (4,(c.segment <> 'LIBERA'::text)), (5,((c.trg IS NOT NULL) AND ((c.trg)::text <> 'CONFERMATO'::text) AND ((c.trg_ord IS NULL) OR (c.sdd_ord < c.trg_ord)))), (5,((c.trg IS NULL) AND ((c.sdd_cod)::text <> ALL (ARRAY[('SPEDITO'::character varying)::text, ('CONSEGNATO'::character varying)::text])))), (6,((c.trg)::text = 'CONFERMATO'::text)), (7,((NOT c.e_onere) AND ((c.pm_stato)::text = 'RICONSEGNA'::text))), (8,((NOT c.e_onere) AND ((c.pm_stato)::text = 'NON_FATTURABILE'::text))), (9,((NOT c.e_onere) AND ((c.pm_stato)::text = 'NON_MISURABILE'::text))), (10,((NOT c.e_onere) AND (c.pm_presente IS NULL))), (11,((NOT c.e_onere) AND (c.qta_push <= (0)::numeric)))) r(rank, hit)
+                                 WHERE r.hit
+                                 ORDER BY r.rank
+                                LIMIT 1) AS mrank
+                          FROM cand c
+                       )
+                SELECT diag.d_id,
+                   diag.dr_id,
+                   diag.mrank,
+                       CASE diag.mrank
+                           WHEN 1 THEN
+                           CASE
+                               WHEN ((diag.sdd_cod)::text = 'RESO'::text) THEN 'DDT_RESO'::text
+                               ELSE 'DDT_ANNULLATO'::text
+                           END
+                           WHEN 2 THEN 'DDT_SOLO_TRASPORTO'::text
+                           WHEN 3 THEN 'DDT_SENZA_BA'::text
+                           WHEN 4 THEN 'DDT_ROUTED'::text
+                           WHEN 5 THEN 'DDT_MERCE_IN_VIAGGIO'::text
+                           WHEN 6 THEN 'DDT_FATTURA_DA_ORDINE'::text
+                           WHEN 7 THEN 'DDT_RICONSEGNA'::text
+                           WHEN 8 THEN 'DDT_NON_FATTURABILE'::text
+                           WHEN 9 THEN 'DDT_NON_MISURABILE'::text
+                           WHEN 10 THEN 'DDT_SENZA_PARTITA'::text
+                           WHEN 11 THEN 'DDT_CONTATORE'::text
+                           ELSE NULL::text
+                       END AS "case",
+                   diag.ba_id,
+                   diag.src_ordine_riga_id,
+                   diag.segment,
+                   diag.qta_push
+                  FROM diag;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_situazione_merce_ordine(
+                  -- array espliciti: `colonna%TYPE[]` in firma e' un errore di sintassi;
+                  -- gli elementi sono vendite.ddt.id e vendite.ordini.id
+                  p_ddt_ids    bigint[] DEFAULT NULL::bigint[],
+                  p_ordine_ids bigint[] DEFAULT NULL::bigint[])
+               RETURNS TABLE(
+                  -- nudi (ordinato, consegnato, reso, in_riconsegna, tenuti, fatturato_merce, fatturato_da_ordine, fatturato, fatturato_anticipato, da_spedire, partite_merce, misurabile, differenza, stato, giorni_ritardo): valori calcolati o polimorfi: nessuna colonna di cui siano il riflesso
+                  ordine_riga_id                  vendite.ordini_righe.id%TYPE,
+                  ordine_id                       vendite.ordini_righe.ordine_id%TYPE,
+                  riga_nr                         vendite.ordini_righe.riga_nr%TYPE,
+                  articolo_id                     vendite.ordini_righe.articolo_id%TYPE,
+                  ordinato                        numeric,
+                  consegnato                      numeric,
+                  reso                            numeric,
+                  in_riconsegna                   numeric,
+                  tenuti                          numeric,
+                  fatturato_merce                 numeric,
+                  fatturato_da_ordine             numeric,
+                  fatturato                       numeric,
+                  fatturato_anticipato            numeric,
+                  da_spedire                      numeric,
+                  partite_merce                   integer,
+                  misurabile                      boolean,
+                  differenza                      numeric,
+                  stato                           character varying,
+                  data_consegna_richiesta_cliente vendite.ordini_righe.data_consegna_richiesta_cliente%TYPE,
+                  data_consegna_confermata        vendite.ordini_righe.data_consegna_confermata%TYPE,
+                  giorni_ritardo                  integer)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+               WITH ordini_in AS MATERIALIZED (
+                        SELECT o_1.ordine_id
+                          FROM unnest(fn_situazione_merce_ordine.p_ordine_ids) o_1(ordine_id)
+                       UNION
+                        SELECT orr_1.ordine_id
+                          FROM ((vendite.ddt_righe dr
+                            JOIN vendite.ordini_righe_fulfillment f_1 ON ((f_1.ddt_riga_id = dr.id)))
+                            JOIN vendite.ordini_righe orr_1 ON ((orr_1.id = f_1.ordine_riga_id)))
+                         WHERE (dr.ddt_id = ANY (fn_situazione_merce_ordine.p_ddt_ids))
+                       ), righe_toccate AS MATERIALIZED (
+                        SELECT DISTINCT f_1.ordine_riga_id
+                          FROM (vendite.ddt_righe dr
+                            JOIN vendite.ordini_righe_fulfillment f_1 ON ((f_1.ddt_riga_id = dr.id)))
+                         WHERE (dr.ddt_id = ANY (fn_situazione_merce_ordine.p_ddt_ids))
+                       ), orr_semi AS MATERIALIZED (
+                        SELECT orr_1.id,
+                           orr_1.ordine_id,
+                           orr_1.riga_nr,
+                           orr_1.articolo_id,
+                           orr_1.quantita,
+                           orr_1.data_consegna_richiesta_cliente,
+                           orr_1.data_consegna_confermata
+                          FROM vendite.ordini_righe orr_1
+                         WHERE ((orr_1.attivo IS TRUE) AND (orr_1.ordine_id = ANY (fn_situazione_merce_ordine.p_ordine_ids)) AND script.fn_natura_e_merce(orr_1.natura_vendita_id))
+                       UNION
+                        SELECT orr_1.id,
+                           orr_1.ordine_id,
+                           orr_1.riga_nr,
+                           orr_1.articolo_id,
+                           orr_1.quantita,
+                           orr_1.data_consegna_richiesta_cliente,
+                           orr_1.data_consegna_confermata
+                          FROM (vendite.ordini_righe orr_1
+                            JOIN righe_toccate t ON ((t.ordine_riga_id = orr_1.id)))
+                         WHERE ((orr_1.attivo IS TRUE) AND script.fn_natura_e_merce(orr_1.natura_vendita_id))
+                       ), orr_in AS MATERIALIZED (
+                        SELECT s.id,
+                           s.ordine_id,
+                           s.riga_nr,
+                           s.articolo_id,
+                           s.quantita,
+                           s.data_consegna_richiesta_cliente,
+                           s.data_consegna_confermata
+                          FROM orr_semi s
+                         WHERE (NOT ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL)))
+                       UNION ALL
+                        SELECT orr_1.id,
+                           orr_1.ordine_id,
+                           orr_1.riga_nr,
+                           orr_1.articolo_id,
+                           orr_1.quantita,
+                           orr_1.data_consegna_richiesta_cliente,
+                           orr_1.data_consegna_confermata
+                          FROM vendite.ordini_righe orr_1
+                         WHERE ((orr_1.attivo IS TRUE) AND script.fn_natura_e_merce(orr_1.natura_vendita_id) AND ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL)))
+                       ), pm_src AS (
+                        SELECT p.ordine_riga_id,
+                           p.consegnato,
+                           p.reso,
+                           p.in_riconsegna,
+                           p.tenuti,
+                           p.fatturato_merce,
+                           p.fatturato_da_ordine,
+                           p.differenza,
+                           p.misurabile,
+                           p.origine,
+                           p.e_riconsegna
+                          FROM vendite.fn_partite_merce(NULL::bigint[], NULL::bigint[]) p(ddt_riga_id, ddt_id, ddt_uid, articolo_id, is_composito, ordine_riga_id, ordine_id, origine, fatturabile, consegnato, reso, in_riconsegna, tenuti, fatturato_merce, fatturato_da_ordine, fatturato, misurabile, differenza, stato, e_riconsegna, sospetto_duplicato_ordine, rettificato, riconsegna_quota_nuova)
+                         WHERE ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL))
+                       UNION ALL
+                        SELECT p.ordine_riga_id,
+                           p.consegnato,
+                           p.reso,
+                           p.in_riconsegna,
+                           p.tenuti,
+                           p.fatturato_merce,
+                           p.fatturato_da_ordine,
+                           p.differenza,
+                           p.misurabile,
+                           p.origine,
+                           p.e_riconsegna
+                          FROM vendite.fn_partite_merce(NULL::bigint[], ( SELECT COALESCE(array_agg(oi.ordine_id), '{}'::bigint[]) AS "coalesce"
+                                  FROM ordini_in oi)) p(ddt_riga_id, ddt_id, ddt_uid, articolo_id, is_composito, ordine_riga_id, ordine_id, origine, fatturabile, consegnato, reso, in_riconsegna, tenuti, fatturato_merce, fatturato_da_ordine, fatturato, misurabile, differenza, stato, e_riconsegna, sospetto_duplicato_ordine, rettificato, riconsegna_quota_nuova)
+                         WHERE (NOT ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL)))
+                       ), soglia AS (
+                        SELECT s.ordine AS ordine_confermato
+                          FROM config.stati_doc_ordini s
+                         WHERE s.emissione
+                       ), pm AS (
+                        SELECT p.ordine_riga_id,
+                           (count(*))::integer AS partite_merce,
+                           sum(p.consegnato) AS consegnato,
+                           sum(p.reso) AS reso,
+                           sum(p.in_riconsegna) AS in_riconsegna,
+                           sum(p.tenuti) AS tenuti,
+                           sum(p.fatturato_merce) AS fatturato_merce,
+                           sum(p.fatturato_da_ordine) AS fatturato_da_ordine,
+                           sum(p.differenza) AS differenza,
+                           bool_and(p.misurabile) AS misurabile,
+                           bool_or(((p.origine)::text = 'MULTIPLA'::text)) AS ha_origine_multipla,
+                           (count(*) FILTER (WHERE (p.differenza IS NOT NULL)))::integer AS partite_con_conto
+                          FROM pm_src p
+                         WHERE ((p.ordine_riga_id IS NOT NULL) AND (NOT p.e_riconsegna))
+                         GROUP BY p.ordine_riga_id
+                       ), ord AS (
+                        SELECT f_1.riga_id AS ordine_riga_id,
+                           f_1.quantita,
+                           f_1.misurabile
+                          FROM vendite.fn_af_merce_per_riga(( SELECT COALESCE(array_agg(script.fn_segment_key('ORDINE_VENDITA'::character varying, (o_k.uid)::text, x.id)), '{}'::character varying[]) AS "coalesce"
+                                  FROM (orr_in x
+                                    JOIN vendite.ordini o_k ON ((o_k.id = x.ordine_id))))) f_1(corsia, riga_id, tipo_movimento, quantita, misurabile, da_componenti, voci)
+                         WHERE (((f_1.corsia)::text = 'ORDINE_VENDITA'::text) AND ((f_1.tipo_movimento)::text = 'NORMALE'::text) AND (NOT ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL))))
+                       UNION ALL
+                        SELECT f_1.riga_id,
+                           f_1.quantita,
+                           f_1.misurabile
+                          FROM vendite.fn_af_merce_per_riga(NULL::character varying[]) f_1(corsia, riga_id, tipo_movimento, quantita, misurabile, da_componenti, voci)
+                         WHERE (((f_1.corsia)::text = 'ORDINE_VENDITA'::text) AND ((f_1.tipo_movimento)::text = 'NORMALE'::text) AND ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL)))
+                       ), ful AS (
+                        SELECT f_1.ordine_riga_id,
+                           sum(f_1.qta_evasa) AS evaso
+                          FROM (vendite.ordini_righe_fulfillment f_1
+                            JOIN orr_in x ON ((x.id = f_1.ordine_riga_id)))
+                         WHERE (NOT ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL)))
+                         GROUP BY f_1.ordine_riga_id
+                       UNION ALL
+                        SELECT f_1.ordine_riga_id,
+                           sum(f_1.qta_evasa) AS evaso
+                          FROM vendite.ordini_righe_fulfillment f_1
+                         WHERE ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL))
+                         GROUP BY f_1.ordine_riga_id
+                       )
+                SELECT orr.id AS ordine_riga_id,
+                   orr.ordine_id,
+                   orr.riga_nr,
+                   orr.articolo_id,
+                   orr.quantita AS ordinato,
+                   COALESCE(pm.consegnato, (0)::numeric) AS consegnato,
+                   COALESCE(pm.reso, (0)::numeric) AS reso,
+                   COALESCE(pm.in_riconsegna, (0)::numeric) AS in_riconsegna,
+                   COALESCE(pm.tenuti, (0)::numeric) AS tenuti,
+                   COALESCE(pm.fatturato_merce, (0)::numeric) AS fatturato_merce,
+                   COALESCE(pm.fatturato_da_ordine, (0)::numeric) AS fatturato_da_ordine,
+                   (COALESCE(pm.fatturato_merce, (0)::numeric) + COALESCE(pm.fatturato_da_ordine, (0)::numeric)) AS fatturato,
+                   GREATEST((0)::numeric, (COALESCE(o.quantita, (0)::numeric) - COALESCE(pm.fatturato_da_ordine, (0)::numeric))) AS fatturato_anticipato,
+                   ds.da_spedire,
+                   COALESCE(pm.partite_merce, 0) AS partite_merce,
+                   v.misurabile,
+                       CASE
+                           WHEN v.misurabile THEN pm.differenza
+                           ELSE NULL::numeric
+                       END AS differenza,
+                   (
+                       CASE
+                           WHEN ((COALESCE(pm.partite_merce, 0) = 0) AND (NOT imp.impegnata)) THEN 'NON_IMPEGNATA'::text
+                           WHEN (COALESCE(pm.partite_merce, 0) = 0) THEN 'NON_SPEDITA'::text
+                           WHEN (NOT v.misurabile) THEN 'NON_MISURABILE'::text
+                           WHEN (pm.differenza IS NULL) THEN 'NON_FATTURABILE'::text
+                           WHEN (pm.differenza > (0)::numeric) THEN 'DA_FATTURARE'::text
+                           WHEN (pm.differenza < (0)::numeric) THEN 'DA_ACCREDITARE'::text
+                           ELSE 'PAREGGIATA'::text
+                       END)::character varying AS stato,
+                   orr.data_consegna_richiesta_cliente,
+                   orr.data_consegna_confermata,
+                       CASE
+                           WHEN ((ds.da_spedire > (0)::numeric) AND (COALESCE(orr.data_consegna_confermata, orr.data_consegna_richiesta_cliente) IS NOT NULL)) THEN GREATEST(0, (( SELECT script.fn_data_operativa() AS fn_data_operativa) - COALESCE(orr.data_consegna_confermata, orr.data_consegna_richiesta_cliente)))
+                           ELSE NULL::integer
+                       END AS giorni_ritardo
+                  FROM (((((((((orr_in orr
+                    JOIN vendite.ordini o_rls ON ((o_rls.id = orr.ordine_id)))
+                    JOIN config.stati_doc_ordini sdo ON ((sdo.id = o_rls.stato_doc_ordine_id)))
+                    CROSS JOIN soglia sg)
+                    LEFT JOIN pm ON ((pm.ordine_riga_id = orr.id)))
+                    LEFT JOIN ord o ON ((o.ordine_riga_id = orr.id)))
+                    LEFT JOIN ful f ON ((f.ordine_riga_id = orr.id)))
+                    CROSS JOIN LATERAL ( SELECT (COALESCE(pm.misurabile, true) AND COALESCE(o.misurabile, true) AND (NOT COALESCE(pm.ha_origine_multipla, false))) AS misurabile) v)
+                    CROSS JOIN LATERAL ( SELECT ((COALESCE((sdo.ordine)::integer, '-1'::integer) >= sg.ordine_confermato) AND (NOT sdo.is_abortito)) AS impegnata) imp)
+                    CROSS JOIN LATERAL ( SELECT
+                               CASE
+                                   WHEN imp.impegnata THEN GREATEST((0)::numeric, ((orr.quantita - COALESCE(f.evaso, (0)::numeric)) + vendite.fn_ordine_riga_qta_riconsegna(orr.id)))
+                                   ELSE NULL::numeric
+                               END AS da_spedire) ds);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_dash_fatturazione_ddt WITH (security_invoker=on) AS
+               WITH righe AS (
+                       SELECT dr.ddt_id,
+                          dr.id AS riga_id,
+                          script.fn_imponibile_riga(dr.quantita, COALESCE(dr.prezzo_unitario, src.src_prezzo_unitario), dr.sconto_percentuale) AS valore_riga,
+                          (EXISTS ( SELECT 1
+                                 FROM vendite.commesse_attivita ca
+                                WHERE ca.segment_key::text = script.fn_segment_key('DDT_VENDITA'::character varying, d2.uid::text, dr.id)::text AND ca.stato_emissione::text = 'EMESSA'::text)) AS transitata
+                         FROM vendite.ddt_righe dr
+                           JOIN vendite.ddt d2 ON d2.id = dr.ddt_id
+                           LEFT JOIN LATERAL ( SELECT or_r.prezzo_unitario AS src_prezzo_unitario
+                                 FROM vendite.ordini_righe_fulfillment ful
+                                   JOIN vendite.ordini_righe or_r ON or_r.id = ful.ordine_riga_id
+                                WHERE ful.ddt_riga_id = dr.id
+                                ORDER BY ful.id
+                               LIMIT 1) src ON true
+                        WHERE dr.attivo IS TRUE
+                      )
+               SELECT 'DDT_VENDITA'::character varying AS area,
+                  script.fn_mese_di(d.data) AS competenza_mese,
+                  d.id AS documento_id,
+                  d.uid::text AS documento_uid,
+                  d.numero::text AS codice,
+                  d.emittente_fiscale_id,
+                  NULL::bigint AS emittente_soggetto_ruolo_id,
+                  COALESCE(sum(r.valore_riga), 0::numeric) AS valore_totale,
+                  COALESCE(sum(r.valore_riga) FILTER (WHERE r.transitata), 0::numeric) AS valore_transitato,
+                  count(r.riga_id)::integer AS unita_totali,
+                  count(r.riga_id) FILTER (WHERE r.transitata)::integer AS unita_transitate,
+                  count(r.riga_id) > 0 AND count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata) AS is_transitato,
+                  sdd.is_abortito,
+                      CASE
+                          WHEN sdd.is_abortito THEN NULL::text
+                          WHEN count(r.riga_id) > 0 AND count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata) THEN NULL::text
+                          WHEN sdd.iniziale THEN 'DOC_BOZZA'::text
+                          WHEN sdd.ordine < COALESCE(trg.ordine, sped.ordine) THEN 'IN_TRANSITO'::text
+                          WHEN count(r.riga_id) FILTER (WHERE r.transitata) = 0 THEN 'PUSH_NON_ESEGUITO'::text
+                          ELSE 'PUSH_PARZIALE'::text
+                      END::character varying AS motivo_fermo,
+                  sdd.codice_interno AS stato_codice_interno,
+                  sdd.codice AS stato_codice,
+                  sdd.fase,
+                  s.ragione_sociale_completa AS cliente_display,
+                  d.data AS data_riferimento
+                 FROM vendite.ddt d
+                   JOIN config.stati_doc_ddt sdd ON sdd.id = d.stato_doc_ddt_id
+                   JOIN config.causali_trasporto caus ON caus.id = d.causale_trasporto_id AND caus.fatturabile IS TRUE
+                   LEFT JOIN LATERAL ( SELECT o_src.fatturazione_trigger
+                         FROM vendite.ordini_righe_fulfillment ful
+                           JOIN vendite.ordini_righe or_r ON or_r.id = ful.ordine_riga_id
+                           JOIN vendite.ordini o_src ON o_src.id = or_r.ordine_id
+                           JOIN vendite.ddt_righe dr2 ON dr2.id = ful.ddt_riga_id
+                        WHERE dr2.ddt_id = d.id
+                        ORDER BY ful.id
+                       LIMIT 1) ord ON true
+                   LEFT JOIN config.stati_doc_ddt trg ON trg.codice_interno::text = ord.fatturazione_trigger::text
+                   LEFT JOIN config.stati_doc_ddt sped ON sped.codice_interno::text = 'SPEDITO'::text
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr ON sr.id = d.destinatario_soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                   LEFT JOIN righe r ON r.ddt_id = d.id
+                WHERE COALESCE(ord.fatturazione_trigger, 'SPEDITO'::character varying)::text <> 'CONFERMATO'::text
+                GROUP BY d.id, d.uid, d.numero, d.data, d.emittente_fiscale_id, sdd.codice_interno, sdd.codice, sdd.fase, sdd.is_abortito, sdd.iniziale, sdd.ordine, trg.ordine, sped.ordine, s.ragione_sociale_completa;
+
+              CREATE OR REPLACE VIEW vendite.vw_dash_fatturazione_ordini WITH (security_invoker=on) AS
+               WITH righe AS (
+                       SELECT orr.ordine_id,
+                          orr.id AS riga_id,
+                          script.fn_imponibile_riga(orr.quantita, orr.prezzo_unitario, orr.sconto_percentuale) AS valore_riga,
+                          script.fn_imponibile_riga(GREATEST(0::numeric, orr.quantita - COALESCE(ful.evasa, 0::numeric) + vendite.fn_ordine_riga_qta_riconsegna(orr.id)), orr.prezzo_unitario, orr.sconto_percentuale) AS valore_riga_residua,
+                          (EXISTS ( SELECT 1
+                                 FROM vendite.commesse_attivita ca
+                                WHERE ca.segment_key::text = script.fn_segment_key('ORDINE_VENDITA'::character varying, o2.uid::text, orr.id)::text AND ca.stato_emissione::text = 'EMESSA'::text)) AS transitata
+                         FROM vendite.ordini_righe orr
+                           JOIN vendite.ordini o2 ON o2.id = orr.ordine_id
+                           LEFT JOIN ( SELECT f.ordine_riga_id,
+                                  sum(f.qta_evasa) AS evasa
+                                 FROM vendite.ordini_righe_fulfillment f
+                                GROUP BY f.ordine_riga_id) ful ON ful.ordine_riga_id = orr.id
+                        WHERE orr.attivo IS TRUE
+                      )
+               SELECT 'ORDINE_VENDITA'::character varying AS area,
+                  script.fn_mese_di(o.data) AS competenza_mese,
+                  o.id AS documento_id,
+                  o.uid::text AS documento_uid,
+                  o.numero::text AS codice,
+                  o.emittente_fiscale_id,
+                  NULL::bigint AS emittente_soggetto_ruolo_id,
+                      CASE
+                          WHEN o.fatturazione_trigger::text = ANY (ARRAY['SPEDITO'::text, 'CONSEGNATO'::text]) THEN COALESCE(sum(r.valore_riga_residua), 0::numeric)
+                          ELSE COALESCE(sum(r.valore_riga), 0::numeric)
+                      END AS valore_totale,
+                  COALESCE(sum(r.valore_riga) FILTER (WHERE r.transitata), 0::numeric) AS valore_transitato,
+                  count(r.riga_id)::integer AS unita_totali,
+                  count(r.riga_id) FILTER (WHERE r.transitata)::integer AS unita_transitate,
+                  count(r.riga_id) > 0 AND count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata) AS is_transitato,
+                  COALESCE(sdo.esito::text = 'NEGATIVO'::text, false) AS is_abortito,
+                      CASE
+                          WHEN COALESCE(sdo.esito::text = 'NEGATIVO'::text, false) THEN NULL::text
+                          WHEN count(r.riga_id) > 0 AND count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata) THEN NULL::text
+                          WHEN sdo.iniziale THEN 'DOC_BOZZA'::text
+                          WHEN o.fatturazione_trigger::text = ANY (ARRAY['SPEDITO'::text, 'CONSEGNATO'::text]) THEN 'IN_ATTESA_DDT'::text
+                          WHEN count(r.riga_id) FILTER (WHERE r.transitata) = 0 THEN 'PUSH_NON_ESEGUITO'::text
+                          ELSE 'PUSH_PARZIALE'::text
+                      END::character varying AS motivo_fermo,
+                  sdo.codice_interno AS stato_codice_interno,
+                  sdo.codice AS stato_codice,
+                  sdo.fase,
+                  s.ragione_sociale_completa AS cliente_display,
+                  o.data AS data_riferimento
+                 FROM vendite.ordini o
+                   JOIN config.stati_doc_ordini sdo ON sdo.id = o.stato_doc_ordine_id
+                   LEFT JOIN righe r ON r.ordine_id = o.id
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr ON sr.id = o.soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                GROUP BY o.id, o.uid, o.numero, o.data, o.emittente_fiscale_id, o.fatturazione_trigger, sdo.codice_interno, sdo.codice, sdo.fase, sdo.esito, sdo.iniziale, s.ragione_sociale_completa;
+
+              CREATE OR REPLACE VIEW vendite.vw_preventivi_righe_smistabili_commessa WITH (security_invoker=on) AS
+               SELECT pr.preventivo_id,
+                  pr.id,
+                  p.uid AS preventivo_uid,
+                  pr.natura_vendita_id,
+                  pr.articolo_id,
+                  pr.descrizione,
+                  pr.prezzo_unitario,
+                  pr.sconto_percentuale,
+                  pr.iva_id,
+                  pr.quantita,
+                  pr.qta_operativa,
+                  pr.uom_operativa_id,
+                  pr.factor_to_base,
+                  pr.riga_nr
+                 FROM vendite.preventivi_righe pr
+                   JOIN vendite.preventivi p ON p.id = pr.preventivo_id
+                   LEFT JOIN config.nature_vendita nv ON nv.id = pr.natura_vendita_id
+                WHERE pr.attivo IS TRUE AND pr.quantita > 0::numeric AND pr.prezzo_unitario >= 0::numeric AND (pr.natura_vendita_id IS NULL OR nv.destinazione_tipo::text = 'COMMESSA'::text) AND script.fn_get_stato_push_segment(script.fn_segment_key('PREVENTIVO'::character varying, p.uid::text, pr.id)) = 'LIBERA'::text;
+
+              CREATE OR REPLACE VIEW vendite.vw_preventivi_smistamento_righe WITH (security_invoker=on) AS
+               SELECT p.id AS preventivo_id,
+                  p.uid AS preventivo_uid,
+                  p.numero AS preventivo_numero,
+                  pr.id AS riga_id,
+                  pr.riga_nr,
+                  pr.descrizione AS riga_descrizione,
+                  pr.articolo_id,
+                  pr.quantita,
+                  pr.qta_operativa,
+                  pr.uom_operativa_id,
+                  pr.prezzo_unitario,
+                  pr.natura_vendita_id,
+                  nv.codice AS natura_vendita_codice,
+                  COALESCE(nv.destinazione_tipo, 'COMMESSA'::character varying) AS destinazione_tipo,
+                  orr.id AS ordine_riga_id,
+                  o.id AS ordine_id,
+                  o.numero AS ordine_numero,
+                      CASE
+                          WHEN (EXISTS ( SELECT 1
+                             FROM vendite.commesse_attivita ca
+                               JOIN vendite.attivita_fatturabili af ON af.commessa_attivita_id = ca.id
+                            WHERE ca.segment_base::text = script.fn_segment_key('PREVENTIVO'::character varying, p.uid::text, pr.id)::text AND ca.stato_emissione::text <> 'ANNULLATA'::text AND af.fattura_riga_id IS NOT NULL)) THEN 'FATTURATA'::text
+                          WHEN (EXISTS ( SELECT 1
+                             FROM vendite.commesse_attivita ca
+                               JOIN vendite.attivita_fatturabili af ON af.commessa_attivita_id = ca.id
+                            WHERE ca.segment_base::text = script.fn_segment_key('PREVENTIVO'::character varying, p.uid::text, pr.id)::text AND ca.stato_emissione::text <> 'ANNULLATA'::text)) THEN 'EMESSA_AF'::text
+                          WHEN script.fn_get_stato_push_segment(script.fn_segment_key('PREVENTIVO'::character varying, p.uid::text, pr.id)) <> 'LIBERA'::text THEN 'IN_COMMESSA'::text
+                          WHEN orr.id IS NOT NULL THEN 'A_ORDINE'::text
+                          ELSE 'RESIDUA'::text
+                      END AS stato_smistamento
+                 FROM vendite.preventivi p
+                   JOIN vendite.preventivi_righe pr ON pr.preventivo_id = p.id AND pr.attivo IS TRUE
+                   LEFT JOIN config.nature_vendita nv ON nv.id = pr.natura_vendita_id
+                   LEFT JOIN vendite.ordini_righe orr ON orr.preventivo_riga_id = pr.id
+                   LEFT JOIN vendite.ordini o ON o.id = orr.ordine_id;
+
+              -- Nessuno legge piu' il costruttore di prima: se un dipendente registrato fosse
+              -- rimasto indietro, questa DROP si fermerebbe e con lei il changeSet.
+              DROP FUNCTION script.fn_segment_key_ritirata(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE, catalogo.articoli.id%TYPE) RENAME TO fn_segment_key_ritirata;
+
+              CREATE FUNCTION script.fn_segment_key(
+                  p_sorgente config.sorgenti.codice_interno%TYPE,
+                  -- testo, non sorgente_uid%TYPE (uuid): l'uid del documento in testo, anche
+                  -- con il suffisso :A:<articolo> della quota fissa di un contratto
+                  p_uid      text,
+                  -- l'id della riga del documento: polimorfo (righe di tabelle diverse)
+                  p_riga     bigint DEFAULT NULL,
+                  -- il giorno d'inizio di cio' che la riga addebita (contratti: il pezzo di
+                  -- canone, l'addebito una tantum): competenza_dal della riga che nasce
+                  p_dal      vendite.commesse_attivita.competenza_dal%TYPE DEFAULT NULL)
+              RETURNS vendite.commesse_attivita.segment_key%TYPE
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: costruire la chiave d'idempotenza del push di un
+              --   documento verso la commessa: <sorgente>:<uid>[:R:<riga>]
+              --   [:D:<AAAA-MM-DD>]. Il SOLO costruttore (regola del 2).
+              -- Parametri: p_sorgente il codice della sorgente (ORDINE_VENDITA,
+              --   DDT_VENDITA, PREVENTIVO, CONTRATTO, ATTIVITA_CONSUMI); p_uid
+              --   l'uid della testata; p_riga e p_dal facoltativi. p_dal e' il
+              --   giorno, non il mese: due pezzi di canone che cominciano nello
+              --   stesso mese devono avere chiavi diverse.
+              -- ⚠️ STABLE e non IMMUTABLE: to_char lo e'. Nessun SET: il
+              --   planner la espande in linea.
+              -- ⚠️ I suffissi (#CMP:<componente> del kit, #RET:<...> della
+              --   rettifica, #STO[:<n>] dello storno) li aggiunge chi scrive quella riga, alla chiave
+              --   che riceve da qui.
+              -- =========================================================
+              SELECT p_sorgente || ':' || p_uid
+                     || COALESCE(':R:' || p_riga::text, '')
+                     || COALESCE(':D:' || to_char(p_dal, 'YYYY-MM-DD'), '');
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE) IS
+                'La chiave d''idempotenza del push verso la commessa: <sorgente>:<uid>[:R:<riga>][:D:<AAAA-MM-DD>], col codice della sorgente come prefisso. p_dal e'' il giorno d''inizio di cio'' che la riga addebita (il pezzo di canone, l''addebito una tantum di un contratto): due pezzi che cominciano nello stesso mese hanno chiavi diverse. E'' il solo costruttore della chiave; i suffissi (#CMP:<componente>, #RET:<...>, #STO[:<n>]) li aggiunge chi scrive la riga. LANGUAGE sql STABLE senza SET: si espande in linea.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_segment_key(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE) TO zeroerp_app;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_partite_merce(
+                  -- array espliciti: `colonna%TYPE[]` in firma e' un errore di sintassi;
+                  -- gli elementi sono vendite.ddt.id e vendite.ordini.id
+                  p_ddt_ids    bigint[] DEFAULT NULL::bigint[],
+                  p_ordine_ids bigint[] DEFAULT NULL::bigint[])
+               RETURNS TABLE(
+                  -- nudi (consegnato, reso, in_riconsegna, tenuti, fatturato_merce, fatturato_da_ordine, fatturato, misurabile, differenza, stato, e_riconsegna, sospetto_duplicato_ordine, rettificato, riconsegna_quota_nuova): valori calcolati o polimorfi: nessuna colonna di cui siano il riflesso
+                  ddt_riga_id               vendite.ddt_righe.id%TYPE,
+                  ddt_id                    vendite.ddt.id%TYPE,
+                  ddt_uid                   vendite.ddt.uid%TYPE,
+                  articolo_id               vendite.ddt_righe.articolo_id%TYPE,
+                  is_composito              catalogo.articoli.is_composito%TYPE,
+                  ordine_riga_id            vendite.ordini_righe.id%TYPE,
+                  ordine_id                 vendite.ordini_righe.ordine_id%TYPE,
+                  origine                   config.sorgenti.codice_interno%TYPE,
+                  fatturabile               config.causali_trasporto.fatturabile%TYPE,
+                  consegnato                numeric,
+                  reso                      numeric,
+                  in_riconsegna             numeric,
+                  tenuti                    numeric,
+                  fatturato_merce           numeric,
+                  fatturato_da_ordine       numeric,
+                  fatturato                 numeric,
+                  misurabile                boolean,
+                  differenza                numeric,
+                  stato                     character varying,
+                  e_riconsegna              boolean,
+                  sospetto_duplicato_ordine boolean,
+                  rettificato               numeric,
+                  riconsegna_quota_nuova    numeric)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+               WITH semi AS MATERIALIZED (
+                        SELECT dr.id AS ddt_riga_id
+                          FROM vendite.ddt_righe dr
+                         WHERE (dr.ddt_id = ANY (fn_partite_merce.p_ddt_ids))
+                       UNION
+                        SELECT f.ddt_riga_id
+                          FROM (vendite.ordini_righe_fulfillment f
+                            JOIN vendite.ordini_righe orr_1 ON ((orr_1.id = f.ordine_riga_id)))
+                         WHERE (orr_1.ordine_id = ANY (fn_partite_merce.p_ordine_ids))
+                       ), r1 AS MATERIALIZED (
+                        SELECT f2.ddt_riga_id
+                          FROM vendite.ordini_righe_fulfillment f2
+                         WHERE (f2.ordine_riga_id IN ( SELECT min(f.ordine_riga_id) AS min
+                                  FROM vendite.ordini_righe_fulfillment f
+                                 WHERE (f.ddt_riga_id IN ( SELECT s.ddt_riga_id
+                                          FROM semi s))
+                                 GROUP BY f.ddt_riga_id))
+                       ), chiusura AS MATERIALIZED (
+                        SELECT s.ddt_riga_id
+                          FROM semi s
+                       UNION
+                        SELECT r_1.ddt_riga_id
+                          FROM r1 r_1
+                       ), origini AS MATERIALIZED (
+                        SELECT c.ddt_riga_id
+                          FROM chiusura c
+                       UNION
+                        SELECT rr.ddt_riga_id
+                          FROM (vendite.resi_righe_riconsegne rc
+                            JOIN vendite.resi_righe rr ON ((rr.id = rc.resi_riga_id)))
+                         WHERE (rc.ddt_riga_id IN ( SELECT c.ddt_riga_id
+                                  FROM chiusura c))
+                       ), nature_merce AS MATERIALIZED (
+                        SELECT nv.id
+                          FROM config.nature_vendita nv
+                         WHERE script.fn_natura_e_merce(nv.id)
+                       ), dr_in AS MATERIALIZED (
+                        SELECT dr.id,
+                           dr.ddt_id,
+                           dr.articolo_id,
+                           dr.quantita
+                          FROM (vendite.ddt_righe dr
+                            JOIN chiusura c ON ((c.ddt_riga_id = dr.id)))
+                         WHERE ((dr.attivo IS TRUE) AND (dr.natura_vendita_id IN ( SELECT nm.id
+                                  FROM nature_merce nm)) AND (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))))
+                       UNION ALL
+                        SELECT dr.id,
+                           dr.ddt_id,
+                           dr.articolo_id,
+                           dr.quantita
+                          FROM vendite.ddt_righe dr
+                         WHERE ((dr.attivo IS TRUE) AND (dr.natura_vendita_id IN ( SELECT nm.id
+                                  FROM nature_merce nm)) AND ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       ), riconsegne_in AS MATERIALIZED (
+                        SELECT rr.ddt_riga_id AS ddt_riga_origine,
+                           rc.ddt_riga_id AS ddt_riga_nuova,
+                           rc.qta
+                          FROM ((vendite.resi_righe_riconsegne rc
+                            JOIN vendite.resi_righe rr ON ((rr.id = rc.resi_riga_id)))
+                            JOIN origini o_1 ON ((o_1.ddt_riga_id = rr.ddt_riga_id)))
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       UNION ALL
+                        SELECT rr.ddt_riga_id,
+                           rc.ddt_riga_id,
+                           rc.qta
+                          FROM (vendite.resi_righe_riconsegne rc
+                            JOIN vendite.resi_righe rr ON ((rr.id = rc.resi_riga_id)))
+                         WHERE ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))
+                       ), fulfillment_in AS MATERIALIZED (
+                        SELECT f.ddt_riga_id,
+                           f.ordine_riga_id
+                          FROM (vendite.ordini_righe_fulfillment f
+                            JOIN chiusura c ON ((c.ddt_riga_id = f.ddt_riga_id)))
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       UNION ALL
+                        SELECT f.ddt_riga_id,
+                           f.ordine_riga_id
+                          FROM vendite.ordini_righe_fulfillment f
+                         WHERE ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))
+                       ), resi_in AS MATERIALIZED (
+                        SELECT e.ddt_riga_id,
+                           e.quantita
+                          FROM (vendite.vw_resi_righe_effettive e
+                            JOIN chiusura c ON ((c.ddt_riga_id = e.ddt_riga_id)))
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       UNION ALL
+                        SELECT e.ddt_riga_id,
+                           e.quantita
+                          FROM vendite.vw_resi_righe_effettive e
+                         WHERE ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))
+                       ), ddt_in AS MATERIALIZED (
+                        SELECT DISTINCT dr.ddt_id
+                          FROM dr_in dr
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       ), chiavi_af AS MATERIALIZED (
+                        SELECT script.fn_segment_key('DDT_VENDITA'::character varying, (d.uid)::text, dr.id) AS k
+                          FROM ((origini o_1
+                            JOIN vendite.ddt_righe dr ON ((dr.id = o_1.ddt_riga_id)))
+                            JOIN vendite.ddt d ON ((d.id = dr.ddt_id)))
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       UNION
+                        SELECT script.fn_segment_key('ORDINE_VENDITA'::character varying, (od.uid)::text, orr_1.id) AS "varchar"
+                          FROM ((fulfillment_in f
+                            JOIN vendite.ordini_righe orr_1 ON ((orr_1.id = f.ordine_riga_id)))
+                            JOIN vendite.ordini od ON ((od.id = orr_1.ordine_id)))
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       ), af AS MATERIALIZED (
+                        SELECT a.corsia,
+                           a.riga_id,
+                           a.tipo_movimento,
+                           a.quantita,
+                           a.misurabile
+                          FROM vendite.fn_af_merce_per_riga(( SELECT COALESCE(array_agg(c.k), '{}'::character varying[]) AS "coalesce"
+                                  FROM chiavi_af c)) a(corsia, riga_id, tipo_movimento, quantita, misurabile, da_componenti, voci)
+                         WHERE (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       UNION ALL
+                        SELECT a.corsia,
+                           a.riga_id,
+                           a.tipo_movimento,
+                           a.quantita,
+                           a.misurabile
+                          FROM vendite.fn_af_merce_per_riga(NULL::character varying[]) a(corsia, riga_id, tipo_movimento, quantita, misurabile, da_componenti, voci)
+                         WHERE ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))
+                       ), ponte_riga AS (
+                        SELECT ri.ddt_riga_origine,
+                           ri.ddt_riga_nuova,
+                           d_new.data AS ddt_nuovo_data,
+                           sm_n.merce_partita AS emesso,
+                           sum(ri.qta) AS qta
+                          FROM (((riconsegne_in ri
+                            JOIN vendite.ddt_righe dr_new ON ((dr_new.id = ri.ddt_riga_nuova)))
+                            JOIN vendite.ddt d_new ON ((d_new.id = dr_new.ddt_id)))
+                            JOIN script.vw_stati_doc_ddt_merce_partita sm_n ON ((sm_n.id = d_new.stato_doc_ddt_id)))
+                         GROUP BY ri.ddt_riga_origine, ri.ddt_riga_nuova, d_new.data, sm_n.merce_partita
+                       ), ponte AS (
+                        SELECT p.ddt_riga_origine,
+                           COALESCE(sum(p.qta) FILTER (WHERE p.emesso), (0)::numeric) AS riconsegnato,
+                           COALESCE(sum(p.qta) FILTER (WHERE (NOT p.emesso)), (0)::numeric) AS in_riconsegna
+                          FROM ponte_riga p
+                         GROUP BY p.ddt_riga_origine
+                       ), acc_origine AS (
+                        SELECT DISTINCT p.ddt_riga_origine,
+                           GREATEST((0)::numeric, (- COALESCE(ret.quantita, (0)::numeric))) AS accreditato
+                          FROM (ponte_riga p
+                            LEFT JOIN af ret ON ((((ret.corsia)::text = 'DDT_VENDITA'::text) AND (ret.riga_id = p.ddt_riga_origine) AND ((ret.tipo_movimento)::text = 'RETTIFICA'::text))))
+                       ), migra AS (
+                        SELECT p.ddt_riga_nuova,
+                           p.ddt_riga_origine,
+                           GREATEST((0)::numeric, LEAST(p.qta, (a.accreditato - COALESCE(sum(p.qta) OVER (PARTITION BY p.ddt_riga_origine ORDER BY p.ddt_nuovo_data, p.ddt_riga_nuova ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), (0)::numeric)))) AS quota
+                          FROM (ponte_riga p
+                            JOIN acc_origine a ON ((a.ddt_riga_origine = p.ddt_riga_origine)))
+                         WHERE p.emesso
+                       ), migra_origine AS (
+                        SELECT m.ddt_riga_origine,
+                           sum(m.quota) AS quota_migrata
+                          FROM migra m
+                         GROUP BY m.ddt_riga_origine
+                       ), migra_nuova AS (
+                        SELECT m.ddt_riga_nuova,
+                           sum(m.quota) AS quota_nuova
+                          FROM migra m
+                         GROUP BY m.ddt_riga_nuova
+                       ), riga AS (
+                        SELECT dr.id AS ddt_riga_id,
+                           dr.ddt_id,
+                           d.uid AS ddt_uid,
+                           d.data AS ddt_data,
+                           dr.articolo_id,
+                           COALESCE(art.is_composito, false) AS is_composito,
+                           (EXISTS ( SELECT 1
+                                  FROM vendite.resi_righe_riconsegne rc
+                                 WHERE (rc.ddt_riga_id = dr.id))) AS e_riconsegna,
+                           COALESCE(mn.quota_nuova, (0)::numeric) AS quota_nuova,
+                           (((
+                               CASE
+                                   WHEN (EXISTS ( SELECT 1
+                                      FROM vendite.resi_righe_riconsegne rc
+                                     WHERE (rc.ddt_riga_id = dr.id))) THEN COALESCE(mn.quota_nuova, (0)::numeric)
+                                   ELSE dr.quantita
+                               END + COALESCE(pt.riconsegnato, (0)::numeric)) - COALESCE(mo.quota_migrata, (0)::numeric)))::numeric(18,6) AS consegnato,
+                           COALESCE(pt.in_riconsegna, (0)::numeric) AS in_riconsegna,
+                           COALESCE(caus.fatturabile, false) AS fatturabile
+                          FROM (((((((dr_in dr
+                            JOIN vendite.ddt d ON ((d.id = dr.ddt_id)))
+                            JOIN script.vw_stati_doc_ddt_merce_partita sm ON ((sm.id = d.stato_doc_ddt_id)))
+                            JOIN catalogo.articoli art ON ((art.id = dr.articolo_id)))
+                            LEFT JOIN config.causali_trasporto caus ON ((caus.id = d.causale_trasporto_id)))
+                            LEFT JOIN ponte pt ON ((pt.ddt_riga_origine = dr.id)))
+                            LEFT JOIN migra_origine mo ON ((mo.ddt_riga_origine = dr.id)))
+                            LEFT JOIN migra_nuova mn ON ((mn.ddt_riga_nuova = dr.id)))
+                         WHERE sm.merce_partita
+                       ), orig AS (
+                        SELECT f.ddt_riga_id,
+                           count(DISTINCT f.ordine_riga_id) AS n_origini,
+                           min(f.ordine_riga_id) AS ordine_riga_id
+                          FROM fulfillment_in f
+                         GROUP BY f.ddt_riga_id
+                       ), articoli_ordinati_per_ddt AS MATERIALIZED (
+                        SELECT DISTINCT dr2.ddt_id,
+                           orr_ord.articolo_id
+                          FROM ((((ddt_in k
+                            JOIN vendite.ddt_righe dr2 ON ((dr2.ddt_id = k.ddt_id)))
+                            JOIN vendite.ordini_righe_fulfillment f2 ON ((f2.ddt_riga_id = dr2.id)))
+                            JOIN vendite.ordini_righe orr_ful ON ((orr_ful.id = f2.ordine_riga_id)))
+                            JOIN vendite.ordini_righe orr_ord ON ((orr_ord.ordine_id = orr_ful.ordine_id)))
+                         WHERE ((dr2.attivo IS TRUE) AND (orr_ord.attivo IS TRUE) AND (NOT ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL))))
+                       UNION
+                        SELECT DISTINCT dr2.ddt_id,
+                           orr_ord.articolo_id
+                          FROM (((vendite.ddt_righe dr2
+                            JOIN vendite.ordini_righe_fulfillment f2 ON ((f2.ddt_riga_id = dr2.id)))
+                            JOIN vendite.ordini_righe orr_ful ON ((orr_ful.id = f2.ordine_riga_id)))
+                            JOIN vendite.ordini_righe orr_ord ON ((orr_ord.ordine_id = orr_ful.ordine_id)))
+                         WHERE ((dr2.attivo IS TRUE) AND (orr_ord.attivo IS TRUE) AND ((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)))
+                       ), sospetto AS MATERIALIZED (
+                        SELECT dr.id AS ddt_riga_id
+                          FROM (vendite.ddt_righe dr
+                            JOIN articoli_ordinati_per_ddt k ON (((k.ddt_id = dr.ddt_id) AND (k.articolo_id = dr.articolo_id))))
+                         WHERE (NOT (EXISTS ( SELECT 1
+                                  FROM vendite.ordini_righe_fulfillment f
+                                 WHERE (f.ddt_riga_id = dr.id))))
+                       ), res AS (
+                        SELECT e.ddt_riga_id,
+                           sum(e.quantita) AS reso
+                          FROM resi_in e
+                         GROUP BY e.ddt_riga_id
+                       ), alloc AS (
+                        SELECT r_1.ddt_riga_id,
+                           GREATEST((0)::numeric, LEAST(r_1.consegnato, (COALESCE(fo.quantita, (0)::numeric) - COALESCE(sum(r_1.consegnato) OVER (PARTITION BY o_1.ordine_riga_id ORDER BY r_1.ddt_data, r_1.ddt_riga_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), (0)::numeric)))) AS fatturato_da_ordine,
+                           COALESCE(fo.misurabile, true) AS ord_misurabile
+                          FROM ((riga r_1
+                            JOIN orig o_1 ON ((o_1.ddt_riga_id = r_1.ddt_riga_id)))
+                            LEFT JOIN af fo ON ((((fo.corsia)::text = 'ORDINE_VENDITA'::text) AND (fo.riga_id = o_1.ordine_riga_id) AND ((fo.tipo_movimento)::text = 'NORMALE'::text))))
+                         WHERE (NOT r_1.e_riconsegna)
+                       )
+                SELECT r.ddt_riga_id,
+                   r.ddt_id,
+                   r.ddt_uid,
+                   r.articolo_id,
+                   r.is_composito,
+                   o.ordine_riga_id,
+                   orr.ordine_id,
+                   (
+                       CASE
+                           WHEN (o.ddt_riga_id IS NULL) THEN 'NESSUNA'::text
+                           WHEN (o.n_origini > 1) THEN 'MULTIPLA'::text
+                           ELSE 'ORDINE_VENDITA'::text
+                       END)::character varying AS origine,
+                   r.fatturabile,
+                   r.consegnato,
+                   COALESCE(res.reso, (0)::numeric) AS reso,
+                   r.in_riconsegna,
+                   v.tenuti,
+                   COALESCE(fd.quantita, (0)::numeric) AS fatturato_merce,
+                   COALESCE(al.fatturato_da_ordine, (0)::numeric) AS fatturato_da_ordine,
+                   v.fatturato,
+                   v.misurabile,
+                       CASE
+                           WHEN (w.conta_fatturazione AND v.misurabile AND ((NOT r.e_riconsegna) OR (r.quota_nuova > (0)::numeric))) THEN w.saldo
+                           ELSE NULL::numeric
+                       END AS differenza,
+                   (
+                       CASE
+                           WHEN (r.e_riconsegna AND (r.quota_nuova <= (0)::numeric)) THEN 'RICONSEGNA'::text
+                           WHEN (NOT w.conta_fatturazione) THEN 'NON_FATTURABILE'::text
+                           WHEN (NOT v.misurabile) THEN 'NON_MISURABILE'::text
+                           WHEN (w.saldo > (0)::numeric) THEN 'DA_FATTURARE'::text
+                           WHEN (w.saldo < (0)::numeric) THEN 'DA_ACCREDITARE'::text
+                           ELSE 'PAREGGIATA'::text
+                       END)::character varying AS stato,
+                   r.e_riconsegna,
+                   (sos.ddt_riga_id IS NOT NULL) AS sospetto_duplicato_ordine,
+                   COALESCE(fr.quantita, (0)::numeric) AS rettificato,
+                   r.quota_nuova AS riconsegna_quota_nuova
+                  FROM (((((((((riga r
+                    LEFT JOIN orig o ON ((o.ddt_riga_id = r.ddt_riga_id)))
+                    LEFT JOIN vendite.ordini_righe orr ON ((orr.id = o.ordine_riga_id)))
+                    LEFT JOIN res ON ((res.ddt_riga_id = r.ddt_riga_id)))
+                    LEFT JOIN sospetto sos ON ((sos.ddt_riga_id = r.ddt_riga_id)))
+                    LEFT JOIN alloc al ON ((al.ddt_riga_id = r.ddt_riga_id)))
+                    LEFT JOIN af fd ON ((((fd.corsia)::text = 'DDT_VENDITA'::text) AND (fd.riga_id = r.ddt_riga_id) AND ((fd.tipo_movimento)::text = 'NORMALE'::text))))
+                    LEFT JOIN af fr ON ((((fr.corsia)::text = 'DDT_VENDITA'::text) AND (fr.riga_id = r.ddt_riga_id) AND ((fr.tipo_movimento)::text = 'RETTIFICA'::text))))
+                    CROSS JOIN LATERAL ( SELECT (r.consegnato - COALESCE(res.reso, (0)::numeric)) AS tenuti,
+                           ((COALESCE(fd.quantita, (0)::numeric) + COALESCE(al.fatturato_da_ordine, (0)::numeric)) + COALESCE(fr.quantita, (0)::numeric)) AS fatturato,
+                           (COALESCE(fd.misurabile, true) AND COALESCE(al.ord_misurabile, true) AND COALESCE(fr.misurabile, true)) AS misurabile) v)
+                    CROSS JOIN LATERAL ( SELECT (r.fatturabile OR (v.fatturato > (0)::numeric)) AS conta_fatturazione,
+                           (v.tenuti - v.fatturato) AS saldo) w)
+                 WHERE (((fn_partite_merce.p_ddt_ids IS NULL) AND (fn_partite_merce.p_ordine_ids IS NULL)) OR (r.ddt_id = ANY (fn_partite_merce.p_ddt_ids)) OR (orr.ordine_id = ANY (fn_partite_merce.p_ordine_ids)));
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_ddt_push_diagnosi(
+                  p_ddt_id vendite.ddt.id%TYPE DEFAULT NULL::bigint)
+               RETURNS TABLE(
+                  -- nudi (motivo_rank, motivo, segment, quantita_push): valori calcolati o polimorfi: nessuna colonna di cui siano il riflesso
+                  ddt_id             vendite.ddt.id%TYPE,
+                  riga_id            vendite.ddt_righe.id%TYPE,
+                  motivo_rank        integer,
+                  motivo             text,
+                  billing_account_id anagrafiche.billing_account.id%TYPE,
+                  ordine_riga_id     vendite.ordini_righe.id%TYPE,
+                  segment            text,
+                  quantita_push      numeric)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+               WITH docs AS (
+                        SELECT d.id,
+                           d.uid,
+                           d.stato_doc_ddt_id,
+                           d.causale_trasporto_id,
+                           d.billing_account_id,
+                           d.sorgente_tipo_id,
+                           d.sorgente_uid,
+                           d.sorgente_id
+                          FROM vendite.ddt d
+                         WHERE (d.id = fn_ddt_push_diagnosi.p_ddt_id)
+                       UNION ALL
+                        SELECT d.id,
+                           d.uid,
+                           d.stato_doc_ddt_id,
+                           d.causale_trasporto_id,
+                           d.billing_account_id,
+                           d.sorgente_tipo_id,
+                           d.sorgente_uid,
+                           d.sorgente_id
+                          FROM vendite.ddt d
+                         WHERE (fn_ddt_push_diagnosi.p_ddt_id IS NULL)
+                       ), pm AS MATERIALIZED (
+                        SELECT p.ddt_riga_id,
+                           p.differenza,
+                           p.stato
+                          FROM vendite.fn_partite_merce(
+                               CASE
+                                   WHEN (fn_ddt_push_diagnosi.p_ddt_id IS NULL) THEN NULL::bigint[]
+                                   ELSE ARRAY[fn_ddt_push_diagnosi.p_ddt_id]
+                               END, NULL::bigint[]) p(ddt_riga_id, ddt_id, ddt_uid, articolo_id, is_composito, ordine_riga_id, ordine_id, origine, fatturabile, consegnato, reso, in_riconsegna, tenuti, fatturato_merce, fatturato_da_ordine, fatturato, misurabile, differenza, stato, e_riconsegna, sospetto_duplicato_ordine, rettificato, riconsegna_quota_nuova)
+                       ), righe AS (
+                        SELECT d.id AS d_id,
+                           d.uid AS d_uid,
+                           d.stato_doc_ddt_id,
+                           d.causale_trasporto_id,
+                           d.billing_account_id AS d_ba,
+                           d.sorgente_tipo_id AS d_src_tipo,
+                           d.sorgente_uid AS d_src_uid,
+                           d.sorgente_id AS d_src_id,
+                           dr.id AS dr_id,
+                           dr.quantita,
+                           (script.fn_natura_e_merce(dr.natura_vendita_id) IS FALSE) AS e_onere
+                          FROM (docs d
+                            JOIN vendite.ddt_righe dr ON (((dr.ddt_id = d.id) AND (dr.attivo IS TRUE))))
+                       ), src AS MATERIALIZED (
+                        SELECT r.dr_id,
+                               CASE
+                                   WHEN (s.src_ordine_riga_id IS NOT NULL) THEN s.src_fatturazione_trigger
+                                   WHEN r.e_onere THEN vendite.fn_ddt_trigger_ordine_testata(r.d_src_tipo, r.d_src_uid, r.d_src_id)
+                                   ELSE NULL::character varying
+                               END AS src_fatturazione_trigger,
+                           s.src_ordine_riga_id
+                          FROM (righe r
+                            LEFT JOIN LATERAL ( SELECT o.fatturazione_trigger AS src_fatturazione_trigger,
+                                   orr.id AS src_ordine_riga_id
+                                  FROM ((vendite.ordini_righe_fulfillment ful
+                                    JOIN vendite.ordini_righe orr ON ((orr.id = ful.ordine_riga_id)))
+                                    JOIN vendite.ordini o ON ((o.id = orr.ordine_id)))
+                                 WHERE (ful.ddt_riga_id = r.dr_id)
+                                 ORDER BY ful.id
+                                LIMIT 1) s ON (true))
+                       ), ba_vis AS MATERIALIZED (
+                        SELECT b.id
+                          FROM anagrafiche.billing_account b
+                         WHERE (b.id IN ( SELECT DISTINCT r.d_ba
+                                  FROM righe r
+                                 WHERE (r.d_ba IS NOT NULL)))
+                       ), cand AS (
+                        SELECT r.d_id,
+                           r.dr_id,
+                           ba.id AS ba_id,
+                           s.src_ordine_riga_id,
+                           sdd.codice_interno AS sdd_cod,
+                           sdd.ordine AS sdd_ord,
+                           sdd.is_abortito AS sdd_abort,
+                           caus.fatturabile AS caus_fatt,
+                           s.src_fatturazione_trigger AS trg,
+                           sdd_trg.ordine AS trg_ord,
+                           pm.ddt_riga_id AS pm_presente,
+                           pm.stato AS pm_stato,
+                           r.e_onere,
+                           script.fn_get_stato_push_segment(script.fn_segment_key('DDT_VENDITA'::character varying, (r.d_uid)::text, r.dr_id)) AS segment,
+                               CASE
+                                   WHEN r.e_onere THEN r.quantita
+                                   ELSE GREATEST((0)::numeric, LEAST(r.quantita, COALESCE(pm.differenza, (0)::numeric)))
+                               END AS qta_push
+                          FROM ((((((righe r
+                            JOIN config.stati_doc_ddt sdd ON ((sdd.id = r.stato_doc_ddt_id)))
+                            LEFT JOIN src s ON ((s.dr_id = r.dr_id)))
+                            LEFT JOIN config.causali_trasporto caus ON ((caus.id = r.causale_trasporto_id)))
+                            LEFT JOIN pm ON ((pm.ddt_riga_id = r.dr_id)))
+                            LEFT JOIN ba_vis ba ON ((ba.id = r.d_ba)))
+                            LEFT JOIN config.stati_doc_ddt sdd_trg ON (((sdd_trg.codice_interno)::text = (s.src_fatturazione_trigger)::text)))
+                       ), diag AS (
+                        SELECT c.d_id,
+                           c.dr_id,
+                           c.ba_id,
+                           c.src_ordine_riga_id,
+                           c.sdd_cod,
+                           c.sdd_ord,
+                           c.sdd_abort,
+                           c.caus_fatt,
+                           c.trg,
+                           c.trg_ord,
+                           c.pm_presente,
+                           c.pm_stato,
+                           c.e_onere,
+                           c.segment,
+                           c.qta_push,
+                           ( SELECT r.rank
+                                  FROM ( VALUES (1,c.sdd_abort), (1,((c.sdd_cod)::text = 'RESO'::text)), (2,(c.caus_fatt IS NOT TRUE)), (3,(c.ba_id IS NULL)), (4,(c.segment <> 'LIBERA'::text)), (5,((c.trg IS NOT NULL) AND ((c.trg)::text <> 'CONFERMATO'::text) AND ((c.trg_ord IS NULL) OR (c.sdd_ord < c.trg_ord)))), (5,((c.trg IS NULL) AND ((c.sdd_cod)::text <> ALL (ARRAY[('SPEDITO'::character varying)::text, ('CONSEGNATO'::character varying)::text])))), (6,((c.trg)::text = 'CONFERMATO'::text)), (7,((NOT c.e_onere) AND ((c.pm_stato)::text = 'RICONSEGNA'::text))), (8,((NOT c.e_onere) AND ((c.pm_stato)::text = 'NON_FATTURABILE'::text))), (9,((NOT c.e_onere) AND ((c.pm_stato)::text = 'NON_MISURABILE'::text))), (10,((NOT c.e_onere) AND (c.pm_presente IS NULL))), (11,((NOT c.e_onere) AND (c.qta_push <= (0)::numeric)))) r(rank, hit)
+                                 WHERE r.hit
+                                 ORDER BY r.rank
+                                LIMIT 1) AS mrank
+                          FROM cand c
+                       )
+                SELECT diag.d_id,
+                   diag.dr_id,
+                   diag.mrank,
+                       CASE diag.mrank
+                           WHEN 1 THEN
+                           CASE
+                               WHEN ((diag.sdd_cod)::text = 'RESO'::text) THEN 'DDT_RESO'::text
+                               ELSE 'DDT_ANNULLATO'::text
+                           END
+                           WHEN 2 THEN 'DDT_SOLO_TRASPORTO'::text
+                           WHEN 3 THEN 'DDT_SENZA_BA'::text
+                           WHEN 4 THEN 'DDT_ROUTED'::text
+                           WHEN 5 THEN 'DDT_MERCE_IN_VIAGGIO'::text
+                           WHEN 6 THEN 'DDT_FATTURA_DA_ORDINE'::text
+                           WHEN 7 THEN 'DDT_RICONSEGNA'::text
+                           WHEN 8 THEN 'DDT_NON_FATTURABILE'::text
+                           WHEN 9 THEN 'DDT_NON_MISURABILE'::text
+                           WHEN 10 THEN 'DDT_SENZA_PARTITA'::text
+                           WHEN 11 THEN 'DDT_CONTATORE'::text
+                           ELSE NULL::text
+                       END AS "case",
+                   diag.ba_id,
+                   diag.src_ordine_riga_id,
+                   diag.segment,
+                   diag.qta_push
+                  FROM diag;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_situazione_merce_ordine(
+                  -- array espliciti: `colonna%TYPE[]` in firma e' un errore di sintassi;
+                  -- gli elementi sono vendite.ddt.id e vendite.ordini.id
+                  p_ddt_ids    bigint[] DEFAULT NULL::bigint[],
+                  p_ordine_ids bigint[] DEFAULT NULL::bigint[])
+               RETURNS TABLE(
+                  -- nudi (ordinato, consegnato, reso, in_riconsegna, tenuti, fatturato_merce, fatturato_da_ordine, fatturato, fatturato_anticipato, da_spedire, partite_merce, misurabile, differenza, stato, giorni_ritardo): valori calcolati o polimorfi: nessuna colonna di cui siano il riflesso
+                  ordine_riga_id                  vendite.ordini_righe.id%TYPE,
+                  ordine_id                       vendite.ordini_righe.ordine_id%TYPE,
+                  riga_nr                         vendite.ordini_righe.riga_nr%TYPE,
+                  articolo_id                     vendite.ordini_righe.articolo_id%TYPE,
+                  ordinato                        numeric,
+                  consegnato                      numeric,
+                  reso                            numeric,
+                  in_riconsegna                   numeric,
+                  tenuti                          numeric,
+                  fatturato_merce                 numeric,
+                  fatturato_da_ordine             numeric,
+                  fatturato                       numeric,
+                  fatturato_anticipato            numeric,
+                  da_spedire                      numeric,
+                  partite_merce                   integer,
+                  misurabile                      boolean,
+                  differenza                      numeric,
+                  stato                           character varying,
+                  data_consegna_richiesta_cliente vendite.ordini_righe.data_consegna_richiesta_cliente%TYPE,
+                  data_consegna_confermata        vendite.ordini_righe.data_consegna_confermata%TYPE,
+                  giorni_ritardo                  integer)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+               WITH ordini_in AS MATERIALIZED (
+                        SELECT o_1.ordine_id
+                          FROM unnest(fn_situazione_merce_ordine.p_ordine_ids) o_1(ordine_id)
+                       UNION
+                        SELECT orr_1.ordine_id
+                          FROM ((vendite.ddt_righe dr
+                            JOIN vendite.ordini_righe_fulfillment f_1 ON ((f_1.ddt_riga_id = dr.id)))
+                            JOIN vendite.ordini_righe orr_1 ON ((orr_1.id = f_1.ordine_riga_id)))
+                         WHERE (dr.ddt_id = ANY (fn_situazione_merce_ordine.p_ddt_ids))
+                       ), righe_toccate AS MATERIALIZED (
+                        SELECT DISTINCT f_1.ordine_riga_id
+                          FROM (vendite.ddt_righe dr
+                            JOIN vendite.ordini_righe_fulfillment f_1 ON ((f_1.ddt_riga_id = dr.id)))
+                         WHERE (dr.ddt_id = ANY (fn_situazione_merce_ordine.p_ddt_ids))
+                       ), orr_semi AS MATERIALIZED (
+                        SELECT orr_1.id,
+                           orr_1.ordine_id,
+                           orr_1.riga_nr,
+                           orr_1.articolo_id,
+                           orr_1.quantita,
+                           orr_1.data_consegna_richiesta_cliente,
+                           orr_1.data_consegna_confermata
+                          FROM vendite.ordini_righe orr_1
+                         WHERE ((orr_1.attivo IS TRUE) AND (orr_1.ordine_id = ANY (fn_situazione_merce_ordine.p_ordine_ids)) AND script.fn_natura_e_merce(orr_1.natura_vendita_id))
+                       UNION
+                        SELECT orr_1.id,
+                           orr_1.ordine_id,
+                           orr_1.riga_nr,
+                           orr_1.articolo_id,
+                           orr_1.quantita,
+                           orr_1.data_consegna_richiesta_cliente,
+                           orr_1.data_consegna_confermata
+                          FROM (vendite.ordini_righe orr_1
+                            JOIN righe_toccate t ON ((t.ordine_riga_id = orr_1.id)))
+                         WHERE ((orr_1.attivo IS TRUE) AND script.fn_natura_e_merce(orr_1.natura_vendita_id))
+                       ), orr_in AS MATERIALIZED (
+                        SELECT s.id,
+                           s.ordine_id,
+                           s.riga_nr,
+                           s.articolo_id,
+                           s.quantita,
+                           s.data_consegna_richiesta_cliente,
+                           s.data_consegna_confermata
+                          FROM orr_semi s
+                         WHERE (NOT ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL)))
+                       UNION ALL
+                        SELECT orr_1.id,
+                           orr_1.ordine_id,
+                           orr_1.riga_nr,
+                           orr_1.articolo_id,
+                           orr_1.quantita,
+                           orr_1.data_consegna_richiesta_cliente,
+                           orr_1.data_consegna_confermata
+                          FROM vendite.ordini_righe orr_1
+                         WHERE ((orr_1.attivo IS TRUE) AND script.fn_natura_e_merce(orr_1.natura_vendita_id) AND ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL)))
+                       ), pm_src AS (
+                        SELECT p.ordine_riga_id,
+                           p.consegnato,
+                           p.reso,
+                           p.in_riconsegna,
+                           p.tenuti,
+                           p.fatturato_merce,
+                           p.fatturato_da_ordine,
+                           p.differenza,
+                           p.misurabile,
+                           p.origine,
+                           p.e_riconsegna
+                          FROM vendite.fn_partite_merce(NULL::bigint[], NULL::bigint[]) p(ddt_riga_id, ddt_id, ddt_uid, articolo_id, is_composito, ordine_riga_id, ordine_id, origine, fatturabile, consegnato, reso, in_riconsegna, tenuti, fatturato_merce, fatturato_da_ordine, fatturato, misurabile, differenza, stato, e_riconsegna, sospetto_duplicato_ordine, rettificato, riconsegna_quota_nuova)
+                         WHERE ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL))
+                       UNION ALL
+                        SELECT p.ordine_riga_id,
+                           p.consegnato,
+                           p.reso,
+                           p.in_riconsegna,
+                           p.tenuti,
+                           p.fatturato_merce,
+                           p.fatturato_da_ordine,
+                           p.differenza,
+                           p.misurabile,
+                           p.origine,
+                           p.e_riconsegna
+                          FROM vendite.fn_partite_merce(NULL::bigint[], ( SELECT COALESCE(array_agg(oi.ordine_id), '{}'::bigint[]) AS "coalesce"
+                                  FROM ordini_in oi)) p(ddt_riga_id, ddt_id, ddt_uid, articolo_id, is_composito, ordine_riga_id, ordine_id, origine, fatturabile, consegnato, reso, in_riconsegna, tenuti, fatturato_merce, fatturato_da_ordine, fatturato, misurabile, differenza, stato, e_riconsegna, sospetto_duplicato_ordine, rettificato, riconsegna_quota_nuova)
+                         WHERE (NOT ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL)))
+                       ), soglia AS (
+                        SELECT s.ordine AS ordine_confermato
+                          FROM config.stati_doc_ordini s
+                         WHERE s.emissione
+                       ), pm AS (
+                        SELECT p.ordine_riga_id,
+                           (count(*))::integer AS partite_merce,
+                           sum(p.consegnato) AS consegnato,
+                           sum(p.reso) AS reso,
+                           sum(p.in_riconsegna) AS in_riconsegna,
+                           sum(p.tenuti) AS tenuti,
+                           sum(p.fatturato_merce) AS fatturato_merce,
+                           sum(p.fatturato_da_ordine) AS fatturato_da_ordine,
+                           sum(p.differenza) AS differenza,
+                           bool_and(p.misurabile) AS misurabile,
+                           bool_or(((p.origine)::text = 'MULTIPLA'::text)) AS ha_origine_multipla,
+                           (count(*) FILTER (WHERE (p.differenza IS NOT NULL)))::integer AS partite_con_conto
+                          FROM pm_src p
+                         WHERE ((p.ordine_riga_id IS NOT NULL) AND (NOT p.e_riconsegna))
+                         GROUP BY p.ordine_riga_id
+                       ), ord AS (
+                        SELECT f_1.riga_id AS ordine_riga_id,
+                           f_1.quantita,
+                           f_1.misurabile
+                          FROM vendite.fn_af_merce_per_riga(( SELECT COALESCE(array_agg(script.fn_segment_key('ORDINE_VENDITA'::character varying, (o_k.uid)::text, x.id)), '{}'::character varying[]) AS "coalesce"
+                                  FROM (orr_in x
+                                    JOIN vendite.ordini o_k ON ((o_k.id = x.ordine_id))))) f_1(corsia, riga_id, tipo_movimento, quantita, misurabile, da_componenti, voci)
+                         WHERE (((f_1.corsia)::text = 'ORDINE_VENDITA'::text) AND ((f_1.tipo_movimento)::text = 'NORMALE'::text) AND (NOT ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL))))
+                       UNION ALL
+                        SELECT f_1.riga_id,
+                           f_1.quantita,
+                           f_1.misurabile
+                          FROM vendite.fn_af_merce_per_riga(NULL::character varying[]) f_1(corsia, riga_id, tipo_movimento, quantita, misurabile, da_componenti, voci)
+                         WHERE (((f_1.corsia)::text = 'ORDINE_VENDITA'::text) AND ((f_1.tipo_movimento)::text = 'NORMALE'::text) AND ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL)))
+                       ), ful AS (
+                        SELECT f_1.ordine_riga_id,
+                           sum(f_1.qta_evasa) AS evaso
+                          FROM (vendite.ordini_righe_fulfillment f_1
+                            JOIN orr_in x ON ((x.id = f_1.ordine_riga_id)))
+                         WHERE (NOT ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL)))
+                         GROUP BY f_1.ordine_riga_id
+                       UNION ALL
+                        SELECT f_1.ordine_riga_id,
+                           sum(f_1.qta_evasa) AS evaso
+                          FROM vendite.ordini_righe_fulfillment f_1
+                         WHERE ((fn_situazione_merce_ordine.p_ddt_ids IS NULL) AND (fn_situazione_merce_ordine.p_ordine_ids IS NULL))
+                         GROUP BY f_1.ordine_riga_id
+                       )
+                SELECT orr.id AS ordine_riga_id,
+                   orr.ordine_id,
+                   orr.riga_nr,
+                   orr.articolo_id,
+                   orr.quantita AS ordinato,
+                   COALESCE(pm.consegnato, (0)::numeric) AS consegnato,
+                   COALESCE(pm.reso, (0)::numeric) AS reso,
+                   COALESCE(pm.in_riconsegna, (0)::numeric) AS in_riconsegna,
+                   COALESCE(pm.tenuti, (0)::numeric) AS tenuti,
+                   COALESCE(pm.fatturato_merce, (0)::numeric) AS fatturato_merce,
+                   COALESCE(pm.fatturato_da_ordine, (0)::numeric) AS fatturato_da_ordine,
+                   (COALESCE(pm.fatturato_merce, (0)::numeric) + COALESCE(pm.fatturato_da_ordine, (0)::numeric)) AS fatturato,
+                   GREATEST((0)::numeric, (COALESCE(o.quantita, (0)::numeric) - COALESCE(pm.fatturato_da_ordine, (0)::numeric))) AS fatturato_anticipato,
+                   ds.da_spedire,
+                   COALESCE(pm.partite_merce, 0) AS partite_merce,
+                   v.misurabile,
+                       CASE
+                           WHEN v.misurabile THEN pm.differenza
+                           ELSE NULL::numeric
+                       END AS differenza,
+                   (
+                       CASE
+                           WHEN ((COALESCE(pm.partite_merce, 0) = 0) AND (NOT imp.impegnata)) THEN 'NON_IMPEGNATA'::text
+                           WHEN (COALESCE(pm.partite_merce, 0) = 0) THEN 'NON_SPEDITA'::text
+                           WHEN (NOT v.misurabile) THEN 'NON_MISURABILE'::text
+                           WHEN (pm.differenza IS NULL) THEN 'NON_FATTURABILE'::text
+                           WHEN (pm.differenza > (0)::numeric) THEN 'DA_FATTURARE'::text
+                           WHEN (pm.differenza < (0)::numeric) THEN 'DA_ACCREDITARE'::text
+                           ELSE 'PAREGGIATA'::text
+                       END)::character varying AS stato,
+                   orr.data_consegna_richiesta_cliente,
+                   orr.data_consegna_confermata,
+                       CASE
+                           WHEN ((ds.da_spedire > (0)::numeric) AND (COALESCE(orr.data_consegna_confermata, orr.data_consegna_richiesta_cliente) IS NOT NULL)) THEN GREATEST(0, (( SELECT script.fn_data_operativa() AS fn_data_operativa) - COALESCE(orr.data_consegna_confermata, orr.data_consegna_richiesta_cliente)))
+                           ELSE NULL::integer
+                       END AS giorni_ritardo
+                  FROM (((((((((orr_in orr
+                    JOIN vendite.ordini o_rls ON ((o_rls.id = orr.ordine_id)))
+                    JOIN config.stati_doc_ordini sdo ON ((sdo.id = o_rls.stato_doc_ordine_id)))
+                    CROSS JOIN soglia sg)
+                    LEFT JOIN pm ON ((pm.ordine_riga_id = orr.id)))
+                    LEFT JOIN ord o ON ((o.ordine_riga_id = orr.id)))
+                    LEFT JOIN ful f ON ((f.ordine_riga_id = orr.id)))
+                    CROSS JOIN LATERAL ( SELECT (COALESCE(pm.misurabile, true) AND COALESCE(o.misurabile, true) AND (NOT COALESCE(pm.ha_origine_multipla, false))) AS misurabile) v)
+                    CROSS JOIN LATERAL ( SELECT ((COALESCE((sdo.ordine)::integer, '-1'::integer) >= sg.ordine_confermato) AND (NOT sdo.is_abortito)) AS impegnata) imp)
+                    CROSS JOIN LATERAL ( SELECT
+                               CASE
+                                   WHEN imp.impegnata THEN GREATEST((0)::numeric, ((orr.quantita - COALESCE(f.evaso, (0)::numeric)) + vendite.fn_ordine_riga_qta_riconsegna(orr.id)))
+                                   ELSE NULL::numeric
+                               END AS da_spedire) ds);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_dash_fatturazione_ddt WITH (security_invoker=on) AS
+               WITH righe AS (
+                       SELECT dr.ddt_id,
+                          dr.id AS riga_id,
+                          script.fn_imponibile_riga(dr.quantita, COALESCE(dr.prezzo_unitario, src.src_prezzo_unitario), dr.sconto_percentuale) AS valore_riga,
+                          (EXISTS ( SELECT 1
+                                 FROM vendite.commesse_attivita ca
+                                WHERE ca.segment_key::text = script.fn_segment_key('DDT_VENDITA'::character varying, d2.uid::text, dr.id)::text AND ca.stato_emissione::text = 'EMESSA'::text)) AS transitata
+                         FROM vendite.ddt_righe dr
+                           JOIN vendite.ddt d2 ON d2.id = dr.ddt_id
+                           LEFT JOIN LATERAL ( SELECT or_r.prezzo_unitario AS src_prezzo_unitario
+                                 FROM vendite.ordini_righe_fulfillment ful
+                                   JOIN vendite.ordini_righe or_r ON or_r.id = ful.ordine_riga_id
+                                WHERE ful.ddt_riga_id = dr.id
+                                ORDER BY ful.id
+                               LIMIT 1) src ON true
+                        WHERE dr.attivo IS TRUE
+                      )
+               SELECT 'DDT_VENDITA'::character varying AS area,
+                  script.fn_mese_di(d.data) AS competenza_mese,
+                  d.id AS documento_id,
+                  d.uid::text AS documento_uid,
+                  d.numero::text AS codice,
+                  d.emittente_fiscale_id,
+                  NULL::bigint AS emittente_soggetto_ruolo_id,
+                  COALESCE(sum(r.valore_riga), 0::numeric) AS valore_totale,
+                  COALESCE(sum(r.valore_riga) FILTER (WHERE r.transitata), 0::numeric) AS valore_transitato,
+                  count(r.riga_id)::integer AS unita_totali,
+                  count(r.riga_id) FILTER (WHERE r.transitata)::integer AS unita_transitate,
+                  count(r.riga_id) > 0 AND count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata) AS is_transitato,
+                  sdd.is_abortito,
+                      CASE
+                          WHEN sdd.is_abortito THEN NULL::text
+                          WHEN count(r.riga_id) > 0 AND count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata) THEN NULL::text
+                          WHEN sdd.iniziale THEN 'DOC_BOZZA'::text
+                          WHEN sdd.ordine < COALESCE(trg.ordine, sped.ordine) THEN 'IN_TRANSITO'::text
+                          WHEN count(r.riga_id) FILTER (WHERE r.transitata) = 0 THEN 'PUSH_NON_ESEGUITO'::text
+                          ELSE 'PUSH_PARZIALE'::text
+                      END::character varying AS motivo_fermo,
+                  sdd.codice_interno AS stato_codice_interno,
+                  sdd.codice AS stato_codice,
+                  sdd.fase,
+                  s.ragione_sociale_completa AS cliente_display,
+                  d.data AS data_riferimento
+                 FROM vendite.ddt d
+                   JOIN config.stati_doc_ddt sdd ON sdd.id = d.stato_doc_ddt_id
+                   JOIN config.causali_trasporto caus ON caus.id = d.causale_trasporto_id AND caus.fatturabile IS TRUE
+                   LEFT JOIN LATERAL ( SELECT o_src.fatturazione_trigger
+                         FROM vendite.ordini_righe_fulfillment ful
+                           JOIN vendite.ordini_righe or_r ON or_r.id = ful.ordine_riga_id
+                           JOIN vendite.ordini o_src ON o_src.id = or_r.ordine_id
+                           JOIN vendite.ddt_righe dr2 ON dr2.id = ful.ddt_riga_id
+                        WHERE dr2.ddt_id = d.id
+                        ORDER BY ful.id
+                       LIMIT 1) ord ON true
+                   LEFT JOIN config.stati_doc_ddt trg ON trg.codice_interno::text = ord.fatturazione_trigger::text
+                   LEFT JOIN config.stati_doc_ddt sped ON sped.codice_interno::text = 'SPEDITO'::text
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr ON sr.id = d.destinatario_soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                   LEFT JOIN righe r ON r.ddt_id = d.id
+                WHERE COALESCE(ord.fatturazione_trigger, 'SPEDITO'::character varying)::text <> 'CONFERMATO'::text
+                GROUP BY d.id, d.uid, d.numero, d.data, d.emittente_fiscale_id, sdd.codice_interno, sdd.codice, sdd.fase, sdd.is_abortito, sdd.iniziale, sdd.ordine, trg.ordine, sped.ordine, s.ragione_sociale_completa;
+
+              CREATE OR REPLACE VIEW vendite.vw_dash_fatturazione_ordini WITH (security_invoker=on) AS
+               WITH righe AS (
+                       SELECT orr.ordine_id,
+                          orr.id AS riga_id,
+                          script.fn_imponibile_riga(orr.quantita, orr.prezzo_unitario, orr.sconto_percentuale) AS valore_riga,
+                          script.fn_imponibile_riga(GREATEST(0::numeric, orr.quantita - COALESCE(ful.evasa, 0::numeric) + vendite.fn_ordine_riga_qta_riconsegna(orr.id)), orr.prezzo_unitario, orr.sconto_percentuale) AS valore_riga_residua,
+                          (EXISTS ( SELECT 1
+                                 FROM vendite.commesse_attivita ca
+                                WHERE ca.segment_key::text = script.fn_segment_key('ORDINE_VENDITA'::character varying, o2.uid::text, orr.id)::text AND ca.stato_emissione::text = 'EMESSA'::text)) AS transitata
+                         FROM vendite.ordini_righe orr
+                           JOIN vendite.ordini o2 ON o2.id = orr.ordine_id
+                           LEFT JOIN ( SELECT f.ordine_riga_id,
+                                  sum(f.qta_evasa) AS evasa
+                                 FROM vendite.ordini_righe_fulfillment f
+                                GROUP BY f.ordine_riga_id) ful ON ful.ordine_riga_id = orr.id
+                        WHERE orr.attivo IS TRUE
+                      )
+               SELECT 'ORDINE_VENDITA'::character varying AS area,
+                  script.fn_mese_di(o.data) AS competenza_mese,
+                  o.id AS documento_id,
+                  o.uid::text AS documento_uid,
+                  o.numero::text AS codice,
+                  o.emittente_fiscale_id,
+                  NULL::bigint AS emittente_soggetto_ruolo_id,
+                      CASE
+                          WHEN o.fatturazione_trigger::text = ANY (ARRAY['SPEDITO'::text, 'CONSEGNATO'::text]) THEN COALESCE(sum(r.valore_riga_residua), 0::numeric)
+                          ELSE COALESCE(sum(r.valore_riga), 0::numeric)
+                      END AS valore_totale,
+                  COALESCE(sum(r.valore_riga) FILTER (WHERE r.transitata), 0::numeric) AS valore_transitato,
+                  count(r.riga_id)::integer AS unita_totali,
+                  count(r.riga_id) FILTER (WHERE r.transitata)::integer AS unita_transitate,
+                  count(r.riga_id) > 0 AND count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata) AS is_transitato,
+                  COALESCE(sdo.esito::text = 'NEGATIVO'::text, false) AS is_abortito,
+                      CASE
+                          WHEN COALESCE(sdo.esito::text = 'NEGATIVO'::text, false) THEN NULL::text
+                          WHEN count(r.riga_id) > 0 AND count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata) THEN NULL::text
+                          WHEN sdo.iniziale THEN 'DOC_BOZZA'::text
+                          WHEN o.fatturazione_trigger::text = ANY (ARRAY['SPEDITO'::text, 'CONSEGNATO'::text]) THEN 'IN_ATTESA_DDT'::text
+                          WHEN count(r.riga_id) FILTER (WHERE r.transitata) = 0 THEN 'PUSH_NON_ESEGUITO'::text
+                          ELSE 'PUSH_PARZIALE'::text
+                      END::character varying AS motivo_fermo,
+                  sdo.codice_interno AS stato_codice_interno,
+                  sdo.codice AS stato_codice,
+                  sdo.fase,
+                  s.ragione_sociale_completa AS cliente_display,
+                  o.data AS data_riferimento
+                 FROM vendite.ordini o
+                   JOIN config.stati_doc_ordini sdo ON sdo.id = o.stato_doc_ordine_id
+                   LEFT JOIN righe r ON r.ordine_id = o.id
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr ON sr.id = o.soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                GROUP BY o.id, o.uid, o.numero, o.data, o.emittente_fiscale_id, o.fatturazione_trigger, sdo.codice_interno, sdo.codice, sdo.fase, sdo.esito, sdo.iniziale, s.ragione_sociale_completa;
+
+              CREATE OR REPLACE VIEW vendite.vw_preventivi_righe_smistabili_commessa WITH (security_invoker=on) AS
+               SELECT pr.preventivo_id,
+                  pr.id,
+                  p.uid AS preventivo_uid,
+                  pr.natura_vendita_id,
+                  pr.articolo_id,
+                  pr.descrizione,
+                  pr.prezzo_unitario,
+                  pr.sconto_percentuale,
+                  pr.iva_id,
+                  pr.quantita,
+                  pr.qta_operativa,
+                  pr.uom_operativa_id,
+                  pr.factor_to_base,
+                  pr.riga_nr
+                 FROM vendite.preventivi_righe pr
+                   JOIN vendite.preventivi p ON p.id = pr.preventivo_id
+                   LEFT JOIN config.nature_vendita nv ON nv.id = pr.natura_vendita_id
+                WHERE pr.attivo IS TRUE AND pr.quantita > 0::numeric AND pr.prezzo_unitario >= 0::numeric AND (pr.natura_vendita_id IS NULL OR nv.destinazione_tipo::text = 'COMMESSA'::text) AND script.fn_get_stato_push_segment(script.fn_segment_key('PREVENTIVO'::character varying, p.uid::text, pr.id)) = 'LIBERA'::text;
+
+              CREATE OR REPLACE VIEW vendite.vw_preventivi_smistamento_righe WITH (security_invoker=on) AS
+               SELECT p.id AS preventivo_id,
+                  p.uid AS preventivo_uid,
+                  p.numero AS preventivo_numero,
+                  pr.id AS riga_id,
+                  pr.riga_nr,
+                  pr.descrizione AS riga_descrizione,
+                  pr.articolo_id,
+                  pr.quantita,
+                  pr.qta_operativa,
+                  pr.uom_operativa_id,
+                  pr.prezzo_unitario,
+                  pr.natura_vendita_id,
+                  nv.codice AS natura_vendita_codice,
+                  COALESCE(nv.destinazione_tipo, 'COMMESSA'::character varying) AS destinazione_tipo,
+                  orr.id AS ordine_riga_id,
+                  o.id AS ordine_id,
+                  o.numero AS ordine_numero,
+                      CASE
+                          WHEN (EXISTS ( SELECT 1
+                             FROM vendite.commesse_attivita ca
+                               JOIN vendite.attivita_fatturabili af ON af.commessa_attivita_id = ca.id
+                            WHERE ca.segment_base::text = script.fn_segment_key('PREVENTIVO'::character varying, p.uid::text, pr.id)::text AND ca.stato_emissione::text <> 'ANNULLATA'::text AND af.fattura_riga_id IS NOT NULL)) THEN 'FATTURATA'::text
+                          WHEN (EXISTS ( SELECT 1
+                             FROM vendite.commesse_attivita ca
+                               JOIN vendite.attivita_fatturabili af ON af.commessa_attivita_id = ca.id
+                            WHERE ca.segment_base::text = script.fn_segment_key('PREVENTIVO'::character varying, p.uid::text, pr.id)::text AND ca.stato_emissione::text <> 'ANNULLATA'::text)) THEN 'EMESSA_AF'::text
+                          WHEN script.fn_get_stato_push_segment(script.fn_segment_key('PREVENTIVO'::character varying, p.uid::text, pr.id)) <> 'LIBERA'::text THEN 'IN_COMMESSA'::text
+                          WHEN orr.id IS NOT NULL THEN 'A_ORDINE'::text
+                          ELSE 'RESIDUA'::text
+                      END AS stato_smistamento
+                 FROM vendite.preventivi p
+                   JOIN vendite.preventivi_righe pr ON pr.preventivo_id = p.id AND pr.attivo IS TRUE
+                   LEFT JOIN config.nature_vendita nv ON nv.id = pr.natura_vendita_id
+                   LEFT JOIN vendite.ordini_righe orr ON orr.preventivo_riga_id = pr.id
+                   LEFT JOIN vendite.ordini o ON o.id = orr.ordine_id;
+
+              DROP FUNCTION script.fn_segment_key_ritirata(config.sorgenti.codice_interno%TYPE, text, bigint, vendite.commesse_attivita.competenza_dal%TYPE, catalogo.articoli.id%TYPE);

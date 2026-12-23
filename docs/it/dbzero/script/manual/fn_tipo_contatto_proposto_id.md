@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_tipo_contatto_proposto_id`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,15 +49,16 @@ sola porta può proporre un tipo diverso dalle altre.
 ### Valida e non ripiega
 
 Il parametro assente o vuoto lo rifiuta la lettura del parametro; un codice che non indica nessun tipo lo
-rifiuta questa funzione. Non c'è mai un ripiego sul «primo tipo per id» né su un codice scritto nel corpo.
+rifiuta il giudizio comune (`script.fn_parametro_riga_proposta_id`), che cerca il tipo dove il registro dichiara. Non c'è mai un ripiego sul «primo tipo per id» né su un codice scritto nel corpo.
 Il codice interno è unico, quindi indica al più un tipo.
 
 Il registro `config.parameter_fk_surrogate` controlla già, quando si scrive il parametro o un suo override,
-che il codice sia un tipo esistente; qui il controllo resta come rete, per un tipo tolto dopo.
+che il codice sia un tipo esistente; qui il controllo resta come rete, per un tipo tolto dopo o un codice
+scritto col registro spento.
 
-La stessa forma (parametro letto con la cascata, ricerca per codice nella sua tabella, rifiuto con
-`E_DEFAULT_ERRATO`) è scritta anche in `script.fn_stato_proposto_id` e in
-`anagrafiche.fn_garanzia_tipo_proposto`: oggi ognuna ha la sua copia.
+Lettura e giudizio hanno ciascuno la sua sede, comune alle funzioni del valore proposto
+(`script.fn_stato_proposto_id`, `anagrafiche.fn_garanzia_tipo_proposto`,
+`anagrafiche.fn_iscrizione_cliente_proposto`): questa funzione dice solo quale parametro e per chi.
 
 ---
 
@@ -86,6 +87,8 @@ La stessa forma (parametro letto con la cascata, ricerca per codice nella sua ta
   scritto nel corpo della fabbrica degli utenti tecnici, senza controllo; `script.fn_get_tipo_contatto_id`,
   che cercava un tipo per codice ma non aveva chiamanti ed è stata ritirata, con il codice
   `E_DEFAULT_CONTATTO_MISSING`.
+* 2026-12-23 — la ricerca del tipo e il rifiuto passano al giudizio comune: tabella e colonna le dichiara il
+  registro, e non sono più ripetute qui.
 
 ---
 

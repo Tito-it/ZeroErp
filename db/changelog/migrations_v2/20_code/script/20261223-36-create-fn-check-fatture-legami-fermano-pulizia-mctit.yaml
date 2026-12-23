@@ -1,0 +1,158 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_check_fatture_legami_fermano_pulizia: i legami che fermano la pulizia, in un posto solo
+#   Brief: brief-db-fattura-numerata-non-inviata, D-12 (Tid, 2026-12-23).
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Due check cercavano ognuna da se' i legami che impediscono di disfare una
+#   fattura: script.fn_check_fatture_con_rettifiche (quattro chiavi esterne verso
+#   le righe) e script.fn_check_fatture_con_plafond_consumato (il registro dei
+#   movimenti). Dal 2026-12-23 quei legami li elenca vendite.fn_fatture_legami,
+#   con la regola di chi li disfa nel vocabolario vendite.tipi_legami_fattura:
+#   questa check la legge, e le due di prima si ritirano (20261223-40) dopo che i
+#   tre chiamanti sono passati qui (-37, -38, -39).
+#
+# -- CHE COSA NON CAMBIA -------------------------------------------------------
+#   I due motivi sono quelli di prima, campo per campo: stesso codice
+#   (E_FATTURE_RIGHE_RETTIFICATE, E_FATTURE_PLAFOND_CONSUMATO), stessa reason,
+#   stessa reason_key, stesso dettaglio e stessi valori (quante righe di fattura
+#   rettificate; quante fatture hanno consumato), nello stesso ordine.
+#   · Rettifiche: le righe con un legame COMMESSA_DI_RETTIFICA,
+#     ATTIVITA_DI_RETTIFICA, ACCREDITO_RESO o NOTA_CREDITO_RIGA che FERMA la
+#     pulizia. La nota di credito nello stesso gruppo non ferma: era
+#     l'esclusione scritta a mano nella check di prima, ora e' la regola
+#     CONTROPARTE del vocabolario.
+#   · Plafond: le fatture con un legame PLAFOND o PLAFOND_RIGA che FERMA la
+#     pulizia. Oggi fermano sempre (chi_disfa = RECUPERO): la regola pero' si
+#     legge dal vocabolario per tutti e due i motivi, non per uno solo.
+#   Chiede alla funzione solo questi sei tipi: il filtro scende nell'unione
+#   (20261223-35) e gli altri rami non si leggono.
+#
+# -- CHE COSA RESTA FUORI ------------------------------------------------------
+#   Gli altri legami che fermano (incasso, distinta, riporto, tentativo SDI,
+#   PDF, atto di fondo dato) oggi non hanno un motivo loro: li fermano lo stato
+#   della fattura, il numero o i controlli del loro dominio. Dare loro un motivo
+#   vuol dire un codice nuovo e una frase nuova: e' una decisione, non questo giro.
+#
+#   STABLE, SECURITY INVOKER: legge sotto la RLS di chi chiama, come le due di
+#   prima. Un chiamante fuori perimetro potrebbe non vedere un legame: non si
+#   perde niente in silenzio, e' la chiave esterna a fermare la cancellazione.
+#   GRANT all'app come le due di prima (le chiamano le fn_check_* del lotto, che
+#   l'app esegue).
+#   Rollback: DROP; i chiamanti la chiamano solo dai changeSet successivi.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-36-create-fn-check-fatture-legami-fermano-pulizia-mctit.yaml
+
+  - changeSet:
+      id: 20261223-36-create-fn-check-fatture-legami-fermano-pulizia
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_check_fatture_legami_fermano_pulizia: i motivi righe rettificate e plafond
+        consumato letti da vendite.fn_fatture_legami. Brief: brief-db-fattura-numerata-non-inviata, D-12.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_check_fatture_legami_fermano_pulizia(
+                  -- Array esplicito: `colonna%TYPE[]` in firma e' un errore di sintassi; gli
+                  -- elementi sono vendite.fatture.id
+                  p_fatture_ids bigint[])
+              -- Tipo esplicito: l'array dei motivi di una fn_check_*, nessuna colonna dietro.
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: dire quali legami di queste fatture FERMANO la pulizia, cioe'
+              --   impediscono di disfarle con un verbo d'uscita ordinario. Funzione
+              --   PURA (fn_check_*): nessun raise di dominio, nessuna scrittura.
+              --   Consumatori: script.fn_check_lotto_fatture_demolibili,
+              --   script.fn_check_fattura_eliminabile_da_lotto e il guard di
+              --   vendite.fn_cleanup_fatture_by_ids.
+              -- Ritorna: [] se niente ferma; altrimenti un array ordinato di
+              --   {codice, reason, reason_key, dettaglio, valori}: prima le righe
+              --   rettificate, poi il plafond consumato.
+              DECLARE
+                  v_motivi  jsonb := '[]'::jsonb;
+                  -- ⚠️ `integer` esplicito: sono conteggi, non il valore di una colonna.
+                  v_righe   integer;
+                  v_fatture integer;
+              BEGIN
+                  -- Insieme vuoto: non c'e' niente da controllare, e NON e' un errore
+                  -- di parametro: i chiamanti passano legittimamente un lotto senza
+                  -- fatture.
+                  IF p_fatture_ids IS NULL
+                     OR array_length(p_fatture_ids, 1) IS NULL THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- ⭐ Una lettura sola dei legami, filtrata sui sei tipi che hanno un
+                  --   motivo: il filtro scende nei rami della funzione.
+                  -- ⚠️ Rettifiche: si contano le RIGHE DI FATTURA bloccate (tramite_id),
+                  --   non i riferimenti: all'operatore serve sapere quante righe del
+                  --   suo documento sono intoccabili.
+                  -- ⚠️ Plafond: si contano le FATTURE, non i movimenti. Qualunque
+                  --   movimento che nomini la fattura ferma: anche un kit a netto zero
+                  --   (+50 e -50) ha due movimenti.
+                  -- ⛔ `l.ferma_pulizia` vale per TUTTI E DUE i motivi: chi ferma lo dice
+                  --   il vocabolario (chi_disfa), non questo elenco di tipi. La nota di
+                  --   credito nello stesso gruppo muore insieme, e non ferma; il plafond
+                  --   oggi ferma sempre, perche' lo disfa solo la procedura di recupero.
+                  SELECT count(DISTINCT l.tramite_id)
+                             FILTER (WHERE l.tipo IN ('COMMESSA_DI_RETTIFICA', 'ATTIVITA_DI_RETTIFICA',
+                                                      'ACCREDITO_RESO', 'NOTA_CREDITO_RIGA')),
+                         count(DISTINCT l.fattura_id)
+                             FILTER (WHERE l.tipo IN ('PLAFOND', 'PLAFOND_RIGA'))
+                    INTO v_righe, v_fatture
+                    FROM vendite.fn_fatture_legami(p_fatture_ids) l
+                   WHERE l.ferma_pulizia
+                     AND l.tipo IN ('COMMESSA_DI_RETTIFICA', 'ATTIVITA_DI_RETTIFICA',
+                                    'ACCREDITO_RESO', 'NOTA_CREDITO_RIGA',
+                                    'PLAFOND', 'PLAFOND_RIGA');
+
+                  IF COALESCE(v_righe, 0) > 0 THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_FATTURE_RIGHE_RETTIFICATE',
+                          'reason',     'RIGHE_RETTIFICATE',
+                          'reason_key', 'vendite.lotti.azione_reason.righe_rettificate',
+                          'dettaglio',  v_righe,
+                          -- ⭐ `valori`: la frase riceve il conteggio dal motivo stesso,
+                          --   e chi solleva passa a fn_raise_primo_motivo_se_presente.
+                          'valori',     jsonb_build_array(v_righe::text));
+                  END IF;
+
+                  IF COALESCE(v_fatture, 0) > 0 THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_FATTURE_PLAFOND_CONSUMATO',
+                          'reason',     'PLAFOND_CONSUMATO',
+                          'reason_key', 'vendite.lotti.azione_reason.plafond_consumato',
+                          'dettaglio',  v_fatture,
+                          'valori',     jsonb_build_array(v_fatture::text));
+                  END IF;
+
+                  RETURN v_motivi;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_check_fatture_legami_fermano_pulizia(bigint[]) IS
+                  'Funzione pura (fn_check_*): i legami di queste fatture che fermano la pulizia, cioe'' che impediscono di disfarle con un verbo d''uscita ordinario (riporta in lavorazione, annulla il lotto, elimina la fattura dal lotto). Legge vendite.fn_fatture_legami: la regola di chi disfa un legame sta nel vocabolario vendite.tipi_legami_fattura. Ritorna [] oppure un array ordinato di {codice, reason, reason_key, dettaglio, valori}. Due motivi: E_FATTURE_RIGHE_RETTIFICATE, quante righe di fattura hanno un accredito registrato (attivita'' di commessa, attivita'' fatturabile, accredito di un reso, o riga di una nota di credito che sta fuori dal gruppo); E_FATTURE_PLAFOND_CONSUMATO, quante fatture hanno un movimento nel registro del plafond. Per tutti e due conta solo il legame che ferma la pulizia (ferma_pulizia). Array nullo o vuoto: []. Gli altri legami che fermano non hanno un motivo qui: li fermano lo stato, il numero o i controlli del loro dominio. SECURITY INVOKER: legge sotto la RLS di chi chiama.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_check_fatture_legami_fermano_pulizia(bigint[]) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_check_fatture_legami_fermano_pulizia(bigint[]);

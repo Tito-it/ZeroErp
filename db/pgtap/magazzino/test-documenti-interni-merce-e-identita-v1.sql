@@ -27,7 +27,8 @@
 --
 -- Elenco test (plan 25):
 --    1) rettifica di -20 su 10: il primo motivo e' E_MAG_GIACENZA_INSUFFICIENTE,
---       reason MERCE_NON_DISPONIBILE
+--       reason MERCE_NON_DISPONIBILE, e nel dettaglio la reason e la chiave della
+--       primitiva (riga_reason, riga_reason_key)
 --    2) ...«Registra» e' spento con lo stesso motivo e i valori della primitiva
 --    3) ...e il verbo rifiuta con lo stesso codice
 --    4) trasferimento di 50 da A a B: E_MAG_GIACENZA_INSUFFICIENTE
@@ -37,7 +38,8 @@
 --    7) rettifica +5 poi -15: si registra (la check ha [] e il verbo passa)
 --    8) ...e U1 resta a 0
 --    9) seriale S1, gia' in A, ricaricato da una rettifica: E_MAG_ASSET_POSIZIONE_INCOERENTE,
---       reason SERIALE_FUORI_POSTO
+--       reason SERIALE_FUORI_POSTO e la sua chiave; il motivo e' della check, non
+--       di una primitiva, e il dettaglio non porta riga_reason
 --   10) seriale S1, -1 poi +1 nella stessa rettifica: nessun motivo
 --   11) tutta la merce bloccata: da U1 a U2 nello stesso magazzino, nessun motivo
 --   12) ...e si registra: U1 e U2 come atteso, il blocco resta
@@ -55,12 +57,15 @@
 --   23) le FK della provenienza di rettifiche e trasferimenti sono ON UPDATE RESTRICT
 --   24) la porta della GUC la porta il solo montaggio dell'inventario
 --   25) trasferimento verso un magazzino dell'azienda 2 -> «non trovato» (fuori perimetro)
+--   26) il seriale S1 scaricato due volte nella stessa rettifica: la seconda riga lo
+--       trova assente (E_MAG_ASSET_POSIZIONE_INCOERENTE, SERIALE_FUORI_POSTO), con
+--       la riga giusta e senza riga_reason
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(25);
+SELECT plan(26);
 
 -- L'azienda 2: un magazzino e uno scaffale.
 CREATE TEMP TABLE _az2 AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore();
@@ -144,9 +149,11 @@ $$;
 SELECT pg_temp.rett('meno20', jsonb_build_array(jsonb_build_object(
            'art', (SELECT art FROM _f), 'qta', -20, 'campi', jsonb_build_object('ubicazione_id', (SELECT u1 FROM _f)))));
 SELECT is(
-    (SELECT p ->> 'codice' || ' ' || (p ->> 'reason') FROM pg_temp.primo('RETTIFICA', 'meno20') p),
-    'E_MAG_GIACENZA_INSUFFICIENTE MERCE_NON_DISPONIBILE',
-    '1) rettifica di -20 su 10: la merce manca, col codice della primitiva');
+    (SELECT p ->> 'codice' || ' ' || (p ->> 'reason') || ' ' || (p #>> '{dettaglio,riga_reason}')
+            || ' ' || (p #>> '{dettaglio,riga_reason_key}')
+       FROM pg_temp.primo('RETTIFICA', 'meno20') p),
+    'E_MAG_GIACENZA_INSUFFICIENTE MERCE_NON_DISPONIBILE GIACENZA_INSUFFICIENTE magazzino.disponibilita.blocco.giacenza_insufficiente',
+    '1) rettifica di -20 su 10: la merce manca, col codice della primitiva e la sua reason nel dettaglio');
 SELECT is(
     (SELECT jsonb_build_array(c -> 'can_registra', c -> 'can_registra_reason_key', c #> '{can_registra_reason_valori,2}', c #> '{can_registra_reason_valori,3}')
        FROM script.fn_available_actions_rettifica((SELECT id FROM _doc WHERE nome = 'meno20')) c),
@@ -202,9 +209,12 @@ SELECT pg_temp.rett('s1_dentro', jsonb_build_array(jsonb_build_object(
            'art', (SELECT art_s FROM _f), 'qta', 1,
            'campi', jsonb_build_object('ubicazione_id', (SELECT u2 FROM _f), 'asset_id', (SELECT s1 FROM _f), 'costo_unitario', 100))));
 SELECT is(
-    (SELECT p ->> 'codice' || ' ' || (p ->> 'reason') FROM pg_temp.primo('RETTIFICA', 's1_dentro') p),
-    'E_MAG_ASSET_POSIZIONE_INCOERENTE SERIALE_FUORI_POSTO',
-    '9) un seriale gia'' in magazzino non si ricarica');
+    (SELECT p ->> 'codice' || ' ' || (p ->> 'reason') || ' ' || (p ->> 'reason_key')
+            || ' ' || ((p -> 'dettaglio') ?| ARRAY['riga_reason', 'riga_reason_key'])::text
+            || ' ' || ((p -> 'dettaglio') ?& ARRAY['asset_id', 'famiglia', 'documento_id', 'riga_id', 'causale', 'gia_spostato'])::text
+       FROM pg_temp.primo('RETTIFICA', 's1_dentro') p),
+    'E_MAG_ASSET_POSIZIONE_INCOERENTE SERIALE_FUORI_POSTO magazzino.documenti_interni.registra_reason.seriale_fuori_posto false true',
+    '9) un seriale gia'' in magazzino non si ricarica: il motivo e'' della check, senza riga_reason, col dettaglio del documento');
 SELECT pg_temp.rett('s1_sposta', jsonb_build_array(
     jsonb_build_object('art', (SELECT art_s FROM _f), 'qta', -1,
                        'campi', jsonb_build_object('ubicazione_id', (SELECT u1 FROM _f), 'asset_id', (SELECT s1 FROM _f))),
@@ -325,6 +335,26 @@ SELECT throws_like(
     format('SELECT dbops.fn_pgtap_crea_trasferimento(%s, %s)', (SELECT a FROM _f), (SELECT mag FROM _x)),
     format('Magazzino %s non trovato%%', (SELECT mag FROM _x)),
     '25) trasferimento verso un magazzino dell''azienda 2: per chi scrive dall''azienda 1 non esiste');
+
+-- 26) il seriale in uscita che non c'e' piu': il primo -1 lo porta via, il secondo lo trova assente
+SELECT pg_temp.rett('s1_due_volte', jsonb_build_array(
+    jsonb_build_object('art', (SELECT art_s FROM _f), 'qta', -1,
+                       'campi', jsonb_build_object('ubicazione_id', (SELECT u1 FROM _f), 'asset_id', (SELECT s1 FROM _f))),
+    jsonb_build_object('art', (SELECT art_s FROM _f), 'qta', -1,
+                       'campi', jsonb_build_object('ubicazione_id', (SELECT u1 FROM _f), 'asset_id', (SELECT s1 FROM _f)))));
+SELECT is(
+    (SELECT jsonb_build_array(p ->> 'codice', p ->> 'reason', p ->> 'reason_key',
+                              p #>> '{valori,0}', (p #>> '{valori,1}') LIKE 'assente dal magazzino %',
+                              (p #>> '{dettaglio,riga_id}')::bigint
+                                  = (SELECT max(r.id) FROM magazzino.rettifiche_righe r
+                                      WHERE r.rettifica_id = (SELECT id FROM _doc WHERE nome = 's1_due_volte')),
+                              (p -> 'dettaglio') ?| ARRAY['riga_reason', 'riga_reason_key'],
+                              p #> '{dettaglio,gia_spostato}')
+       FROM pg_temp.primo('RETTIFICA', 's1_due_volte') p),
+    jsonb_build_array('E_MAG_ASSET_POSIZIONE_INCOERENTE', 'SERIALE_FUORI_POSTO',
+                      'magazzino.documenti_interni.registra_reason.seriale_fuori_posto',
+                      'PGT-G5-S1', true, true, false, 0),
+    '26) lo stesso seriale scaricato due volte: la seconda riga lo trova assente, motivo della check senza riga_reason');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_risorse_umane_dettaglio`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,6 +10,10 @@
 > * [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti) — la persona, col suo nome e i suoi dati fiscali
 > * [config.qualifiche](/dbzero/config/tabelle/qualifiche) — la qualifica del rapporto
 > * [config.unita_organizzative](/dbzero/config/tabelle/unita_organizzative) — il reparto del rapporto
+>
+> Approfondimento viste:
+>
+> * [anagrafiche.vw_contatti_predefiniti_soggetto](/dbzero/anagrafiche/views/vw_contatti_predefiniti_soggetto) — il contatto predefinito del soggetto, da cui viene `default_contatto_id`
 >
 > Approfondimento funzioni:
 >
@@ -53,6 +57,14 @@ Nessun oggetto del database la nomina; la legge il backend, in due punti:
 
 Tutti e due leggono di qui il nome, perché la stessa persona si chiami allo stesso modo nella scelta e nel
 dettaglio.
+
+---
+
+### Il contatto predefinito del soggetto
+
+`default_contatto_id` è il contatto predefinito del contesto del soggetto (senza ruolo e senza istanza). La vista non
+lo cerca da sé: lo prende da `anagrafiche.vw_contatti_predefiniti_soggetto`, la sola sede di quella risposta, che ha al
+più una riga per soggetto. I predefiniti di un ruolo o di un'istanza non entrano qui.
 
 ---
 

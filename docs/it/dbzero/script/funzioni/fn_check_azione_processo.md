@@ -30,7 +30,7 @@ BEGIN
     --   a catalogo e attiva, super admin (prima del tetto),
     --   override -> profilo -> negata, poi il TETTO D'AREA:
     --   l'area dell'azione deve arrivare al suo
-    --   livello_minimo_area (script.fn_area_consente_azione).
+    --   livello_minimo_area (script.fn_livello_arriva_al_minimo).
     -- =========================================================
 
     -- Un codename NULL non e' un'azione: negata. Senza questa riga la
@@ -50,7 +50,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.fn_check_azione_processo(p_auth_user_id integer, p_permission_codename character varying)
-IS 'Verifica se un''azione di processo e'' abilitata per un utente. Legge la catena da script.fn_get_permessi_effettivi_azioni (sede unica, con script.fn_get_user_actions_map e il pannello permessi): gate di contesto (app.ruolo_applicativo valorizzata e diversa da OPERATORE -> false), identita'' OPERATORE attiva, azione a catalogo e attiva (altrimenti false per tutti, super admin compreso), super admin -> true (prima del tetto), override utente valido, ereditato dal profilo, default negata; poi il TETTO D''AREA: l''azione vale solo se il livello dell''area dell''azione arriva al suo livello_minimo_area (script.fn_area_consente_azione). Codename NULL -> false.';
+IS 'Verifica se un''azione di processo e'' abilitata per un utente. Legge la catena da script.fn_get_permessi_effettivi_azioni (sede unica, con script.fn_get_user_actions_map e il pannello permessi): gate di contesto (app.ruolo_applicativo valorizzata e diversa da OPERATORE -> false), identita'' OPERATORE attiva, azione a catalogo e attiva (altrimenti false per tutti, super admin compreso), super admin -> true (prima del tetto), override utente valido, ereditato dal profilo, default negata; poi il TETTO D''AREA: l''azione vale solo se il livello dell''area dell''azione arriva al suo livello_minimo_area (script.fn_livello_arriva_al_minimo). Codename NULL -> false.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 # Sorgente polimorfa — da quale documento nasce una riga
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend, analisti funzionali
 >
@@ -197,14 +197,22 @@ Un tipo nuovo in `config.sorgenti` dichiara anche **le sue parti**, col nome del
   (il cliente dell'ordine, il destinatario della bolla) o un conto (il conto del preventivo).
   Che cosa porta lo dice la sua chiave esterna, non il nome. Resta vuoto solo se il documento
   non ha una controparte, come un inventario;
-* `altre_parti_selector`: le colonne delle altre parti, quando ci sono. Ognuna porta un ruolo.
+* `altre_parti_selector`: le colonne delle altre parti, quando ci sono. Ognuna porta un ruolo;
+* `emittente_selector`: la colonna che dice **chi lo emette**. Può portare un ruolo (la commessa, la
+  fattura), un emittente fiscale (i documenti di vendita) o un conto, da cui si risale all'emittente
+  che lo fattura (le attività, la ricevuta). Resta vuoto se il documento non ha un emittente da
+  chiedere, come un inventario o un ordine d'acquisto: chi lo chiedesse riceve un errore, non un vuoto.
 
 Dichiara poi **come lo si nomina**, sempre col nome della colonna: `label_selector` per il numero e
 `data_selector` per la data del documento. La data è un giorno, non un istante: la colonna
 dichiarata deve essere un `date`. Vuoti se il tipo non ha un numero o una data.
 
-Nessuna funzione ha un elenco di documenti scritto dentro: chi chiede la controparte, il numero o
-la data legge il catalogo. Una colonna dichiarata che non esiste, o che non porta ciò che deve, è un errore di
+Se il documento ha **righe**, dichiara la tabella delle righe e la colonna che le lega alla testata
+(`righe_table`, `righe_fk_column`): da lì risale alla testata chi blocca le righe fuori bozza.
+
+Nessuna funzione ha un elenco di documenti scritto dentro, e nessuna indovina dalle colonne che una
+tabella ha: chi chiede la controparte, l'emittente, il numero, la data o la testata di una riga legge il
+catalogo. Una colonna dichiarata che non esiste, o che non porta ciò che deve, è un errore di
 catalogo: lo trova il presidio in CI. A runtime la funzione che legge le parti solleva invece di
 rispondere vuoto; quella che legge numero e data lascia vuota tutta la riga, id compreso, perché si
 veda.

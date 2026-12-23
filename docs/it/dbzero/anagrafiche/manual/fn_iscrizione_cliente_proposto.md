@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_iscrizione_cliente_proposto`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,7 +51,8 @@ valore della fatturazione lo giudica il `CHECK` del conto; che la categoria sia 
 
 * `E_SCRIPT_CHIAMATA_NON_VALIDA` — l'azienda non c'è.
 * `E_CONFIG_MANCANTE` — la categoria o la fatturazione sono assenti o vuote: la conferma si ferma.
-* `E_DEFAULT_ERRATO` — un codice che non ha la sua riga (categoria, valuta, modalità, termine).
+* `E_DEFAULT_ERRATO` — un codice che non ha la sua riga (categoria, valuta, modalità, termine): lo solleva il
+  giudizio comune `script.fn_parametro_riga_proposta_id`, che cerca la riga dove il registro dei parametri dichiara.
 
 ---
 
@@ -72,6 +73,7 @@ valore della fatturazione lo giudica il `CHECK` del conto; che la categoria sia 
 ---
 
 {% include-markdown "it/dbzero/anagrafiche/_iscrizione.md" %}
+* 2026-12-23 — i quattro codici passano dal giudizio comune delle funzioni del valore proposto.
 
 ---
 
