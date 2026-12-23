@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_fattura_eliminabile_da_lotto`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,8 +18,8 @@
 > * [vendite.fn_elimina_fattura_da_lotto](/dbzero/vendite/funzioni/fn_elimina_fattura_da_lotto) — il verbo che la chiama e rifiuta col primo motivo
 > * [vendite.fn_escludi_documento_da_giro](/dbzero/vendite/funzioni/fn_escludi_documento_da_giro) — toglie un documento dal giro passando dal verbo, fattura per fattura
 > * [script.fn_check_lotto_riportabile_a_draft](/dbzero/script/funzioni/fn_check_lotto_riportabile_a_draft) — la forma plurale, sul lotto intero
-> * [script.fn_check_fatture_con_rettifiche](/dbzero/script/funzioni/fn_check_fatture_con_rettifiche) — il motivo 5
-> * [script.fn_check_fatture_con_plafond_consumato](/dbzero/script/funzioni/fn_check_fatture_con_plafond_consumato) — il motivo 6
+> * [script.fn_check_fatture_legami_fermano_pulizia](/dbzero/script/funzioni/fn_check_fatture_legami_fermano_pulizia) — i motivi 5 e 6, letti dai legami della fattura
+> * [vendite.fn_fatture_legami](/dbzero/vendite/funzioni/fn_fatture_legami) — i legami che quella check legge
 >
 > Guide:
 >
@@ -81,10 +81,13 @@ Questa è la porta più esposta delle tre del reset: lavora su una fattura e la 
 nello stato in cui può già esserci un accredito registrato o un plafond consumato, entrambi prima della numerazione. Il
 motivo sul numero non li copre.
 
-Le due domande vivono nelle loro sedi, condivise con le altre porte e con la pulizia delle fatture. La frase del motivo
+Le due domande vivono in una sede sola, `script.fn_check_fatture_legami_fermano_pulizia`, condivisa con le altre porte
+e con la pulizia delle fatture: legge i legami della fattura e dà i due motivi in una chiamata, in quest'ordine. Qui il
+gruppo è la fattura sola, quindi la nota di credito che la rettifica sta sempre fuori, e blocca. La frase del motivo
 6 invece è di questa porta: la sede parla del lotto al plurale, qui si toglie una fattura sola. La funzione sostituisce
 la sola `reason_key` del motivo con quella al singolare (`vendite.lotti.azione_reason.fattura_plafond_consumato`) e lascia
-codice, `reason` e dettaglio della sede. È la stessa coppia singolare e plurale che i motivi 3 e 4 hanno con le porte del
+codice, `reason` e dettaglio della sede. Il motivo del plafond lo riconosce dal codice; quello delle righe rettificate
+passa com'è. È la stessa coppia singolare e plurale che i motivi 3 e 4 hanno con le porte del
 lotto.
 
 ---
@@ -118,6 +121,8 @@ lotto.
 * 2026-10-04 — entra il motivo del plafond consumato, con la `reason_key` al singolare.
 * 2026-12-22 — i motivi portano i `valori` della frase, e il verbo solleva il primo con l'helper comune invece di
   comporre lui il messaggio.
+* 2026-12-23 — i motivi 5 e 6 vengono da una check sola, che legge i legami della fattura; le due check di prima, una
+  per motivo, sono ritirate. Codici, frasi e ordine restano quelli.
 
 ---
 

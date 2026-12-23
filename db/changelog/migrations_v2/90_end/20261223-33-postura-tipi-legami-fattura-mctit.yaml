@@ -1,0 +1,54 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La porta di vendite.tipi_legami_fattura: a zeroerp_app SELECT soltanto.
+#   La possiede il CSV (80_data/20261223-32): un tipo di legame nasce col vincolo
+#   che lo crea, e la frase «come si disfa» si cambia li'. Forward su dev
+#   (linee-guida-sql §11.8): la postura la rendono stabile il loop
+#   90_end/ci_apply/20260205-41 (v_tabelle_sola_lettura_app) e la fase post di
+#   scripts/sql/provision_zeroerp.sql. Presidio:
+#   db/pgtap/vendite/test-tipi-legami-fattura-v1.sql.
+#   Brief: brief-db-fattura-numerata-non-inviata, D-12.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261223-33-postura-tipi-legami-fattura-mctit.yaml
+
+  - changeSet:
+      id: 20261223-33-postura-tipi-legami-fattura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La porta di vendite.tipi_legami_fattura: a zeroerp_app SELECT soltanto (la scrive il mirror
+        del CSV). Postura resa stabile dal loop 20260205-41 e dal provisioning.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip porta dei tipi di legame della fattura.';
+                      RETURN;
+                  END IF;
+
+                  GRANT SELECT ON TABLE vendite.tipi_legami_fattura TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE vendite.tipi_legami_fattura FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- ⚠️ Senza togliere la voce dal loop 20260205-41 e dal provisioning la
+              -- passata ci_apply successiva richiude la porta.
+              GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE vendite.tipi_legami_fattura TO zeroerp_app;

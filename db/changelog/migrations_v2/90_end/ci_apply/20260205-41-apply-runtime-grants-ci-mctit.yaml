@@ -401,6 +401,13 @@
 #   `90_end/20261214-35`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/config/test-token-postura-app-v1.sql`.
 #
+# ── ⭐ I TIPI DI LEGAME DELLA FATTURA (dal 2026-12-23) ───────────────────────
+#   Brief: brief-db-fattura-numerata-non-inviata, D-12
+#   `vendite.tipi_legami_fattura` entra in `v_tabelle_sola_lettura_app`: la
+#   possiede il CSV, un tipo nasce col vincolo che lo crea. Forward su dev
+#   `90_end/20261223-33`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/vendite/test-tipi-legami-fattura-v1.sql`.
+#
 # ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
 #   Entrano in `v_fn_riservate` dieci funzioni che l'app raggiunge solo dai
@@ -805,7 +812,10 @@ databaseChangeLog:
                   'pagamenti.enti_incasso',
                   -- ⭐ Dal 2026-12-14 i TIPI DI TOKEN MONOUSO: li possiede il CSV
                   --   (brief-db-revisione-anagrafiche-fix, D2). Forward 90_end/20261214-35.
-                  'config.tipi_token_monouso'
+                  'config.tipi_token_monouso',
+                  -- ⭐ Dal 2026-12-23 i TIPI DI LEGAME DELLA FATTURA: li possiede il CSV
+                  --   (brief-db-fattura-numerata-non-inviata, D-12). Forward 90_end/20261223-33.
+                  'vendite.tipi_legami_fattura'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

@@ -92,28 +92,26 @@ BEGIN
       'valori',     jsonb_build_array(v_numerate::text));
   END IF;
 
-  -- MOTIVO 3 — righe gia' RETTIFICATE. Delegato: la domanda vive in un
-  --   posto solo, condiviso dalle tre porte di reset.
-  -- ⚠️ Il 2 non lo copre: l'accredito si registra PRIMA della numerazione
-  --   (e' ancorato alla coda dei resi, non al numero). Senza, il reset passa
+  -- MOTIVI 3 e 4 — righe gia' RETTIFICATE, e fatture che hanno gia'
+  --   CONSUMATO plafond. Delegati: la domanda vive in un posto solo,
+  --   condiviso dalle tre porte di reset, e legge i legami della fattura
+  --   (vendite.fn_fatture_legami). Escono in quest'ordine.
+  -- ⚠️ Il 2 non li copre. L'accredito si registra PRIMA della numerazione
+  --   (e' ancorato alla coda dei resi, non al numero): senza, il reset passa
   --   il gate e poi esplode con una violazione di chiave esterna grezza
-  --   dentro vendite.fn_cleanup_fatture_by_ids.
+  --   dentro vendite.fn_cleanup_fatture_by_ids. E il plafond si consuma
+  --   PRIMA della numerazione (consuma_plafond_lotto precede
+  --   numera_fatture): una fattura puo' avere consumato senza avere ancora
+  --   il numero.
   v_motivi := v_motivi
-            || script.fn_check_fatture_con_rettifiche(v_fatture_ids);
-
-  -- MOTIVO 4 — fatture che hanno gia' CONSUMATO plafond. Delegato, come il 3.
-  -- ⚠️ Il 2 non lo copre: il plafond si consuma PRIMA della numerazione
-  --   (consuma_plafond_lotto precede numera_fatture), quindi una fattura puo'
-  --   avere consumato senza avere ancora il numero.
-  v_motivi := v_motivi
-            || script.fn_check_fatture_con_plafond_consumato(v_fatture_ids);
+            || script.fn_check_fatture_legami_fermano_pulizia(v_fatture_ids);
 
   RETURN v_motivi;
 END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_lotto_fatture_demolibili(p_lotto_id bigint)
-IS 'Funzione pura (fn_check_*): i motivi, sul versante delle fatture, che impediscono di demolire il contenuto di un lotto, cioe'' di cancellarne le fatture. Ritorna [] oppure l''array ordinato di {codice, reason, reason_key, dettaglio, valori}, in quest''ordine: 1) fatture oltre il pre-fiscale, in uno stato che congela (config.stati_doc_fiscale.congela_fiscale; uno stato che non si trova conta come congelato) -> E_LOTTO_FATTURE_NON_PRE_FISCALI; 2) fatture gia'' numerate -> E_LOTTO_FATTURE_NUMERATE, ridondante col primo e tenuto di proposito: guarda il numero e non lo stato che dovrebbe implicarlo, perche'' una fattura numerata cancellata apre un buco nella numerazione fiscale; 3) righe gia'' rettificate, da script.fn_check_fatture_con_rettifiche; 4) plafond IVA gia'' consumato, da script.fn_check_fatture_con_plafond_consumato. Il terzo e il quarto il numero non li copre: accredito e consumo avvengono prima della numerazione. Nei primi due dettaglio e l''unico valore sono il conteggio delle fatture. La chiamano script.fn_check_lotto_annullabile e script.fn_check_lotto_riportabile_a_draft, che vi premettono il motivo sullo stato del lotto e ne verificano l''esistenza; per loro tramite i verbi e le capability del lotto. Errore: E_PARAMETRO_INVALIDO su un id assente o non positivo.';
+IS 'Funzione pura (fn_check_*): i motivi, sul versante delle fatture, che impediscono di demolire il contenuto di un lotto, cioe'' di cancellarne le fatture. Ritorna [] oppure l''array ordinato di {codice, reason, reason_key, dettaglio, valori}, in quest''ordine: 1) fatture oltre il pre-fiscale, in uno stato che congela (config.stati_doc_fiscale.congela_fiscale; uno stato che non si trova conta come congelato) -> E_LOTTO_FATTURE_NON_PRE_FISCALI; 2) fatture gia'' numerate -> E_LOTTO_FATTURE_NUMERATE, ridondante col primo e tenuto di proposito: guarda il numero e non lo stato che dovrebbe implicarlo, perche'' una fattura numerata cancellata apre un buco nella numerazione fiscale; 3) righe gia'' rettificate e 4) plafond IVA gia'' consumato, tutti e due da script.fn_check_fatture_legami_fermano_pulizia, che legge i legami della fattura. Il terzo e il quarto il numero non li copre: accredito e consumo avvengono prima della numerazione. Nei primi due dettaglio e l''unico valore sono il conteggio delle fatture. La chiamano script.fn_check_lotto_annullabile e script.fn_check_lotto_riportabile_a_draft, che vi premettono il motivo sullo stato del lotto e ne verificano l''esistenza; per loro tramite i verbi e le capability del lotto. Errore: E_PARAMETRO_INVALIDO su un id assente o non positivo.';
 ```
 
 </div>

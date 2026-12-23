@@ -810,6 +810,17 @@ FROM (VALUES ('config.tipi_token_monouso')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ I TIPI DI LEGAME DELLA FATTURA (dal 2026-12-23): brief
+--   brief-db-fattura-numerata-non-inviata, D-12. L'elenco dei tipi di legame lo
+--   possiede il CSV: l'applicazione lo legge soltanto. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261223-33; `db/pgtap/vendite/test-tipi-legami-fattura-v1.sql` lo dice
+--   se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('vendite.tipi_legami_fattura')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'

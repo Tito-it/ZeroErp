@@ -3,7 +3,8 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: una fattura che ha gia' CONSUMATO plafond non si disfa piu' —
---   script.fn_check_fatture_con_plafond_consumato, le tre porte di reset e
+--   script.fn_check_fatture_legami_fermano_pulizia (dal 2026-12-23 la sede del
+--   motivo: legge i legami della fattura), le tre porte di reset e
 --   il guard di vendite.fn_cleanup_fatture_by_ids.
 --   Brief: brief-db-bom-flag-quantita-e-kit-in-fattura §14 (strada A di Tid,
 --   2026-10-04). changeSet: 20261004-07 … -11; la reason_key della porta
@@ -125,22 +126,23 @@ SELECT (SELECT id FROM tmp_rpc_titolo), 'FATTURA', 100.00, DATE '2050-06-15',
 -- 1..4 — la check
 -- ============================================================
 SELECT ok(
-    to_regprocedure('script.fn_check_fatture_con_plafond_consumato(bigint[])') IS NOT NULL,
-    '1) script.fn_check_fatture_con_plafond_consumato esiste');
+    to_regprocedure('script.fn_check_fatture_legami_fermano_pulizia(bigint[])') IS NOT NULL
+    AND to_regprocedure('script.fn_check_fatture_con_plafond_consumato(bigint[])') IS NULL,
+    '1) script.fn_check_fatture_legami_fermano_pulizia esiste, e la check di prima e'' ritirata');
 
 SELECT ok(
-    script.fn_check_fatture_con_plafond_consumato(ARRAY[]::bigint[]) = '[]'::jsonb
-    AND script.fn_check_fatture_con_plafond_consumato(NULL) = '[]'::jsonb,
+    script.fn_check_fatture_legami_fermano_pulizia(ARRAY[]::bigint[]) = '[]'::jsonb
+    AND script.fn_check_fatture_legami_fermano_pulizia(NULL) = '[]'::jsonb,
     '2) su un insieme vuoto o NULL risponde []: un lotto senza fatture non e'' un errore');
 
 SELECT is(
-    script.fn_check_fatture_con_plafond_consumato(ARRAY[(SELECT fb FROM tmp_rpc_fatt)]),
+    script.fn_check_fatture_legami_fermano_pulizia(ARRAY[(SELECT fb FROM tmp_rpc_fatt)]),
     '[]'::jsonb,
     '3) una fattura senza movimenti non ha motivi');
 
 SELECT is(
     (SELECT (m ->> 'codice') || '/' || (m ->> 'reason') || '/' || (m ->> 'dettaglio')
-       FROM jsonb_array_elements(script.fn_check_fatture_con_plafond_consumato(
+       FROM jsonb_array_elements(script.fn_check_fatture_legami_fermano_pulizia(
                 ARRAY[(SELECT fa FROM tmp_rpc_fatt), (SELECT fb FROM tmp_rpc_fatt)])) m),
     'E_FATTURE_PLAFOND_CONSUMATO/PLAFOND_CONSUMATO/1',
     '4) con un movimento: E_FATTURE_PLAFOND_CONSUMATO, e il dettaglio conta le FATTURE (1 su 2)');

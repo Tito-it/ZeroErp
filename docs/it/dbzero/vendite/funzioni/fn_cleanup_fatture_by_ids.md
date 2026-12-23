@@ -23,8 +23,7 @@ DECLARE
   v_deleted_righe     integer := 0;
   v_updated_attivita  integer := 0;
   v_riemesse_attivita integer := 0;
-  v_motivi_rettifiche jsonb;
-  v_motivi_plafond    jsonb;
+  v_motivi_legami     jsonb;
 BEGIN
   -- =========================================================
   -- Scopo:
@@ -64,7 +63,10 @@ BEGIN
     RETURN;
   END IF;
 
-  -- ══ GUARD FAIL-LOUD (2026-08-22) ═════════════════════════════
+  -- ══ GUARD FAIL-LOUD — i legami che fermano la pulizia ═════════
+  -- Un guard solo, due motivi: le righe gia' rettificate (2026-08-22) e
+  -- il plafond consumato (2026-10-04). Li cerca la check dei legami.
+  --
   -- ⛔ Una riga di fattura gia' RETTIFICATA non si cancella: su di
   --    essa e' gia' stato registrato un accredito, e
   --    `fattura_riga_rettificata_id` e' il SECONDO TETTO di quel
@@ -92,18 +94,8 @@ BEGIN
   --    caso pero' NON si perde niente in silenzio, perche' e' la FK
   --    a fermare la cancellazione — si torna al 23503 di prima, che
   --    e' il comportamento attuale, non un peggioramento.
-  v_motivi_rettifiche := script.fn_check_fatture_con_rettifiche(p_fatture_ids);
-
-  -- ⭐ Il codice (E_FATTURE_RIGHE_RETTIFICATE) lo porta il motivo: l'helper lo
-  --   solleva coi suoi `valori`, e il contesto resta detail, fatture_ids,
-  --   motivi. Scriverlo qui come letterale ne farebbe una seconda copia.
-  PERFORM script.fn_raise_primo_motivo_se_presente(
-    'vendite', 'fn_cleanup_fatture_by_ids', v_motivi_rettifiche,
-    p_context_extra => jsonb_build_object(
-      'detail',      'Righe di fattura gia rettificate: pulizia rifiutata',
-      'fatture_ids', to_jsonb(p_fatture_ids)));
-
-  -- ══ GUARD FAIL-LOUD (2026-10-04) — il plafond consumato ══════════
+  --
+  -- ── il plafond consumato ─────────────────────────────────────────
   -- ⛔ Una fattura che ha gia' consumato il plafond di un titolo IVA non
   --    si cancella: il registro dei movimenti e' append-only e le sue FK
   --    verso fattura e riga sono NO ACTION di proposito (un movimento e'
@@ -113,15 +105,16 @@ BEGIN
   --    tutte le porte attraversano, la difesa della quarta che nessuno ha
   --    ancora scritto. Senza, il difetto e' un 23503 grezzo.
   -- Brief: brief-db-bom-flag-quantita-e-kit-in-fattura §14 (strada A).
-  v_motivi_plafond := script.fn_check_fatture_con_plafond_consumato(p_fatture_ids);
+  v_motivi_legami := script.fn_check_fatture_legami_fermano_pulizia(p_fatture_ids);
 
-  -- ⭐ Il codice (E_FATTURE_PLAFOND_CONSUMATO) lo porta il motivo: l'helper lo
-  --   solleva coi suoi `valori`, e il contesto resta detail, fatture_ids,
-  --   motivi. Scriverlo qui come letterale ne farebbe una seconda copia.
+  -- ⭐ Il codice (E_FATTURE_RIGHE_RETTIFICATE, poi E_FATTURE_PLAFOND_CONSUMATO)
+  --   lo porta il motivo: l'helper solleva il primo coi suoi `valori`, e il
+  --   contesto resta detail, fatture_ids, motivi. Scriverlo qui come
+  --   letterale ne farebbe una seconda copia.
   PERFORM script.fn_raise_primo_motivo_se_presente(
-    'vendite', 'fn_cleanup_fatture_by_ids', v_motivi_plafond,
+    'vendite', 'fn_cleanup_fatture_by_ids', v_motivi_legami,
     p_context_extra => jsonb_build_object(
-      'detail',      'Fatture che hanno consumato plafond: pulizia rifiutata',
+      'detail',      'Legami che fermano la pulizia: pulizia rifiutata',
       'fatture_ids', to_jsonb(p_fatture_ids)));
 
   -- ⭐ LA PORTA DEL RESET (brief-db-porte-aperte-dalla-sola-guc, giro
@@ -297,7 +290,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_cleanup_fatture_by_ids(p_fatture_ids bigint[], p_lock_batch_id uuid)
-IS 'Pulizia centralizzata delle fatture e ripristino COMPLETO di cio'' che avevano consumato. Storna dall''ambito di compensazione l''arrotondamento delle fatture cancellate PRIMA di toccarle; azzera i fondi; RIPRISTINA le attivita_fatturabili (sblocco) e le commesse_attivita collegate (ritorno a stato_emissione = NON_EMESSA); e SOLO DOPO cancella note, riepiloghi IVA, righe, log, collegamento al lotto e testate. ⚠️ Il ritorno a NON_EMESSA vive QUI e non nei chiamanti: sono TRE (fn_annulla_lotto_da_draft, fn_elimina_fattura_da_lotto, fn_riporta_lotto_a_draft) e la correttezza di ognuno dipende dal fatto che facciano la stessa cosa — senza, le attivita'' restano emesse senza fattura e nessun giro futuro le riprende. ⛔ L''ORDINE DEI PASSI E'' PORTANTE: il ripristino avviene PRIMA di qualunque cancellazione. fk_attivita_fatturabili_fattura_riga e'' ON DELETE SET NULL e NOT DEFERRABLE, quindi l''azione referenziale scatta a fine istruzione del DELETE sulle righe: con il ripristino a valle il predicato girerebbe quando fattura_riga_id e'' gia'' NULL e non corrisponde piu'' a nessuna riga, e il danno sarebbe DOPPIO perche'' dallo stesso predicato nasce l''insieme delle commesse_attivita. L''attivita'' resterebbe fatturata senza fattura e la sua riga di commessa su EMESSA, in silenzio: updated_attivita darebbe 0, e nessuno legge quel contatore come un''anomalia. ⭐ Cosi'' il legame si usa mentre e'' ancora vivo e la SET NULL e'' INERTE: quando il DELETE arriva non c''e'' piu'' nessun puntatore verso le righe che sta cancellando. ⚠️ Chi aggiunge un passo NON lo metta fra il ripristino e i DELETE. ⭐ Il predicato si valuta UNA volta sola: due copie che divergessero sbloccherebbero un insieme e ne rimetterebbero in coda un altro. ⭐ La coppia di scritture del ripristino vive in vendite.fn_libera_attivita_fatturabili, consumata anche dal verbo di recupero «Riporta da emettere»: la duplicazione non esiste. ⚠️ Il ramo su p_lock_batch_id prende TUTTE le attivita'' del batch: corretto nel reset globale, ed e'' il motivo per cui il reset per-fattura deve passare NULL. ⭐ NON cancella da vendite.fatture_rettifiche, e NON e'' una dimenticanza. La proiezione del legame documentale delle note di credito la scrive il task popola_fatture_rettifiche, che gira DOPO numera_fatture: esiste quindi solo su documenti NUMERATI. E un documento numerato non e'' raggiungibile da nessuna delle tre porte di reset, perche'' tutte e tre lo rifiutano con un controllo ESPLICITO sul numero — fn_check_fattura_eliminabile_da_lotto motivo 4 (E_FATTURA_GIA_NUMERATA), fn_check_lotto_riportabile_a_draft motivo 3 e fn_check_lotto_annullabile motivo 3 (E_LOTTO_FATTURE_NUMERATE). ⚠️ La garanzia sta in quelle CONDIZIONI, non nei nomi delle funzioni: fn_elimina_fattura_da_lotto lavora su tutto il pre-fiscale, non sul solo DRAFT. ⚠️ Se una porta di reset ammettesse un documento numerato, questa funzione dovrebbe cancellare anche la coppia in fatture_rettifiche: fk_fatture_ret_fattura NON e'' ON DELETE CASCADE, quindi il reset sbatterebbe su una violazione di chiave esterna grezza dentro una funzione che i suoi chiamanti danno per infallibile. ⭐ Secondo guard fail-loud accanto a quello delle rettifiche: una fattura che ha gia'' consumato plafond (script.fn_check_fatture_con_plafond_consumato) non si cancella, E_FATTURE_PLAFOND_CONSUMATO invece del 23503 grezzo sulle FK NO ACTION del registro. ⭐ La porta del reset (zeroerp.maintenance_reset_lotto_draft) si accende prima della pulizia e si spegne prima di uscire; le funzioni di trigger che attraversa chiedono anche il proprietario (vendite.fn_porta_reset_lotto_aperta). Riservata al proprietario (EXECUTE revocato all''app): la chiamano i verbi DEFINER fn_annulla_lotto_da_draft, fn_riporta_lotto_a_draft e fn_elimina_fattura_da_lotto, che rimettono il perimetro su lotto e fatture e il permesso; la funzione gira quindi da proprietario.';
+IS 'Pulizia centralizzata delle fatture e ripristino COMPLETO di cio'' che avevano consumato. Storna dall''ambito di compensazione l''arrotondamento delle fatture cancellate PRIMA di toccarle; azzera i fondi; RIPRISTINA le attivita_fatturabili (sblocco) e le commesse_attivita collegate (ritorno a stato_emissione = NON_EMESSA); e SOLO DOPO cancella note, riepiloghi IVA, righe, log, collegamento al lotto e testate. ⚠️ Il ritorno a NON_EMESSA vive QUI e non nei chiamanti: sono TRE (fn_annulla_lotto_da_draft, fn_elimina_fattura_da_lotto, fn_riporta_lotto_a_draft) e la correttezza di ognuno dipende dal fatto che facciano la stessa cosa — senza, le attivita'' restano emesse senza fattura e nessun giro futuro le riprende. ⛔ L''ORDINE DEI PASSI E'' PORTANTE: il ripristino avviene PRIMA di qualunque cancellazione. fk_attivita_fatturabili_fattura_riga e'' ON DELETE SET NULL e NOT DEFERRABLE, quindi l''azione referenziale scatta a fine istruzione del DELETE sulle righe: con il ripristino a valle il predicato girerebbe quando fattura_riga_id e'' gia'' NULL e non corrisponde piu'' a nessuna riga, e il danno sarebbe DOPPIO perche'' dallo stesso predicato nasce l''insieme delle commesse_attivita. L''attivita'' resterebbe fatturata senza fattura e la sua riga di commessa su EMESSA, in silenzio: updated_attivita darebbe 0, e nessuno legge quel contatore come un''anomalia. ⭐ Cosi'' il legame si usa mentre e'' ancora vivo e la SET NULL e'' INERTE: quando il DELETE arriva non c''e'' piu'' nessun puntatore verso le righe che sta cancellando. ⚠️ Chi aggiunge un passo NON lo metta fra il ripristino e i DELETE. ⭐ Il predicato si valuta UNA volta sola: due copie che divergessero sbloccherebbero un insieme e ne rimetterebbero in coda un altro. ⭐ La coppia di scritture del ripristino vive in vendite.fn_libera_attivita_fatturabili, consumata anche dal verbo di recupero «Riporta da emettere»: la duplicazione non esiste. ⚠️ Il ramo su p_lock_batch_id prende TUTTE le attivita'' del batch: corretto nel reset globale, ed e'' il motivo per cui il reset per-fattura deve passare NULL. ⭐ NON cancella da vendite.fatture_rettifiche, e NON e'' una dimenticanza. La proiezione del legame documentale delle note di credito la scrive il task popola_fatture_rettifiche, che gira DOPO numera_fatture: esiste quindi solo su documenti NUMERATI. E un documento numerato non e'' raggiungibile da nessuna delle tre porte di reset, perche'' tutte e tre lo rifiutano con un controllo ESPLICITO sul numero — fn_check_fattura_eliminabile_da_lotto motivo 4 (E_FATTURA_GIA_NUMERATA), fn_check_lotto_riportabile_a_draft motivo 3 e fn_check_lotto_annullabile motivo 3 (E_LOTTO_FATTURE_NUMERATE). ⚠️ La garanzia sta in quelle CONDIZIONI, non nei nomi delle funzioni: fn_elimina_fattura_da_lotto lavora su tutto il pre-fiscale, non sul solo DRAFT. ⚠️ Se una porta di reset ammettesse un documento numerato, questa funzione dovrebbe cancellare anche la coppia in fatture_rettifiche: fk_fatture_ret_fattura NON e'' ON DELETE CASCADE, quindi il reset sbatterebbe su una violazione di chiave esterna grezza dentro una funzione che i suoi chiamanti danno per infallibile. ⭐ Guard fail-loud in testa: i legami che fermano la pulizia li cerca script.fn_check_fatture_legami_fermano_pulizia, che legge i legami della fattura. Una riga gia'' rettificata (E_FATTURE_RIGHE_RETTIFICATE) o una fattura che ha gia'' consumato plafond (E_FATTURE_PLAFOND_CONSUMATO) non si cancella: la pulizia solleva il primo motivo, invece del 23503 grezzo sulle FK NO ACTION. ⭐ La porta del reset (zeroerp.maintenance_reset_lotto_draft) si accende prima della pulizia e si spegne prima di uscire; le funzioni di trigger che attraversa chiedono anche il proprietario (vendite.fn_porta_reset_lotto_aperta). Riservata al proprietario (EXECUTE revocato all''app): la chiamano i verbi DEFINER fn_annulla_lotto_da_draft, fn_riporta_lotto_a_draft e fn_elimina_fattura_da_lotto, che rimettono il perimetro su lotto e fatture e il permesso; la funzione gira quindi da proprietario.';
 ```
 
 </div>

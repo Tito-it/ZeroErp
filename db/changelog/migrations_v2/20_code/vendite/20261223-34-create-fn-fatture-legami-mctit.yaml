@@ -1,0 +1,282 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_fatture_legami: I LEGAMI DI UN GRUPPO DI FATTURE
+#   Brief: brief-db-fattura-numerata-non-inviata, D-12 (Tid, 2026-12-23).
+#
+#   Dato un gruppo di fatture, una riga per ogni cosa che ci sta attaccata: un
+#   pezzo, cio' che un passo della pipeline le ha fatto, un legame con altro.
+#   Il tipo, chi lo disfa e come vengono dal vocabolario
+#   vendite.tipi_legami_fattura (00_schema/20261223-31, seed 80_data/-32).
+#   Sta a parte dalla lineage generale (vendite.fn_documento_lineage_*), che
+#   risponde a «da quale documento nasce questo» e non si tocca.
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   · UN RAMO PER TIPO, scritto una volta. BEGIN ATOMIC: le colonne lette
+#     stanno in pg_depend, e il pgTAP asserisce da li' che ogni tipo del
+#     vocabolario ha il suo ramo (db/pgtap/vendite/test-tipi-legami-fattura-v1).
+#   · LAVORA SU UN GRUPPO perche' «ferma» dipende da chi si disfa insieme: il
+#     legame che disfa la controparte (chi_disfa = CONTROPARTE) non ferma se
+#     la controparte e' nel gruppo.
+#   · DUE RISPOSTE, perche' i verbi non disfano le stesse cose:
+#       ferma_pulizia  — ferma un verbo d'uscita ordinario (riporta in
+#                        lavorazione, annulla il lotto): RECUPERO, NESSUNO, e
+#                        CONTROPARTE fuori dal gruppo;
+#       ferma_recupero — ferma anche la procedura di recupero: NESSUNO, e
+#                        CONTROPARTE fuori dal gruppo.
+#   · LO STATO e' quello del record della sede, dove ne ha uno: testo, perche'
+#     viene da colonne di tabelle diverse (codici interni dei vocabolari di
+#     stato, o la colonna di stato della tabella). Per NUMERO e ARROTONDAMENTO,
+#     dove la sede e' la fattura, e' lo stato fiscale della fattura. In piu'
+#     controparte_stato: lo stato fiscale della fattura dall'altra parte.
+#   · E' LA REGOLA DEL TIPO, non il giudizio sul singolo record: i controlli
+#     di dominio su un record (script.fn_check_fondo_cancellabile) restano
+#     dove sono.
+#   · L'atto di fondo e' un satellite della fattura che lo RICEVE
+#     (fattura_figlia_id): i tre legami che passano da lui si leggono da li'.
+#     Per la fattura che lo da' e' il legame FONDO_ATTO_DATO.
+#   · SECURITY INVOKER: chi chiama vede i legami che la sua RLS gli mostra,
+#     come i controlli del lotto che la leggeranno.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261223-34-create-fn-fatture-legami-mctit.yaml
+
+  - changeSet:
+      id: 20261223-34-create-fn-fatture-legami
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_fatture_legami: i legami di un gruppo di fatture, una riga per legame, col tipo
+        e chi lo disfa dal vocabolario vendite.tipi_legami_fattura. Brief:
+        brief-db-fattura-numerata-non-inviata, D-12.
+      changes:
+        # ⛔ La CREATE ... BEGIN ATOMIC sta in un change suo: pgjdbc la esegue intera solo se e' sola nel testo.
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_fatture_legami(
+                  -- array esplicito: `colonna%TYPE[]` in firma e' un errore di sintassi; gli
+                  -- elementi sono vendite.fatture.id
+                  p_fattura_ids bigint[])
+              RETURNS TABLE(
+                  fattura_id             vendite.fatture.id%TYPE,
+                  tipo                   vendite.tipi_legami_fattura.codice_interno%TYPE,
+                  famiglia               vendite.tipi_legami_fattura.famiglia%TYPE,
+                  descrizione            vendite.tipi_legami_fattura.descrizione%TYPE,
+                  tabella                vendite.tipi_legami_fattura.tabella%TYPE,
+                  tramite_id             bigint,   -- polimorfo: l'id del satellite (riga, rata, tentativo SDI, atto), secondo il tipo
+                  record_id              bigint,   -- polimorfo: l'id del record della sede, secondo il tipo
+                  stato                  text,     -- polimorfo: lo stato del record della sede, da colonne di tabelle diverse
+                  controparte_fattura_id vendite.fatture.id%TYPE,
+                  controparte_stato      config.stati_doc_fiscale.codice_interno%TYPE,
+                  nel_gruppo             boolean,  -- calcolato: la controparte e' una delle fatture chieste
+                  chi_disfa              vendite.tipi_legami_fattura.chi_disfa%TYPE,
+                  ferma_pulizia          boolean,  -- calcolato dalla regola del tipo e dal gruppo
+                  ferma_recupero         boolean,  -- calcolato dalla regola del tipo e dal gruppo
+                  come_si_disfa          vendite.tipi_legami_fattura.come_si_disfa%TYPE,
+                  ordine                 vendite.tipi_legami_fattura.ordine%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+              WITH g AS MATERIALIZED (
+                  SELECT DISTINCT u.id
+                    FROM unnest(p_fattura_ids) AS u(id)
+                   WHERE u.id IS NOT NULL
+              ),
+              l (fattura_id, tipo, tramite_id, record_id, controparte_fattura_id, stato) AS (
+                SELECT t.fattura_id, 'RIGA', NULL::bigint, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_righe t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT s.fattura_id, 'RIGA_PARTE_SPEZZATA', s.id, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_righe s ON s.fattura_id = g.id
+                         JOIN vendite.fatture_righe t ON t.riga_capofila_id = s.id
+                UNION ALL
+                SELECT s.fattura_id, 'RIGA_ATTO', s.id, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_atti s ON s.fattura_id = g.id
+                         JOIN vendite.fatture_righe t ON t.fattura_atto_id = s.id
+                UNION ALL
+                SELECT t.fattura_id, 'ATTO', NULL::bigint, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_atti t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT t.fattura_id, 'RIEPILOGO_IVA', NULL::bigint, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_riepiloghi_iva t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT t.fattura_id, 'RATA', NULL::bigint, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_scadenze t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT t.fattura_id, 'INDIRIZZO', NULL::bigint, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_indirizzi t ON t.fattura_id = g.id
+                UNION ALL
+                -- la nota di riga porta anche target_id: qui solo quelle senza riga
+                SELECT t.target_id, 'NOTA_TESTATA', NULL::bigint, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.note_fatture t ON t.target_id = g.id
+                 WHERE t.target_riga_id IS NULL
+                UNION ALL
+                SELECT s.fattura_id, 'NOTA_RIGA', s.id, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_righe s ON s.fattura_id = g.id
+                         JOIN vendite.note_fatture t ON t.target_riga_id = s.id
+                UNION ALL
+                SELECT t.fattura_id, 'RETTIFICA_TESTATA', NULL::bigint, t.id, t.rettificata_id, NULL::text
+                  FROM g JOIN vendite.fatture_rettifiche t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT t.fattura_id, 'DIARIO', NULL::bigint, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_log t ON t.fattura_id = g.id
+                UNION ALL
+                -- la sede e' la fattura stessa: il legame c'e' se la quota non e' zero
+                SELECT t.id, 'ARROTONDAMENTO', NULL::bigint, t.id, NULL::bigint, (SELECT sf.codice_interno FROM config.stati_doc_fiscale sf WHERE sf.id = t.stato_doc_fiscale_id)
+                  FROM g JOIN vendite.fatture t ON t.id = g.id
+                 WHERE t.arrotondamento_attuale <> 0
+                UNION ALL
+                -- la sede e' la fattura stessa: il legame c'e' se il numero e' assegnato
+                SELECT t.id, 'NUMERO', NULL::bigint, t.id, NULL::bigint, (SELECT sf.codice_interno FROM config.stati_doc_fiscale sf WHERE sf.id = t.stato_doc_fiscale_id)
+                  FROM g JOIN vendite.fatture t ON t.id = g.id
+                 WHERE t.numero IS NOT NULL
+                UNION ALL
+                SELECT t.fattura_id, 'FONDO_APPLICATO', NULL::bigint, t.id, t.riferimento_fattura_id, NULL::text
+                  FROM g JOIN vendite.fatture_fondi_fattura t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT t.fattura_figlia_id, 'FONDO_ATTO_RICEVUTO', NULL::bigint, t.id, t.fattura_sorgente_id, t.stato
+                  FROM g JOIN vendite.fatture_fondi_fattura_source t ON t.fattura_figlia_id = g.id
+                UNION ALL
+                SELECT s.fattura_figlia_id, 'FONDO_IMPORTO_DI_ATTO', s.id, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_fondi_fattura_source s ON s.fattura_figlia_id = g.id
+                         JOIN vendite.fatture_fondi_fattura t ON t.fondo_source_id = s.id
+                UNION ALL
+                SELECT s.fattura_figlia_id, 'DISTINTA_RIGA_DI_FONDO', s.id, t.id, NULL::bigint, (SELECT rs.codice_interno FROM pagamenti.vendite_contabili_righe_stati rs WHERE rs.id = t.stato_id)
+                  FROM g JOIN vendite.fatture_fondi_fattura_source s ON s.fattura_figlia_id = g.id
+                         JOIN pagamenti.vendite_contabili_righe t ON t.fondo_source_id = s.id
+                UNION ALL
+                SELECT t.fattura_id, 'PLAFOND', NULL::bigint, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN anagrafiche.soggetti_titoli_iva_movimenti t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT s.fattura_id, 'PLAFOND_RIGA', s.id, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_righe s ON s.fattura_id = g.id
+                         JOIN anagrafiche.soggetti_titoli_iva_movimenti t ON t.fattura_riga_id = s.id
+                UNION ALL
+                SELECT t.sorgente_id, 'CODA_STAMPA', NULL::bigint, t.id, NULL::bigint, t.stato
+                  FROM g JOIN vendite.fatture_stampa_coda t ON t.sorgente_id = g.id
+                UNION ALL
+                -- sorgente polimorfa: solo i documenti generati la cui sorgente e' una fattura
+                SELECT t.sorgente_id, 'PDF', NULL::bigint, t.id, NULL::bigint, t.stato
+                  FROM g JOIN documenti.documenti_generati t ON t.sorgente_id = g.id
+                 WHERE t.sorgente_tipo_id = (SELECT so.id FROM config.sorgenti so WHERE so.codice_interno = 'FATTURA')
+                UNION ALL
+                SELECT t.fattura_id, 'SDI_TENTATIVO', NULL::bigint, t.id, NULL::bigint, (SELECT ss.codice_interno FROM config.stati_sdi ss WHERE ss.id = t.stato_sdi_id)
+                  FROM g JOIN vendite.fatture_sdi t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT s.fattura_id, 'SDI_EVENTO', s.id, t.id, NULL::bigint, (SELECT ss.codice_interno FROM config.stati_sdi ss WHERE ss.id = t.stato_sdi_id)
+                  FROM g JOIN vendite.fatture_sdi s ON s.fattura_id = g.id
+                         JOIN vendite.fatture_sdi_eventi t ON t.fattura_sdi_id = s.id
+                UNION ALL
+                SELECT t.fattura_id, 'LOTTO', NULL::bigint, t.id, NULL::bigint, t.stato_esecuzione
+                  FROM g JOIN vendite.fatturazione_lotti_fatture t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT s.fattura_id, 'ATTIVITA_FATTURATA', s.id, t.id, NULL::bigint, t.stato_esecuzione
+                  FROM g JOIN vendite.fatture_righe s ON s.fattura_id = g.id
+                         JOIN vendite.attivita_fatturabili t ON t.fattura_riga_id = s.id
+                UNION ALL
+                SELECT t.fattura_id, 'CONSUMO', NULL::bigint, t.id, NULL::bigint, t.stato_calcolo
+                  FROM g JOIN vendite.attivita_consumi t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT s.fattura_id, 'NOTA_CREDITO_RIGA', s.id, t.id, t.fattura_id, NULL::text
+                  FROM g JOIN vendite.fatture_righe s ON s.fattura_id = g.id
+                         JOIN vendite.fatture_righe t ON t.riga_rettificata_id = s.id
+                UNION ALL
+                SELECT t.rettificata_id, 'NOTA_CREDITO_TESTATA', NULL::bigint, t.id, t.fattura_id, NULL::text
+                  FROM g JOIN vendite.fatture_rettifiche t ON t.rettificata_id = g.id
+                UNION ALL
+                SELECT s.fattura_id, 'ATTIVITA_DI_RETTIFICA', s.id, t.id, NULL::bigint, t.stato_esecuzione
+                  FROM g JOIN vendite.fatture_righe s ON s.fattura_id = g.id
+                         JOIN vendite.attivita_fatturabili t ON t.fattura_riga_rettificata_id = s.id
+                UNION ALL
+                SELECT s.fattura_id, 'COMMESSA_DI_RETTIFICA', s.id, t.id, NULL::bigint, t.stato_emissione
+                  FROM g JOIN vendite.fatture_righe s ON s.fattura_id = g.id
+                         JOIN vendite.commesse_attivita t ON t.fattura_riga_rettificata_id = s.id
+                UNION ALL
+                SELECT s.fattura_id, 'ACCREDITO_RESO', s.id, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_righe s ON s.fattura_id = g.id
+                         JOIN vendite.resi_righe_accrediti t ON t.fattura_riga_rettificata_id = s.id
+                UNION ALL
+                SELECT t.fattura_sorgente_id, 'FONDO_ATTO_DATO', NULL::bigint, t.id, t.fattura_figlia_id, t.stato
+                  FROM g JOIN vendite.fatture_fondi_fattura_source t ON t.fattura_sorgente_id = g.id
+                UNION ALL
+                SELECT t.riferimento_fattura_id, 'FONDO_RIFERIMENTO', NULL::bigint, t.id, t.fattura_id, NULL::text
+                  FROM g JOIN vendite.fatture_fondi_fattura t ON t.riferimento_fattura_id = g.id
+                UNION ALL
+                SELECT t.fattura_origine_id, 'RIPORTO_ORIGINE', NULL::bigint, t.id, t.fattura_destinazione_id, t.stato
+                  FROM g JOIN pagamenti.sistemazioni t ON t.fattura_origine_id = g.id
+                UNION ALL
+                SELECT t.fattura_destinazione_id, 'RIPORTO_DESTINAZIONE', NULL::bigint, t.id, t.fattura_origine_id, t.stato
+                  FROM g JOIN pagamenti.sistemazioni t ON t.fattura_destinazione_id = g.id
+                UNION ALL
+                SELECT s.fattura_figlia_id, 'RIPORTO_SU_FONDO', s.id, t.id, t.fattura_origine_id, t.stato
+                  FROM g JOIN vendite.fatture_fondi_fattura_source s ON s.fattura_figlia_id = g.id
+                         JOIN pagamenti.sistemazioni t ON t.fondo_source_id = s.id
+                UNION ALL
+                SELECT t.fattura_id, 'INCASSO', NULL::bigint, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN pagamenti.vendite_movimenti t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT s.fattura_id, 'INCASSO_RATA', s.id, t.id, NULL::bigint, NULL::text
+                  FROM g JOIN vendite.fatture_scadenze s ON s.fattura_id = g.id
+                         JOIN pagamenti.vendite_movimenti t ON t.scadenza_id = s.id
+                UNION ALL
+                SELECT t.fattura_id, 'DISTINTA_RIGA', NULL::bigint, t.id, NULL::bigint, (SELECT rs.codice_interno FROM pagamenti.vendite_contabili_righe_stati rs WHERE rs.id = t.stato_id)
+                  FROM g JOIN pagamenti.vendite_contabili_righe t ON t.fattura_id = g.id
+                UNION ALL
+                SELECT s.fattura_id, 'DISTINTA_RIGA_RATA', s.id, t.id, NULL::bigint, (SELECT rs.codice_interno FROM pagamenti.vendite_contabili_righe_stati rs WHERE rs.id = t.stato_id)
+                  FROM g JOIN vendite.fatture_scadenze s ON s.fattura_id = g.id
+                         JOIN pagamenti.vendite_contabili_righe t ON t.scadenza_id = s.id
+              )
+              SELECT l.fattura_id,
+                     v.codice_interno,
+                     v.famiglia,
+                     v.descrizione,
+                     v.tabella,
+                     l.tramite_id,
+                     l.record_id,
+                     l.stato::text,
+                     l.controparte_fattura_id,
+                     x.controparte_stato,
+                     x.nel_gruppo,
+                     v.chi_disfa,
+                     (v.chi_disfa IN ('RECUPERO', 'NESSUNO')
+                      OR (v.chi_disfa = 'CONTROPARTE' AND NOT x.nel_gruppo)),
+                     (v.chi_disfa = 'NESSUNO'
+                      OR (v.chi_disfa = 'CONTROPARTE' AND NOT x.nel_gruppo)),
+                     v.come_si_disfa,
+                     v.ordine
+                FROM l
+                JOIN vendite.tipi_legami_fattura v ON v.codice_interno = l.tipo
+               CROSS JOIN LATERAL (
+                     -- una controparte assente non e' nel gruppo: il legame CONTROPARTE allora ferma
+                     SELECT EXISTS (SELECT 1 FROM g WHERE g.id = l.controparte_fattura_id) AS nel_gruppo,
+                            (SELECT sc.codice_interno
+                               FROM vendite.fatture fc
+                               JOIN config.stati_doc_fiscale sc ON sc.id = fc.stato_doc_fiscale_id
+                              WHERE fc.id = l.controparte_fattura_id) AS controparte_stato
+                     ) x;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_fatture_legami(bigint[]) IS
+                'I legami di un gruppo di fatture: una riga per ogni cosa attaccata a una delle fatture chieste (un suo pezzo, cio'' che un passo della pipeline le ha fatto, un legame con altro). Il tipo, la famiglia, chi lo disfa e come vengono da vendite.tipi_legami_fattura; un ramo per tipo. record_id e'' il record della sede (tabella) e stato il suo stato, dove la sede ne ha uno (codice interno, o il testo della colonna di stato; NULL dove non c''e''); tramite_id il satellite per cui passa (riga, rata, tentativo SDI, atto di fondo), NULL se il legame punta alla fattura; controparte_fattura_id la fattura dall''altra parte, dove c''e'', e controparte_stato il suo stato fiscale; nel_gruppo dice se quella fattura e'' fra le chieste. ferma_pulizia: il legame ferma un verbo d''uscita ordinario (chi_disfa RECUPERO o NESSUNO, o CONTROPARTE fuori dal gruppo). ferma_recupero: ferma anche la procedura di recupero (NESSUNO, o CONTROPARTE fuori dal gruppo). E'' la regola del tipo: i controlli sul singolo record restano nei loro verbi. L''atto di fondo si legge dalla fattura che lo riceve. Array nullo o vuoto: nessuna riga. SECURITY INVOKER: vede i legami che la RLS di chi chiama mostra. Sta a parte dalla lineage dei documenti (vendite.fn_documento_lineage_archi), che risponde a un''altra domanda.';
+              GRANT EXECUTE ON FUNCTION vendite.fn_fatture_legami(bigint[]) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_fatture_legami(bigint[]);
