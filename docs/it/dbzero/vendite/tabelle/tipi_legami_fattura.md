@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/tipi_legami_fattura.md" %}
 # 📚 Tabella `tipi_legami_fattura`
 
 > 📝 **Descrizione**

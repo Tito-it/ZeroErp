@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_cleanup_fatture_by_ids`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,9 +39,9 @@ avevano consumato.
 
 ---
 
-### ⛔ Due cose che non cancella mai: si ferma prima
+### ⛔ Che cosa non cancella mai: si ferma prima
 
-Prima di toccare qualunque riga la funzione controlla due casi, e se uno dei due c'è
+Prima di toccare qualunque riga la funzione controlla tre casi, e se uno c'è
 **rifiuta** con un errore che dice cosa fare, invece di esplodere a metà su una
 chiave esterna:
 
@@ -49,10 +49,12 @@ chiave esterna:
 | --- | --- | --- |
 | su una riga è già registrato un **accredito** | `E_FATTURE_RIGHE_RETTIFICATE` | il legame è il tetto dell'accredito e il riferimento della nota di credito |
 | la fattura ha già **mosso il plafond**: l'ha consumato, o da nota di credito l'ha restituito (dal 2026-10-04; la restituzione dal 2026-12-02) | `E_FATTURE_PLAFOND_CONSUMATO` | il movimento del plafond è un fatto contabile: il registro non si cancella, e la fattura va portata avanti |
+| la fattura ha **un altro legame che la pulizia non toglie**: un incasso, una riga di distinta, un riporto, un fondo dato a un'altra fattura, un consumo; sulla fattura numerata anche il numero, il PDF e il tentativo SDI | `E_FATTURE_LEGAMI_FERMANO` | chi disfa ogni legame lo dice il vocabolario `vendite.tipi_legami_fattura`: l'errore porta l'elenco dei legami e, per ognuno, come si disfa |
 
 Le tre porte di reset si fermano già prima, nelle loro funzioni di controllo, con gli
-stessi motivi: questi due controlli sono la difesa della porta che nessuno ha ancora
-scritto. Sono le stesse due check, e il primo motivo esce da
+stessi motivi: questo controllo è la difesa della porta che nessuno ha ancora
+scritto. È la stessa check, `script.fn_check_fatture_legami_fermano_pulizia`, che legge i
+legami della fattura, e il primo motivo esce da
 `script.fn_raise_primo_motivo_se_presente`, con le fatture chieste nel contesto.
 
 ---
@@ -248,6 +250,9 @@ Il cleanup delle note avviene su `vendite.note` (partizione `note_fatture`).
   (brief-db-porte-aperte-dalla-sola-guc, giro 1-7, D-W a).
 * 2026-12-22 — i due rifiuti escono da `script.fn_raise_primo_motivo_se_presente`, che compone la frase dai
   `valori` del motivo; prima il messaggio lo componeva la funzione.
+* 2026-12-23 — i motivi li dà una check sola, `script.fn_check_fatture_legami_fermano_pulizia`, che legge i
+  legami della fattura; si aggiunge il terzo, generico, per gli altri legami che fermano
+  (`E_FATTURE_LEGAMI_FERMANO`).
 
 ---
 

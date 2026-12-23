@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/vendite/manual/fn_fatture_legami.md" %}
 # ⚙️ Funzione `fn_fatture_legami`
 
 ```sql

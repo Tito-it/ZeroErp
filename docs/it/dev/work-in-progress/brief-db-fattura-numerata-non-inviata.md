@@ -1,13 +1,62 @@
 # Brief DB — La fattura numerata e non ancora inviata
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-23, dopo l'apply di `20261223-35 … -40` e la decisione sul motivo dei legami
+## ⏭️ Chi riparte — aggiornato al 2026-12-23, dopo l'apply di `20261223-61 … -63`
+
+**Il motivo generico dei legami è applicato** (Tid, 2026-12-23): `20261223-61`, `-62` e `-63` su dbdev, verifica
+critica fatta, pgTAP verdi, doc rigenerata, committato. Con questo sono chiusi il primo pezzo (i legami della
+fattura) e il primo passo della procedura (il motivo generico).
+
+**Da dove si riparte: la sessione DB, dal resto della procedura di recupero** (§5, voce «La procedura», «Il
+resto»). Il prossimo numero libero è `20261223-64` (si rilancia `scripts/prossimo_changeset.py`: l'altra sessione
+ha `-41 … -60`). Il primo atto è la **proposta in chat**, in parole semplici, e **nessun changeSet prima dell'ok di
+Tid** (Tid, 2026-12-23: «prima di iniziare con gli yaml avvisami»). L'ordine proposto dei passi:
+
+1. la **domanda** «che cosa si può recuperare»: quali fatture numerate e non inviate sono liberabili, a lotti
+   interi e sopra il seme (D-3, D-9), con gli avvisi (PDF scaricato, titolo sopra il tetto) e col motivo dei legami
+   sulla regola `ferma_recupero`, riusando il pezzo di `-61`;
+2. la **tabella della traccia** (C-3) e l'**azione di permesso** della procedura (S-8);
+3. il **verbo**: le porte (D-3, D-9, D-10), le due righe del lotto nella matrice (D-8), la pulizia che svuota le
+   fatture senza cancellarle e riporta lotto e fatture in bozza (D-6, C-1, C-2), contatore e data indietro;
+4. ciò che sta intorno: guard su `fatture_sdi` (D-13), stato SDI «in invio» (S-6), evento «superato» del PDF (S-4);
+5. guide e richiesta al team BE/FE della procedura.
+
+**Aperto fuori dal DB**: ⚠️ `scripts/check_i18n_keys.py` è **rosso** dopo la rigenerazione della doc (verificato il
+2026-12-23): mancano nei locales le due chiavi di K-4 (§7), `vendite.lotti.azione_reason.legami_fermano` e
+`vendite.lotti.azione_reason.fattura_legami_fermano`. Le aggiunge il team BE/FE, insieme a K-1. Resta anche la
+bonifica del ponte lotto–fattura (D-8) e la conferma del commercialista. Il resto del blocco è quello di prima.
+
+⚠️ Superato dal blocco qui sopra (applicato il 2026-12-23), resta come storia del giro:
+
+**Il motivo generico dei legami è scritto e provato sullo scratch, non applicato** (2026-12-23, ok di Tid alla
+proposta): `20261223-61` e `-62`, le due righe nei CSV degli errori (`E_FATTURE_LEGAMI_FERMANO`, frase id 1745),
+cinque casi in più nel pgTAP dei legami, pagine e guida allineate; dettaglio nel §5, voce «La procedura».
+**Tocca a Tid**: applicare `-61`, `-62` e `-63` (col mirror dei due CSV), lanciare i pgTAP elencati nel §5, rigenerare
+la doc. ⚠️ Dopo la rigenerazione `check_i18n_keys` chiede due chiavi nei locales del frontend: K-4 del §7, da
+fare prima o insieme. Poi la sessione DB prosegue con la procedura (prossimo numero libero `20261223-64`).
+
+**Verifica critica di `-61` e `-62` fatta** (2026-12-23, `/verifica-db`, sessione di revisione): corpo di partenza
+uguale al vivo di dbdev, attributi di `pg_proc` invariati, riprovati sullo scratch col catalogo errori simulato dal
+CSV (test dei legami 20 su 21, il 6 rosso da proprietario per costruzione; `test-elimina-fattura-da-lotto`,
+`test-riporta-lotto-a-draft`, `test-cleanup-fattura-copertura-figlie`, `test-rubinetto-primo-motivo` senza
+differenze). Due correzioni: il COMMENT di `vendite.fn_cleanup_fatture_by_ids` nominava i due soli motivi di prima,
+ora lo dice `20261223-63` col terzo, insieme ai commenti dentro il corpo, che ne nominavano due anche loro (il
+corpo è quello vivo, cambiano solo righe di commento; attributi e ACL invariati, provato sullo scratch); la pagina `vendite/manual/fn_cleanup_fatture_by_ids.md` parlava ancora di «due
+controlli» e di «due check». Censito: nessun pgTAP asserisce l'elenco **esatto** dei motivi di una fattura numerata
+o incassata (i quattro che li leggono cercano un motivo o contano «almeno uno»). Le chiavi esterne dei tipi che il
+motivo nomina sono tutte NO ACTION: la pulizia si fermava già lì, sul 23503. Il PDF non ha una chiave esterna
+(sorgente polimorfa), ma `documenti.documenti_generati` monta il guard della sorgente con `BLOCCA`: la cancellazione
+della fattura si fermava già su `E_SORG_ORIGINE_REFERENZIATA`. Il motivo nuovo non ferma quindi niente che prima
+passasse: dà un nome, e la strada per disfare, a rifiuti che c'erano.
 
 **Il ritiro dei due controlli è applicato** (Tid, 2026-12-23): `20261223-35 … -40` su dbdev, pgTAP verdi, doc
 auto-generata rigenerata, committato. **Decisa la strada B** (Tid, 2026-12-23, §5): gli altri legami che fermano
 hanno **un motivo solo, generico**, con l'elenco dei legami e la frase «come si disfa» del vocabolario; si fa
-come primo passo della procedura. **Riparte: la sessione DB**, che chiude il primo pezzo (tre pagine `manual/`,
-esito delle guide, richiesta al team BE/FE) e poi apre la procedura dal motivo dei legami. **Serve da Tid un
-range nuovo di changeSet**: `20261223-31 … -40` è tutto usato. Il resto del blocco è quello di prima.
+come primo passo della procedura. **Il primo pezzo è chiuso** (2026-12-23): scritte le tre pagine `manual/`,
+aggiornata la guida della fatturazione, scritta la richiesta al team BE/FE (§7); queste ultime **non sono
+committate**. **Range nuovo dato da Tid (2026-12-23): da `20261223-61`.** **Riparte: Tid**, con l'ok alla proposta
+del primo passo della procedura, il motivo generico dei legami: la sessione DB la presenta in chat e **non scrive
+changeSet prima del suo ok** (Tid, 2026-12-23: «prima di iniziare con gli yaml avvisami»). Al team BE va subito K-1 del §7: la CI del
+backend resta rossa finché non rigenera il file degli errori. Il resto del blocco è quello di prima.
 
 **Verifica critica fatta** (2026-12-23, sessione di revisione): `-35 … -40` riprovati sullo scratch, verdi coi soli
 rossi di perimetro da proprietario. Due correzioni, nel §5: la check dei legami legge `ferma_pulizia` per tutti e
@@ -699,7 +748,8 @@ chiedevano una scelta di Tid: C-1, C-2 e C-3, decise il 2026-12-23.
 * [x] C-1, C-2 e C-3 decise da Tid: la testata resta e si riusa, la fattura torna in bozza col lotto, la traccia ha una tabella sua (2026-12-23)
 * [x] D-12 riscritta: i legami della fattura a parte dalla lineage, mappa completa con «come si disfa» e coi pezzi (Tid, 2026-12-23)
 * [x] La forma di D-12 confermata da Tid: vocabolario dei tipi come tabella di configurazione, funzione, presidio (2026-12-23)
-* [ ] Primo pezzo: i legami della fattura (D-12), col ritiro dei due controlli separati. Via di Tid il 2026-12-23,
+* [x] Primo pezzo: i legami della fattura (D-12), col ritiro dei due controlli separati (chiuso il 2026-12-23;
+  l'ultima voce, pagine, guida e richiesta, non è committata). Via di Tid il 2026-12-23,
   range dei changeSet da `20261223-31` (occupati `-31` … `-40`, gli scheletri avanzati si tolgono a giro chiuso):
   * [x] `20261223-31`, la tabella `vendite.tipi_legami_fattura`: famiglia, sede (tabella, colonna, tramite), passo
     che crea, chi disfa (FATTURA, PULIZIA, RECUPERO, NESSUNO), come si disfa. Scritta e provata sullo scratch
@@ -732,7 +782,7 @@ chiedevano una scelta di Tid: C-1, C-2 e C-3, decise il 2026-12-23.
       `CODA_STAMPA` da `RECUPERO` a `FATTURA`.
       La sua chiave esterna è in cascata, e la regola «ciò che ferma non va via in cascata» la smentiva. Era già
       la decisione del test vecchio (CASCADE_DB). Nella procedura la toglie comunque la procedura: lo dice la frase.
-    * **È la regola del tipo, non il giudizio sul record**: `script.fn_check_fondo_cancellabile` resta dov'è.
+    * **È la regola del tipo, non il giudizio sul record**: `vendite.fn_check_fondo_cancellabile` resta dov'è.
     * L'atto di fondo si legge dalla fattura che lo **riceve**; per chi lo dà è `FONDO_ATTO_DATO`.
   * [x] il pgTAP `db/pgtap/vendite/test-tipi-legami-fattura-v1.sql`, 14 test (2026-12-23): ogni FK ha il suo
     tipo, ogni sede è viva, ogni tipo ha il suo ramo nella funzione (da `pg_depend` e dal codice), la porta, la
@@ -786,7 +836,14 @@ chiedevano una scelta di Tid: C-1, C-2 e C-3, decise il 2026-12-23.
       tentativo SDI, PDF, atto di fondo dato a un'altra fattura) non hanno un motivo loro. Oggi li fermano lo
       stato, il numero o i controlli del loro dominio; dove non arrivano resta l'errore grezzo di chiave
       esterna. Dare loro un motivo vuol dire un codice e una frase nuovi (ricaduta BE/FE).
-  * [ ] doc auto-generata, guida, richiesta al team BE/FE per il pannello. ✅ La doc auto-generata è rigenerata
+  * [x] doc auto-generata, guida, richiesta al team BE/FE per il pannello (2026-12-23). ✅ Scritte le tre pagine
+    `manual/` che mancavano (`vendite/manual/tipi_legami_fattura.md`, `vendite/manual/fn_fatture_legami.md`,
+    `script/manual/fn_check_fatture_legami_fermano_pulizia.md`): entrano nelle schede alla prossima
+    rigenerazione della doc. ✅ Esito delle guide (`scripts/guide_coinvolte.py` sui sei oggetti): una guida,
+    `guide/fatturazione.md`, **indietro e aggiornata**: in «Chi può uscire da un lotto, e la porta del reset»
+    non diceva che cosa ferma un'uscita; ora c'è il paragrafo sui legami, col rimando alla scheda del
+    vocabolario, e tre voci nel «Vedi anche». La guida dedicata ai legami resta fra le guide da fare. ✅ La
+    richiesta al team è il §7. ✅ La doc auto-generata è rigenerata
     da Tid dopo l'apply (2026-12-23): sono nate le pagine di `vendite.tipi_legami_fattura`,
     `vendite.fn_fatture_legami` e `script.fn_check_fatture_legami_fermano_pulizia`, sparite quelle delle due check
     ritirate. Restano le tre pagine `manual/`, l'esito delle guide e la richiesta al team. Dalla verifica
@@ -809,7 +866,42 @@ chiedevano una scelta di Tid: C-1, C-2 e C-3, decise il 2026-12-23.
     * [brief-db-revisione-script](brief-db-revisione-script.md), tabella dei building block del giro delle
       check: nomina ancora le due check ritirate come sede dei motivi delegati. La sede è
       `script.fn_check_fatture_legami_fermano_pulizia`. Quel brief è di un'altra sessione: lo allinea chi lo tiene.
-* [ ] La procedura: **per primo il motivo generico dei legami che fermano** (strada B, Tid, 2026-12-23: un codice nuovo, l'elenco dei legami con `come_si_disfa`, nella pulizia e nella procedura), poi domanda, verbo, porte (D-3, D-9, D-10), le due righe nuove del lotto nella matrice (D-8), la pulizia che svuota le fatture senza cancellarle e porta lotto e fatture in bozza (D-6, C-1, C-2), la tabella della traccia (C-3), guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), l'evento «superato» del PDF col suo motivo di blocco della mail (S-4), l'avviso del PDF scaricato nella domanda (S-6), l'avviso del titolo sopra il tetto (S-3), l'azione di permesso della procedura (S-8)
+* [ ] La procedura, in passi:
+  * [x] **Il motivo generico dei legami che fermano la pulizia** (strada B; proposta approvata da Tid il
+    2026-12-23, range da `20261223-61`). Scritto e provato sullo scratch. ✅ **Applicato da Tid su dbdev con
+    `-63` della verifica, pgTAP verdi, doc rigenerata, committato** (2026-12-23):
+    * `20261223-61`: `script.fn_check_fatture_legami_fermano_pulizia` dà un terzo motivo,
+      `E_FATTURE_LEGAMI_FERMANO` (`reason` `LEGAMI_FERMANO`, `reason_key`
+      `vendite.lotti.azione_reason.legami_fermano`): `dettaglio` quante fatture, `valori` quante fatture e i
+      tipi di legame, e in più `legami`, un elemento per tipo con `tipo`, `descrizione`, `quanti`, `fatture`,
+      `come_si_disfa`. Il corpo di partenza è verificato uguale al vivo. Nello stesso changeSet il COMMENT di
+      `script.fn_check_lotto_fatture_demolibili`, che elenca i motivi (ora cinque); il suo corpo e quello della
+      pulizia non cambiano, accodano la risposta com'è;
+    * **che cosa entra nell'elenco** (Tid, 2026-12-23): tutto ciò che il vocabolario dà per «ferma la pulizia»,
+      tranne i sei tipi dei primi due motivi. Nessun altro elenco a mano: su una fattura numerata nomina anche
+      NUMERO, PDF e SDI, e il primo motivo sollevato resta quello sul numero;
+    * `20261223-62`: `script.fn_check_fattura_eliminabile_da_lotto` mette al motivo nuovo la `reason_key` al
+      singolare, `vendite.lotti.azione_reason.fattura_legami_fermano`, come fa per il plafond;
+    * catalogo: una riga in `config/codici_errore.csv` (CONFLITTO_STATO) e una in `config/messaggi_errore.csv`
+      (id 1745, due segnaposto). Le carica il loro mirror all'apply: il caricatore non è provato da qui;
+    * pgTAP `vendite/test-tipi-legami-fattura-v1.sql`, da 16 a 21 test: l'incasso ferma anche con la nota nel
+      gruppo; `legami` col «come si disfa» del vocabolario; l'ordine dopo le rettifiche; la chiave al singolare
+      sulla porta della fattura; il motivo sollevato con la sua frase;
+    * prova sullo scratch, da proprietario, col catalogo errori simulato: il test dei legami 20 verdi su 21 (il
+      6 è il rifiuto dell'applicazione, rosso per costruzione da proprietario); gli altri trentuno pgTAP che
+      toccano i controlli e i verbi d'uscita dal lotto senza differenze prima e dopo. ⚠️ Sullo scratch non ci
+      sono dati: i casi che pescano fatture vere possono essere saltati;
+    * **da lanciare su dbdev dopo l'apply**: `vendite/test-tipi-legami-fattura-v1`,
+      `script/test-check-lotto-motivi-valori-v1`, `vendite/test-available-actions-lotto-v1`,
+      `vendite/test-elimina-fattura-da-lotto-v1`, `vendite/test-riporta-lotto-a-draft-v1`,
+      `vendite/test-reset-fattura-plafond-consumato-v1`, `vendite/test-fatturazione-reset-lotto-draft`,
+      `script/test-rubinetto-primo-motivo-v1`. ⚠️ Da guardare lì: un test che asserisce l'elenco **esatto** dei
+      motivi di un lotto con fatture numerate, incassate o col PDF riceve ora un motivo in più;
+    * ⚠️ la seconda lettura dei legami chiede trentaquattro rami invece di sei: il piano si guarda con `EXPLAIN`
+      su dbdev dopo l'apply (la misura può solo smentire);
+    * pagine `manual/` delle tre check e guida della fatturazione allineate; richiesta al team: K-4 e K-1 del §7;
+    * il motivo sulla regola `ferma_recupero` nasce col verbo della procedura, riusando lo stesso pezzo.
+  * [ ] Il resto, **da qui si riparte** (ordine dei passi in testata; prossimo numero `20261223-64`): domanda, verbo, porte (D-3, D-9, D-10), le due righe nuove del lotto nella matrice (D-8), la pulizia che svuota le fatture senza cancellarle e porta lotto e fatture in bozza (D-6, C-1, C-2), la tabella della traccia (C-3), guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), l'evento «superato» del PDF col suo motivo di blocco della mail (S-4), l'avviso del PDF scaricato nella domanda (S-6), l'avviso del titolo sopra il tetto (S-3), l'azione di permesso della procedura (S-8)
 * [ ] Richiesta al team BE/FE: la mail dopo lo SDI, la lista della procedura, il rifiuto dell'invio SDI su una fattura senza numero, il pannello dei legami, lo stato «in invio» scritto e confermato prima della chiamata allo SDI (S-6)
 * [ ] Guide aggiornate: fatturazione, numerazione §6.7, cruscotti-fatturazione §7.2, iva-risolutore-di-riga (D-10), e l'esito delle guide aggiunte in testata; documenti-e-stampe e gestione-mail per il PDF superato (S-4)
 * [ ] Secondo giro, la strada A (S-7): analisi, poi il verbo; al team BE/FE la rigenerazione delle righe sul posto
@@ -929,3 +1021,36 @@ nessuna (S-3 e S-8 decise il 2026-12-23).
   [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §6.6, «I numeri già assegnati non
   si rifanno». [documenti-e-stampe](../../guide/documenti-e-stampe.md) passa da «da confrontare» a **contraddetta**
   (S-4).
+
+## 7. Richiesta al team BE/FE — primo pezzo, i legami della fattura (2026-12-23)
+
+Il lato DB è applicato su dbdev e committato. Il percorso è censito in lettura sul backend e sul frontend
+(2026-12-23): l'elenco è chiuso. **Cambia per primo il DB, ed è già cambiato**: il backend emette oggi gli stessi
+codici e le stesse frasi di prima.
+
+| # | Che cosa | File | Quando |
+| --- | --- | --- | --- |
+| K-1 | Rigenerare il file generato degli errori (`genera_error_policies`). Le descrizioni di `E_FATTURE_RIGHE_RETTIFICATE` e `E_FATTURE_PLAFOND_CONSUMATO` nel catalogo nominano la check nuova, e il file le porta nei commenti: `test_error_policies_divergenza_db.py` resta rosso finché non si rigenera. Nessun codice, classe o frase cambia | `backend/apps/core/services/error_policies_generated.py` (righe 1124 e 1126) | **subito**: sblocca la CI |
+| K-2 | Niente da cambiare, solo da sapere. Nell'errore della pulizia il contesto `detail` è ora «Legami che fermano la pulizia: pulizia rifiutata» per tutti e due i motivi, e `motivi` li porta entrambi quando ci sono entrambi (prima uno per volta). Censito: nessun file del backend o del frontend confronta quel testo | — | — |
+| K-4 | Due chiavi nuove nei locales, italiano e inglese, per il motivo generico dei legami (`20261223-61`, `-62`): `vendite.lotti.azione_reason.legami_fermano` (porte del lotto: «il lotto contiene fatture con legami che ne impediscono la pulizia…») e `vendite.lotti.azione_reason.fattura_legami_fermano` (la fattura singola). Il motivo porta `legami`, un elemento per tipo con `descrizione`, `quanti`, `fatture`, `come_si_disfa`: chi vuole può mostrarlo nel tooltip o nel dettaglio dell'errore, senza un elenco suo. Poi K-1 di nuovo: il codice `E_FATTURE_LEGAMI_FERMANO` entra nel file generato e, se serve, in `error_messages_fallback.py` | `frontend/src/locales/it.json`, `en.json`; `backend/apps/core/services/error_policies_generated.py`, `error_messages_fallback.py` | **prima o insieme** all'apply di `-61`: dopo la rigenerazione della doc `scripts/check_i18n_keys.py` è rosso finché le chiavi mancano |
+| K-3 | Il pannello dei legami della fattura, per l'assistenza: una lettura di `vendite.fn_fatture_legami` con un gruppo di una fattura. Il modello esiste già per bolla e contratto (`legami_views`, «i legami per la conferma dell'annullo») | `backend/apps/vendite/api/legami_views.py`, le rotte della fattura, la scheda della fattura nel frontend | col giro della procedura: non blocca niente |
+
+**Il contratto di K-3.** `vendite.fn_fatture_legami(<elenco di id fattura>)`, eseguibile dall'applicazione, legge
+sotto la RLS di chi chiama. Una riga per legame, già ordinata da `ordine`:
+
+* `tipo`, `famiglia`, `descrizione`: che cos'è. La descrizione è in italiano e viene dal vocabolario: se serve la
+  traduzione, la chiave si costruisce dal `tipo` e la decide il team;
+* `tabella`, `record_id`, `tramite_id`: dove sta, e per quale riga, rata o tentativo passa;
+* `stato`: lo stato del record, dove ne ha uno;
+* `controparte_fattura_id`, `controparte_stato`, `nel_gruppo`: la fattura dall'altra parte, quando c'è. Con una
+  fattura sola `nel_gruppo` è sempre falso;
+* `chi_disfa`, `come_si_disfa`: la regola e la frase per chi deve disfarlo;
+* `ferma_pulizia`, `ferma_recupero`: le due risposte. Il pannello **le mostra**, non le ricalcola da `chi_disfa`.
+
+⛔ Il pannello non tiene un suo elenco dei tipi né una sua regola di «ferma»: il vocabolario
+`vendite.tipi_legami_fattura` è l'unico posto, e un tipo nuovo arriva al pannello da sé.
+
+**Che cosa arriva dopo, e non è di questo passaggio**: il motivo generico per gli altri legami che fermano (strada
+B, un codice nuovo) nasce col primo passo della procedura; la sua riga entra nella richiesta della procedura (§5),
+insieme alla mail dopo lo SDI, alla lista della procedura, al rifiuto dell'invio SDI senza numero e allo stato «in
+invio».

@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -34,6 +34,8 @@
 > * [vendite.fn_escludi_documento_da_giro](/dbzero/vendite/funzioni/fn_escludi_documento_da_giro) — «escludi dal giro»: un documento rotto esce, il lotto riparte
 > * [vendite.fn_cleanup_fatture_by_ids](/dbzero/vendite/funzioni/fn_cleanup_fatture_by_ids) — la pulizia comune ai verbi del reset, riservata al proprietario
 > * [vendite.fn_porta_reset_lotto_aperta](/dbzero/vendite/funzioni/fn_porta_reset_lotto_aperta) — la porta del reset del lotto: la GUC e il proprietario
+> * [vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura) · [vendite.fn_fatture_legami](/dbzero/vendite/funzioni/fn_fatture_legami) — che cosa sta attaccato a una fattura, chi lo disfa e come
+> * [script.fn_check_fatture_legami_fermano_pulizia](/dbzero/script/funzioni/fn_check_fatture_legami_fermano_pulizia) — i legami che fermano un'uscita dal lotto
 > * [vendite.fn_guard_passaggio_lotto](/dbzero/vendite/funzioni/fn_guard_passaggio_lotto) — il permesso dell'annullo e del ritorno in bozza
 > * [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) — il livello `TUTTO` sull'area `vendite`, quando il passaggio non ha azione
 > * [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) — il criterio dei fondi che il reset non tocca
@@ -805,6 +807,23 @@ lasciano passare solo se chi scrive è anche il proprietario della tabella
 per il gesto «cancella il fondo»: nessuna GUC salta il controllo della fattura figlia congelata. Nel
 reset la figlia è una fattura pre-fiscale per costruzione, quindi quel motivo non scatta; se un
 giorno scattasse, il fondo resterebbe e il diario lo direbbe (`W_FONDO_FIGLIA_CONGELATA`).
+
+**Che cosa ferma un'uscita: i legami della fattura.** Tutto ciò che può stare attaccato a una fattura
+ha un tipo nel vocabolario `vendite.tipi_legami_fattura`, e ogni tipo dice chi lo disfa: va via con la
+fattura, lo toglie la pulizia, lo toglie solo la procedura di recupero, lo disfa la fattura dall'altra
+parte, oppure non si disfa da qui. Un'uscita dal lotto si ferma quando la fattura ha un legame che la
+pulizia non toglie. I motivi sono tre, uguali per tutte le uscite: una riga già rettificata
+(`E_FATTURE_RIGHE_RETTIFICATE`), il plafond IVA già consumato (`E_FATTURE_PLAFOND_CONSUMATO`), e un
+motivo generico per tutti gli altri legami (`E_FATTURE_LEGAMI_FERMANO`), che porta l'elenco dei
+legami e, per ognuno, come si disfa.
+
+* La regola si legge su un **gruppo** di fatture: la nota di credito che sta nello stesso lotto della
+  fattura che rettifica non ferma, perché le due si disfano insieme; se sta fuori ferma.
+* Chi aggiunge un collegamento nuovo verso la fattura aggiunge il suo tipo: il vocabolario è l'unico
+  posto in cui sta scritto come si disfa.
+
+L'elenco dei tipi e la regola di ognuno stanno nella scheda di
+[vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura).
 
 ### Regole operative del modello lotti
 

@@ -35,7 +35,7 @@
 #     dove la sede e' la fattura, e' lo stato fiscale della fattura. In piu'
 #     controparte_stato: lo stato fiscale della fattura dall'altra parte.
 #   · E' LA REGOLA DEL TIPO, non il giudizio sul singolo record: i controlli
-#     di dominio su un record (script.fn_check_fondo_cancellabile) restano
+#     di dominio su un record (vendite.fn_check_fondo_cancellabile) restano
 #     dove sono.
 #   · L'atto di fondo e' un satellite della fattura che lo RICEVE
 #     (fattura_figlia_id): i tre legami che passano da lui si leggono da li'.

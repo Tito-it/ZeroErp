@@ -35,7 +35,7 @@ di dominio.
 
 ---
 
-### I quattro motivi, in quest'ordine
+### I cinque motivi, in quest'ordine
 
 1. **Fatture oltre il pre-fiscale** (`E_LOTTO_FATTURE_NON_PRE_FISCALI`). Una fattura è pre-fiscale quando il suo stato
    ha `congela_fiscale` falso nel vocabolario `config.stati_doc_fiscale`: la fotografia fiscale non è presa e il numero
@@ -45,8 +45,10 @@ di dominio.
    danno non si ripara.
 3. **Righe già rettificate** (`E_FATTURE_RIGHE_RETTIFICATE`).
 4. **Plafond IVA già consumato** (`E_FATTURE_PLAFOND_CONSUMATO`).
+5. **Altri legami che fermano** (`E_FATTURE_LEGAMI_FERMANO`): incasso, distinta, riporto, fondo dato a un'altra
+   fattura. Porta l'elenco dei legami, con «come si disfa» per ognuno.
 
-Il terzo e il quarto vengono tutti e due da `script.fn_check_fatture_legami_fermano_pulizia`, in una chiamata sola e
+Il terzo, il quarto e il quinto vengono tutti da `script.fn_check_fatture_legami_fermano_pulizia`, in una chiamata sola e
 in quest'ordine. Quella check legge i legami delle fatture del lotto e tiene quelli che fermano la pulizia: che cosa
 ferma lo dice il vocabolario dei tipi di legame, non questa funzione. Per questo la nota di credito che sta nello
 stesso lotto della fattura che rettifica non blocca: le due si disfano insieme.
@@ -77,7 +79,8 @@ fatture risponde con un elenco vuoto.
 
 * `E_PARAMETRO_INVALIDO` — lotto assente o non positivo.
 * `E_LOTTO_FATTURE_NON_PRE_FISCALI`, `E_LOTTO_FATTURE_NUMERATE` — non li solleva: sono i codici dei suoi motivi, come
-  quelli della check dei legami a cui delega (`E_FATTURE_RIGHE_RETTIFICATE`, `E_FATTURE_PLAFOND_CONSUMATO`).
+  quelli della check dei legami a cui delega (`E_FATTURE_RIGHE_RETTIFICATE`, `E_FATTURE_PLAFOND_CONSUMATO`,
+  `E_FATTURE_LEGAMI_FERMANO`).
 
 ---
 
@@ -101,6 +104,7 @@ fatture risponde con un elenco vuoto.
   prende il nome che dice che cosa guarda; ogni motivo porta i suoi `valori`.
 * 2026-12-23 — il terzo e il quarto motivo vengono da una check sola, che legge i legami della fattura; le due check
   di prima, una per motivo, sono ritirate. Codici, frasi e ordine restano quelli.
+* 2026-12-23 — dalla stessa check arriva un quinto motivo, generico, per gli altri legami che fermano.
 
 ---
 

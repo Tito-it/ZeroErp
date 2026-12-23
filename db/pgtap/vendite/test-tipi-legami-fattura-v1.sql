@@ -10,8 +10,9 @@
 --            il blocco «I TIPI DI LEGAME DELLA FATTURA» di
 --            scripts/sql/provision_zeroerp.sql (la porta),
 --            20_code/vendite/20261223-34 e -35 (vendite.fn_fatture_legami),
---            20_code/script/20261223-36
---            (script.fn_check_fatture_legami_fermano_pulizia)
+--            20_code/script/20261223-36 e -61
+--            (script.fn_check_fatture_legami_fermano_pulizia), -62
+--            (script.fn_check_fattura_eliminabile_da_lotto, la chiave al singolare)
 -- Brief: brief-db-fattura-numerata-non-inviata, D-12
 --
 -- ⭐ A COSA SERVE. Una tabella nuova attaccata alla fattura, o a un suo
@@ -23,7 +24,7 @@
 --   10-14 leggono i legami sotto la RLS di un operatore.
 -- ⚠️ I nomi si confrontano per OID (to_regclass), mai sul testo di un regclass.
 --
--- Elenco test (plan 16):
+-- Elenco test (plan 21):
 --    1) ogni chiave esterna verso la fattura o un suo satellite ha il suo tipo
 --    2) ogni sede del vocabolario e' viva (tabella, colonna, tramite)
 --    3) ogni tipo ha il suo ramo: la funzione legge la colonna della sede
@@ -44,6 +45,12 @@
 --       rettificate, e conta la riga di fattura
 --   16) ⭐ la check: la nota NEL gruppo non da' motivi (fattura e nota si
 --       disfano insieme)
+--   17) ⭐ il motivo generico: un incasso sulla fattura ferma anche con la
+--       nota nel gruppo; quante fatture e il tipo di legame nella frase
+--   18) ⭐ `legami`: un elemento per tipo, con «come si disfa» del vocabolario
+--   19) l'ordine: prima le righe rettificate, poi il motivo generico
+--   20) la porta della fattura singola: stesso motivo, chiave al singolare
+--   21) ⛔ il motivo generico sollevato: errore di dominio con la sua frase
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -56,7 +63,7 @@ CREATE TEMP TABLE t_mondo AS
 SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('pgTAP legami fattura');
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM t_mondo)); END $ctx$;
 
-SELECT plan(16);
+SELECT plan(21);
 
 -- Esegue un'istruzione e ne restituisce lo SQLSTATE, 'ok' se passa.
 CREATE FUNCTION pg_temp.sqlstate(p_sql text) RETURNS text
@@ -289,6 +296,81 @@ SELECT is(
     script.fn_check_fatture_legami_fermano_pulizia(ARRAY[(SELECT f FROM t_id), (SELECT nc FROM t_id)]),
     '[]'::jsonb,
     '16) la check, nota nel gruppo: nessun motivo, fattura e nota si disfano insieme');
+
+-- ============================================================
+-- 17-21 Il motivo generico: gli altri legami che fermano
+-- ============================================================
+-- Un incasso sulla fattura F. L'applicazione i movimenti li legge soltanto: la
+-- riga la scrive la fixture dei pagamenti.
+CREATE TEMP TABLE t_incasso AS
+SELECT (dbops.fn_pgtap_scrivi_pagamenti(
+            'pagamenti.vendite_movimenti',
+            jsonb_build_object(
+                'fattura_id',         (SELECT f FROM t_id),
+                'billing_account_id', (SELECT billing_account_id FROM t_mondo),
+                'data_effettiva',     script.fn_data_operativa(),
+                'data_registrazione', script.fn_data_operativa(),
+                'importo',            1,
+                'meta',               jsonb_build_object('test_scope', 'pgtap_legami_fattura'))) ->> 'id')::bigint AS id;
+
+-- Il vocabolario, per non ricopiare qui le sue frasi.
+CREATE TEMP TABLE t_voc AS
+SELECT v.descrizione, v.come_si_disfa
+  FROM vendite.tipi_legami_fattura v
+ WHERE v.codice_interno = 'INCASSO';
+
+SELECT is(
+    (SELECT string_agg((m ->> 'codice') || '/' || (m ->> 'reason_key') || '/' || (m ->> 'dettaglio')
+                       || '/' || (m -> 'valori' ->> 0) || '/' || (m -> 'valori' ->> 1), ',')
+       FROM jsonb_array_elements(
+                script.fn_check_fatture_legami_fermano_pulizia(
+                    ARRAY[(SELECT f FROM t_id), (SELECT nc FROM t_id)])) m),
+    'E_FATTURE_LEGAMI_FERMANO/vendite.lotti.azione_reason.legami_fermano/1/1/' || (SELECT descrizione FROM t_voc),
+    '17) il motivo generico: l''incasso ferma anche con la nota nel gruppo; una fattura, e il tipo di legame nella frase');
+
+SELECT is(
+    (SELECT m -> 'legami'
+       FROM jsonb_array_elements(
+                script.fn_check_fatture_legami_fermano_pulizia(
+                    ARRAY[(SELECT f FROM t_id), (SELECT nc FROM t_id)])) m
+      WHERE m ->> 'codice' = 'E_FATTURE_LEGAMI_FERMANO'),
+    jsonb_build_array(jsonb_build_object(
+        'tipo',          'INCASSO',
+        'descrizione',   (SELECT descrizione FROM t_voc),
+        'quanti',        1,
+        'fatture',       1,
+        'come_si_disfa', (SELECT come_si_disfa FROM t_voc))),
+    '18) legami: un elemento per tipo, con quanti, su quante fatture e come si disfa, dal vocabolario');
+
+SELECT is(
+    (SELECT string_agg(m ->> 'codice', ',' ORDER BY ord)
+       FROM jsonb_array_elements(
+                script.fn_check_fatture_legami_fermano_pulizia(ARRAY[(SELECT f FROM t_id)]))
+            WITH ORDINALITY AS x(m, ord)),
+    'E_FATTURE_RIGHE_RETTIFICATE,E_FATTURE_LEGAMI_FERMANO',
+    '19) l''ordine: prima le righe rettificate, poi il motivo generico (i tipi col loro motivo non ci rientrano)');
+
+-- La porta della fattura singola vuole un lotto che esista: il motivo «non
+-- collegata» qui non conta, si guarda quello dei legami.
+CREATE TEMP TABLE t_lotto AS
+SELECT * FROM dbops.fn_pgtap_crea_lotto('legami fattura');
+
+SELECT is(
+    (SELECT (m ->> 'reason_key') || '/' || jsonb_array_length(m -> 'legami')::text
+       FROM jsonb_array_elements(
+                script.fn_check_fattura_eliminabile_da_lotto(
+                    (SELECT lotto_id FROM t_lotto), (SELECT f FROM t_id))) m
+      WHERE m ->> 'codice' = 'E_FATTURE_LEGAMI_FERMANO'),
+    'vendite.lotti.azione_reason.fattura_legami_fermano/1',
+    '20) la porta della fattura singola: lo stesso motivo con la chiave al singolare, e i legami della sede');
+
+SELECT throws_like(
+    format($q$SELECT script.fn_raise_primo_motivo_se_presente(
+                  'vendite', 'pgtap_legami_fattura',
+                  script.fn_check_fatture_legami_fermano_pulizia(ARRAY[%s::bigint, %s::bigint]))$q$,
+           (SELECT f FROM t_id), (SELECT nc FROM t_id)),
+    '%1 fattura/e%' || (SELECT descrizione FROM t_voc) || '%',
+    '21) il motivo generico sollevato: la frase del catalogo coi suoi due valori');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -173,8 +173,11 @@ BEGIN
   --   due porte del lotto («il lotto contiene fatture…»); qui si elimina UNA
   --   fattura, e il tooltip parla di quella. Si sostituisce solo la
   --   reason_key: codice, reason e dettaglio restano quelli della sede.
-  --   Il motivo del plafond si riconosce dal codice; quello delle
-  --   rettifiche passa com'e'.
+  --   Il motivo del plafond e quello generico dei legami si riconoscono
+  --   dal codice; quello delle rettifiche passa com'e'.
+  -- ⭐ MOTIVO 7 — gli altri legami che fermano (E_FATTURE_LEGAMI_FERMANO):
+  --   incasso, distinta, riporto, atto di fondo dato a un'altra fattura.
+  --   Esce dalla stessa chiamata, per ultimo.
   --   Stessa coppia che i motivi 3 e 4 hanno gia' con le porte del lotto
   --   (fattura_non_pre_fiscale / fatture_non_pre_fiscali, fattura_numerata /
   --   fatture_numerate).
@@ -187,6 +190,9 @@ BEGIN
                            CASE WHEN m.motivo ->> 'codice' = 'E_FATTURE_PLAFOND_CONSUMATO'
                                 THEN m.motivo || jsonb_build_object(
                                        'reason_key', 'vendite.lotti.azione_reason.fattura_plafond_consumato')
+                                WHEN m.motivo ->> 'codice' = 'E_FATTURE_LEGAMI_FERMANO'
+                                THEN m.motivo || jsonb_build_object(
+                                       'reason_key', 'vendite.lotti.azione_reason.fattura_legami_fermano')
                                 ELSE m.motivo
                            END
                            ORDER BY m.ord)
@@ -200,7 +206,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_fattura_eliminabile_da_lotto(p_lotto_id bigint, p_fattura_id bigint)
-IS 'Funzione pura (fn_check_*): i motivi che impediscono di togliere UNA fattura da un lotto, cioe'' di cancellarla. Ritorna [] oppure l''array ordinato di {codice, reason, reason_key, dettaglio, valori}. I motivi, in quest''ordine: 1) il lotto e'' oltre il pre-fiscale (E_LOTTO_NON_PRE_FISCALE); 2) la fattura non e'' collegata a questo lotto (E_FATTURA_NON_COLLEGATA_AL_LOTTO); 3) la fattura e'' oltre il pre-fiscale (E_FATTURA_GIA_FISCALE; uno stato che non si trova conta come congelato); 4) la fattura e'' gia'' numerata (E_FATTURA_GIA_NUMERATA), ridondante col terzo e tenuto di proposito: guarda il numero e non lo stato; 5) righe gia'' rettificate e 6) plafond IVA gia'' consumato, tutti e due da script.fn_check_fatture_legami_fermano_pulizia, che legge i legami della fattura; il 6 con la reason_key singolare vendite.lotti.azione_reason.fattura_plafond_consumato (il tooltip parla di questa fattura, non del lotto; codice, reason, dettaglio e valori restano quelli della sede). Il 5 e il 6 il numero non li copre: accredito e consumo avvengono prima della numerazione, e questa porta ammette anche il lotto EMESSA. La leggono vendite.fn_elimina_fattura_da_lotto, che solleva il primo motivo con script.fn_raise_primo_motivo_se_presente, e la lista delle fatture del lotto, che ne mostra il primo. Errori: E_PARAMETRO_INVALIDO su un id assente o non positivo, E_LOTTO_NON_TROVATO, E_FATTURA_NON_TROVATA.';
+IS 'Funzione pura (fn_check_*): i motivi che impediscono di togliere UNA fattura da un lotto, cioe'' di cancellarla. Ritorna [] oppure l''array ordinato di {codice, reason, reason_key, dettaglio, valori}. I motivi, in quest''ordine: 1) il lotto e'' oltre il pre-fiscale (E_LOTTO_NON_PRE_FISCALE); 2) la fattura non e'' collegata a questo lotto (E_FATTURA_NON_COLLEGATA_AL_LOTTO); 3) la fattura e'' oltre il pre-fiscale (E_FATTURA_GIA_FISCALE; uno stato che non si trova conta come congelato); 4) la fattura e'' gia'' numerata (E_FATTURA_GIA_NUMERATA), ridondante col terzo e tenuto di proposito: guarda il numero e non lo stato; 5) righe gia'' rettificate e 6) plafond IVA gia'' consumato, tutti e due da script.fn_check_fatture_legami_fermano_pulizia, che legge i legami della fattura; il 6 con la reason_key singolare vendite.lotti.azione_reason.fattura_plafond_consumato (il tooltip parla di questa fattura, non del lotto; codice, reason, dettaglio e valori restano quelli della sede). 7) gli altri legami che fermano (E_FATTURE_LEGAMI_FERMANO), dalla stessa chiamata, con la reason_key singolare vendite.lotti.azione_reason.fattura_legami_fermano e la chiave legami della sede. Il 5 e il 6 il numero non li copre: accredito e consumo avvengono prima della numerazione, e questa porta ammette anche il lotto EMESSA. La leggono vendite.fn_elimina_fattura_da_lotto, che solleva il primo motivo con script.fn_raise_primo_motivo_se_presente, e la lista delle fatture del lotto, che ne mostra il primo. Errori: E_PARAMETRO_INVALIDO su un id assente o non positivo, E_LOTTO_NON_TROVATO, E_FATTURA_NON_TROVATA.';
 ```
 
 </div>
