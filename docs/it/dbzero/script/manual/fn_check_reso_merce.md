@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_reso_merce`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,6 +16,8 @@
 > * [vendite.fn_reso_merce_da_rientrare](/dbzero/vendite/funzioni/fn_reso_merce_da_rientrare) — le voci di merce del reso
 > * [script.fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) — il rientro che la primitiva accetterebbe
 > * [script.fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso) — il giorno chiuso da un inventario
+> * [script.fn_primo_registro_chiuso](/dbzero/script/funzioni/fn_primo_registro_chiuso) — il primo articolo col giorno chiuso
+> * [script.fn_motivo_delegato](/dbzero/script/funzioni/fn_motivo_delegato) — come il motivo di una primitiva si veste da motivo del documento
 > * [script.fn_check_ddt_merce](/dbzero/script/funzioni/fn_check_ddt_merce) — la gemella sull'uscita della bolla
 >
 > Guide:
@@ -72,8 +74,13 @@ prima di chiamare la check.
 ### Il motivo parla del reso
 
 Quando il motivo nasce da una check del magazzino, il codice è quello della check; la ragione e la sua chiave sono del
-reso (merce non ricollocabile, registro chiuso), e la ragione della riga resta nel dettaglio, per chi apre i rientri. I
-`valori` della frase sono quelli della check del magazzino.
+reso (merce non ricollocabile, registro chiuso). I `valori` della frase sono quelli della check del magazzino. Nel
+dettaglio, accanto a quello della check del magazzino, stanno il reso, la ragione della check del magazzino e la sua
+chiave (`riga_reason`, `riga_reason_key`) e, per il rientro, la riga e il rientro. Il vestito lo mette
+`script.fn_motivo_delegato`.
+
+Il giorno chiuso si chiede per ogni articolo che rientra, nell'ordine della sua prima riga
+(`script.fn_primo_registro_chiuso`).
 
 ---
 
@@ -99,6 +106,8 @@ rientro.
 
 * 2026-09-29 — nasce col carico del magazzino dal reso.
 * 2026-11-14 — i resi annullati si riconoscono dalla colonna dello stato, non più dal codice.
+* 2026-12-22 — i motivi delegati prendono il vestito da `script.fn_motivo_delegato`, e il giorno chiuso porta anche
+  lui la ragione della check del magazzino nel dettaglio.
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_ddt_merce`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,8 @@
 > * [vendite.fn_ddt_merce_da_movimentare](/dbzero/vendite/funzioni/fn_ddt_merce_da_movimentare) — le voci di merce della bolla
 > * [script.fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) — il prelievo che la primitiva accetterebbe
 > * [script.fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso) — il giorno chiuso da un inventario
+> * [script.fn_primo_registro_chiuso](/dbzero/script/funzioni/fn_primo_registro_chiuso) — il primo articolo col giorno chiuso
+> * [script.fn_motivo_delegato](/dbzero/script/funzioni/fn_motivo_delegato) — come il motivo di una primitiva si veste da motivo del documento
 > * [script.fn_check_disponibilita_uscita](/dbzero/script/funzioni/fn_check_disponibilita_uscita) — la merce che c'è
 >
 > Guide:
@@ -70,8 +72,13 @@ e un blocco a favore del suo destinatario non la fermano.
 
 Il codice del motivo è quello della check del magazzino da cui nasce; la ragione e la sua chiave sono invece della
 bolla (merce non prelevabile, registro chiuso, merce non disponibile), così il pulsante dice che cosa manca alla bolla.
-La ragione della riga resta nel dettaglio, per chi apre i prelievi, insieme alla riga e al prelievo. I `valori` della
-frase sono quelli della check del magazzino.
+I `valori` della frase sono quelli della check del magazzino. Nel dettaglio, accanto a quello della check del
+magazzino, stanno la bolla, la ragione della check del magazzino e la sua chiave (`riga_reason`, `riga_reason_key`) e,
+per il prelievo, la riga e il prelievo. Il vestito lo mette `script.fn_motivo_delegato`, lo stesso per tutte le check
+che delegano.
+
+Il giorno chiuso si chiede per ogni articolo che esce, nell'ordine della sua prima riga: il motivo nomina il primo
+(`script.fn_primo_registro_chiuso`).
 
 ---
 
@@ -95,6 +102,8 @@ La check non solleva. I motivi portano `E_DDT_MAGAZZINO_OBBLIGATORIO`, `E_DDT_PR
 ### Note di migrazione
 
 * 2026-09-28 — nasce con lo scarico del magazzino dalla bolla.
+* 2026-12-22 — i motivi delegati prendono il vestito da `script.fn_motivo_delegato`, e il giorno chiuso porta anche
+  lui la ragione della check del magazzino nel dettaglio.
 
 ---
 

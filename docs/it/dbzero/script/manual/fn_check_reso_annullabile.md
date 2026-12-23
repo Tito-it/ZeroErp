@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_reso_annullabile`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -68,6 +68,11 @@ per ognuna se la posizione ha **adesso** almeno quella merce: la domanda è quel
 primitiva fa a uno storno, il fisico **senza i blocchi**. Si ferma alla prima posizione che non
 regge: la frase parla di una.
 
+Il motivo ha il codice suo, perché la frase parla dell'annullo, e riempie i segnaposto coi valori della primitiva
+(articolo, magazzino, pezzi presenti, pezzi da togliere). Nel dettaglio, accanto a quello della primitiva, stanno il
+reso, il magazzino, l'articolo, il codice della primitiva (`causa`) e la sua ragione con la chiave (`riga_reason`,
+`riga_reason_key`). Il vestito lo mette [script.fn_motivo_delegato](/dbzero/script/funzioni/fn_motivo_delegato).
+
 * **Un reso senza carichi** (in bozza, o di articoli non gestiti a magazzino) non ha motivi di
   merce: si annulla anche a magazzino ritirato.
 * **Il ritiro non è un motivo a sé.** Un magazzino si ritira solo vuoto: se un reso coi carichi
@@ -110,6 +115,8 @@ cosa che non si vede sarebbe falso.
 
 * 2026-12-12 — nasce per riunire i motivi dell'annullo: prima il verbo controllava da sé ri-spedizioni e accrediti, e
   il pulsante guardava solo gli accrediti. Entra il motivo della merce.
+* 2026-12-22 — il motivo della merce prende il vestito da `script.fn_motivo_delegato`, e il dettaglio porta anche la
+  ragione della primitiva.
 
 ---
 

@@ -35,6 +35,7 @@ DECLARE
     v_pos         record;
     v_motivi_riga jsonb;
     v_primo       jsonb;
+    v_articoli    vendite.resi_righe.articolo_id%TYPE[];
 BEGIN
     -- 0. Un reso che non fa rientrare merce non ha motivi fisici.
     IF NOT vendite.fn_reso_muove_merce(p_reso) THEN
@@ -109,42 +110,34 @@ BEGIN
                              v_pos.lotto_id, v_pos.asset_id, v_pos.ubicazione_id);
         v_primo := v_motivi_riga -> 0;
         IF v_primo IS NOT NULL THEN
-            RETURN jsonb_build_array(jsonb_build_object(
-                'codice',     v_primo ->> 'codice',
-                -- reason e reason_key sono del RESO; il dettaglio della riga
-                -- resta nel dettaglio, per chi apre i rientri.
-                'reason',     'MERCE_NON_RICOLLOCABILE',
-                'reason_key', 'vendite.reso.azione_reason.merce_non_ricollocabile',
-                'dettaglio',  COALESCE(v_primo -> 'dettaglio', '{}'::jsonb)
-                              || jsonb_build_object('reso_id', p_reso.id,
-                                                    'resi_riga_id', v_pos.resi_riga_id,
-                                                    'riga_nr', v_pos.riga_nr,
-                                                    'rientro_id', v_pos.rientro_id,
-                                                    'riga_reason', v_primo ->> 'reason',
-                                                    'riga_reason_key', v_primo ->> 'reason_key'),
-                'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb)));
+            -- reason e reason_key sono del RESO; il dettaglio della riga
+            -- resta nel dettaglio, per chi apre i rientri.
+            RETURN jsonb_build_array(script.fn_motivo_delegato(
+                v_primo,
+                jsonb_build_object('reason',     'MERCE_NON_RICOLLOCABILE',
+                                   'reason_key', 'vendite.reso.azione_reason.merce_non_ricollocabile'),
+                jsonb_build_object('reso_id', p_reso.id,
+                                   'resi_riga_id', v_pos.resi_riga_id,
+                                   'riga_nr', v_pos.riga_nr,
+                                   'rientro_id', v_pos.rientro_id)));
         END IF;
     END LOOP;
 
     -- 3-bis. Il giorno del reso e' ancora aperto per ogni articolo che
-    --    rientra? L'entrata porta la data del reso.
-    SELECT x.articolo_id, script.fn_check_registro_chiuso(p_reso.magazzino_id, x.articolo_id, p_reso.data) AS motivi
-      INTO v_voce
+    --    rientra? L'entrata porta la data del reso. Gli articoli
+    --    nell'ordine della loro prima riga.
+    SELECT array_agg(x.articolo_id ORDER BY x.riga_nr, x.articolo_id)
+      INTO v_articoli
       FROM (SELECT m.articolo_id, min(m.riga_nr) AS riga_nr
               FROM vendite.fn_reso_merce_da_rientrare(p_reso) m
-             GROUP BY m.articolo_id) x
-     WHERE jsonb_array_length(script.fn_check_registro_chiuso(p_reso.magazzino_id, x.articolo_id, p_reso.data)) > 0
-     ORDER BY x.riga_nr, x.articolo_id
-     LIMIT 1;
-    IF FOUND THEN
-        v_primo := v_voce.motivi -> 0;
-        RETURN jsonb_build_array(jsonb_build_object(
-            'codice',     v_primo ->> 'codice',
-            'reason',     'REGISTRO_CHIUSO',
-            'reason_key', 'vendite.reso.azione_reason.registro_chiuso',
-            'dettaglio',  COALESCE(v_primo -> 'dettaglio', '{}'::jsonb)
-                          || jsonb_build_object('reso_id', p_reso.id),
-            'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb)));
+             GROUP BY m.articolo_id) x;
+    v_primo := script.fn_primo_registro_chiuso(ARRAY[p_reso.magazzino_id], v_articoli, p_reso.data);
+    IF v_primo IS NOT NULL THEN
+        RETURN jsonb_build_array(script.fn_motivo_delegato(
+            v_primo,
+            jsonb_build_object('reason',     'REGISTRO_CHIUSO',
+                               'reason_key', 'vendite.reso.azione_reason.registro_chiuso'),
+            jsonb_build_object('reso_id', p_reso.id)));
     END IF;
 
     -- 4. Il tetto per prelievo: fra tutti i resi non annullati della bolla
@@ -206,7 +199,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_reso_merce(p_reso vendite.resi)
-IS 'I motivi FISICI che impediscono di confermare un reso che fa rientrare merce. Funzione PURA, si esce al primo, nell''ordine: magazzino di rientro mancante (E_RESO_MAGAZZINO_OBBLIGATORIO); una voce non coperta dai rientri: la riga uscita intera rientra per la quantità resa, un componente non oltre la sua proporzione, e una riga senza rientri con una voce non automatica chiede la scelta (E_RESO_RIENTRI_INCOMPLETI); un rientro che la primitiva rifiuterebbe nel magazzino di rientro (il codice di script.fn_check_riga_magazzino, con lotto e seriale del prelievo d''origine); il giorno del reso chiuso, per un suo articolo, da un inventario registrato (E_MAG_REGISTRO_CHIUSO da script.fn_check_registro_chiuso); un prelievo da cui, sommando i resi non annullati (la colonna is_abortito di config.stati_doc_reso), rientrerebbe più di quanto era uscito (E_RESO_RIENTRO_OLTRE_USCITO). I rientri automatici contano come già scritti: la capability parla prima che la conferma li crei. Ogni motivo porta {codice, reason, reason_key, dettaglio, valori}: lo solleva vendite.fn_conferma_reso, e lo legge script.fn_available_actions_reso. Un reso che non muove merce torna []. Chiavi i18n: vendite.reso.azione_reason.{magazzino_mancante, rientri_incompleti, merce_non_ricollocabile, registro_chiuso, rientro_oltre_uscito}. Il tetto per prelievo è esatto solo sotto il lock della bolla d''origine, che prende la conferma.';
+IS 'I motivi FISICI che impediscono di confermare un reso che fa rientrare merce. Funzione PURA, si esce al primo, nell''ordine: magazzino di rientro mancante (E_RESO_MAGAZZINO_OBBLIGATORIO); una voce non coperta dai rientri: la riga uscita intera rientra per la quantità resa, un componente non oltre la sua proporzione, e una riga senza rientri con una voce non automatica chiede la scelta (E_RESO_RIENTRI_INCOMPLETI); un rientro che la primitiva rifiuterebbe nel magazzino di rientro (il codice di script.fn_check_riga_magazzino, con lotto e seriale del prelievo d''origine); il giorno del reso chiuso, per un suo articolo, da un inventario registrato (E_MAG_REGISTRO_CHIUSO da script.fn_check_registro_chiuso); un prelievo da cui, sommando i resi non annullati (la colonna is_abortito di config.stati_doc_reso), rientrerebbe più di quanto era uscito (E_RESO_RIENTRO_OLTRE_USCITO). I rientri automatici contano come già scritti: la capability parla prima che la conferma li crei. Ogni motivo porta {codice, reason, reason_key, dettaglio, valori}: lo solleva vendite.fn_conferma_reso, e lo legge script.fn_available_actions_reso. I due motivi che vengono da una primitiva tengono il suo codice e i suoi valori, con reason e reason_key del reso (MERCE_NON_RICOLLOCABILE, REGISTRO_CHIUSO), e nel dettaglio quello della primitiva, reso_id, riga_reason e riga_reason_key (script.fn_motivo_delegato); il primo articolo col giorno chiuso lo trova script.fn_primo_registro_chiuso, nell''ordine delle righe. Un reso che non muove merce torna []. Chiavi i18n: vendite.reso.azione_reason.{magazzino_mancante, rientri_incompleti, merce_non_ricollocabile, registro_chiuso, rientro_oltre_uscito}. Il tetto per prelievo è esatto solo sotto il lock della bolla d''origine, che prende la conferma.';
 ```
 
 </div>

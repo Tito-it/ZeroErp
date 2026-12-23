@@ -1,0 +1,92 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_primo_registro_chiuso: il primo articolo del documento col giorno chiuso
+#   Brief: brief-db-revisione-script §4.4 (C2-10, D-C10-2).
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   «Il primo articolo del documento il cui giorno e' gia' chiuso da un inventario
+#   registrato» era scritto identico nella bolla (fn_check_ddt_merce, 4-bis) e nel
+#   reso (fn_check_reso_merce, 3-bis), e riga per riga, su uno o due magazzini, nel
+#   documento interno (fn_check_documento_interno_registrabile, motivo 4). Tutti e
+#   tre chiamavano script.fn_check_registro_chiuso due volte, nel filtro e nella
+#   colonna. Qui la domanda e' una, e la primitiva si chiama una volta per coppia.
+#
+# -- IL CORPO ------------------------------------------------------------------
+#   Gli articoli nell'ordine dell'array, e per ogni articolo i magazzini nel loro
+#   ordine: e' l'ordine dei tre punti di oggi (la bolla e il reso per prima riga
+#   dell'articolo, il documento interno per riga e poi magazzino, che sugli articoli
+#   distinti nell'ordine della prima riga da' la stessa coppia). Si esce alla prima.
+#   plpgsql per uscire alla prima coppia; STABLE e INVOKER come la primitiva, che
+#   legge gli inventari sotto la RLS di chi chiama. Gli argomenti NULL li rifiuta la
+#   primitiva (E_MAG_CHIAMATA_NON_VALIDA); array vuoti: nessuna coppia, NULL.
+#   p_giorno ancorato come nella primitiva (20261209-37); i due array espliciti,
+#   perche' %TYPE[] in firma non e' sintassi. GRANT a zeroerp_app come lei.
+#   Rollback: DROP; i chiamanti la chiamano solo dai changeSet successivi.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261222-29-create-fn-primo-registro-chiuso-mctit.yaml
+
+  - changeSet:
+      id: 20261222-29-create-fn-primo-registro-chiuso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_primo_registro_chiuso: il primo motivo di fn_check_registro_chiuso fra gli articoli e i magazzini di un documento.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_primo_registro_chiuso(
+                  -- Array espliciti: %TYPE[] e' sintassi solo nel DECLARE, non in firma.
+                  -- Gli elementi sono magazzino.inventari.magazzino_id e
+                  -- magazzino.inventari_righe.articolo_id, come nella primitiva.
+                  p_magazzini bigint[],
+                  p_articoli  uuid[],
+                  p_giorno    magazzino.inventari.data%TYPE)
+              -- un motivo di fn_check_registro_chiuso: nessuna colonna dietro
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: il primo motivo di script.fn_check_registro_chiuso fra gli
+              --   articoli di un documento, nell'ordine degli articoli e, per ogni
+              --   articolo, dei magazzini. NULL se il giorno e' aperto per tutti.
+              DECLARE
+                  v_articolo magazzino.inventari_righe.articolo_id%TYPE;
+                  v_magazzino magazzino.inventari.magazzino_id%TYPE;
+                  -- un elemento dell'array della primitiva: nessuna colonna dietro
+                  v_motivo   jsonb;
+              BEGIN
+                  FOREACH v_articolo IN ARRAY COALESCE(p_articoli, '{}') LOOP
+                      FOREACH v_magazzino IN ARRAY COALESCE(p_magazzini, '{}') LOOP
+                          v_motivo := script.fn_check_registro_chiuso(v_magazzino, v_articolo, p_giorno) -> 0;
+                          IF v_motivo IS NOT NULL THEN
+                              RETURN v_motivo;
+                          END IF;
+                      END LOOP;
+                  END LOOP;
+                  RETURN NULL;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_primo_registro_chiuso(bigint[], uuid[], magazzino.inventari.data%TYPE) IS
+                  'Building block: il primo motivo di script.fn_check_registro_chiuso (E_MAG_REGISTRO_CHIUSO, reason REGISTRO_CHIUSO) fra gli articoli di un documento, cioe'' il primo articolo il cui giorno p_giorno e'' gia'' contato da un inventario registrato. Gli articoli si guardano nell''ordine di p_articoli e, per ognuno, i magazzini nell''ordine di p_magazzini; si esce alla prima coppia chiusa, e la primitiva si chiama una volta per coppia. Torna il motivo com''e'', col suo dettaglio (magazzino_id, articolo_id, giorno, inventario_id, contato_al) e i suoi valori; NULL se il giorno e'' aperto per tutti o se un array e'' vuoto. Un argomento NULL dentro le coppie lo rifiuta la primitiva. La chiamano script.fn_check_ddt_merce e fn_check_reso_merce (un magazzino, gli articoli nell''ordine della prima riga) e fn_check_documento_interno_registrabile (uno o due magazzini, gli articoli nell''ordine delle righe). SECURITY INVOKER e STABLE, come la primitiva.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_primo_registro_chiuso(bigint[], uuid[], magazzino.inventari.data%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION script.fn_primo_registro_chiuso(bigint[], uuid[], magazzino.inventari.data%TYPE);

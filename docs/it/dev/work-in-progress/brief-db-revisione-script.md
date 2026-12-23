@@ -1,10 +1,13 @@
 # Brief DB — Revisione dello schema `script`: la documentazione, il codice contro la doc, i duplicati e i building block
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-22
+## ⏭️ Chi riparte — aggiornato al 2026-12-23
 
-**Il giro delle check, C2-8, C2-9, C2-11, è chiuso (`20261222-09` … `-27`, §4.4): verificato, applicato da Tid, pgTAP
-verdi col runner, doc rigenerata il 2026-12-22; resta il commit. Riparte la sessione DB col giro dopo, C2-10 (i motivi
-rietichettati, con un BB nuovo), e coi due residui del giro delle check (§0). Il resto della riga 5 segue, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il
+**Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (`20261222-09` … `-27`, `5c285271d`, PR #537). Il giro
+dopo, C2-10 (i motivi delegati, con due BB nuovi) coi due residui del giro delle check, è scritto e provato sullo
+scratch (`20261222-28` … `-36`, §4.4, 2026-12-22; D-C10-1 … 3 accolte da Tid), verificato (`/verifica-db`,
+2026-12-23: un test in più; poi, su decisione di Tid, il seriale fuori posto esce dal BB nel `-33`), applicato da Tid
+su dbdev, pgTAP verdi col runner, doc rigenerata e committato (2026-12-23). Poi riparte la sessione DB col giro
+dopo della fase 5 (§0), al via di Tid: il resto della riga 5, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il
 team FE ha la richiesta delle cifre in aumento (§7), il team BE la rigenerazione delle policy d'errore per
 `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE`, per `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE` e per i due testi di D-21, con le righe
 di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi sono nell'archivio
@@ -12,7 +15,7 @@ di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso (2026-12-22, da committare); il prossimo è C2-10 | §4.4, fase 5 | il range di Tid per C2-10; per Q-S-1 la richiesta al BE (§7) |
+| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23) | §4.4, fase 5 | il via di Tid al giro dopo; per Q-S-1 la richiesta al BE (§7) |
 | 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate | §7 | — |
 | 5-septies | team BE | `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`: policy rigenerate e una riga di fallback | §7 | — |
 | 5-octies | team BE | D-21: le policy rigenerate, i due testi di ripiego (`E_DOC_COMPONENTE_OBBLIGATORIO`, `E_COMPONENTE_PREZZO_PENDENTE`), il ritiro di `purge_componenti_riga`. Mancava nella tabella: al 2026-12-22 nel backend non è fatta | §7 | — |
@@ -57,11 +60,14 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
   * [ ] Le altre sedi uniche del §3.3
     * [x] Le copie nelle check dei documenti, C2-8, C2-9, C2-11 (§4.4): censito, piano, range, scritto, provato,
       pagine e guida, verifica critica, applicato da Tid, pgTAP verdi col runner, doc rigenerata (2026-12-22)
-    * [ ] I due residui del giro delle check (§4.4, «Verifica critica»): i lettori del listino che chiamano il BB a un
-      argomento dentro un filtro (`vendite.fn_versioni_listino_da_chiudere`, `catalogo.fn_articolo_righe_vive_non_ammesse`);
-      il COMMENT di `script.fn_raise_primo_motivo_se_presente`, che dice che tace su un non-array mentre il corpo
-      solleva 22023
-    * [ ] C2-10, i motivi rietichettati, con un BB nuovo
+    * [x] C2-10, i motivi delegati, coi due residui del giro delle check (i lettori del listino che chiamano il BB a
+      un argomento dentro un filtro; il COMMENT di `script.fn_raise_primo_motivo_se_presente`, che dice che tace su un
+      non-array mentre il corpo solleva 22023), in un giro solo (§4.4)
+      * [x] Censito e analizzato sul catalogo di dbdev, in sola lettura; piano e scelte per Tid (2026-12-22)
+      * [x] Il via, il range `20261222-28` … `-36` e D-C10-1 … 3 accolte da Tid (2026-12-22)
+      * [x] Scritto, provato sullo scratch, pagine e guide (2026-12-22)
+      * [x] Verifica critica (2026-12-23)
+      * [x] Applicato da Tid, pgTAP verdi col runner, doc rigenerata, committato (2026-12-23)
   * [ ] Q-S-1: il BB del perimetro, i 13 adattatori vivi, il registro (dopo la richiesta al BE, §7)
   * [ ] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, nei nove schemi, dal loop dei grant
   * [ ] La misura di Q-S-2 (il costo della veste di sessione nelle policy) e l'allineamento delle 7 funzioni
@@ -381,7 +387,176 @@ team BE/FE (§7).
   sollevare 22023. Sono una voce del piano (§0).
 
   **Chiuso** (2026-12-22): Tid applica `-09` … `-27`, i pgTAP sono verdi col runner, la doc auto-generata è
-  rigenerata (la pagina di `fn_check_lotto_fatture_pre_fiscali` è caduta). Da committare.
+  rigenerata (la pagina di `fn_check_lotto_fatture_pre_fiscali` è caduta). Committato in `5c285271d` (PR #537).
+
+* **C2-10, i motivi delegati, coi due residui del giro delle check** (analisi del 2026-12-22, in sola lettura sul
+  catalogo di dbdev). Tutto DB, nessun contratto letto dal BE cambia. Via, range `20261222-28` … `-36` e sì a
+  D-C10-1 … 3: Tid, 2026-12-22.
+
+  **Il fatto** (catalogo di dbdev, 2026-12-22). Quattro check di magazzino prendono il primo motivo di una check
+  primitiva (`fn_check_riga_magazzino`, `fn_check_registro_chiuso`, `fn_check_disponibilita_uscita`) e lo vestono da
+  motivo del documento: il `codice` e i `valori` restano della primitiva, così la frase dell'errore è quella di
+  sempre; `reason` e `reason_key` diventano del documento, perché il pulsante parla del documento; il `dettaglio` della
+  primitiva si fonde con le chiavi del documento. È la stessa regola (la pagina `manual/` di
+  `fn_check_documento_interno_registrabile` la scrive: «cambia solo il vestito che serve al pulsante»), scritta a mano
+  in dieci punti:
+
+  | Check | Primitiva → motivo del documento | `riga_reason` nel dettaglio |
+  | --- | --- | --- |
+  | `fn_check_ddt_merce` | riga di magazzino → `MERCE_NON_PRELEVABILE`; registro → `REGISTRO_CHIUSO`; disponibilità → `MERCE_NON_DISPONIBILE` | sì, no, sì |
+  | `fn_check_reso_merce` | riga di magazzino → `MERCE_NON_RICOLLOCABILE`; registro → `REGISTRO_CHIUSO` | sì, no |
+  | `fn_check_reso_annullabile` | disponibilità → `RESO_MERCE_USCITA`, col **codice suo** (`E_RESO_ANNULLO_MERCE_USCITA`) e il codice della primitiva in `causa` | no |
+  | `fn_check_documento_interno_registrabile` | riga di magazzino → `RIGHE_NON_POSTABILI`; registro → `REGISTRO_CHIUSO`; inventario → `MERCE_GIA_USCITA`; movimento → `MERCE_NON_DISPONIBILE` o `SERIALE_FUORI_POSTO` | sì, no, sì, no |
+
+  Le copie hanno già divergito su `riga_reason` e `riga_reason_key`: cinque le scrivono, cinque no, senza una regola
+  che lo decida. Nel movimento del documento interno la `reason` della primitiva è sovrascritta con
+  `MERCE_NON_DISPONIBILE` prima di vestirla, e quella vera (`GIACENZA_INSUFFICIENTE`, `MERCE_BLOCCATA_PER_ALTRI`) si
+  perde. Il «primo articolo col giorno chiuso» è scritto identico in `fn_check_ddt_merce` (4-bis) e in
+  `fn_check_reso_merce` (3-bis), e in forma diversa nel motivo 4 del documento interno (riga per riga, due magazzini
+  nel trasferimento); tutti e tre chiamano `fn_check_registro_chiuso` due volte, nel filtro e nella colonna. Il costo è
+  una chiamata in più per articolo chiuso, non per articolo: è forma, non prestazione.
+
+  **Che cosa non è una copia** (censito e scartato): la forma ridotta di `fn_check_fattura_eliminabile_da_lotto` e di
+  `fn_check_riga_contabile_modificabile`, che sostituisce la sola `reason_key` e lascia `codice`, `reason` e
+  `dettaglio` del motivo: è un'altra regola («lo stesso motivo, detto per questo gesto»), e la seconda compone la
+  chiave dalla `reason`; le `*_reason_valori` delle capability di bolla, ordine, offerta e documento interno, che
+  appiattiscono il primo motivo nel contratto della capability (Q-S-4).
+
+  **Che cosa si fa**:
+
+  1. **Il BB del motivo delegato.** Nasce `script.fn_motivo_delegato(p_motivo jsonb, p_etichetta jsonb, p_dettaglio
+     jsonb DEFAULT '{}')`, SQL `BEGIN ATOMIC` IMMUTABLE: `codice` dall'etichetta se c'è, se no della primitiva;
+     `reason` e `reason_key` dall'etichetta; `dettaglio` = quello della primitiva, poi `p_dettaglio`, poi
+     `riga_reason` e `riga_reason_key` della primitiva; `valori` della primitiva. Un motivo NULL torna NULL: il
+     chiamante tiene il suo `IF v_primo IS NOT NULL`. L'etichetta è un `jsonb_build_object('reason', …, 'reason_key',
+     …)` scritto dal chiamante: così la chiave resta letterale accanto a `'reason_key'`, ed è la forma che
+     `scripts/check_i18n_keys.py` (controllo 4) vede. Un parametro `p_reason_key => '…'` non lo vedrebbe.
+  2. **I dieci punti lo chiamano.** Nel movimento del documento interno si toglie la sovrascrittura della `reason`:
+     l'etichetta dice `MERCE_NON_DISPONIBILE` (o `SERIALE_FUORI_POSTO` per il ramo del seriale: ⚠️ dal 2026-12-23 il seriale non passa dal BB, vedi «Il seriale non passa dal BB»; il motivo lo
+     costruisce da sé), e `riga_reason` porta quella della primitiva. `causa` dell'annullo del reso resta nel
+     `p_dettaglio`, com'è oggi.
+  3. **Il BB del primo registro chiuso.** Nasce `script.fn_primo_registro_chiuso(p_magazzini bigint[], p_articoli
+     uuid[], p_giorno date)`, che torna il primo motivo di `fn_check_registro_chiuso`, articolo per articolo e
+     magazzino per magazzino nell'ordine degli array, chiamandola una volta per coppia. Lo chiamano la bolla e il reso
+     (un magazzino, gli articoli nell'ordine della prima riga) e il documento interno (uno o due magazzini, gli
+     articoli nell'ordine delle righe; la riga del motivo è la prima riga con quell'articolo, ed è la stessa che
+     trova oggi l'`ORDER BY r.id, m.ordine`).
+  4. **I due residui.** `vendite.fn_versioni_listino_da_chiudere` e `catalogo.fn_articolo_righe_vive_non_ammesse`
+     chiamano la forma a due argomenti con `(SELECT script.fn_data_operativa())`, come i due job. Gli altri sei
+     lettori della forma a uno la chiamano su una variabile, una volta: restano. Il COMMENT di
+     `fn_raise_primo_motivo_se_presente` si riscrive al presente: tace su NULL e sull'array vuoto, e un non-array
+     fallisce. È il corpo ad avere ragione: la pagina `manual/` e il commento nel corpo dicono lo stesso, e il
+     COMMENT è il solo a dire il contrario.
+
+  **Le scelte per Tid**:
+
+  | # | Domanda | Proposta |
+  | --- | --- | --- |
+  | D-C10-1 | `riga_reason` e `riga_reason_key` nel `dettaglio` di ogni motivo delegato, anche dove oggi mancano (i tre registri, l'annullo del reso, il movimento del documento interno)? | sì: è la traccia del motivo di partenza, e la divergenza di oggi non ha una regola sotto. Il `dettaglio` guadagna due chiavi, nessuna ne perde |
+  | D-C10-2 | il «primo registro chiuso» in un BB anche per il documento interno, che lo chiede riga per riga e su due magazzini? | sì: il significato è lo stesso («il primo articolo del documento col giorno chiuso»), e la forma del BB a due array lo copre |
+  | D-C10-3 | la forma ridotta (fattura eliminabile, riga contabile modificabile) fuori dal giro? | sì: è un'altra regola, e un BB con la chiave come parametro la toglierebbe al presidio delle chiavi i18n |
+
+  **Comportamento**: stessi codici, stesse frasi, stessi `reason` e `reason_key`, stesso ordine dei motivi. Con
+  D-C10-1 il `dettaglio` dei cinque punti senza `riga_reason` guadagna due chiavi. **Garanzie ritirate**: nessuna.
+  **Censimento dei lettori** (2026-12-22, in lettura): nel backend e nel frontend nessuno legge `riga_reason`,
+  `riga_reason_key` né `causa` di un motivo (le occorrenze di `causa` sono dei presidi, un'altra cosa); le capability
+  leggono `reason`, `reason_key` e `valori`. Nessun pgTAP nomina `riga_reason`; dei tredici che provano le quattro
+  check, nessuno confronta il `dettaglio` per intero (da riconfermare con la prova). **Nessuna richiesta al BE**.
+
+  **Guide verificate** (`scripts/guide_coinvolte.py` sui nove oggetti): `gestione-magazzino`, `gestione-ddt`, le note
+  `magazzino/_documenti-interni` e `_dominio-magazzino` (le check, chi le solleva e chi le legge) **coerenti**: non
+  descrivono la forma del `dettaglio`; `gestione-listini` (il lettore delle versioni da chiudere) **coerente**;
+  `Messaggi-di-Errore-e-Generazione-Log` **coerente** (non dice niente del non-array). Indietro, nello stesso giro,
+  le pagine `manual/` delle quattro check, dei due lettori del listino e di `fn_raise_primo_motivo_se_presente`.
+  Orfani: `fn_check_reso_merce`, `fn_validita_finita`, `fn_articolo_righe_vive_non_ammesse`, dettagli interni di
+  porte che le guide descrivono; nessuna guida da scrivere.
+
+  **ChangeSet stimati**: 9. I due BB; le quattro check; il COMMENT dell'helper; i due lettori del listino. Il pgTAP
+  nuovo `script/test-motivo-delegato-v1.sql` prova i due BB (la tavola del motivo delegato col codice proprio e senza,
+  il NULL, l'ordine delle fusioni; il primo registro chiuso con due magazzini e due articoli costruiti) e, per ogni
+  check, un motivo delegato con `riga_reason` accanto a `codice` e `valori` della primitiva.
+
+  **Scritto** (2026-12-22): `20261222-28` … `-36`, nove changeSet, come stimato.
+
+  | ChangeSet | Che cosa |
+  | --- | --- |
+  | `-28` | nasce `script.fn_motivo_delegato(jsonb, jsonb, jsonb)`, SQL `BEGIN ATOMIC` IMMUTABLE |
+  | `-29` | nasce `script.fn_primo_registro_chiuso(bigint[], uuid[], date)`, plpgsql STABLE INVOKER, esce alla prima coppia |
+  | `-30`, `-31` | bolla e reso: i motivi delegati dal BB, il giorno chiuso dal BB |
+  | `-32` | l'annullo del reso: il motivo della merce dal BB, col codice suo nell'etichetta |
+  | `-33` | il documento interno: i quattro motivi delegati, il giorno chiuso dal BB; la `reason` della merce non si sovrascrive più |
+  | `-34` | il COMMENT di `fn_raise_primo_motivo_se_presente`, al presente: un non-array fallisce |
+  | `-35`, `-36` | i due lettori del listino chiamano la forma a due argomenti di `fn_validita_finita` |
+
+  **Scelte nate scrivendo**:
+
+  * ⚠️ superata dalla correzione del 2026-12-23 (sotto, «Il seriale non passa dal BB»): nel movimento del documento
+    interno l'etichetta era una per ramo (`SERIALE_FUORI_POSTO` o `MERCE_NON_DISPONIBILE`), ognuna con la chiave in
+    chiaro: prima la chiave usciva da un `CASE` dentro `'reason_key'`, che il controllo 4 di `check_i18n_keys.py` non
+    vede. Le due chiavi restano in chiaro anche dopo la correzione;
+  * la riga del motivo del giorno chiuso, nel documento interno, si ricava dagli stessi due array (articoli e prima
+    riga di ognuno) con cui si chiede il BB: nessuna seconda query;
+  * ⚠️ `%TYPE[]` non è sintassi in firma: i due array del BB sono `bigint[]` e `uuid[]`, col motivo scritto accanto;
+    `p_giorno` e le variabili restano ancorati. Nel `DECLARE` `%TYPE[]` vale, e le variabili nuove lo usano.
+
+  **Provato** (scratch, `prova_changeset.py`, 2026-12-22): l'estratto passa per intero, catalogo identico dopo il
+  `ROLLBACK`. Coi pgTAP che nominano gli oggetti toccati o i loro verbi (70, ne girano 69): verdi tutti, salvo i rossi che c'erano già e
+  restano identici con e senza l'estratto (`test-blocco-manuale-e-porta-lotto3` 1, `test-porta-ledger` 4,
+  `test-capability-annulla-aspetto-e-stato-leggibile` 4, `test-doc-verbo-comune-e-porta` 2,
+  `test-fn-available-actions-ddt-reason-catch-all` 1, `test-fn-raise-primo-motivo-se-presente` 1,
+  `test-ddt-righe-evase-dall-ordine` 2, `test-esecutivi-ba-coppia` 1: rossi dello scratch, da rileggere col runner).
+  I quattro test toccati sono rossi senza l'estratto e verdi con (la prova di mutazione). Non girato nella prova:
+  `vendite/test-documenti-numerazione-trasloco-v1`, che non apre con `BEGIN;`: lo vede il runner. Attributi delle sette
+  funzioni ricreate identici al vivo (`provolatile`, `prosecdef`, `proconfig`, `procost`, `prorows`, `proacl`);
+  i due BB hanno l'ACL della primitiva. `plpgsql_check` sui corpi: gli stessi quattro avvisi del vivo (i `PERFORM`
+  di sollevamento), nessuno nuovo. Cancelli statici verdi (COMMENT al presente, letterali, forme, preambolo e testo
+  di catalogo dei pgTAP).
+
+  **pgTAP**: nuovo `script/test-motivo-delegato-v1.sql` (7: la tavola del BB e il presidio «nessuno fonde più a mano
+  il dettaglio di un motivo d'altri», col gemello «le quattro check chiamano il BB»).
+  `magazzino/test-inventario-alla-data-v1.sql` da 31 a 37: il giorno chiuso su trasferimento, bolla e reso col
+  vestito e i valori della primitiva, l'ordine e i vuoti di `fn_primo_registro_chiuso`, e (dalla verifica critica) la
+  riga del motivo su un documento interno con più righe.
+  `magazzino/test-documenti-interni-merce-e-identita-v1.sql` (1) e `vendite/test-check-reso-annullabile-v1.sql` (6)
+  leggono anche `riga_reason`: sotto `MERCE_NON_DISPONIBILE` c'è `GIACENZA_INSUFFICIENTE`. ⚠️ Il test 9 dello stesso
+  file, che nella prima stesura voleva `riga_reason` anche sul seriale, dal 2026-12-23 ne vuole l'assenza, e nasce il
+  26 (sotto, «Il seriale non passa dal BB»).
+
+  **Pagine e guide** (2026-12-22): nascono le pagine `manual/` dei due BB; aggiornate quelle delle quattro check, di
+  `fn_check_registro_chiuso`, di `fn_validita_finita` e dei due lettori del listino. La pagina di
+  `fn_raise_primo_motivo_se_presente` diceva già il giusto. `scripts/guide_coinvolte.py` sui nove file dà 35 guide,
+  perché conta le tabelle lette dai corpi anche nelle parti che non cambiano; quelle che descrivono le parti cambiate
+  (`gestione-magazzino` §6.3 e §6.4, `gestione-ddt`, `gestione-listini`, `Messaggi-di-Errore-e-Generazione-Log`) sono
+  **coerenti**.
+
+  **Verifica critica** (`/verifica-db`, sessione nuova, 2026-12-23). I sette corpi riscritti confrontati con la doc
+  auto-generata: cambiano solo i punti dichiarati; i changeSet non sono applicati né su dbdev né sullo scratch. Un
+  difetto, corretto: la riga del motivo del giorno chiuso su un documento interno (`v_righe[array_position(…)]`) era
+  provata solo con documenti di una riga, dove la posizione è sempre la prima; nasce il test 37 di
+  `test-inventario-alla-data-v1`, una rettifica con tre righe (W aperto, poi Y e X chiusi) che vuole la riga di Y.
+  Il presidio 7 di `test-motivo-delegato-v1` letto sul catalogo di dbdev: oggi le sole quattro check hanno la forma
+  a mano, dopo l'apply il conteggio va a zero. Riprovato sullo scratch con il `search_path` del runner: estratto
+  intero, i quattro pgTAP toccati verdi con l'estratto (7, 37, 25, 16), catalogo identico dopo il `ROLLBACK`.
+
+  **Il seriale non passa dal BB** (Tid, 2026-12-23, dopo la verifica). Il seriale fuori posto non viene da una
+  `fn_check_*`: il motivo lo compone la check del documento interno. Passando dal BB usciva con `riga_reason` uguale
+  alla sua `reason` e `riga_reason_key` nullo, e l'etichetta si sceglieva rileggendo la `reason` appena scritta. Nel
+  `-33`, non applicato, il motivo del seriale nasce ora completo dove si decide (codice, `reason`, `reason_key`,
+  dettaglio col documento, valori) e torna subito; il BB resta per la sola merce, con l'etichetta fissa
+  `MERCE_NON_DISPONIBILE`. La regola: `riga_reason` c'è se e solo se il motivo viene da una primitiva. Rispetto al
+  vivo il motivo del seriale è identico (stesse chiavi del dettaglio; `gia_spostato` vale 0, come prima, perché il
+  seriale si giudica prima del fisico). Il test 9 di `test-documenti-interni-merce-e-identita-v1` vuole l'assenza di
+  `riga_reason` e le chiavi del documento; nasce il 26 (plan da 25 a 26) per il ramo del seriale in uscita, che non
+  aveva un caso costruito: lo stesso seriale scaricato due volte, la seconda riga lo trova assente. COMMENT e pagine
+  `manual/` allineati. Riprovato sullo scratch col `search_path` del runner: estratto intero, i quattro pgTAP verdi
+  con l'estratto (7, 37, 26, 16); il 9 e il 26 sono verdi anche senza, cioè il motivo del seriale è quello del vivo.
+
+  **Chiuso** (2026-12-23): Tid applica `-28` … `-36` su dbdev, col `-33` corretto dopo la verifica: il documento
+  interno chiama `fn_motivo_delegato` nei quattro motivi che vengono da una primitiva (la riga, il giorno chiuso, la
+  merce già uscita, la merce del movimento), e il seriale fuori posto nasce completo nella check, senza passare dal BB.
+  Il vivo di dbdev lo conferma (quattro chiamate al BB, una a `fn_primo_registro_chiuso`). I pgTAP sono tutti verdi
+  col runner, la doc auto-generata è rigenerata (nascono le pagine di `fn_motivo_delegato` e
+  `fn_primo_registro_chiuso`). Da committare.
 
 * **Q-S-5, Q-S-8, Q-S-10** (accolte): `emittente_selector` nel catalogo, `fn_get_testata_id_di_riga` dal catalogo, il
   BB del «proposto da parametro».

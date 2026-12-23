@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_versioni_listino_da_chiudere(p_versione_id)`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,7 @@
 ### Regole
 
 * Sono le versioni dello stesso listino, accese, attivate e **non ancora finite**
-  ([`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita)), con decorrenza precedente a quella della versione da attivare e periodo che la tocca.
+  ([`script.fn_validita_finita`](/dbzero/script/funzioni/fn_validita_finita), alla data operativa, calcolata una volta per tutta la ricerca), con decorrenza precedente a quella della versione da attivare e periodo che la tocca.
 * Una versione già finita non si accorcia: se tocca la decorrenza nuova, l'attivazione si ferma sul vincolo che
   vieta due versioni nello stesso giorno (`E_VENDITE_LISTINO_VERSIONE_OVERLAP`).
 * Prendono la fine al giorno prima della decorrenza nuova (`valido_al_dopo`).

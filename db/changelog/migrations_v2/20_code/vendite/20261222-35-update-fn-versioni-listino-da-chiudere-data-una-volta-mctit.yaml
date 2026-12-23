@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_versioni_listino_da_chiudere: il «non finita» con la data calcolata una volta
+#   Brief: brief-db-revisione-script §4.4 (C2-10, residuo del giro delle check).
+#
+#   Il filtro chiamava script.fn_validita_finita(date), che chiama
+#   script.fn_data_operativa() (plpgsql): una chiamata per riga candidata. Passa alla
+#   forma a due argomenti con (SELECT script.fn_data_operativa()), sottoquery scalare
+#   non correlata (InitPlan, una volta per istruzione, linee-guida-sql §13.2), come i
+#   due job delle scadenze. Stesso predicato, stesse righe.
+#
+# -- IL CORPO ------------------------------------------------------------------
+#   Dal vivo (dbdev, 2026-12-22), uguale a 20261216-14. Cambia la riga del filtro e
+#   la frase del COMMENT. LANGUAGE sql a stringa come oggi. Attributi dal vivo:
+#   STABLE, SECURITY INVOKER, nessun SET, COST e ROWS di default. Firma invariata,
+#   privilegi restano.
+#   Rollback: forward-only, il corpo di prima e' 20261216-14.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261222-35-update-fn-versioni-listino-da-chiudere-data-una-volta-mctit.yaml
+
+  - changeSet:
+      id: 20261222-35-update-fn-versioni-listino-da-chiudere-data-una-volta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_versioni_listino_da_chiudere: fn_validita_finita a due argomenti, la data operativa una volta per istruzione.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_versioni_listino_da_chiudere(
+                  p_versione_id vendite.listini_versioni.id%TYPE)
+               RETURNS TABLE(versione_id     vendite.listini_versioni.id%TYPE,
+                             codice_versione vendite.listini_versioni.codice_versione%TYPE,
+                             valido_dal      vendite.listini_versioni.valido_dal%TYPE,
+                             valido_al_prima vendite.listini_versioni.valido_al%TYPE,
+                             valido_al_dopo  vendite.listini_versioni.valido_al%TYPE)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+                  -- Scopo: le versioni che l'attivazione di p_versione_id chiude,
+                  --   con la data di fine che prenderebbero. Vedi l'intestazione
+                  --   del changeSet 20261028-11.
+                  SELECT p.id, p.codice_versione, p.valido_dal, p.valido_al,
+                         n.valido_dal - 1
+                    FROM vendite.listini_versioni n
+                    JOIN vendite.listini_versioni p
+                      ON p.listino_id = n.listino_id
+                     AND p.id <> n.id
+                    JOIN config.stati_doc_listino_versioni s
+                      ON s.id = p.stato_doc_listino_versione_id
+                   WHERE n.id = p_versione_id
+                     AND p.attivo IS TRUE
+                     AND NOT s.iniziale
+                     AND NOT script.fn_validita_finita(p.valido_al, (SELECT script.fn_data_operativa()))
+                     AND p.valido_dal < n.valido_dal
+                     AND p.validita && daterange(n.valido_dal, NULL, '[)')
+                   ORDER BY p.valido_dal, p.id;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_versioni_listino_da_chiudere(vendite.listini_versioni.id%TYPE) IS
+                  'Le versioni che l''attivazione di p_versione_id chiude: attive, fuori dalla bozza (non nello stato iniziale del vocabolario config.stati_doc_listino_versioni), non ancora finite alla data operativa (script.fn_validita_finita, con la data calcolata una volta per istruzione), dello stesso listino, con decorrenza precedente e periodo che tocca la decorrenza nuova; valido_al_dopo = decorrenza nuova - 1, anche nel passato. Una versione gia'' finita non si accorcia: se tocca la decorrenza nuova, l''attivazione si ferma sull''esclusione fra periodi. Ordinate per decorrenza. La chiama il verbo vendite.fn_attiva_versione_listino per chiuderle, e il backend per l''anteprima del dialogo: quello che si mostra e'' quello che si fa. SECURITY INVOKER, STABLE.';

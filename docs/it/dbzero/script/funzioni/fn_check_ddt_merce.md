@@ -36,6 +36,7 @@ DECLARE
     v_pos            record;
     v_motivi_riga    jsonb;
     v_primo          jsonb;
+    v_articoli       vendite.ddt_righe.articolo_id%TYPE[];
 BEGIN
     -- 0. Una bolla che non muove merce non ha motivi fisici.
     IF NOT vendite.fn_ddt_muove_merce(p_ddt) THEN
@@ -106,43 +107,35 @@ BEGIN
                              v_pos.lotto_id, v_pos.asset_id, v_pos.ubicazione_id);
         v_primo := v_motivi_riga -> 0;
         IF v_primo IS NOT NULL THEN
-            RETURN jsonb_build_array(jsonb_build_object(
-                'codice',     v_primo ->> 'codice',
-                -- reason e reason_key sono della BOLLA; il dettaglio della
-                -- riga resta nel dettaglio, per chi apre i prelievi.
-                'reason',     'MERCE_NON_PRELEVABILE',
-                'reason_key', 'vendite.ddt.azione_reason.merce_non_prelevabile',
-                'dettaglio',  COALESCE(v_primo -> 'dettaglio', '{}'::jsonb)
-                              || jsonb_build_object('ddt_id', p_ddt.id,
-                                                    'riga_id', v_pos.ddt_riga_id,
-                                                    'riga_nr', v_pos.riga_nr,
-                                                    'prelievo_id', v_pos.prelievo_id,
-                                                    'riga_reason', v_primo ->> 'reason',
-                                                    'riga_reason_key', v_primo ->> 'reason_key'),
-                'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb)));
+            -- reason e reason_key sono della BOLLA; il dettaglio della
+            -- riga resta nel dettaglio, per chi apre i prelievi.
+            RETURN jsonb_build_array(script.fn_motivo_delegato(
+                v_primo,
+                jsonb_build_object('reason',     'MERCE_NON_PRELEVABILE',
+                                   'reason_key', 'vendite.ddt.azione_reason.merce_non_prelevabile'),
+                jsonb_build_object('ddt_id', p_ddt.id,
+                                   'riga_id', v_pos.ddt_riga_id,
+                                   'riga_nr', v_pos.riga_nr,
+                                   'prelievo_id', v_pos.prelievo_id)));
         END IF;
     END LOOP;
 
     -- 4-bis. Il giorno della bolla e' ancora aperto per ogni articolo che
     --    esce? L'uscita porta la data della bolla. L'arrivo di un
     --    trasferimento no: si scrive alla consegna, con l'istante di allora.
-    SELECT x.articolo_id, script.fn_check_registro_chiuso(p_ddt.magazzino_id, x.articolo_id, p_ddt.data) AS motivi
-      INTO v_voce
+    --    Gli articoli nell'ordine della loro prima riga.
+    SELECT array_agg(x.articolo_id ORDER BY x.riga_nr, x.articolo_id)
+      INTO v_articoli
       FROM (SELECT m.articolo_id, min(m.riga_nr) AS riga_nr
               FROM vendite.fn_ddt_merce_da_movimentare(p_ddt) m
-             GROUP BY m.articolo_id) x
-     WHERE jsonb_array_length(script.fn_check_registro_chiuso(p_ddt.magazzino_id, x.articolo_id, p_ddt.data)) > 0
-     ORDER BY x.riga_nr, x.articolo_id
-     LIMIT 1;
-    IF FOUND THEN
-        v_primo := v_voce.motivi -> 0;
-        RETURN jsonb_build_array(jsonb_build_object(
-            'codice',     v_primo ->> 'codice',
-            'reason',     'REGISTRO_CHIUSO',
-            'reason_key', 'vendite.ddt.azione_reason.registro_chiuso',
-            'dettaglio',  COALESCE(v_primo -> 'dettaglio', '{}'::jsonb)
-                          || jsonb_build_object('ddt_id', p_ddt.id),
-            'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb)));
+             GROUP BY m.articolo_id) x;
+    v_primo := script.fn_primo_registro_chiuso(ARRAY[p_ddt.magazzino_id], v_articoli, p_ddt.data);
+    IF v_primo IS NOT NULL THEN
+        RETURN jsonb_build_array(script.fn_motivo_delegato(
+            v_primo,
+            jsonb_build_object('reason',     'REGISTRO_CHIUSO',
+                               'reason_key', 'vendite.ddt.azione_reason.registro_chiuso'),
+            jsonb_build_object('ddt_id', p_ddt.id)));
     END IF;
 
     -- 5. La merce c'e'? Salvo le causali che ammettono la giacenza
@@ -195,15 +188,11 @@ BEGIN
                                  p_beneficiario_soggetto_ruolo_id => v_beneficiario);
             v_primo := v_motivi_riga -> 0;
             IF v_primo IS NOT NULL THEN
-                RETURN jsonb_build_array(jsonb_build_object(
-                    'codice',     v_primo ->> 'codice',
-                    'reason',     'MERCE_NON_DISPONIBILE',
-                    'reason_key', 'vendite.ddt.azione_reason.merce_non_disponibile',
-                    'dettaglio',  COALESCE(v_primo -> 'dettaglio', '{}'::jsonb)
-                                  || jsonb_build_object('ddt_id', p_ddt.id,
-                                                        'riga_reason', v_primo ->> 'reason',
-                                                        'riga_reason_key', v_primo ->> 'reason_key'),
-                    'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb)));
+                RETURN jsonb_build_array(script.fn_motivo_delegato(
+                    v_primo,
+                    jsonb_build_object('reason',     'MERCE_NON_DISPONIBILE',
+                                       'reason_key', 'vendite.ddt.azione_reason.merce_non_disponibile'),
+                    jsonb_build_object('ddt_id', p_ddt.id)));
             END IF;
         END LOOP;
     END IF;
@@ -213,7 +202,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_ddt_merce(p_ddt vendite.ddt)
-IS 'I motivi FISICI che impediscono di emettere una bolla che muove merce. PURA, e si esce al primo, nell''ordine: il magazzino di partenza mancante, o quello di arrivo su una bolla di trasferimento (E_DDT_MAGAZZINO_OBBLIGATORIO); una voce che i prelievi non coprono e che non e'' automatica (E_DDT_PRELIEVI_INCOMPLETI); un prelievo che la primitiva rifiuterebbe (il codice di script.fn_check_riga_magazzino); il giorno della bolla chiuso, per un suo articolo, da un inventario registrato (E_MAG_REGISTRO_CHIUSO, reason_key vendite.ddt.azione_reason.registro_chiuso); la merce non disponibile (il codice di script.fn_check_disponibilita_uscita), salvo causale con giacenza negativa ammessa. La disponibilita'' si chiede in due passate: ogni posizione (lotto, seriale, ubicazione) sul solo fisico, poi ogni articolo per il totale della bolla, con i blocchi. I blocchi del destinatario (vendite.fn_ddt_beneficiario) e le attese aperte per la bolla intera non la fermano. Ogni motivo porta {codice, reason, reason_key, dettaglio, valori}: lo solleva vendite.fn_cambia_stato_ddt, e lo accoda script.fn_check_ddt_emittibile per il pulsante «Emetti». Una bolla che non muove merce torna []. L''ubicazione di arrivo non si controlla qui: si compila fino alla consegna.';
+IS 'I motivi FISICI che impediscono di emettere una bolla che muove merce. PURA, e si esce al primo, nell''ordine: il magazzino di partenza mancante, o quello di arrivo su una bolla di trasferimento (E_DDT_MAGAZZINO_OBBLIGATORIO); una voce che i prelievi non coprono e che non e'' automatica (E_DDT_PRELIEVI_INCOMPLETI); un prelievo che la primitiva rifiuterebbe (il codice di script.fn_check_riga_magazzino); il giorno della bolla chiuso, per un suo articolo, da un inventario registrato (E_MAG_REGISTRO_CHIUSO, reason_key vendite.ddt.azione_reason.registro_chiuso); la merce non disponibile (il codice di script.fn_check_disponibilita_uscita), salvo causale con giacenza negativa ammessa. La disponibilita'' si chiede in due passate: ogni posizione (lotto, seriale, ubicazione) sul solo fisico, poi ogni articolo per il totale della bolla, con i blocchi. I blocchi del destinatario (vendite.fn_ddt_beneficiario) e le attese aperte per la bolla intera non la fermano. Ogni motivo porta {codice, reason, reason_key, dettaglio, valori}: lo solleva vendite.fn_cambia_stato_ddt, e lo accoda script.fn_check_ddt_emittibile per il pulsante «Emetti». I tre motivi che vengono da una primitiva tengono il suo codice e i suoi valori, con reason e reason_key della bolla (MERCE_NON_PRELEVABILE, REGISTRO_CHIUSO, MERCE_NON_DISPONIBILE), e nel dettaglio quello della primitiva, ddt_id, riga_reason e riga_reason_key (script.fn_motivo_delegato); il primo articolo col giorno chiuso lo trova script.fn_primo_registro_chiuso, nell''ordine delle righe. Una bolla che non muove merce torna []. L''ubicazione di arrivo non si controlla qui: si compila fino alla consegna.';
 ```
 
 </div>
