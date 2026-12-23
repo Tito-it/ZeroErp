@@ -13,8 +13,8 @@ misura non legge `E_RECUPERO_TRACCIA_IMMUTABILE` (lo solleva un trigger generico
 «ammette 1:N» nel guard di coerenza del lotto (§10.1, debito dichiarato), le guide contraddette in testata
 (numerazione §6.7, cruscotti §7.2, iva-risolutore-di-riga).
 
-**Decisione aperta di Tid, facoltativa**: V-P2-1 del §10.1 (l'unicità di coppia del ponte: lasciarla, o sostituirla
-con un indice su `lotto_id`). **Aperto fuori dal DB**: K-5, K-6, K-7 e K-8, al team BE/FE.
+**V-P2-1 decisa (Tid, 2026-12-23): l'unicità di coppia del ponte resta.** **Range del verbo: da `20261223-87`**
+(Tid, 2026-12-23). **Aperto fuori dal DB**: K-5, K-6, K-7 e K-8, al team BE/FE.
 
 ⚠️ Superato dal blocco qui sopra (2026-12-23), resta come storia del giro:
 
@@ -1527,7 +1527,7 @@ dbdev e dello scratch fermi a `20261223-76`).
   dbdev), l'area 2 è `vendite`, `anagrafiche.billing_account` non ha `attivo` e quindi la chiave del conto non
   chiede un'eccezione, lo storico è a registro e la traccia non ci entra, nessun'altra funzione scrive il ponte
   oltre a `vendite.fn_get_or_create_fattura_header`, che mette la fattura nel suo lotto.
-* **V-P2-1, per Tid, facoltativa.** L'unicità di coppia `uq_fatturazione_lotti_fatture_lotto_fattura` come regola è
+* ✅ **V-P2-1 — decisa (Tid, 2026-12-23): l'unicità di coppia resta.** L'unicità di coppia `uq_fatturazione_lotti_fatture_lotto_fattura` come regola è
   ormai implicata da quella nuova. Si può lasciare (proposta: serve da indice per lotto e non costa niente in più)
   oppure sostituire con un indice semplice su `lotto_id`, in un changeSet suo.
 * `pre-commit` sui file del perimetro: verde, tranne `check-i18n-keys`, rosso per le chiavi già chieste in K-4 e
