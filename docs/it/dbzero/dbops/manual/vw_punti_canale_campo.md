@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `dbops.vw_punti_canale_campo`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -52,7 +52,7 @@ posto sbagliato.
 | `via` | Che cosa vuol dire | È un «sito»? |
 | --- | --- | --- |
 | `DIRETTO` | la funzione solleva il codice chiamando il meccanismo centrale, col codice scritto in chiaro o in una variabile | sì |
-| `PRIMO_MOTIVO` | la funzione solleva il primo dei **motivi** che una funzione di controllo (`fn_check_*`) le ha restituito, con l'helper o a mano: il codice viene da lì | sì |
+| `PRIMO_MOTIVO` | la funzione solleva il primo dei **motivi** che una sorgente di motivi le ha restituito (una funzione di controllo `fn_check_*`, un building block `fn_motivo_*`, o una domanda che dichiara in uscita la colonna `motivi`), con l'helper o a mano: il codice viene da lì | sì |
 | `MOTIVO` | è la funzione di controllo stessa, quella che **produce** il motivo: non solleva, ma è il posto dove il campo può essere scritto per tutti i chiamanti | no: è la sede del campo |
 | `NOMINATO` | il codice compare nel testo della funzione ma non viene sollevato da lì (un confronto, un esito, una capability) | no |
 

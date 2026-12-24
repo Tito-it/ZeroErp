@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_corpo_leggibile`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -54,7 +54,7 @@ questa funzione e non lo ripetono.
 | --- | --- |
 | `dbops.vw_codici_errore_da_dichiarare` | quali corpi possono nominare un codice |
 | `dbops.vw_punti_canale_campo` | quali corpi sollevano un codice, e con quale canale |
-| `dbops.vw_funzioni_check_codici` | quali corpi nominano una `fn_check_*` |
+| `dbops.vw_funzioni_check_codici` | quali corpi nominano una sorgente di motivi (una `fn_check_*`, una `fn_motivo_*` o una domanda coi motivi in uscita) |
 | `dbops.vw_punti_primo_motivo` | quali corpi sollevano a mano il primo motivo |
 | `dbops.vw_bersagli_non_dichiarati` | quali corpi costruiscono un bersaglio |
 | `dbops.vw_stati_check_scrittori` | quali corpi scrivono uno stato |

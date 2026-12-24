@@ -1,11 +1,10 @@
 # Brief DB — La fattura numerata e non ancora inviata
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-24, dopo l'apply del passo 3 (il verbo)
+## ⏭️ Chi riparte — aggiornato al 2026-12-24, a giro del presidio chiuso (la risalita dei motivi)
 
-**Riparte: Tid**, col via al passo 4. **Il passo 3 è applicato** (Tid, 2026-12-24): changeSet
-`20261223-87 … -99` su dbdev coi mirror dei quattro CSV, verifica critica fatta, pgTAP verdi dal runner come
-applicazione (compresi i casi 8, 9 e 10 del file nuovo: le porte sono chiuse all'app), doc rigenerata,
-**committato**. Il dettaglio è nel §11.6, con l'esito nel §11.6 «Esito dell'apply».
+**Riparte: Tid**, col via al passo 4. Il passo 3 è applicato e committato (§11.6). Il presidio rosso che ne era
+uscito (`dbops/test-punti-canale-campo-v1`, test 2) è **chiuso**: `20261224-01` e `-02` (con D-RC-1) applicati da
+Tid su dbdev e sullo scratch, pgTAP verdi, doc rigenerata, **committato** (2026-12-24). Il dettaglio è nel §11.7.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -14,9 +13,17 @@ applicazione (compresi i casi 8, 9 e 10 del file nuovo: le porte sono chiuse all
 | 3 | team BE/FE | K-9a, K-9b (dopo l'apply: ora), con K-5 … K-8 ancora aperte | §11.6, §9 | — |
 | 4 | sessione DB | passo 5: la richiesta al team BE/FE (lista della procedura, chiamata del verbo: K-9d) | §5 | 2 |
 
-**Decisioni aperte di Tid:** nessuna. Le due scelte fatte scrivendo (§11.6: la forma del pezzo 4 col building
-block, e R-1 che guarda il lotto) sono passate dalla verifica e dall'apply senza richiesta di cambio.
+**Decisioni aperte di Tid:** nessuna.
 **Da committare:** niente.
+
+⚠️ Superato dal blocco qui sopra (2026-12-24), resta come storia del giro:
+
+### Dopo l'apply del passo 3
+
+**Riparte: Tid**, col via al passo 4. **Il passo 3 è applicato** (Tid, 2026-12-24): changeSet
+`20261223-87 … -99` su dbdev coi mirror dei quattro CSV, verifica critica fatta, pgTAP verdi dal runner come
+applicazione (compresi i casi 8, 9 e 10 del file nuovo: le porte sono chiuse all'app), doc rigenerata,
+**committato**. Il dettaglio è nel §11.6, con l'esito nel §11.6 «Esito dell'apply».
 
 ⚠️ Superato dal blocco qui sopra (2026-12-24), resta come storia del giro:
 
@@ -1900,3 +1907,134 @@ corpi riscritti (`-88`, `-89`, `-93`, `-95`, `-97`, `-99`) sono stati confrontat
 | K-9c | Da sapere: nell'elenco degli eventi di una stampa compare `SUPERATO`; nel giornale del lotto compaiono `LOTTO_NUMERI_RECUPERATI` e `LOTTO_TESTATE_SGANCIATE`. Una fattura può essere una bozza vuota fuori da ogni lotto | — | — |
 | K-9d | La chiamata del verbo arriva col passo 5, con la lista della procedura. Il contratto: `vendite.fn_recupera_numeri_fatture(registro, anno, serie, numero di partenza, motivo, fatture attese)`, dove «fatture attese» sono gli id restituiti dalla domanda che l'operatore ha confermato. `E_RECUPERO_INSIEME_CAMBIATO` vuol dire «rileggi l'elenco e conferma di nuovo» | — | passo 5 |
 
+### 11.7 Il presidio rosso dopo l'apply: la risalita dei motivi dal contratto (2026-12-24)
+
+**Stato: chiuso. `20261224-01` e `20261224-02` (D-RC-1, in fondo) applicati da Tid su dbdev e sullo scratch il
+2026-12-24, pgTAP verdi dal runner (riferito da Tid), doc auto-generata rigenerata dalla sessione DB, committato su
+richiesta di Tid.** Ciò che segue è il racconto della scrittura e della prova sullo scratch, in `ROLLBACK`.
+
+#### Il fatto
+
+Dopo l'apply del passo 3, `dbops/test-punti-canale-campo-v1` è rosso al test 2 («nessun ramo cieco») su
+`vendite.fn_recupera_numeri_fatture`. Nel giro del passo 3 era stato allineato il rubinetto
+(`script/test-rubinetto-primo-motivo-v1`, da 89 a 90) e questo pgTAP non era stato lanciato.
+
+* Il verbo solleva il primo motivo con l'helper, ma i motivi li prende da `vendite.fn_recupero_fatture_insieme`.
+* La risalita `dbops.vw_funzioni_check_codici` legava un punto ai codici solo attraverso i nomi `fn_check_*` scritti
+  nel suo corpo. La domanda non si chiama così: restituisce i motivi in una colonna d'uscita, accanto all'insieme.
+* È la prima funzione che costruisce motivi suoi senza essere una check: `E_RECUPERO_NUMERO_FUORI_FASCIA`,
+  `E_RECUPERO_FATTURA_SOTTO_IL_SEME`, `E_RECUPERO_SEQUENZA_NON_INTERA`, `E_RECUPERO_FATTURA_SENZA_LOTTO`. Quei
+  quattro motivi non li leggeva nessun presidio.
+
+#### La decisione (Tid, 2026-12-24)
+
+Fra le tre strade (riconoscere la sorgente dal contratto, portare i quattro motivi in una `fn_check_*`, eccezione
+nominale nel test) Tid sceglie la prima, col range `20261224-01 … -10`.
+
+**Una sorgente di motivi è una `fn_check_*`, riconosciuta dal nome, oppure una funzione che dichiara in uscita un
+argomento `motivi` di tipo `jsonb`, riconosciuta dal contratto in `pg_proc`.** Lo stesso nome in uno schema dove il
+contratto non c'è non è una sorgente.
+
+#### Che cosa è scritto
+
+| File | Che cosa fa |
+| --- | --- |
+| `20_code/dbops/20261224-01-update-vw-funzioni-check-codici-sorgenti-dal-contratto` | la vista riconosce le sorgenti dal contratto: nel legame dal punto, nella chiusura, nelle due forme della delega e nel prefiltro; COMMENT riscritto |
+| — | i numeri `20261224-02 … -10` del range sono **liberi**: gli scheletri che li occupavano sono tolti lo stesso giorno, su richiesta di Tid. Una correzione dopo l'apply prende il numero da `scripts/prossimo_changeset.py` |
+| `db/pgtap/dbops/test-punti-canale-campo-v1.sql` | da 19 a 21 casi: il 20 costruisce la domanda coi motivi in uscita e il verbo che ne solleva il primo, il 21 l'omonima senza contratto in un secondo schema |
+| `80_data/sql/dbops/presidi.csv` | la nota di `dbops.vw_funzioni_check_codici` dice le due specie di sorgente (mirror all'apply) |
+| `docs/it/dbzero/dbops/manual/` | `vw_funzioni_check_codici`, `vw_punti_primo_motivo`, `vw_punti_canale_campo`, `fn_corpo_leggibile` |
+
+Le viste `dbops.vw_punti_canale_campo` e `dbops.vw_punti_primo_motivo` non cambiano: leggono la risalita.
+
+#### La prova
+
+* **I sei pgTAP che leggono la risalita, senza e con l'estratto** (`scripts/prova_changeset.py`):
+  `dbops/test-punti-canale-campo-v1` senza 19 ok e 2 rossi (il 2 e il 20), con 21 su 21; invariati
+  `dbops/test-vw-funzioni-check-codici-sotto-jit-v1` (5), `script/test-rubinetto-primo-motivo-v1` (7),
+  `script/test-catalogo-messaggi-errore-completo` (7), `dbops/test-presidi-codici-corpo-leggibile-v1` (11),
+  `pagamenti/test-righe-contabili-eliminazione-v1` (35).
+* **Mutazione**: tolto il filtro sul contratto dalla chiusura e dalle sorgenti, il test 21 diventa rosso.
+* **Le tre viste riga per riga, prima e dopo, sullo scratch.** Cambiano solo le righe attese:
+  * il verbo si lega a otto codici, i quattro della domanda e i quattro di `script.fn_check_fatture_recuperabili`;
+  * i quattro codici della domanda passano da `NOMINATO` a `MOTIVO`, con i quattro ereditati;
+  * due legami in più, senza effetto sui presidi: `vendite.fn_recupero_fatture_punti_di_partenza` verso la
+    domanda, e `anagrafiche.fn_check_copia_indirizzo_soggetto` verso
+    `anagrafiche.fn_tipi_indirizzo_proponibili_soggetto`, che ha il contratto e non nomina codici.
+* **Costo stimato** (soglia del JIT 100.000): la risalita da 16.668 a 20.701, il canale del campo da 50.780 a
+  58.845, il rubinetto da 21.102 a 25.134. Misure dello scratch del 2026-12-24.
+* **Censimento del contratto** (catalogo di dbdev, 2026-12-24): fuori dalle `fn_check_*` dichiarano `motivi jsonb`
+  in uscita sette funzioni, le due domande del recupero e cinque `anagrafiche.fn_*_proponibili_*`. Solo
+  `vendite.fn_recupero_fatture_insieme` costruisce motivi suoi.
+* **Lettori della vista**: le sole `dbops.vw_punti_primo_motivo` e `dbops.vw_punti_canale_campo` (`pg_depend`);
+  nessuna funzione; i sei pgTAP sopra.
+
+**Non provato sullo scratch**: il mirror di `presidi.csv` (cambia il testo di una nota, tredici campi su tutte le
+righe dopo la modifica) e la corsa col runner su dbdev, che è di Tid.
+
+#### Limiti dichiarati
+
+* Una domanda che legge un'altra domanda in `FROM` e ne passa i motivi per un record
+  (`vendite.fn_recupero_fatture_punti_di_partenza` con l'insieme) non è una delega riconosciuta. Chi ne sollevasse
+  il primo motivo uscirebbe come ramo cieco: si vede.
+* Il contratto è il nome `motivi` e il tipo `jsonb`: una funzione che restituisce i motivi in una colonna dal nome
+  diverso non entra.
+
+#### Per Tid
+
+⚠️ D-RC-1 è **accolta** (Tid, 2026-12-24): il building block entra nella risalita. Che cosa è scritto: «D-RC-1,
+che cosa è scritto», in fondo.
+
+* **D-RC-1 — il motivo dei legami resta fuori dalla lettura.** `script.fn_motivo_fatture_legami_fermano`
+  (`20261223-61`) costruisce il motivo `E_FATTURE_LEGAMI_FERMANO` e lo restituisce come oggetto `jsonb` a due
+  check, `script.fn_check_fatture_legami_fermano_pulizia` e `script.fn_check_fatture_recuperabili`. Non si chiama
+  `fn_check_*` e non ha il contratto: per la risalita il codice è `NOMINATO` nel building block e non è un motivo
+  delle due check, né un codice dei punti che ne sollevano il primo. Non fa rosso nessun presidio. Le strade:
+  riconoscere anche i building block `fn_motivo_*` come sorgenti (un changeSet sulla stessa vista, dal range), o
+  lasciare com'è. Non è scritto niente.
+* **Guide verificate** (`scripts/guide_coinvolte.py` sugli oggetti delle tre viste): nessuna guida e nessuna nota di
+  dominio le cita; `Messaggi-di-Errore-e-Generazione-Log` e `presidi-e-registri-del-debito` nominano il rubinetto
+  senza descrivere come la risalita riconosce una sorgente: coerenti.
+
+#### D-RC-1, che cosa è scritto (2026-12-24)
+
+**La regola.** È una sorgente di motivi anche il building block `fn_motivo_*`, riconosciuto dal nome come la
+check: costruisce un motivo solo e lo restituisce alla check, che lo accoda ai suoi. La forma con cui la check lo
+prende (`v_m := x.fn_motivo_…(…)`) era già una delega riconosciuta.
+
+| File | Che cosa fa |
+| --- | --- |
+| `20_code/dbops/20261224-02-update-vw-funzioni-check-codici-sorgenti-fn-motivo` | accanto a `fn_check_*` la vista riconosce `fn_motivo_*`: nei pattern, nel prefiltro, nei due filtri e nell'esclusione dalle sorgenti dal contratto; COMMENT riscritto. Base: il corpo applicato di `-01` |
+| `db/pgtap/dbops/test-punti-canale-campo-v1.sql` | da 21 a 22 casi: il 22 costruisce il building block, la check che ne accoda il motivo e il verbo che solleva il primo |
+| `presidi.csv`, quattro pagine `manual/` di `dbops` | la terza specie di sorgente |
+
+**Censimento** (catalogo di dbdev, 2026-12-24): le funzioni `fn_motivo_*` sono due.
+
+* `script.fn_motivo_fatture_legami_fermano` costruisce `E_FATTURE_LEGAMI_FERMANO`.
+* `script.fn_motivo_delegato` il motivo lo riceve e lo veste: entra come sorgente che non nomina codici (quattro
+  legami in più, dalle check che vestono, col codice vuoto) e non aggiunge né toglie niente a nessuno.
+
+**La prova** (`scripts/prova_changeset.py`, scratch già col `-01`):
+
+* `dbops/test-punti-canale-campo-v1` senza 21 ok e 1 rosso (il 22), con 22 su 22. Invariati i cinque pgTAP del
+  primo giro e `script/test-motivo-delegato-v1` (7).
+* **Le tre viste riga per riga, prima e dopo.** Il buco era più largo di come l'avevo descritto: il codice
+  `E_FATTURE_LEGAMI_FERMANO` diventa `MOTIVO` di **sei** check (le due che chiamano il building block,
+  `fn_check_lotto_fatture_demolibili`, `fn_check_lotto_annullabile`, `fn_check_lotto_riportabile_a_draft`,
+  `fn_check_fattura_eliminabile_da_lotto`) e della domanda del recupero, e un codice del primo motivo di **cinque**
+  verbi: `fn_svuota_fatture_by_ids`, `fn_annulla_lotto_da_draft`, `fn_riporta_lotto_a_draft`,
+  `fn_elimina_fattura_da_lotto`, `fn_recupera_numeri_fatture`. Nessun'altra riga cambia; `check_emette_valori` non
+  cambia per nessuno.
+* **Costo stimato**: la risalita da 20.701 a 20.720, il canale del campo da 58.845 a 58.884 (soglia 100.000).
+  Misure dello scratch del 2026-12-24.
+
+**Non provato sullo scratch**: il mirror di `presidi.csv` e la corsa col runner su dbdev.
+
+#### Esito dell'apply (2026-12-24)
+
+* **Applicati da Tid** `20261224-01` e `20261224-02`, su dbdev e sullo scratch (`databasechangelog`, letto in sola
+  lettura), col mirror di `presidi.csv`.
+* **pgTAP verdi dal runner** (riferito da Tid).
+* **Doc auto-generata rigenerata** dalla sessione DB (`scripts/gen_db_docs.py`, da dbdev): la pagina della vista e
+  le sue righe nei due indici di `dbops`. Nessun altro file cambia.
+* **Committato** su richiesta di Tid. Nessun residuo.
