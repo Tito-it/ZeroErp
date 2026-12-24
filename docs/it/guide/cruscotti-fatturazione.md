@@ -1,6 +1,6 @@
 # Guida — Cruscotti fatturazione (le tre lenti)
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori vendite/amministrazione,
 > sviluppatori backend/frontend.
@@ -455,6 +455,12 @@ può ancora correggere, rigenerare, annullare senza lasciare tracce nel registro
 momento in cui viene resa **DEFINITIVA** prende un numero progressivo dal registro,
 e quel numero non si riusa e non si buca: da lì in poi si può solo emettere una nota
 di credito.
+
+⭐ C'è una sola via di ritorno, ed è un atto straordinario: finché le fatture numerate
+**non sono partite per lo SDI**, chi ha il permesso apposito può **recuperare i
+numeri**. Il lotto torna in bozza con le sue fatture, il contatore scende, e i numeri
+si ridanno. Resta scritto chi l'ha fatto e perché. Come funziona è nella guida
+[Fatturazione](/guide/fatturazione).
 
 Per questo i due verbi sono **separati, con permessi diversi**: chi prepara le
 fatture non necessariamente è chi si assume la responsabilità di numerarle. Un solo

@@ -21,6 +21,7 @@ DECLARE
     -- ⛔ NUDO: e' il NOME della colonna da accendere nel form, non
     --   un suo valore. Non c'e' niente da ancorare.
     v_campo text;
+    v_famiglia vendite.registri_fatturazione.famiglia_documento%TYPE;
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -82,9 +83,46 @@ BEGIN
         THEN 'ultima_data'
     END;
 
-    IF v_campo IS NOT NULL
-       AND NOT script.fn_porta_manutenzione_aperta(
-                   'zeroerp.maintenance_progressivi', TG_RELID, TG_OP, OLD.id::text) THEN
+    IF v_campo IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    -- ── La porta della procedura di recupero dei numeri ──────────
+    -- Si apre solo su un registro di fatture; il contatore scende
+    -- con la sua ultima data, ma non sotto il seme del secchio.
+    -- ⚠️ La famiglia si legge QUI e non nel verbo: e' il guard a
+    --   dire per quali registri la porta esiste.
+    IF vendite.fn_porta_recupero_numeri_aperta(TG_RELID) THEN
+        SELECT r.famiglia_documento
+          INTO v_famiglia
+          FROM vendite.registri_fatturazione r
+         WHERE r.id = OLD.registro_id;
+
+        IF v_famiglia = 'FATTURA' THEN
+            v_seme := vendite.fn_seme_secchio_progressivo(OLD.registro_id, OLD.anno, OLD.serie);
+
+            IF NEW.last_numero < v_seme THEN
+                PERFORM script.fn_log_and_raise_error(
+                    'vendite', 'trgfn_registri_fatturazione_progressivi_guard_non_arretra',
+                    'E_CONTATORE_SOTTO_IL_SEME',
+                    jsonb_build_object(
+                        'campo',       'last_numero',
+                        'registro_id', OLD.registro_id,
+                        'anno',        OLD.anno,
+                        'serie',       OLD.serie,
+                        'last_numero', NEW.last_numero,
+                        'seme',        v_seme),
+                    NULL::uuid,
+                    NEW.last_numero::text,
+                    v_seme::text);
+            END IF;
+
+            RETURN NEW;
+        END IF;
+    END IF;
+
+    IF NOT script.fn_porta_manutenzione_aperta(
+               'zeroerp.maintenance_progressivi', TG_RELID, TG_OP, OLD.id::text) THEN
         PERFORM script.fn_log_and_raise_error(
             'vendite', 'trgfn_registri_fatturazione_progressivi_guard_non_arretra',
             'E_CONTATORE_NON_ARRETRA',
@@ -108,7 +146,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra()
-IS 'Guard _a10_ su vendite.registri_fatturazione_progressivi, BEFORE INSERT OR UPDATE OF last_numero, ultima_data: un contatore di registro va solo avanti. In UPDATE rifiuta con E_CONTATORE_NON_ARRETRA un last_numero che scende e una ultima_data che scende o torna NULL: il primo ridarebbe un numero gia'' consegnato, la seconda abbasserebbe il pavimento del cancello delle date. In INSERT rifiuta con E_CONTATORE_SOTTO_IL_SEME un last_numero sotto il seme del secchio (vendite.fn_seme_secchio_progressivo), letto sotto il lock della sequenza (vendite.fn_blocca_sequenza_progressivo) come fa il motore. Confronta i valori: un salvataggio identico passa. La porta di manutenzione zeroerp.maintenance_progressivi apre al solo migratore (script.fn_porta_manutenzione_aperta), con la traccia in dbops.porte_manutenzione_passaggi. La cancellazione e la chiave del contatore non sono qui: le fermano DELETE_BLOCK e LOCK_COLUMNS. Il contesto porta campo, la colonna che arretra.';
+IS 'Guard _a10_ su vendite.registri_fatturazione_progressivi, BEFORE INSERT OR UPDATE OF last_numero, ultima_data: un contatore di registro va solo avanti. In UPDATE rifiuta con E_CONTATORE_NON_ARRETRA un last_numero che scende e una ultima_data che scende o torna NULL: il primo ridarebbe un numero gia'' consegnato, la seconda abbasserebbe il pavimento del cancello delle date. In INSERT rifiuta con E_CONTATORE_SOTTO_IL_SEME un last_numero sotto il seme del secchio (vendite.fn_seme_secchio_progressivo), letto sotto il lock della sequenza (vendite.fn_blocca_sequenza_progressivo) come fa il motore. Confronta i valori: un salvataggio identico passa. Due porte. La procedura di recupero dei numeri (vendite.fn_porta_recupero_numeri_aperta: GUC accesa dal verbo vendite.fn_recupera_numeri_fatture e proprietario della tabella) fa scendere contatore e ultima data, ma solo su un registro della famiglia FATTURA e mai sotto il seme (E_CONTATORE_SOTTO_IL_SEME); su un altro registro la porta non esiste. La porta di manutenzione zeroerp.maintenance_progressivi apre al solo migratore (script.fn_porta_manutenzione_aperta), con la traccia in dbops.porte_manutenzione_passaggi. La cancellazione e la chiave del contatore non sono qui: le fermano DELETE_BLOCK e LOCK_COLUMNS. Il contesto porta campo, la colonna che arretra.';
 ```
 
 </div>

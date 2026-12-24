@@ -1,6 +1,6 @@
 # Guida — Documenti e Stampe
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, operatori configuratori.
 >
@@ -319,6 +319,9 @@ regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
 * **La storia lo ricorda.** Quando l'invio arriva a un esito finale, sul documento nasce un
   evento `INVIATO_EMAIL`: riuscito, con avviso (mail solo simulata, in sviluppo) o fallito
   (tentativi finiti). L'evento porta il riferimento alla mail.
+* **Una stampa può essere superata.** Quando il recupero dei numeri libera il numero di una
+  fattura ([Fatturazione](/guide/fatturazione)), il PDF che lo porta non si cancella: prende un
+  evento `SUPERATO`, col numero che portava. La stampa resta nella storia del documento.
 * **Vedere senza scaricare.** L'anteprima di una bozza, una stampa conservata, i suoi allegati e i
   file scelti all'emissione si aprono a video (PDF, immagini, testo); «Scarica» resta accanto.
   Vedere una stampa conservata registra l'evento `SCARICATO`, come scaricarla: il file esce

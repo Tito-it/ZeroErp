@@ -97,13 +97,16 @@ SELECT v.codice_interno, v.chi_disfa, v.tabella, v.tramite,
 --   volta che un pezzo della pulizia si SPOSTA: una tabella cancellata da una
 --   funzione non elencata risulterebbe «non nominata», un rosso per il motivo
 --   sbagliato. Storia: 20260831-65 (fn_cancella_fondo_fattura), giro 8 di
---   brief-db-porte-aperte-dalla-sola-guc (fn_applica_cancellazione_fondo_fattura).
+--   brief-db-porte-aperte-dalla-sola-guc (fn_applica_cancellazione_fondo_fattura);
+--   20261223-92 (fn_svuota_fatture_by_ids: lo svuotamento esce dalla pulizia in
+--   un nucleo, che serve anche la procedura di recupero dei numeri).
 -- Sono plpgsql: prosrc e il testo com e scritto, coi nomi qualificati.
 CREATE TEMP TABLE tmp_corpo AS
 SELECT string_agg(p.prosrc, E'\n') AS src
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'vendite'
    AND p.proname IN ('fn_cleanup_fatture_by_ids',
+                     'fn_svuota_fatture_by_ids',
                      'fn_reset_fondi_fattura',
                      'fn_applica_cancellazione_fondo_fattura',
                      'fn_cancella_fondo_fattura');
@@ -222,14 +225,15 @@ SELECT is(
 -- Vale per i legami di secondo livello che passano dalla RIGA, stanno in
 --   un altra tabella e non hanno la cascata: quelli la pulizia deve scioglierli
 --   prima del DELETE sulle righe.
--- ⭐ Il corpo si legge SENZA I COMMENTI, e della SOLA fn_cleanup_fatture_by_ids:
+-- ⭐ Il corpo si legge SENZA I COMMENTI, e della SOLA fn_svuota_fatture_by_ids
+--   (dal 20261223-92 il DELETE sulle righe sta nel nucleo, che la pulizia chiama):
 --   coi commenti la posizione misurerebbe la prosa, e l unione di piu funzioni
 --   non ha un ordine.
 SELECT is(
   (WITH corpo AS (
      SELECT regexp_replace(p.prosrc, E'--[^\n]*', '', 'g') AS src
        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-      WHERE n.nspname = 'vendite' AND p.proname = 'fn_cleanup_fatture_by_ids')
+      WHERE n.nspname = 'vendite' AND p.proname = 'fn_svuota_fatture_by_ids')
    SELECT count(*) || '|' || COALESCE(string_agg(t.codice_interno, ', ' ORDER BY t.codice_interno)
                                        FILTER (WHERE NOT (position(t.tabella IN c.src) > 0
                                                           AND position(t.tabella IN c.src)

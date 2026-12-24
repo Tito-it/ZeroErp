@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_riporta_lotto_a_draft`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,8 @@
 >
 > * [vendite.fn_guard_passaggio_lotto](/dbzero/vendite/funzioni/fn_guard_passaggio_lotto) — il permesso del passaggio verso la bozza
 > * [vendite.fn_cleanup_fatture_by_ids](/dbzero/vendite/funzioni/fn_cleanup_fatture_by_ids) — la pulizia, riservata
-> * [vendite.fn_cambia_stato_lotto](/dbzero/vendite/funzioni/fn_cambia_stato_lotto) — il verbo che scrive lo stato del lotto, dopo la pulizia
+> * [vendite.fn_lotto_riapri_in_bozza](/dbzero/vendite/funzioni/fn_lotto_riapri_in_bozza) — il nucleo che riapre il lotto, dopo la pulizia
+> * [vendite.fn_cambia_stato_lotto](/dbzero/vendite/funzioni/fn_cambia_stato_lotto) — il verbo dei passaggi manuali del lotto
 > * [vendite.fn_annulla_lotto_da_draft](/dbzero/vendite/funzioni/fn_annulla_lotto_da_draft) — la sorella, che chiude il lotto
 > * [vendite.fn_elimina_fattura_da_lotto](/dbzero/vendite/funzioni/fn_elimina_fattura_da_lotto) — la stessa cosa, su una fattura sola
 >
@@ -69,6 +70,14 @@ uscire. Lo stato che il verbo scrive dopo, con
 guard di transizione del lotto.
 
 ---
+
+### La riapertura è un pezzo in comune
+
+Dal 24 dicembre 2026 la parte finale — le corse dei task ad `ANNULLATO`, lo stato iniziale, lo stato operativo
+`APERTO`, `riaperto_il` e l'evento `LOTTO_RIAPERTO` nel giornale — sta nel nucleo
+[`vendite.fn_lotto_riapri_in_bozza`](/dbzero/vendite/funzioni/fn_lotto_riapri_in_bozza), che serve anche la
+procedura di recupero dei numeri. Per chi chiama non cambia niente: stessi argomenti, stessi contatori, stesso
+evento. Il permesso si chiede una volta sola, qui, prima della pulizia.
 
 ### Perché le fatture si cancellano invece di riaprirsi
 

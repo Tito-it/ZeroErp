@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `documenti.documenti_generati_eventi`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -43,7 +43,12 @@ Gli eventi si aggiungono e basta: non si modificano e non si cancellano. Una cor
 * `INVIATO_EMAIL` — la stampa è stata allegata a una mail arrivata a un esito finale. L'esito dell'evento è quello
   della mail: `OK` spedita, `WARN` solo simulata, `KO` fallita a tentativi esauriti, col motivo nel messaggio. Lo
   scrive il verbo che registra l'esito della mail, uno per stampa e per tentativo, e il dettaglio porta il
-  riferimento alla riga del registro delle mail. Un tentativo che verrà riprovato non lascia eventi.
+  riferimento alla riga del registro delle mail. Un tentativo che verrà riprovato non lascia eventi;
+* `SUPERATO` — la stampa non rappresenta più il suo documento: la procedura di recupero dei numeri
+  ([`vendite.fn_recupera_numeri_fatture`](/dbzero/vendite/funzioni/fn_recupera_numeri_fatture)) ha liberato il
+  numero della fattura. La stampa resta, con la sua storia; il dettaglio porta il recupero, la fattura e il numero
+  che la stampa portava. Una stampa lo prende una volta sola: se la stessa fattura passa da un secondo recupero,
+  la stampa già superata non riceve un altro evento.
 
 Un file rimasto nello storage senza registrazione non è un evento: nasce proprio quando la stampa non esiste, e un
 evento appartiene sempre a una stampa. Il backend lo registra nel log applicativo.
@@ -98,6 +103,7 @@ policy prima ancora della foreign key.
 * 2026-09-10 — la tabella entra nel perimetro delle aziende.
 * 2026-11-15 — esce `STORAGE_ORPHAN`, che nessuno poteva scrivere; i due rifiuti passano al building block comune.
 * 2026-12-20 — si aggiunge `INVIATO_EMAIL`.
+* 2026-12-24 — si aggiunge `SUPERATO`, scritto dal recupero dei numeri di fattura.
 
 ---
 

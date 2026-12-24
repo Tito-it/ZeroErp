@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -291,13 +291,20 @@ lotto si numera, si riporta in bozza, si annulla mentre è in bozza; da lì part
 fattura resta solo la ristampa. Lotto e fattura condividono vocabolario e matrice
 ([`config.stati_doc_fiscale_transizioni`](/dbzero/config/tabelle/stati_doc_fiscale_transizioni), coi
 passaggi solo del lotto e solo della fattura). I passaggi manuali del lotto li scrive il suo verbo,
-[`vendite.fn_cambia_stato_lotto`](/dbzero/vendite/funzioni/fn_cambia_stato_lotto), chiamato da
-«riporta in bozza» e dall'annullo dopo la loro pulizia; l'avanzamento negli step lo scrive il giro della
+[`vendite.fn_cambia_stato_lotto`](/dbzero/vendite/funzioni/fn_cambia_stato_lotto), chiamato
+dall'annullo dopo la sua pulizia; l'avanzamento negli step lo scrive il giro della
 pipeline, [`vendite.fn_lotto_proietta_stato_step`](/dbzero/vendite/funzioni/fn_lotto_proietta_stato_step);
 la fattura cambia stato dal suo verbo,
-[`vendite.fn_fattura_proietta_stato`](/dbzero/vendite/funzioni/fn_fattura_proietta_stato), che oggi chiama
-solo la pipeline (tutti i passaggi della fattura sono di processo). Il permesso di «numera» si chiede quando
+[`vendite.fn_fattura_proietta_stato`](/dbzero/vendite/funzioni/fn_fattura_proietta_stato), che chiama
+solo la pipeline. Il permesso di «numera» si chiede quando
 l'operatore preme il pulsante; il lavoro accodato scrive come passaggio di processo.
+
+Il **ritorno in bozza** del lotto ha una sede sola,
+[`vendite.fn_lotto_riapri_in_bozza`](/dbzero/vendite/funzioni/fn_lotto_riapri_in_bozza): la chiamano «riporta
+in bozza» e il recupero dei numeri, ognuno dopo aver chiesto il suo permesso. Il recupero dei numeri
+([Fatturazione](/guide/fatturazione)) è il solo caso in cui una **fattura** torna in bozza: nella matrice ha
+tre passaggi suoi, manuali e senza pulsante. Sono manuali perché il verbo di processo della fattura non li
+deve poter scrivere: li scrive solo la procedura.
 
 **Le origini della fattura.** Sulla fattura si citano i documenti a monte che il cliente riconosce — la
 bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito la fattura che corregge e

@@ -1,6 +1,6 @@
 # Guida — Numerazione dei documenti e codici automatici
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Destinatari**: chiunque debba capire come nasce un numero o un codice in ZeroErp: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -378,12 +378,20 @@ documento numerato non scendono, e la data non si svuota: la seconda è il
 pavimento del cancello di cronologia (§6.3). Il contatore non si cancella e non
 si sposta su un altro registro, anno o serie. Ne discende che un registro che ha
 numerato non si cancella. La regola la tiene la tabella, non solo il motore che
-numera: vale anche per una scrittura che dal motore non passa. Una fattura
-numerata per errore si ripara senza toccare il contatore
-([Fatturazione](/guide/fatturazione)).
+numera: vale anche per una scrittura che dal motore non passa.
 
-⚠️ **Ne discende una conseguenza da conoscere:** un contatore non torna mai
-indietro, quindi allinearlo lascia dei buchi nella progressione — i numeri fra
+⭐ **Una sola eccezione: il recupero dei numeri di fattura.** Finché una fattura
+numerata non è partita per lo SDI, il suo numero lo conosce solo l'azienda. La
+procedura di recupero ([Fatturazione](/guide/fatturazione)) libera una **coda**
+di numeri, dall'ultimo consegnato all'indietro, e fa scendere il contatore al
+numero prima della coda, con la data dell'ultima fattura che resta numerata. I
+numeri liberati tornano ai documenti successivi: nella sequenza non resta un
+buco. Vale solo per i registri delle fatture, solo dall'interno della procedura,
+e il contatore non scende mai sotto il suo seme. Ogni recupero lascia una
+traccia che non si cancella.
+
+⚠️ **Ne discende una conseguenza da conoscere:** fuori dal recupero un contatore
+non torna mai indietro, quindi allinearlo lascia dei buchi nella progressione — i numeri fra
 l'ultimo davvero emesso e il massimo storico. È il prezzo accettato, ed è molto
 più basso di un numero doppio.
 

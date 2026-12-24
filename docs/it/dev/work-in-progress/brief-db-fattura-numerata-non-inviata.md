@@ -1,6 +1,51 @@
 # Brief DB — La fattura numerata e non ancora inviata
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-23, dopo l'apply del passo 2
+## ⏭️ Chi riparte — aggiornato al 2026-12-24, dopo l'apply del passo 3 (il verbo)
+
+**Riparte: Tid**, col via al passo 4. **Il passo 3 è applicato** (Tid, 2026-12-24): changeSet
+`20261223-87 … -99` su dbdev coi mirror dei quattro CSV, verifica critica fatta, pgTAP verdi dal runner come
+applicazione (compresi i casi 8, 9 e 10 del file nuovo: le porte sono chiuse all'app), doc rigenerata,
+**committato**. Il dettaglio è nel §11.6, con l'esito nel §11.6 «Esito dell'apply».
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | Tid | il via al passo 4 | §5 | — |
+| 2 | sessione DB | passo 4, con proposta in chat: guard su `fatture_sdi` (D-13), stato SDI «in invio» (S-6), il motivo che ferma la mail del PDF superato (S-4), guide documenti-e-stampe e gestione-mail | §5 | 1 |
+| 3 | team BE/FE | K-9a, K-9b (dopo l'apply: ora), con K-5 … K-8 ancora aperte | §11.6, §9 | — |
+| 4 | sessione DB | passo 5: la richiesta al team BE/FE (lista della procedura, chiamata del verbo: K-9d) | §5 | 2 |
+
+**Decisioni aperte di Tid:** nessuna. Le due scelte fatte scrivendo (§11.6: la forma del pezzo 4 col building
+block, e R-1 che guarda il lotto) sono passate dalla verifica e dall'apply senza richiesta di cambio.
+**Da committare:** niente.
+
+⚠️ Superato dal blocco qui sopra (2026-12-24), resta come storia del giro:
+
+### Dopo la verifica critica del passo 3
+
+**Riparte: Tid**, con l'apply. **Il passo 3 è scritto, verificato (`/verifica-db`, 2026-12-24) e provato sullo
+scratch, non applicato e non committato**: changeSet `20261223-87 … -99`, quattro CSV, un pgTAP nuovo e cinque
+adeguati, due sedi dei grant, guide e pagine `manual/`. Il dettaglio, con le scelte fatte scrivendo e ciò che la
+prova sullo scratch **non** ha potuto vedere, è nel §11.6; l'esito della verifica, con una correzione al verbo e i
+comandi nell'ordine, è nel §11.6 «Verifica critica».
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | Tid | apply di `-87 … -99` coi mirror dei quattro CSV | §11.6 «Verifica critica», comandi | — |
+| 2 | Tid | i pgTAP dal runner, come applicazione: prima di tutto i casi 8, 9 e 10 del file nuovo | §11.6 «Verifica critica» | 1 |
+| 3 | Tid | doc auto-generata rigenerata | — | 2 |
+| 4 | sessione DB | baseline B-7 per le righe del giro, se la misura le legge | `scripts/codici-errore-baseline.sh` | 3 |
+| 5 | team BE/FE | K-9, con K-5 … K-8 ancora aperte | §11.6, §9 | 3 |
+| 6 | sessione DB | passo 4, con proposta in chat | §5 | via di Tid |
+
+**Decisioni aperte di Tid:** nessuna che fermi l'apply. Due scelte fatte scrivendo restano da guardare (§11.6: la
+forma del pezzo 4, e R-1 che guarda il lotto). **Da committare:** tutto il passo 3.
+
+Per l'apply servono i mirror di quattro CSV (`stati_doc_fiscale_transizioni`, `codici_errore`,
+`messaggi_errore`, `eventi_dominio`) e, dopo, la doc rigenerata. Al team BE/FE va K-9 (§11.6). Poi il passo 4.
+
+⚠️ Superato dal blocco qui sopra (2026-12-24), resta come storia del giro:
+
+### Dopo l'apply del passo 2
 
 **Riparte: Tid**, col range dei changeSet per il verbo. **Il passo 2 è applicato** (Tid, 2026-12-23):
 `20261223-72 … -75` su dbdev coi mirror dei cinque CSV, verifica critica fatta, pgTAP verdi, doc rigenerata,
@@ -12,6 +57,8 @@ misura non legge `E_RECUPERO_TRACCIA_IMMUTABILE` (lo solleva un trigger generico
 §8.4, «Note per il verbo»). Il verbo porta con sé: la riga dell'azione nella guida dei permessi §2.3, il commento
 «ammette 1:N» nel guard di coerenza del lotto (§10.1, debito dichiarato), le guide contraddette in testata
 (numerazione §6.7, cruscotti §7.2, iva-risolutore-di-riga).
+
+**Proposta del verbo (§11) accolta da Tid il 2026-12-23, R-1 … R-5 come da proposta, range `20261223-87 … -99`: la sessione DB scrive.**
 
 **V-P2-1 decisa (Tid, 2026-12-23): l'unicità di coppia del ponte resta.** **Range del verbo: da `20261223-87`**
 (Tid, 2026-12-23). **Aperto fuori dal DB**: K-5, K-6, K-7 e K-8, al team BE/FE.
@@ -1002,9 +1049,17 @@ chiedevano una scelta di Tid: C-1, C-2 e C-3, decise il 2026-12-23.
     pgTAP verdi, doc rigenerata, committato** (2026-12-23). Dettaglio nel §10.1: l'azione
     `recupera_numeri_fatture` (S-8), `vendite.recuperi_numeri` e `vendite.recuperi_numeri_fatture` (C-3), l'unicità
     su `fatturazione_lotti_fatture.fattura_id` (D-8, P-5).
-  * [ ] Il resto (prossimo passo: il verbo, con proposta in chat): verbo, porte (D-3, D-9, D-10), le due righe nuove del lotto nella matrice (D-8), la pulizia che svuota le fatture senza cancellarle e porta lotto e fatture in bozza (D-6, C-1, C-2), la tabella della traccia (C-3), guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), l'evento «superato» del PDF col suo motivo di blocco della mail (S-4), l'avviso del PDF scaricato nella domanda (S-6), l'avviso del titolo sopra il tetto (S-3), l'azione di permesso della procedura (S-8)
+  * [x] **Il verbo** (2026-12-24; R-1 … R-5 accolte da Tid il 2026-12-23, numeri `20261223-87 … -99`). Scritto e
+    provato sullo scratch. ✅ **Applicato da Tid su dbdev, verifica critica fatta, pgTAP verdi dal runner, doc
+    rigenerata, committato** (2026-12-24). Dettaglio nel §11.6: la porta e i tre guard (D-3,
+    D-9, D-10), l'evento `SUPERATO` (S-4, R-3), i due nuclei e i verbi che li chiamano (D-6, C-1, C-2, R-4), il
+    verbo con l'elenco atteso (R-2), la testata vuota che esce dal lotto (R-1), le cinque righe della matrice
+    (D-8, R-5).
+  * [ ] Il resto (passo 4): guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), il motivo che ferma la
+    mail del PDF superato (S-4). ⚠️ La riga qui sotto è quella di prima del passo 3, e resta come storia: verbo, porte (D-3, D-9, D-10), le due righe nuove del lotto nella matrice (D-8), la pulizia che svuota le fatture senza cancellarle e porta lotto e fatture in bozza (D-6, C-1, C-2), la tabella della traccia (C-3), guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), l'evento «superato» del PDF col suo motivo di blocco della mail (S-4), l'avviso del PDF scaricato nella domanda (S-6), l'avviso del titolo sopra il tetto (S-3), l'azione di permesso della procedura (S-8)
 * [ ] Richiesta al team BE/FE: la mail dopo lo SDI, la lista della procedura, il rifiuto dell'invio SDI su una fattura senza numero, il pannello dei legami, lo stato «in invio» scritto e confermato prima della chiamata allo SDI (S-6)
-* [ ] Guide aggiornate: fatturazione, numerazione §6.7, cruscotti-fatturazione §7.2, iva-risolutore-di-riga (D-10), e l'esito delle guide aggiunte in testata; documenti-e-stampe e gestione-mail per il PDF superato (S-4)
+* [x] Guide aggiornate col verbo (2026-12-24): fatturazione, numerazione §6.7, cruscotti-fatturazione §7.2, iva-risolutore-di-riga (D-10), permessi §2.3, documenti-e-stampe (l'evento `SUPERATO`), modello-documento-di-vendita. Esiti nel §11.6
+* [ ] Guide del passo 4: documenti-e-stampe e gestione-mail per il motivo che ferma la mail del PDF superato (S-4)
 * [ ] Secondo giro, la strada A (S-7): analisi, poi il verbo; al team BE/FE la rigenerazione delle righe sul posto
 
 ## 6. Seconda analisi critica (2026-12-22)
@@ -1538,4 +1593,310 @@ dbdev e dello scratch fermi a `20261223-76`).
 | # | Che cosa | File | Quando |
 | --- | --- | --- | --- |
 | K-8 | Rigenerare il file generato degli errori: entra `E_RECUPERO_TRACCIA_IMMUTABILE`. ⚠️ Il ponte lotto–fattura ha un vincolo nuovo: un `INSERT` che mette una fattura in un secondo lotto riceve `23505` su `uq_fatturazione_lotti_fatture_fattura`. Censito in sola lettura: nel backend lo scrive direttamente solo una fixture (`apps/vendite/tests/db/test_lotto_soggetto_da_verificare_db.py`), che mette una fattura in un lotto. L'azione nuova `recupera_numeri_fatture` non ha ancora un endpoint: arriva col passo 5 | `backend/apps/core/services/error_policies_generated.py` | dopo l'apply |
+
+
+## 11. Proposta del passo 3 — il verbo (2026-12-23)
+
+Presentata in chat a Tid il 2026-12-23. **Niente è scritto**: gli YAML partono col suo ok. I fatti sono di
+**struttura** (corpi delle funzioni, trigger, matrice e vincoli letti su dbdev il 2026-12-23).
+
+### 11.1 Che cosa esiste già, e che cosa il verbo riusa
+
+* **La domanda** (`vendite.fn_recupero_fatture_insieme`) dà insieme, contatori, motivi e avvisi: il verbo la
+  richiama, non ne riscrive le regole.
+* **La forma del verbo**: `vendite.fn_riporta_lotto_a_draft` (DEFINER, utente di sessione, GUC spente in testa,
+  perimetro con `script.fn_scope_ef_via`, lucchetti dopo i guard).
+* **La scrittura dello stato**: `script.fn_doc_scrivi_stato`, dalla porta «solo dal verbo»; la matrice la giudicano i
+  guard di transizione del lotto e della fattura.
+* **La forma della porta**: `vendite.fn_porta_reset_lotto_aperta` (GUC interruttore + proprietario).
+* **La pulizia** (`vendite.fn_cleanup_fatture_by_ids`) e il suo ordine (ripristino prima della cancellazione); il
+  reset dei fondi; la liberazione delle attività.
+* **La traccia**: `vendite.recuperi_numeri`, `vendite.recuperi_numeri_fatture` (passo 2).
+
+### 11.2 Fatti trovati, che decidono la forma
+
+* `vendite.fn_fattura_proietta_stato` (eseguibile dall'applicazione) scrive ogni riga **di processo** della matrice
+  e rifiuta le manuali. Le righe nuove della fattura verso la bozza devono quindi essere **manuali**: così le
+  scrive solo un verbo DEFINER con `fn_doc_scrivi_stato`, cioè il recupero.
+* `script.fn_available_actions_lotto` mostra un pulsante per ogni riga manuale del lotto che ha `action_key` nel
+  `meta`. Le due righe nuove del lotto nascono **senza** `action_key`: nessun pulsante.
+* `vendite.fn_check_fondo_cancellabile` dà `FIGLIA_CONGELATA` senza porte: conferma C-2, la fattura va in bozza
+  **prima** della pulizia.
+* La pulizia, tenendo la testata, deve cancellare **a mano** ciò che oggi va via in cascata con la fattura (rate,
+  indirizzi, atti, elenco delle rettifiche, coda di stampa), e azzerare `arrotondamento_attuale`: lo storno dal
+  saldo è già fatto, e una seconda pulizia lo rifarebbe.
+* `vendite.fn_assign_numero_fattura` rifiuta una fattura senza righe (`E_FATTURA_SENZA_RIGHE`): la testata che la
+  rigenerazione non ritrova **ferma la numerazione del lotto**. È il punto R-1.
+* `anno` della fattura lo scrive la numerazione: tolto il numero resta, e la rinumerazione lo riscrive.
+* Il verbo legge da proprietario, senza RLS: l'insieme lo vede intero, e il perimetro lo controlla lui su ogni
+  lotto e ogni fattura (fuori perimetro: la stessa risposta della domanda, «sequenza non intera»).
+
+### 11.3 I pezzi (range chiesto: `20261223-87 … -99`)
+
+⚠️ La tabella è quella della proposta. Che cosa è diventato ogni pezzo, col numero del suo changeSet, è nel §11.6.
+
+| # | Oggetto | Che cosa fa |
+| --- | --- | --- |
+| 1 | `vendite.fn_porta_recupero_numeri_aperta(regclass)` | la porta: GUC `zeroerp.recupero_numeri_fatture` accesa **e** chi scrive è il proprietario. Un pass, tre guard |
+| 2 | `vendite.trgfn_fatture_guard_numero_fiscale` | con la porta lascia passare **solo** `numero` → NULL, a registro, anno e serie fermi. Restano vietati la DELETE e ogni altro cambio (D-9) |
+| 3 | `vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra` | con la porta il contatore scende, ma solo su un registro di fatture e mai sotto il seme (D-3, D-5, D-7) |
+| 4 | guard proprio sul registro del plafond, al posto del generico | con la porta lascia la sola DELETE dei movimenti di un documento (non le forzature); UPDATE sempre rifiutato (D-10) |
+| 5 | vocabolario eventi del documento generato | entra `SUPERATO` (S-4); il motivo che ferma la mail resta al passo 4 |
+| 6 | matrice `config.stati_doc_fiscale_transizioni` (CSV) | lotto: DEFINITIVA → DRAFT, INVIATA → DRAFT; fattura: EMESSA → DRAFT, DEFINITIVA → DRAFT, INVIATA → DRAFT. Tutte manuali, azione `recupera_numeri_fatture`, senza pulsante |
+| 7 | `vendite.fn_svuota_fatture_by_ids` + `fn_cleanup_fatture_by_ids` che lo chiama | il nucleo comune: storno, fondi, attività, note, riepiloghi, righe, diario, satelliti. La pulizia di oggi = nucleo + ponte + testata. Il guard dei legami resta **dentro** il nucleo, con la regola (`PULIZIA` o `RECUPERO`) come argomento |
+| 8 | `vendite.fn_lotto_riapri_in_bozza` + `fn_riporta_lotto_a_draft` che lo chiama | il nucleo del lotto: corse dei task ad ANNULLATO, stato, `stato_operativo` APERTO, `riaperto_il`, evento nel giornale |
+| 9 | `vendite.fn_recupera_numeri_fatture` | il verbo |
+| 10 | catalogo errori, GRANT, pgTAP, pagine `manual/`, guide | — |
+
+### 11.4 Il verbo, passo per passo
+
+`vendite.fn_recupera_numeri_fatture(registro, anno del contatore, serie, numero_da, motivo, fatture attese)`,
+`SECURITY DEFINER`, una transazione.
+
+1. Utente di sessione; spegne le GUC delle porte; parametri; permesso `recupera_numeri_fatture`.
+2. Prima lettura della domanda, per sapere quali contatori bloccare.
+3. Lucchetto `fn_blocca_sequenza_progressivo` su **ogni** contatore, in ordine fisso; `FOR UPDATE` su lotti,
+   fatture e tentativi SDI, in ordine di id (D-13).
+4. Seconda lettura della domanda, sotto i lucchetti: è quella che vale. Rifiuta se non è liberabile (primo motivo),
+   se qualcosa è fuori perimetro, o se l'insieme non è quello atteso (R-2).
+5. Scrive la **traccia**, a dati ancora intatti: testata, fatture, contatori, avvisi, movimenti di plafond.
+6. Segna `SUPERATO` i PDF; toglie le richieste di stampa in coda.
+7. Cancella i tentativi SDI `DA_INVIARE` coi loro eventi, e svuota lo stato SDI del ponte.
+8. Cancella i movimenti di plafond: le restituzioni prima dei consumi.
+9. Toglie il numero; fa scendere contatore e ultima data (la data più alta fra le fatture che restano numerate,
+   letta da proprietario).
+10. Porta le fatture in bozza, poi le svuota col nucleo (regola `RECUPERO`): le testate restano nel lotto.
+11. Riapre i lotti in bozza col nucleo del lotto; evento `LOTTO_NUMERI_RECUPERATI`.
+12. Restituisce l'id del recupero, i lotti, le fatture e i contatori prima e dopo.
+
+### 11.5 I punti per Tid
+
+✅ **Decisi tutti e cinque da Tid il 2026-12-23: come da proposta.** Range accolto: `20261223-87 … -99`.
+
+* **R-1 — La testata che la rigenerazione non ritrova.** Resta vuota nel lotto e ferma la numerazione
+  (`E_FATTURA_SENZA_RIGHE`). Non si può cancellare (ha il PDF superato).
+  * **Proposta**: si **sgancia dal lotto**. Resta una fattura in bozza, vuota, fuori da ogni lotto, col suo PDF
+    superato; il lotto prosegue. Lo fa il database quando il lotto esce dalla bozza, per le sole testate senza
+    righe. In un changeSet suo, nello stesso giro.
+  * Alternativa: lo fa l'operatore, con «elimina fattura dal lotto» che su una testata col PDF sgancia invece di
+    cancellare.
+* **R-2 — Il verbo riceve l'elenco delle fatture che l'operatore ha visto.** Fra la domanda e la conferma un altro
+  lotto può numerare, e la coda si allunga: senza l'elenco il verbo libererebbe fatture mai mostrate.
+  * **Proposta**: elenco obbligatorio; se sotto i lucchetti l'insieme è diverso, rifiuto con un codice suo
+    («l'insieme è cambiato, ricontrolla»).
+* **R-3 — L'evento `SUPERATO` entra col verbo**, non al passo 4: un verbo che libera il numero e lascia il PDF
+  spedibile è a metà. Al passo 4 resta il motivo che ferma la mail.
+* **R-4 — Due corpi vivi cambiano**: `fn_cleanup_fatture_by_ids` e `fn_riporta_lotto_a_draft` passano a chiamare i
+  due nuclei (regola del 2: niente seconda copia nel verbo). ⚠️ `fn_riporta_lotto_a_draft` l'ha appena toccata
+  l'altra sessione (`fn_scope_ef_via`): parto dal corpo vivo al momento della scrittura.
+* **R-5 — Residuo dichiarato sulle due righe del lotto**: chi ha il permesso del recupero può chiamare il verbo
+  generico `fn_cambia_stato_lotto` su un lotto DEFINITIVA. Lo ferma il controllo di coerenza a fine transazione
+  (le fatture non sono in bozza). Passa solo un lotto senza fatture, dove non c'è niente da disfare.
+
+### 11.6 Che cosa è scritto (2026-12-24)
+
+**Stato: applicato da Tid su dbdev il 2026-12-24 e committato** (esito in fondo, «Esito dell'apply»). Ciò che
+segue è il racconto della scrittura e della prova sullo scratch (`zeroerp_ruoli`), in `ROLLBACK`.
+
+#### I changeSet
+
+| # | File | Che cosa fa |
+| --- | --- | --- |
+| `-87` | `20_code/vendite/…create-fn-porta-recupero-numeri-aperta` | la porta: GUC `zeroerp.recupero_numeri_fatture` accesa **e** proprietario della tabella |
+| `-88` | `20_code/vendite/…update-trgfn-fatture-guard-numero-fiscale-porta-recupero` | a porta aperta passa il solo `numero` → NULL |
+| `-89` | `20_code/vendite/…update-trgfn-progressivi-guard-non-arretra-porta-recupero` | a porta aperta il contatore scende, solo su un registro di fatture e mai sotto il seme |
+| `-90` | `20_code/anagrafiche/…update-trigger-soggetti-titoli-iva-movimenti-append-only-porta-recupero` | il registro del plafond: due trigger sul building block, quello della DELETE con la porta nel `WHEN` |
+| `-91` | `00_schema/documenti/…alter-documenti-generati-eventi-chk-evento-superato` | l'evento `SUPERATO` nel CHECK |
+| `-92` | `20_code/vendite/…create-fn-svuota-fatture-by-ids` | il nucleo che svuota le fatture, regola `PULIZIA` o `RECUPERO` |
+| `-93` | `20_code/vendite/…update-fn-cleanup-fatture-by-ids-chiama-il-nucleo` | la pulizia = nucleo + ponte + testata |
+| `-94` | `20_code/vendite/…create-fn-lotto-riapri-in-bozza` | il nucleo che riapre il lotto |
+| `-95` | `20_code/vendite/…update-fn-riporta-lotto-a-draft-chiama-il-nucleo` | «riporta in lavorazione» chiama il nucleo |
+| `-96` | `20_code/vendite/…create-fn-recupera-numeri-fatture` | **il verbo** |
+| `-97` | `20_code/vendite/…update-fn-lotto-proietta-stato-step-sgancia-testate-vuote` | R-1 |
+| `-98` | `90_end/…revoke-nuclei-del-recupero-numeri` | i due nuclei riservati al proprietario (con le voci nel loop `20260205-41` e in `provision_zeroerp.sql`) |
+| `-99` | `20_code/vendite/…update-trgfn-lotto-fatture-guard-stato-coerente-un-lotto-solo` | il ramo della fattura legge il suo solo lotto (debito del §10.1) |
+
+**CSV** (mirror all'apply): `stati_doc_fiscale_transizioni` (id 12–16), `codici_errore` e `messaggi_errore`
+(`E_RECUPERO_INSIEME_CAMBIATO`, `E_RECUPERO_MOTIVO_OBBLIGATORIO`, id 1756–1757), `eventi_dominio`
+(`LOTTO_NUMERI_RECUPERATI`, `LOTTO_TESTATE_SGANCIATE`).
+
+#### Scelte fatte scrivendo, da guardare nella verifica
+
+* ⚠️ **Il pezzo 4 ha una forma diversa dalla proposta.** La proposta diceva «guard proprio sul registro del
+  plafond, al posto del generico». Scrivendolo è emerso che la copia dedicata del «rifiuta sempre» su questa
+  tabella era già stata ritirata a favore del building block, e un pgTAP lo presidia
+  (`documenti/test-documenti-stampa-e-storia-v1`, 14 e 15). Il building block resta la sola sede del rifiuto: il
+  trigger si divide in due, e quello della DELETE ha la porta nel `WHEN`. Il comportamento è quello deciso (D-10):
+  UPDATE sempre rifiutato, DELETE solo per il movimento di un documento e solo a porta aperta. **Se Tid preferisce
+  il guard proprio, cambia solo `-90`.**
+* **R-1 guarda il lotto, non la singola testata.** Esce dal lotto ogni fattura senza righe di un lotto che ha una
+  traccia di recupero (`recuperi_numeri_fatture.lotto_id`). Con «solo le testate presenti nella traccia» restava
+  fuori la fattura del lotto che non era numerata: il recupero svuota anche lei, e vuota fermerebbe la numerazione
+  allo stesso modo.
+* **Le righe nuove della matrice sono manuali e senza pulsante.** Manuali perché il verbo di processo della
+  fattura (`fn_fattura_proietta_stato`, eseguibile dall'app) scrive le righe di processo e rifiuta le manuali;
+  senza `action_key` perché `fn_available_actions_lotto` mostra un pulsante solo dove c'è.
+* **Il nucleo del lotto scrive lo stato con `script.fn_doc_scrivi_stato`**, non con `fn_cambia_stato_lotto`: in
+  «riporta in lavorazione» sparisce la seconda richiesta dello stesso permesso (lo chiede il verbo, una volta,
+  prima della pulizia). Il lotto fermo a metà (EMESSA) torna in bozza dal recupero sulla riga che esiste già, che
+  porta `numera_fatture_lotti`: il recupero chiede la sua azione nel verbo, non quella della riga.
+* **Nel log dell'errore dei legami il nome della funzione è `fn_svuota_fatture_by_ids`** (prima
+  `fn_cleanup_fatture_by_ids`): il guard sta nel nucleo.
+* **I codici evento hanno un catalogo** (`config.eventi_dominio`): i due nuovi sono dichiarati lì. Nella proposta
+  non c'erano.
+* **Il verbo conta sui controlli differiti.** A metà della transazione lotto e fatture non sono
+  coerenti (prima le fatture in bozza, poi il lotto): il controllo di coerenza, differito, li trova allineati alla
+  fine. È così per ogni passo del giro. Il pgTAP, che tiene i vincoli immediati, chiama il verbo in un'unità di
+  lavoro differita.
+* **Difetti miei trovati dalla prova e corretti**: `-95` era composto dal corpo di *rollback* di `-83` (le due
+  funzioni di perimetro ritirate da `-85`): rifatto sul corpo vivo. Nel verbo un cast con `%TYPE`, che in
+  un'espressione non esiste.
+
+#### Che cosa è provato, e che cosa no
+
+* `scripts/prova_changeset.py` sui tredici changeSet insieme, coi CSV simulati: estratto eseguito per intero,
+  catalogo identico prima e dopo.
+* `db/pgtap/vendite/test-recupera-numeri-fatture-v1.sql` (28 asserzioni): **25 verdi**. Coperti: i cinque rifiuti
+  del verbo, il recupero su un lotto DEFINITIVA, la traccia, il PDF superato, il tentativo SDI cancellato, il
+  plafond cancellato e copiato, il giornale, le porte spente all'uscita, R-1, il numero che si ridà, un lotto fermo
+  a metà insieme a uno definitivo, una fattura con riga, lucchetto e aggancio che libera la sua attività.
+* ⛔ **I test 8, 9 e 10 sono rossi nella prova, e lì non possono essere verdi.** Dicono che con la GUC accesa
+  dall'applicazione il numero non si toglie, il contatore non scende e il movimento di plafond non si cancella.
+  La prova gira da proprietario, e dal proprietario la porta si apre: è il disegno. **Sono da leggere nella corsa
+  di Tid col runner, come applicazione.** Se lì fossero rossi, la porta è aperta all'app: è il controesempio di
+  D-9, e si ferma tutto.
+* Non provate, e dichiarate nel file: le due regole che i guard tengono anche a porta aperta (la numerata non si
+  cancella, il contatore non scende sotto il seme). La porta la apre solo il proprietario, e il verbo non fa mai
+  nessuna delle due scritture.
+* Regressione su 62 pgTAP vicini: cinque raccontavano il contratto di prima e sono adeguati
+  (`test-fattura-lotto-al-modello-v1`, `test-porta-reset-lotto-e-fondo-v1`,
+  `test-cleanup-fattura-copertura-figlie-v1`, `anagrafiche/test-stiva-movimenti-annullo-v1`,
+  `script/test-rubinetto-primo-motivo-v1`); gli altri sono uguali con e senza l'estratto.
+* `plpgsql_check` sulle funzioni nuove: pulito. `pre-commit` sui file del giro: verde, tranne `check-i18n-keys`,
+  rosso per le chiavi già chieste (K-4, K-5) e per le due di K-9.
+
+#### Le guide
+
+| Guida | Esito |
+| --- | --- |
+| fatturazione | indietro → aggiornata: il recupero ha il gesto, la testata che esce dal lotto, le porte, i due nuclei |
+| numerazione-documenti-e-codici §6.7 | **contraddetta** («un contatore va solo avanti»): revoca dichiarata, decisa da Tid (D-3). Scritta come unica eccezione |
+| iva-risolutore-di-riga | **contraddetta** (registro «solo aggiunte»): revoca dichiarata, decisa da Tid (D-10). Scritta come unica eccezione |
+| architettura-permessi §2.3 | indietro → aggiunta la riga dell'azione |
+| cruscotti-fatturazione §7.2 | indietro → la numerazione ha una via di ritorno, straordinaria |
+| documenti-e-stampe | indietro → l'evento `SUPERATO` |
+| modello-documento-di-vendita | indietro → aggiornata: il ritorno in bozza del lotto ha una sede sola, e la fattura ha tre passaggi manuali suoi, del solo recupero |
+| gestione-dei-pagamenti, audit, automazione-db, multi-face-auth, integrazione-ai, pgtap | coerenti |
+| Messaggi-di-Errore-e-Generazione-Log, sorgente-polimorfa, righe-del-documento, gestione-commesse | coerenti (aggiunte dalla verifica: lo script le trova sui file del giro, per `vendite.event_log`, la coda di stampa e le attività; nessuna descrive ciò che il giro cambia) |
+
+#### Verifica critica (2026-12-24, `/verifica-db` in una sessione nuova)
+
+Letti i tredici changeSet, il pgTAP nuovo, i cinque adeguati, i CSV, le due sedi dei grant, guide e pagine. I sei
+corpi riscritti (`-88`, `-89`, `-93`, `-95`, `-97`, `-99`) sono stati confrontati col corpo vivo su dbdev
+(`pg_get_functiondef`): le sole differenze sono quelle dichiarate, e le proprietà fuori dal corpo coincidono.
+`-87 … -99` non risultano nel `databasechangelog` di dbdev né dello scratch.
+
+**Corretto**
+
+* **`-96`, il PDF superato due volte.** Il verbo scriveva `SUPERATO` su ogni stampa delle fatture dell'insieme. Una
+  fattura che passa da un secondo recupero porta ancora la stampa del primo, già superata: prendeva un secondo
+  evento, col numero che la fattura ha **adesso**, e il `detail` diceva «il numero che portava» di un numero che
+  quella stampa non ha mai portato. Ora l'evento si scrive solo sulle stampe che non lo hanno. pgTAP: il caso 24
+  (che è proprio un secondo recupero di FB1) asserisce `superato=1`; provato rosso sul corpo di prima, verde su
+  quello corretto. Allineati `COMMENT`, pagina `manual/` del verbo e guida della fatturazione.
+* **`documenti/manual/documenti_generati_eventi.md`** elencava il vocabolario degli eventi senza `SUPERATO`:
+  aggiunto, con la nota di migrazione.
+* **Guida della fatturazione**, passo 5 del gesto: diceva che lo svuotamento toglie «indirizzi e intestazione».
+  L'intestazione (`emittente_snapshot`, `cliente_snapshot`) resta e la riscrive la rigenerazione
+  (`vendite.fn_snapshot_intestazione_fattura` sovrascrive); si azzerano atti e importi. Corretto.
+* **Questa tabella delle guide**: aggiunte quattro guide che lo script trova e che non avevano un esito.
+
+**Censimenti fatti, senza difetti**
+
+* I satelliti in cascata dalla testata (`pg_constraint` su `vendite.fatture`): rate, indirizzi, atti, elenco delle
+  rettifiche nei due versi, coda di stampa, riepiloghi, righe, note. Il nucleo con la regola `RECUPERO` li cancella
+  tutti; `critical` lo riallinea il trigger sul diario.
+* I lettori della matrice (`prosrc` e viste): i due guard di transizione, `script.fn_doc_stato_modello` e
+  `config.fn_get_stati_doc_fiscale`. Lo stato della fattura lo scrivono solo `vendite.fn_fattura_proietta_stato`
+  (che rifiuta le righe manuali) e il verbo nuovo.
+* Il movimento di plafond di un documento non si annulla (`script.fn_check_annullo_movimento_titolo_iva`:
+  `NON_FORZATURA`), quindi la chiave `annulla_movimento_id` non può fermare la cancellazione del recupero.
+* La testata uscita dal lotto non viene ripresa da un altro lotto: `vendite.fn_get_or_create_fattura_header` cerca
+  solo fra le fatture del lotto.
+* Il ramo «lotto senza traccia: la testata vuota resta» di `-97` è coperto dal caso 1 del pgTAP: FB2 e FC1 lasciano
+  la bozza senza righe e senza traccia, e restano nel loro lotto.
+
+**Prova**
+
+* I tredici changeSet nell'ordine del migrate (`-87 … -97`, `-99`, i CSV simulati, `-98`): estratto eseguito per
+  intero, catalogo identico prima e dopo. La precondizione di `-98` sullo scratch dà 0 perché i nuclei non
+  esistono ancora: vale sul database che li ha appena creati.
+* pgTAP nuovo: 25 su 28, rossi i soli 8, 9 e 10 (dal proprietario la porta si apre).
+* Regressione su 57 pgTAP vicini, uno per volta: tutti uguali con e senza l'estratto, tranne i cinque adeguati, che
+  migliorano.
+* `pre-commit` sui file del giro: verde, tranne `check-i18n-keys` (K-4, K-5, K-9b).
+
+**Non verificato, e perché**
+
+* **I casi che dicono qualcosa solo come applicazione**, rossi sullo scratch prima e dopo: un rosso che c'era già
+  nasconde una regressione sullo stesso caso. Si leggono nella corsa col runner:
+  `test-recupera-numeri-fatture-v1` 8, 9, 10; `test-registri-progressivi-non-arretrano-v1` 12, 13, 18, 19, 20 (è il
+  pgTAP del guard riscritto da `-89`); `test-porta-reset-lotto-e-fondo-v1` 3, 7, 8;
+  `test-reset-fattura-plafond-consumato-v1` 9; `test-recupero-fatture-domanda-v1` 30.
+* **Il ramo «lotti o fatture dell'insieme fuori perimetro»** del verbo (`E_RECUPERO_SEQUENZA_NON_INTERA`): il pgTAP
+  prova il registro fuori perimetro (caso 7), non una fattura di un'altra azienda dentro un registro visibile, che
+  i guard di registro ed emittente non lasciano costruire. È un presidio, non un caso provato.
+* **Il rifiuto del nucleo con la regola `RECUPERO` su fatture non pronte**: il nucleo è riservato, e dal runner non
+  si chiama. Lo raggiunge solo un verbo rotto.
+* I mirror veri dei CSV (la prova li simula) e le voci nuove del loop dei grant e del provisioning.
+
+**Da lanciare, nell'ordine**
+
+1. Migrazione: `make db-migrate`, coi mirror dei quattro CSV. Atteso: tredici changeSet eseguiti, nessun
+   `MARK_RAN`.
+2. `make db-ci-apply`: il loop dei grant toglie `PUBLIC` dal verbo e tiene riservati i due nuclei.
+3. `scripts/testpgtap.sh db/pgtap/vendite/test-recupera-numeri-fatture-v1.sql`. Atteso: 28 su 28. ⛔ Se 8, 9 o 10
+   sono rossi, la porta è aperta all'applicazione: ci si ferma.
+4. Gli altri, attesi tutti verdi: `vendite/test-registri-progressivi-non-arretrano-v1`,
+   `vendite/test-porta-reset-lotto-e-fondo-v1`, `vendite/test-reset-fattura-plafond-consumato-v1`,
+   `vendite/test-recupero-fatture-domanda-v1`, `vendite/test-fattura-lotto-al-modello-v1`,
+   `vendite/test-cleanup-fattura-copertura-figlie-v1`, `vendite/test-riporta-lotto-a-draft-v1`,
+   `vendite/test-fatture-guard-numero-fiscale-v1`, `anagrafiche/test-stiva-movimenti-annullo-v1`,
+   `script/test-rubinetto-primo-motivo-v1`, `documenti/test-documenti-generati-eventi`,
+   `documenti/test-documenti-stampa-e-storia-v1`, `dbops/test-definer-senza-public-v1`.
+5. Doc auto-generata rigenerata; poi `scripts/codici-errore-baseline.sh` (B-7), da cui la sessione DB prende le
+   sole righe del giro.
+
+#### Esito dell'apply (2026-12-24)
+
+* **Applicato da Tid su dbdev**: i tredici changeSet `20261223-87 … -99` risultano `EXECUTED` nel
+  `databasechangelog` (letto dalla sessione DB in sola lettura), coi mirror dei quattro CSV e il loop dei grant
+  rieseguito dopo `-98`.
+* **pgTAP verdi dal runner, come applicazione** (riferito da Tid). Chiude ciò che la prova sullo scratch non poteva
+  vedere: i casi 8, 9 e 10 di `test-recupera-numeri-fatture-v1` — con la GUC accesa dall'applicazione il numero non
+  si toglie, il contatore non scende, il movimento di plafond non si cancella — e gli altri casi «solo come
+  applicazione» elencati sopra.
+* **Doc auto-generata rigenerata** dalla sessione DB prima del commit (`scripts/gen_db_docs.py`, da dbdev):
+  nell'albero non risultava. Tredici file, tutti del giro: le quattro pagine nuove (`fn_recupera_numeri_fatture`,
+  `fn_porta_recupero_numeri_aperta`, `fn_svuota_fatture_by_ids`, `fn_lotto_riapri_in_bozza`), sei funzioni
+  riscritte, la tabella `soggetti_titoli_iva_movimenti` coi due trigger, i due indici di `vendite`.
+* **Baseline B-7** (`db/baseline-codici-errore-famiglie.tsv`), le sole righe del giro, coi valori misurati su dbdev
+  in sola lettura: `E_RECUPERO_CONTATORE_NON_TROVATO` 1 → 2 punti (lo solleva anche il verbo), nuova
+  `E_RECUPERO_MOTIVO_OBBLIGATORIO` (`PARAMETRO`, 1 punto). Nessun codice del giro acquista una famiglia.
+  `E_RECUPERO_INSIEME_CAMBIATO` non compare nella misura. `E_VENDITE_CHIAMATA_NON_VALIDA` (74 → 89 punti, stesse
+  famiglie) porta anche il contributo di altri cantieri e resta com'era, come le altre righe della fotografia che
+  non sono di questo giro.
+* **Restano dichiarati come non provati** i due presidi a porta aperta (la numerata non si cancella, il contatore
+  non scende sotto il seme) e i due rami del §«Non verificato» che nessun chiamante lecito raggiunge.
+* **Aperto fuori dal DB**: K-9a e K-9b al team BE/FE, da ora; `check-i18n-keys` resta rosso finché le chiavi non
+  entrano nei locales.
+
+#### Al team BE/FE (K-9, da aggiungere alle richieste del §9)
+
+| # | Che cosa | File | Quando |
+| --- | --- | --- | --- |
+| K-9a | Rigenerare il file generato degli errori: entrano `E_RECUPERO_INSIEME_CAMBIATO` e `E_RECUPERO_MOTIVO_OBBLIGATORIO` | `backend/apps/core/services/error_policies_generated.py` | dopo l'apply |
+| K-9b | Due chiavi nei locales, italiano e inglese, per le etichette dei due eventi: `config.eventi_dominio.lotto_numeri_recuperati`, `config.eventi_dominio.lotto_testate_sganciate` | `frontend/src/locales/it.json`, `en.json` | dopo l'apply |
+| K-9c | Da sapere: nell'elenco degli eventi di una stampa compare `SUPERATO`; nel giornale del lotto compaiono `LOTTO_NUMERI_RECUPERATI` e `LOTTO_TESTATE_SGANCIATE`. Una fattura può essere una bozza vuota fuori da ogni lotto | — | — |
+| K-9d | La chiamata del verbo arriva col passo 5, con la lista della procedura. Il contratto: `vendite.fn_recupera_numeri_fatture(registro, anno, serie, numero di partenza, motivo, fatture attese)`, dove «fatture attese» sono gli id restituiti dalla domanda che l'operatore ha confermato. `E_RECUPERO_INSIEME_CAMBIATO` vuol dire «rileggi l'elenco e conferma di nuovo» | — | passo 5 |
 

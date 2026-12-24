@@ -250,6 +250,7 @@ search:
 - [fn_lotto_da_emit_batch](manual/fn_lotto_da_emit_batch.md) — (latest review 12-09-2026)
 - [fn_lotto_natura_dal_segno](manual/fn_lotto_natura_dal_segno.md)
 - [fn_lotto_proietta_stato_step](manual/fn_lotto_proietta_stato_step.md)
+- [fn_lotto_riapri_in_bozza](manual/fn_lotto_riapri_in_bozza.md) — Riapre un lotto in bozza: è l'ultimo pezzo di ogni ritorno indietro, uguale per tutti.
 - [fn_note_da_stampare](manual/fn_note_da_stampare.md)
 - [fn_numera_fattura_opz_emessa](manual/fn_numera_fattura_opz_emessa.md) — (latest review 09-02-2026) La funzione **`vendite.fn_numera_fattura_opz_emessa()`** assegna il numero fattura in modo **idempotente** e, opzionalmente, imposta lo stato documento **EMESSA** usando `codice_interno`.
 - [fn_numero_documento_fattura](manual/fn_numero_documento_fattura.md) — **È la sede unica che dice come si scrive il numero di una fattura.**
@@ -283,6 +284,7 @@ search:
 - [fn_provision_registri_famiglia](manual/fn_provision_registri_famiglia.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_push_offerta_a_contratto](manual/fn_push_offerta_a_contratto.md) — `vendite.fn_push_offerta_a_contratto` genera un **contratto in bozza** (DRAFT) da un'offerta commerciale **accettata**, copiando eccezioni, componenti e utility, e scrive sul contratto e sulle sue righe la provenienza dall'offerta.
 - [fn_push_preventivo_a_ordine](manual/fn_push_preventivo_a_ordine.md) — (latest review 08-07-2026)
+- [fn_recupera_numeri_fatture](manual/fn_recupera_numeri_fatture.md) — Libera i numeri di una **coda** di fatture numerate e mai partite per lo SDI. Le fatture tornano in bozza, vuote, nel loro lotto; i contatori scendono; i lotti si riaprono in bozza, pronti per essere rigenerati e numerati di nuovo.
 - [fn_recupero_fatture_contatore](manual/fn_recupero_fatture_contatore.md) — Legge un contatore di fatture (registro, anno, serie) e ne dice la fascia liberabile: l'ultimo numero consegnato e il seme. È il primo passo della domanda di recupero, e l'unico posto in cui si decide se un contatore si può interrogare.
 - [fn_recupero_fatture_insieme](manual/fn_recupero_fatture_insieme.md) — Risponde alla domanda «se riparto da questo numero, che cosa libero, e posso farlo?». Dato un contatore (registro, anno, serie) e un numero, restituisce l'insieme completo delle fatture che tornerebbero in bozza, i contatori che scenderebbero e, se qualcosa lo impedisce, i motivi.
 - [fn_recupero_fatture_punti_di_partenza](manual/fn_recupero_fatture_punti_di_partenza.md) — Risponde alla domanda «su questo contatore, da dove posso ripartire?». Restituisce i punti di partenza possibili, dall'ultimo numero consegnato all'indietro, ognuno con tutto ciò che libererebbe.
@@ -328,6 +330,7 @@ search:
 - [fn_split_gruppo_fatturabile_key](manual/fn_split_gruppo_fatturabile_key.md) — Il **verso inverso** di `vendite.fn_build_gruppo_fatturabile_key`: da una chiave di gruppo fatturabile torna ciò da cui è stata costruita.
 - [fn_start_commessa_push_run](manual/fn_start_commessa_push_run.md) — `vendite.fn_start_commessa_push_run` **apre** un giro dell'orchestratore push: scrive la riga in `commesse_push_log` all'inizio della corsa, in stato `IN_ESECUZIONE`, e ne restituisce l'identificativo. Quell'identificativo è ciò che il chiamante conserva per chiudere il giro quando ha finito.
 - [fn_start_lotto_task_run](manual/fn_start_lotto_task_run.md) — Apre un nuovo record runtime task su lotto in stato `IN_ESECUZIONE`.
+- [fn_svuota_fatture_by_ids](manual/fn_svuota_fatture_by_ids.md) — Svuota un gruppo di fatture e riporta indietro tutto ciò che avevano consumato: storno dell'arrotondamento, fondi, attività fatturate (che tornano libere), note, riepiloghi, righe, diario. **Non cancella la testata**, e non tocca il legame col lotto: questo lo decide chi chiama.
 - [fn_sync_contabili_fondo_fattura](manual/fn_sync_contabili_fondo_fattura.md) — Porta i fondi fattura assegnati a una fattura figlia nella distinta contabile dei fondi: una riga per fondo, pronta da registrare. Non scrive movimenti: i movimenti nascono quando la distinta si registra.
 - [fn_sync_fattura_critical](manual/fn_sync_fattura_critical.md) — (latest review 29-01-2026)   La funzione **`vendite.fn_sync_fattura_critical()`** aggiorna il flag `fatture.critical` in base ai log attivi della fattura.
 - [fn_sync_fatture_log_critical_lotto](manual/fn_sync_fatture_log_critical_lotto.md) — (latest review 20-02-2026)   La funzione **`vendite.fn_sync_fatture_log_critical_lotto()`** sincronizza in modo set-based:

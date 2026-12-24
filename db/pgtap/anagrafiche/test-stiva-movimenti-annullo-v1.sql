@@ -74,12 +74,15 @@ SELECT ok(
     WHERE (n.nspname = 'anagrafiche' AND p.proname = 'fn_annulla_movimento_titolo_iva')
        OR (n.nspname = 'script' AND p.proname = 'fn_check_annullo_movimento_titolo_iva'))
   -- «solo aggiunte»: il building block «rifiuta sempre», montato su UPDATE e
-  --   DELETE col codice del registro (cercato per funzione e argomenti, non per nome)
-  AND EXISTS (SELECT 1 FROM pg_trigger t
-               WHERE t.tgrelid = 'anagrafiche.soggetti_titoli_iva_movimenti'::regclass
-                 AND t.tgfoid = 'script.trgfn_prevent_modification_generic'::regproc
-                 AND (t.tgtype & 8) <> 0 AND (t.tgtype & 16) <> 0
-                 AND encode(t.tgargs, 'escape') LIKE 'E_TITOLO_IVA_MOVIMENTO_IMMUTABILE\\000%')
+  --   su DELETE col codice del registro (cercato per funzione e argomenti, non per
+  --   nome). Dal 20261223-90 i montaggi sono due: quello della DELETE ha nel WHEN
+  --   la porta della procedura di recupero dei numeri, quello dell'UPDATE nessuna.
+  AND (SELECT count(*) FILTER (WHERE (t.tgtype & 16) <> 0 AND t.tgqual IS NULL) = 1
+              AND count(*) FILTER (WHERE (t.tgtype & 8) <> 0) = 1
+         FROM pg_trigger t
+        WHERE t.tgrelid = 'anagrafiche.soggetti_titoli_iva_movimenti'::regclass
+          AND t.tgfoid = 'script.trgfn_prevent_modification_generic'::regproc
+          AND encode(t.tgargs, 'escape') LIKE 'E_TITOLO_IVA_MOVIMENTO_IMMUTABILE\\000%')
   AND EXISTS (SELECT 1 FROM pg_attribute
                WHERE attrelid = 'anagrafiche.soggetti_titoli_iva_movimenti'::regclass
                  AND attname = 'annulla_movimento_id' AND NOT attisdropped)
