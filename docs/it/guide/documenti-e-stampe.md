@@ -27,6 +27,8 @@
 > * [documenti.fn_pubblica_template_documento_versione](/dbzero/documenti/funzioni/fn_pubblica_template_documento_versione) — la pubblicazione di una versione
 > * [documenti.trgfn_template_documenti_versioni_protect_pubblicata](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_protect_pubblicata) — il guard dello stato: una versione esce dalla bozza solo pubblicandosi
 > * [vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare) — le note che un documento di vendita stampa; dentro una posizione, nell'ordine della carta
+> * [documenti.vw_documenti_generati_azioni](/dbzero/documenti/views/vw_documenti_generati_azioni) · [script.fn_check_invia_email_documento](/dbzero/script/funzioni/fn_check_invia_email_documento) — se una stampa si può spedire per email, e perché no
+> * [documenti.fn_documento_generato_superato](/dbzero/documenti/funzioni/fn_documento_generato_superato) · [script.fn_motivo_stampa_non_spedibile](/dbzero/script/funzioni/fn_motivo_stampa_non_spedibile) — la stampa superata, e i motivi per cui una stampa non si spedisce
 >
 > **Vedi anche** — guide correlate:
 >
@@ -308,8 +310,8 @@ regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
 
 * **L'azione e il suo blocco.** `documenti.vw_documenti_generati_azioni` dice, per ogni
   documento generato, se l'invio è bloccato e perché: non si sta lavorando dentro una sola
-  azienda, oppure il documento non ha un file. Chi non ha il permesso di spedire non vede
-  l'azione. La lista delle stampe di un documento porta il motivo su ogni riga
+  azienda, la stampa è superata, la stampa è di una fattura non ancora inviata allo SDI, oppure
+  il documento non ha un file. Chi non ha il permesso di spedire non vede l'azione. La lista delle stampe di un documento porta il motivo su ogni riga
   (`invia_email_blocco_reason` / `_key`), e l'azione apre la bozza con
   `POST /api/v1/core/email/bozze/da-documento/`.
 * **La mail cita il file, non lo copia.** L'allegato punta al file della stampa: ciò che parte è
@@ -321,7 +323,16 @@ regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
   (tentativi finiti). L'evento porta il riferimento alla mail.
 * **Una stampa può essere superata.** Quando il recupero dei numeri libera il numero di una
   fattura ([Fatturazione](/guide/fatturazione)), il PDF che lo porta non si cancella: prende un
-  evento `SUPERATO`, col numero che portava. La stampa resta nella storia del documento.
+  evento `SUPERATO`, col numero che portava. La stampa resta nella storia del documento, si
+  apre e si scarica, ma **non si spedisce più**: quando la fattura ha di nuovo un numero si
+  stampa di nuovo, ed è la stampa nuova quella che parte.
+* **La stampa di una fattura parte dopo lo SDI.** Finché la fattura non è inviata allo SDI il suo
+  numero si può ancora liberare, e il PDF che lo porta non esce dall'azienda. Dopo uno scarto la
+  stampa aspetta l'invio riuscito.
+* **La regola vale da ogni strada.** Una stampa entra in una mail dall'azione «Invia per email»,
+  come allegato aggiunto a una bozza, o perché era già in una bozza aperta prima. In tutti e tre
+  i casi il database risponde allo stesso modo: una bozza che cita una stampa non più spedibile
+  non si conferma, finché non si toglie quell'allegato.
 * **Vedere senza scaricare.** L'anteprima di una bozza, una stampa conservata, i suoi allegati e i
   file scelti all'emissione si aprono a video (PDF, immagini, testo); «Scarica» resta accanto.
   Vedere una stampa conservata registra l'evento `SCARICATO`, come scaricarla: il file esce

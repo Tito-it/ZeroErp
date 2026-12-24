@@ -51,7 +51,7 @@ search:
 - [fatture_riepiloghi_iva](tabelle/fatture_riepiloghi_iva.md) — `vendite.fatture_riepiloghi_iva` è lo **specchietto fiscale** della fattura: aggrega le righe per **combinazione fiscale** e ne memorizza i totali. Serve per:
 - [fatture_righe](tabelle/fatture_righe.md) — `vendite.fatture_righe` contiene le **righe economiche** di una fattura: descrizione, articolo (opzionale), UoM, quantità, prezzo, sconti, IVA e **imponibile congelato** (*snapshot*) al momento della generazione. Ogni riga è ordinata tramite `riga_nr` ed è collegata a una testata `vendite.fatture` (FK `fattura_id`). Supporta la **destinazione a BA diverso** dalla testata.
 - [fatture_scadenze](tabelle/fatture_scadenze.md) — `vendite.fatture_scadenze` contiene il **piano rate** di una fattura: una riga per rata, con la sua data e il suo importo. È una fotografia, non un calcolo vivo: una volta scritto non si ricalcola da solo se il catalogo dei termini cambia.
-- [fatture_sdi](tabelle/fatture_sdi.md) — (latest review 16-02-2026)   `vendite.fatture_sdi` rappresenta la **testata dei tentativi di invio SDI** per fattura.
+- [fatture_sdi](tabelle/fatture_sdi.md) — I **tentativi di invio allo SDI** di una fattura: uno per ogni volta che il file si prepara per uscire.
 - [fatture_sdi_eventi](tabelle/fatture_sdi_eventi.md) — (latest review 16-02-2026)   `vendite.fatture_sdi_eventi` mantiene lo **storico cronologico eventi SDI** per ciascun tentativo (`fattura_sdi_id`).
 - [fatture_stampa_coda](tabelle/fatture_stampa_coda.md) — `vendite.fatture_stampa_coda` è la **coda (outbox) della stampa massiva delle fatture**. Il task di pipeline `stampa_documenti_lotto` vi **accoda** un work-item per fattura al momento della numerazione (step DEFINITIVA), poi lo step chiude subito la transazione; un **worker** esterno drena la coda, garantisce la numerazione (backstop idempotente) e delega il render al processo di stampa generico. Così il rendering dei PDF **non** avviene dentro la transazione di numerazione e **non** tiene il lock del registro fiscale.
 - [listini](tabelle/listini.md) — La tabella `vendite.listini` rappresenta la testata anagrafica dei listini prezzo del dominio vendite.
@@ -218,6 +218,7 @@ search:
 - [fn_esito_gruppi_giro](funzioni/fn_esito_gruppi_giro.md) — (latest review 15-08-2026)
 - [fn_espandi_listino_versione](funzioni/fn_espandi_listino_versione.md)
 - [fn_fail_lotto_task_run](funzioni/fn_fail_lotto_task_run.md) — Chiude un task run in errore impostando `task_stato = ERRORE`, codice e messaggio.
+- [fn_fattura_inviata_sdi](funzioni/fn_fattura_inviata_sdi.md) — Dice se una fattura è stata **inviata** al Sistema di Interscambio. È la sede unica di questa regola.
 - [fn_fattura_origini](funzioni/fn_fattura_origini.md) — **I documenti a monte che una fattura cita**: la bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito anche la fattura che corregge e il reso. Sono tutte sorgenti, di tipo diverso: una regola sola per ogni documento. Non la commessa, che per il cliente è un contenitore interno. La stampa e il dettaglio della fattura leggono la stessa risposta.
 - [fn_fattura_partita_sdi](funzioni/fn_fattura_partita_sdi.md) — Dice se una fattura è partita verso il Sistema di Interscambio. È la sede unica di questa regola: chi deve sapere se una fattura è ancora «solo nostra» lo chiede qui.
 - [fn_fattura_proietta_stato](funzioni/fn_fattura_proietta_stato.md)
@@ -481,6 +482,8 @@ search:
 - [trgfn_fatture_righe_guard_normalize](funzioni/trgfn_fatture_righe_guard_normalize.md) — Normalizza i dati di riga fattura su inserimento/aggiornamento: * eredita `dest_billing_account_id` dalla testata se assente; * allinea lo snapshot `iva_natura` in base a `config.iva`; * ⭐ **congela `aliquota_iva`** (dal 2026-08-29); * ⭐ **riempie `esigibilita` e `split_payment`** (dal 2026-08-30); dal   2026-10-01 le **riscrive sempre**, chiedendole alla regola unica, che guarda   anche il **regime dell'emittente** (IVA per cassa).
 - [trgfn_fatture_righe_guard_riga_capofila](funzioni/trgfn_fatture_righe_guard_riga_capofila.md)
 - [trgfn_fatture_righe_importo](funzioni/trgfn_fatture_righe_importo.md) — Garantire che **l'importo di una riga di fattura esista sempre e sia coerente** con quantità, prezzo e sconto della riga stessa.
+- [trgfn_fatture_sdi_guard_fattura_numerata](funzioni/trgfn_fatture_sdi_guard_fattura_numerata.md) — Un tentativo di invio allo SDI **parte solo da una fattura numerata**. Un tentativo che nasce, o passa, in uno stato diverso da «da inviare» su una fattura senza numero è rifiutato.
+- [trgfn_fatture_sdi_guard_partito_non_torna](funzioni/trgfn_fatture_sdi_guard_partito_non_torna.md) — Un tentativo di invio allo SDI **partito non torna indietro**: non si cancella, e non torna «da inviare».
 - [trgfn_fondi_source_guard_importo](funzioni/trgfn_fondi_source_guard_importo.md) — (latest review 15-08-2026)
 - [trgfn_fondi_source_guard_motivo](funzioni/trgfn_fondi_source_guard_motivo.md)
 - [trgfn_fondi_source_guard_transizione](funzioni/trgfn_fondi_source_guard_transizione.md) — (latest review 22-08-2026)

@@ -39,6 +39,9 @@
 > * [vendite.fn_recupero_fatture_punti_di_partenza](/dbzero/vendite/funzioni/fn_recupero_fatture_punti_di_partenza) · [vendite.fn_recupero_fatture_insieme](/dbzero/vendite/funzioni/fn_recupero_fatture_insieme) — recupero dei numeri: da dove si può ripartire e che cosa si libera
 > * [script.fn_check_fatture_recuperabili](/dbzero/script/funzioni/fn_check_fatture_recuperabili) · [script.fn_check_fatture_recupero_avvisi](/dbzero/script/funzioni/fn_check_fatture_recupero_avvisi) — che cosa ferma il recupero, e che cosa avvisa soltanto
 > * [vendite.recuperi_numeri](/dbzero/vendite/tabelle/recuperi_numeri) · [vendite.recuperi_numeri_fatture](/dbzero/vendite/tabelle/recuperi_numeri_fatture) — la traccia dei recuperi: quali numeri sono stati liberati, da chi e perché
+> * [vendite.fatture_sdi](/dbzero/vendite/tabelle/fatture_sdi) · [config.stati_sdi](/dbzero/config/tabelle/stati_sdi) — i tentativi di invio allo SDI e i loro stati
+> * [vendite.fn_fattura_partita_sdi](/dbzero/vendite/funzioni/fn_fattura_partita_sdi) · [vendite.fn_fattura_inviata_sdi](/dbzero/vendite/funzioni/fn_fattura_inviata_sdi) — la fattura è partita, la fattura è inviata
+> * [vendite.trgfn_fatture_sdi_guard_fattura_numerata](/dbzero/vendite/funzioni/trgfn_fatture_sdi_guard_fattura_numerata) · [vendite.trgfn_fatture_sdi_guard_partito_non_torna](/dbzero/vendite/funzioni/trgfn_fatture_sdi_guard_partito_non_torna) — le regole sui tentativi di invio
 > * [vendite.fn_guard_passaggio_lotto](/dbzero/vendite/funzioni/fn_guard_passaggio_lotto) — il permesso dell'annullo e del ritorno in bozza
 > * [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) — il livello `TUTTO` sull'area `vendite`, quando il passaggio non ha azione
 > * [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) — il criterio dei fondi che il reset non tocca
@@ -916,6 +919,44 @@ plafond non si cancella.
 `vendite.fn_svuota_fatture_by_ids` serve la pulizia ordinaria (che poi cancella la testata) e il recupero (che la
 tiene); `vendite.fn_lotto_riapri_in_bozza` serve «riporta in lavorazione» e il recupero. Nessuno dei due chiede un
 permesso: li eseguono solo i verbi.
+
+#### I tentativi di invio allo SDI: partita, inviata
+
+Che una fattura sia uscita dall'azienda si legge dai suoi **tentativi di invio** (`vendite.fatture_sdi`). Ogni
+tentativo ha uno stato (`config.stati_sdi`):
+
+| Stato | Vuol dire | Partita | Inviata |
+| --- | --- | --- | --- |
+| da inviare | il file è preparato, non è uscito niente | no | no |
+| in invio | l'invio è cominciato, l'esito non è ancora scritto | sì | no |
+| inviata | lo SDI ha ricevuto il file | sì | sì |
+| consegnata | lo SDI lo ha consegnato | sì | sì |
+| scartata | lo SDI lo ha rifiutato | sì | no |
+
+Sono due domande diverse, e nel dubbio rispondono in modo opposto.
+
+* **Partita** (`vendite.fn_fattura_partita_sdi`): basta un tentativo che non sia più «da inviare». Una fattura
+  partita **non si recupera**. Uno stato che non si riesce a leggere conta come partito.
+* **Inviata** (`vendite.fn_fattura_inviata_sdi`): l'**ultimo** tentativo è inviato o consegnato. Solo una fattura
+  inviata **si spedisce per email** al cliente: finché il numero si può liberare, il PDF che lo porta non esce
+  dall'azienda (vedi [Documenti e stampe](/guide/documenti-e-stampe#61-spedire-un-documento-generato)). Uno stato
+  che non si riesce a leggere non conta come inviato.
+
+In mezzo c'è la fattura partita e non inviata, per esempio scartata: il suo numero resta suo, e il suo PDF aspetta
+l'invio riuscito.
+
+**Lo stato «in invio».** Chi invia lo scrive, e lo conferma, **prima** di chiamare lo SDI. Così una chiamata rimasta
+senza risposta lascia la fattura partita, e nessuno ne libera il numero mentre il file forse è già arrivato.
+
+**Tre regole che il database tiene sui tentativi**, perché da loro dipende un numero fiscale:
+
+1. **Un tentativo parte solo da una fattura numerata.** In uno stato diverso da «da inviare» chiede che la fattura
+   abbia il numero. Se il recupero sta togliendo il numero proprio in quel momento, il tentativo che nasce aspetta e
+   viene rifiutato; il tentativo che esisteva già non c'è più, e chi invia non trova niente da aggiornare: la
+   fattura è stata recuperata, il file non si spedisce.
+2. **Un tentativo partito non torna indietro.** Non si cancella e non torna «da inviare». Dopo uno scarto si apre un
+   tentativo nuovo, col numero successivo.
+3. **La fattura e il numero di un tentativo non cambiano.** Sono la sua identità.
 
 ### Regole operative del modello lotti
 

@@ -1,0 +1,79 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I verbi e i guard della mail di un documento: i COMMENT nominano i motivi nuovi
+#   Brief: brief-db-fattura-numerata-non-inviata, T-3 (Tid, 2026-12-24), §12 (passo 4).
+#
+#   Nessun corpo cambia. Le due check (20261224-06, -07) rispondono anche per cio'
+#   che la stampa e', e chi le solleva lo deve dire:
+#   * config.fn_email_bozza_da_documento: i motivi del gesto;
+#   * config.fn_email_bozza_conferma: la conferma copia gli allegati sul registro,
+#     e da li' passa il guard degli allegati. E' la terza strada di T-3, coperta
+#     senza toccare il verbo;
+#   * config.trgfn_email_allegato_guard_documento e
+#     config.trgfn_email_outbox_guard_allegati_documento: i due codici in piu'.
+#   I COMMENT di prima sono quelli vivi su dbdev (pg_description, 2026-12-24).
+#   Rollback: i quattro COMMENT di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261224-12-update-comment-email-verbi-e-guard-motivi-della-stampa-mctit.yaml
+
+  - changeSet:
+      id: 20261224-12-update-comment-email-verbi-e-guard-motivi-della-stampa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT di config.fn_email_bozza_da_documento, config.fn_email_bozza_conferma e dei due guard
+        degli allegati di stampe: i rifiuti comprendono la stampa superata e la fattura non ancora
+        inviata allo SDI.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "4"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+               WHERE p.oid IN (to_regprocedure('config.fn_email_bozza_da_documento(bigint, character varying, text, text, text, integer, jsonb)'),
+                               to_regprocedure('config.fn_email_bozza_conferma(bigint)'),
+                               to_regprocedure('config.trgfn_email_allegato_guard_documento()'),
+                               to_regprocedure('config.trgfn_email_outbox_guard_allegati_documento()'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION config.fn_email_bozza_da_documento(bigint, character varying, text, text, text, integer, jsonb) IS
+                  'Verbo: prepara la bozza della mail che spedisce un documento stampato, e ne ritorna l''id. Oggetto e corpo arrivano gia'' resi da chi chiama, che ha chiesto il template a config.fn_resolve_email_template e lo ha reso col suo motore; p_email_template_id e p_contesto_json ne lasciano la traccia sulla bozza. La bozza prende dal documento l''azienda e la controparte (script.fn_get_sorgente_controparte_sr_id); l''ambito e'' REPARTO o OPERATORE, e con lui il reparto e l''account, li decide config.fn_email_ambito_bozza (REPARTO per chi non ha un reparto diventa OPERATORE). Il destinatario e'' il contatto predefinito della controparte fra quelli di config.fn_email_destinatari_proposti, se ha un indirizzo; altrimenti la bozza nasce senza destinatario, e lo scrive l''operatore. Allegati: il file principale e gli allegati della stampa, con config.fn_email_bozza_allega_documento (limiti di numero e peso, formato, azienda e controparte compresi). Rifiuti: il documento che non esiste o non si vede (E_EMAIL_DOCUMENTO_NON_TROVATO); il primo motivo di script.fn_check_invia_email_documento (azienda non scelta, stampa superata, fattura non ancora inviata allo SDI, stampa senza file); l''ambito che manca (E_VALIDAZIONE) e un ambito che non e'' di un documento, come SISTEMA (E_EMAIL_BOZZA_AMBITO_NON_AMMESSO). Permesso: l''azione invia_email. E'' il verbo dell''azione INVIA_EMAIL_DOCUMENTO in config.azioni_riga. INVOKER: compone config.fn_email_bozza_crea.';
+
+              COMMENT ON FUNCTION config.fn_email_bozza_conferma(bigint) IS
+                  'Verbo: conferma l''invio di una bozza di mail, e ritorna l''id della riga del registro che nasce. In una transazione: nasce la riga di config.email_log in attesa (PENDING, nessun tentativo) con destinatari, oggetto, corpo, ambito, azienda, autore e controparte della bozza e l''account da cui parte; la bozza passa a READY (in invio) e punta a quella riga; gli allegati della bozza si copiano sulla riga, e quelli della bozza restano suoi. La riga nasce con prossimo_tentativo fra email_invio_attesa_minuti (parametro, col valore dell''azienda): fino ad allora e'' di chi ha confermato, che spedisce e chiude con config.fn_email_chiudi_esito; scaduto il termine la prende il processo d''invio. L''account si risolve alla conferma (config.fn_resolve_email_account sul reparto della bozza), non e'' quello scritto alla preparazione. Rifiuti: la bozza senza destinatario (E_EMAIL_BOZZA_SENZA_DESTINATARIO), nessun account acceso (E_EMAIL_ACCOUNT_NON_CONFIGURATO), il parametro mancante (E_CONFIG_MANCANTE); l''allegato che cita una stampa che non si puo'' piu'' spedire, perche'' la copia degli allegati sul registro passa dal guard config.trgfn_email_allegato_guard_documento: la stampa superata dopo che la bozza e'' nata (E_EMAIL_DOCUMENTO_SUPERATO) e quella di una fattura non ancora inviata allo SDI (E_EMAIL_FATTURA_NON_INVIATA_SDI), e allora si toglie l''allegato e si conferma di nuovo. Solo in bozza: E_EMAIL_BOZZA_NOT_FOUND, E_EMAIL_NON_BOZZA; una bozza in invio non si conferma di nuovo. Permesso: l''azione invia_email. INVOKER.';
+
+              COMMENT ON FUNCTION config.trgfn_email_allegato_guard_documento() IS
+                  'Guard: l''allegato di una mail che cita il file di una stampa (config.email_allegato.documento_generato_file_id). La stampa dev''essere della stessa azienda della mail, e il documento stampato deve avere la controparte della mail, o non averne; e la stampa dev''essere spedibile per cio'' che e'': non superata, e non di una fattura che lo SDI non ha ancora ricevuto. Una mail di sistema, che non ha azienda, non porta allegati di stampe. La mail e'' la bozza, se l''allegato ne ha una, altrimenti la riga del registro. La regola e'' config.fn_check_email_allegato_documento, e questo guard ne solleva il primo motivo: E_EMAIL_ALLEGATO_ALTRA_AZIENDA, E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE, E_EMAIL_DOCUMENTO_SUPERATO, E_EMAIL_FATTURA_NON_INVIATA_SDI. Gira anche quando la conferma di una bozza (config.fn_email_bozza_conferma) copia i suoi allegati sulla riga del registro: una bozza che cita una stampa non piu'' spedibile non si conferma. In modifica giudica solo quando cambia il file citato o la mail. L''altro verso, la bozza che cambia azienda o controparte, lo tiene config.trgfn_email_outbox_guard_allegati_documento.';
+
+              COMMENT ON FUNCTION config.trgfn_email_outbox_guard_allegati_documento() IS
+                  'Guard: una bozza di mail (config.email_outbox) che cambia azienda (emittente_fiscale_id) o controparte (soggetto_ruolo_id) non lascia indietro allegati di stampe che non le appartengono piu''. Per ogni suo allegato che cita il file di una stampa chiama config.fn_check_email_allegato_documento coi valori nuovi della bozza, e ne solleva il primo motivo: E_EMAIL_ALLEGATO_ALTRA_AZIENDA, E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE; la check risponde anche per cio'' che la stampa e'' (E_EMAIL_DOCUMENTO_SUPERATO, E_EMAIL_FATTURA_NON_INVIATA_SDI), e allora l''allegato si toglie prima di cambiare la bozza. E'' l''altro verso di config.trgfn_email_allegato_guard_documento: insieme tengono la regola qualunque delle due righe venga scritta. Il montaggio lo fa scattare solo quando una delle due colonne cambia valore.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION config.fn_email_bozza_da_documento(bigint, character varying, text, text, text, integer, jsonb) IS
+                  'Verbo: prepara la bozza della mail che spedisce un documento stampato, e ne ritorna l''id. Oggetto e corpo arrivano gia'' resi da chi chiama, che ha chiesto il template a config.fn_resolve_email_template e lo ha reso col suo motore; p_email_template_id e p_contesto_json ne lasciano la traccia sulla bozza. La bozza prende dal documento l''azienda e la controparte (script.fn_get_sorgente_controparte_sr_id); l''ambito e'' REPARTO o OPERATORE, e con lui il reparto e l''account, li decide config.fn_email_ambito_bozza (REPARTO per chi non ha un reparto diventa OPERATORE). Il destinatario e'' il contatto predefinito della controparte fra quelli di config.fn_email_destinatari_proposti, se ha un indirizzo; altrimenti la bozza nasce senza destinatario, e lo scrive l''operatore. Allegati: il file principale e gli allegati della stampa, con config.fn_email_bozza_allega_documento (limiti di numero e peso, formato, azienda e controparte compresi). Rifiuti: il documento che non esiste o non si vede (E_EMAIL_DOCUMENTO_NON_TROVATO); il primo motivo di script.fn_check_invia_email_documento (azienda non scelta, stampa senza file); l''ambito che manca (E_VALIDAZIONE) e un ambito che non e'' di un documento, come SISTEMA (E_EMAIL_BOZZA_AMBITO_NON_AMMESSO). Permesso: l''azione invia_email. E'' il verbo dell''azione INVIA_EMAIL_DOCUMENTO in config.azioni_riga. INVOKER: compone config.fn_email_bozza_crea.';
+
+              COMMENT ON FUNCTION config.fn_email_bozza_conferma(bigint) IS
+                  'Verbo: conferma l''invio di una bozza di mail, e ritorna l''id della riga del registro che nasce. In una transazione: nasce la riga di config.email_log in attesa (PENDING, nessun tentativo) con destinatari, oggetto, corpo, ambito, azienda, autore e controparte della bozza e l''account da cui parte; la bozza passa a READY (in invio) e punta a quella riga; gli allegati della bozza si copiano sulla riga, e quelli della bozza restano suoi. La riga nasce con prossimo_tentativo fra email_invio_attesa_minuti (parametro, col valore dell''azienda): fino ad allora e'' di chi ha confermato, che spedisce e chiude con config.fn_email_chiudi_esito; scaduto il termine la prende il processo d''invio. L''account si risolve alla conferma (config.fn_resolve_email_account sul reparto della bozza), non e'' quello scritto alla preparazione. Rifiuti: la bozza senza destinatario (E_EMAIL_BOZZA_SENZA_DESTINATARIO), nessun account acceso (E_EMAIL_ACCOUNT_NON_CONFIGURATO), il parametro mancante (E_CONFIG_MANCANTE). Solo in bozza: E_EMAIL_BOZZA_NOT_FOUND, E_EMAIL_NON_BOZZA; una bozza in invio non si conferma di nuovo. Permesso: l''azione invia_email. INVOKER.';
+
+              COMMENT ON FUNCTION config.trgfn_email_allegato_guard_documento() IS
+                  'Guard: l''allegato di una mail che cita il file di una stampa (config.email_allegato.documento_generato_file_id). La stampa dev''essere della stessa azienda della mail, e il documento stampato deve avere la controparte della mail, o non averne. Una mail di sistema, che non ha azienda, non porta allegati di stampe. La mail e'' la bozza, se l''allegato ne ha una, altrimenti la riga del registro. La regola e'' config.fn_check_email_allegato_documento, e questo guard ne solleva il primo motivo: E_EMAIL_ALLEGATO_ALTRA_AZIENDA, E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE. In modifica giudica solo quando cambia il file citato o la mail. L''altro verso, la bozza che cambia azienda o controparte, lo tiene config.trgfn_email_outbox_guard_allegati_documento.';
+
+              COMMENT ON FUNCTION config.trgfn_email_outbox_guard_allegati_documento() IS
+                  'Guard: una bozza di mail (config.email_outbox) che cambia azienda (emittente_fiscale_id) o controparte (soggetto_ruolo_id) non lascia indietro allegati di stampe che non le appartengono piu''. Per ogni suo allegato che cita il file di una stampa chiama config.fn_check_email_allegato_documento coi valori nuovi della bozza, e ne solleva il primo motivo: E_EMAIL_ALLEGATO_ALTRA_AZIENDA, E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE. E'' l''altro verso di config.trgfn_email_allegato_guard_documento: insieme tengono la regola qualunque delle due righe venga scritta. Il montaggio lo fa scattare solo quando una delle due colonne cambia valore.';

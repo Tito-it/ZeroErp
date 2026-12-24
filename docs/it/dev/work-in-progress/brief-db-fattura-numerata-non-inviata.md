@@ -1,6 +1,64 @@
 # Brief DB — La fattura numerata e non ancora inviata
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-24, a giro del presidio chiuso (la risalita dei motivi)
+## ⏭️ Chi riparte — aggiornato al 2026-12-24, dopo l'apply del passo 4
+
+**Riparte: la sessione DB**, col passo 5, quando Tid dà il via. **Il passo 4 è applicato** (Tid, 2026-12-24):
+changeSet `20261224-03 … -12` su dbdev e sullo scratch coi mirror dei quattro CSV e il giro delle automazioni
+(il lucchetto di colonna su `vendite.fatture_sdi` è montato), verifica critica fatta, pgTAP verdi dal runner, doc
+rigenerata, **committato** su richiesta di Tid. Il dettaglio è nel §12.7, con l'esito nel §12.7 «Esito dell'apply».
+I numeri `-13` e `-14`, tenuti di riserva, non sono serviti.
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | Tid | il via al passo 5 | §5 | — |
+| 2 | sessione DB | passo 5: la richiesta al team BE/FE (lista della procedura, chiamata del verbo: K-9d; ciò che nasce dal passo 4) | §5, §12.6, §12.7 «Che cosa va al team BE/FE» | 1 |
+| 3 | team BE/FE | K-9a, K-9b, con K-5 … K-8 ancora aperte. ⚠️ Da ora nessuna stampa di fattura si spedisce per mail finché l'invio SDI non scrive `INVIATA` | §11.6, §9, §12.7 | — |
+
+**Decisioni aperte di Tid:** nessuna (resta da decidere, senza fretta, la guida dello SDI: T-4).
+**Da committare:** niente.
+
+⚠️ Superato dal blocco qui sopra (2026-12-24), resta come storia del giro:
+
+### A passo 4 verificato (`/verifica-db`)
+
+**Riparte: Tid**, con l'apply: la verifica critica è fatta (§12.7 «Esito della verifica critica»). **Il passo 4 è scritto e provato sullo scratch, non applicato e
+non committato**: changeSet `20261224-03 … -12` (i numeri `-13` e `-14` restano liberi, di riserva per questo
+passo), quattro CSV, due pgTAP nuovi e tre adeguati, cinque pagine `manual/` nuove e sei aggiornate, tre guide. Il
+dettaglio, con le scelte fatte scrivendo e ciò che la prova sullo scratch **non** ha potuto vedere, è nel §12.7; i
+comandi nell'ordine nel §12.7 «Per l'apply».
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | Tid | ~~`/verifica-db` in una sessione nuova~~ fatta il 2026-12-24: un pgTAP in più, nessun difetto nei changeSet | §12.7 «Esito della verifica critica» | — |
+| 2 | Tid | apply di `-03 … -12` coi mirror dei quattro CSV, poi `db-ci-apply` (il lucchetto di colonna su `vendite.fatture_sdi` lo monta il giro delle automazioni) | §12.7 «Per l'apply» | 1 |
+| 3 | Tid | i pgTAP dal runner, come applicazione: i due nuovi, poi i tre adeguati | §12.7 «Per l'apply» | 2 |
+| 4 | Tid | doc auto-generata rigenerata; B-7 per le sole righe del giro | — | 3 |
+| 5 | team BE/FE | K-9a, K-9b, con K-5 … K-8 ancora aperte | §11.6, §9 | — |
+| 6 | sessione DB | passo 5: la richiesta al team BE/FE (lista della procedura, chiamata del verbo, ciò che nasce dal passo 4: §12.6 e §12.7 «Che cosa va al team BE/FE») | §5 | 2 |
+
+**Decisioni aperte di Tid:** nessuna. **Da committare:** tutto il passo 4 (dopo la verifica e l'apply).
+
+⚠️ Superato dal blocco qui sopra (2026-12-24), resta come storia del giro:
+
+### Dopo la proposta del passo 4
+
+**Riparte: Tid**, con le risposte a T-1 … T-4 (§12.4), l'ok alla proposta e il range dei changeSet (il primo
+libero oggi è `20261224-03`). Il via al passo 4 è dato (Tid, 2026-12-24): la sessione DB ha riletto sul catalogo gli
+oggetti del passo e ha presentato in chat la proposta, scritta nel §12. **Nessun changeSet è scritto.**
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | Tid | T-1 (il motivo «non ancora inviata allo SDI» sulla mail), T-2 (il tentativo partito non torna indietro), T-3 (le tre strade della stampa superata), T-4 (il nome `IN_INVIO`); il range | §12.4 | — |
+| 2 | sessione DB | scrive il passo 4 e lo prova sullo scratch | §12.3 | 1 |
+| 3 | Tid | `/verifica-db` in una sessione nuova, apply, pgTAP dal runner, doc rigenerata | — | 2 |
+| 4 | team BE/FE | K-9a, K-9b, con K-5 … K-8 ancora aperte | §11.6, §9 | — |
+| 5 | sessione DB | passo 5: la richiesta al team BE/FE (lista della procedura, chiamata del verbo, ciò che nasce dal passo 4) | §5, §12.6 | 3 |
+
+**Decisioni aperte di Tid:** T-1 … T-4. **Da committare:** questo aggiornamento del brief.
+
+⚠️ Superato dal blocco qui sopra (2026-12-24), resta come storia del giro:
+
+### A giro del presidio chiuso (la risalita dei motivi)
 
 **Riparte: Tid**, col via al passo 4. Il passo 3 è applicato e committato (§11.6). Il presidio rosso che ne era
 uscito (`dbops/test-punti-canale-campo-v1`, test 2) è **chiuso**: `20261224-01` e `-02` (con D-RC-1) applicati da
@@ -1064,11 +1122,12 @@ chiedevano una scelta di Tid: C-1, C-2 e C-3, decise il 2026-12-23.
     D-9, D-10), l'evento `SUPERATO` (S-4, R-3), i due nuclei e i verbi che li chiamano (D-6, C-1, C-2, R-4), il
     verbo con l'elenco atteso (R-2), la testata vuota che esce dal lotto (R-1), le cinque righe della matrice
     (D-8, R-5).
-  * [ ] Il resto (passo 4): guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), il motivo che ferma la
-    mail del PDF superato (S-4). ⚠️ La riga qui sotto è quella di prima del passo 3, e resta come storia: verbo, porte (D-3, D-9, D-10), le due righe nuove del lotto nella matrice (D-8), la pulizia che svuota le fatture senza cancellarle e porta lotto e fatture in bozza (D-6, C-1, C-2), la tabella della traccia (C-3), guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), l'evento «superato» del PDF col suo motivo di blocco della mail (S-4), l'avviso del PDF scaricato nella domanda (S-6), l'avviso del titolo sopra il tetto (S-3), l'azione di permesso della procedura (S-8)
+  * [x] Il resto (passo 4), **applicato da Tid e committato il 2026-12-24** (§12.7 «Esito dell'apply»): guard su
+    `fatture_sdi` (D-13, T-2), lo stato SDI «in invio» (S-6, T-4), il motivo che ferma la mail del PDF superato
+    (S-4) e quello della fattura non ancora inviata (T-1), sulle tre strade (T-3). ⚠️ La riga qui sotto è quella di prima del passo 3, e resta come storia: verbo, porte (D-3, D-9, D-10), le due righe nuove del lotto nella matrice (D-8), la pulizia che svuota le fatture senza cancellarle e porta lotto e fatture in bozza (D-6, C-1, C-2), la tabella della traccia (C-3), guard su `fatture_sdi` (D-13), lo stato SDI «in invio» (S-6), l'evento «superato» del PDF col suo motivo di blocco della mail (S-4), l'avviso del PDF scaricato nella domanda (S-6), l'avviso del titolo sopra il tetto (S-3), l'azione di permesso della procedura (S-8)
 * [ ] Richiesta al team BE/FE: la mail dopo lo SDI, la lista della procedura, il rifiuto dell'invio SDI su una fattura senza numero, il pannello dei legami, lo stato «in invio» scritto e confermato prima della chiamata allo SDI (S-6)
 * [x] Guide aggiornate col verbo (2026-12-24): fatturazione, numerazione §6.7, cruscotti-fatturazione §7.2, iva-risolutore-di-riga (D-10), permessi §2.3, documenti-e-stampe (l'evento `SUPERATO`), modello-documento-di-vendita. Esiti nel §11.6
-* [ ] Guide del passo 4: documenti-e-stampe e gestione-mail per il motivo che ferma la mail del PDF superato (S-4)
+* [x] Guide del passo 4 (2026-12-24): documenti-e-stampe §6.1, gestione-mail «Quando un documento non si può spedire», fatturazione «I tentativi di invio allo SDI: partita, inviata». Esiti nel §12.7
 * [ ] Secondo giro, la strada A (S-7): analisi, poi il verbo; al team BE/FE la rigenerazione delle righe sul posto
 
 ## 6. Seconda analisi critica (2026-12-22)
@@ -2057,3 +2116,285 @@ prende (`v_m := x.fn_motivo_…(…)`) era già una delega riconosciuta.
 * **Doc auto-generata rigenerata** dalla sessione DB (`scripts/gen_db_docs.py`, da dbdev): la pagina della vista e
   le sue righe nei due indici di `dbops`. Nessun altro file cambia.
 * **Committato** su richiesta di Tid. Nessun residuo.
+
+## 12. Proposta del passo 4 — lo SDI e la mail intorno al recupero (2026-12-24)
+
+Presentata in chat a Tid il 2026-12-24, alla ripresa del brief. **Niente è scritto**: gli YAML partono col suo ok,
+con le risposte a T-1 … T-4 e col range. I fatti sono di **struttura** (corpi, trigger, vincoli e seed letti dalla
+doc auto-generata, rigenerata dopo `20261224-02`, dai CSV e dai pgTAP).
+
+### 12.1 Che cosa esiste già, e che cosa il passo riusa
+
+| Oggetto | Che cosa dà | Il passo 4 |
+| --- | --- | --- |
+| `vendite.fn_fattura_partita_sdi` | «partita» = un tentativo in uno stato diverso da `DA_INVIARE`, o illeggibile | **non cambia**: lo stato «in invio» conta come partito senza toccarla |
+| `config.stati_sdi` (CSV, id 1 … 4) | `DA_INVIARE`, `INVIATA`, `CONSEGNATA`, `SCARTATA` | una riga in più |
+| `vendite.fn_recupera_numeri_fatture` | `FOR UPDATE` su fatture e tentativi, poi la domanda sotto i lucchetti (i primi due pezzi di D-13) | non cambia |
+| evento `SUPERATO` (`-91`, `-96`) | il recupero lo scrive sulle stampe delle fatture liberate | nasce il predicato che lo legge |
+| `script.fn_check_invia_email_documento` | due motivi (azienda non scelta, senza file); la legge `documenti.vw_documenti_generati_azioni`, la solleva `config.fn_email_bozza_da_documento` | prende i motivi nuovi |
+| `config.fn_check_email_allegato_documento` | giudica la stampa **allegata** a una bozza (altra azienda, altra controparte), dai due guard di `config.email_allegato` e `config.email_outbox` | vedi T-3 |
+
+### 12.2 Fatti trovati, che decidono la forma
+
+* **Il guard deve prendere il lucchetto, non solo leggere il numero.** Un tentativo nuovo, inserito già «in invio»
+  mentre il recupero è in corso: un guard `BEFORE` che legge `fatture.numero` senza lucchetto lo trova ancora
+  scritto (il recupero non ha chiuso), lascia passare, e l'INSERT aspetta solo dopo, sulla chiave esterna. Il
+  recupero chiude, e resta un tentativo partito su una fattura senza numero. La lettura del guard chiede quindi
+  `FOR KEY SHARE` sulla fattura: aspetta il recupero e rilegge. L'ordine dei lucchetti è lo stesso del verbo
+  (fattura, poi tentativo): niente stallo. La gara non si prova in un pgTAP, che ha una sessione sola: è un presidio
+  dichiarato.
+  ⚠️ **Corretto scrivendo (2026-12-24): vale per l'INSERT, non per l'UPDATE.** In UPDATE la riga del tentativo è già
+  bloccata quando il trigger gira, e chiedere dopo la fattura è l'ordine **inverso** a quello del verbo: uno stallo.
+  Il guard in UPDATE legge il numero senza lucchetto; il perché basta è nel §12.7.
+* **La lettura non sta sotto la RLS di chi scrive** (linee guida dei trigger, «Un guard che decide su una riga
+  correlata»): una funzione `SECURITY DEFINER` del proprietario, che risponde solo «ha il numero».
+* **«Partita» si legge dalla tabella, e l'applicazione la scrive direttamente.** `zeroerp_app` ha INSERT, UPDATE e
+  DELETE su `vendite.fatture_sdi` (§4.1). Cancellare un tentativo partito, riportarlo a `DA_INVIARE` o spostarlo su
+  un'altra fattura rende la fattura «non partita», e il suo numero liberabile. D-13 non lo copre: è T-2.
+* **Una stampa entra in una mail da tre strade**, e `fn_check_invia_email_documento` ne giudica una: il gesto
+  «invia per email» sulla riga della stampa. Le altre due: la stampa aggiunta come allegato a una bozza (il drawer
+  propone «le altre stampe dello stesso documento»), e la bozza aperta **prima** del recupero e confermata dopo.
+  `config.fn_email_bozza_conferma` non richiama nessuna delle due check. È T-3.
+* **Due fixture pgTAP aprono un tentativo «nel primo stato per id»**, che è `INVIATA`, su una fattura costruita
+  senza numero: `script/test-fn-resolve-controparte-ba-id-v1` e `rls/test-rls-fatture-residuo`. Col guard
+  diventano rosse: passano a `DA_INVIARE` nello stesso giro (lo stato non è ciò che provano).
+* **`vendite.fn_prepare_sdi_payload` riceve lo stato dal chiamante**: l'applicazione può aprire un tentativo in
+  qualunque stato. Col guard, uno stato diverso da `DA_INVIARE` passa solo su una fattura numerata. Un verbo per i
+  passaggi di stato del tentativo non esiste e non nasce qui: è del cantiere dell'invio allo SDI.
+
+### 12.3 I pezzi
+
+| # | Oggetto | Che cosa fa |
+| --- | --- | --- |
+| 1 | `config/stati_sdi.csv` | riga `IN_INVIO` («In invio», id 5, ordine fra `DA_INVIARE` e `INVIATA`) (S-6) |
+| 2 | lettura riservata «la fattura ha il numero», `SECURITY DEFINER`, con `FOR KEY SHARE` | il minimo che serve al guard |
+| 3 | `vendite.trgfn_fatture_sdi_guard_…` + trigger `a10` su `vendite.fatture_sdi`, INSERT e UPDATE | un tentativo in uno stato diverso da `DA_INVIARE` chiede una fattura numerata (D-13). Codice nuovo, `CONFLITTO_STATO` |
+| 4 | predicato «questa stampa è superata» (ha l'evento `SUPERATO`) | la regola di S-4 in un posto solo |
+| 5 | `script.fn_check_invia_email_documento` | motivo `SUPERATO`, **prima** di `SENZA_FILE` (su una stampa superata «stampa di nuovo» è il consiglio sbagliato). Codice e frase nuovi, `reason_key` `documenti.generati.invia_email_reason.superato`. Il corpo della vista non cambia, cambia il suo COMMENT |
+| 6 | catalogo errori (due CSV), pgTAP nuovo del guard (anche come applicazione), `config/test-email-verbi-bozza-v1` e `script/test-rubinetto-primo-motivo-v1` adeguati, le due fixture | — |
+| 7 | pagine `manual/` (`fatture_sdi`, `stati_sdi`, le check), guide | vedi §12.5 |
+
+Più ciò che Tid sceglie in T-1 … T-3.
+
+### 12.4 I punti per Tid
+
+✅ **Decisi tutti e quattro da Tid il 2026-12-24: come da proposta.** Range accolto: da `20261224-03`.
+
+* **T-1 — Il motivo «la fattura non è ancora inviata allo SDI» sulla mail non è in nessun passo.** D-2 (c) lo mette
+  nel database («il controllo sta nel verbo DB della mail, con un motivo») e S-6 lo conferma; il §5 porta al team
+  BE/FE la sola metà del pulsante. Senza, una fattura numerata e non inviata si spedisce per mail e poi il suo
+  numero si libera: il caso che D-2 voleva togliere.
+  * **Proposta**: entra in questo passo, nella stessa riscrittura della check. Un predicato nuovo, «inviata» =
+    l'**ultimo** tentativo è `INVIATA` o `CONSEGNATA` (D-2 a: non `SCARTATA`, e non «in invio», che è incerto).
+    Vale per le stampe di sorgente FATTURA. Codice e frase nuovi.
+  * **Conseguenza già dichiarata in S-6**: finché l'invio allo SDI non è costruito nessuna fattura si spedisce per
+    mail; per provarla in sviluppo lo stato del tentativo si scrive a mano.
+  * Alternativa: resta fuori, e lo costruisce il cantiere dell'invio allo SDI. Il buco resta aperto fino ad allora.
+* **T-2 — Un tentativo partito non torna indietro.** Completa D-13 (2026-12-22).
+  * **Proposta**: lo stesso guard rifiuta la DELETE di un tentativo in uno stato diverso da `DA_INVIARE` e l'UPDATE
+    che lo riporta a `DA_INVIARE`; `fattura_id` e `tentativo_num` diventano identità (lucchetto di colonna
+    generato). Il recupero cancella solo tentativi `DA_INVIARE`, e la pulizia arriva solo su fatture senza numero,
+    che col pezzo 3 hanno solo tentativi `DA_INVIARE`: nessuna porta da aprire. «In invio» incerto resta tale
+    finché qualcuno non scrive l'esito: si sbaglia dal lato sicuro (S-6).
+  * Alternativa: resta la disciplina dell'applicazione. La regola che protegge un contatore fiscale dipenderebbe
+    da chi scrive la tabella.
+* **T-3 — Fin dove arriva «una stampa superata non si spedisce».** S-4 nomina la sola check del gesto.
+  * **Proposta**: tutte e tre le strade, dallo stesso predicato. Il gesto (pezzo 5); l'allegato
+    (`config.fn_check_email_allegato_documento` prende il motivo, e lo sollevano i due guard che la chiamano già);
+    la conferma (`config.fn_email_bozza_conferma` rifiuta una bozza che cita una stampa superata: si toglie
+    l'allegato e si rimanda). Se T-1 è accolta, il motivo dello SDI segue le stesse tre strade.
+  * Alternativa: solo il gesto, come scritto in S-4. Le altre due strade restano aperte.
+* **T-4 — Il nome dello stato**: `IN_INVIO`, descrizione «In invio». E la guida dello SDI resta fra quelle da
+  decidere (testata): `config.stati_sdi`, `vendite.fatture_sdi` e `vendite.fn_fattura_partita_sdi` non li cita
+  nessuna guida. In questo passo le regole vanno nella guida della fatturazione e nelle pagine `manual/`.
+
+### 12.5 Le guide (`scripts/guide_coinvolte.py --oggetti`, 2026-12-24)
+
+| Guida | Esito atteso |
+| --- | --- |
+| documenti-e-stampe §6.1 | indietro → i motivi di blocco dell'invio, e che la stampa superata non si spedisce |
+| gestione-mail, «Quando un documento non si può spedire» | indietro → le righe nuove della tabella dei motivi (lo script non la trova: nessuno dei suoi oggetti la nomina; era nel §6.3) |
+| fatturazione | indietro → lo stato «in invio», il guard dei tentativi, la mail dopo lo SDI se T-1 è accolta |
+
+### 12.6 Che cosa va al team BE/FE (entra nella richiesta del passo 5)
+
+* scrivere `IN_INVIO` e confermarlo (commit) **prima** della chiamata allo SDI; un UPDATE del tentativo che non
+  trova la riga vuol dire «la fattura è stata recuperata»: non si spedisce;
+* gestire il rifiuto del guard (codice nuovo), e con T-2 i due rifiuti in più;
+* le `reason_key` nuove nei locales, il file generato degli errori;
+* censire chi elenca gli stati SDI per codice (filtri, etichette): ne compare uno nuovo;
+* con T-1: i test e i percorsi che spediscono la stampa di una fattura.
+
+### 12.7 Che cosa è scritto (2026-12-24)
+
+Scritto e provato sullo scratch (`zeroerp_ruoli`, da proprietario, in `ROLLBACK`). **Non applicato, non
+committato.** T-1 … T-4 come da proposta.
+
+#### I changeSet
+
+| # | File (`20_code/…`) | Che cosa |
+| --- | --- | --- |
+| `-03` | `documenti/…create-fn-documento-generato-superato` | il predicato «la stampa è superata» (ha l'evento `SUPERATO`) |
+| `-04` | `vendite/…create-fn-fattura-inviata-sdi` | il predicato «la fattura è inviata»: l'**ultimo** tentativo è `INVIATA` o `CONSEGNATA` (T-1) |
+| `-05` | `script/…create-fn-motivo-stampa-non-spedibile` | building block: il motivo della stampa, `SUPERATO` poi `FATTURA_NON_INVIATA_SDI` |
+| `-06` | `script/…update-fn-check-invia-email-documento-…` | la check del gesto accoda il motivo, fra `AZIENDA_NON_SCELTA` e `SENZA_FILE` |
+| `-07` | `config/…update-fn-check-email-allegato-documento-…` | la check dell'allegato accoda il motivo, dopo azienda e controparte (T-3) |
+| `-08` | `vendite/…create-trgfn-fatture-sdi-guard-fattura-numerata` | guard `a10`, `SECURITY DEFINER`: stato diverso da `DA_INVIARE` ⇒ fattura numerata (D-13) |
+| `-09` | `vendite/…create-trgfn-fatture-sdi-guard-partito-non-torna` | guard `a05`: un tentativo partito non si cancella e non torna `DA_INVIARE` (T-2) |
+| `-10` | `vendite/…update-fn-recupera-numeri-fatture-superato-dal-predicato` | il verbo chiede al predicato di `-03`; la sua copia del `NOT EXISTS` si ritira |
+| `-11` | `documenti/…update-comment-vw-documenti-generati-azioni-…` | solo COMMENT: i motivi nuovi |
+| `-12` | `config/…update-comment-email-verbi-e-guard-…` | solo COMMENT: i due verbi della bozza e i due guard degli allegati |
+
+CSV: `config/stati_sdi.csv` (`5, IN_INVIO`, «In invio», ordine 7); `config/codici_errore.csv` e
+`config/messaggi_errore.csv` (quattro codici, tutti `CONFLITTO_STATO`, id 1758 … 1761:
+`E_EMAIL_DOCUMENTO_SUPERATO`, `E_EMAIL_FATTURA_NON_INVIATA_SDI`, `E_SDI_TENTATIVO_FATTURA_SENZA_NUMERO`,
+`E_SDI_TENTATIVO_PARTITO_NON_TORNA`); `dbops/automation_lock_columns.csv` (`vendite.fatture_sdi.fattura_id` e
+`.tentativo_num`, `E_COLONNA_NON_MODIFICABILE`).
+
+#### Le scelte fatte scrivendo
+
+* **Il lucchetto sulla fattura solo in INSERT** (corregge il §12.2). In UPDATE la gara col recupero la decide la
+  riga del tentativo, che chi modifica ha già bloccato: se l'UPDATE arriva prima, il verbo rilegge sotto i suoi
+  lucchetti un tentativo partito e si ferma; se arriva dopo, il tentativo è stato cancellato e l'UPDATE non trova
+  righe (il trigger non gira). Vale perché il verbo blocca **tutti** i tentativi dell'insieme prima di rileggere, e
+  perché il numero lo toglie solo lui. Un secondo scrittore che togliesse il numero senza bloccare i tentativi
+  riaprirebbe la gara: oggi non esiste, e la porta del numero è una sola.
+* **La conferma è coperta senza toccare `config.fn_email_bozza_conferma`.** La conferma copia gli allegati sul
+  registro, quell'INSERT passa da `config.trgfn_email_allegato_guard_documento`, che chiama la check di `-07`. Il
+  corpo del verbo non cambia, cambia il suo COMMENT. Provato: caso 18 … 20 del pgTAP della mail.
+* **Un building block, non due copie.** I due motivi riguardano la stampa, e li chiedono due check con firme e
+  diritti diversi: stanno in `script.fn_motivo_stampa_non_spedibile` (`fn_motivo_*`, riconosciuto dalla risalita
+  dal `20261224-02`). `INVOKER`: dal gesto legge sotto la RLS di chi guarda, dalla check dell'allegato (`DEFINER`)
+  legge da proprietario.
+* **L'ordine dei motivi.** Nel gesto: azienda non scelta, superata, non inviata, senza file. Nell'allegato:
+  azienda, controparte, poi la stampa. Di una stampa che non è di chi scrive non si dice nemmeno che è superata; e
+  su una stampa superata «stampa di nuovo e riprova» porterebbe a rispedire quella.
+* **«Inviata» è un elenco, «partita» è una negazione**, apposta: uno stato nuovo o illeggibile conta come partito
+  (il numero non si libera) e non conta come inviato (il PDF non parte). `vendite.fn_fattura_partita_sdi` non
+  cambia.
+* **Nessuna porta sul guard `a05`.** Il recupero cancella solo tentativi `DA_INVIARE` (la domanda sotto i lucchetti
+  ha escluso i partiti); la pulizia arriva solo su fatture senza numero, che col guard `a10` hanno solo tentativi
+  `DA_INVIARE`.
+* **`SECURITY INVOKER` esplicito** su `script.fn_check_invia_email_documento` (era il default, non scritto).
+* **`-10` riemette il verbo del recupero per quattro righe.** È la seconda copia della regola «è superata»: si
+  ritira nello stesso giro. Corpo generato per script dallo YAML `20261223-96`, rollback = quel corpo.
+
+#### I pgTAP
+
+| File | Esito sullo scratch |
+| --- | --- |
+| `vendite/test-fatture-sdi-guard-v1.sql` (nuovo, 24) | 24 su 24 |
+| `documenti/test-stampa-non-spedibile-v1.sql` (nuovo, 23: il 23 nasce dalla verifica critica) | 23 su 23 |
+| `script/test-fn-resolve-controparte-ba-id-v1.sql`, `rls/test-rls-fatture-residuo.sql` (la fixture apre il tentativo in `DA_INVIARE`, non più nel «primo stato per id», che era `INVIATA` su una fattura senza numero) | 12 su 12, 13 su 13 |
+| `vendite/test-fn-prepare-sdi-payload-v1.sql` (il lotto pescato dai dati non ha fatture partite: lo «slate» cancella i tentativi) | 10 su 10 |
+| regressione senza modifiche: `config/test-email-verbi-bozza-v1`, i tre del recupero, `script/test-rubinetto-primo-motivo-v1`, `dbops/test-definer-senza-public-v1`, `test-trigger-definer-non-montabili-v1`, `test-vw-codici-errore-motivo-nominato`, `script/test-catalogo-messaggi-errore-completo`, `dbops/test-punti-canale-campo-v1`, `test-immutabilita-parla-per-prima-v1`, `test-comment-al-presente-v1` | stesso esito con e senza il lotto |
+
+I rossi che lo scratch ha **anche senza** il lotto (cinque: `test-email-verbi-bozza-v1` 17,
+`test-recupera-numeri-fatture-v1` 8, 9, 10, `test-recupero-fatture-domanda-v1` 30) sono casi di RLS e di porte
+chiuse all'applicazione, che da proprietario non valgono: non sono di questo giro.
+
+#### ⚠️ Che cosa la prova sullo scratch non ha visto
+
+* **Il ruolo.** La prova gira da proprietario: i due pgTAP nuovi scrivono `vendite.fatture_sdi`,
+  `documenti.documenti_generati_eventi` e numerano le fatture con DML diretto, come fanno i pgTAP del recupero. Dal
+  runner girano come `zeroerp_app` sotto RLS: è la conferma che manca.
+* **I mirror e le automazioni.** Seed e lucchetti di colonna sono entrati con due YAML di simulazione nello
+  scratchpad (INSERT generati dai CSV, poi `dbops.fn_run_automations_lock_columns('CI', NULL, false)`), e i grant
+  col loop di `90_end/ci_apply/20260205-41`. Il caricatore dei CSV non è provato.
+* **La gara fra due sessioni** (INSERT «in invio» contro recupero in corso): presidiata sulla forma (test 3 del
+  pgTAP dei guard: `FOR KEY SHARE` nel corpo), non eseguita.
+* **Le preCondition** di `-05`, `-06`, `-07`, `-10` chiedono funzioni che nascono nello stesso lotto: sullo scratch
+  risultano non soddisfatte prima del lotto, ed è atteso. In apply girano nell'ordine dei numeri.
+* **I dati.** Lo scratch non ha lotti con fatture: `test-fn-prepare-sdi-payload-v1` lì salta i casi che pescano dai
+  dati. Fatto datato (2026-12-24): `vendite.fatture_sdi` è vuota su dbdev e sullo scratch.
+
+#### Le guide e le pagine
+
+| Guida | Esito |
+| --- | --- |
+| documenti-e-stampe §6.1 | era indietro → aggiornata: i quattro motivi, la stampa superata non si spedisce, la stampa di fattura parte dopo lo SDI, la regola vale da ogni strada |
+| gestione-mail, «Quando un documento non si può spedire» | era indietro → aggiornata: le due righe nuove della tabella, l'ordine, le tre strade |
+| fatturazione | era indietro → sezione nuova «I tentativi di invio allo SDI: partita, inviata» sotto il recupero |
+
+Pagine `manual/` nuove: `documenti/fn_documento_generato_superato`, `vendite/fn_fattura_inviata_sdi`,
+`script/fn_motivo_stampa_non_spedibile`, `vendite/trgfn_fatture_sdi_guard_fattura_numerata`,
+`vendite/trgfn_fatture_sdi_guard_partito_non_torna`. Aggiornate: `config/stati_sdi` e `vendite/fatture_sdi`
+(riscritte: erano del gennaio e del febbraio 2026), `vendite/fn_fattura_partita_sdi`,
+`script/fn_check_invia_email_documento`, `config/fn_check_email_allegato_documento`,
+`config/trgfn_email_allegato_guard_documento`.
+
+**La guida dello SDI resta da decidere** (T-4): le regole stanno nella guida della fatturazione.
+
+#### Che cosa va al team BE/FE (si aggiunge al §12.6, entra nella richiesta del passo 5)
+
+* `reason_key` nuove nei locales: `documenti.generati.invia_email_reason.superato` e
+  `documenti.generati.invia_email_reason.fattura_non_inviata_sdi`. Fino ad allora `check_i18n_keys` è rosso;
+* il file generato degli errori (quattro codici nuovi, `CONFLITTO_STATO`);
+* i due motivi arrivano anche da `POST …/bozze/da-documento/`, dall'aggiunta di un allegato di stampa e **dalla
+  conferma** di una bozza: il drawer deve mostrare il rifiuto e lasciar togliere l'allegato;
+* ⚠️ **da quando il passo è applicato nessuna stampa di fattura si spedisce per mail** finché l'invio allo SDI non
+  scrive `INVIATA` (conseguenza dichiarata in S-6 e in T-1): i test e i percorsi BE/FE che spediscono la stampa di
+  una fattura vanno censiti prima dell'apply sul loro ambiente. In sviluppo lo stato del tentativo si scrive a mano,
+  su una fattura numerata;
+* chi invia allo SDI: `IN_INVIO` scritto e confermato prima della chiamata; UPDATE a zero righe = fattura
+  recuperata; dopo uno scarto un tentativo **nuovo** (`fn_prepare_sdi_payload(…, true)`), mai lo stato riportato
+  indietro; `fattura_id` e `tentativo_num` non si scrivono in modifica;
+* `vendite.fn_prepare_sdi_payload` chiamata con uno stato diverso da `DA_INVIARE` su un lotto con fatture senza
+  numero ora è rifiutata (`E_SDI_TENTATIVO_FATTURA_SENZA_NUMERO`).
+
+#### Esito della verifica critica (2026-12-24, `/verifica-db`, sessione di revisione)
+
+Perimetro: `20261224-03 … -12`, i quattro CSV, i cinque pgTAP, guide e pagine. Nessuno dei dieci changeSet è
+applicato (letto dal `databasechangelog` di dbdev e dello scratch).
+
+* **Corretto: un caso in più nel pgTAP della stampa** (`documenti/test-stampa-non-spedibile-v1`, 23). L'ordine dei
+  motivi nella check dell'allegato (azienda, controparte, poi la stampa) era dichiarato nel COMMENT e qui sopra, e
+  nessun test lo costruiva: il 23 chiama `config.fn_check_email_allegato_documento` sulla stampa superata di F2 con
+  la controparte giusta (`E_EMAIL_DOCUMENTO_SUPERATO`), con un'altra controparte e senza azienda (i due motivi di
+  prima, senza valori: a chi non è della stampa non arriva che è superata). 23 su 23 sullo scratch. La prova del
+  rosso col mutante (il building block chiamato prima della controparte) **non** è stata fatta.
+* **Nessun difetto nei changeSet.** Controllati: numeri, `id` e `logicalFilePath`; le fasi dei trigger (`a05`, `a10`
+  dopo `a03` e `a09`) e i loro eventi; `BEGIN ATOMIC` da solo nel suo `sql:`; i COMMENT al presente, e nessuna fase
+  tardiva che li riscrive; il rollback di `-06`, `-07`, `-10`, `-11`, `-12` eseguito da solo su dbdev e sullo
+  scratch non cambia né corpo né COMMENT (il «prima» nei file è il vivo); andata e ritorno del lotto intero:
+  definizione, COMMENT, proprietario e permessi identici, nessun trigger rimasto.
+* **Censimenti rifatti cercando.** Chi scrive `vendite.fatture_sdi`: nel database `vendite.fn_prepare_sdi_payload`
+  (INSERT, stato dal chiamante) e `vendite.fn_recupera_numeri_fatture` (DELETE dei soli tentativi da inviare);
+  `vendite.fn_svuota_fatture_by_ids` non li cancella, li pretende assenti. Nessun changeSet di `80_data` scrive la
+  tabella. Nei pgTAP: gli otto file che la nominano sono quelli adeguati o provati. Nessun pgTAP spedisce la
+  stampa di una fattura, tranne quello nuovo. `script.fn_check_fatture_recupero_avvisi` legge gli eventi `SCARICATO`
+  e `INVIATO_EMAIL`, non è una terza copia di «è superata».
+* **Prova rifatta** (scratch, da proprietario, `ROLLBACK`): il lotto con i seed simulati dai CSV, il giro dei
+  lucchetti di colonna e il loop dei grant. I due pgTAP nuovi 24 su 24 e 23 su 23; i tre adeguati verdi, e tredici di
+  regressione (i dodici elencati sopra più `vendite/test-famiglie-documento-crud-v1`, che nomina la tabella) con lo
+  stesso esito con e senza il lotto (i cinque rossi sono quelli dichiarati qui sopra). Guardrail statici verdi.
+  I limiti restano quelli di «Che cosa la prova sullo scratch non ha visto».
+* **Per Tid, senza correzione.** (1) Il pre-commit è rosso su `check-i18n-keys` per due chiavi di
+  `config/eventi_dominio.csv` del passo 3 (`lotto_numeri_recuperati`, `lotto_testate_sganciate`: K-9 al team BE/FE),
+  non per le due `reason_key` di questo passo, che oggi non segnala. (2) `test-fn-prepare-sdi-payload-v1` pesca il
+  lotto dai dati: su dbdev i casi 7 … 10 girano, e lì non è stato provato col lotto (dbdev non riceve prove).
+
+#### Esito dell'apply (2026-12-24)
+
+**Applicato da Tid e committato.** `20261224-03 … -12` sono nel `databasechangelog` di dbdev e dello scratch (letto
+dalla sessione DB dopo l'apply), nello stesso giro di `-15 … -21` dell'altro cantiere. Su `vendite.fatture_sdi`
+sono montati i tre trigger del passo: `trg_fatture_sdi_a03_lock_columns_upd` (generato dal giro delle automazioni),
+`trg_fatture_sdi_a05_guard_partito_non_torna_upd_dlt`, `trg_fatture_sdi_a10_guard_fattura_numerata_ins_upd`.
+pgTAP verdi dal runner (riferito da Tid): è la conferma come applicazione che la prova sullo scratch non dava. Doc
+auto-generata rigenerata.
+
+Restano dichiarati, non chiusi da questo giro: la gara fra due sessioni presidiata solo sulla forma; la prova del
+rosso col mutante sul caso 23 del pgTAP della stampa, non fatta; `check-i18n-keys` rosso per le chiavi del passo 3
+(K-9) e, quando la doc rigenerata le fa emergere, per le due `reason_key` di questo passo, che sono del team BE/FE.
+
+#### Per l'apply (fatto il 2026-12-24, resta come storia)
+
+1. ~~`/verifica-db` in una sessione nuova.~~ Fatta (qui sopra).
+2. Migrate: `-03 … -12` nell'ordine dei numeri, coi mirror di `stati_sdi`, `codici_errore`, `messaggi_errore`,
+   `automation_lock_columns`.
+3. `db-ci-apply`: monta `trg_fatture_sdi_a03_lock_columns_upd` e toglie `EXECUTE` a PUBLIC dove serve. Senza, il
+   test 5, 21 e 22 del pgTAP dei guard sono rossi.
+4. pgTAP dal runner: `vendite/test-fatture-sdi-guard-v1`, `documenti/test-stampa-non-spedibile-v1`, poi
+   `script/test-fn-resolve-controparte-ba-id-v1`, `rls/test-rls-fatture-residuo`,
+   `vendite/test-fn-prepare-sdi-payload-v1`, `config/test-email-verbi-bozza-v1`, i tre del recupero.
+5. Doc auto-generata rigenerata; B-7 per le sole righe del giro.

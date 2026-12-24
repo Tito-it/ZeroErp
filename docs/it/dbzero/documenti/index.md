@@ -24,6 +24,7 @@ search:
 
 ## ⚙️ Funzioni
 - [fn_crea_bozza_da_versione](funzioni/fn_crea_bozza_da_versione.md) — Copia una versione, in qualunque stato, in una **bozza nuova** di un modello e restituisce l'id della bozza. È la sede unica dei campi che una copia riprende.
+- [fn_documento_generato_superato](funzioni/fn_documento_generato_superato.md) — Dice se una stampa è **superata**: il file c'è ancora, ma porta un dato che il documento di origine non ha più. È la sede unica di questa regola.
 - [fn_guard_versione_contesto](funzioni/fn_guard_versione_contesto.md) — Funzione che tiene il patto fra una versione di template e la forma dei dati che legge: se la versione indicata non legge i dati nella forma indicata, rifiuta, e nessun PDF nasce.
 - [fn_personalizza_template_standard](funzioni/fn_personalizza_template_standard.md) — **«Personalizza»**: crea il modello di un'azienda a partire da uno standard, con una bozza copiata dalla versione con cui lo standard stampa oggi, in un'operazione sola. Restituisce l'id del modello nuovo.
 - [fn_pubblica_template_documento_versione](funzioni/fn_pubblica_template_documento_versione.md) — **Pubblica una bozza** di un modello, e nella stessa transazione chiude e rende obsolete le versioni pubblicate che la nuova supera. Restituisce la versione pubblicata, il suo modello e quante versioni ha chiuso.
