@@ -21,6 +21,14 @@
 //    Un registro che non ha mai consegnato un numero si modifica; uno che l'ha
 //    fatto no, e il motivo si LEGGE: un campo grigio senza spiegazione è la
 //    stessa promessa mancata del cestino spento senza tooltip.
+//    ⭐ LE CIFRE FANNO ECCEZIONE, E SOLO IN AUMENTO (2026-12-23,
+//    brief-db-revisione-script §7): a forma bloccata il campo delle cifre resta
+//    acceso col minimo alle cifre salvate, perche' il database ammette quel
+//    solo cambio — un numero con una cifra in piu' non puo' uguagliare uno
+//    gia' consegnato, ed e' la via d'uscita di un registro che ha finito le
+//    cifre (`E_NUMERO_DOCUMENTO_CIFRE_ESAURITE`). Prefisso e suffisso restano
+//    spenti. ⛔ Il minimo qui e' un aiuto alla digitazione: a rifiutare una
+//    diminuzione e' il guard del database, con la stessa check.
 //
 // ⚠️ I TRE CAMPI FISCALI SOLO DOVE LA FAMIGLIA LI AMMETTE, e non basta
 //    nasconderli: vanno anche non spediti. Il `CHECK` chk_registri_
@@ -225,6 +233,26 @@ const motivoForma = computed(() =>
   dettaglio.value ? motivoBloccoRiga(t, te, dettaglio.value, 'forma_blocco') : '',
 )
 
+// ⭐ LE CIFRE A FORMA BLOCCATA: solo in aumento. `cifreSalvate` e' il valore
+//    che il registro ha a database, letto dal dettaglio e non dal form.
+const cifreSalvate = computed(() => dettaglio.value?.lunghezza_numero ?? null)
+const cifreSoloInAumento = computed(
+  () => formaBloccata.value && cifreSalvate.value != null,
+)
+const cifreMinime = computed(
+  () => (cifreSoloInAumento.value ? cifreSalvate.value : REGISTRO_CIFRE_MIN),
+)
+// Senza spazio per aumentare il campo si spegne: non c'e' un valore ammesso
+// diverso da quello salvato.
+const cifreBloccate = computed(
+  () => formaBloccata.value
+    && (cifreSalvate.value == null || cifreSalvate.value >= REGISTRO_CIFRE_MAX),
+)
+const cifreAumentate = computed(
+  () => cifreSoloInAumento.value
+    && Number(form.value.lunghezza_numero) > cifreSalvate.value,
+)
+
 // ⭐ L'ANTEPRIMA, e si compone QUI. Non è una regola: è la concatenazione di
 //    ciò che l'operatore ha appena scritto, quindi chiederla al backend
 //    significherebbe un giro di rete per una `padStart`. È l'unica forma in cui
@@ -348,9 +376,14 @@ function payload() {
   }
   // La forma si spedisce solo quando è davvero modificabile: in creazione
   // sempre, in modifica solo se la check non l'ha bloccata.
+  // ⭐ A forma bloccata partono le SOLE cifre, e solo se aumentate: e' l'unico
+  //    cambio che il guard del database ammette, e lo riconosce proprio dal
+  //    fatto che prefisso e suffisso non si muovono.
   if (!isEdit.value || !formaBloccata.value) {
     p.prefisso = form.value.prefisso
     p.suffisso = form.value.suffisso
+    p.lunghezza_numero = form.value.lunghezza_numero
+  } else if (cifreAumentate.value) {
     p.lunghezza_numero = form.value.lunghezza_numero
   }
   // ⛔ `reset_policy` sta QUI e non fra i campi di modifica: è un asse della
@@ -535,9 +568,9 @@ const titolo = computed(() => {
         <label>{{ t('vendite.registri_numerazione.col_lunghezza_numero') }}</label>
         <InputNumber
           v-model="form.lunghezza_numero"
-          :min="REGISTRO_CIFRE_MIN"
+          :min="cifreMinime"
           :max="REGISTRO_CIFRE_MAX"
-          :disabled="isReadonly || formaBloccata"
+          :disabled="isReadonly || cifreBloccate"
           :invalid="campiErrati.includes('lunghezza_numero')"
         />
       </div>

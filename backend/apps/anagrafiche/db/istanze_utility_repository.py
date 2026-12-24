@@ -35,6 +35,9 @@ from apps.core.db._helpers import row_to_dict, rows_to_list, pattern_contiene
 #        stesso emittente, quindi «un suo BA» e' una risposta sola). Richiede
 #        l'alias `iu`. 2 parametri posizionali: emittente_ids, emittente_ids
 #        (NULL = bypass, admin globale).
+# ⚠️ Il ramo `IS NULL` davanti alla EXISTS non e' il «tutti» del perimetro
+#    riscritto a mano: dice che chi non ha restrizioni vede anche l'istanza
+#    SENZA billing account, che la EXISTS da sola escluderebbe.
 # ⛔ Fino al 2026-10-08 il restore per id NON la applicava («l'autorizzazione
 #    va gestita dall'endpoint chiamante») e l'endpoint, con `skip_area_check`,
 #    non la gestiva: con un id si leggeva qualunque istanza di qualunque
@@ -45,8 +48,9 @@ _SCOPE_EMITTENTE_SQL = """(
               SELECT 1
                 FROM anagrafiche.billing_account ba_s
                WHERE ba_s.istanza_utility_id = iu.id
-                 AND script.fn_check_ba_visible_for_emittenti(
-                       ba_s.id, %s::bigint[])
+                 AND script.fn_scope_ef_perimetro(
+                       %s::bigint[],
+                       script.fn_get_ba_emittente_sr_id(ba_s.id))
             )
           )"""
 
@@ -62,8 +66,8 @@ _SCOPE_EMITTENTE_SQL = """(
 # - soggetto_id: filtro diretto su iu.soggetto_id;
 # - soggetto_ruolo_id: i BA di quel ruolo (le forniture del cliente), dal BA;
 # - scope emittente: la visibilita' del BA della riga, delegata alla fn
-#   canonica script.fn_check_ba_visible_for_emittenti (mapping specifico,
-#   oppure gestore default SOLO se il BA non ha alcun mapping).
+#   composizione della policy dei BA: `script.fn_scope_ef_perimetro` sopra
+#   `script.fn_get_ba_emittente_sr_id` (perimetro NULL = tutti). UN parametro.
 _LOOKUP_WHERE = """
     WHERE (
             %s::text IS NULL
@@ -74,10 +78,8 @@ _LOOKUP_WHERE = """
       AND (%s::integer IS NULL OR ba.utility_id = %s)
       AND (%s::uuid IS NULL OR iu.soggetto_id = %s)
       AND (%s::bigint IS NULL OR ba.soggetto_ruolo_id = %s)
-      AND (
-            %s::bigint[] IS NULL
-         OR script.fn_check_ba_visible_for_emittenti(ba.id, %s::bigint[])
-          )
+      AND script.fn_scope_ef_perimetro(
+            %s::bigint[], script.fn_get_ba_emittente_sr_id(ba.id))
 """
 
 # Scopo: JOIN comuni a count e data del lookup: la riga e' il BA, l'istanza e
@@ -187,13 +189,13 @@ class IstanzeUtilityRepository:
         scope_array = emittente_ids if emittente_ids is not None else None
 
         # Parametri condivisi tra count e data query (stessa clausola WHERE).
-        # Layout: guardia + 3 ILIKE + 2 utility + 2 soggetto + 2 ruolo + 2 scope.
+        # Layout: guardia + 3 ILIKE + 2 utility + 2 soggetto + 2 ruolo + 1 scope.
         where_params = [
             search_pattern, search_pattern, search_pattern, search_pattern,
             utility_id, utility_id,
             soggetto_id, soggetto_id,
             soggetto_ruolo_id, soggetto_ruolo_id,
-            scope_array, scope_array,
+            scope_array,
         ]
 
         count_sql = f"""

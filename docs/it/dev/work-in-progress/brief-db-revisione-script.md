@@ -1,6 +1,17 @@
 # Brief DB — Revisione dello schema `script`: la documentazione, il codice contro la doc, i duplicati e i building block
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-23
+## ⏭️ Chi riparte — aggiornato al 2026-12-24, dopo B-12 e il censimento dei numeri
+
+**Riparte: Tid**, col commit del giro BE/FE (non committato) e poi col via al passo 3 di Q-S-1 (DB). **Il team BE/FE
+ha fatto le richieste aperte del §7** (sessione `dev/backend-tid`, 2026-12-23; dettaglio al §7 «Esito del giro
+BE/FE»): il passo 2 di Q-S-1, il nome nuovo del confronto fra livelli, la sede della catena d'area, le policy
+d'errore rigenerate coi ripieghi, D-21 col ritiro di `purge_componenti_riga`, le cifre in aumento nel drawer del
+registro. **Il 2026-12-24** il BE ha chiuso la sua metà di B-12 (il filtro resta, sulla funzione del perimetro: §7
+«Esito», non committato) e ha censito i numeri di lunghezze diverse, che hanno un brief loro
+([brief-db-progressivo-numerico-sui-documenti](brief-db-progressivo-numerico-sui-documenti.md)). Torna a Tid
+Q-S-13 (il censimento non trova chi accende l'interruttore). **Alla sessione DB resta il ritiro di
+`script.fn_check_ba_visible_for_emittenti`** (riga 5-nonies). Il racconto qui sotto è quello del lato DB, fino
+all'apply del passo 1.
 
 **Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (`20261222-09` … `-27`, `5c285271d`, PR #537). Il giro
 dopo, C2-10 (i motivi delegati, con due BB nuovi) coi due residui del giro delle check, è scritto e provato sullo
@@ -56,10 +67,11 @@ di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23). Il giro delle sedi uniche di sorgenti e anagrafiche è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-01` … `-19`, 2026-12-23). Il giro delle righe del §3.3 (A1-11, A1-12, A2-9, C1-B4 con D-25) è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-41` … `-60`, 2026-12-23); G-30 va dentro Q-S-17. Q-S-18 è scritta, verificata, applicata, verde col runner e con la doc rigenerata (`20261223-76`, 2026-12-23, §5.2), e committata (2026-12-23): giro chiuso; Q-S-1 è la voce successiva, primo passo del DB: censita e analizzata il 2026-12-23 (§5.3), passo 1 scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-77` … `-86`, 2026-12-23): chiuso | §4.4, §5.2, §5.3, fase 5 | Team BE: il passo 2 di Q-S-1 (§7). Poi Tid: il via al passo 3 |
-| 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate | §7 | — |
-| 5-septies | team BE | `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`: policy rigenerate e una riga di fallback | §7 | — |
-| 5-octies | team BE | D-21: le policy rigenerate, i due testi di ripiego (`E_DOC_COMPONENTE_OBBLIGATORIO`, `E_COMPONENTE_PREZZO_PENDENTE`), il ritiro di `purge_componenti_riga`. Mancava nella tabella: al 2026-12-22 nel backend non è fatta | §7 | — |
+| 5 | sessione DB, poi Tid | Building block e sedi uniche, nell'ordine della sessione DB, prima tutto il DB e poi il BE (Tid, 2026-12-21). Il giro delle check, C2-8, C2-9, C2-11, è chiuso e committato (2026-12-22); C2-10 coi due residui è chiuso (`20261222-28` … `-36`, applicato, verde, doc rigenerata e committato il 2026-12-23). Il giro delle sedi uniche di sorgenti e anagrafiche è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-01` … `-19`, 2026-12-23). Il giro delle righe del §3.3 (A1-11, A1-12, A2-9, C1-B4 con D-25) è scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-41` … `-60`, 2026-12-23); G-30 va dentro Q-S-17. Q-S-18 è scritta, verificata, applicata, verde col runner e con la doc rigenerata (`20261223-76`, 2026-12-23, §5.2), e committata (2026-12-23): giro chiuso; Q-S-1 è la voce successiva, primo passo del DB: censita e analizzata il 2026-12-23 (§5.3), passo 1 scritto, verificato, applicato, verde col runner, con la doc rigenerata e committato (`20261223-77` … `-86`, 2026-12-23): chiuso | §4.4, §5.2, §5.3, fase 5 | ~~Team BE: il passo 2 di Q-S-1 (§7)~~ fatto il 2026-12-23, non committato. Tid: il via al passo 3 |
+| 5-quater | team BE/FE | Le cifre in aumento nel drawer del registro, la chiave i18n del blocco, le policy d'errore rigenerate. ✅ Fatto il 2026-12-23 (§7 «Esito del giro BE/FE»), non committato | §7 | il commit di Tid |
+| 5-septies | team BE | `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`: policy rigenerate e una riga di fallback. ✅ Fatto il 2026-12-23, non committato | §7 | il commit di Tid |
+| 5-octies | team BE | D-21: le policy rigenerate, i due testi di ripiego (`E_DOC_COMPONENTE_OBBLIGATORIO`, `E_COMPONENTE_PREZZO_PENDENTE`), il ritiro di `purge_componenti_riga`. Mancava nella tabella: al 2026-12-22 nel backend non è fatta. ✅ Fatto il 2026-12-23, non committato | §7 | il commit di Tid |
+| 5-nonies | sessione DB | B-12: il ritiro di `script.fn_check_ba_visible_for_emittenti`, che nel backend non ha più chiamanti (presidio `test_scope_ba_delega_alla_fn`, test 3), col suo pgTAP e la pagina `manual/` | §7 «Esito», B-12 | il commit del giro BE del 2026-12-24 |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
@@ -1695,6 +1707,51 @@ scorciatoia del super admin, le due segnalazioni dell'area C2) sono nell'archivi
   l'accensione lì. Se il censimento non ne trova, lo dice: allora l'interruttore non ha chi lo accende e torna a Tid;
 * B-12, nell'allegato: il filtro del backend sopra la RLS dei billing account ha il NULL capovolto rispetto al DB. È una
   segnalazione per il team BE/FE, da girare con la richiesta del giro che tocca il perimetro.
+
+### Esito del giro BE/FE (2026-12-23, sessione `dev/backend-tid`)
+
+Non committato. Provato coi test del blocco, sul DB vero dove il binding conta (`ZEROERP_TEST_DB_E2E=1`): 284 test
+Django verdi, `vitest` verde sui due spec toccati, `pre-commit` verde sui file del giro.
+
+| Richiesta | Esito |
+| --- | --- |
+| Q-S-1, passo 2 | ✅ `pagamenti_repository.emittente_nel_perimetro` chiama `script.fn_scope_ef_via(utente, 'soggetto_ruolo', sr)`, senza `COALESCE`; provato sul DB vero (`test_perimetro_conti_incasso`). I modelli `ScopePolicy` e `IdentitaScopeBinding` sono tolti da `apps/config/models.py`, con la loro voce del catalogo BB. I quattro commenti non nominano più nomi che si ritirano. **Il DB può ritirare `via_sr`, le funzioni del registro e le due tabelle (passo 3)** |
+| Il nome nuovo del confronto fra livelli | ✅ `fn_livello_arriva_al_minimo` nella query di `limitata_da_area` e nel presidio `assertNotIn`; provato sul DB vero (`test_profilo_reparto_tetto_area_db`). L'elenco chiuso mancava di tre file, corretti: `frontend/src/amministrazione/tettoArea.js` (due commenti), `tettoArea.spec.js`, e la voce di `tettoArea.js` nel catalogo BB frontend |
+| La sede della catena d'area | ✅ `PermissionResolver.area_configurata` legge `scelto` di `script.fn_get_permessi_effettivi_aree(utente, area)`. Stessa risposta in ogni caso, area fuori catalogo compresa (dal corpo: `uoa.id IS NOT NULL OR e.area_id IS NOT NULL`); provato sul DB vero (`test_area_configurata_db`) |
+| Le policy d'errore e i ripieghi | ✅ `error_policies_generated.py` rigenerato: sedici codici nuovi, nessuna classe cambiata. Sedici ripieghi nuovi in `error_messages_fallback.py`, e tre riscritti: `E_DOC_COMPONENTE_OBBLIGATORIO`, `E_COMPONENTE_PREZZO_PENDENTE` (non parla più di emissione), `E_REGISTRO_FORMA_NUMERO_IMMUTABILE` (dice che le cifre si possono solo aumentare). Fra i sedici ci sono tre codici che nessuna richiesta nominava, `E_CONTATORE_CHIAVE_IMMUTABILE`, `E_CONTATORE_NON_ARRETRA`, `E_CONTATORE_SOTTO_IL_SEME` (brief-db-contatori-non-arretrano), e i codici di [brief-db-fattura-numerata-non-inviata](brief-db-fattura-numerata-non-inviata.md) |
+| D-21 | ✅ `purge_componenti_riga` ritirato dal mixin, con la riga del test che lo nominava e la voce del catalogo BB |
+| Le cifre in aumento | ✅ `RegistroNumerazioneDrawer.vue`: a forma bloccata prefisso e suffisso restano spenti, il campo delle cifre resta acceso e parte nel payload **solo se aumentato**. ⚠️ Scelta diversa dalla richiesta: il minimo del campo è alle cifre salvate, non a quelle più una, così il campo mostra il valore di adesso e «non tocco» resta un valore ammesso; chi non aumenta non manda le cifre. Al massimo delle cifre il campo si spegne. Spec nuovo, `RegistroNumerazioneDrawer.spec.js`, cinque casi, provato in rosso. La chiave `forma_blocco.ha_numerato` dice che le cifre si possono solo aumentare, in italiano e in inglese |
+| L'etichetta di ripiego | ✅ Censito: nessun test e nessuna schermata fissa la frase di ripiego vecchia. `PAROLA_ETICHETTA` coincide con `config.sorgenti.etichetta` sulle cinque sorgenti che nomina |
+| `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE` | ✅ policy rigenerata e ripiego, col testo chiesto |
+
+**Torna a Tid:**
+
+* **Q-S-13, il censimento non trova chi accende l'interruttore.** Nel backend nessuno sceglie la password di un
+  altro: l'operatore nasce con un segnaposto non utilizzabile e la sceglie dall'invito
+  (`amm_software_service.crea_operatore`), il reset passa da un link monouso, l'iscrizione e l'attivazione della
+  veste la chiedono al titolare, il cambio è del titolare, e `crea_primo_amministratore` lo lancia chi diventerà
+  amministratore. Resta `provision_utenti_sviluppo`, che genera le password degli utenti `dev.*`: il verbo lo
+  rifiuta in PRODUZIONE, e quelle password finiscono nell'ambiente per gli accessi automatici, quindi accendere lì
+  l'obbligo fermerebbe gli smoke. Niente è stato acceso;
+* **B-12, metà BE fatta il 2026-12-24** (via di Tid, non committata). **Il filtro del backend resta** sopra la RLS
+  dei billing account: è la regola scritta in `api.md` §Enforcement RLS («il filtro applicativo sta sulle liste di
+  testata di `vendite` e `anagrafiche`»), la presidia `test_scope_ba_delega_alla_fn` («togliere il filtro non è
+  delegarlo») e `brief-be-pratiche-perimetro-emittente-lato-python` la estende a `pratiche`. Toglierlo sarebbe un
+  cambio di modello, e in due punti non si può nemmeno: `_RUOLO_CL_SCOPE_SQL` (soggetti) e `_SCOPE_EMITTENTE_SQL`
+  (istanze) non filtrano righe di billing account, dicono «il ruolo o l'istanza è visibile se lo è un suo conto».
+  **Ciò che cambia è la funzione**: le sei chiamate dei quattro repository (`billing_account`, `clienti`,
+  `istanze_utility`, `soggetti`) passano a `script.fn_scope_ef_perimetro(<perimetro>,
+  script.fn_get_ba_emittente_sr_id(<ba>))`, la composizione della policy, con la convenzione del perimetro (NULL =
+  tutti) e un parametro solo dove la riga è il conto. Nei due punti con la `EXISTS` il ramo `IS NULL` davanti
+  resta: dice che chi non ha restrizioni vede anche il ruolo senza cliente e l'istanza senza conto.
+  Presidi: `test_scope_ba_delega_alla_fn` (le due funzioni nominate dai quattro repository, e la funzione vecchia
+  a zero chiamanti) e tre test nuovi sul DB vero in `test_lookup_restore_scope_db` (i quattro perimetri: proprio,
+  tutti, un altro, nessuno), provati in rosso. **Al DB**: `script.fn_check_ba_visible_for_emittenti` non ha più
+  chiamanti nel backend e si può ritirare (riga 5-nonies), dopo il commit di questo giro;
+* **I numeri di lunghezze diverse dopo un aumento delle cifre**: censiti il 2026-12-24. Hanno un brief loro,
+  [brief-db-progressivo-numerico-sui-documenti](brief-db-progressivo-numerico-sui-documenti.md), aperto e non
+  iniziato, con le quattro decisioni prese da Tid il 2026-12-24: riparte la sessione DB;
+* **Q-S-4 e Q-S-2** non hanno una richiesta scritta: non sono decise.
 
 ## 8. Ciò che il giro 0 ha lasciato aperto
 

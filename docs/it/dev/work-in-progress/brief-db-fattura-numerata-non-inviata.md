@@ -68,7 +68,9 @@ misura non legge `E_RECUPERO_TRACCIA_IMMUTABILE` (lo solleva un trigger generico
 **Proposta del verbo (§11) accolta da Tid il 2026-12-23, R-1 … R-5 come da proposta, range `20261223-87 … -99`: la sessione DB scrive.**
 
 **V-P2-1 decisa (Tid, 2026-12-23): l'unicità di coppia del ponte resta.** **Range del verbo: da `20261223-87`**
-(Tid, 2026-12-23). **Aperto fuori dal DB**: K-5, K-6, K-7 e K-8, al team BE/FE.
+(Tid, 2026-12-23). ~~**Aperto fuori dal DB**: K-5, K-6, K-7 e K-8, al team BE/FE.~~ **Fatte dal team BE/FE il
+2026-12-23, non committate** (K-1, K-4, K-5, K-6, K-7, K-8: §9 «Esito del giro BE/FE»). Resta K-3, il pannello dei
+legami, che arriva col giro della procedura.
 
 ⚠️ Superato dal blocco qui sopra (2026-12-23), resta come storia del giro:
 
@@ -1450,6 +1452,23 @@ più `fatture` o `titoli`).
 
 ⛔ La lista non ricalcola niente: non decide da sé quali numeri sono liberabili, non filtra i lotti, non tiene un
 elenco suo dei motivi. Mostra i punti che riceve, e si ferma dove si ferma la risposta.
+
+### Esito del giro BE/FE (2026-12-23, sessione `dev/backend-tid`)
+
+Non committato. `scripts/check_i18n_keys.py` e `genera_error_policies --check` sono verdi, come
+`test_error_policies_divergenza_db` e `test_error_policies_classi` sul DB vero.
+
+| # | Esito |
+| --- | --- |
+| K-1, K-7, K-8 | ✅ `error_policies_generated.py` rigenerato: entrano `E_FATTURE_LEGAMI_FERMANO` e i dieci `E_RECUPERO_*`, nessuna classe cambia. Ognuno ha il suo ripiego senza segnaposto in `error_messages_fallback.py`. La fixture che scrive il ponte (`test_lotto_soggetto_da_verificare_db`) resta verde col vincolo nuovo |
+| K-2 | Letto: niente da cambiare |
+| K-4 | ✅ `vendite.lotti.azione_reason.legami_fermano` e `fattura_legami_fermano`, in italiano e in inglese. Senza segnaposto: il lotto mostra il motivo senza passare valori |
+| K-5 | ✅ Le nove chiavi sotto `vendite.fatture.recupero_reason`, in italiano e in inglese, coi segnaposto posizionali `{0}`, `{1}`, `{2}` nell'ordine di `valori` |
+| K-6 | ✅ Le due chiavi sotto `vendite.fatture.recupero_avviso`. **Il guard ha imparato**: `scripts/check_i18n_keys.py` riconosce la proprietà `avviso_key` e, in più, ogni letterale negli spazi di nomi `…_reason.` e `…_avviso.`, anche passato come argomento (è il caso di `legami_fermano`). Provato in rosso togliendo due chiavi. Alla nascita il secondo modo vede dodici chiavi che prima il guard non guardava, tutte presenti. Aggiornate le due righe che descrivono il presidio: linee guida SQL (§ delle `reason_key`) e frontend-standards §Multilingua |
+| K-3 | Non fatto: arriva col giro della procedura, come scritto |
+
+⚠️ Chi leggerà la domanda col passo 5 passa a `t()` i `valori`, non il `dettaglio`: in queste risposte `dettaglio` è
+un numero, e i segnaposto delle chiavi nuove sono posizionali.
 
 ## 10. Proposta del passo 2 — il permesso, la traccia, il vincolo del ponte (2026-12-23)
 

@@ -18,8 +18,8 @@
 #    verifica.
 #
 # ⚠️ LA RLS FA GIA' IL PERIMETRO EMITTENTE, e qui NON si ri-filtra in Python:
-#    le tre tabelle hanno una policy su `script.fn_scope_ef_whitelist(user,
-#    emittente_fiscale_id)`. Aggiungere un secondo filtro applicativo darebbe due
+#    le tre tabelle hanno una policy sul perimetro emittente dell'utente
+#    (`script.fn_scope_ef_perimetro`). Aggiungere un secondo filtro applicativo darebbe due
 #    verita' sullo stesso perimetro, e la piu' debole vincerebbe in silenzio il
 #    giorno che divergono.
 #    📌 Ne discende una regola per i test: un conteggio senza contesto operatore

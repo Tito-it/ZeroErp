@@ -3115,8 +3115,9 @@ Corollari operativi:
 
 **Controllo automatico (obbligatorio prima di toccare chiavi o namespace):**
 `python3 scripts/check_i18n_keys.py [--strict-roots]` — rende rumoroso l'errore
-silenzioso: chiavi citate ma assenti, chiavi emesse dal DB (capability + seed)
-non risolvibili, parità it/en, radici di dominio in cima, e **chiavi definite due
+silenzioso: chiavi citate ma assenti, chiavi emesse dal DB (capability + seed;
+le proprietà `label_key`, `reason_key`, `nessuna_azione_key`, `avviso_key` e
+ogni letterale negli spazi di nomi `…_reason.` e `…_avviso.`) non risolvibili, parità it/en, radici di dominio in cima, e **chiavi definite due
 volte nello stesso oggetto**. Va tenuto verde.
 
 ⚠️ **Una chiave scritta due volte non è un errore di sintassi**: in JSON è

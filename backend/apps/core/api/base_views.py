@@ -322,7 +322,7 @@ class PortaleAPIView(_ApiViewBase):
     Le view portale NON dichiarano `area_funzionale`: il set di
     endpoint portale e' deliberatamente ristretto (lettura propri
     dati) e non passa per la catena livello area. Lo scope dati e'
-    applicato a livello DB (scope_policy + RLS).
+    applicato a livello DB (RLS).
 
     Ref: WIP sviluppo-multi-face-auth.md §13.4.13-14.
     """
