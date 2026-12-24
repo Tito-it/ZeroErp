@@ -11,7 +11,7 @@
 import { describe, it, expect } from 'vitest'
 import { areaConsenteAzione, livelloConTettoArea } from './tettoArea'
 
-describe('areaConsenteAzione — copia di script.fn_area_consente_azione', () => {
+describe('areaConsenteAzione — copia di script.fn_livello_arriva_al_minimo', () => {
   // ⭐ Dal 2026-12-20 (D-33 di brief-db-email-documenti-stampati) un'azione
   //    puo' non avere un tetto d'area (minimo BLOCCATO, oggi `invia_email`): ci
   //    arriva ogni livello dell'area, e un'area NULL resta un no.

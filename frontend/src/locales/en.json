@@ -1300,7 +1300,7 @@
         "ha_distinte": "Register {codice} has already numbered {quante} collection sheets: deactivating it would leave those documents without the register that numbered them. And a collection sheet is never deleted, so from here on this register can no longer be switched off."
       },
       "forma_blocco": {
-        "ha_numerato": "Register {codice} has already issued numbers (last: {ultimo_numero}): the number format can no longer be changed. The counter does not restart when the format changes, it carries on — so the same register would hold two formats with consecutive numbers."
+        "ha_numerato": "Register {codice} has already issued numbers (last: {ultimo_numero}): prefix and suffix can no longer be changed, and the digits can only be increased. The counter does not restart when the format changes, it carries on — so the same register would hold two formats with consecutive numbers."
       },
       "serie_blocco": {
         "non_gestita": "Documents in the {famiglia_documento} family do not record the series anywhere: giving this register series {serie} would open a new counter, restarting from 1 over numbers already issued — and the document would no longer get a number. A series can only be used where the document carries it in a column."
@@ -3456,7 +3456,22 @@
       "collegamento_cliente": "Invoices for {valore} — no date limit.",
       "collegamento_soggetto_con_data": "Invoices for entity {valore}.",
       "collegamento_cliente_con_data": "Invoices for {valore}.",
-      "collegamento_rimuovi": "Clear filter"
+      "collegamento_rimuovi": "Clear filter",
+      "recupero_reason": {
+        "fattura_non_trovata": "Cannot recover: some invoices cannot be found or read (id {0}).",
+        "fattura_partita_sdi": "Cannot recover: {0} invoice(s) have already been sent to the SDI.",
+        "fattura_fuori_dal_lotto": "Cannot recover: {0} invoice(s) are in a status the batch does not bring back to draft ({1}).",
+        "fondo_contabilizzato": "Cannot recover: {0} fund(s) of these invoices have already been posted to accounting.",
+        "legami_fermano": "Cannot recover: {0} invoice(s) have links that prevent it ({1}).",
+        "numero_fuori_fascia": "Number {0} cannot be released: on this counter the numbers above {1} and up to {2} can be released.",
+        "fattura_sotto_il_seme": "Cannot recover: {0} invoice(s) of the same batch have a number that no counter can take back.",
+        "sequenza_non_intera": "Cannot recover: the sequence cannot be read in full (difference between numbers and invoices: {0}).",
+        "fattura_senza_lotto": "Cannot recover: {0} numbered invoice(s) do not belong to any batch."
+      },
+      "recupero_avviso": {
+        "pdf_uscito": "The PDF of {0} invoice(s) has already left the system (downloaded or sent by email): a copy carrying a number about to be released is out there.",
+        "plafond_sopra_il_tetto": "Without these invoices, {0} allowance title(s) would remain above their ceiling."
+      }
     },
     "cliente": {
       "cambio_titolo": "Change customer",
@@ -3881,7 +3896,9 @@
         "fattura_non_pre_fiscale": "The invoice is beyond the pre-fiscal stage: it cannot be deleted.",
         "fattura_numerata": "The invoice is already numbered: deleting it would leave a gap in the fiscal numbering.",
         "fattura_plafond_consumato": "The document has already moved the allowance of a declaration of intent (an invoice uses it, a credit note gives it back): it cannot be deleted. Move the batch forward: finalising it does not move the allowance twice.",
-        "righe_rettificate": "A credit has already been recorded on some rows of this batch: undo that credit first, which cannot be done from here."
+        "righe_rettificate": "A credit has already been recorded on some rows of this batch: undo that credit first, which cannot be done from here.",
+        "legami_fermano": "The batch contains invoices with links that prevent the clean-up: undo those links first.",
+        "fattura_legami_fermano": "The invoice has links that prevent the clean-up: undo those links first."
       },
       "azione_non_piu_disponibile": "This action is no longer available on this batch: the list has been refreshed.",
       "col_emittente": "Issuer",

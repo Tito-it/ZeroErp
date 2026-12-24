@@ -3592,11 +3592,14 @@ emesse dalle funzioni nella doc auto-gen e assenti da `it.json`/`en.json`, e
 **fallisce**. Quindi ogni `reason_key` nuova va **chiesta al FE nello stesso
 giro**, non dopo.
 
-⚠️ **Il presidio sbaglia per difetto.** Riconosce una chiave solo quando sta
-sulla stessa riga del nome della proprietà, subito dopo la virgola
-(`'reason_key', '<chiave>'`; lo stesso per `label_key` e `nessuna_azione_key`).
-Una chiave dentro un `CASE`, in una tupla `VALUES` o sotto un'altra proprietà
-(`stato_info_key`) non la vede. L'elenco di ciò che il frontend deve tradurre è
+⚠️ **Il presidio sbaglia per difetto.** Riconosce una chiave in due modi. Il
+primo: sta sulla stessa riga del nome della proprietà, subito dopo la virgola
+(`'reason_key', '<chiave>'`; lo stesso per `label_key`, `nessuna_azione_key` e
+`avviso_key`). Il secondo: è un letterale negli spazi di nomi `…_reason.` o
+`…_avviso.`, ovunque stia, anche passato come argomento a una funzione che
+compone il motivo. Una chiave fuori da quegli spazi di nomi, dentro un `CASE`, in
+una tupla `VALUES` o sotto un'altra proprietà (`stato_info_key`), non la vede.
+L'elenco di ciò che il frontend deve tradurre è
 quindi il `COMMENT` della funzione, che dichiara tutte le chiavi emesse: il
 rosso del presidio ne è un sottoinsieme.
 

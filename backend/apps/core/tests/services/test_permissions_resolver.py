@@ -487,9 +487,10 @@ class PermissionResolverUnitaOrganizzativaTests(TestCase):
 
 
 class PermissionResolverHasProfiloTests(TestCase):
-    """Test per area_configurata — l'eccezione d'area o l'ereditato
-    (`fn_get_permessi_ereditati_aree`, veste OPERATORE). Le due gambe sul DB
-    vero: `core/tests/db/test_area_configurata_db.py`."""
+    """Test per area_configurata — la colonna `scelto` della sede della catena
+    d'area (`fn_get_permessi_effettivi_aree`): l'eccezione d'area o
+    l'ereditato della veste OPERATORE. Le due gambe sul DB vero:
+    `core/tests/db/test_area_configurata_db.py`."""
 
     # Scopo: Esiste un profilo applicabile per l'area -> True.
     @patch(_CONN)
@@ -499,13 +500,19 @@ class PermissionResolverHasProfiloTests(TestCase):
             _mock_user(), "vendite"
         )
         self.assertTrue(result)
-        # ⛔ La query legge il passo 4 del resolver, non la raccolta
-        # dei profili senza veste: con `fn_get_profili_accesso_applicabili`
-        # a 1 argomento un operatore multi-veste conterebbe anche il
-        # profilo PORTALE della veste cliente (D-1).
-        sql = cursor.execute.call_args[0][0]
-        self.assertIn("script.fn_get_permessi_ereditati_aree", sql)
+        # ⛔ La query legge la sede della catena d'area, e nient'altro: ne'
+        # le due tabelle per conto suo (sarebbe una seconda scrittura della
+        # regola), ne' la raccolta dei profili senza veste — con
+        # `fn_get_profili_accesso_applicabili` a 1 argomento un operatore
+        # multi-veste conterebbe anche il profilo PORTALE della veste
+        # cliente (D-1).
+        sql, params = cursor.execute.call_args[0]
+        self.assertIn("script.fn_get_permessi_effettivi_aree", sql)
+        self.assertIn("scelto", sql)
+        self.assertNotIn("user_override_aree", sql)
+        self.assertNotIn("fn_get_permessi_ereditati_aree", sql)
         self.assertNotIn("fn_get_profili_accesso_applicabili", sql)
+        self.assertEqual(params[1], "vendite")
 
     # Scopo: Nessun profilo applicabile per l'area -> False.
     @patch(_CONN)

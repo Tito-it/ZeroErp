@@ -77,8 +77,13 @@ _RICERCA_SOGGETTI = RicercaFull(
 #        cui BA e' visibile per i suoi emittenti. Richiede alias `sr`
 #        (soggetti_ruoli) e `tr` (tipi_ruoli) nel contesto chiamante.
 #        2 parametri posizionali: emittente_ids, emittente_ids (NULL = bypass).
-# ⛔ «BA visibile» lo decide `script.fn_check_ba_visible_for_emittenti`, come
-#    gia' `billing_account_repository` e `istanze_utility_repository`. Fino
+# ⛔ «BA visibile» lo decide la composizione della policy dei BA —
+#    `script.fn_scope_ef_perimetro` sopra `script.fn_get_ba_emittente_sr_id` —
+#    come `billing_account_repository` e `istanze_utility_repository` (dal
+#    2026-12-24; prima `script.fn_check_ba_visible_for_emittenti`, B-12).
+# ⚠️ Il ramo `IS NULL` davanti NON e' il «tutti» del perimetro riscritto a
+#    mano: dice che chi non ha restrizioni vede anche il ruolo CL SENZA
+#    cliente, che la EXISTS da sola escluderebbe. Fino
 #    al 2026-09-13 la regola stava qui INLINE — «mapping specifico, altrimenti
 #    default se il BA non ha mapping» — in TRE copie (questa e una ricopiata
 #    dentro la jsonb_agg di list_soggetti): dal changeSet `20260913-01` (D13)
@@ -97,7 +102,8 @@ _RUOLO_CL_SCOPE_SQL = """(
                        JOIN anagrafiche.billing_account ba
                          ON ba.id = cl.billing_account_id
                       WHERE cl.soggetto_ruolo_id = sr.id
-                        AND script.fn_check_ba_visible_for_emittenti(ba.id, %s::bigint[])
+                        AND script.fn_scope_ef_perimetro(
+                              %s::bigint[], script.fn_get_ba_emittente_sr_id(ba.id))
                  )
                )"""
 

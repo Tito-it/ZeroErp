@@ -1966,7 +1966,10 @@ class PagamentiRepository:
             return False
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT COALESCE(script.fn_scope_ef_whitelist_via_sr(%s, %s), false)",
+                # BB DB `script.fn_scope_ef_via(utente, modo, valore)`: la sola
+                # sede della domanda di perimetro su una chiave (Q-S-1,
+                # 2026-12-23). Non risponde mai NULL: niente `COALESCE`.
+                "SELECT script.fn_scope_ef_via(%s, 'soggetto_ruolo', %s)",
                 [auth_user_id, int(emittente_soggetto_ruolo_id)],
             )
             return bool(cursor.fetchone()[0])
