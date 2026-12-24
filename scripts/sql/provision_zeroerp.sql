@@ -915,6 +915,11 @@ WHERE (n.nspname, p.proname) IN (
         --   Forward 90_end/20261125-22; presidio vendite/test-porta-reset-lotto-e-fondo-v1.
         ('vendite', 'fn_cleanup_fatture_by_ids'), ('vendite', 'fn_reset_fondi_fattura'),
         ('vendite', 'fn_applica_cancellazione_fondo_fattura'),
+        -- ⭐ Dal 2026-12-23 i nuclei della pulizia e della riapertura del lotto: ci si arriva
+        --   solo dai verbi DEFINER della pulizia, di «riporta in lavorazione» e del recupero
+        --   dei numeri. Forward 90_end/20261223-98; presidio
+        --   vendite/test-recupera-numeri-fatture-v1.
+        ('vendite', 'fn_svuota_fatture_by_ids'), ('vendite', 'fn_lotto_riapri_in_bozza'),
         -- ⭐ Dal 2026-12-16 il riallineamento della fattura che riceve o perde un fondo.
         --   Forward 90_end/20261215-14; presidio pagamenti/test-porta-pagamenti-postura-v1.
         ('vendite', 'fn_riallinea_figlia_fondo'),

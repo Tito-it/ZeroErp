@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -828,14 +828,14 @@ legami e, per ognuno, come si disfa.
 L'elenco dei tipi e la regola di ognuno stanno nella scheda di
 [vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura).
 
-### Recuperare i numeri di fatture non inviate: la domanda
+### Recuperare i numeri di fatture non inviate
 
 Una fattura numerata non esce più dal lotto coi verbi ordinari: il numero è un atto fiscale. Finché non è partita
 per lo SDI, però, quel numero lo conosce solo l'azienda, e si può liberare per rifare il lavoro. Lo fa una procedura
 a parte, il **recupero**.
 
-⚠️ Oggi del recupero esiste la **domanda**: che cosa si può liberare, e perché no. Il gesto che libera davvero non
-c'è ancora.
+Il recupero ha due momenti: la **domanda** (che cosa si può liberare, e perché no) e il **gesto** che libera
+davvero (`vendite.fn_recupera_numeri_fatture`).
 
 La domanda si fa su un contatore (registro, anno, serie) e segue tre regole.
 
@@ -873,6 +873,49 @@ nascita: lo assegna chi amministra, a chi deve poterlo fare. Avere il permesso d
 `vendite.recuperi_numeri_fatture`: da dove si è partiti, chi, perché, e i contatori prima e dopo. È un registro in
 sola aggiunta e senza scadenza, a differenza dei diari del lotto. Nomina fattura e lotto senza un legame, perché il
 lotto liberato si rigenera e la fattura può non esistere più: i valori che servono stanno copiati nella riga.
+
+#### Il gesto: che cosa fa il recupero
+
+Chi conferma manda il contatore, il numero di partenza, il **motivo** (obbligatorio) e l'**elenco delle fatture
+che ha visto** nella domanda. Il database rifà la domanda a righe bloccate, ed è quella risposta che vale.
+
+* **Se nel frattempo l'insieme è cambiato, non si fa niente.** Fra la domanda e la conferma un altro lotto può
+  aver numerato sullo stesso registro: la coda si è allungata. Il recupero rifiuta («le fatture da liberare sono
+  cambiate») e l'operatore rilegge. Non si liberano fatture che nessuno ha visto.
+* **Tutto o niente.** Il recupero è un'operazione sola: se un passo non riesce non resta niente a metà.
+
+Quando riesce:
+
+1. scrive la traccia, con i movimenti di plafond copiati per intero;
+2. segna **superato** il PDF di ogni fattura liberata, una volta sola. Il PDF resta, con la sua storia: porta un
+   numero che non è più di quella fattura;
+3. cancella i tentativi SDI ancora da inviare, che portano nel tracciato il numero vecchio;
+4. cancella i movimenti di plafond delle fatture liberate, toglie il numero, e fa scendere i contatori al numero
+   prima della soglia, con la data dell'ultima fattura che resta numerata;
+5. riporta le fatture in bozza e le **svuota**: righe, riepiloghi, scadenze, indirizzi, atti e importi. Le attività
+   fatturate tornano libere, i fondi tornano com'erano. La **testata resta nel suo lotto**: la rigenerazione la
+   ritrova e la riempie, e la fattura tiene il suo PDF superato e la sua storia;
+6. riapre i lotti in bozza. Nel giornale del lotto resta l'evento `LOTTO_NUMERI_RECUPERATI`.
+
+Da lì il lotto si lavora come un lotto in bozza: si rigenera e si numera di nuovo, e i numeri liberati tornano
+ai primi documenti che li chiedono.
+
+**La testata che la rigenerazione non ritrova.** Può capitare che il documento che aveva dato origine a una fattura
+non sia più da fatturare. La sua testata resta vuota, e una fattura senza righe non si numera: fermerebbe il lotto.
+Quando il lotto lascia la bozza, le testate rimaste vuote **escono dal lotto** da sole
+(`LOTTO_TESTATE_SGANCIATE` nel giornale). Restano fatture in bozza, vuote, fuori da ogni lotto. Vale solo per i
+lotti passati da un recupero: in un lotto qualunque una testata vuota è un difetto, e ferma la numerazione.
+
+**Le porte.** Togliere un numero, far scendere un contatore e cancellare un movimento di plafond sono tre cose
+che il database rifiuta a chiunque. Il recupero le fa attraverso una porta sola
+(`vendite.fn_porta_recupero_numeri_aperta`), che si apre solo dall'interno del verbo. Anche a porta aperta una
+fattura numerata non si cancella, un contatore non scende sotto il suo punto di ripartenza, e una forzatura di
+plafond non si cancella.
+
+**I due pezzi in comune.** Lo svuotamento delle fatture e la riapertura del lotto non sono scritti due volte:
+`vendite.fn_svuota_fatture_by_ids` serve la pulizia ordinaria (che poi cancella la testata) e il recupero (che la
+tiene); `vendite.fn_lotto_riapri_in_bozza` serve «riporta in lavorazione» e il recupero. Nessuno dei due chiede un
+permesso: li eseguono solo i verbi.
 
 ### Regole operative del modello lotti
 

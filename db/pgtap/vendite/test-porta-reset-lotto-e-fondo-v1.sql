@@ -50,7 +50,7 @@
 --    3) l'app non esegue le tre primitive
 --    4) l'app esegue i sei verbi
 --    5) la GUC del reset la legge solo il BB, a parte chi la salva e la rimette
---    6) la GUC del reset la accende solo la pulizia
+--    6) la GUC del reset la accendono solo la pulizia e il suo nucleo
 --    7) ⭐ GUC accesa dall'app: il BB risponde false
 --    8) ⭐ GUC accesa dall'app: la riga viva del log del lotto non si cancella
 --    9) «togli la fattura» senza reset_lotto_fattura_draft: E_PERMESSO_NEGATO
@@ -264,8 +264,11 @@ SELECT is(
 SELECT is(
   (SELECT string_agg(fn, ', ' ORDER BY fn) FROM _codice
     WHERE src LIKE '%set\_config(''zeroerp.maintenance\_reset\_lotto\_draft'', ''on''%'),
-  'vendite.fn_cleanup_fatture_by_ids(bigint[],uuid)',
-  '6) la GUC del reset la accende solo la pulizia');
+  -- ⭐ 2026-12-24 (20261223-92, -93): lo svuotamento e' uscito dalla pulizia in un
+  --   nucleo, che accende la porta per se'; la pulizia la riaccende per la DELETE
+  --   del ponte e della testata. Tutte e due riservate al proprietario.
+  'vendite.fn_cleanup_fatture_by_ids(bigint[],uuid), vendite.fn_svuota_fatture_by_ids(bigint[],uuid[],text)',
+  '6) la GUC del reset la accendono solo la pulizia e il suo nucleo');
 
 DO $guc$ BEGIN PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', 'on', true); END $guc$;
 

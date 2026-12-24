@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_cleanup_fatture_by_ids`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,6 +16,7 @@
 > * [vendite.fn_annulla_lotto_da_draft](/dbzero/vendite/funzioni/fn_annulla_lotto_da_draft) — chiamante: l'annullo del lotto
 > * [vendite.fn_elimina_fattura_da_lotto](/dbzero/vendite/funzioni/fn_elimina_fattura_da_lotto) — chiamante: togli una fattura dal lotto
 > * [vendite.fn_riporta_lotto_a_draft](/dbzero/vendite/funzioni/fn_riporta_lotto_a_draft) — chiamante: il ritorno in bozza
+> * [vendite.fn_svuota_fatture_by_ids](/dbzero/vendite/funzioni/fn_svuota_fatture_by_ids) — il nucleo che svuota le fatture, e che questa funzione chiama
 > * [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura) — il reset dei fondi della fattura
 > * [vendite.fn_libera_attivita_fatturabili](/dbzero/vendite/funzioni/fn_libera_attivita_fatturabili) — le due scritture del ripristino
 > * [vendite.fn_porta_reset_lotto_aperta](/dbzero/vendite/funzioni/fn_porta_reset_lotto_aperta) — la porta del reset, che questa funzione accende
@@ -36,6 +37,13 @@ avevano consumato.
 > **Cosa si ripulisce** sta qui e **solo** qui. **Come resta il documento** —
 > annullato, riaperto, o intatto — appartiene all'operazione che chiama.
 > I chiamanti non contengono nessuna riga di pulizia.
+
+⭐ **Dal 24 dicembre 2026 la pulizia è fatta di due pezzi.** Lo **svuotamento** — il guard dei legami, lo storno
+dell'arrotondamento, i fondi, le attività, le note, i riepiloghi, le righe, il diario — sta nel nucleo
+[`vendite.fn_svuota_fatture_by_ids`](/dbzero/vendite/funzioni/fn_svuota_fatture_by_ids), che questa funzione
+chiama con la regola `PULIZIA`. Qui resta ciò che è solo della pulizia: **cancellare il legame col lotto e la
+testata**. Lo stesso nucleo serve la procedura di recupero dei numeri, che svuota le fatture e tiene la testata.
+Quello che questa pagina dice di «che cosa si ripristina» vale per il nucleo.
 
 ---
 

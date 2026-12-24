@@ -1,0 +1,119 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_cleanup_fatture_by_ids: svuota col nucleo comune, poi cancella
+#   Brief: brief-db-fattura-numerata-non-inviata, C-1 (Tid, 2026-12-23), §11 (R-4).
+#
+#   Lo svuotamento esce nel nucleo vendite.fn_svuota_fatture_by_ids
+#   (20261223-92), che serve anche la procedura di recupero dei numeri: la
+#   copia si ritira nello stesso giro in cui nasce la sede (regola del 2).
+#   Qui restano l'uscita anticipata, la chiamata al nucleo con la regola
+#   PULIZIA e le due cancellazioni che sono solo della pulizia: il legame col
+#   lotto e la testata.
+#   Per chi chiama non cambia niente: stessi argomenti, stessi contatori,
+#   stessi motivi di rifiuto con gli stessi codici. Cambia solo il nome della
+#   funzione nel log dell'errore (fn_svuota_fatture_by_ids).
+#   La porta del reset si riaccende per le due cancellazioni e si spegne
+#   prima di uscire, com'era.
+#   Per tornare indietro: il corpo di prima e' in 20_code/vendite/20261223-63.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261223-93-update-fn-cleanup-fatture-by-ids-chiama-il-nucleo-mctit.yaml
+
+  - changeSet:
+      id: 20261223-93-update-fn-cleanup-fatture-by-ids-chiama-il-nucleo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_cleanup_fatture_by_ids: lo svuotamento lo fa il nucleo
+        vendite.fn_svuota_fatture_by_ids, qui restano le cancellazioni del legame col lotto e della
+        testata. Brief: brief-db-fattura-numerata-non-inviata, C-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_cleanup_fatture_by_ids(
+                  -- Array esplicito: `colonna%TYPE[]` in firma non esiste in PostgreSQL.
+                  p_fatture_ids   bigint[],
+                  p_lock_batch_id vendite.fatturazione_lotti.lock_batch_id%TYPE)
+               -- contatori calcolati: nessuna colonna dietro
+               RETURNS TABLE(deleted_fatture integer, deleted_righe integer, updated_attivita integer, riemesse_attivita integer)
+               LANGUAGE plpgsql
+              AS $function$
+              DECLARE
+                v_deleted_fatture   integer := 0;
+                v_deleted_righe     integer := 0;
+                v_updated_attivita  integer := 0;
+                v_riemesse_attivita integer := 0;
+              BEGIN
+                -- =========================================================
+                -- Scopo:
+                --   Pulizia centralizzata delle fatture: le svuota col
+                --   nucleo comune, poi cancella il legame col lotto e la
+                --   testata.
+                --
+                -- Regole:
+                --   - lo svuotamento e il ripristino di cio' che le fatture
+                --     avevano consumato sono di
+                --     vendite.fn_svuota_fatture_by_ids, con la regola
+                --     PULIZIA: guard dei legami, ordine dei passi e porta
+                --     del reset stanno li';
+                --   - i chiamanti sono tre, e la correttezza di ognuno
+                --     dipende dal fatto che facciano la stessa cosa: per
+                --     questo il lavoro vive qui e nel nucleo, non in loro.
+                -- =========================================================
+                -- L'uscita anticipata vale solo se non c'e' niente da fare: ne'
+                -- fatture, ne' un giro da liberare.
+                p_fatture_ids := COALESCE(p_fatture_ids, ARRAY[]::bigint[]);
+                IF array_length(p_fatture_ids, 1) IS NULL AND p_lock_batch_id IS NULL THEN
+                  RETURN QUERY SELECT 0, 0, 0, 0;
+                  RETURN;
+                END IF;
+
+                -- Il reset PER-FATTURA passa p_lock_batch_id NULL: nessun giro
+                -- da liberare per intero (C-22).
+                SELECT s.deleted_righe, s.updated_attivita, s.riemesse_attivita
+                  INTO v_deleted_righe, v_updated_attivita, v_riemesse_attivita
+                  FROM vendite.fn_svuota_fatture_by_ids(
+                           p_fatture_ids,
+                           CASE WHEN p_lock_batch_id IS NULL THEN ARRAY[]::uuid[]
+                                ELSE ARRAY[p_lock_batch_id] END,
+                           'PULIZIA') AS s;
+
+                -- La porta del reset per le due cancellazioni della pulizia: il
+                -- nucleo l'ha spenta uscendo.
+                PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', 'on', true);
+
+                DELETE FROM vendite.fatturazione_lotti_fatture
+                 WHERE fattura_id = ANY(p_fatture_ids);
+
+                DELETE FROM vendite.fatture
+                 WHERE id = ANY(p_fatture_ids);
+                GET DIAGNOSTICS v_deleted_fatture = ROW_COUNT;
+
+                -- La porta si richiude: dopo la pulizia nessuna scrittura la attraversa.
+                PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+
+                RETURN QUERY
+                SELECT v_deleted_fatture, v_deleted_righe, v_updated_attivita, v_riemesse_attivita;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_cleanup_fatture_by_ids(bigint[], uuid) IS
+                  'Pulizia centralizzata delle fatture: le svuota e ripristina per intero cio'' che avevano consumato, poi le cancella. Lo svuotamento e'' del nucleo comune vendite.fn_svuota_fatture_by_ids, chiamato con la regola PULIZIA: storno dell''arrotondamento, reset dei fondi, liberazione delle attivita'' fatturabili e ritorno in coda delle attivita'' di commessa, cancellazione di note, riepiloghi IVA, righe e diario, nell''ordine che il nucleo tiene (il ripristino prima di ogni cancellazione). Qui restano le due cancellazioni della sola pulizia: il legame col lotto e la testata, coi satelliti che la seguono in cascata. I chiamanti sono tre (fn_annulla_lotto_da_draft, fn_elimina_fattura_da_lotto, fn_riporta_lotto_a_draft) e la correttezza di ognuno dipende dal fatto che facciano la stessa cosa: per questo il lavoro vive qui. p_lock_batch_id e'' il marchio del giro da liberare per intero: il reset di un lotto lo passa, il reset di una fattura sola passa NULL. Guard fail-loud, nel nucleo: una riga gia'' rettificata (E_FATTURE_RIGHE_RETTIFICATE), una fattura che ha consumato plafond (E_FATTURE_PLAFOND_CONSUMATO) o che ha un altro legame che la pulizia non toglie (E_FATTURE_LEGAMI_FERMANO: incasso, distinta, riporto, atto di fondo dato a un''altra fattura, consumo, e sulla fattura numerata numero, PDF e tentativo SDI) non si cancella; la fattura numerata la ferma comunque vendite.trgfn_fatture_guard_numero_fiscale. La porta del reset (zeroerp.maintenance_reset_lotto_draft) e'' accesa solo mentre nucleo e pulizia lavorano. Riservata al proprietario (EXECUTE revocato all''app): la chiamano i verbi SECURITY DEFINER, che rimettono il perimetro su lotto e fatture e il permesso.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' nel changeSet indicato in testata.
+              SELECT 1;

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `dbops.vw_funzioni_check_codici`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -20,14 +20,38 @@
 
 ### 🎯 Scopo Principale
 
-La risalita «funzione → funzioni di controllo (`fn_check_*`) che nomina → codici d'errore che quei
-controlli producono come motivo», con l'indicazione se il motivo porta anche il nome del campo da
-correggere. È una tabella di collegamenti letta da due presidi, non un allarme.
+La risalita «funzione → sorgenti di motivi che nomina → codici d'errore che quelle producono come
+motivo», con l'indicazione se il motivo porta anche il nome del campo da correggere. È una tabella di
+collegamenti letta da due presidi, non un allarme.
 
 Il perimetro sono le funzioni dal **corpo leggibile**, PL/pgSQL e SQL (comprese le SQL `BEGIN
 ATOMIC`), come le decide [fn_corpo_leggibile](/dbzero/dbops/funzioni/fn_corpo_leggibile): una
 funzione SQL che nomina una `fn_check_*` ne può sollevare i motivi, e una `fn_check_*` scritta in SQL
 nomina motivi come le altre.
+
+---
+
+### ⭐ Che cos'è una sorgente di motivi
+
+Una funzione che restituisce i motivi per cui una cosa non si può fare. La vista ne riconosce tre
+specie:
+
+| Specie | Come si riconosce | Esempio |
+| --- | --- | --- |
+| la **funzione di controllo** | dal nome: `fn_check_*` | `script.fn_check_fatture_recuperabili` |
+| il **building block di un motivo**, che costruisce un motivo solo e lo restituisce al controllo che lo accoda ai suoi | dal nome: `fn_motivo_*` | `script.fn_motivo_fatture_legami_fermano` |
+| la **domanda** che restituisce i motivi accanto ad altre colonne | dal contratto: dichiara in uscita una colonna `motivi` di tipo `jsonb` | `vendite.fn_recupero_fatture_insieme` |
+
+La terza specie si legge dalla firma della funzione e non dal suo testo: conta ciò che la funzione
+dichiara di restituire. Una funzione con lo stesso nome in un altro schema, che quella colonna non la
+dichiara, non è una sorgente.
+
+Un building block che il motivo non lo costruisce ma lo riceve e lo riveste, come
+`script.fn_motivo_delegato`, è una sorgente che non nomina codici: il collegamento compare, e i codici
+restano del controllo da cui il motivo è partito.
+
+Nelle colonne `check_schema` e `check_funzione` compaiono tutte e tre le specie. Tutto ciò che segue
+(i codici, il passaggio di parola, i valori della frase) vale per tutte allo stesso modo.
 
 ---
 
@@ -54,7 +78,7 @@ Una riga per funzione, controllo e codice:
 | Colonna | Che cosa porta |
 | --- | --- |
 | `funzione` | chi nomina il controllo |
-| `check_funzione` | il controllo nominato: tutti quelli nominati nel testo, non solo quello percorso in un ramo |
+| `check_funzione` | la sorgente di motivi nominata, controllo, building block o domanda: tutte quelle nominate nel testo, non solo quella percorsa in un ramo |
 | `check_emette_valori` | il controllo prepara anche i valori per comporre la frase del messaggio (anche per delega) |
 | `codice` | un codice che il controllo può produrre; vuoto se non ne produce nessuno, e il collegamento resta visibile |
 | `n_motivi` | quante volte il controllo lo nomina |
@@ -90,6 +114,12 @@ comunque: un collegamento in più costa una riga da guardare, uno in meno un cas
 finestre dei motivi si tagliano sulle occorrenze della chiave `codice` e non sul punto e virgola,
 perché un controllo scritto con una sola istruzione può costruire più motivi.
 
+⚠️ **Un passaggio che la vista non segue.** Una domanda che legge un'altra domanda e ne restituisce i
+motivi così come sono, passando per una riga intera, non è riconosciuta come passaggio di parola: le
+forme riconosciute restano le tre della tabella sopra. Chi sollevasse il primo motivo di una domanda
+così resterebbe senza codici collegati, e i due presidi lo mostrano come ramo cieco: il caso si vede,
+non si perde.
+
 ---
 
 ### ⚠️ Due proprietà che non si vedono nei risultati
@@ -98,8 +128,8 @@ Entrambe tengono la stima del costo sotto la soglia in cui PostgreSQL compila la
 più di un secondo di preparazione per un decimo di secondo di lavoro, pagato da ogni lettura e dai
 due presidi che la interrogano.
 
-* **Legge solo i testi che contengono `fn_check_`**: un testo senza quel nome non può collegare
-  niente, quindi le righe sono le stesse. Il prefiltro gira sul sorgente testuale, prima di togliere
+* **Legge solo i testi che contengono `fn_check_`, `fn_motivo_` o il nome di una domanda coi motivi**: un testo
+  senza quei nomi non può collegare niente, quindi le righe sono le stesse. Il prefiltro gira sul sorgente testuale, prima di togliere
   i commenti: è un sovrainsieme, perché togliere un commento accorcia il testo e non lo allunga.
   Una funzione SQL `BEGIN ATOMIC` non ha un sorgente testuale (il suo è vuoto): il prefiltro la
   lascia passare sempre, e la decide il filtro vero, sul corpo ricostruito.
@@ -119,7 +149,9 @@ La vista è `security_invoker` e legge i cataloghi di sistema.
 ### Test
 
 * `db/pgtap/dbops/test-punti-canale-campo-v1.sql` — il motivo che porta il campo nel dettaglio
-  (`motivo_chiave`), la delega che eredita i codici e il consumo che non li eredita (casi costruiti).
+  (`motivo_chiave`), la delega che eredita i codici e il consumo che non li eredita; la domanda coi
+  motivi in uscita riconosciuta come sorgente, e l'omonima senza quella colonna che non lo è; il
+  building block che costruisce un motivo e il controllo che ne eredita il codice (casi costruiti).
 * `db/pgtap/script/test-rubinetto-primo-motivo-v1.sql` — la canarina: la risalita riconosce la forma
   con la variabile d'appoggio e la lega alla sua funzione di controllo.
 * `db/pgtap/dbops/test-vw-funzioni-check-codici-sotto-jit-v1.sql` — la stima di questa vista e dei
@@ -148,6 +180,14 @@ La vista è `security_invoker` e legge i cataloghi di sistema.
 * 2026-11-09 — il perimetro passa dal solo PL/pgSQL ai corpi leggibili, PL/pgSQL e SQL, letti da
   `fn_corpo_leggibile`; il prefiltro su `fn_check_` lascia passare le SQL `BEGIN ATOMIC`, che non
   hanno un sorgente testuale (`20261110-80`, `brief-db-revisione-dbops`, giro 12).
+* 2026-12-24 — una sorgente di motivi si riconosce anche dal contratto, la colonna `motivi jsonb` in
+  uscita, e non solo dal nome `fn_check_*` (`20261224-01`). Il verbo del recupero dei numeri di
+  fattura solleva il primo motivo di una domanda, `vendite.fn_recupero_fatture_insieme`, e usciva come
+  ramo cieco nel presidio del canale del campo; i motivi propri della domanda non li leggeva nessuno.
+* 2026-12-24 — è una sorgente anche il building block `fn_motivo_*` (`20261224-02`). Il motivo dei
+  legami che fermano una fattura, costruito da `script.fn_motivo_fatture_legami_fermano`, non
+  risultava un motivo dei controlli che lo accodano né un codice delle funzioni che ne sollevano il
+  primo: sei controlli e cinque funzioni che scrivono.
 
 ---
 

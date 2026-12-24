@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_porta_recupero_numeri_aperta: la porta della procedura di recupero dei numeri
+#   Brief: brief-db-fattura-numerata-non-inviata, §11 (D-3, D-9, D-10; Tid, 2026-12-22).
+#
+#   La procedura di recupero deve attraversare tre guard che per tutti gli
+#   altri non hanno porte: il numero fiscale della fattura
+#   (trgfn_fatture_guard_numero_fiscale), il contatore che non arretra
+#   (trgfn_registri_fatturazione_progressivi_guard_non_arretra) e il registro
+#   del plafond in sola aggiunta. Un pass solo, letto da tutti e tre.
+#   La forma e' quella di vendite.fn_porta_reset_lotto_aperta: una GUC
+#   interruttore E il proprietario della tabella. La GUC la accende solo
+#   vendite.fn_recupera_numeri_fatture (20261223-96), per le sole istruzioni
+#   che servono, e la spegne subito dopo. L'applicazione puo' accenderla da
+#   se', ma non e' il proprietario: per lei la porta resta chiusa.
+#   Per tornare indietro: DROP, dopo i tre guard (-88, -89, -90) riportati al
+#   corpo di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261223-87-create-fn-porta-recupero-numeri-aperta-mctit.yaml
+
+  - changeSet:
+      id: 20261223-87-create-fn-porta-recupero-numeri-aperta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_porta_recupero_numeri_aperta: la porta della procedura di recupero dei numeri di
+        fattura, GUC zeroerp.recupero_numeri_fatture accesa e proprietario della tabella. Brief:
+        brief-db-fattura-numerata-non-inviata, §11.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_porta_recupero_numeri_aperta(p_tabella regclass)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+                  -- Scopo: dire se la porta della procedura di recupero dei numeri e'
+                  --   aperta per la scrittura su p_tabella (in un trigger: TG_RELID).
+                  --   Due condizioni in AND: la GUC zeroerp.recupero_numeri_fatture
+                  --   accesa, e chi scrive e' il proprietario della tabella.
+                  -- ⚠️ INVOKER, ed e' portante: script.fn_is_proprietario_tabella guarda
+                  --   current_user, cioe' chi scrive davvero.
+                  -- ⚠️ La GUC e' un interruttore: che cosa lascia passare lo decide
+                  --   ogni guard, non lei.
+                  SELECT COALESCE(lower(current_setting('zeroerp.recupero_numeri_fatture', true)), '')
+                             IN ('on', 'true', '1')
+                         AND script.fn_is_proprietario_tabella(p_tabella)
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_porta_recupero_numeri_aperta(regclass) IS
+                  'La porta della procedura di recupero dei numeri di fattura: vera se la GUC zeroerp.recupero_numeri_fatture e'' accesa (on, true, 1) e chi scrive e'' il proprietario della tabella (script.fn_is_proprietario_tabella). La leggono tre guard: vendite.trgfn_fatture_guard_numero_fiscale (passa solo il numero che torna vuoto), vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra (il contatore di un registro di fatture scende, mai sotto il seme) e anagrafiche.trgfn_soggetti_titoli_iva_movimenti_guard_append_only (passa la cancellazione del movimento di un documento). La GUC la accende e la spegne vendite.fn_recupera_numeri_fatture, verbo SECURITY DEFINER: per l''applicazione la porta e'' sempre chiusa. INVOKER: deve vedere chi scrive.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_porta_recupero_numeri_aperta(regclass);

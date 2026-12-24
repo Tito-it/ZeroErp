@@ -209,7 +209,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    89,
+    90,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -502,7 +502,13 @@ SELECT is(
     --   fn_elimina_fattura_da_lotto, fn_riporta_attivita_da_emettere (20261222-19 …
     --   -22), le cui check imparano i `valori`, e vendite.fn_cleanup_fatture_by_ids
     --   (-23), che sollevava come letterale il codice che il motivo porta gia'.
-    'le ottantanove funzioni bonificate chiamano l''helper');
+    -- ⭐ 2026-12-24: da 89 a 90, col verbo della procedura di recupero dei numeri
+    --   (brief-db-fattura-numerata-non-inviata). Un sito si SPOSTA e uno nasce: il
+    --   guard dei legami lo solleva il nucleo vendite.fn_svuota_fatture_by_ids
+    --   (20261223-92) al posto di vendite.fn_cleanup_fatture_by_ids, che ora lo
+    --   chiama (-93); il verbo vendite.fn_recupera_numeri_fatture (-96) solleva il
+    --   primo motivo della domanda vendite.fn_recupero_fatture_insieme.
+    'le novanta funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. Il testimone pgtap_codice_letterale
 --    (in testa al file) solleva un codice LETTERALE e dal primo motivo legge solo un valore per la

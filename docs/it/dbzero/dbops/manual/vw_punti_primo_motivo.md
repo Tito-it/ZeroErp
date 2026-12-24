@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `dbops.vw_punti_primo_motivo`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -29,8 +29,10 @@
 
 ### 🎯 Scopo Principale
 
-I punti che sollevano **a mano** il codice del primo motivo restituito da una funzione di controllo
-(`script.fn_check_*`), legati alla check da cui il motivo viene e ai codici che quella nomina. È il
+I punti che sollevano **a mano** il codice del primo motivo restituito da una sorgente di motivi (una
+funzione di controllo `fn_check_*`, un building block `fn_motivo_*`, o una domanda che dichiara in
+uscita la colonna `motivi`: le riconosce [vw_funzioni_check_codici](/dbzero/dbops/views/vw_funzioni_check_codici)), legati alla
+sorgente da cui il motivo viene e ai codici che quella nomina. È il
 **rubinetto**: la sede da cui il presidio guarda se qualcuno riscrive la coda che dovrebbe stare
 nell'helper.
 

@@ -170,6 +170,16 @@
 #   `90_end/20261125-22`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/vendite/test-porta-reset-lotto-e-fondo-v1.sql`.
 #
+# ── ⭐ I NUCLEI DELLA PULIZIA E DELLA RIAPERTURA DEL LOTTO (dal 2026-12-23) ──
+#   Brief: brief-db-fattura-numerata-non-inviata, §11 (R-4)
+#   In `v_fn_riservate` i due nuclei: `vendite.fn_svuota_fatture_by_ids`
+#   (accende la porta del reset) e `vendite.fn_lotto_riapri_in_bozza` (riporta
+#   il lotto allo stato iniziale). Nessuno dei due chiede un permesso: l'app ci
+#   arriva solo dai verbi DEFINER della pulizia, di «riporta in lavorazione» e
+#   del recupero dei numeri. Forward su dev `90_end/20261223-98`; terza sede il
+#   blocco del provisioning; pgTAP
+#   `db/pgtap/vendite/test-recupera-numeri-fatture-v1.sql`.
+#
 # ── ⭐ LE VISTE IN SOLA LETTURA (dal 2026-11-24) ─────────────────────────────
 #   Brief: brief-db-porte-aperte-dalla-sola-guc, §5 (D-V), giro 3
 #   Ogni vista e vista materializzata riceve solo SELECT: il ramo per tipo
@@ -530,6 +540,13 @@ databaseChangeLog:
                   'vendite.fn_cleanup_fatture_by_ids',
                   'vendite.fn_reset_fondi_fattura',
                   'vendite.fn_applica_cancellazione_fondo_fattura',
+                  -- ⭐ Dal 2026-12-23 i due nuclei della pulizia e della riapertura: lo
+                  --   svuotamento delle fatture e il ritorno del lotto in bozza. Senza
+                  --   guard del permesso; l'app ci arriva solo dai verbi DEFINER della
+                  --   pulizia, di «riporta in lavorazione» e del recupero dei numeri.
+                  --   Brief: brief-db-fattura-numerata-non-inviata, R-4 (20261223-98).
+                  'vendite.fn_svuota_fatture_by_ids',
+                  'vendite.fn_lotto_riapri_in_bozza',
                   -- ⭐ Dal 2026-12-16 il riallineamento di totali e rate della fattura che
                   --   riceve o perde un fondo: ci arrivano la conferma e l'annullo di una
                   --   sistemazione e «cancella il fondo».
