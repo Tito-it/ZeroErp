@@ -21,7 +21,6 @@ AS $function$
     --   dell'emittente su cui l'operatore corrente puo'
     --   davvero scrivere, per le tabelle che usano la
     --   convenzione SR invece di emittente_fiscale_id.
-    --   Brief: brief-db-pgtap-runner-rls-baseline §26.
     -- Uso, al posto di lasciare la colonna a NULL:
     --   emittente_soggetto_ruolo_id =
     --     script.fn_pgtap_emittente_sr_operatore()
@@ -29,8 +28,9 @@ AS $function$
     -- Si appoggia alla compagna invece di riscriverne la
     -- scelta: la logica di «quale emittente» sta in un posto
     -- solo, qui c'e' solo la traduzione 1:1 verso il
-    -- soggetto_ruolo, la stessa che fa
-    -- script.fn_scope_ef_whitelist_via_sr in senso inverso.
+    -- soggetto_ruolo, la stessa che fa in senso inverso
+    -- script.fn_resolve_emittente_fiscale_id col modo
+    -- soggetto_ruolo.
     SELECT ef.soggetto_ruolo_id
       FROM anagrafiche.emittenti_fiscali ef
      WHERE ef.id = script.fn_pgtap_emittente_operatore();

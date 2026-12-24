@@ -5,19 +5,18 @@
 --   billing account. Come `zeroerp_app` l'INSERT del BA muore al RETURNING
 --   quando l'emittente di chi agisce non e' quello di default (la policy di
 --   lettura risolve il BA non ancora mappato sul default; il legame lo scrive
---   un trigger AFTER). Il soggetto del test e' script.fn_scope_ba_ownership,
---   che prende identita' e BA come parametri: il ruolo di connessione non
---   cambia cio' che misura.
+--   un trigger AFTER). Il soggetto del test sono due funzioni che prendono
+--   identita' e BA come parametri: il ruolo di connessione non cambia cio' che
+--   misurano.
 -- pgTAP test per Zero ERP
 --
--- Test: script.fn_scope_ba_ownership ruolo-aware
--- Riferimento: migration 20260420-09 (§6.3 guida permessi).
---
--- La fn guarda solo la veste del cliente: dal 20261203-33 il conto deve stare
---   fra i conti della veste CLIENTE utilizzabile (script.fn_get_identita_ba_perimetro).
---   Prima CLIENTE_PORTALE e SHOP_CUSTOMER, fusi in CLIENTE dal 20261203-25.
--- Difesa-in-profondita: se un'identita non-cliente avesse per errore
--- un SR comune al BA, la fn deve restituire comunque false.
+-- Test: il perimetro dei conti guarda la VESTE, non il soggetto-ruolo.
+--   La domanda «questa identita' vede questo conto?» e' la composizione delle
+--   policy della veste CLIENTE: script.fn_scope_ba_perimetro sul perimetro di
+--   script.fn_get_identita_ba_perimetro (i conti del cliente con l'azienda della
+--   veste, se la veste e' CLIENTE ed e' utilizzabile oggi).
+-- Difesa in profondita': se un'identita' non cliente avesse un soggetto-ruolo
+--   in comune col conto, la risposta deve restare false.
 --
 -- Scenari testabili senza conflitti col guard di coerenza su
 -- identita_digitali (che impone OPERATORE su RIS_UMANA e
@@ -130,8 +129,8 @@ END
 $$;
 
 SELECT is(
-    script.fn_scope_ba_ownership(
-        current_setting('zeroerp.test_id_1')::bigint,
+    script.fn_scope_ba_perimetro(
+        script.fn_get_identita_ba_perimetro(current_setting('zeroerp.test_id_1')::bigint),
         (SELECT ba_id FROM _t_ctx)
     ),
     true,
@@ -153,8 +152,8 @@ END
 $$;
 
 SELECT is(
-    script.fn_scope_ba_ownership(
-        current_setting('zeroerp.test_id_2')::bigint,
+    script.fn_scope_ba_perimetro(
+        script.fn_get_identita_ba_perimetro(current_setting('zeroerp.test_id_2')::bigint),
         (SELECT ba_id FROM _t_ctx)
     ),
     true,
@@ -163,7 +162,7 @@ SELECT is(
 
 -- =========================================================
 -- 4) API_CLIENT attiva + BA stesso SR -> false
---    La fn guarda solo la veste CLIENTE (il perimetro dei conti)
+--    Il perimetro guarda solo la veste CLIENTE (i conti)
 --    -> API_CLIENT non passa anche se l'identita e' attiva e il
 --    SR coincide.
 -- =========================================================
@@ -184,8 +183,8 @@ END
 $$;
 
 SELECT is(
-    script.fn_scope_ba_ownership(
-        current_setting('zeroerp.test_id_3')::bigint,
+    script.fn_scope_ba_perimetro(
+        script.fn_get_identita_ba_perimetro(current_setting('zeroerp.test_id_3')::bigint),
         (SELECT ba_id FROM _t_ctx)
     ),
     false,
@@ -206,8 +205,8 @@ END
 $$;
 
 SELECT is(
-    script.fn_scope_ba_ownership(
-        current_setting('zeroerp.test_id_4')::bigint,
+    script.fn_scope_ba_perimetro(
+        script.fn_get_identita_ba_perimetro(current_setting('zeroerp.test_id_4')::bigint),
         (SELECT ba_id FROM _t_ctx)
     ),
     false,

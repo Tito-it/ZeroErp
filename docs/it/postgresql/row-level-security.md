@@ -1,7 +1,7 @@
 ## Row Level Security (RLS) in PostgreSQL
 
 >
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Vedi anche**
 >
@@ -70,8 +70,9 @@ Esempio minimale:
 CREATE POLICY rls_fatture_ba_ownership ON vendite.fatture
     FOR SELECT
     USING (
-        script.fn_scope_ba_ownership(
-            NULLIF(current_setting('app.current_identita_id', true), '')::bigint,
+        script.fn_scope_ba_perimetro(
+            (SELECT script.fn_get_identita_ba_perimetro(
+                NULLIF(current_setting('app.current_identita_id', true), '')::bigint)),
             billing_account_id
         )
     );
@@ -247,7 +248,7 @@ Strategie di debug:
    SELECT * FROM vendite.fatture;
    ```
 
-   Cercare nel piano righe come `Filter: script.fn_scope_ba_ownership(...)`.
+   Cercare nel piano righe come `Filter: script.fn_scope_ba_perimetro(...)`.
 
 5. **Temporaneo per superuser** (solo debug, mai in produzione):
 
@@ -286,7 +287,7 @@ Una funzione `VOLATILE` **non puo'** essere inlineata dal planner. Le funzioni
 * `IMMUTABLE`: se calcolano solo dai parametri (raro nello scope)
 
 ```sql
-CREATE FUNCTION script.fn_scope_ba_ownership(...)
+CREATE FUNCTION script.fn_check_user_emittente_scope(...)
 RETURNS BOOLEAN
 LANGUAGE sql
 STABLE             -- <-- obbligatorio per performance

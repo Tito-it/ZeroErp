@@ -1,6 +1,6 @@
 # Registro dei residui aperti — archivio delle voci chiuse
 
-> **Ultima revisione: 2026-12-22.** Archivio del
+> **Ultima revisione: 2026-12-24.** Archivio del
 > [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md): le voci che si sono chiuse, o che
 > sono passate a un brief, col testo che avevano nel registro il giorno in cui ne sono uscite. Il registro tiene solo
 > ciò che è aperto; il suo indice, una riga per voce, sta in `.codex/PROJECT_CONTEXT.md`.
@@ -17,6 +17,20 @@
 > chiusi, nel brief d'origine.
 
 ## Le voci chiuse
+
+### I COMMENT con la marca «rev» degli adattatori `script.fn_scope_ef_whitelist_via_*` — uscita il 2026-12-24
+
+Chiusa dalla sessione DB il 2026-12-24, col passo 3 di Q-S-1 di `work-in-progress/brief-db-revisione-script.md`
+(§5.4). Dei sei adattatori della voce, cinque erano ritirati dal 2026-12-21 (`20261221-30`) e `lotto` dal passo 1
+(`20261223-85`); dell'intera famiglia resta `script.fn_scope_ef_whitelist_via_efba`, e il suo COMMENT è riscritto al
+presente da `20261224-17`. Era un residuo di `work-done/2026/brief-db-revisione-magazzino.md`. Il testo com'era:
+
+  - **i COMMENT con la marca «rev» di sei `script.fn_scope_ef_whitelist_via_*`** (`asset`, `evento_asset`,
+    `inventario`, `lotto`, `rettifica`, `trasferimento`): cominciano con «⭐ rev 2026-10-18 (20261018-…)», contro
+    linee-guida-sql §5d; lo schema `script` non è nell'elenco del presidio `dbops/test-comment-al-presente-v1` (§18).
+    Dal 2026-12-21 cinque sono ritirati (`20261221-30`) e resta `lotto`; la voce è entrata in
+    `work-in-progress/brief-db-revisione-script.md` e si toglie alla sua chiusura.
+    Team DB.
 
 ### Le pagine `manual/` e le copie della fixture della stampa, residui della mail del documento stampato — uscite il 2026-12-22
 

@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -11,7 +11,6 @@
 > * [anagrafiche.iscrizioni](/dbzero/anagrafiche/tabelle/iscrizioni) · [anagrafiche.vw_iscrizioni_lista](/dbzero/anagrafiche/views/vw_iscrizioni_lista) — le domande d'iscrizione, e la lista da cui l'operatore le decide
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — lo stato della credenziale (tentativi, blocco, cambio password, secondo fattore)
 > * [config.profili_accesso](/dbzero/config/tabelle/profili_accesso) · [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — cosa si può fare
-> * [config.scope_policy](/dbzero/config/tabelle/scope_policy) · [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings) — il registro delle regole di scope
 > * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — inviti, attivazioni, reset, conferma di una domanda d'iscrizione
 >
 > **Vedi anche** — funzioni DB:
@@ -343,17 +342,14 @@ Il perimetro si calcola in una sottoquery non correlata, valutata una volta per 
 SQL §10.3). ⚠️ I perimetri hanno il `NULL` opposto: per l'operatore `NULL` vuol dire «tutti», per il
 cliente e il fornitore «nessuno».
 
-**Il registro delle regole.** `config.scope_policy` elenca le regole di scope con la funzione che risponde
-alla domanda su una riga: `EF_WHITELIST` (`script.fn_scope_ef_whitelist`), `BA_OWNERSHIP`
-(`script.fn_scope_ba_ownership`), `FORNITORE_OWNERSHIP` (`script.fn_scope_fornitore_ownership`).
-`config.identita_scope_bindings` lega un'identità a una o più regole, con i loro `parametri`. Le policy RLS
-**non passano dal registro**: usano direttamente i building block qui sopra. Le funzioni del registro
-compongono gli stessi building block per chi chiede di una riga sola.
+**Fuori da una policy.** Chi chiede di una riga sola (un verbo, un guard, il backend) compone gli stessi
+building block: per l'operatore la composizione è scritta una volta, `script.fn_scope_ef_via`. Le regole
+non stanno in un registro a parte: sono le policy, e le funzioni della tabella qui sopra.
 
 ### 5.3 La whitelist degli emittenti
 
 `config.user_emittenti_fiscali` è la tabella che assegna gli emittenti a un operatore. È la sorgente del
-perimetro operatore e della regola `EF_WHITELIST`.
+perimetro operatore.
 
 ---
 
@@ -379,8 +375,8 @@ sistemazioni) e su `shop.ricevute`. Ogni tabella ha una policy per veste:
 **Anche le vesti sono sotto la RLS.** Una veste `CLIENTE` è un dato dell'azienda che ha concesso
 l'accesso, come il conto: la vede l'operatore che ha quell'azienda nel suo perimetro (il SUPER_ADMIN tutte,
 o quelle dell'azienda su cui sta lavorando) e la credenziale stessa. Le vesti degli operatori, dell'API e
-dei fornitori le vedono tutti. I legami di una veste a un profilo e a una regola di scope
-(`config.profili_accesso_bindings`, `config.identita_scope_bindings`) **seguono la veste**: si vedono e si
+dei fornitori le vedono tutti. I legami di una veste a un profilo
+(`config.profili_accesso_bindings`) **seguono la veste**: si vedono e si
 scrivono se si vede la veste; un legame di reparto o di tipo di veste non appartiene a una veste e resta
 per tutti.
 
@@ -841,32 +837,6 @@ erDiagram
     aree_funzionali ||--o{ profili_accesso_aree : "classifica"
     profili_accesso ||--o{ profili_accesso_bindings : "assegnato a"
 ```
-
-### 10.3 Registro dello scope
-
-```mermaid
-erDiagram
-    scope_policy {
-        int id PK
-        varchar codice
-        varchar funzione_db
-    }
-    identita_scope_bindings {
-        bigint id PK
-        bigint identita_digitale_id FK
-        int scope_policy_id FK
-        jsonb parametri
-    }
-    identita_digitali {
-        bigint id PK
-        int auth_user_id FK
-    }
-
-    identita_digitali ||--o{ identita_scope_bindings : "vincolata da"
-    scope_policy ||--o{ identita_scope_bindings : "regola applicata"
-```
-
----
 
 ## 11. Perché questo disegno è coerente con ZeroErp
 

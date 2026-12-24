@@ -14,7 +14,6 @@
 > * [config.area_model_overrides](/dbzero/config/tabelle/area_model_overrides) / [config.area_model_relations](/dbzero/config/tabelle/area_model_relations) — il catalogo degli oggetti e le relazioni padre/figlio fra loro
 > * [config.user_override_aree](/dbzero/config/tabelle/user_override_aree) / [config.user_override_oggetti](/dbzero/config/tabelle/user_override_oggetti) / [config.user_override_azioni](/dbzero/config/tabelle/user_override_azioni) — le eccezioni individuali
 > * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — il perimetro di emittenti dell'operatore
-> * [config.scope_policy](/dbzero/config/tabelle/scope_policy) / [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings) — le policy di scope e i loro legami
 > * [config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili) — le tabelle del pannello di configurazione e delle tendine, ciascuna col suo oggetto
 >
 > **Vedi anche** — funzioni e trigger DB:
@@ -836,10 +835,10 @@ come fanno i tool dell'assistente) la view nega.
 ### 6.3 Ambito dati: whitelist EF per operatori, RLS per il cliente e il fornitore
 
 Il filtro "quali righe l'utente vede tra quelle dell'area" e' implementato
-in modo **diverso per veste**, ma tramite un meccanismo unificato (scope
-policy):
+in modo **diverso per veste**: una regola di perimetro per ogni veste, scritta
+nelle policy RLS del database.
 
-**Operatori interni.** Lo scope policy `EF_WHITELIST` lo applica il
+**Operatori interni.** Il perimetro degli emittenti lo applica il
 repository nella query: il building block `add_emittente_scope_condition` (`apps/core/db/emittente_scope_helpers.py`), che legge il perimetro da `script.fn_get_emittenti_scope_pk_ids` / `_sr_ids` (perimetro `user_emittenti_fiscali`
 intersecato con l'emittente attivo della sessione). Semantica del BB: perimetro
 `NULL` dal DB = nessuna restrizione (l'admin globale), lista vuota =
@@ -859,12 +858,8 @@ girano come l'applicazione, con un utente tecnico di quell'azienda, dentro il su
 perimetro. Su `billing_account` la policy di inserimento e'
 **gate-only**: verifica i permessi, senza decidere il contenuto della riga.
 
-**Un nome da non confondere.** `BA_OWNERSHIP` e `SELF_OWNERSHIP` sono la stessa
-regola: il cliente vede i suoi conti, e tenerle unite evita due definizioni
-divergenti dello stesso concetto.
-
 **Clienti.** Il perimetro della veste `CLIENTE` sono **i conti del suo soggetto
-con l'azienda della veste** (scope policy `BA_OWNERSHIP`). Ogni riga che il
+con l'azienda della veste**. Ogni riga che il
 cliente puo' vedere arriva a un conto (la fattura, l'ordine, le loro righe, le
 note), e la policy chiede che quel conto sia nel perimetro: una regola sola per
 tutte le tabelle del cliente, col cancello `app.ruolo_applicativo = 'CLIENTE'`. Il
@@ -876,14 +871,14 @@ Auth §6](/guide/architettura-multi-face-auth#6-row-level-security-la-difesa-al-
 per il dettaglio). Il backend non filtra a mano: la policy RLS lo fa per
 tutte le query.
 
-**Fornitori portale.** Scope policy `FORNITORE_OWNERSHIP`, stesso
-meccanismo RLS.
+**Fornitori portale.** Il perimetro e' il soggetto-ruolo del fornitore, con lo
+stesso meccanismo RLS.
 
 **Le vesti stesse sono nel perimetro dell'azienda.** La veste del cliente e' un
 dato dell'azienda a cui appartiene: l'operatore la vede, la scrive e la gestisce
 solo se quell'azienda e' nel suo perimetro, e la persona vede le proprie. Le vesti
 degli operatori e dei processi le vedono tutti. La stessa regola segue i legami
-della veste (il profilo personale e le regole di scope legate a una veste): si
+della veste (il profilo personale): si
 vedono e si scrivono se si vede la loro veste. Le regole che decidono su **tutte**
 le vesti di una credenziale (se l'account resta acceso, se una credenziale e' di
 una persona o di un sistema) girano coi diritti del proprietario: un operatore di
@@ -912,7 +907,7 @@ l'enforcement al livello piu' basso dello stack.
 | GUC                       | Popolato da                                      | Usato da                                      |
 | ------------------------- | ------------------------------------------------ | --------------------------------------------- |
 | `app.current_user_id`     | `auth_user.id` del JWT                           | Verbi, trigger di scope, viste e policy RLS, attraverso `script.fn_utente_di_sessione` |
-| `app.current_identita_id` | Claim JWT `identita_id`                          | Policy RLS, scope policy                      |
+| `app.current_identita_id` | Claim JWT `identita_id`                          | Policy RLS                                    |
 | `app.ruolo_applicativo`   | `identita_digitali.ruolo_applicativo` della riga | Gate policy RLS (`OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`) |
 | `app.soggetto_ruolo_id`   | `identita_digitali.soggetto_ruolo_id` della riga | Helper scope (quando serve il SR dell'utente) |
 | `app.jwt_user`            | Username Django                                  | Audit log legacy                              |
@@ -1762,13 +1757,13 @@ erDiagram
 
 **Scope dati:**
 
-* **Ambito operatore** → `config.user_emittenti_fiscali` + scope policy `EF_WHITELIST`, **fail-closed**: senza righe non si vede nessun emittente
-* **Ambito cliente e fornitore** → `config.scope_policy` + policy `BA_OWNERSHIP` (i conti del soggetto con l'azienda della veste) / `FORNITORE_OWNERSHIP` (RLS nativa PostgreSQL, no filtro manuale lato BE)
+* **Ambito operatore** → `config.user_emittenti_fiscali` + le policy `rls_<tabella>_ef_whitelist`, **fail-closed**: senza righe non si vede nessun emittente
+* **Ambito cliente e fornitore** → le policy sul perimetro dei conti (i conti del soggetto con l'azienda della veste) e sul soggetto-ruolo del fornitore (RLS nativa PostgreSQL, no filtro manuale lato BE)
 
 **Enforcement:**
 
 * **Permission class API** → `ZeroERPPermission` (admin) / `PortaleBasePermission` (portale) / `ShopPermission` (shop), una per namespace
-* **Ambito dati operatore** → condizione di scope nei repository (`add_emittente_scope_condition`, applica EF_WHITELIST) + RLS sulle tabelle del perimetro
+* **Ambito dati operatore** → condizione di scope nei repository (`add_emittente_scope_condition`, il perimetro degli emittenti) + RLS sulle tabelle del perimetro
 * **Defense-in-depth** → trigger DB + RLS policy + scope functions `script.fn_scope_*`; fail-closed su tripla GUC incoerente
 * **Utenti del database** → quattro utenti tecnici fissi (§7.6), nessuno dei quali scavalca la RLS lavorando per conto di un'azienda
 * **Permesso nella scrittura** → verbi DB con `fn_guard_azione` / `fn_guard_livello` / `fn_guard_livello_area` / `fn_guard_super_admin` nella prima riga; tabelle protette in sola lettura per l'app (loop dei grant); il pannello di configurazione scrive col verbo generico `config.fn_pannello_scrivi`

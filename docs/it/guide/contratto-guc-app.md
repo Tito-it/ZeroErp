@@ -1,6 +1,6 @@
 # Guida — Contratto GUC `app.*`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Destinatari**: backend Django (authentication class, middleware), autori di funzioni DB e policy RLS
 >
@@ -240,10 +240,8 @@ policy.
 
 **Effetto:**
 
-* `fn_scope_ba_ownership(NULL, ...)` → `false` (short-circuit su identita inesistente)
 * `fn_get_identita_ba_perimetro(NULL)` → `NULL`, e il confronto `fn_scope_ba_perimetro` → `false` (il cliente)
 * `fn_get_identita_sr_perimetro(NULL, ...)` → `NULL`, e il confronto `fn_scope_sr_perimetro` → `false` (il fornitore)
-* `fn_scope_ef_whitelist(NULL, ...)` → `false`
 * Policy RLS: `USING` clause falsa → **nessuna riga visibile**
 * Tabelle sotto RLS FORCE: `SELECT` ritorna 0 righe, `INSERT/UPDATE/DELETE` falliscono
 
@@ -334,9 +332,7 @@ Attenzione al **primo parametro**, perché le due famiglie non concordano:
 Il perimetro si calcola **una volta per istruzione**, in una sottoquery della policy, e il confronto con la riga è
 una funzione senza letture. Prendono lo stesso primo parametro anche
 funzioni che nessuna policy chiama: `fn_check_user_emittente_scope` e `fn_scope_ef_via`, che la compone col risolutore
-(l'`auth_user`), servono al guard di scrittura e ai verbi; `fn_scope_ef_whitelist` (l'`auth_user`),
-`fn_scope_ba_ownership` e `fn_scope_fornitore_ownership` (l'identità) restano solo come voci del registro
-`config.scope_policy`, che nessuno legge.
+(l'`auth_user`), servono al guard di scrittura e ai verbi.
 
 ⚠️ **Il primo parametro non è lo stesso nelle due famiglie** — `identità` per il cliente e il
 fornitore, `auth_user` per il perimetro emittente — e i due numeri si somigliano abbastanza da passare

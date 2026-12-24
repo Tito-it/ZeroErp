@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ddt`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -204,8 +204,8 @@ ordini/preventivi — come chiave di scope multi-emittente.
   (`E_DDT_MAGAZZINO_OBBLIGATORIO`). È lo stesso ordine del reso. Un trigger nuovo che
   legge l'emittente all'INSERT va in `_z10_`; lo presidia il test 1 di
   `vendite/test-ddt-da-ordine-emittente-prima-dei-lettori-v1`.
-* **RLS**: policy `rls_ddt_ef_whitelist` (`FOR ALL`, `script.fn_scope_ef_whitelist`, gate
-  `OPERATORE`). Stato a parita` con ordini/preventivi/fatture: **`ENABLE` senza `FORCE`** →
+* **RLS**: policy `rls_ddt_ef_whitelist` (`FOR ALL`, `script.fn_scope_ef_perimetro` sul perimetro
+  calcolato una volta per istruzione, gate `OPERATORE`). Stato a parita` con ordini/preventivi/fatture: **`ENABLE` senza `FORCE`** →
   l'owner-app la bypassa finche` non arriva il `FORCE` (ondata coordinata). Protezione **attiva**
   oggi = filtro applicativo BE su `vw_ddt_lista.emittente_fiscale_id`.
 

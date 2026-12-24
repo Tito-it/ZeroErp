@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -330,7 +330,7 @@ Le tabelle coinvolte:
 
 **Ambito emittente fiscale:** in un sistema multi-emittente (piu soggetti che emettono fatture), la tabella `config.user_emittenti_fiscali` consente di restringere su quali emittenti un utente puo operare. ⚠️ **E fail-closed**: se l'utente non ha righe non vede NESSUN emittente — la riga mancante e un errore di configurazione, non un permesso. L'unico attore legittimamente multi-emittente e il SUPER_ADMIN, che passa da `fn_is_super_admin` e non da questa tabella. Chi resta senza assegnazione compare in `dbops.vw_operatori_senza_emittente`, che deve restare a zero righe. Questo ambito e ortogonale ai permessi reparto: un utente puo avere accesso alla fatturazione (profilo reparto) ma essere limitato a un solo emittente (whitelist). L'enforcement avviene sia a livello API (la condizione di scope dei repository, `add_emittente_scope_condition`) che a livello DB (la funzione [`script.fn_check_user_emittente_scope`](/dbzero/script/funzioni/fn_check_user_emittente_scope) e le policy di scope).
 
-**Permessi e scope non sono la stessa cosa.** I permessi dicono *cosa* l'utente puo fare; lo **scope** dice *su quali righe*. Lo scope si esprime con policy dichiarative che il DB applica da solo — `BA_OWNERSHIP` (i billing account dell'utente), `FORNITORE_OWNERSHIP`, `EF_WHITELIST` (il perimetro degli emittenti) — tramite funzioni `script.fn_scope_*` pensate per essere risolte inline dal pianificatore.
+**Permessi e scope non sono la stessa cosa.** I permessi dicono *cosa* l'utente puo fare; lo **scope** dice *su quali righe*. Lo scope si esprime con policy dichiarative che il DB applica da solo — i conti del cliente, il soggetto-ruolo del fornitore, il perimetro degli emittenti dell'operatore — tramite funzioni `script.fn_scope_*` che confrontano la riga con un perimetro calcolato una volta per istruzione.
 
 **Row Level Security.** Sul branch dello scope operatore la RLS e **attiva** sulle tabelle del perimetro (fatture, scadenze, lotti, ordini, preventivi, contratti, offerte, documenti generati, pratiche, billing account): la copertura include la scrittura, e i processi batch che girano come utente `postgres` ne sono esenti per costruzione. Il cliente ha le sue policy, una per tabella del perimetro: dalla veste `CLIENTE` vede le righe dei suoi conti con l'azienda della veste.
 
@@ -940,7 +940,7 @@ I contatti non sostituiscono le risorse umane, ma possono riferirle quando serve
 | `trgfn_identita_digitali_guard_natura_credenziale` | BEFORE INSERT/UPDATE di `auth_user_id`, `ruolo_applicativo`, `tecnica` su `identita_digitali` | Rifiuta di mescolare vesti di persona e di macchina sulla stessa credenziale ([R6](#r6--persona-o-macchina)) |
 | `trgfn_identita_digitali_guard_ultimo_super_admin` | AFTER UPDATE su `identita_digitali`, quando cambiano `attivo` o le date | Presidia l'ultimo `SUPER_ADMIN` **senza scadenza** ([sopra](#lultimo-amministratore-non-scade)) dal lato della veste |
 | `trgfn_risorse_umane_guard_ultimo_super_admin`     | AFTER UPDATE su `risorse_umane`, quando cambiano `attivo`, le date o il soggetto-ruolo | Lo stesso dal lato del **rapporto** |
-| `dbops.trgfn_prevent_deactivate_if_children`       | BEFORE UPDATE di `attivo` su `risorse_umane` e `identita_digitali` | Blocca la disattivazione finche esistono figli attivi: per la risorsa commesse, pratiche, flussi e competenze dei flussi; per la veste i binding di scope (`config.identita_scope_bindings`). I binding di profilo non la bloccano |
+| `dbops.trgfn_prevent_deactivate_if_children`       | BEFORE UPDATE di `attivo` su `risorse_umane` | Blocca la disattivazione finche esistono figli attivi: commesse, pratiche, flussi e competenze dei flussi. Sulla veste (`identita_digitali`) non c'e' un figlio che la blocchi: i binding di profilo non la bloccano |
 | `dbops.trgfn_child_requires_active_parent`         | AFTER INSERT/UPDATE su `risorse_umane`, differito a fine transazione | Verifica che i genitori (qualifiche, soggetti, unita organizzative) siano attivi                                                 |
 
 ---

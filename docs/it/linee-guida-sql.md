@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -1852,12 +1852,12 @@ Motivazioni:
   e altre policy.
 * **Leggibilita'**: la policy resta leggera e auto-documentante.
 
-Firma consigliata:
+Firma consigliata, per una funzione di scope che **legge tabelle**:
 
 ```sql
-CREATE FUNCTION script.fn_scope_ba_ownership(
-    p_identita_id          BIGINT,
-    p_billing_account_id   BIGINT
+CREATE FUNCTION script.fn_check_user_emittente_scope(
+    p_auth_user_id          INTEGER,
+    p_emittente_fiscale_id  BIGINT
 ) RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
@@ -1882,16 +1882,16 @@ una funzione senza `COST` lo rende rosso da sola. Origine: `20261010-77`.
 ⛔ **E vale per ciò che la funzione di scope CHIAMA, se è SQL.** Una funzione
 `LANGUAGE sql` viene **incorporata**: nel piano non compare lei col suo
 `COST`, compare il suo corpo. Così `script.fn_check_user_emittente_scope`,
-chiamata dentro `fn_scope_ef_whitelist`, restava nel `Filter` di 69 tabelle
+chiamata dentro una funzione di scope SQL, restava nel `Filter` di 69 tabelle
 al costo di default (`20261010-79`). Una funzione chiamata da una funzione di
 scope che **legge tabelle** dichiara anch'essa `COST 5000`. Il presidio lo
 ricava dai **piani** (test 4: `EXPLAIN` come app di ogni tabella sotto RLS),
 con un elenco delle funzioni misurate economiche, ognuna con la sua misura.
 
-Così è fatta, per esempio, `script.fn_scope_ba_ownership`: la regola del catalogo
-`config.scope_policy` per **un** conto, chiamata da chi chiede di una riga sola. Le
-policy non la chiamano: calcolano il perimetro una volta per istruzione, nella forma
-qui sotto.
+Così è fatta, per esempio, `script.fn_check_user_emittente_scope`: la regola del
+perimetro per **un** emittente, chiamata da chi chiede di una riga sola (un guard, un
+verbo). Le policy non la chiamano: calcolano il perimetro una volta per istruzione,
+nella forma qui sotto.
 
 ⭐ **Il perimetro dell'utente si calcola una volta per istruzione, non per riga**
 (rev 2026-10-18, `20261018-16…-21`). Ciò che dipende solo da **chi** guarda
@@ -1967,10 +1967,9 @@ e [`fn_scope_note_magazzino_ef_perimetro`](/dbzero/script/manual/fn_scope_note_m
 [`fn_scope_ef_via(utente, modo, valore)`](/dbzero/script/manual/fn_scope_ef_via), che compone
 la regola del perimetro col risolutore: un nome solo per tutti i modi del registro, e mai
 `NULL`, quindi senza `COALESCE` attorno (rev 2026-12-23, `20261223-77…-86`; ha preso il
-posto di undici adattatori `fn_scope_ef_whitelist_via_<documento>`). La composizione non si
+posto degli adattatori `fn_scope_ef_whitelist_via_<documento>`). La composizione non si
 riscrive sul posto. Non va nelle policy: il presidio (test 5) non la ammette, come non
-ammette gli adattatori rimasti (`_via_sr`, per il backend, e `_via_efba`) né uno smistatore
-che li chiami.
+ammette l'adattatore rimasto (`_via_efba`) né uno smistatore che lo chiami.
 
 ⭐ **La stessa forma per le vesti di controparte** (rev 2026-10-21, `20261021-29…-32`;
 il cliente sui conti dal 2026-12-04, `20261203-28…-34`).
@@ -2188,7 +2187,7 @@ WITH CHECK (
 Non è un buco: con la colonna `NOT NULL` una riga col valore nullo non può esistere, quindi in
 lettura il ramo non seleziona niente, e in scrittura lascia parlare il vincolo. Il caso **«senza
 valore»** si prova in un pgTAP, che si aspetta `23502` con la RLS attiva: è lui il presidio, se
-una versione futura riducesse anche `num_nulls`. Esempio: `rls_identita_scope_bindings_via_veste`.
+una versione futura riducesse anche `num_nulls`.
 
 ### 10.7 Defense-in-depth, non sostituzione
 

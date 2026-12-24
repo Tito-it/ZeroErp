@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.identita_digitali`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,7 +10,6 @@
 > * [anagrafiche.risorse_umane](/dbzero/anagrafiche/tabelle/risorse_umane) — il rapporto che la veste dell'operatore umano pretende
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — lo stato della password, che è della credenziale e non della veste
 > * [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — il profilo di accesso legato alla veste
-> * [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings) — il perimetro dei dati legato alla veste
 > * [dbops.processi_identita](/dbzero/dbops/tabelle/processi_identita) — il processo automatico dietro un'identità tecnica
 >
 > Approfondimento viste:
@@ -220,7 +219,6 @@ scheda di `trgfn_identita_digitali_guard_ultimo_super_admin`.
 ### Che cosa fanno i trigger della tabella
 
 Oltre ai tre guard sul tipo, sulla natura e sull'ultimo amministratore, i trigger della tabella controllano le date,
-impediscono di spegnere una veste che ha ancora un perimetro dei dati attivo in `config.identita_scope_bindings`,
 allineano la credenziale dopo ogni scrittura che cambia la validità, e tengono audit, identificativo di transazione
 e storico. L'elenco, con l'ordine, sta nella scheda.
 
