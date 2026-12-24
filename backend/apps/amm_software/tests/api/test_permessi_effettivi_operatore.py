@@ -141,7 +141,7 @@ class TestFormaDellaQueryEffettivi(TestCase):
         sql_eseguite, _ = self._esegui()
         for sql in sql_eseguite:
             self.assertNotIn("GREATEST", sql)
-            self.assertNotIn("fn_area_consente_azione", sql)
+            self.assertNotIn("fn_livello_arriva_al_minimo", sql)
             self.assertNotIn("fn_livello_con_tetto_area", sql)
 
     def test_solo_azioni_attive(self):

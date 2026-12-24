@@ -375,11 +375,13 @@ class PermissionResolver:
           * False -> nessuno l'ha scelto: l'area e' BLOCCATO perche' e' il
             default di `fn_resolve_livello_area` (configurazione incompleta)
 
-        Sono i passi 3 e 4 di `fn_resolve_livello_area`: l'eccezione d'area
-        valida oggi, e l'ereditato di `fn_get_permessi_ereditati_aree`, che
-        conta i soli profili della veste OPERATORE (D-1,
-        brief-db-pgtap-permessi-ereditati). Qui si chiede solo se una riga
-        c'e': il livello lo decide il DB.
+        E' la colonna `scelto` di `script.fn_get_permessi_effettivi_aree`,
+        la sede unica della catena d'area: vera se c'e' un'eccezione d'area
+        valida alla data operativa o un profilo della veste OPERATORE che
+        copre l'area (D-1, brief-db-pgtap-permessi-ereditati). Qui la si
+        legge, non la si riscrive: fino al 2026-12-23 questa query rileggeva
+        le due tabelle per conto suo, una seconda scrittura della stessa
+        regola (brief-db-revisione-script §7).
 
         ⛔ Fino al 2026-12-11 guardava il solo profilo
         (`has_profilo_applicabile_per_area`): con l'area concessa da
@@ -390,23 +392,10 @@ class PermissionResolver:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT EXISTS(
-                        SELECT 1
-                          FROM config.user_override_aree uoa
-                          JOIN config.aree_funzionali af
-                            ON af.id = uoa.area_id
-                         WHERE uoa.auth_user_id = %s
-                           AND af.schema_db = %s
-                           AND uoa.validita @> (SELECT script.fn_data_operativa())
-                    ) OR EXISTS(
-                        SELECT 1
-                          FROM script.fn_get_permessi_ereditati_aree(%s) e
-                          JOIN config.aree_funzionali af
-                            ON af.id = e.area_id
-                         WHERE af.schema_db = %s
-                    )
+                    SELECT e.scelto
+                      FROM script.fn_get_permessi_effettivi_aree(%s, %s) e
                     """,
-                    [user.id, area_schema_db, user.id, area_schema_db],
+                    [user.id, area_schema_db],
                 )
                 row = cursor.fetchone()
             return bool(row[0]) if row else False

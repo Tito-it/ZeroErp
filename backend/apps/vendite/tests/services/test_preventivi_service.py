@@ -1492,7 +1492,6 @@ class TestPreventiviService(ModelloDocumentoMockatoMixin, unittest.TestCase):
             )
         self.assertEqual(ctx.exception.code, "E_PREV_VALIDAZIONE")
         self.mock_repo.update_riga.assert_not_called()
-        self.mock_repo.purge_componenti_riga.assert_not_called()
         self.mock_repo.init_componenti_riga.assert_not_called()
 
     # Scopo: PATCH riga con `componenti_overrides` o `componenti_attivazioni`

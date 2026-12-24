@@ -2014,8 +2014,10 @@ def _testata_fattura_o_404(
 #        soggetto in tutte le aziende, con `fn_resolve_controparte_sr_id`, ora
 #        ritirata). Un contesto GUC incoerente da' zero righe, cioe' 404 qui
 #        sotto.
-#    Gli adattatori `fn_scope_*_via_fattura` non stanno piu' nelle policy
-#    (`fn_scope_ba_ownership_via_fattura` ritirata con 20261021-40).
+#    Gli adattatori `fn_scope_*_via_fattura` sono ritirati
+#    (`fn_scope_ba_ownership_via_fattura` con 20261021-40, quello del
+#    perimetro emittente con Q-S-1, 2026-12-23): la domanda su una chiave
+#    sola e' `script.fn_scope_ef_via(utente, modo, valore)`.
 #    L'ordine resta vincolante, ma per due ragioni diverse da prima:
 #      1. e' il 404 unificato — senza il cancello si restituirebbe un documento
 #         a meta' (testata assente, satelliti vuoti) invece di un errore netto;

@@ -23,6 +23,9 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 2) LookupRestoreScopeDbTests.test_ruolo_cliente_solo_nel_proprio_scope
 3) LookupRestoreScopeDbTests.test_soggetto_cliente_solo_nel_proprio_scope
 4) LookupRestoreScopeDbTests.test_soggetto_senza_ruolo_cliente_resta_visibile
+5) LookupRestoreScopeDbTests.test_lookup_ba_i_quattro_perimetri
+6) LookupRestoreScopeDbTests.test_lookup_istanze_i_quattro_perimetri
+7) LookupRestoreScopeDbTests.test_lista_clienti_i_quattro_perimetri
 """
 from __future__ import annotations
 
@@ -124,5 +127,77 @@ class LookupRestoreScopeDbTests(unittest.TestCase):
             self.assertIsNotNone(
                 repo.get_ruolo_lookup_by_id(soggetto_id=soggetto_id, emittente_ids=_ALTRO_EMITTENTE),
             )
+
+        self._nel_mondo(prova)
+
+    # Scopo: i quattro perimetri di una query che filtra le RIGHE per BA —
+    #        il proprio emittente e «tutti» (None) trovano la riga, un altro
+    #        emittente e «nessuno» ([]) no. `trova(perimetro)` dice se la riga
+    #        del mondo costruito e' nel risultato.
+    # ⛔ Dal 2026-12-24 (B-12 di brief-db-revisione-script) il perimetro e' UN
+    #    parametro, passato a `script.fn_scope_ef_perimetro`: un parametro in
+    #    piu' o in meno e' un 500, e la convenzione sbagliata del NULL e' una
+    #    lista vuota per chi vede tutto — nessuno dei due si vede coi mock.
+    def _quattro_perimetri(self, mondo, trova) -> None:
+        self.assertTrue(trova([mondo["emittente_soggetto_ruolo_id"]]), "il proprio emittente")
+        self.assertTrue(trova(None), "None = tutti")
+        self.assertFalse(trova(_ALTRO_EMITTENTE), "un altro emittente")
+        self.assertFalse(trova([]), "[] = nessuno")
+
+    # 5. Il lookup dei billing account (riga = BA).
+    def test_lookup_ba_i_quattro_perimetri(self):
+        from apps.anagrafiche.db.billing_account_repository import BillingAccountRepository
+
+        def prova(cur, mondo):
+            ba_id = mondo["cliente"]["billing_account_id"]
+            cur.execute("SELECT codice FROM anagrafiche.billing_account WHERE id = %s", [ba_id])
+            codice = cur.fetchone()[0]
+
+            def trova(perimetro):
+                righe, _totale = BillingAccountRepository().search_lookup(
+                    q=codice, utility_id=None, solo_validi=False, valid_at=None,
+                    emittente_ids=perimetro, limit=50,
+                )
+                return any(r["id"] == ba_id for r in righe)
+
+            self._quattro_perimetri(mondo, trova)
+
+        self._nel_mondo(prova)
+
+    # 6. Il lookup delle istanze (riga = BA dell'istanza).
+    def test_lookup_istanze_i_quattro_perimetri(self):
+        from apps.anagrafiche.db.istanze_utility_repository import IstanzeUtilityRepository
+
+        def prova(_cur, mondo):
+            cli = mondo["cliente"]
+
+            def trova(perimetro):
+                righe, _totale = IstanzeUtilityRepository().search_lookup(
+                    q="", utility_id=None, soggetto_id=None,
+                    soggetto_ruolo_id=cli["soggetto_ruolo_id"],
+                    emittente_ids=perimetro, limit=50,
+                )
+                return any(r["billing_account_id"] == cli["billing_account_id"] for r in righe)
+
+            self._quattro_perimetri(mondo, trova)
+
+        self._nel_mondo(prova)
+
+    # 7. La lista dei clienti (riga della vista, col suo BA).
+    def test_lista_clienti_i_quattro_perimetri(self):
+        from apps.anagrafiche.db.clienti_repository import ClientiRepository
+
+        def prova(cur, mondo):
+            ba_id = mondo["cliente"]["billing_account_id"]
+            cur.execute("SELECT codice FROM anagrafiche.billing_account WHERE id = %s", [ba_id])
+            codice = cur.fetchone()[0]
+
+            def trova(perimetro):
+                righe, _totale = ClientiRepository().list_clienti(
+                    search=codice, emittente_ids=perimetro, limit=50,
+                )
+                return any(r["billing_account_id"] == ba_id for r in righe)
+
+            self._quattro_perimetri(mondo, trova)
 
         self._nel_mondo(prova)
