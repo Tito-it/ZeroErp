@@ -1,0 +1,100 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# «LA SESSIONE E' DI UN'ALTRA VESTE?»: script.fn_sessione_di_altra_veste
+#   Brief: brief-db-revisione-script (§5.5, Q-S-2); D-VS-4 di Tid, 2026-12-24.
+#
+#   Sulla veste di sessione si fanno due domande, e non sono la stessa:
+#   * il cancello (le policy, dbops.fn_accoda_lavoro): «la sessione e' di questa
+#     veste?». Senza veste la risposta e' no. Si scrive col confronto diretto
+#     con script.fn_ruolo_applicativo_di_sessione;
+#   * i permessi (script.fn_is_super_admin, le catene di aree, azioni e
+#     oggetti): «la sessione e' di un'ALTRA veste?». Ricevono l'utente come
+#     parametro e servono anche fuori da una richiesta (processi, pgTAP): senza
+#     veste la risposta e' no, e rispondono per la credenziale.
+#   La seconda stava scritta quattro volte, v IS NOT NULL AND v <> 'OPERATORE'.
+#   Questa e' la sua sede: la leggono script.fn_is_super_admin (20261224-26) e
+#   script.fn_operatore_nel_contesto (20261224-25).
+#   p_veste NULL e' un chiamante rotto: E_SCRIPT_CHIAMATA_NON_VALIDA, non un
+#   NULL che un IF leggerebbe come falso.
+#   STABLE, INVOKER, non legge tabelle.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-24-create-fn-sessione-di-altra-veste-mctit.yaml
+
+  - changeSet:
+      id: 20261224-24-create-fn-sessione-di-altra-veste
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Crea script.fn_sessione_di_altra_veste: vero se la sessione dichiara una veste diversa da quella
+        chiesta; senza veste falso. Brief: brief-db-revisione-script (§5.5, Q-S-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname IN ('fn_ruolo_applicativo_di_sessione', 'fn_sessione_di_altra_veste')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_sessione_di_altra_veste(
+                  p_veste anagrafiche.identita_digitali.ruolo_applicativo%TYPE,
+                  -- chi legge: finisce nel log come function_name
+                  p_chi   dbops.error_log.function_name%TYPE DEFAULT NULL)
+               -- risposta calcolata: non e' il riflesso di una colonna
+               RETURNS boolean
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_veste anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
+              BEGIN
+                  -- Scopo: la sessione dichiara una veste diversa da p_veste?
+                  --   Senza veste (processi, pgTAP, psql) la risposta e' no: la domanda
+                  --   esclude le sessioni di un'altra veste, non pretende quella chiesta.
+                  IF p_veste IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          COALESCE(p_chi, 'script.fn_sessione_di_altra_veste'),
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('campo', 'p_veste'),
+                          NULL::uuid,
+                          COALESCE(p_chi, 'script.fn_sessione_di_altra_veste'),
+                          'la veste da confrontare e'' obbligatoria');
+                  END IF;
+
+                  v_veste := script.fn_ruolo_applicativo_di_sessione(
+                                 COALESCE(p_chi, 'script.fn_sessione_di_altra_veste'));
+
+                  RETURN v_veste IS NOT NULL AND v_veste <> p_veste;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_sessione_di_altra_veste(anagrafiche.identita_digitali.ruolo_applicativo%TYPE, dbops.error_log.function_name%TYPE) IS
+                  'BB: vero se la sessione dichiara una veste diversa da p_veste; falso se dichiara quella, e falso anche senza veste (processi, pgTAP, psql). È la domanda dei permessi, che ricevono l''utente come parametro e rispondono per la credenziale fuori da una richiesta; non è il cancello delle policy, che pretende la veste e senza veste resta chiuso. La veste si legge da script.fn_ruolo_applicativo_di_sessione: un valore fuori dall''enum dà E_SCRIPT_CHIAMATA_NON_VALIDA, e lo stesso codice un p_veste NULL. p_chi: chi legge, per il log e per la frase. La leggono script.fn_is_super_admin e script.fn_operatore_nel_contesto. plpgsql, STABLE, INVOKER, non legge tabelle.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_sessione_di_altra_veste(anagrafiche.identita_digitali.ruolo_applicativo%TYPE, dbops.error_log.function_name%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_sessione_di_altra_veste(anagrafiche.identita_digitali.ruolo_applicativo%TYPE, dbops.error_log.function_name%TYPE);

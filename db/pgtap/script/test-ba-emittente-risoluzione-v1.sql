@@ -18,24 +18,26 @@
 --   3) BA con mapping specifico -> quell'emittente (livello 1)
 --   4) ⭐ BA senza mapping, IN SESSIONE -> l'emittente dell'operatore (livello 2)
 --   5) ⭐ BA senza mapping, SENZA sessione -> l'emittente di default (livello 3)
---   6) * equivalenza col check: l'emittente risolto E' fra i visibili
+--   6) * equivalenza col perimetro: l'emittente risolto E' fra i visibili
 --   7) equivalenza rovescia: un emittente estraneo NON rende visibile
---   8) fail-closed: scope '{}' -> false
---   9) fail-closed: scope NULL -> false
---  10) * BA NULL + scope valido -> false (il buco che il CASE chiude)
+--   8) fail-closed: perimetro '{}' -> false
+--   9) perimetro NULL -> true (tutti: la convenzione a tre stati)
+--  10) * BA NULL + perimetro valido -> false (il buco che il CASE chiude)
 --  11) legacy script.fn_get_emittenti_scope: DISMESSA
 --  12) la ricerca universale DICHIARA emittente_ragione_sociale
 --  13) ...e la colonna e' davvero interrogabile
 --
 -- Scopo, e perche' i test con l'asterisco sono quelli che contano:
 --
---  ⭐ Il 6 e il 7 sono la ragione per cui questo file esiste. Il changeSet
---     20260818-59 ha fatto delegare fn_check_ba_visible_for_emittenti alla
---     nuova funzione, cioe' ha sostituito DUE EXISTS con una risoluzione + un
---     confronto. L'equivalenza e' dimostrabile a tavolino (i due indici
---     univoci uq_emittenti_fiscali_ba e uq_emittenti_fiscali_ba_default), ma
---     una dimostrazione non e' un presidio: se domani qualcuno togliesse uno
---     dei due indici, la dimostrazione cadrebbe e nessuno se ne accorgerebbe.
+--  ⭐ Il 6 e il 7 sono la ragione per cui questo file esiste. «Il conto e'
+--     fra questi emittenti?» si chiede con una risoluzione
+--     (script.fn_get_ba_emittente_sr_id) e un confronto
+--     (script.fn_scope_ef_perimetro): e' la composizione delle policy del
+--     conto e di script.fn_scope_ef_whitelist_via_efba. Che un conto abbia UN
+--     emittente e' dimostrabile a tavolino (i due indici univoci
+--     uq_emittenti_fiscali_ba e uq_emittenti_fiscali_ba_default), ma una
+--     dimostrazione non e' un presidio: se domani qualcuno togliesse uno dei
+--     due indici, la dimostrazione cadrebbe e nessuno se ne accorgerebbe.
 --     Qui l'equivalenza si esercita su dati costruiti.
 --
 --  ⚠️ Il 2 e il 10 sono la stessa trappola vista da due lati, ed e' la piu'
@@ -176,55 +178,60 @@ SELECT set_config('app.current_user_id',
                   (SELECT auth_user_id::text FROM _mondi WHERE lato = 'B'),
                   true);
 
--- 6) * L'equivalenza con il check, dal lato che deve dire SI'.
+-- 6) * L'equivalenza con la domanda «il conto e' fra questi emittenti?», dal
+--    lato che deve dire SI'. La domanda e' la composizione delle policy del
+--    conto e di script.fn_scope_ef_whitelist_via_efba: il perimetro confrontato
+--    da script.fn_scope_ef_perimetro con l'emittente risolto.
 SELECT is(
-    script.fn_check_ba_visible_for_emittenti(
-        (SELECT ba_id FROM _t_map),
-        ARRAY[(SELECT ef_sr_id FROM _t_map)]::bigint[]
+    script.fn_scope_ef_perimetro(
+        ARRAY[(SELECT ef_sr_id FROM _t_map)]::bigint[],
+        script.fn_get_ba_emittente_sr_id((SELECT ba_id FROM _t_map))
     ),
     true,
-    '6. * l''emittente RISOLTO rende il BA visibile: il check e la risoluzione dicono la stessa cosa'
+    '6. * l''emittente RISOLTO rende il BA visibile: il perimetro e la risoluzione dicono la stessa cosa'
 );
 
 -- 7) ...e dal lato che deve dire NO.
 SELECT is(
-    script.fn_check_ba_visible_for_emittenti(
-        (SELECT ba_id FROM _t_map),
-        ARRAY[(SELECT sr_id FROM _t_fuori)]::bigint[]
+    script.fn_scope_ef_perimetro(
+        ARRAY[(SELECT sr_id FROM _t_fuori)]::bigint[],
+        script.fn_get_ba_emittente_sr_id((SELECT ba_id FROM _t_map))
     ),
     false,
     '7. un emittente estraneo NON rende il BA visibile'
 );
 
--- 8) Scope vuoto = «nessun emittente autorizzato». Non «nessuna restrizione».
+-- 8) Perimetro vuoto = «nessun emittente autorizzato». Non «nessuna restrizione».
 SELECT is(
-    script.fn_check_ba_visible_for_emittenti(
-        (SELECT ba_id FROM _t_map),
-        '{}'::bigint[]
+    script.fn_scope_ef_perimetro(
+        '{}'::bigint[],
+        script.fn_get_ba_emittente_sr_id((SELECT ba_id FROM _t_map))
     ),
     false,
-    '8. scope ''{}'' -> false (fail-closed: vuoto non degrada a "tutti")'
+    '8. perimetro ''{}'' -> false (fail-closed: vuoto non degrada a "tutti")'
 );
 
--- 9) Scope NULL su questa funzione = nessun autorizzato, e non «tutti»: la
---    convenzione a tre stati si legge nel CHIAMANTE, non qui.
+-- 9) Perimetro NULL = «tutti»: e' la convenzione a tre stati del perimetro
+--    (script.fn_get_emittenti_scope_sr_ids), che la composizione legge da se'.
+--    Il check ritirato rispondeva false e lasciava la convenzione a chi
+--    chiamava: qui e' scritta una volta, in script.fn_scope_ef_perimetro.
 SELECT is(
-    script.fn_check_ba_visible_for_emittenti(
-        (SELECT ba_id FROM _t_map),
-        NULL::bigint[]
+    script.fn_scope_ef_perimetro(
+        NULL::bigint[],
+        script.fn_get_ba_emittente_sr_id((SELECT ba_id FROM _t_map))
     ),
-    false,
-    '9. scope NULL -> false: la convenzione a tre stati la legge il chiamante'
+    true,
+    '9. perimetro NULL -> true: chi vede tutte le aziende vede il BA'
 );
 
 -- 10) * Il rovescio del test 2, dal lato che conta davvero: se il BA nullo
 --     cadesse nella riserva, un cliente SENZA billing account risulterebbe
---     visibile a chi ha in whitelist l'emittente di chi agisce, o il default.
+--     visibile a chi ha nel perimetro l'emittente di chi agisce, o il default.
 SELECT is(
-    script.fn_check_ba_visible_for_emittenti(
-        NULL::bigint,
+    script.fn_scope_ef_perimetro(
         ARRAY[(SELECT soggetto_ruolo_id FROM _mondi WHERE lato = 'B'),
-              COALESCE((SELECT ef_sr_id FROM _t_def), (SELECT ef_sr_id FROM _t_map))]::bigint[]
+              COALESCE((SELECT ef_sr_id FROM _t_def), (SELECT ef_sr_id FROM _t_map))]::bigint[],
+        script.fn_get_ba_emittente_sr_id(NULL::bigint)
     ),
     false,
     '10. * BA NULL non e'' visibile nemmeno per l''operatore in sessione o per il default (niente fail-open)'

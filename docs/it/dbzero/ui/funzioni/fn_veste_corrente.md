@@ -20,27 +20,19 @@ AS $function$
 -- Scopo: la veste corrente della sessione, per la configurazione delle
 -- schermate (liste, dashboard, ricerca libera).
 --
--- NULL = tutte le vesti dell'utente. Lo e' per GUC assente, vuota o con
--- un valore fuori dal dominio di config.ruolo_applicativo (bug del
--- middleware, variabile d'ambiente sbagliata): mai eccezione.
+-- NULL = tutte le vesti dell'utente: GUC assente o vuota.
+-- Un valore fuori da config.ruolo_applicativo e' un chiamante rotto:
+-- E_SCRIPT_CHIAMATA_NON_VALIDA, dalla sede della lettura.
 --
--- ⚠️ Semantica di PRESENTAZIONE, non di permesso: le funzioni di
---   `script` che decidono un accesso sono fail-closed sulla veste.
-DECLARE
-  v_raw TEXT := NULLIF(current_setting('app.ruolo_applicativo', true), '');
+-- ⚠️ Semantica di PRESENTAZIONE, non di permesso: senza veste le funzioni
+--   di `script` che decidono un accesso non aprono a tutte le vesti.
 BEGIN
-  IF v_raw IS NULL THEN
-    RETURN NULL;
-  END IF;
-
-  RETURN v_raw::config.ruolo_applicativo;
-EXCEPTION WHEN invalid_text_representation THEN
-  RETURN NULL;
+  RETURN script.fn_ruolo_applicativo_di_sessione('ui.fn_veste_corrente');
 END;
 $function$
 
 COMMENT ON FUNCTION ui.fn_veste_corrente()
-IS 'La veste corrente della sessione per la configurazione delle schermate: legge la GUC app.ruolo_applicativo e la converte in config.ruolo_applicativo. NULL vuol dire tutte le vesti dell''utente, sia con la GUC assente o vuota sia con un valore fuori dominio: mai un''eccezione. La leggono ui.fn_resolve_lista_config, ui.fn_resolve_dashboard_config, ui.fn_ordinamento_lista, ui.fn_misura_lista e ui.fn_lista_colonne_ricerca_full. ⚠️ Semantica di presentazione, non di permesso: le funzioni di script che decidono un accesso sono fail-closed sulla veste.';
+IS 'La veste corrente della sessione per la configurazione delle schermate, da script.fn_ruolo_applicativo_di_sessione. NULL vuol dire tutte le vesti dell''utente: GUC assente o vuota. Un valore fuori da config.ruolo_applicativo è un chiamante rotto e dà E_SCRIPT_CHIAMATA_NON_VALIDA. La leggono ui.fn_resolve_lista_config, ui.fn_resolve_dashboard_config, ui.fn_ordinamento_lista, ui.fn_misura_lista e ui.fn_lista_colonne_ricerca_full. ⚠️ Semantica di presentazione, non di permesso: senza veste le funzioni di script che decidono un accesso non aprono a tutte le vesti.';
 ```
 
 </div>

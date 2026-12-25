@@ -204,8 +204,10 @@ il 2026-09-11**.
       `anagrafiche._legacy_risorse_umane_auth_user` (cutover 2026-04-19,
       §13.3.2). ✅ Il **drop fisico** è stato fatto il 12-09-2026 (§2.9).
 - [x] Tabelle profili: `config.profili_accesso`, `profili_accesso_aree`,
-      `profili_accesso_azioni`, `profili_accesso_bindings`, `scope_policy`,
-      `identita_scope_bindings` (doc auto-gen in `docs/it/dbzero/config/tabelle/`).
+      `profili_accesso_azioni`, `profili_accesso_bindings` (doc auto-gen in
+      `docs/it/dbzero/config/tabelle/`). Il registro delle regole di scope
+      (`scope_policy`, `identita_scope_bindings`) è ritirato il 2026-12-24: non lo
+      leggeva nessuno, le regole sono le policy.
 
 ### 2.2 BE — auth, resolver, GUC, permission (§5.2-5.4, §13.4) — quasi chiuso
 
@@ -322,7 +324,7 @@ il 2026-09-11**.
 
 - [x] pgTAP RLS: 37 file, funzionali inclusi; la veste `CLIENTE_PORTALE` non
       proprietaria è provata (caso 12 di `test-rls-fatture-satelliti-functional`,
-      `test-rls-ordini-multipolicy`, `test-fn-scope-ba-ownership-ruolo-aware`).
+      `test-rls-ordini-multipolicy`, `test-perimetro-conti-veste-ruolo-aware-v1`).
 - [x] Smoke RLS lato operatore (`smoke-test-rls-emittente-operatore.sh`).
 - [ ] Unit/integration BE: API portale/shop, cross-role, register, rate limit
       (§7.2) — nascono con §2.3/§2.4.

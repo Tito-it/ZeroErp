@@ -31,7 +31,6 @@ catalogo.articoli,C
 catalogo.articoli_componenti,C
 catalogo.articoli_uom_operativa,C
 config.forme_giuridiche,C
-config.identita_scope_bindings,C
 config.iva,C
 config.iva_assoggettamenti,C
 config.iva_natura,C
@@ -45,7 +44,6 @@ config.profili_accesso,C
 config.profili_accesso_aree,C
 config.profili_accesso_azioni,C
 config.profili_accesso_bindings,C
-config.scope_policy,C
 config.stati_pdp,C
 config.stradario,C
 config.tipi_garanzia,C

@@ -148,6 +148,13 @@ SELECT lf.lotto_id,
        count(*) AS n_fatture
   FROM vendite.fatturazione_lotti_fatture lf
   JOIN vendite.fatture f ON f.id = lf.fattura_id
+ -- ⚠️ Un lotto senza fatture partite per lo SDI: lo «slate» qui sotto cancella
+ --   i tentativi, e un tentativo partito non si cancella
+ --   (vendite.trgfn_fatture_sdi_guard_partito_non_torna).
+ WHERE NOT EXISTS (SELECT 1
+                     FROM vendite.fatturazione_lotti_fatture lp
+                    WHERE lp.lotto_id = lf.lotto_id
+                      AND vendite.fn_fattura_partita_sdi(lp.fattura_id))
  GROUP BY lf.lotto_id
  ORDER BY count(*) DESC, lf.lotto_id DESC
  LIMIT 1;

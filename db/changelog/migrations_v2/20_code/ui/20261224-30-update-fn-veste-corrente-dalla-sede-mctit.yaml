@@ -1,0 +1,118 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# ui.fn_veste_corrente: LA VESTE DI SESSIONE DALLA SEDE
+#   Brief: brief-db-revisione-script (§5.5, Q-S-2); D-VS-5 (b) di Tid, 2026-12-24.
+#
+#   Leggeva app.ruolo_applicativo da se', e a un valore fuori dall'enum
+#   rispondeva NULL, cioe' «tutte le vesti»: mai un'eccezione (20260923-11).
+#   Tid revoca quella scelta per il solo valore fuori dominio: dal 20261224-32
+#   ogni policy legge la veste da script.fn_ruolo_applicativo_di_sessione, e con
+#   un valore rotto ogni lettura di una tabella sotto policy si ferma comunque;
+#   il ripiego delle schermate non proteggeva piu' niente e dava al chiamante
+#   rotto una quarta risposta.
+#   Ora: GUC assente o vuota -> NULL, tutte le vesti, come prima; valore fuori
+#   dall'enum -> E_SCRIPT_CHIAMATA_NON_VALIDA.
+#   La leggono ui.fn_resolve_lista_config, ui.fn_resolve_dashboard_config,
+#   ui.fn_ordinamento_lista, ui.fn_misura_lista, ui.fn_lista_colonne_ricerca_full.
+#   RETURNS ri-ancorato (config.ruolo_applicativo come il vivo); plpgsql, STABLE,
+#   INVOKER come il vivo.
+#   La rollback rimette il corpo vivo (dbdev, 2026-12-24).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/ui/20261224-30-update-fn-veste-corrente-dalla-sede-mctit.yaml
+
+  - changeSet:
+      id: 20261224-30-update-fn-veste-corrente-dalla-sede
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        ui.fn_veste_corrente: la veste di sessione da script.fn_ruolo_applicativo_di_sessione. Assente o
+        vuota resta NULL (tutte le vesti); un valore fuori dall'enum da' E_SCRIPT_CHIAMATA_NON_VALIDA invece
+        di NULL. Brief: brief-db-revisione-script (§5.5, Q-S-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_ruolo_applicativo_di_sessione'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION ui.fn_veste_corrente()
+               RETURNS anagrafiche.identita_digitali.ruolo_applicativo%TYPE
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: la veste corrente della sessione, per la configurazione delle
+              -- schermate (liste, dashboard, ricerca libera).
+              --
+              -- NULL = tutte le vesti dell'utente: GUC assente o vuota.
+              -- Un valore fuori da config.ruolo_applicativo e' un chiamante rotto:
+              -- E_SCRIPT_CHIAMATA_NON_VALIDA, dalla sede della lettura.
+              --
+              -- ⚠️ Semantica di PRESENTAZIONE, non di permesso: senza veste le funzioni
+              --   di `script` che decidono un accesso non aprono a tutte le vesti.
+              BEGIN
+                RETURN script.fn_ruolo_applicativo_di_sessione('ui.fn_veste_corrente');
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION ui.fn_veste_corrente() IS
+                  'La veste corrente della sessione per la configurazione delle schermate, da script.fn_ruolo_applicativo_di_sessione. NULL vuol dire tutte le vesti dell''utente: GUC assente o vuota. Un valore fuori da config.ruolo_applicativo è un chiamante rotto e dà E_SCRIPT_CHIAMATA_NON_VALIDA. La leggono ui.fn_resolve_lista_config, ui.fn_resolve_dashboard_config, ui.fn_ordinamento_lista, ui.fn_misura_lista e ui.fn_lista_colonne_ricerca_full. ⚠️ Semantica di presentazione, non di permesso: senza veste le funzioni di script che decidono un accesso non aprono a tutte le vesti.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION ui.fn_veste_corrente()
+               RETURNS anagrafiche.identita_digitali.ruolo_applicativo%TYPE
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: la veste corrente della sessione, per la configurazione delle
+              -- schermate (liste, dashboard, ricerca libera).
+              --
+              -- NULL = tutte le vesti dell'utente. Lo e' per GUC assente, vuota o con
+              -- un valore fuori dal dominio di config.ruolo_applicativo (bug del
+              -- middleware, variabile d'ambiente sbagliata): mai eccezione.
+              --
+              -- ⚠️ Semantica di PRESENTAZIONE, non di permesso: le funzioni di
+              --   `script` che decidono un accesso sono fail-closed sulla veste.
+              DECLARE
+                v_raw TEXT := NULLIF(current_setting('app.ruolo_applicativo', true), '');
+              BEGIN
+                IF v_raw IS NULL THEN
+                  RETURN NULL;
+                END IF;
+
+                RETURN v_raw::config.ruolo_applicativo;
+              EXCEPTION WHEN invalid_text_representation THEN
+                RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION ui.fn_veste_corrente() IS
+                  'La veste corrente della sessione per la configurazione delle schermate: legge la GUC app.ruolo_applicativo e la converte in config.ruolo_applicativo. NULL vuol dire tutte le vesti dell''utente, sia con la GUC assente o vuota sia con un valore fuori dominio: mai un''eccezione. La leggono ui.fn_resolve_lista_config, ui.fn_resolve_dashboard_config, ui.fn_ordinamento_lista, ui.fn_misura_lista e ui.fn_lista_colonne_ricerca_full. ⚠️ Semantica di presentazione, non di permesso: le funzioni di script che decidono un accesso sono fail-closed sulla veste.';

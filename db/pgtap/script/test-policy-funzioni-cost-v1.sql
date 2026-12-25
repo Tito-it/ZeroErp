@@ -131,7 +131,12 @@ INSERT INTO _economiche VALUES
   -- ⭐ L'utente di sessione (giro 8b di brief-db-revisione-ui, 20261123-28 ... -36):
   --   legge solo la GUC, e ogni policy la chiama in una sottoquery non
   --   correlata, una volta per istruzione.
-  ('script', 'fn_utente_di_sessione',           '~0,0013 ms/chiamata, 20.000 in 29,5 ms (filtro vuoto 2,9 ms, la conversione a mano di prima 7,9 ms), scratch come owner, 2026-11-23 (non legge tabelle)');
+  ('script', 'fn_utente_di_sessione',           '~0,0013 ms/chiamata, 20.000 in 29,5 ms (filtro vuoto 2,9 ms, la conversione a mano di prima 7,9 ms), scratch come owner, 2026-11-23 (non legge tabelle)'),
+  -- ⭐ La veste e l'identita' di sessione (20261224-22, -23; nelle policy dal
+  --   20261224-32 ... -42): leggono solo la GUC, e ogni policy le chiama in una
+  --   sottoquery non correlata, una volta per istruzione.
+  ('script', 'fn_ruolo_applicativo_di_sessione', '~0,0006 ms/chiamata, 20.000 in 11,7 ms (ciclo vuoto 0,9 ms, la GUC letta a mano 3,4 ms), scratch come owner, 2026-12-24 (non legge tabelle)'),
+  ('script', 'fn_identita_di_sessione',          '~0,0008 ms/chiamata, 20.000 in 15,7 ms (ciclo vuoto 0,9 ms, la conversione a mano di prima 3,7 ms), scratch come owner, 2026-12-24 (non legge tabelle)');
 
 SELECT is(
   (SELECT coalesce(string_agg(funzione || ' = ' || procost, ', ' ORDER BY funzione), '')

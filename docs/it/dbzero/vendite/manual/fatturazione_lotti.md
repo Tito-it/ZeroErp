@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatturazione_lotti`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -58,8 +58,8 @@ coerente di **ricalcoli**, **job** e **processi successivi** (emissione, invio, 
   `20260601-18`: backfill via `fn_resolve_lotto_utility_emittente` + `SET NOT NULL`).
 * **RLS in lettura** (Ondata 1, `ENABLE` no-FORCE in `20260601-38`): policy
   `rls_fatturazione_lotti_ef_whitelist` — l'operatore vede solo i lotti con
-  emittente nella propria whitelist, via adapter SR
-  [`fn_scope_ef_whitelist_via_sr`](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_sr)
+  emittente nel proprio perimetro: l'azienda si risolve da `emittente_soggetto_ruolo_id`
+  e si confronta con [`fn_scope_ef_perimetro`](/dbzero/script/funzioni/fn_scope_ef_perimetro)
   (gate `ruolo_applicativo = 'OPERATORE'`).
 * **Scrittura**: write-guard `trg_fatturazione_lotti_a10_guard_emittente_scope_ins_upd`
   (`trgfn_guard_emittente_scope`, modalità `soggetto_ruolo`).

@@ -133,7 +133,8 @@ BEGIN
 
         IF v_run_as = 'OPERATORE'
            AND (v_chiamante IS NULL
-                OR current_setting('app.ruolo_applicativo', true) IS DISTINCT FROM 'OPERATORE'
+                OR script.fn_ruolo_applicativo_di_sessione('dbops.fn_accoda_lavoro')
+                       IS DISTINCT FROM 'OPERATORE'::config.ruolo_applicativo
                 OR (p_scope ->> 'auth_user_id')::integer IS DISTINCT FROM v_chiamante
                 OR NOT script.fn_scope_ef_perimetro(v_perimetro, v_emittente)) THEN
             PERFORM script.fn_log_and_raise_error(

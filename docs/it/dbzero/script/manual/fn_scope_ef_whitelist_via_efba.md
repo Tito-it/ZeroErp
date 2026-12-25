@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_whitelist_via_efba`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,7 +51,7 @@ Nessuna policy la chiama: le policy confrontano il perimetro con `script.fn_scop
 
 ### ⚠️ Che cosa oggi non copre
 
-La domanda «il conto è nel perimetro?» è scritta in tre modi: questa funzione, le policy del conto, e `script.fn_check_ba_visible_for_emittenti`, che il backend usa sopra la RLS e dove un perimetro vuoto vuol dire «nessuno» invece di «tutte».
+La domanda «il conto è nel perimetro?» è scritta in due modi: questa funzione e le policy del conto, che scrivono la stessa composizione con le loro sottoquery. Il backend, sopra la RLS, compone gli stessi building block (`script.fn_scope_ef_perimetro` sopra `script.fn_get_ba_emittente_sr_id`).
 
 ---
 

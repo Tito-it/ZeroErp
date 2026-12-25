@@ -1,0 +1,82 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE REGISTRAZIONI DEL REGISTRO DELLE REGOLE DI SCOPE, RITIRATO
+#   Brief: brief-db-revisione-script §5.4 (Q-S-1, passo 3).
+#
+# 20261224-20 ritira config.scope_policy e config.identita_scope_bindings con le
+# loro ombre. Restano cinque righe di tre registri che le nominano:
+#   * dbops.storico_scope_policy, id 36 (config.identita_scope_bindings, PADRE)
+#     e id 50 (config.scope_policy, NESSUNO): senza la madre sarebbero
+#     RIGA_SENZA_MADRE nel digest dello scope. Il CSV
+#     (80_data/sql/dbops/storico_scope_policy.csv) le perde nello stesso giro: il
+#     suo mirror e' un loadUpdateData, che aggiunge e aggiorna ma non cancella
+#     (linee-guida-sql §11.2), quindi su un database gia' popolato le toglie
+#     questo changeSet, che in 80_data gira dopo il mirror 20260911-23;
+#   * config.storico_set_storicizza, le due madri (classe C): escono dal CSV
+#     80_data/sql/config/storico_set_storicizza.csv (mirror 20261128-66) e qui
+#     dal database. Senza la riga ci_apply non ha una madre da cui far rinascere
+#     l'ombra;
+#   * dbops.fk_index_policy, la riga di fk_identita_scope_bindings_policy
+#     (DA_DECIDERE): l'ha scritta apply_fk_index_policy scoprendo la FK, e non
+#     sta nel CSV. Un registro che nomina un vincolo che non c'e' e' sporco.
+# Da zero le righe dei due CSV non nascono piu', e quella degli indici non nasce
+# perche' in 90_end la FK non c'e' gia' piu': i DELETE non trovano niente.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261224-21-delete-registrazioni-registro-regole-di-scope-mctit.yaml
+
+  - changeSet:
+      id: 20261224-21-delete-registrazioni-registro-regole-di-scope
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Toglie le registrazioni di config.scope_policy e config.identita_scope_bindings, ritirate da
+        20261224-20: le righe 36 e 50 di dbops.storico_scope_policy, le due di
+        config.storico_set_storicizza e quella di dbops.fk_index_policy.
+        Brief: brief-db-revisione-script §5.4, Q-S-1.
+      preConditions:
+        - onFail: HALT
+        - and:
+          - tableExists:
+              schemaName: dbops
+              tableName: storico_scope_policy
+          - tableExists:
+              schemaName: config
+              tableName: storico_set_storicizza
+          - tableExists:
+              schemaName: dbops
+              tableName: fk_index_policy
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Per id E per coordinate: sul solo id si scommetterebbe che
+              -- nessuno abbia riusato quel numero.
+              DELETE FROM dbops.storico_scope_policy m
+               WHERE (m.id, m.schema_tabella, m.nome_tabella) IN (
+                         (36, 'config', 'identita_scope_bindings'),
+                         (50, 'config', 'scope_policy'));
+
+              DELETE FROM config.storico_set_storicizza s
+               WHERE s.table_name IN ('config.identita_scope_bindings', 'config.scope_policy');
+
+              DELETE FROM dbops.fk_index_policy f
+               WHERE f.schema_name = 'config'
+                 AND f.table_name  = 'identita_scope_bindings';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Le tabelle non esistono piu': non c'e' niente da registrare.
+              SELECT 1;

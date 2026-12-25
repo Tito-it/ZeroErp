@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Le azioni di riga sui documenti stampati: una riga per documento (documento_generato_id). invia_email_blocco_reason / invia_email_blocco_reason_key: il primo motivo di script.fn_check_invia_email_documento, la check che config.fn_email_bozza_da_documento solleva (AZIENDA_NON_SCELTA, SENZA_FILE). NULL = il gesto si puo' proporre. E' la superficie dell'azione INVIA_EMAIL_DOCUMENTO nel registro config.azioni_riga. security_invoker: ognuno vede i documenti del suo perimetro. Si filtra per documento_generato_id; le colonne del documento stanno in documenti.documenti_generati.
+> Le azioni di riga sui documenti stampati: una riga per documento (documento_generato_id). invia_email_blocco_reason / invia_email_blocco_reason_key: il primo motivo di script.fn_check_invia_email_documento, la check che config.fn_email_bozza_da_documento solleva (AZIENDA_NON_SCELTA, SUPERATO, FATTURA_NON_INVIATA_SDI, SENZA_FILE, in quest'ordine). NULL = il gesto si puo' proporre. E' la superficie dell'azione INVIA_EMAIL_DOCUMENTO nel registro config.azioni_riga. security_invoker: ognuno vede i documenti del suo perimetro. Si filtra per documento_generato_id; le colonne del documento stanno in documenti.documenti_generati.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 

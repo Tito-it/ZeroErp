@@ -85,7 +85,7 @@ SELECT ok(
         AND policyname = 'rls_shop_ricevute_self_ownership')
     -- Lo schema e' facoltativo: come app `script` e' nel search_path e il
     --   catalogo stampa il nome senza.
-    ~ '= ''CLIENTE''::text.*fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*\), billing_account_id\)',
+    ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo.*fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*\), billing_account_id\)',
     '4. rls_shop_ricevute_self_ownership: USING gate CLIENTE + perimetro dei conti della veste'
 );
 
@@ -154,7 +154,7 @@ SELECT ok(
     (SELECT qual FROM pg_policies
       WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
         AND policyname = 'rls_billing_account_self_ownership')
-    ~ '= ''CLIENTE''::text'
+    ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
             AND policyname = 'rls_billing_account_self_ownership')
@@ -192,7 +192,7 @@ SELECT ok(
     (SELECT qual FROM pg_policies
       WHERE schemaname = 'vendite' AND tablename = 'ordini'
         AND policyname = 'rls_ordini_cliente_ownership')
-    ~ '= ''CLIENTE''::text'
+    ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'ordini'
             AND policyname = 'rls_ordini_cliente_ownership')
@@ -230,7 +230,7 @@ SELECT ok(
     (SELECT qual FROM pg_policies
       WHERE schemaname = 'vendite' AND tablename = 'fatture'
         AND policyname = 'rls_fatture_ba_ownership')
-    ~ '= ''CLIENTE''::text'
+    ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture'
             AND policyname = 'rls_fatture_ba_ownership')
@@ -268,7 +268,7 @@ SELECT ok(
     (SELECT qual FROM pg_policies
       WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
         AND policyname = 'rls_fatture_scadenze_ba_ownership')
-    ~ '= ''CLIENTE''::text'
+    ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
             AND policyname = 'rls_fatture_scadenze_ba_ownership')

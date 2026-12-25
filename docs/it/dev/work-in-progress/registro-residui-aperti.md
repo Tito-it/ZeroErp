@@ -12,7 +12,9 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-22, notte, dopo (dei residui di `brief-db-email-documenti-stampati` si chiudono le pagine
+> Ultima revisione: 2026-12-24 (dei residui di `brief-db-revisione-magazzino` si chiude la voce dei COMMENT con la
+> marca «rev» degli adattatori `script.fn_scope_ef_whitelist_via_*`: passa all'archivio; ne restano tre); il
+> 2026-12-22, notte, dopo (dei residui di `brief-db-email-documenti-stampati` si chiudono le pagine
 > `manual/` e le copie della fixture della stampa: passano all'archivio; ne restano quattro).
 >
 > Ultima revisione: 2026-12-22, notte (chiuso `brief-db-email-documenti-stampati`: i suoi sei residui dichiarati
@@ -93,13 +95,7 @@
   - **il pulsante «Registra» acceso su un seriale che l'operatore non vede**: letta dall'applicazione,
     `script.fn_check_documento_interno_registrabile` sta sotto la sicurezza di riga, e un seriale dentro un magazzino
     di un'altra azienda non si vede; la registrazione, da proprietario, lo vede e rifiuta col codice della primitiva.
-    Lo dice la pagina `manual/` della funzione. Team DB;
-  - **i COMMENT con la marca «rev» di sei `script.fn_scope_ef_whitelist_via_*`** (`asset`, `evento_asset`,
-    `inventario`, `lotto`, `rettifica`, `trasferimento`): cominciano con «⭐ rev 2026-10-18 (20261018-…)», contro
-    linee-guida-sql §5d; lo schema `script` non è nell'elenco del presidio `dbops/test-comment-al-presente-v1` (§18).
-    Dal 2026-12-21 cinque sono ritirati (`20261221-30`) e resta `lotto`; la voce è entrata in
-    `work-in-progress/brief-db-revisione-script.md` e si toglie alla sua chiusura.
-    Team DB.
+    Lo dice la pagina `manual/` della funzione. Team DB.
 - **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`** (dalla chiusura, 2026-12-04, §11 e §32; i giri
   chiusi sono in `work-done/2026/brief-db-revisione-anagrafiche-storia.md`), nessuno bloccante:
   - **`anagrafiche` sul verbo, per tutte le specializzazioni insieme**: fornitori, vettori, PSP e le altre

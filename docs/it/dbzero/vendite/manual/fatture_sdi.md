@@ -1,42 +1,82 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_sdi`
 
+> **Ultimo aggiornamento**: 24 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.fatture](/dbzero/vendite/tabelle/fatture)  
-> • [config.stati_sdi](/dbzero/config/tabelle/stati_sdi)  
-> • [vendite.fatture_sdi_eventi](/dbzero/vendite/tabelle/fatture_sdi_eventi)  
+> * [vendite.fatture](/dbzero/vendite/tabelle/fatture)
+> * [config.stati_sdi](/dbzero/config/tabelle/stati_sdi) — gli stati di un tentativo
+> * [vendite.fatture_sdi_eventi](/dbzero/vendite/tabelle/fatture_sdi_eventi)
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_fattura_partita_sdi](/dbzero/vendite/funzioni/fn_fattura_partita_sdi) — la fattura è partita
+> * [vendite.fn_fattura_inviata_sdi](/dbzero/vendite/funzioni/fn_fattura_inviata_sdi) — la fattura è inviata
+> * [vendite.trgfn_fatture_sdi_guard_fattura_numerata](/dbzero/vendite/funzioni/trgfn_fatture_sdi_guard_fattura_numerata)
+> * [vendite.trgfn_fatture_sdi_guard_partito_non_torna](/dbzero/vendite/funzioni/trgfn_fatture_sdi_guard_partito_non_torna)
+> * [vendite.fn_recupera_numeri_fatture](/dbzero/vendite/funzioni/fn_recupera_numeri_fatture) — il recupero dei numeri
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione)
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 16-02-2026)  
-`vendite.fatture_sdi` rappresenta la **testata dei tentativi di invio SDI** per fattura.
 
-Serve a tracciare:
+I **tentativi di invio allo SDI** di una fattura: uno per ogni volta che il file si prepara per uscire.
 
-* stato corrente del tentativo (`stato_sdi_id`)
-* timestamp invio/ricezione
-* identificativo assegnato da SDI
-* errore sintetico e flag `critical`
-* payload tecnico in `meta`
+Di ogni tentativo si sa:
+
+* lo stato (`stato_sdi_id`)
+* quando è stato inviato e quando è arrivata la risposta
+* l'identificativo assegnato dallo SDI
+* l'errore, in breve, e se è bloccante (`critical`)
+* il dettaglio tecnico in `meta`
 
 ---
 
-### Regole principali
+### ⭐ Perché conta: da qui si legge se la fattura è uscita
 
-* Una fattura puo` avere piu` tentativi (`tentativo_num` incrementale).
-* Vincolo univoco su (`fattura_id`, `tentativo_num`).
-* `critical=true` segnala tentativo con errore bloccante.
-* Lo storico fine-grained dei passaggi e` in `vendite.fatture_sdi_eventi`.
+Due domande si rispondono su questa tabella, e ne dipendono due regole.
+
+* **La fattura è partita?** Sì se un suo tentativo non è più «da inviare». Una fattura partita non si recupera: il
+  suo numero non si libera.
+* **La fattura è inviata?** Sì se il suo ultimo tentativo è inviato o consegnato. Solo allora il suo PDF si spedisce
+  per email.
+
+Per questo i tentativi non si scrivono liberamente.
+
+---
+
+### Regole
+
+* Una fattura può avere più tentativi: il numero del tentativo cresce, e la coppia fattura e numero è unica.
+* **Un tentativo parte solo da una fattura numerata.** In uno stato diverso da «da inviare» chiede che la fattura
+  abbia il numero.
+* **Un tentativo partito non torna indietro.** Non si cancella e non torna «da inviare». Dopo uno scarto si apre un
+  tentativo nuovo.
+* **La fattura e il numero del tentativo non cambiano**: sono la sua identità.
+* Il tentativo ancora «da inviare» si cancella: lo fa la procedura di recupero dei numeri, perché porta nel tracciato
+  il numero vecchio.
+* `critical = true` segna un tentativo con un errore bloccante.
+
+---
+
+### ⭐ Per chi invia
+
+Lo stato «in invio» si scrive, e si conferma, **prima** di chiamare lo SDI. Se quella scrittura non trova il
+tentativo, la fattura è stata recuperata nel frattempo: il file non si spedisce.
 
 ---
 
 ### Note operative
 
-* Usare `identificativo_sdi` per il protocollo restituito dal sistema SDI.
-* `meta` conserva dettaglio tecnico (XML ricevute, codici adapter, payload raw).
-* La tabella e` volutamente minimale: dettagli estesi e audit eventi sono demandati a `fatture_sdi_eventi`.
+* `identificativo_sdi` è il protocollo restituito dallo SDI.
+* `meta` conserva il dettaglio tecnico: le ricevute, i codici, il contenuto grezzo.
+* La storia passo per passo sta in `vendite.fatture_sdi_eventi`.
 
 ---
 

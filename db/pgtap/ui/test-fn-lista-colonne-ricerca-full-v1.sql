@@ -35,7 +35,8 @@
 --      ui.fn_resolve_lista_config mostra
 --  14) lista inesistente: E_UI_LISTA_NON_TROVATA, dalla frase
 --  15) ui.fn_veste_corrente() con la GUC valida: la veste
---  16) ui.fn_veste_corrente() con un valore fuori dominio: NULL, senza eccezione
+--  16) ui.fn_veste_corrente() con un valore fuori dominio: E_SCRIPT_CHIAMATA_NON_VALIDA
+--      (la veste la legge script.fn_ruolo_applicativo_di_sessione)
 --  17) e con la GUC vuota: NULL
 --  18) ⭐ la veste si legge dalla GUC: sotto CLIENTE il grant legato
 --      all'identita' OPERATORE non vale, la sensibile esce
@@ -275,8 +276,8 @@ SELECT is(ui.fn_veste_corrente(), 'OPERATORE'::config.ruolo_applicativo,
   '15) ui.fn_veste_corrente(): la veste della GUC');
 
 SELECT set_config('app.ruolo_applicativo', 'NON_UNA_VESTE', true);
-SELECT is(ui.fn_veste_corrente(), NULL::config.ruolo_applicativo,
-  '16) valore fuori dominio: NULL (= tutte le vesti), nessuna eccezione');
+SELECT is(dbops.fn_pgtap_codice_errore($$ SELECT ui.fn_veste_corrente() $$), 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+  '16) valore fuori dominio: E_SCRIPT_CHIAMATA_NON_VALIDA dalla sede della veste, non NULL (= tutte le vesti)');
 
 SELECT set_config('app.ruolo_applicativo', '', true);
 SELECT is(ui.fn_veste_corrente(), NULL::config.ruolo_applicativo,

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_perimetro`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -91,7 +91,7 @@ frequenti nei verbi e nei guard, pagavano il doppio.
 
 ### Note di migrazione
 
-* 2026-10-18 — nasce per le policy, al posto di `fn_scope_ef_whitelist` che ricalcolava il perimetro a ogni riga; la
+* 2026-10-18 — nasce per le policy, al posto di una funzione che ricalcolava il perimetro a ogni riga (`fn_scope_ef_whitelist`, ritirata il 2026-12-24); la
   prima forma a tre argomenti è ritirata lo stesso giorno (`brief-db-plancache-funzioni-con-query-incorporate`).
 
 ---

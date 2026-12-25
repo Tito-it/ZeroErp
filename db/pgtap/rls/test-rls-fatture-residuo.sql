@@ -165,8 +165,12 @@ SELECT f.fattura_id,
 
 CREATE TEMP TABLE _sdi AS
 WITH s AS (
+    -- ⚠️ DA_INVIARE, non «il primo stato per id»: le fatture della fixture non
+    --   hanno numero, e un tentativo in ogni altro stato chiede una fattura
+    --   numerata (vendite.trgfn_fatture_sdi_guard_fattura_numerata). Lo stato
+    --   non e' cio' che questo file prova.
     INSERT INTO vendite.fatture_sdi (fattura_id, stato_sdi_id)
-    SELECT f.fattura_id, (SELECT st.id FROM config.stati_sdi st ORDER BY st.id LIMIT 1)
+    SELECT f.fattura_id, (SELECT st.id FROM config.stati_sdi st WHERE st.codice_interno = 'DA_INVIARE')
       FROM _fatture f WHERE f.nr = 1
     RETURNING id, fattura_id
 )

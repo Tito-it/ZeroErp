@@ -1,6 +1,6 @@
 # Guida – Gestione Mail
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > Destinatari: amministratori di sistema, sviluppatori backend, analisti funzionali
 >
@@ -193,9 +193,17 @@ prima di inviare.
 | Motivo | Che cosa fare |
 | --- | --- |
 | Non si sta lavorando dentro una sola azienda | Scegliere l'azienda in alto |
+| La stampa è superata: porta un dato che il documento non ha più, come un numero di fattura liberato | Stampare di nuovo il documento e spedire la stampa nuova |
+| La stampa è di una fattura non ancora inviata allo SDI | Inviare la fattura allo SDI, poi riprovare |
 | Il documento non ha un file | Rigenerare la stampa |
 
-Il permesso `invia_email` non è un motivo: chi non lo ha non vede l'azione.
+I motivi si leggono in quest'ordine, e se ne mostra uno. Il permesso `invia_email` non è un motivo: chi non lo ha
+non vede l'azione.
+
+I due motivi di mezzo riguardano la stampa, non chi guarda, e valgono **da ogni strada**: anche quando la stampa si
+aggiunge come allegato a una bozza, e quando si conferma una bozza che la conteneva già. Una bozza aperta quando la
+stampa era buona e confermata dopo non parte: si toglie l'allegato e si conferma di nuovo. La regola ha una sede sola
+(`script.fn_motivo_stampa_non_spedibile`).
 
 **A chi si propone di scrivere.** `config.fn_email_destinatari_proposti` elenca i contatti con
 un indirizzo di posta ordinaria: prima quelli della controparte, col predefinito in testa, poi

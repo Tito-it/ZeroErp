@@ -54,7 +54,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION config.trgfn_email_outbox_guard_allegati_documento()
-IS 'Guard: una bozza di mail (config.email_outbox) che cambia azienda (emittente_fiscale_id) o controparte (soggetto_ruolo_id) non lascia indietro allegati di stampe che non le appartengono piu''. Per ogni suo allegato che cita il file di una stampa chiama config.fn_check_email_allegato_documento coi valori nuovi della bozza, e ne solleva il primo motivo: E_EMAIL_ALLEGATO_ALTRA_AZIENDA, E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE. E'' l''altro verso di config.trgfn_email_allegato_guard_documento: insieme tengono la regola qualunque delle due righe venga scritta. Il montaggio lo fa scattare solo quando una delle due colonne cambia valore.';
+IS 'Guard: una bozza di mail (config.email_outbox) che cambia azienda (emittente_fiscale_id) o controparte (soggetto_ruolo_id) non lascia indietro allegati di stampe che non le appartengono piu''. Per ogni suo allegato che cita il file di una stampa chiama config.fn_check_email_allegato_documento coi valori nuovi della bozza, e ne solleva il primo motivo: E_EMAIL_ALLEGATO_ALTRA_AZIENDA, E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE; la check risponde anche per cio'' che la stampa e'' (E_EMAIL_DOCUMENTO_SUPERATO, E_EMAIL_FATTURA_NON_INVIATA_SDI), e allora l''allegato si toglie prima di cambiare la bozza. E'' l''altro verso di config.trgfn_email_allegato_guard_documento: insieme tengono la regola qualunque delle due righe venga scritta. Il montaggio lo fa scattare solo quando una delle due colonne cambia valore.';
 ```
 
 </div>

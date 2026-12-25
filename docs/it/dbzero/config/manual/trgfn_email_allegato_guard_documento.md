@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `config.trgfn_email_allegato_guard_documento`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,7 +23,8 @@
 ### 🎯 Scopo Principale
 
 Il guard dell'allegato di una mail che cita il file di una stampa: la stampa è della stessa azienda della mail, e il
-documento stampato ha la controparte della mail, o non ne ha.
+documento stampato ha la controparte della mail, o non ne ha; e la stampa si può spedire per ciò che è, cioè non è
+superata e non è di una fattura che lo SDI non ha ancora ricevuto.
 
 ---
 
@@ -33,6 +34,9 @@ La mail è la bozza, se l'allegato ne ha una; altrimenti la riga del registro a 
 sistema, che non ha azienda, non porta allegati di stampe.
 
 In modifica giudica solo quando cambia il file citato o la mail a cui l'allegato appartiene.
+
+⭐ Gira anche quando una bozza viene confermata, perché la conferma copia gli allegati sul registro: una bozza che
+cita una stampa non più spedibile non si conferma.
 
 ---
 
@@ -48,12 +52,15 @@ la regola qualunque delle due righe venga scritta.
 
 * `E_EMAIL_ALLEGATO_ALTRA_AZIENDA` — la stampa è di un'altra azienda, o la mail non ne ha.
 * `E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE` — il documento ha un'altra controparte.
+* `E_EMAIL_DOCUMENTO_SUPERATO` — la stampa è superata.
+* `E_EMAIL_FATTURA_NON_INVIATA_SDI` — la stampa è di una fattura non ancora inviata allo SDI.
 
 ---
 
 ### Test
 
 * `db/pgtap/config/test-email-allegato-formato-documento-v1.sql`.
+* `db/pgtap/documenti/test-stampa-non-spedibile-v1.sql`.
 
 ---
 

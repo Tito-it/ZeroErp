@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_ba_emittente_sr_id`
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,7 @@
 >
 > * [script.fn_get_ba_nuovo_emittente_sr_id](/dbzero/script/funzioni/fn_get_ba_nuovo_emittente_sr_id) — l'azienda a cui un billing account nasce legato, la stessa del trigger di nascita
 > * [script.fn_get_ba_emittente_sr_id_installazione](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id_installazione) — la stessa domanda senza guardare chi agisce
-> * [script.fn_check_ba_visible_for_emittenti](/dbzero/script/funzioni/fn_check_ba_visible_for_emittenti) — il filtro di perimetro che le chiede la risposta
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto col perimetro, che riceve la sua risposta
 > * [script.fn_search_soggetti_universale](/dbzero/script/funzioni/fn_search_soggetti_universale) — mostra l'azienda nella riga della ricerca
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — scrive il collegamento alla nascita
 > * [anagrafiche.fn_get_emittente_fiscale_id](/dbzero/anagrafiche/funzioni/fn_get_emittente_fiscale_id) — l'involucro per chi scrive, che rifiuta un id che non è un billing account
@@ -88,7 +88,9 @@ nullo chiude, non apre.
 
 ### Note di migrazione
 
-* 2026-08-18 — estratta dal filtro `script.fn_check_ba_visible_for_emittenti`, che prima teneva la regola in forma
+* 2026-12-24 — il filtro da cui era nata, `fn_check_ba_visible_for_emittenti`, è ritirato: chi chiede se un conto
+  è nel perimetro confronta la risposta di questa funzione con `script.fn_scope_ef_perimetro`.
+* 2026-08-18 — estratta da quel filtro, che prima teneva la regola in forma
   di sì o no, quando la ricerca universale ha dovuto mostrare l'azienda: due copie della regola avrebbero diviso
   il filtro e l'etichetta.
 * Il secondo livello «in sessione» è nato per il difetto D13: con il solo collegamento e la predefinita, il

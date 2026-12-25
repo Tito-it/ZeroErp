@@ -1,6 +1,6 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -164,8 +164,7 @@ Tre righe della mappa mostrano come il modo segue il significato del dato:
   [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni), §6.3). Una veste senza
   azienda (l'operatore, il fornitore, un processo) congela un emittente vuoto.
 * **I legami della veste** (il profilo personale in
-  [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings), le regole di scope in
-  [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings)) **risalgono al padre**, la
+  [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings)) **risalgono al padre**, la
   veste: un legame è dell'azienda della sua veste. Un legame di reparto o di ruolo applicativo non ha una veste, e
   congela un emittente vuoto.
 * **Le porte dell'azienda**

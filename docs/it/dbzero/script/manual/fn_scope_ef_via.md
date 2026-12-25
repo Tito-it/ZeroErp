@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_scope_ef_via`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,6 @@
 > * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — la strada dalla riga all'emittente, un modo per ogni tipo di riga
 > * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto che usano le policy
 > * [dbops.fn_genera_risolutori_emittente](/dbzero/dbops/funzioni/fn_genera_risolutori_emittente) — genera il risolutore dal registro dei modi
-> * [script.fn_scope_ef_whitelist_via_sr](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_sr) — la stessa domanda col modo `soggetto_ruolo` già scelto, per il backend
 > * [script.fn_scope_ef_whitelist_via_efba](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_efba) — la domanda sul conto, che non è un modo
 >
 > Guide:
@@ -78,13 +77,12 @@ Una policy che la chiamasse ricalcolerebbe il perimetro a ogni riga. Le policy c
 
 ### ⛔ La composizione non si riscrive sul posto
 
-Chi deve fare questa domanda chiama questa funzione. Scrivere a mano `fn_check_user_emittente_scope` sopra `fn_resolve_emittente_fiscale_id` è la stessa cosa in una seconda copia: il pgTAP della funzione elenca chi lo fa, e ammette solo questa funzione e `fn_scope_ef_whitelist_via_sr`.
+Chi deve fare questa domanda chiama questa funzione. Scrivere a mano `fn_check_user_emittente_scope` sopra `fn_resolve_emittente_fiscale_id` è la stessa cosa in una seconda copia: il pgTAP della funzione elenca chi lo fa, e ammette solo questa funzione.
 
 ---
 
 ### ⚠️ Che cosa oggi non copre
 
-* `script.fn_scope_ef_whitelist_via_sr` fa la stessa domanda col modo `soggetto_ruolo` già scelto. Resta perché il backend dei pagamenti la chiama per nome.
 * La domanda sul **conto** (`script.fn_scope_ef_whitelist_via_efba`) non è un modo: l'azienda di un conto non è un fatto della riga.
 * Alcuni verbi di magazzino (`magazzino.fn_modifica_magazzino`, `magazzino.fn_modifica_lotto`) leggono l'azienda dalla colonna e chiedono direttamente alla regola del perimetro: lo stesso risultato, senza passare dal risolutore.
 

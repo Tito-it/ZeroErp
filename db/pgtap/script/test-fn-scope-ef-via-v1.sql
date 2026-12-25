@@ -24,8 +24,8 @@
 --   12) super admin CON azienda attiva: chiave che non si risolve -> false
 --   13) ogni modo del registro risponde, e mai NULL (conta i modi cattivi)
 --   14) un modo fuori registro solleva E_PARAMETRO_INVALIDO
---   15) degli adattatori via_* restano solo via_efba e via_sr
---   16) la composizione canonica + risolutore sta scritta solo nel BB e in via_sr
+--   15) della famiglia via_* resta solo via_efba (che non passa dal risolutore)
+--   16) la composizione canonica + risolutore sta scritta solo nel BB
 --
 -- Scopo:
 --  - il BB non risponde MAI NULL: chi lo chiama non lo avvolge in COALESCE
@@ -193,8 +193,8 @@ SELECT is(
        FROM pg_proc p
       WHERE p.pronamespace = 'script'::regnamespace
         AND p.proname ~ '^fn_scope_ef_whitelist_via_'),
-    ARRAY['fn_scope_ef_whitelist_via_efba', 'fn_scope_ef_whitelist_via_sr'],
-    '15. degli adattatori via_* restano solo via_efba e via_sr');
+    ARRAY['fn_scope_ef_whitelist_via_efba'],
+    '15. della famiglia via_* resta solo via_efba');
 
 -- 16) La composizione non si riscrive sul posto.
 --   Il corpo di una plpgsql, o di una sql fra apici, resta com'e' stato
@@ -206,8 +206,8 @@ SELECT is(
        JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE coalesce(pg_catalog.pg_get_function_sqlbody(p.oid), p.prosrc)
             ~ 'fn_check_user_emittente_scope\s*\([^;]*?fn_resolve_emittente_fiscale_id\s*\('),
-    ARRAY['script.fn_scope_ef_via', 'script.fn_scope_ef_whitelist_via_sr'],
-    '16. la composizione canonica + risolutore sta scritta solo nel BB e in via_sr');
+    ARRAY['script.fn_scope_ef_via'],
+    '16. la composizione canonica + risolutore sta scritta solo nel BB');
 
 SELECT * FROM finish();
 ROLLBACK;

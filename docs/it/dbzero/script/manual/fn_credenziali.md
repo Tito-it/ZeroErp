@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_credenziali`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,6 +8,7 @@
 >
 > * [anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri) — la legge per la scheda «Altri accessi»
 > * [anagrafiche.vw_accessi_sistema](/dbzero/anagrafiche/views/vw_accessi_sistema) — la legge per gli accessi di sistema
+> * [vendite.vw_recuperi_numeri](/dbzero/vendite/views/vw_recuperi_numeri) — la legge per il nome di chi ha fatto un recupero di numeri
 >
 > Approfondimento funzioni:
 >

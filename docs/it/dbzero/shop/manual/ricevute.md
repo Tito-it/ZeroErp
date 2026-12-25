@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `shop.ricevute`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -93,7 +93,7 @@ riferimento pagamento, dati di spedizione, ecc.
    comune).
 3. L'operatore admin puo' consultare le ricevute via namespace `/api/admin/`
    (policy RLS operatore prevista in migration post-MVP; in mancanza, il
-   BE applica filtro EF_WHITELIST lato service).
+   BE applica il filtro sul perimetro degli emittenti lato service).
 4. Le ricevute sono immutabili post-INSERT per quanto riguarda importi e
    dati fiscali (applicazione lato service, non DB). Eventuale rimborso
    crea un nuovo record con `pagamento_esito = 'RIMBORSATO'` oppure
@@ -133,7 +133,7 @@ era: nessuna versione in `storico.ricevute`, `tx_id` sempre vuoto. La tabella
   nessun `ENABLE` / `FORCE`, attivazione post-PR-B stabile.
 
 Policy admin operatore prevista in migration dedicata: probabile `FOR ALL`
-con gate `OPERATORE` + scope EF_WHITELIST (o whitelist dedicata per shop).
+con gate `OPERATORE` + il perimetro degli emittenti (o un perimetro dedicato per lo shop).
 
 ---
 

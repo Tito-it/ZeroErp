@@ -1327,9 +1327,14 @@ def verifica_ordinamento(solo: str | None = None) -> int:
     return 1 if (problemi or saltate) else 0
 
 
-# Scopo: autoverifica — confronta le colonne di una lista GIA' configurata con
-#        quelle esposte dalla sua vista. Serve a sapere se l'introspezione e'
-#        credibile PRIMA di usarla su liste nuove.
+# Scopo: autoverifica — confronta i CAMPI letti da una lista GIA' configurata
+#        con quelli esposti dalla sua vista. Serve a sapere se l'introspezione
+#        e' credibile PRIMA di usarla su liste nuove.
+# Regole: il confronto e' sul `campo_sorgente`, non sul `codice`: il codice e'
+#        il nome di concetto della colonna (`emittente_fiscale`, `registro`) e
+#        puo' differire dal campo che legge. Entrano le sole colonne attive che
+#        leggono dalla vista: un'azione o una colonna calcolata non ha campo, e
+#        una colonna LINEAGE legge dalla sintesi della genealogia.
 def verifica(conn, codice: str) -> int:
     with conn.cursor() as cur:
         cur.execute(
@@ -1345,25 +1350,43 @@ def verifica(conn, codice: str) -> int:
             print(f"[i] lista `{codice}` non ha vista_sql: non verificabile per introspezione")
             return 0
         cur.execute(
-            "SELECT codice FROM ui.lista_colonna WHERE lista_id = %s ORDER BY codice",
+            "SELECT codice, campo_sorgente, origine_campo FROM ui.lista_colonna "
+            "WHERE lista_id = %s AND attivo ORDER BY codice",
             (id_lista,),
         )
-        reali = {r[0] for r in cur.fetchall()}
+        colonne = cur.fetchall()
+
+    # campo letto dalla vista -> codici delle colonne che lo leggono
+    campi: dict[str, list[str]] = {}
+    senza_campo = fuori_vista = 0
+    for cod, campo, origine in colonne:
+        if not campo:
+            senza_campo += 1
+        elif origine != "VISTA":
+            fuori_vista += 1
+        else:
+            campi.setdefault(campo, []).append(cod)
 
     dalla_vista = {c for c, _ in colonne_vista(conn, schema, vista)}
-    solo_db = sorted(reali - dalla_vista)
-    solo_vista = sorted(dalla_vista - reali)
+    solo_db = sorted(set(campi) - dalla_vista)
+    solo_vista = sorted(dalla_vista - set(campi))
 
     print(f"lista `{codice}`  vista {schema}.{vista}")
-    print(f"  colonne configurate nel DB : {len(reali)}")
-    print(f"  colonne esposte dalla vista: {len(dalla_vista)}")
-    print(f"  in comune                  : {len(reali & dalla_vista)}")
+    print(f"  colonne attive della lista : {len(colonne)}")
+    print(f"  campi letti dalla vista    : {len(campi)}")
+    print(f"  campi esposti dalla vista  : {len(dalla_vista)}")
+    print(f"  in comune                  : {len(set(campi) & dalla_vista)}")
+    if senza_campo:
+        print(f"  [i] colonne senza campo (azioni, calcolate): {senza_campo}")
+    if fuori_vista:
+        print(f"  [i] colonne che non leggono dalla vista (LINEAGE): {fuori_vista}")
     if solo_db:
-        print(f"  [!] configurate ma NON nella vista ({len(solo_db)}): {', '.join(solo_db)}")
+        dettaglio = ", ".join(f"{c} (colonna {', '.join(campi[c])})" for c in solo_db)
+        print(f"  [!] campi configurati ma NON nella vista ({len(solo_db)}): {dettaglio}")
     if solo_vista:
-        print(f"  [i] nella vista ma non configurate ({len(solo_vista)}): {', '.join(solo_vista)}")
-    # Le colonne configurate senza corrispondenza nella vista sono il segnale
-    # che conta: vorrebbero dire che l'introspezione non basta come fonte.
+        print(f"  [i] nella vista ma non configurati ({len(solo_vista)}): {', '.join(solo_vista)}")
+    # I campi configurati senza corrispondenza nella vista sono il segnale che
+    # conta: la colonna leggerebbe un campo che la vista non espone.
     return 1 if solo_db else 0
 
 
