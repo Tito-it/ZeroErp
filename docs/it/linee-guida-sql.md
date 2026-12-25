@@ -1903,7 +1903,7 @@ sottoquery scalare **non correlata**: PostgreSQL la valuta una volta
 (`InitPlan`). La forma per lo scope emittente:
 
 ```sql
-USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+USING ((SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = 'OPERATORE')
        AND script.fn_scope_ef_perimetro(
                (SELECT script.fn_get_emittenti_scope_pk_ids(
                    script.fn_utente_di_sessione('<schema>.<tabella>.<policy>'))),
@@ -1912,8 +1912,10 @@ USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
 
 ⛔ **Anche la veste sta in una sottoquery** (rev 2026-12-09, `20261209-01…-12`).
 Il test di ruolo non dipende dalla riga come il perimetro, e si scrive nella stessa
-forma: `(SELECT current_setting('app.ruolo_applicativo', true) = '<VESTE>')`, in
-`USING` e in `WITH CHECK`, in ogni policy. Scritto nudo costa poco per riga, ma il
+forma: `(SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = '<VESTE>')`,
+in `USING` e in `WITH CHECK`, in ogni policy (rev 2026-12-24, `20261224-22…-42`: la veste
+dalla sua sede, §10.4; prima era `current_setting('app.ruolo_applicativo', true)` confrontata
+come testo, e una veste scritta male nella policy chiudeva in silenzio). Scritto nudo costa poco per riga, ma il
 difetto è un altro: sotto una policy il planner non lo tratta come una costante e lo
 stima come un'uguaglianza qualunque, lo **0,5%** delle righe. Per il terzo di default
 della funzione di scope, ogni tabella sotto policy risulta stimata a circa lo 0,2%
@@ -1978,10 +1980,10 @@ Per la veste **`CLIENTE`** il perimetro sono i **conti**: quelli del suo cliente
 l'azienda della veste, se la veste è utilizzabile oggi. Per riga, il conto della riga:
 
 ```sql
-USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'CLIENTE')
+USING ((SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = 'CLIENTE')
        AND script.fn_scope_ba_perimetro(
                (SELECT script.fn_get_identita_ba_perimetro(
-                   NULLIF(current_setting('app.current_identita_id', true), '')::bigint)),
+                   script.fn_identita_di_sessione('<schema>.<tabella>.<policy>'))),
                script.fn_resolve_controparte_ba_id('fattura', fattura_id)))
 ```
 
@@ -1996,10 +1998,10 @@ il soggetto della riga, che le tabelle del fornitore portano in colonna (qui il 
 ricevuto, `acquisti.ddt`):
 
 ```sql
-USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'FORNITORE_PORTALE')
+USING ((SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = 'FORNITORE_PORTALE')
        AND script.fn_scope_sr_perimetro(
                (SELECT script.fn_get_identita_sr_perimetro(
-                   NULLIF(current_setting('app.current_identita_id', true), '')::bigint,
+                   script.fn_identita_di_sessione('<schema>.<tabella>.<policy>'),
                    ARRAY['FORNITORE_PORTALE'::config.ruolo_applicativo])),
                mittente_soggetto_ruolo_id))
 ```
@@ -2043,19 +2045,38 @@ GUC di riferimento:
 La policy chiama la funzione passando i GUC, **mai** leggendoli dentro la funzione — questo
 mantiene la funzione pura e testabile con input espliciti.
 
-`current_setting('app.xxx', true)` ritorna stringa vuota se il GUC non e' settato: per le
-altre GUC il fallback si scrive con `NULLIF(..., '')::tipo`.
+⛔ **L'utente, la veste e l'identita' si leggono dalla loro sede, mai con `current_setting`**
+(utente dal 2026-11-23; veste e identita' dal 2026-12-24, `20261224-22…-42`). Vale per una
+funzione, una vista e una policy:
 
-**`app.current_user_id` in una funzione, una vista o una policy: dal BB.** Si legge con
-[`script.fn_utente_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_utente_di_sessione),
-mai con `NULLIF(current_setting(...), '')::integer`: GUC assente o vuota da' `NULL`, un valore
-che non e' l'id di un utente da' `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome di chi legge (la
-conversione a mano dava il 22P02 grezzo). Chi legge e' `<schema.funzione>` in una funzione,
-`<schema>.<tabella>.<policy>` in una policy. Nella policy il BB sta in una sottoquery non
-correlata, `(SELECT ...)`, anche quando e' un argomento diretto della funzione di perimetro:
-cosi' e' valutato una volta per istruzione, non per riga (§10.3). Il presidio e'
-`script/test-fn-utente-di-sessione-v1`: una funzione, una vista o una policy nuova che converte
-la GUC da se' lo fa diventare rosso.
+| Il valore | La GUC | La sede | Tipo |
+| --- | --- | --- | --- |
+| l'utente | `app.current_user_id` | [`script.fn_utente_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_utente_di_sessione) | `integer` |
+| la veste | `app.ruolo_applicativo` | [`script.fn_ruolo_applicativo_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_ruolo_applicativo_di_sessione) | `config.ruolo_applicativo` |
+| l'identita' | `app.current_identita_id` | [`script.fn_identita_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_identita_di_sessione) | `bigint` |
+
+GUC assente o vuota da' `NULL`; un valore fuori dal dominio (un id che non e' un numero, una
+veste che non e' nell'enum) da' `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome di chi legge. La
+conversione a mano dava il 22P02 grezzo, e il confronto della veste come testo dava «falso» in
+silenzio. Chi legge e' `<schema.funzione>` in una funzione, `<schema>.<tabella>.<policy>` in una
+policy. Nella policy la sede sta in una sottoquery non correlata, `(SELECT ...)`, anche quando e'
+un argomento diretto della funzione di perimetro: cosi' e' valutata una volta per istruzione, non
+per riga (§10.3).
+
+Le due domande ricorrenti sulla veste hanno la loro funzione, e non si riscrivono sul posto:
+[`script.fn_sessione_di_altra_veste(<veste>, '<chi legge>')`](/dbzero/script/funzioni/fn_sessione_di_altra_veste)
+(«la sessione e' di una veste diversa?»: senza veste, `false`) e
+[`script.fn_operatore_nel_contesto(<utente>, '<chi legge>')`](/dbzero/script/funzioni/fn_operatore_nel_contesto)
+(«qui l'utente ha un'identita' di operatore, ed e' super admin?»), la premessa delle catene dei
+permessi. ⚠️ «Nessuna veste» non ha un significato solo: per i permessi e' una chiamata fuori da
+una richiesta, per il gate di una policy e per `dbops.fn_accoda_lavoro` e' una sessione che non
+e' da operatore. Chi scrive una lettura nuova sceglie, e lo scrive.
+
+I presidi sono `script/test-fn-utente-di-sessione-v1` e
+`script/test-sedi-veste-e-identita-di-sessione-v1`: una funzione, una vista o una policy nuova
+che legge una di queste GUC da se' li fa diventare rossi. Per le altre GUC
+`current_setting('app.xxx', true)` ritorna stringa vuota se il GUC non e' settato, e il
+fallback si scrive con `NULLIF(..., '')::tipo`.
 
 **Helper `script.fn_current_identita_context()`** — per leggere i tre GUC multi-face-auth
 (`app.current_identita_id`, `app.ruolo_applicativo`, `app.soggetto_ruolo_id`) in un unico
@@ -2075,8 +2096,8 @@ BEGIN
 END;
 ```
 
-Dentro una policy RLS e' comunque preferibile leggere **solo** il GUC effettivamente usato
-(es. `app.current_identita_id`) per evitare chiamata funzione non necessaria.
+Dentro una policy RLS si chiede **solo** il valore effettivamente usato, alla sua sede
+(es. `script.fn_identita_di_sessione`): il record intero non serve.
 
 ### 10.5 Bypass per ruoli DB di manutenzione
 
@@ -2178,7 +2199,7 @@ una funzione, che il planner non ragiona col `NOT NULL`:
 
 ```sql
 WITH CHECK (
-    (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+    (SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = 'OPERATORE')
     AND (num_nulls(conto_id) = 1          -- tace: rifiuta il NOT NULL
          OR EXISTS (SELECT 1 FROM … WHERE … = conto_id AND <perimetro>))
 )
@@ -3642,8 +3663,7 @@ la **diagnosi**, finisce in `dbops.error_log` ed è per chi può rimediare — c
 non è l'operatore. Si cambia il testo, non il codice.
 
 ⚠️ Vale la pena sapere **quando scatta davvero**: una policy che pretende
-`app.ruolo_applicativo = 'OPERATORE'` rende **zero** ogni lettura senza quella
-GUC, quindi il motivo si accende su *tutte* le righe. Il caso più probabile non
+la veste `OPERATORE` rende **zero** ogni lettura senza `app.ruolo_applicativo`, quindi il motivo si accende su *tutte* le righe. Il caso più probabile non
 è un permesso mancante: è un **contesto di lettura sbagliato**.
 
 ### 12.4 Dove vive, e chi non ci è ancora arrivato

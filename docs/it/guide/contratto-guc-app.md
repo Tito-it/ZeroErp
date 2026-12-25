@@ -7,7 +7,10 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [script.fn_current_identita_context](/dbzero/script/funzioni/fn_current_identita_context) — la tripla letta dal DB in un colpo solo, campo per campo
-> * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — `app.current_user_id` letto come id dell'utente, da funzioni e viste
+> * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — `app.current_user_id` letto come id dell'utente, da funzioni, viste e policy
+> * [script.fn_ruolo_applicativo_di_sessione](/dbzero/script/funzioni/fn_ruolo_applicativo_di_sessione) — `app.ruolo_applicativo` letto come veste, da funzioni e policy
+> * [script.fn_identita_di_sessione](/dbzero/script/funzioni/fn_identita_di_sessione) — `app.current_identita_id` letto come id dell'identità
+> * [script.fn_sessione_di_altra_veste](/dbzero/script/funzioni/fn_sessione_di_altra_veste) · [script.fn_operatore_nel_contesto](/dbzero/script/funzioni/fn_operatore_nel_contesto) — le due domande sulla veste: «la sessione è di un'altra veste?» e «in questa sessione l'utente è un operatore, ed è super admin?»
 > * [script.fn_veste_della_sessione](/dbzero/script/funzioni/fn_veste_della_sessione) — la veste della sessione letta **prima** delle GUC: una riga se è della credenziale ed è utilizzabile oggi
 > * [script.fn_get_user_profile](/dbzero/script/funzioni/fn_get_user_profile) — il profilo dell'utente, nella veste della sessione
 > * [script.fn_denominazione_della_credenziale](/dbzero/script/funzioni/fn_denominazione_della_credenziale) — il nome di chi sta dietro una credenziale, anche dalle richieste anonime
@@ -29,8 +32,8 @@
 
 I **GUC** (grand unified configuration) sono parametri di sessione PostgreSQL. Zero ERP usa
 i GUC nel namespace `app.*` per propagare l'identità della sessione HTTP fino al database,
-dove policy RLS, trigger e funzioni di scope li leggono con
-`current_setting('app.xxx', true)` e applicano l'enforcement fail-closed.
+dove policy RLS, trigger e funzioni li leggono e applicano l'enforcement fail-closed.
+L'utente, la veste e l'identità si leggono ciascuno da una funzione sola, la sua sede (§4.4).
 
 Il backend Django li scrive nella authentication class, a ogni richiesta autenticata.
 
@@ -68,9 +71,9 @@ il reset (`JWT_GUC_RESET_SQL`), e lì si aggiunge o si toglie una GUC.
 
 | GUC                        | Tipo valore          | Da dove viene                                                                     | Chi lo legge                                              |
 | -------------------------- | -------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `app.current_identita_id`  | `bigint`             | claim JWT `identita_id`, validato su `identita_digitali`                          | policy RLS, funzioni di scope                             |
-| `app.ruolo_applicativo`    | `text` (valore ENUM) | `identita_digitali.ruolo_applicativo`: `OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`, `API_CLIENT` | policy RLS (il gate sulla veste)                          |
-| `app.soggetto_ruolo_id`    | `bigint`             | `identita_digitali.soggetto_ruolo_id`                                             | policy RLS                                                |
+| `app.current_identita_id`  | `bigint`             | claim JWT `identita_id`, validato su `identita_digitali`                          | policy RLS (il perimetro del cliente e del fornitore), sempre attraverso `script.fn_identita_di_sessione` |
+| `app.ruolo_applicativo`    | `text` (valore ENUM) | `identita_digitali.ruolo_applicativo`: `OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`, `API_CLIENT` | policy RLS (il gate sulla veste), permessi, liste, sempre attraverso `script.fn_ruolo_applicativo_di_sessione` |
+| `app.soggetto_ruolo_id`    | `bigint`             | `identita_digitali.soggetto_ruolo_id`                                             | `script.fn_current_identita_context`                      |
 | `app.current_emittente_id` | `bigint`             | claim dell'emittente attivo (`emittenti_fiscali.id`), rivalidato a ogni richiesta | policy RLS dello **scope emittente**, `dbops.request_log` |
 | `app.current_user_id`      | `integer`            | `auth_user.id`                                                                    | verbi, trigger di scope, viste e policy RLS, sempre attraverso `script.fn_utente_di_sessione` |
 | `app.jwt_user`             | `text`               | `auth_user.username`                                                              | trigger audit                                             |
@@ -94,7 +97,7 @@ sta sulla veste stessa, e il perimetro del cliente la legge da lì (§4.1). `app
 resta l'azienda di lavoro dell'**operatore**: per una sessione cliente non decide niente. I valori
 ritirati dell'elenco (`CLIENTE_PORTALE`, `SHOP_CUSTOMER`, `DISABILITATO`) restano nel tipo del
 database, ma nessuna veste li porta più e nessuna policy li apre: una sessione che li scrivesse
-non vedrebbe niente.
+non vedrebbe niente. Un valore che nel tipo non c'è, invece, è un errore (§4.4).
 
 ---
 
@@ -165,19 +168,27 @@ azzera nel `finally` — anche quando il giro fallisce o l'identità non è più
 
 ### 4.1 Policy RLS
 
-Ogni policy RLS legge i GUC con `current_setting(..., true)`. Il secondo parametro `true` è
-quello che rende la lettura **non eccezionale** quando la GUC non è settata: restituisce
-stringa vuota invece di sollevare.
+Una policy non legge le GUC da sé: chiede ciascun valore alla sua **sede**, una funzione di
+`script` che legge la GUC, la controlla e la restituisce nel suo tipo (§4.4). Alla sede passa il
+proprio nome, `'<schema>.<tabella>.<policy>'`, così un valore rotto produce un errore che dice
+dove si stava leggendo.
 
 Lo schema è sempre lo stesso, e ha due pezzi:
 
-1. **il gate sulla veste** — `app.ruolo_applicativo` confrontato col valore della veste a cui la
-   policy si apre (`= 'OPERATORE'`, `= 'CLIENTE'`, `= 'FORNITORE_PORTALE'`);
+1. **il gate sulla veste** —
+   [`script.fn_ruolo_applicativo_di_sessione(…)`](/dbzero/script/funzioni/fn_ruolo_applicativo_di_sessione)
+   confrontata con la veste a cui la policy si apre (`= 'OPERATORE'`, `= 'CLIENTE'`,
+   `= 'FORNITORE_PORTALE'`). Il confronto è fra valori di `config.ruolo_applicativo`: una veste
+   scritta male nella policy è rifiutata quando la policy nasce, non chiusa in silenzio;
 2. **la chiamata allo scope**, che riceve l'utente da
-   [`script.fn_utente_di_sessione('<schema>.<tabella>.<policy>')`](/dbzero/script/funzioni/fn_utente_di_sessione)
-   (§4.4): `NULL` se la GUC manca o è vuota, ed è il `NULL` a far scattare il fail-closed dentro la
-   funzione di scope. La lettura sta in una sottoquery non correlata, `(SELECT …)`, che il database
-   valuta una volta per istruzione e non per riga.
+   [`script.fn_utente_di_sessione(…)`](/dbzero/script/funzioni/fn_utente_di_sessione) o
+   l'identità da
+   [`script.fn_identita_di_sessione(…)`](/dbzero/script/funzioni/fn_identita_di_sessione):
+   `NULL` se la GUC manca o è vuota, ed è il `NULL` a far scattare il fail-closed dentro la
+   funzione di scope.
+
+Tutte e due le letture stanno in una sottoquery non correlata, `(SELECT …)`, che il database
+valuta una volta per istruzione e non per riga.
 
 Un esempio completo di policy è in [Area tecnica](#area-tecnica-esempi).
 
@@ -203,9 +214,11 @@ credenziale) girano coi diritti del proprietario, e non dipendono da chi guarda
 
 [`script.fn_current_identita_context()`](/dbzero/script/funzioni/fn_current_identita_context)
 serve a chi ha bisogno di **più di un valore** della tripla: la restituisce come record tipato,
-**campo per campo**. Un valore che manca è `NULL` e gli altri restano: che la tripla sia intera
-lo garantisce chi scrive le GUC (§2), non questa lettura, quindi chi la usa controlla i campi che
-gli servono. Un valore che non si converte nel suo tipo è un errore.
+**campo per campo**. La veste e l'identità le chiede alle due sedi (§4.4); il soggetto della
+veste, `app.soggetto_ruolo_id`, lo legge lei, ed è l'unica a farlo. Un valore che manca è `NULL`
+e gli altri restano: che la tripla sia intera lo garantisce chi scrive le GUC (§2), non questa
+lettura, quindi chi la usa controlla i campi che gli servono. Un valore che non si converte nel
+suo tipo è un errore.
 
 Così fa il profilo dell'utente,
 [`script.fn_get_user_profile`](/dbzero/script/funzioni/fn_get_user_profile): il profilo è della
@@ -219,16 +232,37 @@ I trigger generici [`script.trgfn_audit_data_user_generic()`](/dbzero/script/fun
 leggono `app.jwt_user`: è la firma delle righe, non un controllo di accesso. Restano fuori
 dalle policy RLS.
 
-### 4.4 Funzioni e viste: l'utente da una sede sola
+### 4.4 Una sede per ogni valore
 
-Una funzione, una vista o una policy che ha bisogno dell'utente della richiesta non converte
-`app.current_user_id` da sé: chiama
-[`script.fn_utente_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_utente_di_sessione).
-Se la GUC manca o è vuota risponde `NULL`, e che cosa voglia dire «nessun utente» lo decide chi
-legge. Se contiene qualcosa che non è l'id di un utente si ferma con
-`E_SCRIPT_CHIAMATA_NON_VALIDA`, e il messaggio nomina chi leggeva (la funzione, o la policy con
-la sua tabella). Un pgTAP del catalogo tiene la lettura in quella sede, per funzioni, viste e
-policy.
+Una funzione, una vista o una policy che ha bisogno di un valore dell'identità non legge la GUC
+da sé: lo chiede alla sua sede, passandole il proprio nome.
+
+| Il valore | La GUC | La sede | Risponde |
+| --- | --- | --- | --- |
+| l'utente della richiesta | `app.current_user_id` | [`script.fn_utente_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_utente_di_sessione) | l'id dell'utente |
+| la veste della sessione | `app.ruolo_applicativo` | [`script.fn_ruolo_applicativo_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_ruolo_applicativo_di_sessione) | un valore di `config.ruolo_applicativo` |
+| l'identità della sessione | `app.current_identita_id` | [`script.fn_identita_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_identita_di_sessione) | l'id dell'identità |
+
+Le tre sedi rispondono allo stesso modo:
+
+* **GUC assente o vuota → `NULL`.** Che cosa voglia dire «nessun valore» lo decide chi legge
+  (§6).
+* **Un valore che non è del suo dominio → `E_SCRIPT_CHIAMATA_NON_VALIDA`**, e il messaggio nomina
+  chi leggeva (la funzione, o la policy con la sua tabella). Una veste che non è fra quelle di
+  `config.ruolo_applicativo`, un id che non è un numero: sono un difetto di chi ha scritto la
+  GUC, e un difetto si vede. Non diventa «nessuna riga», né «nessun permesso», né «tutte le
+  vesti».
+
+Sulla veste si fanno quasi sempre le stesse due domande, e hanno la loro funzione:
+
+* [`script.fn_sessione_di_altra_veste(<veste>, '<chi legge>')`](/dbzero/script/funzioni/fn_sessione_di_altra_veste)
+  — «la sessione è di una veste diversa da questa?». Senza veste (un processo, un job) risponde
+  `false`: non è un'altra veste.
+* [`script.fn_operatore_nel_contesto(<utente>, '<chi legge>')`](/dbzero/script/funzioni/fn_operatore_nel_contesto)
+  — «in questa sessione l'utente ha un'identità di operatore, ed è super admin?». In una sessione
+  di un'altra veste risponde no a tutte e due. È la premessa delle catene dei permessi (§7.2).
+
+Un pgTAP del catalogo tiene ogni lettura nella sua sede, per funzioni, viste e policy.
 
 ---
 
@@ -254,9 +288,9 @@ corretto.**
 
 **Effetto:**
 
-* Le policy RLS che gate su `ruolo_applicativo` (es. `= 'CLIENTE'`)
+* Le policy RLS che gate sulla veste (es. `= 'CLIENTE'`)
   falliscono il gate → nessuna riga visibile
-* Le policy che leggono solo `current_identita_id` potrebbero passare: **questo
+* Le policy che leggono solo l'identità potrebbero passare: **questo
   e' un bug potenziale** se la policy e' mal scritta
 * `fn_current_identita_context()` restituisce `NULL` nella sola componente
   mancante: chi la usa la controlla
@@ -297,20 +331,22 @@ difesa su **entrambi i lati**, e in nessuno dei due si improvvisa.
   solo una parte dell'insieme ([esempio](#area-tecnica-esempi)).
 * **Lato DB** — chi legge non ricompone la tripla: guarda i valori che gli servono, e un
   `current_identita_id` vuoto è la risposta fail-closed, da leggere come «questa sessione non ha
-  un'identità utilizzabile». Per l'utente la lettura ha una sede sola,
-  [`script.fn_utente_di_sessione`](/dbzero/script/funzioni/fn_utente_di_sessione) (§4.4). Per la
-  veste e l'identità **oggi no**: le policy leggono `app.ruolo_applicativo` e
-  `app.current_identita_id` direttamente con `current_setting(..., true)` (§7.3), e così fanno alcune
-  funzioni che decidono un accesso: `fn_is_super_admin` (§7.2), `fn_resolve_livello_area`,
-  `fn_get_permessi_effettivi_oggetti`, `fn_get_permessi_effettivi_azioni`,
-  `fn_get_user_permissions_map`, e in `dbops` `fn_accoda_lavoro` e `fn_storico_arma_scope`.
+  un'identità utilizzabile». Ogni valore ha una sede sola (§4.4): l'utente, la veste e
+  l'identità si leggono lì, da funzioni, viste e policy.
   [`script.fn_current_identita_context()`](/dbzero/script/funzioni/fn_current_identita_context),
   che restituisce i tre valori in un colpo, la usa il profilo dell'utente (§4.2).
 
-⚠️ **Una GUC della veste vuota non vuol dire ovunque la stessa cosa.** `fn_is_super_admin` e
-`fn_resolve_livello_area` la leggono come «chiamata fuori da una richiesta» e rispondono per la
-credenziale; `dbops.fn_accoda_lavoro` la legge come «sessione che non è da operatore» e rifiuta.
-Chi scrive una lettura nuova dice quale dei due significati vuole.
+⚠️ **«Nessuna veste» non vuol dire ovunque la stessa cosa, ed è chi legge a dirlo.** La sede
+risponde `NULL` quando la GUC è vuota, e i lettori lo interpretano in due modi:
+
+* **«chiamata fuori da una richiesta»** — `fn_is_super_admin` e le tre catene dei permessi
+  rispondono per la credenziale, perché un processo o un job non ha una veste. È la lettura di
+  `fn_sessione_di_altra_veste`: senza veste non è un'altra veste;
+* **«sessione che non è da operatore»** — `dbops.fn_accoda_lavoro` rifiuta, e così il gate di una
+  policy, che non è uguale a nessuna veste.
+
+Chi scrive una lettura nuova sceglie quale dei due significati vuole, e usa la funzione che lo
+porta.
 
 ⛔ **Nessuna cattura generica.** Un errore mentre si legge l'identità non deve diventare
 «procedo senza GUC»: o l'identità c'è e si scrive, o la richiesta si ferma.
@@ -343,20 +379,25 @@ righe**, in silenzio.
 
 `fn_get_profili_accesso_applicabili(auth_user_id)`, `fn_is_super_admin(auth_user_id)`,
 `fn_get_uo_id_for_user(auth_user_id)`: l'utente lo ricevono come parametro esplicito dal
-resolver Python, non dalle GUC. Un'eccezione: `fn_is_super_admin` legge `app.ruolo_applicativo`
-come **controllo di contesto**. Con la GUC valorizzata e diversa da `OPERATORE` risponde `false`,
-perché il bypass del super admin non vale in una sessione da cliente o da fornitore; con la GUC
-vuota (una chiamata fuori da una richiesta, come un processo o un test) risponde per la
-credenziale, come `fn_is_super_admin_account`.
+resolver Python, non dalle GUC. La veste invece la guardano, come **controllo di contesto**:
+
+* `fn_is_super_admin` chiede a `fn_sessione_di_altra_veste` se la sessione è di una veste
+  diversa da `OPERATORE`. Se lo è risponde `false`, perché il bypass del super admin non vale in
+  una sessione da cliente o da fornitore; senza veste (una chiamata fuori da una richiesta, come
+  un processo o un test) risponde per la credenziale, come `fn_is_super_admin_account`;
+* le tre catene dei permessi — `fn_get_permessi_effettivi_aree`, `_oggetti`, `_azioni` — partono
+  tutte da `fn_operatore_nel_contesto`: in una sessione di un'altra veste l'utente non ha
+  permessi da operatore.
 
 ### 7.3 Policy RLS
 
-Ogni policy legge l'utente con `script.fn_utente_di_sessione` e lo passa alle funzioni di sopra
-([esempio](#area-tecnica-esempi)). Le altre GUC le legge direttamente, senza passare da un
-helper: `app.ruolo_applicativo` confrontato col valore della veste (una GUC vuota non è uguale a
-nessuna veste, quindi il gate non passa), `app.current_identita_id` vuoto ridotto a `NULL` prima
-della conversione, e il `NULL` fa rispondere lo scope senza righe. **Quante siano e dove stiano
-è stato, non contratto**: si interroga `pg_policies`, non si tiene a mano qui. Il disegno d'insieme è in
+Ogni policy legge la veste con `script.fn_ruolo_applicativo_di_sessione`, l'utente con
+`script.fn_utente_di_sessione` e l'identità con `script.fn_identita_di_sessione`, e passa gli
+ultimi due alle funzioni di sopra ([esempio](#area-tecnica-esempi)). Senza veste il gate non
+passa; senza utente o senza identità lo scope riceve `NULL` e risponde senza righe. **Quante
+siano e dove stiano è stato, non contratto**: si interroga `pg_policies`, non si tiene a mano
+qui. Le policy dello storico le scrive `dbops.fn_storico_arma_scope`, nella stessa forma. Il
+disegno d'insieme è in
 [Multi-Face Auth §6.4](/guide/architettura-multi-face-auth#64-il-canale-di-origine-sui-dati-transazionali).
 
 ### 7.4 Trigger audit
@@ -366,8 +407,9 @@ della conversione, e il `NULL` fa rispondere lo scope senza righe. **Quante sian
 
 ### 7.5 Funzioni e viste
 
-Leggono l'utente con [`script.fn_utente_di_sessione`](/dbzero/script/funzioni/fn_utente_di_sessione),
-come le policy (§4.4).
+Leggono i valori dalle sedi, come le policy (§4.4). In `dbops`, `fn_accoda_lavoro` chiede la
+veste alla sede e accoda solo da una sessione da operatore; in `ui`, `fn_veste_corrente` è la
+veste della sede, per le liste.
 
 ---
 
@@ -457,7 +499,7 @@ JWT_GUC_RESET_SQL = "SELECT " + ", ".join(
 **Una policy RLS completa** — il gate sulla veste e la chiamata allo scope; la veste e il perimetro
 dell'operatore in sottoquery non correlate, valutate una volta per istruzione, e per riga solo
 il confronto con l'emittente della riga. La policy del cliente ha la stessa forma, coi conti: il
-perimetro è `fn_get_identita_ba_perimetro(app.current_identita_id)`, e per riga
+perimetro è `fn_get_identita_ba_perimetro(script.fn_identita_di_sessione(…))`, e per riga
 `fn_scope_ba_perimetro` confronta il conto della riga:
 
 ```sql
@@ -465,7 +507,7 @@ CREATE POLICY rls_preventivi_ef_whitelist ON vendite.preventivi
     AS PERMISSIVE
     FOR SELECT
     USING (
-        (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+        (SELECT script.fn_ruolo_applicativo_di_sessione('vendite.preventivi.rls_preventivi_ef_whitelist') = 'OPERATORE')
         AND script.fn_scope_ef_perimetro(
             (SELECT script.fn_get_emittenti_scope_pk_ids(
                 script.fn_utente_di_sessione('vendite.preventivi.rls_preventivi_ef_whitelist'))),
@@ -475,7 +517,7 @@ CREATE POLICY rls_preventivi_ef_whitelist ON vendite.preventivi
 ```
 
 **Leggere la tripla in una funzione** — i tre valori in un colpo, ciascuno `NULL` se la sua GUC
-è vuota (è la lettura del profilo dell'utente; le policy leggono le GUC direttamente, §7.3):
+è vuota (è la lettura del profilo dell'utente; le policy chiedono ogni valore alla sua sede, §7.3):
 
 ```sql
 SELECT current_identita_id, ruolo_applicativo, soggetto_ruolo_id
@@ -487,7 +529,8 @@ FROM script.fn_current_identita_context();
 §8.1 visto dal DB:
 
 ```sql
--- chi sono, per il database
+-- chi sono, per il database (in diagnosi si guarda il testo grezzo delle GUC:
+--   un valore rotto qui si vede, mentre la sede lo rifiuterebbe)
 SELECT current_setting('app.current_identita_id', true) AS identita_id,
        current_setting('app.ruolo_applicativo',   true) AS ruolo,
        current_setting('app.current_emittente_id', true) AS emittente_id;

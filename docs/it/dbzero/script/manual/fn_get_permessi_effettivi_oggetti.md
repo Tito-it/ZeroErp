@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_permessi_effettivi_oggetti`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -61,9 +61,9 @@ Senza oggetto restituisce una riga per ogni oggetto del catalogo degli override:
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### La premessa: l'operatore nel contesto
 
-**Una veste di contesto con un valore che non è un ruolo applicativo** non è rifiutata come le altre vesti non OPERATORE: la lettura del contesto si interrompe con un errore grezzo di conversione invece di dare BLOCCATO.
+I primi due passi (il contesto e l'identità) e la domanda sul super admin sono una chiamata sola, a [fn_operatore_nel_contesto](/dbzero/script/funzioni/fn_operatore_nel_contesto), la stessa per le tre catene. **Una veste di contesto con un valore che non è un ruolo applicativo** non è una veste «non OPERATORE»: è un difetto di chi ha scritto la sessione, e la chiamata si ferma con `E_SCRIPT_CHIAMATA_NON_VALIDA`.
 
 ---
 
@@ -78,6 +78,7 @@ Senza oggetto restituisce una riga per ogni oggetto del catalogo degli override:
 * 2026-10-04 — nasce come sede unica della catena degli oggetti, quando entra il tetto d'area: fino ad allora l'override sull'oggetto prevaleva sull'area anche allargandola.
 * 2026-12-21 — l'oggetto di un'area spenta è BLOCCATO anche per il super admin.
 * 2026-12-22 — anche l'oggetto la cui area non è a catalogo: prima il super admin vi aveva TUTTO.
+* 2026-12-24 — la premessa passa a `script.fn_operatore_nel_contesto`; la veste di contesto fuori dall'elenco delle vesti dà il codice di dominio al posto dell'errore grezzo di conversione (`20261224-27`).
 
 ---
 

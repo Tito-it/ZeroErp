@@ -907,8 +907,8 @@ l'enforcement al livello piu' basso dello stack.
 | GUC                       | Popolato da                                      | Usato da                                      |
 | ------------------------- | ------------------------------------------------ | --------------------------------------------- |
 | `app.current_user_id`     | `auth_user.id` del JWT                           | Verbi, trigger di scope, viste e policy RLS, attraverso `script.fn_utente_di_sessione` |
-| `app.current_identita_id` | Claim JWT `identita_id`                          | Policy RLS                                    |
-| `app.ruolo_applicativo`   | `identita_digitali.ruolo_applicativo` della riga | Gate policy RLS (`OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`) |
+| `app.current_identita_id` | Claim JWT `identita_id`                          | Policy RLS del cliente e del fornitore, attraverso `script.fn_identita_di_sessione` |
+| `app.ruolo_applicativo`   | `identita_digitali.ruolo_applicativo` della riga | Gate policy RLS (`OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`), permessi e liste, attraverso `script.fn_ruolo_applicativo_di_sessione` |
 | `app.soggetto_ruolo_id`   | `identita_digitali.soggetto_ruolo_id` della riga | Helper scope (quando serve il SR dell'utente) |
 | `app.jwt_user`            | Username Django                                  | Audit log legacy                              |
 
@@ -917,9 +917,12 @@ l'enforcement al livello piu' basso dello stack.
 popolati insieme o **nessuno**. Il middleware fail-closed con 401 se la
 lettura da `identita_digitali` tramite `identita_id` del JWT fallisce.
 Le policy RLS assumono tripla coerente o fail-closed. L'helper
-`script.fn_current_identita_context()` esegue lettura fail-soft con
-`NULLIF(current_setting(..., true), '')::tipo`, campo per campo: un valore
-che manca e' `NULL`, e chi la usa controlla quelli che gli servono.
+`script.fn_current_identita_context()` legge campo per campo: un valore
+che manca e' `NULL`, e chi la usa controlla quelli che gli servono. Un valore
+che c'e' ma e' fuori dal suo dominio (una veste che non esiste, un id non
+numerico) e' un errore, `E_SCRIPT_CHIAMATA_NON_VALIDA`: lo sollevano le sedi
+della veste e dell'identita', da cui leggono anche le policy e i permessi
+([Contratto GUC §4.4](/guide/contratto-guc-app#44-una-sede-per-ogni-valore)).
 
 **Come funziona, in pratica:**
 

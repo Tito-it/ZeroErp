@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_permessi_effettivi_azioni`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -55,9 +55,9 @@ Senza codename restituisce una riga per ogni azione del catalogo, attive e spent
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### La premessa: l'operatore nel contesto
 
-* **Una veste di contesto con un valore che non è un ruolo applicativo** non è rifiutata come le altre vesti non OPERATORE: la lettura del contesto si interrompe con un errore grezzo di conversione invece di negare tutto.
+I primi due passi (il contesto e l'identità) e la domanda sul super admin sono una chiamata sola, a [fn_operatore_nel_contesto](/dbzero/script/funzioni/fn_operatore_nel_contesto), la stessa per le tre catene. **Una veste di contesto con un valore che non è un ruolo applicativo** non è una veste «non OPERATORE»: è un difetto di chi ha scritto la sessione, e la chiamata si ferma con `E_SCRIPT_CHIAMATA_NON_VALIDA`.
 
 ---
 
@@ -73,6 +73,7 @@ Senza codename restituisce una riga per ogni azione del catalogo, attive e spent
 * 2026-10-04 — nasce come sede unica della catena delle azioni, quando entra il tetto d'area: il controllo puntuale e la mappa smettono di avere ciascuno la propria copia.
 * 2026-12-21 — l'azione fuori catalogo, ritirata o di un'area spenta è negata anche al super admin.
 * 2026-12-23 — la regola del tetto si chiama `script.fn_livello_arriva_al_minimo`: stessa regola, nome nuovo.
+* 2026-12-24 — la premessa passa a `script.fn_operatore_nel_contesto`; la veste di contesto fuori dall'elenco delle vesti dà il codice di dominio al posto dell'errore grezzo di conversione (`20261224-27`).
 
 ---
 

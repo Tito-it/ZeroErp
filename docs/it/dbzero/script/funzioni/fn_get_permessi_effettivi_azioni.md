@@ -20,27 +20,15 @@ AS $function$
 -- Scopo: la catena delle azioni di processo di un operatore, col tetto d'area. Sede unica: la leggono
 --   fn_check_azione_processo, fn_get_user_actions_map e il pannello permessi.
 DECLARE
-    v_ctx_ruolo    anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
-    v_has_identita boolean;   -- flag calcolato (fn_has_identita_attiva)
-    v_is_super     boolean;   -- flag calcolato (fn_is_super_admin)
+    v_has_identita boolean;   -- flag calcolato (fn_operatore_nel_contesto)
+    v_is_super     boolean;   -- flag calcolato (fn_operatore_nel_contesto)
 BEGIN
-    -- 0. Gate contesto GUC (fail-closed su non-OPERATORE).
-    v_ctx_ruolo := NULLIF(
-        current_setting('app.ruolo_applicativo', true), ''
-    )::config.ruolo_applicativo;
-
-    IF v_ctx_ruolo IS NOT NULL
-       AND v_ctx_ruolo <> 'OPERATORE'::config.ruolo_applicativo THEN
-        v_has_identita := false;
-        v_is_super     := false;
-    ELSE
-        -- 1-2. Identita' OPERATORE attiva, super admin.
-        v_has_identita := script.fn_has_identita_attiva(
-                              p_auth_user_id,
-                              'OPERATORE'::config.ruolo_applicativo);
-        v_is_super     := v_has_identita
-                          AND script.fn_is_super_admin(p_auth_user_id);
-    END IF;
+    -- 0. L'operatore nel contesto della sessione: veste OPERATORE
+    --    utilizzabile e super admin, falsi in una sessione di un'altra veste.
+    SELECT o.ha_identita, o.e_super_admin
+      INTO v_has_identita, v_is_super
+      FROM script.fn_operatore_nel_contesto(
+               p_auth_user_id, 'script.fn_get_permessi_effettivi_azioni') o;
 
     RETURN QUERY
     WITH voci AS (
@@ -113,7 +101,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_permessi_effettivi_azioni(p_auth_user_id integer, p_permission_codename character varying)
-IS 'Le azioni di processo effettive di un operatore, col tetto d''area. Per ogni azione: abilitata_specifica (la catena senza tetto: gate di contesto, identita'' OPERATORE attiva, azione a catalogo e attiva, area accesa, super admin, override valido, ereditato dal profilo con script.fn_get_permessi_ereditati_azioni, default negata), livello_area (script.fn_resolve_livello_area sull''area dell''azione), livello_minimo_area, abilitata (= specifica E script.fn_livello_arriva_al_minimo; il super admin precede il tetto) e limitata_da_area (specifica si'', area no: l''override o il profilo e'' dormiente). Un''azione fuori catalogo, ritirata (config.azioni_processo.attivo = false) o di un''area spenta (config.aree_funzionali.attivo = false) e'' negata a tutti, super admin compreso. p_permission_codename NULL -> tutto il catalogo, attive e no, con attivo che lo dice; valorizzato -> una riga, anche per un codename fuori catalogo. Sede UNICA della catena delle azioni: la leggono script.fn_check_azione_processo, script.fn_get_user_actions_map e il pannello permessi del backend. INVOKER.';
+IS 'Le azioni di processo effettive di un operatore, col tetto d''area. Per ogni azione: abilitata_specifica (la catena senza tetto: gate di contesto, identita'' OPERATORE attiva, azione a catalogo e attiva, area accesa, super admin, override valido, ereditato dal profilo con script.fn_get_permessi_ereditati_azioni, default negata), livello_area (script.fn_resolve_livello_area sull''area dell''azione), livello_minimo_area, abilitata (= specifica E script.fn_livello_arriva_al_minimo; il super admin precede il tetto) e limitata_da_area (specifica si'', area no: l''override o il profilo e'' dormiente). Un''azione fuori catalogo, ritirata (config.azioni_processo.attivo = false) o di un''area spenta (config.aree_funzionali.attivo = false) e'' negata a tutti, super admin compreso. p_permission_codename NULL -> tutto il catalogo, attive e no, con attivo che lo dice; valorizzato -> una riga, anche per un codename fuori catalogo. Sede UNICA della catena delle azioni: la leggono script.fn_check_azione_processo, script.fn_get_user_actions_map e il pannello permessi del backend. INVOKER. La premessa (sessione di un''altra veste, veste OPERATORE utilizzabile, super admin) viene da script.fn_operatore_nel_contesto.';
 ```
 
 </div>

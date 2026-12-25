@@ -215,7 +215,8 @@ SELECT is(
                OR bool_or(riga ~ 'Filter' AND riga ~ 'fn_get_emittenti_scope_pk_ids\(|fn_get_emittenti_scope_sr_ids\(|fn_check_user_emittente_scope\(')
                -- Rev 2026-12-09: la veste nel Filter e' un test per riga, stimato
                --   come un'uguaglianza qualunque (test 7 e 8).
-               OR bool_or(riga ~ 'Filter' AND riga ~ 'current_setting\(''app\.ruolo_applicativo''')
+               --   Rev 2026-12-24: la veste la legge script.fn_ruolo_applicativo_di_sessione.
+               OR bool_or(riga ~ 'Filter' AND riga ~ 'fn_ruolo_applicativo_di_sessione\(|current_setting\(''app\.ruolo_applicativo''')
                -- La catena di controparte (giro 2), salvo sulle tabelle con una
                --   policy nel debito dichiarato: li' e' ancora per riga, ed e' detto.
                --   Rev 2026-12-04: e quella del cliente sui conti (fn_get_identita_ba_perimetro).
@@ -257,25 +258,30 @@ SELECT is(
   '6) nessuna policy chiama una funzione di scope di controparte per riga fuori dal debito dichiarato');
 
 -- ============================================================
--- 7) ⭐ La veste in una sottoquery, in ogni policy. Il catalogo stampa la
---    forma giusta come «( SELECT (current_setting('app.ruolo_applicativo'…»:
---    ogni occorrenza della GUC deve esserlo. Nessuna eccezione. current_setting
---    e' di pg_catalog: il deparse non cambia col search_path di chi legge.
+-- 7) ⭐ La veste in una sottoquery, in ogni policy. La veste la legge
+--    script.fn_ruolo_applicativo_di_sessione (Rev 2026-12-24), e il catalogo
+--    stampa la forma giusta come
+--    «( SELECT (script.fn_ruolo_applicativo_di_sessione('…'::text) = …»:
+--    ogni chiamata della sede deve esserlo. Nessuna eccezione. Lo schema e'
+--    facoltativo nella regex: il deparse lo omette quando `script` e' nel
+--    search_path di chi legge.
+--    Che nessuna policy legga la GUC da se' lo dice
+--    script/test-sedi-veste-e-identita-di-sessione-v1.
 --    ⚠️ Se nessuna policy legge la veste il test e' rosso: la derivazione
 --    sarebbe cieca, non verde.
 -- ============================================================
 SELECT is(
-  (SELECT CASE WHEN count(*) FILTER (WHERE testo ~ 'current_setting\(''app\.ruolo_applicativo''') = 0
+  (SELECT CASE WHEN count(*) FILTER (WHERE testo ~ 'fn_ruolo_applicativo_di_sessione\(') = 0
                THEN 'nessuna policy legge la veste: la derivazione e'' cieca'
                ELSE coalesce(string_agg(rel::regclass::text || '.' || polname, ', ' ORDER BY 1)
-                               FILTER (WHERE (SELECT count(*) FROM regexp_matches(testo, 'current_setting\(''app\.ruolo_applicativo''', 'g'))
-                                          <> (SELECT count(*) FROM regexp_matches(testo, '\( SELECT \(current_setting\(''app\.ruolo_applicativo''', 'g'))),
+                               FILTER (WHERE (SELECT count(*) FROM regexp_matches(testo, 'fn_ruolo_applicativo_di_sessione\(', 'g'))
+                                          <> (SELECT count(*) FROM regexp_matches(testo, '\( SELECT \((script\.)?fn_ruolo_applicativo_di_sessione\(', 'g'))),
                              '')
           END
      FROM _pol),
   '',
   format('7) %s policy leggono la veste, e tutte in una sottoquery (calcolata una volta per istruzione)',
-         (SELECT count(*) FROM _pol WHERE testo ~ 'current_setting\(''app\.ruolo_applicativo''')));
+         (SELECT count(*) FROM _pol WHERE testo ~ 'fn_ruolo_applicativo_di_sessione\(')));
 
 -- ============================================================
 -- 8) ⭐ La conseguenza, costruita: due tabelle uguali, due policy che
@@ -298,9 +304,9 @@ ALTER TABLE _stima_nuda  FORCE ROW LEVEL SECURITY;
 ALTER TABLE _stima_sotto ENABLE ROW LEVEL SECURITY;
 ALTER TABLE _stima_sotto FORCE ROW LEVEL SECURITY;
 CREATE POLICY p_nuda ON _stima_nuda
-    USING (current_setting('app.ruolo_applicativo', true) = 'OPERATORE');
+    USING (script.fn_ruolo_applicativo_di_sessione('pgtap.p_nuda') = 'OPERATORE');
 CREATE POLICY p_sotto ON _stima_sotto
-    USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE'));
+    USING ((SELECT script.fn_ruolo_applicativo_di_sessione('pgtap.p_sotto') = 'OPERATORE'));
 
 CREATE TEMP TABLE _stime (forma text, righe numeric, rls boolean);
 DO $stime$

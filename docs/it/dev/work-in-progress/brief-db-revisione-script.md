@@ -1,13 +1,15 @@
 # Brief DB — Revisione dello schema `script`: la documentazione, il codice contro la doc, i duplicati e i building block
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-24, alla chiusura del passo 3
+## ⏭️ Chi riparte — aggiornato al 2026-12-25, a giro di Q-S-2 chiuso
 
-**Riparte: Tid**, col via al prossimo giro della fase 5 (righe 5-bis e 6 qui sotto). Il passo 3 di Q-S-1 col
-ritiro di B-12 è **chiuso il 2026-12-24**: `20261224-15 … -21` verificati (`/verifica-db`), applicati da Tid con
-`ci_apply`, pgTAP verdi, doc autogenerata rigenerata, committato su richiesta di Tid (§5.4, «Esito» e «Chiusura»).
-Con questo Q-S-1 è chiusa: il registro delle regole di scope non c'è più, e la domanda di perimetro su una chiave
-ha una sede sola, `script.fn_scope_ef_via`. Al team BE/FE non resta niente di aperto. **Decisioni aperte di Tid:**
-Q-S-13 (§7: il censimento non trova chi accende l'interruttore). **Da committare:** niente.
+**Riparte: Tid**, col via al prossimo giro della fase 5 (riga 6). Il giro di Q-S-2 è **chiuso il 2026-12-25**:
+`20261224-22 … -42` verificati (`/verifica-db`), applicati da Tid con `ci_apply`, pgTAP verdi, doc autogenerata
+rigenerata, committato su richiesta di Tid (§5.5, «Esito», «Esito della verifica critica» e «Chiusura»). La
+veste e l'identità di sessione hanno ciascuna la sua sede, `script.fn_ruolo_applicativo_di_sessione` e
+`script.fn_identita_di_sessione`, e nessuna funzione, vista o policy le legge più da sé; una veste o
+un'identità **fuori dominio** è `E_SCRIPT_CHIAMATA_NON_VALIDA` per tutti (§5.5, «Garanzie ritirate»). I
+segnaposto `-43 … -45` sono tolti. Al team BE/FE resta una richiesta, non bloccante (§7). **Decisioni aperte di
+Tid:** Q-S-13 (§7: il censimento non trova chi accende l'interruttore). **Da committare:** niente.
 
 Il 2026-12-24, su richiesta di Tid, i giri chiusi sono passati all'archivio: il racconto e le righe chiuse di
 questa testata, le spunte, il §4.4, i §5.1 … §5.3 e le richieste al BE fatte stanno in [§«Spostato dal documento vivo il 2026-12-24»](../work-done/2026/brief-db-revisione-script-storia.md),
@@ -15,7 +17,7 @@ dopo quelli del 2026-12-22.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5-bis | sessione DB | Il resto della fase 5 che non aspetta nessuno: la misura di Q-S-2 con le 7 funzioni delle GUC | §4.4, §0 | il via |
+| 5-quinquies | team BE/FE | `PermissionsResolver.get_ruolo_applicativo` legge la veste dalla sede | §7 | — (il lato DB è applicato dal 2026-12-25) |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
@@ -39,7 +41,7 @@ dopo quelli del 2026-12-22.
 > una decisione (§3.6). Le guide verificate dei giri chiusi (1a, 1b, D-3 e ritiri, D-21, Q-S-23, il super admin fuori
 > catalogo, il codice di invocazione dell'annullo) sono nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md),
 > §«Spostato dal documento vivo il 2026-12-22»; quelle dei giri chiusi dopo, nel §4.4 e nei §5.2 e §5.3 di quello del
-> 2026-12-24. Quelle del giro in corso stanno nel §5.4.
+> 2026-12-24. Quelle del passo 3 di Q-S-1 stanno nel §5.4, quelle di Q-S-2 nel §5.5.
 
 ⚠️ Il DDL e il corpo di ogni oggetto si prendono dal catalogo o dalla doc auto-generata, non dagli YAML. Gli id delle
 scoperte (`A1-n`, `B-n`…) rimandano all'allegato
@@ -77,7 +79,16 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
       * [x] Commit, su richiesta di Tid (2026-12-24)
   * [x] Q-S-18: l'esecuzione delle trigger function DEFINER tolta all'app, dal loop dei grant: chiusa il
     2026-12-23 (`20261223-76`; archivio)
-  * [ ] La misura di Q-S-2 (il costo della veste di sessione nelle policy) e l'allineamento delle 7 funzioni
+  * [x] Q-S-2: la sede della veste e dell'identità di sessione (chiusa il 2026-12-25)
+    * [x] Via di Tid al giro (2026-12-24)
+    * [x] La misura del costo nelle policy e il censimento dei lettori alla ripresa, in sola lettura; scelte
+      D-VS-1 … D-VS-5 per Tid (§5.5, 2026-12-24)
+    * [x] Le scelte di Tid: D-VS-1 … D-VS-5 accolte come proposte; il via e il range da `20261224-22`
+      (2026-12-24)
+    * [x] Scritto e provato sullo scratch: sedi, lettori, policy, presidi, pagine e guide (`20261224-22 … -42`,
+      §5.5 «Esito», 2026-12-24)
+    * [x] `/verifica-db` (2026-12-24); apply con `ci_apply`, pgTAP verdi, doc autogenerata e commit, su
+      richiesta di Tid (2026-12-25)
   * [ ] Q-S-11, le righe e i kit: D-6, D-2, D-4, D-5, ognuno col pgTAP che costruisce il caso; la guida
     `distinta-dei-kit` §5 resta com'è, è il codice che la raggiunge
   * [ ] Q-S-6, la catena unica dell'indirizzo, dopo la rilettura della storia; la guida `gestione-degli-indirizzi`
@@ -262,6 +273,8 @@ team BE/FE (§7).
   §«Spostato dal documento vivo il 2026-12-24», con la stessa numerazione: changeSet, pgTAP e pagine che citano «§4.4» li trovano lì.
 * **Le 7 funzioni che leggono le GUC della veste con due significati**: si allineano comunque (Q-S-2). La scelta
   della sede aspetta la misura del costo nelle policy, che è una voce del piano (fase 5) e la fa la sessione DB.
+  ⚠️ Corretto dal §5.5 (2026-12-24): la misura è fatta, i lettori di oggi non sono più quei sette, e i due
+  significati sono due domande che restano.
 * **C1-B1 e C1-2, le capability di vendita**: cantiere a sé con il team BE/FE (Q-S-4), in un brief nuovo alla chiusura.
 
 ### 4.5 Difetti con decisione di modello
@@ -530,6 +543,239 @@ caduta con la tabella), `postgresql/row-level-security`. Pagine `manual/` corret
 Tid. Restano commenti di storia che nominano i nomi ritirati in una ventina di pgTAP e nei changeSet già
 applicati: non si toccano.
 
+### 5.5 Q-S-2: il censimento alla ripresa, la misura e l'analisi (2026-12-24)
+
+Via di Tid al giro 5-bis il 2026-12-24. Tutto in sola lettura: nessun changeSet scritto, niente applicato. La
+misura usa solo oggetti temporanei, in transazioni annullate sullo scratch.
+
+**Che cosa esiste già sulla lettura delle GUC d'identità.**
+
+| Oggetto | Che cosa garantisce | Presidio |
+| --- | --- | --- |
+| `script.fn_utente_di_sessione(p_chi)` | la sede di `app.current_user_id` per funzioni, viste e policy: vuota dà `NULL`, un valore che non è un id dà `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome di chi legge (Q60 (a), Tid 2026-11-22; giri 8 e 8b di `brief-db-revisione-ui`, 2026-11-23) | `script/test-fn-utente-di-sessione-v1`, test 14 … 17: nessuno legge la GUC da sé |
+| la grafia del cancello nelle policy | `(SELECT current_setting('app.ruolo_applicativo', true) = '<VESTE>')`, una sola (Q-TR-1, Tid 2026-12-09) | `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1`, test 7 (testo), 4 (piano), 8 (stima) |
+| `script.fn_current_identita_context()` | la tripla, campo per campo; la legge solo `fn_get_user_profile` | — |
+| `ui.fn_veste_corrente()` | la veste per le schermate (`20260923-11`): vuota o fuori dominio dà `NULL`, «tutte le vesti», mai un'eccezione | la leggono cinque funzioni di `ui` |
+| `script.fn_veste_della_sessione(identità, utente)` | **un'altra domanda**: la veste letta dalle tabelle, prima che le GUC siano scritte | il nome della sede nuova non le deve somigliare |
+
+**I lettori di oggi non sono più i sette del 2026-12-20** (catalogo di dbdev, `prosrc` e corpi SQL, 2026-12-24).
+Dal giro `20261223-41 … -57` `fn_resolve_livello_area` e `fn_get_user_permissions_map` non leggono più la GUC: la
+legge la sede della catena d'area, `fn_get_permessi_effettivi_aree`. `dbops.fn_storico_arma_scope` non è un
+lettore: scrive il testo delle policy dello storico. Nessuna vista legge le GUC.
+
+Che cosa risponde ciascuno, provato sullo scratch il 2026-12-24 cambiando la sola `app.ruolo_applicativo`:
+
+| Lettore | `CLIENTE` | vuota | fuori dominio |
+| --- | --- | --- | --- |
+| il cancello di una policy (342 letture in 215 policy su 221; con lui `dbops.fn_accoda_lavoro`) | chiuso | chiuso | chiuso, in silenzio |
+| `script.fn_is_super_admin` | falso | risponde per la credenziale | falso, in silenzio |
+| `fn_get_permessi_effettivi_aree`, `_azioni`, `_oggetti` | niente identità, niente super admin | rispondono per la credenziale | `22P02` grezzo |
+| `script.fn_current_identita_context` (e `fn_get_user_profile`) | `CLIENTE` | `NULL` | `22P02` grezzo |
+| `ui.fn_veste_corrente` | `CLIENTE` | `NULL` | `NULL`: tutte le vesti |
+
+`app.current_identita_id` la leggono 26 policy (`NULLIF(…)::bigint` dentro la sottoquery del perimetro) e
+`fn_current_identita_context`: un valore che non è un numero dà il `22P02` grezzo, come faceva l'utente prima di
+Q60. `app.soggetto_ruolo_id` la legge solo `fn_current_identita_context`.
+
+**I «due significati» della GUC vuota non sono un difetto: sono due domande.** Il cancello chiede «la sessione è di
+questa veste?», e senza veste la risposta è no. Le quattro funzioni dei permessi chiedono «la sessione è di
+un'**altra** veste?», perché ricevono l'utente come parametro e servono anche fuori da una richiesta (processi,
+pgTAP): senza veste la risposta è no, e rispondono per la credenziale. Le due risposte non si contraddicono.
+A2-4 si chiude così: nessuna delle due va cambiata. Ciò che manca è che la domanda abbia un nome e una sede.
+
+**Il difetto è il valore fuori dominio: ha quattro risposte.** Il backend scrive la GUC dalla colonna
+`identita_digitali.ruolo_applicativo`, quindi un valore fuori dall'enum è un chiamante rotto. Oggi a un chiamante
+rotto le policy rispondono «nessuna riga», il super admin «no», le catene dei permessi con un errore fuori
+catalogo, le schermate con «tutte le vesti». Per l'utente la stessa domanda ha una risposta sola dal 2026-11-23.
+
+In più le tre catene portano la stessa premessa copiata tre volte (la lettura della veste, il ramo «altra veste»,
+`fn_has_identita_attiva`, `fn_is_super_admin`), e `fn_is_super_admin` rifà al suo interno la stessa lettura.
+
+**La misura** (fatti datati: scratch `zeroerp_ruoli`, 2026-12-24, da owner con `FORCE ROW LEVEL SECURITY` su
+tabelle temporanee, la sede come funzione `pg_temp`; `row_security_active` vero).
+
+* **La stima non cambia.** Su 6000 righe: il cancello nudo di prima del 2026-12-09 ne stima 30; la forma di oggi
+  3000; la sede in sottoquery 3000, sia plpgsql sia SQL. Il piano è lo stesso `InitPlan`.
+* **Una lettura**: il confronto nudo 0,06 µs; una sede plpgsql fra 0,7 e 2,4 µs secondo come controlla il
+  dominio; `fn_utente_di_sessione`, che le policy chiamano già, 0,8 µs.
+* **Un'istruzione** (una riga per chiave, pianificata ogni volta): 23,7 µs con la forma di oggi, 33-35 µs con la
+  sede, plpgsql o SQL. Sono circa 10 µs in più per ogni tabella sotto policy che l'istruzione tocca. Per confronto,
+  il perimetro dell'operatore, che ogni policy calcola già una volta per istruzione, costa 79 µs.
+
+La misura poteva portare un controesempio contro la sede nelle policy, e non lo porta. Non è lei il motivo della
+proposta: i motivi sono qui sotto, sul modello.
+
+**La storia delle decisioni che la proposta tocca.**
+
+* Q60 (a) (2026-11-22): l'utente di sessione da una sede, anche nelle policy. La proposta la **completa** per le
+  altre due GUC che decidono un accesso.
+* Q-TR-1 (2026-12-09): il cancello in una sottoquery non correlata. La regola **resta**; cambia la grafia che il
+  test 7 del presidio fissa.
+* `20260923-11`: `ui.fn_veste_corrente` non solleva mai. D-VS-5 (b) la **revoca** per il solo valore fuori dominio.
+
+**Le scelte per Tid.**
+
+* **D-VS-1 — la sede.** `script.fn_ruolo_applicativo_di_sessione(p_chi)`, gemella di `fn_utente_di_sessione`:
+  rende `config.ruolo_applicativo`; GUC assente o vuota `NULL`, e decide chi legge; un valore fuori dall'enum
+  `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome di chi legge. Proposta: sì.
+* **D-VS-2 — le policy.** (a) Passano alla sede: `(SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = '<VESTE>')`.
+  Il confronto diventa fra valori dell'enum, quindi una veste scritta male in una policy è rifiutata alla
+  creazione, dove oggi dà zero righe in silenzio; il chiamante rotto si ferma con un codice a catalogo; il presidio
+  «nessuno legge la GUC da sé» vale senza eccezioni, come per l'utente. Costa il giro: 215 policy riscritte per
+  schema come Q-TR-2, il generatore dello storico, i due presidi. (b) Restano come sono: la grafia è una sola ed è
+  presidiata, e la sede vale per le sole funzioni. Proposta: (a).
+* **D-VS-3 — l'identità.** `script.fn_identita_di_sessione(p_chi)` con lo stesso contratto, per le 26 policy e per
+  `fn_current_identita_context`. Proposta: sì insieme a D-VS-2 (a), perché quelle policy si riscrivono comunque;
+  con D-VS-2 (b) resta fuori.
+* **D-VS-4 — la premessa copiata nelle tre catene.** Un building block che rende i due flag dell'operatore nel
+  contesto della sessione (ha la veste di operatore, è super admin), letto dalle tre catene; `fn_is_super_admin`
+  legge la veste dalla sede. Le risposte non cambiano. Proposta: sì, nello stesso giro, perché le tre funzioni si
+  ricreano comunque.
+* **D-VS-5 — `ui.fn_veste_corrente`.** (a) Resta com'è, esenzione dichiarata nel presidio col suo motivo.
+  (b) Legge dalla sede: vuota resta «tutte le vesti», fuori dominio diventa errore. Proposta: (b) con D-VS-2 (a),
+  perché a quel punto ogni lettura di una tabella sotto policy si ferma comunque e il ripiego non protegge niente;
+  (a) con D-VS-2 (b).
+
+Senza scelta: `dbops.fn_accoda_lavoro` e `fn_current_identita_context` leggono dalla sede, con le risposte di oggi.
+
+**Le scelte di Tid (2026-12-24).** ✅ D-VS-1 … D-VS-5 accolte tutte come proposte: le due sedi, le policy sulla
+sede (D-VS-2 (a)), il building block della premessa, `ui.fn_veste_corrente` dalla sede (D-VS-5 (b)). Via al giro e
+range: da `20261224-22`. Occupati subito `-22 … -45`; i numeri che avanzano si tolgono a giro chiuso.
+
+**Il giro, se accolto con D-VS-2 (a).** Le sedi e il building block con i loro pgTAP; i sei lettori ricreati dal
+catalogo; le `ALTER POLICY` generate dal testo vivo, un changeSet per schema in `00_schema` (dieci schemi) e lo
+storico in `90_end`, come Q-TR-2; `dbops.fn_storico_arma_scope`; i presidi (`test-fn-utente-di-sessione-v1` esteso
+alle due GUC o un gemello, il test 7 della grafia, la riga della sede fra le funzioni economiche di
+`test-policy-funzioni-cost-v1`). Una ventina di changeSet: servono il via e il range.
+
+**Guide verificate** (`scripts/guide_coinvolte.py --oggetti` sui dieci oggetti, 2026-12-24: otto guide, una nota).
+
+* `contratto-guc-app`: **indietro già oggi** al §6, che nominava ancora `fn_resolve_livello_area` e
+  `fn_get_user_permissions_map` fra i lettori: corretto in questo giro. §4.1, §4.2, §6, §7.2, §7.3 e l'area
+  tecnica vanno **indietro col giro** e si riscrivono lì.
+* Linee guida SQL §10.3 (gli esempi) e §10.4 (la regola delle «altre GUC» e l'helper): **indietro col giro**.
+* `architettura-permessi-e-autorizzazioni` §6.4 (la tabella «Usato da») e `architettura-multi-face-auth` §6.2:
+  **indietro col giro**, una riga ciascuna.
+* `risorse-umane-e-accessi`, `emittenti-fiscali`, `gestione-code-di-lavoro`,
+  `processi-automatici-classe-e-identita`, `storicizzazione-tabelle` e la nota
+  `anagrafiche/_emittente-del-billing-account`: **coerenti**, descrivono il cancello e non come si legge.
+* `script.fn_get_user_permissions_map` non è citata da nessuna guida: è un dettaglio del profilo, non un concetto.
+
+**Ricadute sul team BE/FE** (censite in lettura; la richiesta è scritta nel §7).
+`core/services/permissions_resolver.py` legge `app.ruolo_applicativo` con un `current_setting` suo: passa alla
+sede. `E_SCRIPT_CHIAMATA_NON_VALIDA` è già nelle policy d'errore generate. Nessun altro file dell'applicazione
+legge le due GUC: le scrive `jwt_audit_authentication.py`.
+
+**Esito (2026-12-24): scritto e provato sullo scratch, non applicato né committato.**
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261224-22`, `-23` | le due sedi: `script.fn_ruolo_applicativo_di_sessione(p_chi)`, `script.fn_identita_di_sessione(p_chi)`. GUC assente o vuota `NULL`; fuori dominio `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome di chi legge |
+| `-24`, `-25` | le due domande: `script.fn_sessione_di_altra_veste(p_veste, p_chi)` (senza veste: `false`) e `script.fn_operatore_nel_contesto(p_auth_user_id, p_chi)` (`ha_identita`, `e_super_admin`), la premessa di D-VS-4 |
+| `-26 … -30` | i lettori: `fn_is_super_admin`, le tre catene (`-27`), `fn_current_identita_context`, `dbops.fn_accoda_lavoro`, `ui.fn_veste_corrente` (D-VS-5 (b)) |
+| `-31` | `dbops.fn_storico_arma_scope`: il generatore scrive il cancello con la sede |
+| `-32 … -41` (`00_schema`) | le policy, un changeSet per schema: 158 policy, 285 cancelli e 26 letture dell'identità. `ALTER POLICY` generate dal testo vivo; preCondition `HALT` sul numero di policy ancora nella forma di prima più le due sedi |
+| `-42` (`90_end`) | le policy dello storico, dal modello del generatore: riscrive quelle uguali al modello di prima, salta quelle già nuove, si ferma su un testo che non viene dal generatore. Idempotente, senza preCondition |
+
+Il corpo dei sette lettori viene dal vivo: il generatore di lavoro asserisce che il corpo nello YAML ancorato sia
+uguale a `prosrc` prima di applicare le sostituzioni, e la testata si ri-ancora con `%TYPE`. Il nome
+`fn_ruolo_applicativo_di_sessione`, e non «veste di sessione», perché `script.fn_veste_della_sessione` esiste già
+e risponde a un'altra domanda (la veste è della credenziale ed è utilizzabile).
+
+**Le prove** (`scripts/prova_changeset.py`, scratch, 2026-12-24):
+
+* l'estratto dei ventuno changeSet eseguito per intero, in `ROLLBACK`; catalogo identico prima e dopo. Le
+  preCondition di `-24 … -41` risultano «non girerebbe» lette prima dell'estratto, perché contano le sedi che il
+  lotto stesso crea: è atteso;
+* **andata**: 201 policy cambiate (158 più le 43 dello storico armate sullo scratch; su dbdev sono 57), nessuna
+  legge più le due GUC, comando, ruoli e `PERMISSIVE` invariati; il testo che PostgreSQL ricostruisce è uguale a
+  quello generato, per tutte (328 cancelli, tutti col nome della propria policy). Degli otto oggetti ricreati
+  cambiano solo corpo e, dove riscritto, COMMENT: proprietario, permessi, `SECURITY`, volatilità, `COST`, `SET` e
+  firme sono gli stessi; una firma per nome;
+* **ritorno**: i blocchi di rollback dei ventuno, in ordine inverso, riportano funzioni e policy identiche a
+  prima (definizione, COMMENT, permessi);
+* **misura per l'elenco delle economiche**: 20.000 chiamate in 11,7 ms la veste e 15,7 ms l'identità (ciclo vuoto
+  0,9 ms; la lettura a mano 3,4 e 3,7 ms; `fn_utente_di_sessione` 7,7 ms). Entra come fatto datato in
+  `test-policy-funzioni-cost-v1`;
+* **pgTAP, senza e con l'estratto**: il nuovo `script/test-sedi-veste-e-identita-di-sessione-v1` 39 su 39 dopo la verifica critica (38 alla scrittura; forma,
+  risposte, valori rifiutati, le due domande, i sette lettori col valore rotto, il cancello di una policy
+  costruita, la veste scritta male rifiutata alla creazione della policy, il presidio su funzioni, viste e
+  policy con quattro esenzioni chiuse); adeguati e verdi `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1`
+  (test 4, 7, 8), `script/test-policy-funzioni-cost-v1`, `ui/test-fn-lista-colonne-ricerca-full-v1` (test 16),
+  `rls/test-rls-policies-structure`, `rls/test-rls-policies-20260420-structure`. Ripetuti col `search_path`
+  dell'applicazione. In più i 57 pgTAP che nominano una delle funzioni ricreate o ne leggono il corpo: nessun
+  rosso nuovo, gli stessi rossi senza e con l'estratto;
+* i guardrail statici (forme, COMMENT al presente, letterali SQL, testo di catalogo e preambolo dei pgTAP): verdi.
+
+**Limiti della prova.** I pgTAP sono corsi da proprietario: quelli di perimetro li conferma la suite col runner.
+La prova non vede l'ordine da zero né `ci_apply`: che nessuna policy fuori dallo storico nasca in una fase
+tardiva è letto sui changelog; il generatore dello storico in `ci_apply` gira dopo `-31` e scrive la forma nuova.
+Su dbdev le policy fuori dallo storico sono uguali allo scratch (confronto del 2026-12-24), quelle dello storico
+sono tutte nel modello di prima: se nel frattempo ne nasce una, `-32 … -41` si fermano sulla preCondition e si
+rigenerano.
+
+**Garanzie ritirate** (regola di `.codex/AGENTS.md`). Tutte per lo stesso caso: una GUC con un valore **fuori
+dominio**. Il backend scrive solo il valore della colonna della veste o la stringa vuota
+(`jwt_audit_authentication.py`), quindi il caso è un difetto di chi apre la sessione.
+
+| Garanzia | Chi la dava | Lettori | Esito |
+| --- | --- | --- | --- |
+| `ui.fn_veste_corrente` non solleva mai: una veste che non esiste vale «tutte le vesti» | la funzione (blocco `EXCEPTION`) | le liste, le dashboard, la ricerca libera | cade per scelta (D-VS-5 (b)): errore dalla sede. Senza veste resta `NULL` |
+| una veste che non esiste nasconde le righe senza errore | il confronto come testo nelle policy | ogni lettura sotto RLS | cade per scelta (D-VS-2 (a)): la lettura si ferma col codice e il nome della policy |
+| `fn_is_super_admin` risponde `false` a una veste che non esiste | il confronto come testo | policy delle email, permessi, profilo | cade: errore dalla sede |
+| le tre catene, `fn_current_identita_context` e le policy del cliente danno `22P02` | il cast scritto sul posto | il resolver del backend, il profilo | cambia il codice: `E_SCRIPT_CHIAMATA_NON_VALIDA`, già nelle policy d'errore del BE |
+| `dbops.fn_accoda_lavoro` risponde `E_CODA_SCOPE_ALTRUI` a una veste che non esiste | il confronto come testo | chi accoda | cambia il codice: `E_SCRIPT_CHIAMATA_NON_VALIDA`. Senza veste resta `E_CODA_SCOPE_ALTRUI` |
+
+**Guide e pagine, esito.** Aggiornate nello stesso giro, con la data: `contratto-guc-app` (§1, §2, §4.1, §4.2,
+§4.4 «Una sede per ogni valore», §5.2, §6, §7.2, §7.3, §7.5, area tecnica, «Vedi anche»), linee guida SQL (§10.3
+gli esempi e la regola della veste, §10.4 la regola delle tre sedi, §10.6-bis l'esempio del `num_nulls`),
+`architettura-permessi-e-autorizzazioni` §6.4, `postgresql/row-level-security`. `architettura-multi-face-auth`
+§6.2 riletta: descrive il cancello e non come si legge, resta com'è. Pagine `manual/` nuove:
+`fn_ruolo_applicativo_di_sessione`, `fn_identita_di_sessione`, `fn_sessione_di_altra_veste`,
+`fn_operatore_nel_contesto`. Corrette: `fn_is_super_admin`, le tre catene (la riga di «⚠️ Che cosa oggi non
+copre» sul cast grezzo è tolta: il difetto è chiuso), `fn_current_identita_context`, `fn_utente_di_sessione`,
+`dbops/fn_accoda_lavoro`, `dbops/fn_storico_arma_scope`, `ui/fn_veste_corrente`, `ui/fn_resolve_lista_config`,
+`ui/fn_resolve_dashboard_config`. I COMMENT di `fn_check_azione_processo`, `fn_resolve_livello_oggetto` e
+`fn_get_user_profile` nominano la GUC per descrivere il cancello: riletti, restano veri. Gli indici e le schede
+sono generati: li rigenera Tid dopo l'apply.
+
+**Esito della verifica critica (2026-12-24, `/verifica-db` in una sessione nuova).** Nessun difetto nei ventuno
+changeSet. Rifatto in lettura e in prova:
+
+* nessuno dei ventuno è nel `databasechangelog` di dbdev né dello scratch; nessun numero doppio; nessun changelog
+  pushato modificato (i soli `M` sono i quattro CSV `ui/lista_*` dell'altro cantiere);
+* le 158 espressioni di ritorno di `-32 … -41` confrontate col vivo, in sola lettura, su dbdev e sullo scratch:
+  uguali (tre differiscono per i soli rientri di un'espressione su più righe). Ogni cancello è nella forma
+  `= '<VESTE>'` (285) e ogni `p_chi` è il nome della propria policy: nessuna forma negata, per cui la GUC vuota
+  letta come `NULL` cambierebbe la risposta;
+* chi **scrive** le due GUC, censito sul catalogo di dbdev e nei pgTAP: quattro helper di test, con `OPERATORE` o
+  col valore salvato; nei pgTAP i valori fuori dominio stanno solo in questo giro
+  (`test-sedi-veste-e-identita-di-sessione-v1`, `ui/test-fn-lista-colonne-ricerca-full-v1`). Nessuna
+  impostazione di ruolo o di database le valorizza;
+* l'estratto dei ventuno più `20261224-46`, in `ROLLBACK`, catalogo identico; verdi gli otto pgTAP del giro e, senza
+  rossi nuovi, `dbops/test-storico-scope-policy-v1`, `dbops/test-storico-scope-madre-costruita-v1`,
+  `storico/test-storico-scope-congelato-v1`, `storico/test-storico-dal-registro-v1`,
+  `rls/test-rls-write-policies-structure`, `rls/test-rls-vesti-scope-emittente-v1`,
+  `dbops/test-fn-accoda-lavoro-porta-v1`, `script/test-permessi-effettivi-aree-v1`,
+  `script/test-permessi-tetto-area-v1`, i due `script/test-fn-is-super-admin*`, `config/test-totp-obbligo-v1`,
+  `dbops/test-comment-al-presente-v1`.
+
+Corretto: nel pgTAP nuovo l'operatore del contesto non è super admin, quindi `e_super_admin` di
+`fn_operatore_nel_contesto` era provato solo dal lato falso (i casi 27 e 29 erano veri comunque). Aggiunto il caso
+**29-bis**, con un super admin costruito: vero in veste `OPERATORE` e senza veste, falso in veste `CLIENTE`. Il
+piano passa da 38 a 39. Restano da decidere i segnaposto `-43 … -45`: non sono serviti, e vanno tolti prima
+dell'apply (il master autogenerato li includerebbe come changelog vuoti).
+
+**Chiusura (2026-12-25).** I tre segnaposto `-43 … -45` sono tolti. Tid ha applicato il lotto con `ci_apply`:
+sul `databasechangelog` di dbdev i ventuno changeSet sono `EXECUTED` (letto il 2026-12-25). Sul catalogo di
+dbdev nessuna policy legge più `app.ruolo_applicativo` o `app.current_identita_id` da sé; 215 chiamano la sede
+della veste, 57 delle quali nello storico. I pgTAP sono verdi (esito riferito da Tid). La doc autogenerata è
+rigenerata dopo l'apply: nascono le quattro schede delle funzioni nuove e le voci negli indici di `script`;
+cambiano le schede di `fn_is_super_admin`, delle tre catene, di `fn_current_identita_context`,
+`dbops.fn_accoda_lavoro`, `dbops.fn_storico_arma_scope` e `ui.fn_veste_corrente`. Committato su richiesta di
+Tid, coi soli file di questo giro: `20261224-46` dell'altra sessione, applicato insieme, ha il suo commit. La
+richiesta al team BE (§7) resta aperta e non blocca.
+
 ## 7. Ricadute su BE e FE
 
 Le richieste fatte e i loro esiti sono nell'archivio: D-3, G-6, il giro 1b e le due segnalazioni dell'area C2
@@ -542,8 +788,24 @@ Restano:
 
 * **Il passo 3 di Q-S-1 e il ritiro di B-12: nessuna richiesta al team BE/FE.** Il censimento dei lettori è
   fatto in lettura (§5.4): nessuna chiamata, nessun modello;
-* **Q-S-4 e Q-S-2** cambiano contratti letti dal backend. Non hanno una richiesta scritta: se decise, si scrive
-  col percorso intero;
+* **Q-S-4** cambia un contratto letto dal backend. Non ha una richiesta scritta: se decisa, si scrive col
+  percorso intero;
+* **Q-S-2, una richiesta al team BE, non bloccante.** Il lato DB cambia per primo e il backend di oggi continua
+  a funzionare: scrive le GUC come prima e riceve le stesse risposte. Il lato DB è applicato dal 2026-12-25:
+  1. `backend/apps/core/services/permissions_resolver.py`, `get_ruolo_applicativo`: la query
+     `SELECT NULLIF(current_setting('app.ruolo_applicativo', true), '')` diventa
+     `SELECT script.fn_ruolo_applicativo_di_sessione('core.PermissionsResolver.get_ruolo_applicativo')::text`.
+     Stesse risposte: la veste, o `None` senza veste. È l'unico lettore applicativo delle due GUC (censimento
+     del 2026-12-24 su `backend/`, esclusi i test e i commenti);
+  2. `backend/apps/core/tests/services/test_permissions_resolver.py`: i casi che fingono la query leggono la
+     funzione; e la pagina `docs/it/backend/core/manual/permissions_resolver.md`, riga di
+     `get_ruolo_applicativo`;
+  3. niente da fare su `jwt_audit_authentication.py` (scrive il valore della colonna o la stringa vuota: sempre
+     in dominio), sul file generato degli errori (`E_SCRIPT_CHIAMATA_NON_VALIDA` c'è già) e sul frontend.
+
+  Da sapere: un test o uno script che scrive in `app.ruolo_applicativo` un valore che non è una veste ora riceve
+  `E_SCRIPT_CHIAMATA_NON_VALIDA` alla prima lettura sotto RLS, dove prima vedeva zero righe. Il censimento dei
+  valori scritti in `backend/` trova solo vesti vere e la stringa vuota;
 * **I numeri di lunghezze diverse dopo un aumento delle cifre** hanno un brief loro,
   [brief-db-progressivo-numerico-sui-documenti](brief-db-progressivo-numerico-sui-documenti.md);
 * **Q-S-13, il censimento non trova chi accende l'interruttore.** Nel backend nessuno sceglie la password di un

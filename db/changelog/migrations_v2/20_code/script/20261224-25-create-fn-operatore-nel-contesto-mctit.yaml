@@ -1,0 +1,97 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'OPERATORE NEL CONTESTO DELLA SESSIONE: script.fn_operatore_nel_contesto
+#   Brief: brief-db-revisione-script (§5.5, Q-S-2); D-VS-4 di Tid, 2026-12-24.
+#
+#   Le tre catene dei permessi (script.fn_get_permessi_effettivi_aree, _azioni,
+#   _oggetti) aprono con la stessa premessa, copiata tre volte: se la sessione
+#   e' di un'altra veste niente identita' e niente super admin; altrimenti
+#   l'identita' OPERATORE utilizzabile (script.fn_has_identita_attiva) e, con
+#   quella, il super admin (script.fn_is_super_admin). Tre copie della stessa
+#   regola prima o poi rispondono in tre modi.
+#   Questa e' la sede: rende i due flag, una riga sola (parametri OUT, non un
+#   insieme). Le tre catene la leggono dal 20261224-27. Le risposte non
+#   cambiano; cambia il valore fuori dominio, che da 22P02 grezzo diventa
+#   E_SCRIPT_CHIAMATA_NON_VALIDA (script.fn_ruolo_applicativo_di_sessione).
+#   STABLE, INVOKER.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-25-create-fn-operatore-nel-contesto-mctit.yaml
+
+  - changeSet:
+      id: 20261224-25-create-fn-operatore-nel-contesto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Crea script.fn_operatore_nel_contesto: i due flag dell'operatore nel contesto della sessione (ha la
+        veste OPERATORE utilizzabile, e' super admin), sede della premessa delle tre catene dei permessi.
+        Brief: brief-db-revisione-script (§5.5, Q-S-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "3"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname IN ('fn_sessione_di_altra_veste', 'fn_has_identita_attiva', 'fn_is_super_admin', 'fn_operatore_nel_contesto')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_operatore_nel_contesto(
+                  p_auth_user_id    anagrafiche.identita_digitali.auth_user_id%TYPE,
+                  -- chi legge: finisce nel log come function_name
+                  p_chi             dbops.error_log.function_name%TYPE DEFAULT NULL,
+                  -- risposte calcolate: non sono il riflesso di una colonna
+                  OUT ha_identita   boolean,
+                  OUT e_super_admin boolean)
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  -- Scopo: la premessa delle catene dei permessi di un operatore.
+                  --   Sessione di un'altra veste: niente identita', niente super admin.
+                  --   Altrimenti (sessione di operatore, o nessuna sessione): la veste
+                  --   OPERATORE utilizzabile della credenziale e, con quella, il super admin.
+                  IF script.fn_sessione_di_altra_veste(
+                         'OPERATORE'::config.ruolo_applicativo,
+                         COALESCE(p_chi, 'script.fn_operatore_nel_contesto')) THEN
+                      ha_identita   := false;
+                      e_super_admin := false;
+                      RETURN;
+                  END IF;
+
+                  ha_identita   := script.fn_has_identita_attiva(
+                                       p_auth_user_id,
+                                       'OPERATORE'::config.ruolo_applicativo);
+                  e_super_admin := ha_identita
+                                   AND script.fn_is_super_admin(p_auth_user_id);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_operatore_nel_contesto(anagrafiche.identita_digitali.auth_user_id%TYPE, dbops.error_log.function_name%TYPE) IS
+                  'BB: i due flag di un operatore nel contesto della sessione, in una riga. ha_identita: la credenziale ha la veste OPERATORE utilizzabile (script.fn_has_identita_attiva) e la sessione non è di un''altra veste. e_super_admin: ha_identita, ed è super admin (script.fn_is_super_admin). In una sessione di un''altra veste (script.fn_sessione_di_altra_veste) sono falsi tutti e due; senza sessione rispondono per la credenziale. p_chi: chi legge, per il log e per la frase di un''eventuale veste fuori dominio (E_SCRIPT_CHIAMATA_NON_VALIDA). È la premessa di script.fn_get_permessi_effettivi_aree, script.fn_get_permessi_effettivi_azioni e script.fn_get_permessi_effettivi_oggetti. plpgsql, STABLE, INVOKER.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_operatore_nel_contesto(anagrafiche.identita_digitali.auth_user_id%TYPE, dbops.error_log.function_name%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_operatore_nel_contesto(anagrafiche.identita_digitali.auth_user_id%TYPE, dbops.error_log.function_name%TYPE);

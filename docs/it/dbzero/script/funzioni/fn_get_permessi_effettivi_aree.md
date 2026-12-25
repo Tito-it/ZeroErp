@@ -21,27 +21,15 @@ AS $function$
 --   fn_resolve_livello_area, fn_get_user_permissions_map e
 --   fn_get_permessi_riepilogo_aree.
 DECLARE
-    v_ctx_ruolo    anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
-    v_has_identita boolean;   -- flag calcolato (fn_has_identita_attiva)
-    v_is_super     boolean;   -- flag calcolato (fn_is_super_admin)
+    v_has_identita boolean;   -- flag calcolato (fn_operatore_nel_contesto)
+    v_is_super     boolean;   -- flag calcolato (fn_operatore_nel_contesto)
 BEGIN
-    -- 0. Gate contesto GUC (fail-closed su non-OPERATORE).
-    v_ctx_ruolo := NULLIF(
-        current_setting('app.ruolo_applicativo', true), ''
-    )::config.ruolo_applicativo;
-
-    IF v_ctx_ruolo IS NOT NULL
-       AND v_ctx_ruolo <> 'OPERATORE'::config.ruolo_applicativo THEN
-        v_has_identita := false;
-        v_is_super     := false;
-    ELSE
-        -- 1. Identita' OPERATORE attiva; 3. super admin.
-        v_has_identita := script.fn_has_identita_attiva(
-                              p_auth_user_id,
-                              'OPERATORE'::config.ruolo_applicativo);
-        v_is_super     := v_has_identita
-                          AND script.fn_is_super_admin(p_auth_user_id);
-    END IF;
+    -- 0. L'operatore nel contesto della sessione: veste OPERATORE
+    --    utilizzabile e super admin, falsi in una sessione di un'altra veste.
+    SELECT o.ha_identita, o.e_super_admin
+      INTO v_has_identita, v_is_super
+      FROM script.fn_operatore_nel_contesto(
+               p_auth_user_id, 'script.fn_get_permessi_effettivi_aree') o;
 
     RETURN QUERY
     WITH voci AS (
@@ -90,7 +78,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_permessi_effettivi_aree(p_auth_user_id integer, p_area_schema_db character varying)
-IS 'Le aree effettive di un operatore: la catena d''area in una sede. Per ogni area: area_id e area_schema_db, accesa (a catalogo in config.aree_funzionali e con attivo = true), livello_override (l''override utente valido alla data operativa, grezzo), livello_ereditato e il profilo che lo da'' (script.fn_get_permessi_ereditati_aree: sola veste OPERATORE), livello (il risultato della catena) e scelto (c''e'' un override valido o un profilo che copre l''area, a qualunque livello, anche BLOCCATO: falso vuol dire che il BLOCCATO e'' il default di una configurazione incompleta). La catena: gate di contesto (app.ruolo_applicativo valorizzata e diversa da OPERATORE) e veste OPERATORE non utilizzabile -> BLOCCATO; area fuori catalogo o spenta -> BLOCCATO per tutti, super admin compreso; super admin -> TUTTO; override valido; ereditato; BLOCCATO. Override, ereditato e scelto sono i dati scritti, e non cambiano col gate ne'' col super admin. p_area_schema_db NULL -> tutto il catalogo delle aree, accese e spente, con accesa che lo dice; valorizzato -> una riga, anche per un''area fuori catalogo (area_id NULL, BLOCCATO). Sede UNICA della catena d''area: la leggono script.fn_resolve_livello_area, script.fn_get_user_permissions_map e script.fn_get_permessi_riepilogo_aree. Gemella di script.fn_get_permessi_effettivi_azioni e script.fn_get_permessi_effettivi_oggetti. plpgsql, STABLE, INVOKER.';
+IS 'Le aree effettive di un operatore: la catena d''area in una sede. Per ogni area: area_id e area_schema_db, accesa (a catalogo in config.aree_funzionali e con attivo = true), livello_override (l''override utente valido alla data operativa, grezzo), livello_ereditato e il profilo che lo da'' (script.fn_get_permessi_ereditati_aree: sola veste OPERATORE), livello (il risultato della catena) e scelto (c''e'' un override valido o un profilo che copre l''area, a qualunque livello, anche BLOCCATO: falso vuol dire che il BLOCCATO e'' il default di una configurazione incompleta). La catena: gate di contesto (app.ruolo_applicativo valorizzata e diversa da OPERATORE) e veste OPERATORE non utilizzabile -> BLOCCATO; area fuori catalogo o spenta -> BLOCCATO per tutti, super admin compreso; super admin -> TUTTO; override valido; ereditato; BLOCCATO. Override, ereditato e scelto sono i dati scritti, e non cambiano col gate ne'' col super admin. p_area_schema_db NULL -> tutto il catalogo delle aree, accese e spente, con accesa che lo dice; valorizzato -> una riga, anche per un''area fuori catalogo (area_id NULL, BLOCCATO). Sede UNICA della catena d''area: la leggono script.fn_resolve_livello_area, script.fn_get_user_permissions_map e script.fn_get_permessi_riepilogo_aree. Gemella di script.fn_get_permessi_effettivi_azioni e script.fn_get_permessi_effettivi_oggetti. plpgsql, STABLE, INVOKER. La premessa (sessione di un''altra veste, veste OPERATORE utilizzabile, super admin) viene da script.fn_operatore_nel_contesto.';
 ```
 
 </div>

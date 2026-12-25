@@ -255,6 +255,7 @@ search:
 - [fn_has_identita_attiva](funzioni/fn_has_identita_attiva.md) — Dice se una credenziale ha, fra le sue vesti, una veste del ruolo applicativo dato che sia utilizzabile oggi.
 - [fn_id_fiscale_univoco_cf_piva](funzioni/fn_id_fiscale_univoco_cf_piva.md) — Compone la chiave fiscale di un soggetto dal codice fiscale e dalla partita IVA: tutti e due, separati da uno spazio, quando ci sono entrambi e sono diversi; altrimenti quello dei due che c'è.
 - [fn_identificativo_fiscale_forma](funzioni/fn_identificativo_fiscale_forma.md) — Dà la forma unica di un identificativo fiscale (codice fiscale, partita IVA, partita IVA di gruppo): maiuscole, nessuno spazio, e una stringa vuota o di soli spazi diventa assente.
+- [fn_identita_di_sessione](funzioni/fn_identita_di_sessione.md) — Dà l'identità con cui la sessione sta lavorando: l'id della riga di `anagrafiche.identita_digitali` che il backend scrive nella sessione (`app.current_identita_id`) a ogni chiamata autenticata. Una credenziale può avere più identità (operatore, cliente di un'azienda, cliente di un'altra): questa è quella scelta per la sessione. Le policy del cliente e del fornitore partono da qui per calcolare che cosa la sessione vede.
 - [fn_identita_super_admin_senza_scadenza](funzioni/fn_identita_super_admin_senza_scadenza.md) — Dice se un'identità è un super admin che non scade: è la regola dell'anti-lockout, per cui il sistema deve avere sempre almeno un amministratore così.
 - [fn_imponibile_riga](funzioni/fn_imponibile_riga.md) — La sede unica dell'imponibile di una riga di documento: quantità per prezzo, meno lo sconto in percentuale, a precisione piena.
 - [fn_imposta_deve_cambiare_password](funzioni/fn_imposta_deve_cambiare_password.md) — Accende o spegne l'obbligo di cambiare la password al prossimo accesso di una credenziale; se la credenziale non ha ancora una riga in `config.credenziali`, la crea.
@@ -294,6 +295,7 @@ search:
 - [fn_note_riga_testata](funzioni/fn_note_riga_testata.md)
 - [fn_note_righe_copia](funzioni/fn_note_righe_copia.md)
 - [fn_notify_permessi_catalogo](funzioni/fn_notify_permessi_catalogo.md) — Avvisa il backend che i permessi sono cambiati, perché svuoti la cache dei permessi di tutti gli utenti.
+- [fn_operatore_nel_contesto](funzioni/fn_operatore_nel_contesto.md) — È la premessa comune dei permessi del gestionale. Prima di guardare aree, oggetti e azioni, ogni catena deve sapere due cose dell'utente, **nella sessione in cui sta lavorando**:
 - [fn_parameter_fk_surrogate_regola](funzioni/fn_parameter_fk_surrogate_regola.md) — Dice quale regola di `config.parameter_fk_surrogate` governa un codice di parametro, e ne restituisce l'id: al massimo una. Vuoto (`NULL`) vuol dire che nessuna regola lo governa, e il parametro non è soggetto alla verifica.
 - [fn_parametro_obbligatorio_di_sessione](funzioni/fn_parametro_obbligatorio_di_sessione.md) — Restituisce il valore di un parametro di cui chi lo chiede non può fare a meno: la cascata degli override col contesto della sessione, e un valore assente o vuoto è un errore.
 - [fn_parametro_riga_proposta_id](funzioni/fn_parametro_riga_proposta_id.md) — Il giudizio sul valore di un parametro che **propone una riga** (uno stato, un tipo di contatto, una categoria): dice quale riga il valore nomina e ne rende l'id. Se non ne nomina nessuna, è un errore.
@@ -326,6 +328,7 @@ search:
 - [fn_riga_posizione_in_coda](funzioni/fn_riga_posizione_in_coda.md)
 - [fn_riga_sezione_documento](funzioni/fn_riga_sezione_documento.md) — Dice in quale sezione del documento sta una riga di vendita: 1 per gli articoli, 2 per gli oneri. Un documento si mostra e si stampa per sezione, poi per posizione: gli oneri vengono dopo gli articoli.
 - [fn_righe_posizioni_applica](funzioni/fn_righe_posizioni_applica.md)
+- [fn_ruolo_applicativo_di_sessione](funzioni/fn_ruolo_applicativo_di_sessione.md) — Dà la veste con cui la sessione sta lavorando: operatore, cliente, fornitore del portale. È il valore che il backend scrive nella sessione (`app.ruolo_applicativo`) a ogni chiamata autenticata. Ogni funzione e ogni policy RLS che ha bisogno di sapere **in che veste** si sta agendo lo legge da qui, invece di leggere il valore da sé.
 - [fn_sblocca_credenziale](funzioni/fn_sblocca_credenziale.md) — Toglie il blocco dell'amministratore da una credenziale. È l'unica strada: il blocco non scade da solo e il reset della password non lo toglie.
 - [fn_scope_ba_perimetro](funzioni/fn_scope_ba_perimetro.md) — Il confronto delle policy della veste `CLIENTE`: il conto della riga sta fra i conti della veste che guarda?
 - [fn_scope_coda_lavori_perimetro](funzioni/fn_scope_coda_lavori_perimetro.md) — La regola di visibilità della coda dei lavori: chi guarda può vedere questo lavoro? È la sede unica della regola della policy `rls_coda_lavori_ef_perimetro` su `dbops.coda_lavori`.
@@ -350,6 +353,7 @@ search:
 - [fn_segment_key_riga](funzioni/fn_segment_key_riga.md)
 - [fn_segment_key_sorgente](funzioni/fn_segment_key_sorgente.md)
 - [fn_segment_key_uid](funzioni/fn_segment_key_uid.md)
+- [fn_sessione_di_altra_veste](funzioni/fn_sessione_di_altra_veste.md) — Risponde a una domanda sola: **la sessione sta lavorando in una veste diversa da quella che mi aspetto?** Serve alle funzioni che valgono solo in una veste, tipicamente quella di operatore: il bypass del super admin e i permessi del gestionale non devono accendersi quando la stessa persona è entrata dal portale come cliente.
 - [fn_snapshot_indirizzo](funzioni/fn_snapshot_indirizzo.md) — Dato l'id di un indirizzo del layer ruolo, compone lo snapshot che un documento congela: intestazione, via, CAP, città, provincia, stato e indirizzo leggibile, e dice da quale soggetto-ruolo viene. È la sede unica lato server della forma di uno snapshot preso dall'anagrafica.
 - [fn_snapshot_indirizzo_componi](funzioni/fn_snapshot_indirizzo_componi.md) — Compone lo snapshot di un indirizzo dai suoi pezzi: è la sola sede della **forma** con cui un indirizzo viene congelato su un documento.
 - [fn_snapshot_indirizzo_soggetto](funzioni/fn_snapshot_indirizzo_soggetto.md) — Compone lo snapshot di un indirizzo del layer soggetto, dato il soggetto e il tipo d'indirizzo. È la gemella di `script.fn_snapshot_indirizzo` per gli indirizzi che appartengono al soggetto e non a un suo ruolo: stessa forma in uscita, sorgente diversa.

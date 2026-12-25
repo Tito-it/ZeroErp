@@ -20,27 +20,15 @@ AS $function$
 -- Scopo: la catena degli oggetti di un operatore, col tetto d'area. Sede unica: la leggono
 --   fn_resolve_livello_oggetto, fn_get_user_object_permissions_map e il pannello permessi.
 DECLARE
-    v_ctx_ruolo    anagrafiche.identita_digitali.ruolo_applicativo%TYPE;
-    v_has_identita boolean;   -- flag calcolato (fn_has_identita_attiva)
-    v_is_super     boolean;   -- flag calcolato (fn_is_super_admin)
+    v_has_identita boolean;   -- flag calcolato (fn_operatore_nel_contesto)
+    v_is_super     boolean;   -- flag calcolato (fn_operatore_nel_contesto)
 BEGIN
-    -- 0. Gate contesto GUC (fail-closed su non-OPERATORE).
-    v_ctx_ruolo := NULLIF(
-        current_setting('app.ruolo_applicativo', true), ''
-    )::config.ruolo_applicativo;
-
-    IF v_ctx_ruolo IS NOT NULL
-       AND v_ctx_ruolo <> 'OPERATORE'::config.ruolo_applicativo THEN
-        v_has_identita := false;
-        v_is_super     := false;
-    ELSE
-        -- 1-2. Identita' OPERATORE attiva, super admin.
-        v_has_identita := script.fn_has_identita_attiva(
-                              p_auth_user_id,
-                              'OPERATORE'::config.ruolo_applicativo);
-        v_is_super     := v_has_identita
-                          AND script.fn_is_super_admin(p_auth_user_id);
-    END IF;
+    -- 0. L'operatore nel contesto della sessione: veste OPERATORE
+    --    utilizzabile e super admin, falsi in una sessione di un'altra veste.
+    SELECT o.ha_identita, o.e_super_admin
+      INTO v_has_identita, v_is_super
+      FROM script.fn_operatore_nel_contesto(
+               p_auth_user_id, 'script.fn_get_permessi_effettivi_oggetti') o;
 
     RETURN QUERY
     WITH voci AS (
@@ -111,7 +99,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_permessi_effettivi_oggetti(p_auth_user_id integer, p_app_label character varying, p_model_name character varying)
-IS 'Gli oggetti effettivi di un operatore, col tetto d''area. Per ogni oggetto: area_schema_db (script.fn_area_di_oggetto: l''area e'' quella dell''oggetto), livello_override (l''override valido, grezzo), livello_area (script.fn_resolve_livello_area), livello_specifico (la catena senza tetto: override, altrimenti area), livello (script.fn_livello_con_tetto_area: il piu'' restrittivo fra override e area) e limitato_da_area (l''override allarga e il tetto lo ferma: dormiente). Gate di contesto, identita'' OPERATORE assente, area che config.aree_funzionali non ha o area spenta (attivo = false) -> BLOCCATO per tutti; super admin -> TUTTO, prima del tetto. p_app_label e p_model_name NULL -> tutto il catalogo config.area_model_overrides (un override esiste solo per un oggetto a catalogo); altrimenti una riga per l''oggetto chiesto, a catalogo o no: fuori da area_model_overrides vale la sua area. Sede UNICA della catena degli oggetti: la leggono script.fn_resolve_livello_oggetto, script.fn_get_user_object_permissions_map e il pannello permessi del backend. plpgsql, STABLE, INVOKER.';
+IS 'Gli oggetti effettivi di un operatore, col tetto d''area. Per ogni oggetto: area_schema_db (script.fn_area_di_oggetto: l''area e'' quella dell''oggetto), livello_override (l''override valido, grezzo), livello_area (script.fn_resolve_livello_area), livello_specifico (la catena senza tetto: override, altrimenti area), livello (script.fn_livello_con_tetto_area: il piu'' restrittivo fra override e area) e limitato_da_area (l''override allarga e il tetto lo ferma: dormiente). Gate di contesto, identita'' OPERATORE assente, area che config.aree_funzionali non ha o area spenta (attivo = false) -> BLOCCATO per tutti; super admin -> TUTTO, prima del tetto. p_app_label e p_model_name NULL -> tutto il catalogo config.area_model_overrides (un override esiste solo per un oggetto a catalogo); altrimenti una riga per l''oggetto chiesto, a catalogo o no: fuori da area_model_overrides vale la sua area. Sede UNICA della catena degli oggetti: la leggono script.fn_resolve_livello_oggetto, script.fn_get_user_object_permissions_map e il pannello permessi del backend. plpgsql, STABLE, INVOKER. La premessa (sessione di un''altra veste, veste OPERATORE utilizzabile, super admin) viene da script.fn_operatore_nel_contesto.';
 ```
 
 </div>

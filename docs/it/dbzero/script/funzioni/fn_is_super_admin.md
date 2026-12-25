@@ -17,37 +17,22 @@ CREATE OR REPLACE FUNCTION script.fn_is_super_admin(p_auth_user_id integer)
  LANGUAGE sql
  STABLE
 AS $function$
-    -- =========================================================
-    -- Scopo:
-    --   Verifica SUPER_ADMIN context-aware.
-    --
-    -- Logica (post PR-B 21-04-2026, SSO multi-veste):
-    --   1. Se GUC app.ruolo_applicativo e' popolata ed e'
-    --      diversa da OPERATORE -> false (bypass non si
-    --      attiva in contesto portale/shop/api_client).
-    --   2. Altrimenti (GUC non popolata o ='OPERATORE'):
-    --      la credenziale ha un binding SUPER_ADMIN attivo,
-    --      domanda di script.fn_is_super_admin_account
-    --      (rev 2026-09-29, regola del 2: la chiede anche
-    --      l'obbligo del secondo fattore).
-    --
-    -- Fail-soft GUC: current_setting(..., true) ritorna
-    -- NULL se non settata; NULLIF normalizza '' -> NULL.
-    -- Chiamate legacy (test/psql senza GUC) funzionano come
-    -- prima: l'invariante "un user con OPERATORE+SUPER_ADMIN
-    -- e' super admin a livello account" resta per l'uso
-    -- fuori request HTTP.
-    -- =========================================================
+    -- Scopo: la credenziale e' super admin, nel contesto della sessione.
+    --   In una sessione di un'altra veste (portale, area clienti) no: il
+    --   bypass del super admin non vale li'.
+    --   In una sessione di operatore, o senza sessione (processi, pgTAP,
+    --   psql), risponde la credenziale: script.fn_is_super_admin_account.
     SELECT CASE
-        WHEN NULLIF(current_setting('app.ruolo_applicativo', true), '') IS NOT NULL
-             AND NULLIF(current_setting('app.ruolo_applicativo', true), '') <> 'OPERATORE'
+        WHEN script.fn_sessione_di_altra_veste(
+                 'OPERATORE'::config.ruolo_applicativo,
+                 'script.fn_is_super_admin')
             THEN false
         ELSE script.fn_is_super_admin_account(p_auth_user_id)
     END;
 $function$
 
 COMMENT ON FUNCTION script.fn_is_super_admin(p_auth_user_id integer)
-IS 'SUPER_ADMIN check context-aware (post PR-B 21-04-2026). Se GUC app.ruolo_applicativo e'' popolata e diversa da OPERATORE ritorna false (fail-closed su contesti portale/shop). Altrimenti risponde script.fn_is_super_admin_account: EXISTS identita OPERATORE attiva con binding SUPER_ADMIN attivo (rev 2026-09-29, regola del 2: quella domanda la fa anche l''obbligo del secondo fattore, senza il cancello della veste). STABLE, inlineable, fail-soft su GUC mancante (chiamate test/psql OK).';
+IS 'La credenziale è super admin, nel contesto della sessione. In una sessione di un''altra veste (script.fn_sessione_di_altra_veste: portale, area clienti) risponde false, perché il bypass del super admin non vale lì. In una sessione di operatore, o senza sessione (processi, pgTAP, psql), risponde script.fn_is_super_admin_account: la credenziale ha una veste OPERATORE con un binding SUPER_ADMIN attivo. Una veste di sessione fuori dall''enum dà E_SCRIPT_CHIAMATA_NON_VALIDA. LANGUAGE sql, STABLE, INVOKER.';
 ```
 
 </div>

@@ -1,0 +1,112 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA VESTE DI SESSIONE: script.fn_ruolo_applicativo_di_sessione
+#   Brief: brief-db-revisione-script (§5.5, Q-S-2); D-VS-1 di Tid, 2026-12-24.
+#
+# -- IL DIFETTO -------------------------------------------------------------
+#   app.ruolo_applicativo e' il tipo della veste con cui si e' entrati, che il
+#   backend scrive nella sessione dalla colonna
+#   anagrafiche.identita_digitali.ruolo_applicativo. Chi la legge la legge da
+#   se', e a un valore fuori dall'enum (un chiamante rotto) ognuno risponde a
+#   modo suo: le policy con zero righe, script.fn_is_super_admin con «no», le
+#   catene dei permessi col 22P02 grezzo, ui.fn_veste_corrente con «tutte le
+#   vesti». Per l'utente la stessa lettura ha una sede dal 20261123-16.
+#
+# -- LA FORMA ---------------------------------------------------------------
+#   fn_ruolo_applicativo_di_sessione(p_chi) -> config.ruolo_applicativo.
+#   * GUC assente o vuota: NULL. Che cosa voglia dire «nessuna veste» lo decide
+#     chi legge: per il cancello di una policy e' «chiuso», per i permessi e'
+#     «chiamata fuori da una richiesta».
+#   * Un valore fuori dall'enum: E_SCRIPT_CHIAMATA_NON_VALIDA, TECNICO, col
+#     valore nel contesto del log. Il dominio si chiede a pg_input_is_valid:
+#     nessun blocco EXCEPTION, nessun elenco di vesti scritto qui.
+#   * p_chi: chi legge, per il log e per la frase; senza, il BB. Ancorato a
+#     dbops.error_log.function_name, dove finisce.
+#   Il nome non e' «veste di sessione»: script.fn_veste_della_sessione esiste
+#   gia' e fa un'altra domanda (la veste letta dalle tabelle, prima delle GUC).
+#   STABLE, INVOKER, non legge tabelle. Gemella di script.fn_utente_di_sessione.
+#   I lettori passano al BB in 20261224-24 ... -42.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-22-create-fn-ruolo-applicativo-di-sessione-mctit.yaml
+
+  - changeSet:
+      id: 20261224-22-create-fn-ruolo-applicativo-di-sessione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Crea script.fn_ruolo_applicativo_di_sessione: app.ruolo_applicativo letta come veste, da una sede
+        sola. Assente o vuota: NULL; un valore fuori dall'enum: E_SCRIPT_CHIAMATA_NON_VALIDA. Brief: brief-
+        db-revisione-script (§5.5, Q-S-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname IN ('fn_log_and_raise_error', 'fn_ruolo_applicativo_di_sessione')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_ruolo_applicativo_di_sessione(
+                  -- chi legge: finisce nel log come function_name
+                  p_chi dbops.error_log.function_name%TYPE DEFAULT NULL)
+               RETURNS anagrafiche.identita_digitali.ruolo_applicativo%TYPE
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  -- text: il valore della GUC com'e' scritto, prima di leggerlo come veste
+                  v_guc text := NULLIF(current_setting('app.ruolo_applicativo', true), '');
+              BEGIN
+                  -- Scopo: il tipo della veste della richiesta, che il backend scrive in
+                  --   app.ruolo_applicativo.
+                  --   Assente o vuota: NULL, e decide chi legge.
+                  --   Un valore fuori dall'enum: chiamante rotto,
+                  --   E_SCRIPT_CHIAMATA_NON_VALIDA.
+                  IF v_guc IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF NOT pg_catalog.pg_input_is_valid(v_guc, 'config.ruolo_applicativo') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          COALESCE(p_chi, 'script.fn_ruolo_applicativo_di_sessione'),
+                          'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('app_ruolo_applicativo', v_guc),
+                          NULL::uuid,
+                          COALESCE(p_chi, 'script.fn_ruolo_applicativo_di_sessione'),
+                          'app.ruolo_applicativo non e'' una veste');
+                  END IF;
+
+                  RETURN v_guc::config.ruolo_applicativo;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_ruolo_applicativo_di_sessione(dbops.error_log.function_name%TYPE) IS
+                  'BB: il tipo della veste della richiesta, cioè il valore che il backend scrive in app.ruolo_applicativo, letto da una sede sola. GUC assente o vuota: NULL, e che cosa voglia dire «nessuna veste» lo decide chi legge (il cancello di una policy resta chiuso, i permessi rispondono per la credenziale). Un valore fuori da config.ruolo_applicativo: E_SCRIPT_CHIAMATA_NON_VALIDA, col valore in context.app_ruolo_applicativo. p_chi: chi legge (schema.funzione, oppure schema.tabella.policy), per il log e per la frase; senza, il BB stesso. Gemella di script.fn_utente_di_sessione e di script.fn_identita_di_sessione. Non è script.fn_veste_della_sessione, che legge la veste dalle tabelle prima che le GUC siano scritte. plpgsql, STABLE, INVOKER, non legge tabelle.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_ruolo_applicativo_di_sessione(dbops.error_log.function_name%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_ruolo_applicativo_di_sessione(dbops.error_log.function_name%TYPE);

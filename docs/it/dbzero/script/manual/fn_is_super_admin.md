@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_is_super_admin`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,7 +34,7 @@ Dice se l'utente, **nella sessione in cui sta lavorando**, ha il bypass totale d
 
 La risposta è la somma di due domande.
 
-* **La porta.** Se la sessione dichiara una veste diversa da OPERATORE (portale, shop, client API), la risposta è no, qualunque profilo abbia la persona: il bypass vale solo nel gestionale. Una sessione che non dichiara la veste (un test, una sessione `psql`, un job) passa questo cancello.
+* **La porta.** Se la sessione dichiara una veste diversa da OPERATORE (portale, shop, client API), la risposta è no, qualunque profilo abbia la persona: il bypass vale solo nel gestionale. Una sessione che non dichiara la veste (un test, una sessione `psql`, un job) passa questo cancello. La domanda la fa [fn_sessione_di_altra_veste](/dbzero/script/funzioni/fn_sessione_di_altra_veste), che legge la veste dalla sua sede: una veste scritta nella sessione con un valore che non esiste è un errore (`E_SCRIPT_CHIAMATA_NON_VALIDA`), non un «no».
 * **La persona.** La domanda sulla credenziale la fa [fn_is_super_admin_account](/dbzero/script/funzioni/fn_is_super_admin_account): identità OPERATORE di una persona, utilizzabile oggi, con un legame attivo verso un profilo attivo di tipo `SUPER_ADMIN`.
 
 La seconda domanda vive da sola perché la chiede anche l'obbligo del secondo fattore, che vale su tutte le porte: la password è una sola, anche quando dal portale il bypass non si accende.
@@ -67,6 +67,7 @@ Un legame `SUPER_ADMIN` su un'identità che non è OPERATORE, o su un'identità 
 
 * 2026-04-19 — prende il posto della colonna `ruolo_sistema = 'ADMIN'` del ponte fra risorse umane e utenti; il tipo `config.ruolo_sistema` e il suo involucro si ritirano il 2026-04-29.
 * 2026-04-21 — diventa sensibile alla veste di sessione: fuori dal gestionale risponde no.
+* 2026-12-24 — la veste la chiede a `script.fn_sessione_di_altra_veste` invece di leggerla da sé; un valore fuori dall'elenco delle vesti è un errore, prima era un «no» in silenzio (`20261224-26`).
 * 2026-09-29 — la domanda sulla credenziale passa in `fn_is_super_admin_account`, perché la chiede anche l'obbligo del secondo fattore.
 
 ---
