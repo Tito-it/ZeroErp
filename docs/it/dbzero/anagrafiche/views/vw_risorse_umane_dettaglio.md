@@ -5,12 +5,15 @@
 >
 > Una riga per rapporto di lavoro (anagrafiche.risorse_umane), col soggetto della persona, il suo contatto predefinito di soggetto (default_contatto_id), la qualifica e il reparto; le colonne del rapporto portano il prefisso risorsa_umana_ dove il nome si ripete. Non e' security_invoker: le tabelle che legge non hanno la RLS.
 
-> 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
+> 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
+
+> 🔓 **Sicurezza**: `security_invoker` — le tabelle sotto si leggono con i privilegi e la RLS di chi interroga; owner `zeroerp_owner`.
 
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE VIEW anagrafiche.vw_risorse_umane_dettaglio AS
+CREATE OR REPLACE VIEW anagrafiche.vw_risorse_umane_dettaglio
+WITH (security_invoker=true) AS
 SELECT ru.id AS risorsa_umana_id,
     ru.soggetto_id AS risorsa_umana_soggetto_id,
     ru.soggetto_ruolo_id,

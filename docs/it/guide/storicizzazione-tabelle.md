@@ -1,6 +1,6 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -138,9 +138,9 @@ Il disegno, in breve:
   senza lo schema le due storie si mescolano;
 * **da dove** si prende l'emittente lo dice una mappa, non il codice:
   [dbops.storico_scope_policy](/dbzero/dbops/tabelle/storico_scope_policy) — una
-  riga per tabella storicizzata, con sei modi (colonna in riga, soggetto-ruolo,
+  riga per tabella storicizzata, con sette modi (colonna in riga, soggetto-ruolo,
   billing account, coppia istanza-utility di un billing account, risalita al padre,
-  nessuno). La legge
+  riservato, nessuno). La legge
   [dbops.fn_storico_risolvi_scope](/dbzero/dbops/funzioni/fn_storico_risolvi_scope);
 * una sola regola di lettura, per l'operatore, sulla colonna congelata;
 * se il padre di un satellite **non è più vivo** — succede in ogni `DELETE` a
@@ -171,6 +171,10 @@ Tre righe della mappa mostrano come il modo segue il significato del dato:
   ([anagrafiche.emittenti_fiscali_porte](/dbzero/anagrafiche/tabelle/emittenti_fiscali_porte)) sono in classe `C`
   con modo **nessuno**: un indirizzo non è un dato del cliente, la madre non ha row level security, e la storia
   di una porta la legge chi legge le porte ([Gli Emittenti Fiscali](/guide/emittenti-fiscali)).
+
+**Quando la riga è di più aziende** il modo è **riservato**. Gli indirizzi e i conti di un ruolo cliente sono di ogni
+azienda con cui il cliente ha un billing account: congelarne una nasconderebbe la storia alle altre. La versione nasce
+quindi con l'emittente vuoto, e la legge solo chi vede tutte le aziende.
 
 ⚠️ La regola di lettura dello storico tratta l'emittente vuoto come «di nessuna azienda»: lo vede solo chi vede
 tutte le aziende. Per le vesti degli operatori e i legami senza veste lo storico è quindi più stretto della tabella

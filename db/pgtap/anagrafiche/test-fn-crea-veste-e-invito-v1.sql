@@ -88,7 +88,21 @@ $$;
 CREATE TEMP TABLE t_m AS
 SELECT (SELECT c.soggetto_ruolo_id FROM dbops.fn_pgtap_crea_cliente_ba('veste e invito') c)              AS sr_cl,
        dbops.fn_pgtap_crea_soggetto_ruolo(dbops.fn_pgtap_crea_soggetto_pg('Veste fornitore pgTAP'), 'FO')  AS sr_fo,
-       dbops.fn_pgtap_crea_soggetto_ruolo(dbops.fn_pgtap_crea_soggetto_pg('Veste senza conto pgTAP'), 'CL') AS sr_senza;
+       NULL::bigint AS sr_senza;
+-- Il ruolo senza conto lo costruisce un SUPER_ADMIN: a un operatore il builder darebbe il conto,
+--   perche' senza non ne vedrebbe gli indirizzi (rev 2026-12-26, 20261226-20).
+DO $nudo$
+DECLARE
+    v_prima jsonb := dbops.fn_pgtap_entra_come_super_admin('veste-senza-conto');
+    v_az    text  := current_setting('app.current_emittente_id', true);
+BEGIN
+    PERFORM set_config('app.current_emittente_id', '', true);
+    UPDATE t_m SET sr_senza = dbops.fn_pgtap_crea_soggetto_ruolo(
+                                  dbops.fn_pgtap_crea_soggetto_pg('Veste senza conto pgTAP'), 'CL');
+    PERFORM dbops.fn_pgtap_rimetti_contesto(v_prima);
+    PERFORM set_config('app.current_emittente_id', COALESCE(v_az, ''), true);
+END
+$nudo$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
 -- L'azienda del conto del cliente, e un'altra azienda.

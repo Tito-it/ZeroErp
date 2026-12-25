@@ -5,7 +5,7 @@
 CREATE FUNCTION trgfn_soggetti_guard_soggetto_contatti()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION trgfn_soggetti_guard_soggetto_contatti()
 CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_chi CONSTANT text := 'anagrafiche.trgfn_soggetti_guard_soggetto_contatti';
@@ -59,7 +61,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti()
-IS 'Il soggetto nasce con almeno un contatto, di qualunque contesto (soggetto, ruolo, istanza), anche senza recapiti. Si giudica al COMMIT della transazione che crea il soggetto, perche'' il soggetto si scrive prima dei suoi contatti; solleva E_SOGGETTO_NO_CONTATTI, col bersaglio SOGGETTO (script.fn_bersaglio_di_riga): l''operatore apre il soggetto e ne corregge i contatti. Dopo la nascita la regola la tiene anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, sul contatto che se ne va: una modifica del soggetto non paga un contatto cancellato altrove.';
+IS 'Il soggetto nasce con almeno un contatto, di qualunque contesto (soggetto, ruolo, istanza), anche senza recapiti. Si giudica al COMMIT della transazione che crea il soggetto, perche'' il soggetto si scrive prima dei suoi contatti; solleva E_SOGGETTO_NO_CONTATTI, col bersaglio SOGGETTO (script.fn_bersaglio_di_riga): l''operatore apre il soggetto e ne corregge i contatti. Dopo la nascita la regola la tiene anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, sul contatto che se ne va: una modifica del soggetto non paga un contatto cancellato altrove. SECURITY DEFINER: anagrafiche.contatti ha la row security, e il guard conta i contatti di ogni ruolo del soggetto.';
 ```
 
 </div>

@@ -60,6 +60,13 @@
 BEGIN;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
+-- Rev 2026-12-26 (20261226-17): da SUPER_ADMIN. Il ruolo cliente di questo file e' nudo, senza
+--   conto (il caso 10 lo cancella): e' di nessuna azienda, e la policy degli indirizzi
+--   lo mostra solo a chi non ha restrizioni.
+DO $sa$ BEGIN
+    PERFORM dbops.fn_pgtap_entra_come_super_admin('obbligatori');
+    PERFORM set_config('app.current_emittente_id', '', true);
+END $sa$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
 SELECT plan(27);

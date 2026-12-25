@@ -43,7 +43,10 @@ SELECT 'OFFERTA_COMMERCIALE'::character varying AS area,
     sdo.codice AS stato_codice,
     sdo.fase,
     s.ragione_sociale_completa AS cliente_display,
-    o.data AS data_riferimento
+    o.data AS data_riferimento,
+    NULL::smallint AS anno,
+    NULL::character varying(8) AS serie,
+    NULL::bigint AS progressivo
    FROM (((((vendite.offerte_commerciali o
      JOIN config.stati_doc_offerte sdo ON ((sdo.id = o.stato_doc_offerta_id)))
      CROSS JOIN LATERAL ( SELECT (count(*) > 0) AS esiste,

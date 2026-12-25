@@ -64,6 +64,12 @@ BEGIN
         WHEN 'NESSUNO' THEN
             RETURN NULL;
 
+        WHEN 'RISERVATO' THEN
+            -- La riga puo' essere di piu' aziende: nessuna si congela. La
+            -- shadow e' armata, e senza scope la legge solo chi non ha
+            -- restrizioni.
+            RETURN NULL;
+
         WHEN 'EF' THEN
             -- La colonna È l'emittente fiscale: si copia.
             v_ef_id := NULLIF(p_riga ->> v_mappa.colonna, '')::bigint;
@@ -204,7 +210,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_storico_risolvi_scope(p_schema text, p_tabella text, p_riga jsonb, p_profondita integer)
-IS 'Risolve l''emittenti_fiscali.id a cui appartiene la riga (to_jsonb) di una madre storicizzata, seguendo la strada dichiarata in dbops.storico_scope_policy: EF (copia), SR (converte 1:1), BA (l''unico emittente del billing account), COPPIA (la colonna dichiara due nomi, «<istanza>,<utility>», la chiave di anagrafiche.billing_account: il BA della coppia lo trova script.fn_get_ba_id_da_coppia, e se ne prende l''emittente come nel modo BA), PADRE (carica la riga del padre per id o, se il padre non e'' piu'' vivo, la sua ultima versione nello storico, normale in un DELETE a cascata dove il padre sparisce prima che il figlio scriva, e si richiama ricorsivamente), NESSUNO (NULL). La chiama il trigger di storico per congelare lo scope nella shadow. SECURITY DEFINER del proprietario, non di un superuser: catturare lo scope e'' un atto di sistema e deve vedere il padre anche quando chi scrive non lo vedrebbe sotto RLS; attraversa la RLS perche'' chi migra possiede le tabelle (ENABLE senza FORCE), e il pgTAP lo asserisce. Non solleva mai (madre non mappata, colonna vuota, coppia senza BA, padre sparito danno NULL, fail-closed sulla shadow), tranne su una catena che non termina (E_STORICO_SCOPE_CATENA_CICLICA).';
+IS 'Risolve l''emittenti_fiscali.id a cui appartiene la riga (to_jsonb) di una madre storicizzata, seguendo la strada dichiarata in dbops.storico_scope_policy: EF (copia), SR (converte 1:1), BA (l''unico emittente del billing account), COPPIA (la colonna dichiara due nomi, «<istanza>,<utility>», la chiave di anagrafiche.billing_account: il BA della coppia lo trova script.fn_get_ba_id_da_coppia, e se ne prende l''emittente come nel modo BA), PADRE (carica la riga del padre per id o, se il padre non e'' piu'' vivo, la sua ultima versione nello storico, normale in un DELETE a cascata dove il padre sparisce prima che il figlio scriva, e si richiama ricorsivamente), RISERVATO (NULL: la riga puo'' essere di piu'' aziende, e la shadow armata la legge solo chi non ha restrizioni), NESSUNO (NULL). La chiama il trigger di storico per congelare lo scope nella shadow. SECURITY DEFINER del proprietario, non di un superuser: catturare lo scope e'' un atto di sistema e deve vedere il padre anche quando chi scrive non lo vedrebbe sotto RLS; attraversa la RLS perche'' chi migra possiede le tabelle (ENABLE senza FORCE), e il pgTAP lo asserisce. Non solleva mai (madre non mappata, colonna vuota, coppia senza BA, padre sparito danno NULL, fail-closed sulla shadow), tranne su una catena che non termina (E_STORICO_SCOPE_CATENA_CICLICA).';
 ```
 
 </div>

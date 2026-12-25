@@ -156,6 +156,13 @@ SELECT is((SELECT anagrafiche.fn_crea_indirizzi_ruolo(s.sr_id, '[]'::jsonb) FROM
 CREATE TEMP TABLE t_cl AS
 SELECT NULL::bigint AS sr_id, dbops.fn_pgtap_crea_indirizzo_dettaglio('Indirizzi ruolo pgTAP') AS det_id;
 
+-- Rev 2026-12-26 (20261226-17): da qui da SUPER_ADMIN. Il ruolo cliente nudo, senza conto,
+--   e' di nessuna azienda, e la policy degli indirizzi lo mostra solo a chi non ha restrizioni.
+DO $sa$ BEGIN
+    PERFORM dbops.fn_pgtap_entra_come_super_admin('indirizzi-ruolo');
+    PERFORM set_config('app.current_emittente_id', '', true);
+END $sa$;
+
 SET CONSTRAINTS ALL DEFERRED;
 UPDATE t_cl SET sr_id = (SELECT script.fn_get_or_create_soggetto_ruolo(p_soggetto_id := s.soggetto_id, p_cd_int_ruolo := 'CL')
                            FROM t_sr s);

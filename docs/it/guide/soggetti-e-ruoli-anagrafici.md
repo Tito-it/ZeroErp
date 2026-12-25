@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -651,6 +651,12 @@ reseller di un'azienda: lo stesso soggetto ha una riga per ogni azienda con cui 
 ne vede né ne scrive i figli: la risposta è «Ruolo non trovato.», la stessa di un ruolo che non
 esiste. Il ruolo cliente si vede quando è visibile **un suo billing account**, anche prima che il
 cliente nasca (la fase del preventivo); gli altri ruoli si vedono da ogni emittente.
+
+La regola la tiene anche il database, con le policy delle tre tabelle; per un ruolo solo la dice
+[script.fn_ruolo_in_perimetro](/dbzero/script/funzioni/fn_ruolo_in_perimetro). ⚠️ Un ruolo che non si vede **non è** un
+ruolo vuoto: chi cerca un indirizzo, un contatto o un conto riceve un errore, mai quello del soggetto al suo posto.
+Restano visibili a tutti i dati del soggetto e l'elenco dei conti bancari: la regola nasconde di chi è un conto, non
+che il conto esista.
 
 Come nasce un emittente (il ruolo `EF` di un soggetto con partita IVA, la sigla, il regime
 fiscale) e come gli si assegnano gli operatori lo spiega [Gli emittenti fiscali](/guide/emittenti-fiscali).

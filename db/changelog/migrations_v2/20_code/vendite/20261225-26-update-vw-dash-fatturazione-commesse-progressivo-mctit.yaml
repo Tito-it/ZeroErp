@@ -1,0 +1,81 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vw_dash_fatturazione_commesse: IL PROGRESSIVO PER ORDINARE LE LISTE MISTE
+#   Brief: brief-db-progressivo-numerico-sui-documenti §9, F4 (D-PN-7, Tid 2026-12-25).
+#   + anno e progressivo della commessa (la serie non ce l'ha).
+#   Entrano nel GROUP BY accanto a co.id, da cui dipendono: le righe restano le stesse.
+#
+#   Colonne in coda, CREATE OR REPLACE VIEW, security_invoker ripetuto: COMMENT
+#   della vista e GRANT restano. Corpo da pg_get_viewdef su dbdev, 2026-12-26.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261225-26-update-vw-dash-fatturazione-commesse-progressivo-mctit.yaml
+
+  - changeSet:
+      id: 20261225-26-update-vw-dash-fatturazione-commesse-progressivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.vw_dash_fatturazione_commesse: anno e progressivo della commessa (la serie non ce l'ha), per ordinare la lista mista.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_dash_fatturazione_commesse WITH (security_invoker = on) AS
+               SELECT 'COMMESSA'::character varying AS area,
+                  ca.competenza_mese,
+                  co.id AS documento_id,
+                  co.id::text AS documento_uid,
+                  co.codice::text AS codice,
+                  NULL::bigint AS emittente_fiscale_id,
+                  co.emittente_soggetto_ruolo_id,
+                  sum(COALESCE(ca.prezzo_snapshot, 0::numeric) * ca.quantita) AS valore_totale,
+                  COALESCE(sum(COALESCE(ca.prezzo_snapshot, 0::numeric) * ca.quantita) FILTER (WHERE ca.stato_emissione::text = 'EMESSA'::text), 0::numeric) AS valore_transitato,
+                  count(*)::integer AS unita_totali,
+                  count(*) FILTER (WHERE ca.stato_emissione::text = 'EMESSA'::text)::integer AS unita_transitate,
+                  count(*) = count(*) FILTER (WHERE ca.stato_emissione::text = 'EMESSA'::text) AS is_transitato,
+                  sc.codice_interno::text = 'ANNULLATA'::text AS is_abortito,
+                      CASE
+                          WHEN sc.codice_interno::text = 'ANNULLATA'::text THEN NULL::text
+                          WHEN count(*) = count(*) FILTER (WHERE ca.stato_emissione::text = 'EMESSA'::text) THEN NULL::text
+                          WHEN count(*) FILTER (WHERE ca.stato_emissione::text <> 'EMESSA'::text AND ca.stato_approvazione::text <> 'APPROVATA'::text) > 0 THEN 'ATTIVITA_NON_APPROVATA'::text
+                          ELSE 'ATTIVITA_NON_EMESSA'::text
+                      END::character varying AS motivo_fermo,
+                  sc.codice_interno AS stato_codice_interno,
+                  sc.codice AS stato_codice,
+                  NULL::character varying AS fase,
+                  s.ragione_sociale_completa AS cliente_display,
+                  ca.competenza_mese AS data_riferimento,
+                  co.anno,
+                  NULL::character varying(8) AS serie,
+                  co.progressivo
+                 FROM vendite.commesse co
+                   JOIN vendite.stati_commessa sc ON sc.id = co.stato_commessa_id
+                   JOIN vendite.commesse_attivita ca ON ca.commessa_id = co.id
+                   LEFT JOIN anagrafiche.billing_account ba ON ba.id = co.billing_account_id
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ba.soggetto_ruolo_id
+                   LEFT JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                   CROSS JOIN LATERAL ( SELECT ( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('vendite.vw_dash_fatturazione_commesse'::text)) AS fn_get_emittenti_scope_sr_ids) AS sr_ids) escope
+                WHERE (escope.sr_ids IS NULL OR (co.emittente_soggetto_ruolo_id = ANY (escope.sr_ids))) AND ca.stato_emissione::text <> 'ANNULLATA'::text AND (ca.stato_approvazione::text <> 'RIFIUTATA'::text OR ca.stato_emissione::text = 'EMESSA'::text)
+                GROUP BY co.id, co.codice, co.emittente_soggetto_ruolo_id, ca.competenza_mese, sc.codice_interno, sc.codice, s.ragione_sociale_completa, co.anno, co.progressivo;
+
+              COMMENT ON COLUMN vendite.vw_dash_fatturazione_commesse.progressivo IS
+                  'Il numero nudo consegnato dal contatore del registro al documento della riga: con anno e serie dà l''ordine, che la stringa non dà quando le cifre del registro aumentano. Vuoto senza numero, o se il numero non viene dal registro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: una vista non perde colonne con CREATE OR REPLACE, e colonne in
+              -- piu' in coda non cambiano chi la legge.
+              SELECT 1;

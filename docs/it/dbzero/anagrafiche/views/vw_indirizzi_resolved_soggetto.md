@@ -5,12 +5,15 @@
 >
 > Gli indirizzi dei soggetti (scope SOGGETTO) di anagrafiche.vw_indirizzi_resolved_base, con le stesse colonne: indirizzo_id e' l'id di anagrafiche.indirizzi_soggetti.
 
-> 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
+> 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
+
+> 🔓 **Sicurezza**: `security_invoker` — le tabelle sotto si leggono con i privilegi e la RLS di chi interroga; owner `zeroerp_owner`.
 
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE VIEW anagrafiche.vw_indirizzi_resolved_soggetto AS
+CREATE OR REPLACE VIEW anagrafiche.vw_indirizzi_resolved_soggetto
+WITH (security_invoker=true) AS
 SELECT scope,
     source,
     indirizzo_id,

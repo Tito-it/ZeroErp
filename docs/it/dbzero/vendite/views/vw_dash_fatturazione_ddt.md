@@ -57,7 +57,10 @@ WITH righe AS (
     sdd.codice AS stato_codice,
     sdd.fase,
     s.ragione_sociale_completa AS cliente_display,
-    d.data AS data_riferimento
+    d.data AS data_riferimento,
+    d.anno,
+    d.serie,
+    d.progressivo
    FROM ((((((((vendite.ddt d
      JOIN config.stati_doc_ddt sdd ON ((sdd.id = d.stato_doc_ddt_id)))
      JOIN config.causali_trasporto caus ON (((caus.id = d.causale_trasporto_id) AND (caus.fatturabile IS TRUE))))
@@ -75,7 +78,7 @@ WITH righe AS (
      LEFT JOIN anagrafiche.soggetti s ON ((s.id = sr.soggetto_id)))
      LEFT JOIN righe r ON ((r.ddt_id = d.id)))
   WHERE ((COALESCE(ord.fatturazione_trigger, 'SPEDITO'::character varying))::text <> 'CONFERMATO'::text)
-  GROUP BY d.id, d.uid, d.numero, d.data, d.emittente_fiscale_id, sdd.codice_interno, sdd.codice, sdd.fase, sdd.is_abortito, sdd.iniziale, sdd.ordine, trg.ordine, sped.ordine, s.ragione_sociale_completa;
+  GROUP BY d.id, d.uid, d.numero, d.data, d.emittente_fiscale_id, sdd.codice_interno, sdd.codice, sdd.fase, sdd.is_abortito, sdd.iniziale, sdd.ordine, trg.ordine, sped.ordine, s.ragione_sociale_completa, d.anno, d.serie, d.progressivo;
 ```
 
 </div>

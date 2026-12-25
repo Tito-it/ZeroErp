@@ -1,6 +1,6 @@
 # Guida — Numerazione dei documenti e codici automatici
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: chiunque debba capire come nasce un numero o un codice in ZeroErp: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -14,7 +14,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [vendite.fn_assegna_numero_documento](/dbzero/vendite/funzioni/fn_assegna_numero_documento) — l'assegnazione del numero, in una sede sola
-> * [vendite.fn_componi_numero_documento](/dbzero/vendite/funzioni/fn_componi_numero_documento) — la composizione della stringa
+> * [vendite.fn_componi_numero_documento](/dbzero/vendite/funzioni/fn_componi_numero_documento) — la composizione della stringa, dal progressivo
 > * [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo) — il contatore: la politica di azzeramento e il seme del secchio nuovo
 > * [vendite.fn_seme_secchio_progressivo](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo) — il seme di un secchio nuovo, letto dal motore e dal guard della tabella
 > * [vendite.registri_fatturazione_progressivi](/dbzero/vendite/tabelle/registri_fatturazione_progressivi) — i contatori, e perché vanno solo avanti
@@ -99,7 +99,8 @@ progressivo nudo, senza cifre di riempimento (§3). Si aumentano le cifre del
 registro, che è l'unico cambio di forma ammesso dopo il primo numero: un numero con
 una cifra in più non può uguagliare uno già consegnato, e i documenti già numerati
 restano come sono. ⚠️ Da quel momento lo stesso registro ha numeri di lunghezze
-diverse: ordinati come stringhe non seguono più la progressione.
+diverse, e ordinati come testo non seguono la progressione: «1000» viene prima di «999».
+Per questo ogni documento conserva anche il **progressivo**, e l'ordine si chiede a lui (§4).
 
 ⚠️ **Il nome della tabella dice meno di quello che fa.** Si chiama
 `registri_fatturazione` perché all'inizio numerava solo le fatture; oggi numera
@@ -178,13 +179,45 @@ si vede solo guardando le colonne:
   forma** (`DIS-ACME-2026-0000001`, sette cifre): è il secondo documento con
   l'identità a stringa, e la ragione è la stessa (§6.4). ⚠️ Per la distinta il
   controllo automatico non c'è, e il database accetta anche un codice scritto da
-  chi crea la distinta: in quel caso registro e anno restano vuoti, e il numero
-  non viene dal registro.
+  chi crea la distinta.
 
-⚠️ Ne discende una cosa pratica: **chi scrive codice che confronta o ordina i numeri
-non può trattarli tutti allo stesso modo.** Ed è la ragione per cui il controllo
+⚠️ Ne discende una cosa pratica: **chi cerca l'identità di un documento non può
+trattarli tutti allo stesso modo.** Ed è la ragione per cui il controllo
 automatico descritto al §8 non elenca i documenti ma li legge da un catalogo: le
 regole sono tre, non una.
+
+### ⭐ Il progressivo: un modo solo per *ordinare*
+
+Quello che si legge e quello che dà l'ordine sono due cose diverse:
+
+* il **numero scritto** (`DDT2026-0000123`) è ciò che si legge, si stampa e si cerca;
+* il **progressivo** (`123`) è il numero nudo che il contatore ha consegnato, ed è ciò
+  che dice chi viene prima.
+
+Il numero scritto è il progressivo vestito con la forma che il registro aveva quel
+giorno. Le cifre di quella forma possono aumentare, quindi dal testo l'ordine non si
+ricava. Per questo ogni documento numerato su un registro conserva il progressivo in
+una colonna sua, `progressivo`, uguale in tutte le famiglie. La fattura ce l'ha già:
+è il suo campo «numero».
+
+> **Si legge il numero, si ordina per anno, serie e progressivo.**
+
+Il progressivo lo scrive il database, nello stesso momento in cui compone il numero.
+**Dopo, nessuno dei due si cambia**: né il numero né il progressivo si scrivono a
+mano, nemmeno su un documento in bozza. Su ordini, commesse e distinte, che nascono già
+numerati, non cambiano nemmeno registro e anno, né la serie dell'ordine.
+
+⚠️ **Il progressivo può essere vuoto, e vuol dire una cosa precisa: quel numero non
+l'ha dato il registro.** Succede in tre casi: il documento non è ancora numerato; il
+numero l'ha scritto chi ha creato il documento (ordini, bolle, resi e distinte lo
+ammettono, alla creazione); il documento è nato prima che la sua famiglia passasse
+sui registri (§6.6). In una lista ordinata per numero questi documenti stanno in
+fondo, in tutti e due i versi: metterli in mezzo racconterebbe un ordine che non
+esiste.
+
+ℹ️ Preventivi, contratti e offerte non hanno un registro, e quindi nemmeno un
+progressivo. Dove una lista li mescola con ordini e bolle, si ordina prima per tipo
+di documento, poi per anno, serie e progressivo, e infine per il testo.
 
 ⚠️ **Il momento non è un dettaglio.** Un documento che riceve il numero *alla
 creazione* consuma un numero anche se poi viene abbandonato: nella progressione
@@ -341,7 +374,8 @@ spezza quel codice sul trattino si ritroverebbe un primo pezzo vuoto.
 
 Nessuna rinumerazione del pregresso, per nessun documento. I documenti numerati
 **prima** che la loro famiglia passasse sui registri non hanno il registro e in
-alcuni casi nemmeno l'anno: **è storia**, e resta com'è. Non collidono con i nuovi
+alcuni casi nemmeno l'anno: **è storia**, e resta com'è. Per lo stesso motivo il loro
+progressivo è vuoto (§4): non si ricava da un testo che il registro non ha composto. Non collidono con i nuovi
 perché **la forma è diversa** — ed è l'unica cosa che li separa, quindi chi cambia
 il formato dei numeri nuovi sta toccando anche la ragione per cui non collidono
 con i vecchi.
@@ -475,6 +509,11 @@ davvero in chiave.
 ⭐ Esiste (§8-bis), e ha una proprietà che la colonna non avrebbe avuto: **non
 elenca i documenti, li legge dal catalogo**. Il giorno in cui si registra una famiglia
 nuova, il controllo la copre da solo.
+
+ℹ️ **La colonna `progressivo` (§4) non è questa colonna.** Quella scartata era una
+stringa ricavata da altre colonne; il progressivo è un fatto che altrimenti andrebbe
+perso, ed è un numero. Non entra nell'identità del documento, che resta quella di
+prima.
 
 ℹ️ Resta possibile, se un domani servisse **leggere** l'identità completa in un
 export o in una ricerca trasversale, esporla con una vista — senza toccare nessuna

@@ -102,10 +102,23 @@ WITH aggregato AS (
     esito.lotto_pre_fiscale AS ultimo_lotto_pre_fiscale,
     sv.soggetto_id AS emissione_blocco_soggetto_id,
     g.commessa_anno,
-    g.commessa_progressivo
-   FROM ((((((((((aggregato g
+    g.commessa_progressivo,
+        CASE
+            WHEN (doc.documento_numero IS NOT NULL) THEN num.anno
+            ELSE g.commessa_anno
+        END AS riferimento_anno,
+        CASE
+            WHEN (doc.documento_numero IS NOT NULL) THEN (num.serie)::character varying(8)
+            ELSE NULL::character varying(8)
+        END AS riferimento_serie,
+        CASE
+            WHEN (doc.documento_numero IS NOT NULL) THEN num.progressivo
+            ELSE g.commessa_progressivo
+        END AS riferimento_progressivo
+   FROM (((((((((((aggregato g
      LEFT JOIN config.sorgenti s ON ((s.id = g.sorgente_tipo_id)))
      LEFT JOIN LATERAL vendite.fn_get_sorgente_documento_ref(g.sorgente_tipo_id, g.sorgente_uid) doc(documento_id, documento_numero) ON (s.apribile))
+     LEFT JOIN LATERAL vendite.fn_get_documento_progressivo(s.codice_interno, doc.documento_id) num(anno, serie, progressivo) ON (true))
      LEFT JOIN anagrafiche.billing_account ba_fatt ON ((ba_fatt.id = g.ba_fatturazione_id)))
      LEFT JOIN anagrafiche.soggetti_ruoli sr_fatt ON ((sr_fatt.id = ba_fatt.soggetto_ruolo_id)))
      LEFT JOIN anagrafiche.soggetti sog ON ((sog.id = sr_fatt.soggetto_id)))

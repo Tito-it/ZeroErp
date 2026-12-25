@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_fatturazione_preventivi`
 
+> **Ultimo aggiornamento**: 26 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 Approfondimento tabelle e viste:
@@ -17,7 +19,7 @@ Union e aggregata:
 ---
 ### 🎯 Scopo Principale
 (latest review 03-07-2026)
-Resolver dell'area **PREVENTIVI** per la Dashboard Fatturazione
+Resolver dell'area **`PREVENTIVO`** per la Dashboard Fatturazione
 (brief-design-dashboard-fatturazione §5, Fase 1): una riga per preventivo con
 valore **imponibile** totale vs **transitato** (decisione D-4: senza IVA) e il
 motivo del fermo. Read-time, nessun mirror.
@@ -64,6 +66,13 @@ WHERE competenza_mese = DATE '2026-05-01'
 ### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
 
 L'imponibile di riga (`valore_riga`) non è più scritto qui: viene da [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga), la sede unica della formula (`20260928-22`). Stesso valore — provato su una griglia di 252 casi e sui dati di dev — ma una regola sola: prezzo o quantità assenti danno **nessun valore**, mai zero; sconto assente è nessuno sconto; l'arrotondamento resta a chi consuma.
+
+---
+
+### Per ordinare per numero: qui sempre vuote
+
+`anno`, `serie` e `progressivo` sono sempre vuote: il preventivo prende il codice dal catalogo dei formati, non da un
+registro. Le colonne ci sono perché la union dei documenti le chiede a ogni ramo.
 
 ---
 

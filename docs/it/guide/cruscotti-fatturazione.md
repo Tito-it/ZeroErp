@@ -1,6 +1,6 @@
 # Guida — Cruscotti fatturazione (le tre lenti)
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori vendite/amministrazione,
 > sviluppatori backend/frontend.
@@ -52,7 +52,7 @@ Tutte e tre partono dagli stessi mattoni.
 Il "lavoro aperto" vive in cinque aree del ciclo vendite, nell'ordine del
 funnel:
 
-`PREVENTIVI` → `ORDINI` → `DDT` → `OFFERTE` → `CONTRATTI`
+`PREVENTIVO` → `ORDINE_VENDITA` → `DDT_VENDITA` → `OFFERTA_COMMERCIALE` → `CONTRATTO`
 
 Sono i documenti che, una volta conclusi, alimentano la **commessa** e quindi la
 **fatturazione**. Il **DDT** sta subito dopo gli ordini perché per una parte
@@ -64,8 +64,8 @@ sono lavoro "in attesa" ma lavoro *fermo*:
 
 | Area       | Dove compare | Perché                                                                                                                                                                                |
 | ---------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `COMMESSE` | solo Backlog | la commessa è il **traguardo** del serbatoio, non un documento che lo aspetta. Se però si blocca (attività non approvate o non emesse) è arretrato, e va in coda di lavoro            |
-| `RESI`     | solo Backlog | il reso è un flusso **inverso**: non alimenta la commessa, la corregge. Metterlo nel serbatoio significherebbe contarlo due volte, perché il reso riapre da sé il residuo dell'ordine |
+| `COMMESSA` | solo Backlog | la commessa è il **traguardo** del serbatoio, non un documento che lo aspetta. Se però si blocca (attività non approvate o non emesse) è arretrato, e va in coda di lavoro            |
+| `RESO_VENDITA` | solo Backlog | il reso è un flusso **inverso**: non alimenta la commessa, la corregge. Metterlo nel serbatoio significherebbe contarlo due volte, perché il reso riapre da sé il residuo dell'ordine |
 
 Le attività fatturabili e le fatture stanno *a valle*: le guarda la Lente
 Competenza.
@@ -88,9 +88,9 @@ sulla stessa scala.
 
 ### 2.3 Misura mista (euro vs conteggi)
 
-Non tutte le aree si misurano in euro in modo confrontabile: `PREVENTIVI`,
-`ORDINI`, `DDT` e `COMMESSE` portano un **valore in euro** sensato; `OFFERTE` e
-`CONTRATTI` si leggono meglio a **conteggio di documenti**, e i `RESI` pure —
+Non tutte le aree si misurano in euro in modo confrontabile: preventivi,
+ordini, DDT e commesse portano un **valore in euro** sensato; offerte e
+contratti si leggono meglio a **conteggio di documenti**, e i resi pure —
 oggi un reso non porta importi, solo quantità. La scelta della misura è **decisa
 dal backend** nel payload (valore assente = area a conteggi): il frontend legge,
 non ridecide.

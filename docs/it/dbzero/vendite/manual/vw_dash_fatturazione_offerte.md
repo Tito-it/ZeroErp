@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_fatturazione_offerte`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -87,6 +87,13 @@ si sblocca **generando** un nuovo contratto o ordine.
 * 2026-11-13 — `DOC_BOZZA` e `IN_ATTESA_ACCETTAZIONE` dalle colonne `iniziale` ed `emissione` del
   vocabolario, non dai codici (brief-db-stati-documento-dal-vocabolario, giro 2).
 * 2026-12-21 — l'anzianità si conta dalla data del documento, non più dall'emissione o dalla validità.
+
+---
+
+### Per ordinare per numero: qui sempre vuote
+
+`anno`, `serie` e `progressivo` sono sempre vuote: l'offerta prende il codice dal catalogo dei formati, non da un
+registro. Le colonne ci sono perché la union dei documenti le chiede a ogni ramo.
 
 ---
 

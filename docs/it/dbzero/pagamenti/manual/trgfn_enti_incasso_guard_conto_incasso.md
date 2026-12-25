@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_enti_incasso_guard_conto_incasso`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,7 @@
 > Approfondimento funzioni:
 >
 > * [pagamenti.trgfn_enti_incasso_emittente](/dbzero/pagamenti/funzioni/trgfn_enti_incasso_emittente) — scrive l'azienda del canale dal conto, e rifiuta un conto che non è di una nostra azienda
-> * [script.fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura) — il modello da seguire se il conto entra sotto row security
+> * [script.fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura) — lo stesso rimedio sulle scadenze: legge come il proprietario, sopra la row security
 > * [script.trgfn_padri_esistenti](/dbzero/script/funzioni/trgfn_padri_esistenti) — rifiuta prima di lui un conto che non esiste
 > * [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta) — risale dal conto all'emittente delle distinte del canale
 
@@ -65,16 +65,12 @@ legame.
 
 ---
 
-### ⚠️ Legge sotto la row security, e oggi va bene
+### Legge come il proprietario
 
-Il guard gira con i privilegi di chi scrive: su una tabella con row security non distinguerebbe
-«non è un conto di incasso» da «non lo vedo», e rifiuterebbe una cosa vera dicendone una falsa.
-✅ [soggetti_ruoli_conti_bancari](/dbzero/anagrafiche/tabelle/soggetti_ruoli_conti_bancari) ha
-la row security **spenta**.
-
-⚠️ Il giorno in cui quella tabella entra sotto row security, questa funzione va portata su una
-`SECURITY DEFINER`, come è già stato fatto per le scadenze con
-[fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura).
+[soggetti_ruoli_conti_bancari](/dbzero/anagrafiche/tabelle/soggetti_ruoli_conti_bancari) ha la row
+security. Con i privilegi di chi scrive il guard non distinguerebbe «non è un conto di incasso» da
+«non lo vedo»: per questo è `SECURITY DEFINER`, come
+[fn_check_scadenza_di_fattura](/dbzero/script/funzioni/fn_check_scadenza_di_fattura) per le scadenze.
 
 ---
 
@@ -108,6 +104,8 @@ con `E_ENTE_INCASSO_CONTO_NON_DI_EMITTENTE`.
 * 2026-08-22 — nasce insieme alla colonna `soggetto_ruolo_conto_bancario_id` di
   `enti_incasso`. In quella data la tabella dei
   conti risultava senza row security.
+* 2026-12-26 — la tabella dei legami entra in row security, e il guard diventa `SECURITY DEFINER`
+  (`brief-be-fe-db-verifica-sicurezza-2026-12` §6.13).
 
 ---
 

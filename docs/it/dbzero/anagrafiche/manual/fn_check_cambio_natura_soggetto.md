@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_cambio_natura_soggetto`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -63,7 +63,8 @@ evidenziare nel form e, secondo il motivo, quanti titoli, indirizzi o ruoli) e i
 La funzione gira coi permessi di chi la chiama. I titoli IVA hanno la visibilità per azienda: il motivo dei
 titoli visibili conta e nomina quelli che chi agisce vede; il motivo dei titoli di altre aziende nasce dalla
 differenza con il conteggio totale, letto sopra la visibilità. Anche i documenti si cercano sopra la
-visibilità: un documento di un'altra azienda blocca, e il motivo ne dice solo il tipo.
+visibilità: un documento di un'altra azienda blocca, e il motivo ne dice solo il tipo. Lo stesso per gli indirizzi dei
+ruoli: li conta `anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta`, in ogni azienda.
 
 ---
 

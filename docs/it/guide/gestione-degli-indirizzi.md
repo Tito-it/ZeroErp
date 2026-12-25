@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -173,6 +173,8 @@ La regola sta in [`script.fn_trova_indirizzo`](/dbzero/script/funzioni/fn_trova_
 
 * per lo slot di un documento, il tipo dello slot e il suo ripiego, scritti in `config.tipi_indirizzi_allowed`;
 * per il dettaglio della ricerca, residenza, sede legale e domicilio fiscale; per un fornitore, prima la sede operativa.
+
+⚠️ Il passaggio dal ruolo al soggetto vale per un indirizzo che **non c'è**, non per uno che chi cerca non può vedere. Il ruolo cliente di un'azienda fuori dal perimetro risponde con un errore (`E_SOGGETTO_RUOLO_NON_TROVATO`).
 
 ⚠️ Il ripiego scritto nelle **matrici** dei tipi per ruolo e per natura è un'altra cosa: dice con quale tipo si soddisfa un indirizzo obbligatorio ([R9](#r9-gli-indirizzi-obbligatori)), non quale indirizzo usare.
 

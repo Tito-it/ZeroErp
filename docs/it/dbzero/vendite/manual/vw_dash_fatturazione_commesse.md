@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_fatturazione_commesse`
 
+> **Ultimo aggiornamento**: 26 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 Approfondimento tabelle e funzioni:
@@ -17,7 +19,7 @@ Union e aggregata:
 ---
 ### 🎯 Scopo Principale
 (latest review 10-12-2026)
-Resolver dell'area **COMMESSE** per la Dashboard Fatturazione
+Resolver dell'area **`COMMESSA`** per la Dashboard Fatturazione
 (brief-design-dashboard-fatturazione §5, Fase 1): una riga per **commessa ×
 `competenza_mese`** delle attività (la competenza "vera" del funnel, la stessa che
 perimetra i lotti): valore **imponibile** totale vs **transitato** (attività emesse
@@ -72,6 +74,15 @@ ORDER BY valore_fermo DESC;
   0 righe". Per interrogare a mano: impostare `app.current_user_id` (operatore o
   super-admin) o leggere le tabelle base. Il pgTAP imposta la GUC esplicitamente.
 * Test: `db/pgtap/vendite/test-vw-dash-fatturazione-v1.sql`.
+
+---
+
+### Per ordinare per numero
+
+`anno` e `progressivo` sono quelli della commessa; `serie` è sempre vuota, perché la commessa non ne ha
+una. È il numero nudo consegnato dal contatore del registro: con anno e serie dà l'ordine, che la stringa di
+`codice` non dà quando le cifre del registro aumentano. Vuoto senza numero, o se il numero non viene dal
+registro.
 
 ---
 

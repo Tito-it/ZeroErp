@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_contatti`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -67,6 +67,8 @@ contatti di quel reparto e quelli senza reparto; quelli di un altro reparto rest
 
 * `E_CONTATTI_SOGGETTO_OBBLIGATORIO` — il soggetto non è indicato. Il rifiuto arriva prima di leggere un
   dato, col parametro mancante nel contesto dell'errore.
+* `E_SOGGETTO_RUOLO_NON_TROVATO` — il ruolo chiesto è di un cliente che chi chiama non vede
+  (`script.fn_ruolo_in_perimetro`): mai i contatti del soggetto al posto dei suoi.
 
 ---
 
@@ -88,6 +90,7 @@ contatti di quel reparto e quelli senza reparto; quelli di un altro reparto rest
   `E_CONTATTI_SOGGETTO_OBBLIGATORIO`; con un soggetto valido le righe sono le stesse di prima.
 * 2026-11-25 — senza reparto contano tutti i contatti: prima il filtro scartava ogni contatto che ha un
   reparto.
+* 2026-12-26 — il ruolo fuori perimetro è un errore (`brief-be-fe-db-verifica-sicurezza-2026-12` §6.13).
 
 ---
 

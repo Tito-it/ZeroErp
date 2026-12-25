@@ -1,0 +1,100 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I GUARD CHE LEGGONO I FIGLI DEL RUOLO LEGGONO COME IL PROPRIETARIO
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.13 (S-5, D-VS-3, D-VS-11, D-VS-12).
+#
+# Cinque guard e un predicato leggono contatti, indirizzi o legami di conto: sotto policy
+# confonderebbero «non c'e'» con «non lo vedo» (rifiutando un soggetto che un contatto ce l'ha,
+# scrivendo un IBAN vuoto sul mandato, lasciando legare a un documento l'indirizzo del cliente
+# di un'altra azienda). Diventano SECURITY DEFINER col search_path fissato (§10.5); i corpi
+# nominano tutto per schema e non cambiano. Una funzione trigger DEFINER la monta solo il
+# proprietario (§11.8): via l'EXECUTE. Il predicato resta dell'app, senza PUBLIC.
+# Resta INVOKER pagamenti.trgfn_enti_incasso_emittente: il ruolo di un'azienda si vede sempre.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261226-08-alter-guard-figli-del-ruolo-definer-mctit.yaml
+
+  - changeSet:
+      id: 20261226-08-alter-guard-figli-del-ruolo-definer
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Cinque guard e un predicato che leggono i figli del ruolo diventano SECURITY DEFINER.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti() SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              REVOKE ALL ON FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti() FROM PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti() IS
+                'Un soggetto ha sempre almeno un contatto, di qualunque contesto: al COMMIT, il soggetto che un contatto lascia (cancellato, o passato a un altro soggetto) deve averne ancora uno, altrimenti E_SOGGETTO_NO_CONTATTI, col bersaglio SOGGETTO (script.fn_bersaglio_di_riga): l''operatore apre il soggetto e ne corregge i contatti. L''ultimo contatto si sostituisce nella stessa transazione; la cascata della cancellazione del soggetto non si giudica. Prende la riga del soggetto FOR NO KEY UPDATE prima di contare, cosi'' due cancellazioni concorrenti degli ultimi contatti si mettono in fila. La nascita del soggetto la giudica anagrafiche.trgfn_soggetti_guard_soggetto_contatti. SECURITY DEFINER: anagrafiche.contatti ha la row security, e il contatto rimasto puo'' essere del ruolo cliente di un''altra azienda.';
+
+              ALTER FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti() SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              REVOKE ALL ON FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti() FROM PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti() IS
+                'Il soggetto nasce con almeno un contatto, di qualunque contesto (soggetto, ruolo, istanza), anche senza recapiti. Si giudica al COMMIT della transazione che crea il soggetto, perche'' il soggetto si scrive prima dei suoi contatti; solleva E_SOGGETTO_NO_CONTATTI, col bersaglio SOGGETTO (script.fn_bersaglio_di_riga): l''operatore apre il soggetto e ne corregge i contatti. Dopo la nascita la regola la tiene anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, sul contatto che se ne va: una modifica del soggetto non paga un contatto cancellato altrove. SECURITY DEFINER: anagrafiche.contatti ha la row security, e il guard conta i contatti di ogni ruolo del soggetto.';
+
+              ALTER FUNCTION anagrafiche.trgfn_sepa_mandati_guard() SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              REVOKE ALL ON FUNCTION anagrafiche.trgfn_sepa_mandati_guard() FROM PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION anagrafiche.trgfn_sepa_mandati_guard() IS
+                'BEFORE INSERT OR UPDATE su pagamenti.sepa_mandati. Un mandato ATTIVO ha la data di attivazione (E_DATA_ERRATA, campo data_attivazione); l''UMR si salva senza spazi; iban_snapshot e'' l''IBAN del conto addebitato (soggetto_ruolo_conto_id), scritto qui a ogni scrittura: un valore mandato da fuori si sovrascrive. L''IBAN di un conto e il conto di un legame non cambiano, ma il mandato puo'' passare a un altro legame con lo stesso UMR, e lo snapshot lo segue: non e'' l''IBAN della firma. intestatario_snapshot resta il dato scritto da chi crea il mandato. SECURITY DEFINER: il legame del conto ha la row security, e un legame nascosto scriverebbe uno snapshot vuoto.';
+
+              ALTER FUNCTION acquisti.trgfn_acq_ordini_only_consegna_tipo_con() SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              REVOKE ALL ON FUNCTION acquisti.trgfn_acq_ordini_only_consegna_tipo_con() FROM PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION acquisti.trgfn_acq_ordini_only_consegna_tipo_con() IS
+                'Guard dell''ordine d''acquisto: l''indirizzo di consegna (indirizzo_consegna_id) e'' un indirizzo di ruolo di tipo Consegna (CON), altrimenti E_TIPO_INDIRIZZO. SECURITY DEFINER: anagrafiche.indirizzi ha la row security, e un indirizzo nascosto sembrerebbe di un altro tipo.';
+
+              ALTER FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli() SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              REVOKE ALL ON FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli() FROM PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli() IS
+                'Constraint trigger DEFERRABLE su anagrafiche.soggetti, AFTER UPDATE quando cambia la natura (tipo_soggetto_dettaglio_id): ogni ruolo del soggetto deve avere, a fine transazione, gli indirizzi obbligatori che il requisito chiede sulla natura nuova. Il requisito del ruolo dipende dalla natura (anagrafiche.fn_indirizzi_obbligatori_ruolo); il controllo e'' anagrafiche.fn_guard_indirizzi_obbligatori_ruolo, ruolo per ruolo in ordine di id (E_INDIRIZZO_OBBLIGATORIO_MANCANTE al primo mancante). Gli indirizzi che la natura nuova vieta li ferma prima anagrafiche.fn_check_cambio_natura_soggetto. SECURITY DEFINER: anagrafiche.indirizzi ha la row security, e il ruolo cliente di un''altra azienda sembrerebbe senza indirizzi.';
+
+              ALTER FUNCTION script.fn_indirizzo_documento_fuori_cliente(bigint,bigint,bigint,bigint) SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+              REVOKE ALL ON FUNCTION script.fn_indirizzo_documento_fuori_cliente(bigint,bigint,bigint,bigint) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION script.fn_indirizzo_documento_fuori_cliente(bigint,bigint,bigint,bigint) TO zeroerp_app;
+              COMMENT ON FUNCTION script.fn_indirizzo_documento_fuori_cliente(bigint,bigint,bigint,bigint) IS
+                'Il predicato «l''indirizzo del documento e'' del suo cliente?», sui valori: origine della riga (origine_indirizzo_id, origine_soggetto_ruolo_id) e cliente del documento (ruolo, istanza: script.fn_get_cliente_testata_documento). NULL = del cliente; altrimenti il motivo: ALTRO_CLIENTE (il ruolo della riga, o quello dell''indirizzo d''anagrafica, non e'' il ruolo del documento) o ALTRA_FORNITURA (l''indirizzo d''anagrafica e'' legato a un''istanza diversa da quella del documento, anche quando il documento non ne ha una: e'' la scelta di script.fn_resolve_indirizzo_documento, che con l''istanza NULL prende solo i generici). Una-tantum (le due origini NULL) e documento senza ruolo: sempre NULL. L''istanza dell''indirizzo d''anagrafica si legge viva. La usano vendite.trgfn_doc_indirizzi_guard_cliente, vendite.trgfn_doc_indirizzi_seguono_cliente e script.fn_check_indirizzi_documento_cliente: guard, cambio di cliente e motivo d''emissione non possono rispondere in due modi. SECURITY DEFINER: anagrafiche.indirizzi ha la row security, e l''indirizzo del cliente di un''altra azienda, nascosto, passerebbe per buono.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti() SECURITY INVOKER RESET search_path;
+              GRANT EXECUTE ON FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti() TO PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti() IS
+                'Un soggetto ha sempre almeno un contatto, di qualunque contesto: al COMMIT, il soggetto che un contatto lascia (cancellato, o passato a un altro soggetto) deve averne ancora uno, altrimenti E_SOGGETTO_NO_CONTATTI, col bersaglio SOGGETTO (script.fn_bersaglio_di_riga): l''operatore apre il soggetto e ne corregge i contatti. L''ultimo contatto si sostituisce nella stessa transazione; la cascata della cancellazione del soggetto non si giudica. Prende la riga del soggetto FOR NO KEY UPDATE prima di contare, cosi'' due cancellazioni concorrenti degli ultimi contatti si mettono in fila. La nascita del soggetto la giudica anagrafiche.trgfn_soggetti_guard_soggetto_contatti.';
+
+              ALTER FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti() SECURITY INVOKER RESET search_path;
+              GRANT EXECUTE ON FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti() TO PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_soggetto_contatti() IS
+                'Il soggetto nasce con almeno un contatto, di qualunque contesto (soggetto, ruolo, istanza), anche senza recapiti. Si giudica al COMMIT della transazione che crea il soggetto, perche'' il soggetto si scrive prima dei suoi contatti; solleva E_SOGGETTO_NO_CONTATTI, col bersaglio SOGGETTO (script.fn_bersaglio_di_riga): l''operatore apre il soggetto e ne corregge i contatti. Dopo la nascita la regola la tiene anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, sul contatto che se ne va: una modifica del soggetto non paga un contatto cancellato altrove.';
+
+              ALTER FUNCTION anagrafiche.trgfn_sepa_mandati_guard() SECURITY INVOKER RESET search_path;
+              GRANT EXECUTE ON FUNCTION anagrafiche.trgfn_sepa_mandati_guard() TO PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION anagrafiche.trgfn_sepa_mandati_guard() IS
+                'BEFORE INSERT OR UPDATE su pagamenti.sepa_mandati. Un mandato ATTIVO ha la data di attivazione (E_DATA_ERRATA, campo data_attivazione); l''UMR si salva senza spazi; iban_snapshot e'' l''IBAN del conto addebitato (soggetto_ruolo_conto_id), scritto qui a ogni scrittura: un valore mandato da fuori si sovrascrive. L''IBAN di un conto e il conto di un legame non cambiano, ma il mandato puo'' passare a un altro legame con lo stesso UMR, e lo snapshot lo segue: non e'' l''IBAN della firma. intestatario_snapshot resta il dato scritto da chi crea il mandato.';
+
+              ALTER FUNCTION acquisti.trgfn_acq_ordini_only_consegna_tipo_con() SECURITY INVOKER RESET search_path;
+              GRANT EXECUTE ON FUNCTION acquisti.trgfn_acq_ordini_only_consegna_tipo_con() TO PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION acquisti.trgfn_acq_ordini_only_consegna_tipo_con() IS NULL;
+
+              ALTER FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli() SECURITY INVOKER RESET search_path;
+              GRANT EXECUTE ON FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli() TO PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli() IS
+                'Constraint trigger DEFERRABLE su anagrafiche.soggetti, AFTER UPDATE quando cambia la natura (tipo_soggetto_dettaglio_id): ogni ruolo del soggetto deve avere, a fine transazione, gli indirizzi obbligatori che il requisito chiede sulla natura nuova. Il requisito del ruolo dipende dalla natura (anagrafiche.fn_indirizzi_obbligatori_ruolo); il controllo e'' anagrafiche.fn_guard_indirizzi_obbligatori_ruolo, ruolo per ruolo in ordine di id (E_INDIRIZZO_OBBLIGATORIO_MANCANTE al primo mancante). Gli indirizzi che la natura nuova vieta li ferma prima anagrafiche.fn_check_cambio_natura_soggetto.';
+
+              ALTER FUNCTION script.fn_indirizzo_documento_fuori_cliente(bigint,bigint,bigint,bigint) SECURITY INVOKER RESET search_path;
+              GRANT EXECUTE ON FUNCTION script.fn_indirizzo_documento_fuori_cliente(bigint,bigint,bigint,bigint) TO PUBLIC, zeroerp_app;
+              COMMENT ON FUNCTION script.fn_indirizzo_documento_fuori_cliente(bigint,bigint,bigint,bigint) IS
+                'Il predicato «l''indirizzo del documento e'' del suo cliente?», sui valori: origine della riga (origine_indirizzo_id, origine_soggetto_ruolo_id) e cliente del documento (ruolo, istanza: script.fn_get_cliente_testata_documento). NULL = del cliente; altrimenti il motivo: ALTRO_CLIENTE (il ruolo della riga, o quello dell''indirizzo d''anagrafica, non e'' il ruolo del documento) o ALTRA_FORNITURA (l''indirizzo d''anagrafica e'' legato a un''istanza diversa da quella del documento, anche quando il documento non ne ha una: e'' la scelta di script.fn_resolve_indirizzo_documento, che con l''istanza NULL prende solo i generici). Una-tantum (le due origini NULL) e documento senza ruolo: sempre NULL. ⚠️ L''istanza dell''indirizzo d''anagrafica si legge viva. La usano vendite.trgfn_doc_indirizzi_guard_cliente, vendite.trgfn_doc_indirizzi_seguono_cliente e script.fn_check_indirizzi_documento_cliente: guard, cambio di cliente e motivo d''emissione non possono rispondere in due modi. Brief: brief-db-indirizzi-documento-seguono-il-cliente (D-1, §7.2 c).';

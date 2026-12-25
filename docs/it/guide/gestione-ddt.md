@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -448,7 +448,9 @@ Il cliente di un DDT è un **billing account**, cioè una fornitura di un
 cliente. Destinatario e utility sono copie di ciò che il billing account già
 dice: se il cliente c'è, li scrive il database dal billing account, e un valore
 diverso viene rifiutato. Senza cliente il destinatario si sceglie liberamente:
-è il deposito o il terzista.
+è il deposito o il terzista. Non può però essere il **cliente di un'azienda** che
+l'operatore non vede: ne prenderebbe l'indirizzo sbagliato, e il database lo
+rifiuta (`E_PADRE_INESISTENTE`, sul destinatario).
 
 * **In bozza** cliente e destinatario si scelgono, si cambiano e si tolgono.
 * **All'emissione** il cliente è obbligatorio se la causale di trasporto manda
