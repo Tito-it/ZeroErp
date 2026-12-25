@@ -24,6 +24,8 @@ DECLARE
   -- Il valore della fonte: la colonna fonte_quantita_attesa (gemella su
   -- offerte_commerciali_eccezioni, stesso tipo).
   v_fonte_val           vendite.contratti_righe.fonte_quantita_attesa%TYPE := NULL;
+  -- La fonte cambia in questo UPDATE.
+  v_fonte_cambiata      boolean := false;
 
   -- La data del documento, letta dalla testata.
   v_data_doc     date;
@@ -68,6 +70,9 @@ BEGIN
   IF TG_NARGS >= 2 AND TG_ARGV[1] IS NOT NULL AND TG_ARGV[1] <> '' THEN
     v_fonte_col := TG_ARGV[1];
     v_fonte_val := to_jsonb(NEW) ->> v_fonte_col;
+    IF TG_OP = 'UPDATE' THEN
+      v_fonte_cambiata := v_fonte_val IS DISTINCT FROM (to_jsonb(OLD) ->> v_fonte_col);
+    END IF;
   END IF;
 
   --------------------------------------------------------------------
@@ -85,12 +90,16 @@ BEGIN
   END IF;
 
   --------------------------------------------------------------------
-  -- short-circuit: solo su UPDATE dove nessun input operativo e' cambiato.
+  -- short-circuit: solo su UPDATE dove nessun input e' cambiato. L'articolo
+  -- e' un input: unita' e fattore sono i suoi. Lo e' anche la fonte: chi
+  -- passa alla quantita' fissa deve scriverla.
   --------------------------------------------------------------------
   IF TG_OP = 'UPDATE'
      AND NEW.qta_operativa    IS NOT DISTINCT FROM OLD.qta_operativa
      AND NEW.uom_operativa_id IS NOT DISTINCT FROM OLD.uom_operativa_id
-     AND NEW.factor_to_base   IS NOT DISTINCT FROM OLD.factor_to_base THEN
+     AND NEW.factor_to_base   IS NOT DISTINCT FROM OLD.factor_to_base
+     AND NEW.articolo_id      IS NOT DISTINCT FROM OLD.articolo_id
+     AND NOT v_fonte_cambiata THEN
     RETURN NEW;
   END IF;
 
@@ -113,6 +122,19 @@ BEGIN
       'table',  TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
       'column', 'qta_operativa'
     );
+  END IF;
+
+  --------------------------------------------------------------------
+  -- 0-bis) L'articolo cambia: unita' e fattore erano la fotografia
+  --    dell'articolo di prima. Si rileggono tutti e due da quello nuovo
+  --    (passi 1 e 3), salvo l'unita' che la stessa istruzione cambia: quella
+  --    l'ha scelta chi scrive.
+  --------------------------------------------------------------------
+  IF TG_OP = 'UPDATE'
+     AND NEW.articolo_id      IS DISTINCT FROM OLD.articolo_id
+     AND NEW.uom_operativa_id IS NOT DISTINCT FROM OLD.uom_operativa_id THEN
+    NEW.uom_operativa_id := NULL;
+    NEW.factor_to_base   := NULL;
   END IF;
 
   --------------------------------------------------------------------
@@ -250,7 +272,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_qta_from_operativa()
-IS 'Calcola quantita (unita'' base) da qta_operativa per il fattore: quantita e'' una colonna calcolata, la scrive solo questo trigger. Il fattore e'' quello scritto sulla riga (factor_to_base: la fotografia, anche quella copiata da un documento sorgente), altrimenti il fattore alla data del documento, e senza fattore la riga e'' rifiutata (script.fn_fattore_uom_alla_data, E_UOM_MISSING). Se un UPDATE cambia l''unita'' e non il fattore, il fattore si rilegge. Le regole della quantita'' della mappatura alla data (catalogo.fn_uom_operativa_alla_data): intera (E_QTA_OPERATIVA_NON_INTERA), al massimo max_decimals decimali (E_QTA_OPERATIVA_DECIMALI), a passi di qty_step (E_QTA_OPER_STEP_INVALIDO). Unita'' operativa NULL = l''unita'' base dell''articolo. Con qta_operativa NULL: E_QTA_MISSING. TG_ARGV: [0] fill_factor_to_base (scrive il fattore usato se la riga non l''ha); [1] la colonna della fonte della quantita'' (vuota se la tabella non ce l''ha): con una fonte a valle (script.fn_fonte_porta_quantita = false) quantita vale NULL; [2] la tabella della testata, [3] la colonna della riga che la punta, [4] la colonna data della testata (la data del documento). Senza [2]-[4]: E_SCRIPT_CHIAMATA_NON_VALIDA. Se la testata non si vede (o non c''e'') non calcola niente: parlano la RLS o la FK. Su UPDATE non fa niente se qta_operativa, unita'' e fattore non cambiano.';
+IS 'Calcola quantita (unita'' base) da qta_operativa per il fattore: quantita e'' una colonna calcolata, la scrive solo questo trigger. Il fattore e'' quello scritto sulla riga (factor_to_base: la fotografia, anche quella copiata da un documento sorgente), altrimenti il fattore alla data del documento, e senza fattore la riga e'' rifiutata (script.fn_fattore_uom_alla_data, E_UOM_MISSING). Se un UPDATE cambia l''unita'' e non il fattore, il fattore si rilegge. Se cambia l''articolo e non l''unita'', si rileggono tutti e due: unita'' base e fattore dell''articolo nuovo; un''unita'' cambiata nella stessa istruzione si rispetta. Le regole della quantita'' della mappatura alla data (catalogo.fn_uom_operativa_alla_data): intera (E_QTA_OPERATIVA_NON_INTERA), al massimo max_decimals decimali (E_QTA_OPERATIVA_DECIMALI), a passi di qty_step (E_QTA_OPER_STEP_INVALIDO). Unita'' operativa NULL = l''unita'' base dell''articolo. Con qta_operativa NULL: E_QTA_MISSING. TG_ARGV: [0] fill_factor_to_base (scrive il fattore usato se la riga non l''ha); [1] la colonna della fonte della quantita'' (vuota se la tabella non ce l''ha): con una fonte a valle (script.fn_fonte_porta_quantita = false) quantita vale NULL; [2] la tabella della testata, [3] la colonna della riga che la punta, [4] la colonna data della testata (la data del documento). Senza [2]-[4]: E_SCRIPT_CHIAMATA_NON_VALIDA. Se la testata non si vede (o non c''e'') non calcola niente: parlano la RLS o la FK. Su UPDATE non fa niente se articolo, qta_operativa, unita'', fattore e fonte non cambiano.';
 ```
 
 </div>

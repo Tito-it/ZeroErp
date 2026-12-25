@@ -18,6 +18,7 @@
 > • [vendite.fn_offerta_eccezione_componenti_preview](/dbzero/vendite/funzioni/fn_offerta_eccezione_componenti_preview) — preview read-only per il drawer
 > • [vendite.fn_push_offerta_a_contratto](/dbzero/vendite/funzioni/fn_push_offerta_a_contratto) — copia i componenti su contratti_righe_componenti al push
 > • [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — guard del prezzo in attesa, montato con `('eccezione_offerta_id', 'COMPONENTE')`
+> • [vendite.trgfn_componenti_guard_riga_con_prezzo](/dbzero/vendite/funzioni/trgfn_componenti_guard_riga_con_prezzo) — niente componenti sotto un'adesione o un'esclusione
 > • [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — guard BoM
 > • [script.trgfn_componenti_ricalcola_padre](/dbzero/script/funzioni/trgfn_componenti_ricalcola_padre) — aggiorna prezzo eccezione padre
 > • [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — calcola quantita componente
@@ -84,6 +85,7 @@ componenti con una singola INSERT senza conversioni di colonne.
 | Trigger | Timing | Fase | Funzione |
 |---|---|---|---|
 | `_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-05) | BEFORE INS/UPD/DLT | `_a05_` | `vendite.trgfn_doc_righe_lock_fuori_bozza('OFFERTA', 'eccezione_offerta_id', 'BOZZA', 'RIGA')` |
+| `_a10_ammessi_iu` | BEFORE INS, UPD OF `eccezione_offerta_id` | `_a10_` | `vendite.trgfn_componenti_guard_riga_con_prezzo` |
 | `_a10_guard_bom_coerenza_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_guard_coerenza_bom` |
 | `_a10_guard_obbl_ud` | BEFORE UPD/DLT | `_a10_` | `script.trgfn_componenti_guard_obbligatorio` |
 | `_a10_pending_upd` | BEFORE UPD | `_a10_` | `script.trgfn_righe_guard_pending('eccezione_offerta_id', 'COMPONENTE')` |

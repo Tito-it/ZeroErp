@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -594,10 +594,33 @@ Chi lo accende e chi lo spegne:
 
 | Verso    | Chi                                                                  | Quando                                |
 | -------- | -------------------------------------------------------------------- | ------------------------------------- |
-| Acceso   | L'admin                                                              | Quando vuole forzare un cambio        |
+| Acceso   | Nessun gesto dell'applicazione                                        | Vedi sotto                            |
 | Spento   | Cambio password, reset password dimenticata, attivazione di un invito | Quando la persona sceglie la password |
 
-L'invito **non** lo accende: la password la sceglie la persona nell'attivazione stessa.
+**Perché nessuno lo accende.** L'obbligo serve a un caso solo: la password di una persona l'ha
+scelta **qualcun altro**, e quindi la conoscono in due. Al primo accesso la persona la cambia e
+torna a conoscerla solo lei. In Zero ERP quel caso non c'è, perché nessuno sceglie la password di
+un altro:
+
+| Situazione | Chi sceglie la password |
+| ---------- | ----------------------- |
+| Utente nuovo | La persona, dal link dell'invito: l'account nasce senza una password utilizzabile ([Invito operatore](#invito-operatore)) |
+| Password dimenticata | La persona, dal link monouso del reset ([Reset password dimenticata](#reset-password-dimenticata)) |
+| Iscrizione da sé di un cliente | La persona, quando conferma la domanda dal link ricevuto per email |
+| Primo amministratore di un'installazione | La persona che lancia il comando, che è chi diventerà amministratore |
+
+L'amministratore crea l'utenza, la invita, la blocca e la sblocca, ma non ha un gesto per
+impostarne la password. Per questo l'invito **non** accende l'obbligo: la password la sceglie la
+persona nell'attivazione stessa.
+
+Il meccanismo resta pronto. Se un giorno nasce un gesto con cui qualcuno imposta la password di
+un altro, quel gesto accende l'obbligo con
+[script.fn_imposta_deve_cambiare_password](/dbzero/script/funzioni/fn_imposta_deve_cambiare_password),
+e tutto il resto (login, cancello, pagina del cambio) funziona già.
+
+Le password degli utenti di sviluppo (`dev.*`) le genera il comando che li prepara, e lì l'obbligo
+resta spento: servono agli accessi automatici delle prove, che si fermerebbero sulla richiesta di
+cambio. Quel comando in produzione è rifiutato.
 
 ### Cambio password volontario
 

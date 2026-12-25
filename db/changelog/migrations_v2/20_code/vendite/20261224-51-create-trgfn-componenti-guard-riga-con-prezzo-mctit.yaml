@@ -1,0 +1,117 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NIENTE COMPONENTI SOTTO UNA RIGA SENZA PREZZO PROPRIO
+#   vendite.trgfn_componenti_guard_riga_con_prezzo + trigger su
+#   vendite.contratti_righe_componenti e vendite.offerte_commerciali_eccezioni_componenti
+#   Brief: brief-db-revisione-script, Q-S-11 (D-4, Tid 2026-12-20).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il prezzo di un kit e' la somma dei suoi componenti, e lo scrive sul padre
+#   script.fn_ricalcola_prezzo_padre_da_componenti. Sotto un'ADESIONE o
+#   un'ESCLUSIONE quel prezzo non ci puo' stare (i CHECK
+#   chk_*_prezzo_per_tipo_eccezione): la regola la tenevano solo gli init, e un
+#   inserimento diretto finiva in un 23514 grezzo o in un errore
+#   sull'esclusione che parla d'altro.
+#
+# -- LA REGOLA ------------------------------------------------------------
+#   Il padre non porta un prezzo proprio (vendite.fn_tipo_eccezione_porta_prezzo)
+#   => E_DOC_COMPONENTE_RIGA_SENZA_PREZZO (DATO_ERRATO).
+#   Il tipo di eccezione e' immutabile (trigger _a03_ sulle due righe padre): si
+#   giudica solo quando il componente nasce o cambia padre, e non serve lucchetto.
+#   Il nome mette il trigger prima della coerenza con la distinta: su queste
+#   righe il motivo e' il tipo, non la voce scelta.
+#
+# -- SECURITY INVOKER -----------------------------------------------------
+#   Il padre che chi scrive non vede non da' nessun giudizio qui: la policy del
+#   componente passa dalla riga padre, e rifiuta lei.
+#
+#   Rollback: DROP dei due trigger e della funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261224-51-create-trgfn-componenti-guard-riga-con-prezzo-mctit.yaml
+
+  - changeSet:
+      id: 20261224-51-create-trgfn-componenti-guard-riga-con-prezzo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.trgfn_componenti_guard_riga_con_prezzo e i suoi due montaggi: un componente sotto una riga
+        ADESIONE o ESCLUSIONE e' rifiutato con E_DOC_COMPONENTE_RIGA_SENZA_PREZZO. Brief:
+        brief-db-revisione-script, Q-S-11 (D-4).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_componenti_guard_riga_con_prezzo()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: un componente di kit esiste solo sotto una riga che porta un prezzo
+              --   proprio.
+              --   TG_ARGV[0]: tabella della riga padre (schema della tabella del componente)
+              --   TG_ARGV[1]: colonna del componente che la punta
+              DECLARE
+                  -- L'id della riga padre: le due tabelle padre hanno lo stesso tipo di chiave.
+                  v_padre_id vendite.contratti_righe.id%TYPE := (to_jsonb(NEW) ->> TG_ARGV[1])::bigint;
+                  v_tipo     vendite.contratti_righe.tipo_eccezione%TYPE;
+              BEGIN
+                  EXECUTE format('SELECT r.tipo_eccezione FROM %I.%I r WHERE r.id = $1',
+                                 TG_TABLE_SCHEMA, TG_ARGV[0])
+                     INTO v_tipo
+                    USING v_padre_id;
+
+                  -- Riga padre che non c'e' o che chi scrive non vede: tipo NULL, e parlano la
+                  -- chiave esterna o la RLS.
+                  IF vendite.fn_tipo_eccezione_porta_prezzo(v_tipo) IS FALSE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', TG_NAME::text, 'E_DOC_COMPONENTE_RIGA_SENZA_PREZZO',
+                          jsonb_build_object(
+                              'campo',          TG_ARGV[1],
+                              'tabella',        TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                              'riga_padre_id',  v_padre_id,
+                              'tipo_eccezione', v_tipo,
+                              'componente_id',  NEW.componente_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_componenti_guard_riga_con_prezzo() IS
+                'Guard BEFORE INSERT OR UPDATE della colonna che punta la riga padre, fascia _a10_, sui componenti dei kit di contratto e offerta: un componente esiste solo sotto una riga che porta un prezzo proprio (vendite.fn_tipo_eccezione_porta_prezzo). Sotto un''ADESIONE o un''ESCLUSIONE: E_DOC_COMPONENTE_RIGA_SENZA_PREZZO (DATO_ERRATO). Il prezzo del kit e'' la somma dei componenti, e quelle righe un prezzo non lo possono avere (i CHECK chk_contrighe_prezzo_per_tipo_eccezione e chk_offerte_eccezioni_prezzo_per_tipo_eccezione). Il tipo della riga padre e'' immutabile, quindi non si rigiudica quando cambia altro. Parla prima di script.trgfn_componenti_guard_coerenza_bom. Se la riga padre non si vede o non c''e'' non giudica: parlano la RLS o la chiave esterna. TG_ARGV: [0] la tabella della riga padre, [1] la colonna che la punta. Contesto: campo, tabella, riga_padre_id, tipo_eccezione, componente_id. SECURITY INVOKER.';
+
+              CREATE TRIGGER trg_contratti_righe_componenti_a10_ammessi_ins_upd
+                BEFORE INSERT OR UPDATE OF riga_contratto_id ON vendite.contratti_righe_componenti
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_componenti_guard_riga_con_prezzo('contratti_righe', 'riga_contratto_id');
+
+              COMMENT ON TRIGGER trg_contratti_righe_componenti_a10_ammessi_ins_upd ON vendite.contratti_righe_componenti IS
+                'Niente componenti sotto una riga senza prezzo proprio, ADESIONE o ESCLUSIONE: vendite.trgfn_componenti_guard_riga_con_prezzo.';
+
+              CREATE TRIGGER trg_offerte_commerciali_eccezioni_componenti_a10_ammessi_iu
+                BEFORE INSERT OR UPDATE OF eccezione_offerta_id ON vendite.offerte_commerciali_eccezioni_componenti
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_componenti_guard_riga_con_prezzo('offerte_commerciali_eccezioni', 'eccezione_offerta_id');
+
+              COMMENT ON TRIGGER trg_offerte_commerciali_eccezioni_componenti_a10_ammessi_iu ON vendite.offerte_commerciali_eccezioni_componenti IS
+                'Niente componenti sotto una riga senza prezzo proprio, ADESIONE o ESCLUSIONE: vendite.trgfn_componenti_guard_riga_con_prezzo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_contratti_righe_componenti_a10_ammessi_ins_upd ON vendite.contratti_righe_componenti;
+              DROP TRIGGER IF EXISTS trg_offerte_commerciali_eccezioni_componenti_a10_ammessi_iu ON vendite.offerte_commerciali_eccezioni_componenti;
+              DROP FUNCTION IF EXISTS vendite.trgfn_componenti_guard_riga_con_prezzo();
