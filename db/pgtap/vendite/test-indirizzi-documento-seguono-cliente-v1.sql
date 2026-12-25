@@ -37,7 +37,7 @@
 --
 -- Indice test (1..18):
 --   STRUTTURA
---    1) slot di default: CON su cinque ambiti, ripiego FATT; FATTURE e ACQUISTI_DDT senza
+--    1) slot di default: CON su cinque ambiti, ripiego FATT; FATTURA senza, col ripiego DOMFISC sulla FATT; DDT_ACQUISTO senza
 --    2) il guard d'origine sulle sei *_indirizzi, il cambio di cliente sulle quattro testate
 --    3) i sei gate chiamano la check, i due creatori il building block (sulla forma)
 --   IL PREDICATO
@@ -147,14 +147,17 @@ SELECT id AS prev_a FROM p;
 -- STRUTTURA
 -- ============================================================
 SELECT is(
-    (SELECT string_agg(a.ambito || ':' || t.codice_interno || '>' || r.codice_interno, ', ' ORDER BY a.ambito)
+    (SELECT string_agg(CASE WHEN a.slot_default THEN '' ELSE '(non di default) ' END
+                       || a.ambito || ':' || t.codice_interno || '>' || r.codice_interno, ', ' ORDER BY a.ambito)
        FROM config.tipi_indirizzi_allowed a
        JOIN config.tipi_indirizzi t ON t.id = a.tipo_indirizzo_id
        LEFT JOIN config.tipi_indirizzi r ON r.id = a.ripiego_tipo_indirizzo_id
-      WHERE a.slot_default),
+      WHERE a.slot_default OR a.ripiego_tipo_indirizzo_id IS NOT NULL),
+    -- rev 2026-12-25 (brief-db-revisione-script, Q-S-6, D-IN-2): la fattura non ha slot di
+    --   default, ma la fatturazione ripiega sul domicilio fiscale
     -- rev 2026-10-20 (2d, G-6): gli ambiti sono i codici delle sorgenti
-    'CONTRATTO:CON>FATT, DDT_VENDITA:CON>FATT, OFFERTA_COMMERCIALE:CON>FATT, ORDINE_VENDITA:CON>FATT, PREVENTIVO:CON>FATT',
-    '1) slot di default CON, ripiego FATT, su cinque ambiti; fattura e DDT d''acquisto senza');
+    'CONTRATTO:CON>FATT, DDT_VENDITA:CON>FATT, (non di default) FATTURA:FATT>DOMFISC, OFFERTA_COMMERCIALE:CON>FATT, ORDINE_VENDITA:CON>FATT, PREVENTIVO:CON>FATT',
+    '1) slot di default CON, ripiego FATT, su cinque ambiti; fattura senza slot di default, col ripiego DOMFISC; DDT d''acquisto senza');
 
 SELECT is(
     (SELECT string_agg(c.relname || '.' || t.tgname, ', ' ORDER BY c.relname)

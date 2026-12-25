@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -561,7 +561,8 @@ domini di vendita, ma con una specificità: l'indirizzo di **consegna** (tipo
 Come funziona:
 
 * alla creazione, il sistema **auto-assegna** l'indirizzo di consegna di default
-  del cliente (indirizzo di ruolo `CON`, con fallback `FATT`), best-effort;
+  del cliente (la consegna, `CON`; se manca, la fatturazione, `FATT`). Se il
+  cliente non ha né l'una né l'altra lo slot resta vuoto, senza errore;
 * l'operatore può cambiarlo dal pannello indirizzi: sceglierne uno
   dall'anagrafica del cliente ("usa questo") o inserire un **indirizzo libero**
   una-tantum;

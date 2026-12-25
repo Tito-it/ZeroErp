@@ -31,6 +31,10 @@
 #                                            convenzione soggetto-ruolo, e resta.
 #   La preCondition ferma il ritiro se una funzione o una policy del database ne nomina
 #   ancora uno: le funzioni BEGIN ATOMIC le fermerebbe gia' pg_depend, le plpgsql no.
+#   ⚠️ Rev 2026-12-25 (solo la preCondition, che non entra nel checksum): resta fuori dal
+#     conteggio vendite.fn_chiudi_versioni_listino_scadute. La ritira 90_end/20261216-57,
+#     che da zero gira DOPO questa fase: qui e' ancora viva e nomina un adattatore, ma
+#     nessuno la chiama. Sui database gia' migrati era sparita prima.
 # La rollback ricrea gli undici com'erano (vivo di dbdev), col COMMENT e il GRANT.
 # comment-al-presente: ammesso — i COMMENT stanno solo nella rollback, che rimette il testo trovato.
 # ------------------------------------------------------------
@@ -58,6 +62,7 @@ databaseChangeLog:
                        WHERE p.prokind IN ('f', 'p')
                          AND n.nspname NOT IN ('pg_catalog', 'information_schema')
                          AND p.proname !~ '^fn_scope_ef_whitelist_via_'
+                         AND (n.nspname, p.proname) <> ('vendite', 'fn_chiudi_versioni_listino_scadute')
                          AND pg_catalog.pg_get_functiondef(p.oid)
                              ~ '\mfn_scope_ef_whitelist_via_(commessa|contratto|ddt|fattura|listino_versione|lotto|magazzino|offerta|ordine|preventivo|reso)\M')
                    + (SELECT count(*)

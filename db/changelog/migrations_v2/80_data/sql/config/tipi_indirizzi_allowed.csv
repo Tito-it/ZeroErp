@@ -13,7 +13,7 @@ DDT_VENDITA,10,true,true,true,8
 CONTRATTO,8,false,true,false,NULL
 CONTRATTO,10,false,true,true,8
 CONTRATTO,9,false,true,false,NULL
-FATTURA,8,true,true,false,NULL
+FATTURA,8,true,true,false,2
 FATTURA,10,false,true,false,NULL
 FATTURA,9,false,true,false,NULL
 FATTURA,1,false,true,false,NULL

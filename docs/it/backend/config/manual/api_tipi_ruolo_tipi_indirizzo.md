@@ -4,7 +4,8 @@
 CRUD admin per la matrice `config.tipi_ruolo_tipi_indirizzo`, che definisce
 quali tipi di indirizzo sono ammessi (e obbligatori) per ciascun tipo ruolo.
 La matrice governa la validazione indirizzi nella creazione soggetti, clienti
-e fornitori, e supporta il fallback automatico per tipi indirizzo mancanti.
+e fornitori: dice anche con quale altro tipo si soddisfa un obbligatorio (il fallback).
+Non dice quale indirizzo usare quando se ne cerca uno.
 
 ## Contesto
 - Schema DB: `config`
@@ -64,7 +65,8 @@ Tutti gli endpoint sono riservati agli amministratori (`AdminAPIView` → `IsAdm
 - `tipo_indirizzo_id` (int, obbligatorio)
 - `obbligatorio` (bool, opzionale, default DB `false`)
 - `fallback_tipo_indirizzo_id` (int, opzionale, nullable) — FK a
-  `config.tipi_indirizzi`, tipo indirizzo da usare come fallback.
+  `config.tipi_indirizzi`, il tipo che soddisfa la riga al posto del suo. Conta solo
+  sulle righe obbligatorie.
   CHECK: non puo' essere uguale a `tipo_indirizzo_id` stesso.
 - `attivo` (bool, opzionale, default DB `true`)
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_search_detail`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,7 +19,7 @@
 > * [script.fn_search_soggetti_universale](/dbzero/script/funzioni/fn_search_soggetti_universale) — il primo livello, la lista
 > * [script.fn_predicato_soggetto_ruolo_visibile](/dbzero/script/funzioni/fn_predicato_soggetto_ruolo_visibile) — la regola unica di chi si vede, con la lista
 > * [script.fn_get_entita_ruolo_detail](/dbzero/script/funzioni/fn_get_entita_ruolo_detail) — i dati dell'entità per gli altri ruoli
-> * [script.fn_get_indirizzo](/dbzero/script/funzioni/fn_get_indirizzo) — l'indirizzo del soggetto ruolo
+> * [script.fn_trova_indirizzo](/dbzero/script/funzioni/fn_trova_indirizzo) — quale indirizzo del soggetto ruolo si mostra
 
 ---
 
@@ -80,13 +80,15 @@ si vede:
 
 * **Cliente**: una riga per ogni cliente del soggetto ruolo, con billing account, istanza e utility, lo stato del
   cliente (codice interno, descrizione, macro-stato), le date del rapporto e l'indirizzo. L'indirizzo è quello
-  dell'istanza; se l'istanza non ne ha, quello di residenza del soggetto ruolo. Le righe sono ordinate per utility e
+  dell'istanza; se l'istanza non ne ha, quello del soggetto ruolo. Le righe sono ordinate per utility e
   stato, e il filtro per utility le restringe.
-* **Fornitore**: una riga per fornitore, con il codice, se è attivo e l'indirizzo della sede operativa.
-* **Ogni altro ruolo**: una riga sola col soggetto ruolo e l'indirizzo di residenza; i dati propri dell'entità (azienda,
+* **Fornitore**: una riga per fornitore, con il codice, se è attivo e l'indirizzo.
+* **Ogni altro ruolo**: una riga sola col soggetto ruolo e l'indirizzo; i dati propri dell'entità (azienda,
   vettore, banca…) li dà `script.fn_get_entita_ruolo_detail`, e stanno accanto alle righe, non dentro.
 
-Dove l'indirizzo non si trova, la riga porta un testo vuoto.
+**L'indirizzo del soggetto ruolo** è il primo che c'è fra residenza, sede legale e domicilio fiscale; per il fornitore la
+sede operativa sta davanti. Così una persona mostra dove abita e una società, che non ha una residenza, la sua sede.
+Ogni tipo si cerca sul ruolo e poi sul soggetto. Se non se ne trova nessuno, la riga porta un testo vuoto.
 
 Per un ruolo nuovo con righe sue basta un ramo nuovo; se il ruolo ha una sua entità, la si dichiara nel catalogo, e la
 regola di chi si vede la legge da lì.
@@ -109,6 +111,7 @@ I tre controlli sul tipo di ruolo li fa la regola unica, gli stessi della lista.
 * `db/pgtap/script/test-search-regola-unica-visibile-v1.sql`: la regola di chi si vede per cliente, fornitore e
   vettore, e che i rami cliente e fornitore leggono le tabelle che il catalogo dichiara.
 * `db/pgtap/script/test-search-scope-interno-v1.sql`: il perimetro dei clienti sotto le policy.
+* `db/pgtap/script/test-catena-indirizzo-unica-v1.sql`: l'indirizzo mostrato per una società cliente e fornitore.
 * Backend: `backend/apps/core/tests/db/test_search_detail_non_trovato_db.py`, il 404 sul «non c'è».
 
 ---
@@ -118,6 +121,8 @@ I tre controlli sul tipo di ruolo li fa la regola unica, gli stessi della lista.
 * 2026-10-08 — il perimetro dei clienti passa alle policy, e «non c'è» diventa una risposta vuota invece di un errore.
 * 2026-10-10 — esce il parametro degli emittenti, che dal 2026-10-08 non si leggeva più; la regola di chi si vede
   diventa la stessa della lista, letta dal catalogo dei ruoli.
+* 2026-12-25 — l'indirizzo si cerca in un elenco di tipi. Prima si chiedeva la sola residenza, o la sede operativa per il
+  fornitore, e una società usciva senza indirizzo.
 
 ---
 

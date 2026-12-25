@@ -1,22 +1,22 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_resolve_indirizzo_documento`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
 > * [anagrafiche.indirizzi](/dbzero/anagrafiche/tabelle/indirizzi) — il layer del ruolo, con gli indirizzi per istanza
-> * [anagrafiche.indirizzi_soggetti](/dbzero/anagrafiche/tabelle/indirizzi_soggetti) — il layer del soggetto, il ripiego
+> * [anagrafiche.indirizzi_soggetti](/dbzero/anagrafiche/tabelle/indirizzi_soggetti) — il layer del soggetto, l'ultimo livello
 > * [config.tipi_ruolo_tipi_indirizzo](/dbzero/config/tabelle/tipi_ruolo_tipi_indirizzo) — la matrice dei tipi ammessi e obbligatori per ruolo
 >
 > Approfondimento funzioni:
 >
+> * [script.fn_trova_indirizzo](/dbzero/script/funzioni/fn_trova_indirizzo) — la regola: quale indirizzo risponde
+> * [script.fn_resolve_indirizzo_slot](/dbzero/script/funzioni/fn_resolve_indirizzo_slot) — lo slot di un documento, col suo ripiego
 > * [script.fn_snapshot_indirizzo](/dbzero/script/funzioni/fn_snapshot_indirizzo) — compone la fotografia dal layer del ruolo
 > * [script.fn_snapshot_indirizzo_soggetto](/dbzero/script/funzioni/fn_snapshot_indirizzo_soggetto) — compone la fotografia dal layer del soggetto
-> * [vendite.fn_snapshot_indirizzi_fattura](/dbzero/vendite/funzioni/fn_snapshot_indirizzi_fattura) — gli indirizzi della fattura
 > * [vendite.fn_snapshot_intestazione_fattura](/dbzero/vendite/funzioni/fn_snapshot_intestazione_fattura) — l'intestazione della fattura
-> * [vendite.fn_doc_indirizzo_default](/dbzero/vendite/funzioni/fn_doc_indirizzo_default) — l'indirizzo proposto sugli altri documenti
 > * [script.fn_indirizzo_documento_fuori_cliente](/dbzero/script/funzioni/fn_indirizzo_documento_fuori_cliente) — dice se un indirizzo del documento è ancora del suo cliente, con la stessa scelta per istanza
 >
 > Guide:
@@ -30,9 +30,9 @@
 Dice da dove prende l'indirizzo di un certo tipo un documento intestato a un soggetto, e ne restituisce la fotografia
 con la sua origine.
 
-È la catena unica di risoluzione degli indirizzi dei documenti: la stessa regola serve alla fattura e ai documenti
-fratelli, e una regola scritta due volte è una regola che diverge. La usano le funzioni che fotografano gli indirizzi
-della fattura, quella che propone l'indirizzo sugli altri documenti, e il backend.
+Dove cercare lo dice `script.fn_trova_indirizzo`; questa funzione ne chiede **un tipo solo** e aggiunge la fotografia. La
+usano `script.fn_resolve_indirizzo_slot`, che prova anche il ripiego dello slot, e
+`vendite.fn_snapshot_intestazione_fattura`, che cerca la sede legale dell'emittente.
 
 ---
 
@@ -42,7 +42,7 @@ della fattura, quella che propone l'indirizzo sugli altri documenti, e il backen
 layer RUOLO      →  se c'è, vince
    ├─ indirizzo dell'ISTANZA del documento   ← ha la precedenza
    └─ indirizzo generico del ruolo
-layer SOGGETTO   →  ripiego
+layer SOGGETTO   →  se il ruolo non ce l'ha
 ```
 
 Il layer non è uno solo, ed è l'errore più comune su quest'area. Chi legge il solo layer del ruolo risponde «nessun
@@ -91,6 +91,8 @@ La fotografia non si compone mai a mano: la fanno le due funzioni di fotografia,
 
 ### Codici errore
 
+I parametri li controlla `script.fn_trova_indirizzo`, e nel diario degli errori compare il suo nome.
+
 * `E_VALIDAZIONE` — ruolo assente o non positivo, istanza non positiva, tipo vuoto.
 * `E_CONFIG_MANCANTE` — il tipo d'indirizzo non è nel vocabolario.
 
@@ -98,7 +100,8 @@ La fotografia non si compone mai a mano: la fanno le due funzioni di fotografia,
 
 ### Test
 
-* `test-snapshot-indirizzi-fattura-v1.sql` — la catena nella fotografia degli indirizzi della fattura.
+* `db/pgtap/vendite/test-snapshot-indirizzi-fattura-v1.sql` — la fotografia degli indirizzi della fattura, dai due layer.
+* `db/pgtap/script/test-catena-indirizzo-unica-v1.sql` — la regola che sceglie l'indirizzo.
 
 ---
 
@@ -106,6 +109,7 @@ La fotografia non si compone mai a mano: la fanno le due funzioni di fotografia,
 
 * 2026-07-30 — nasce estraendo dalla fotografia degli indirizzi della fattura la catena di risoluzione, perché serva
   anche agli altri documenti.
+* 2026-12-25 — la ricerca per livelli passa a `script.fn_trova_indirizzo`; firma e risposta restano.
 
 ---
 

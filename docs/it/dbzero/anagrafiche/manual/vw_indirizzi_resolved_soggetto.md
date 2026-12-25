@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_indirizzi_resolved_soggetto`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_get_indirizzo_by_soggetto](/dbzero/script/funzioni/fn_get_indirizzo_by_soggetto) — l'indirizzo di un tipo, l'ultimo livello del ripiego
+> * [script.fn_trova_indirizzo](/dbzero/script/funzioni/fn_trova_indirizzo) — quale indirizzo usare: il soggetto è l'ultimo livello
 > * [script.fn_snapshot_indirizzo_soggetto](/dbzero/script/funzioni/fn_snapshot_indirizzo_soggetto) — la fotografia dell'indirizzo del soggetto sui documenti
 
 ---
@@ -34,8 +34,8 @@ nello stesso ordine e con gli stessi tipi; ruolo e istanza sono sempre vuoti. No
 si risolve una riga, che cosa dice ogni colonna e che cosa la base oggi non copre stanno nella pagina della
 base, e valgono qui.
 
-La leggono le funzioni che danno gli indirizzi di un soggetto, compreso l'ultimo livello del ripiego di
-`script.fn_get_indirizzo`, e la fotografia dell'indirizzo del soggetto sui documenti.
+La leggono la fotografia dell'indirizzo del soggetto sui documenti (`script.fn_snapshot_indirizzo_soggetto`) e il backend,
+per mostrare gli indirizzi di un soggetto.
 
 ---
 

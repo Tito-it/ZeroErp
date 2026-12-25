@@ -102,8 +102,6 @@ INSERT INTO _registro_funzioni VALUES
     ('script.fn_codice_fiscale_data'),         -- p_sesso (20261205-08)
     ('script.fn_esigibilita_iva'),             -- p_cliente_split_payment, esigibilita
     ('script.fn_esigibilita_iva_documento'),   -- esigibilita
-    ('script.fn_get_indirizzi_by_ruolo'),      -- stato_iso2
-    ('script.fn_get_indirizzo'),               -- stato_iso2
     ('script.fn_get_soggetto_dati_by_ruolo'),  -- sesso
     ('script.fn_stato_id_dichiarato'),         -- p_stato_iso2 (lo stato detto o proposto, 20261206-77)
     ('vendite.fn_esigibilita_iva_fattura'),    -- esigibilita

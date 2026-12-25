@@ -16,9 +16,6 @@ CREATE OR REPLACE FUNCTION vendite.fn_snapshot_indirizzi_fattura(p_fattura_id bi
  RETURNS TABLE(inserted_rows integer, updated_rows integer)
  LANGUAGE plpgsql
 AS $function$
--- rev 2026-10-20 (20261020-59, brief-db-grammatica-unica-documenti, 2d G-6):
---   l'ambito degli indirizzi FATTURE diventa FATTURA, il codice della
---   sorgente; firma e RETURNS ancorati.
 -- Scopo: fissare lo snapshot degli indirizzi di UNA fattura,
 --        risolvendoli dall'anagrafica del cliente del billing
 --        account di testata. Deterministica e fail-loud: se manca
@@ -33,7 +30,7 @@ DECLARE
     v_is_insert          boolean;
     v_inserted           integer := 0;
     v_updated            integer := 0;
-    v_tipi_presenti      integer[];   -- niente colonna%TYPE[]: PG non lo supporta
+    v_tipi_presenti      config.tipi_indirizzi.id%TYPE[];
     v_mancanti           text[];
 BEGIN
     -- ===== Guard parametro =====
@@ -44,7 +41,7 @@ BEGIN
             NULL::uuid, 'p_fattura_id obbligatorio e > 0');
     END IF;
 
-    -- ===== Controparte: il BA di TESTATA, cosi' com'e' (D-P) =====
+    -- ===== Controparte: il BA di TESTATA, cosi' com'e' =====
     -- In gerarchia e' gia' il BA padre: ce l'ha messo
     -- fn_build_fattura_key. Qui non si guarda parent_account_id,
     -- e non e' una dimenticanza — e' la decisione.
@@ -61,26 +58,26 @@ BEGIN
             NULL::uuid, p_fattura_id::text);
     END IF;
 
-    -- ===== Un giro per ogni tipo ammesso in ambito FATTURE =====
+    -- ===== Un giro per ogni tipo ammesso in ambito FATTURA =====
     -- L'elenco viene dal seed, non dal codice: vedi testata.
     FOR v_tipo IN
-        SELECT a.tipo_indirizzo_id, t.codice_interno
+        SELECT a.tipo_indirizzo_id
           FROM config.tipi_indirizzi_allowed a
-          JOIN config.tipi_indirizzi t ON t.id = a.tipo_indirizzo_id
          WHERE a.ambito = 'FATTURA'
            AND a.attivo IS TRUE
          ORDER BY a.tipo_indirizzo_id
     LOOP
-        -- Catena unica di risoluzione (C-14b): layer RUOLO con
-        -- precedenza per istanza, poi layer SOGGETTO.
+        -- Il tipo dello slot su istanza, ruolo e soggetto; se manca
+        -- ovunque, il ripiego dichiarato sullo slot.
         SELECT r.snapshot, r.origine_indirizzo_id, r.origine_soggetto_ruolo_id
           INTO v_res
-          FROM script.fn_resolve_indirizzo_documento(
+          FROM script.fn_resolve_indirizzo_slot(
+                   'FATTURA',
+                   v_tipo.tipo_indirizzo_id,
                    v_soggetto_ruolo_id,
-                   v_istanza_utility_id,
-                   v_tipo.codice_interno) r;
+                   v_istanza_utility_id) r;
 
-        -- Zero righe = quel tipo non e' risolvibile per questo
+        -- Zero righe = quello slot non e' risolvibile per questo
         -- cliente. Non e' un errore: se sia obbligatorio si
         -- decide dopo il ciclo, sul seed.
         CONTINUE WHEN NOT FOUND;
@@ -114,9 +111,9 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- ===== Obbligatori mancanti: fail-loud (C-14d) =====
+    -- ===== Obbligatori mancanti: fail-loud =====
     -- Si guarda il contenuto della tabella, che e' la stessa
-    -- domanda che fara' il guard di 2.5: due punti che rispondono
+    -- domanda del guard di uscita dalla bozza: due punti che rispondono
     -- alla stessa cosa devono leggere la stessa cosa.
     SELECT array_agg(fi.tipo_indirizzo_id)
       INTO v_tipi_presenti
@@ -146,7 +143,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_snapshot_indirizzi_fattura(p_fattura_id bigint)
-IS 'Fissa lo snapshot degli indirizzi di UNA fattura risolvendoli dall''anagrafica del cliente del billing account di TESTATA — che in gerarchia e'' gia'' il BA padre (D-P): la fattura e'' del padre, quindi gli indirizzi sono del padre, e la funzione non conosce la gerarchia. Risolve sempre dall''anagrafica e mai copiando dai documenti sorgente (D-A): una fattura aggrega N sorgenti e le attivita'' sourceless non hanno snapshot da copiare. I tipi da risolvere e la loro obbligatorieta'' vengono da config.tipi_indirizzi_allowed (ambito FATTURE), mai da un elenco scritto nel codice: la stessa fonte che interroga il guard di emissione. Upsert idempotente su (fattura_id, tipo_indirizzo_id) con WHERE IS DISTINCT FROM, quindi un rerun a dati invariati e'' un vero no-op (0,0) che non tocca l''audit ne'' sveglia il guard di congelamento; non cancella mai (perimetro batch ''iu''). Assenza di un tipo non obbligatorio = nessuna riga e nessun errore; assenza di un obbligatorio = E_INDIRIZZO_FATTURA_MANCANTE, perche'' nel giro notturno non c''e'' nessun operatore davanti e il documento e'' fiscale (C-14d). La soglia di stato non e'' ricontrollata qui: la presidia il trigger a10 di 1.2, per qualunque scrittore. Ritorna (inserted_rows, updated_rows). piano-db-satelliti-fattura Fase 2.1. Rev 2026-10-20 (20261020-59, brief-db-grammatica-unica-documenti 2d, G-6): l''ambito degli indirizzi FATTURE diventa FATTURA, il codice della sorgente.';
+IS 'Fissa lo snapshot degli indirizzi di UNA fattura dall''anagrafica del cliente del billing account di TESTATA, che in una gerarchia e'' gia'' il padre. Risolve sempre dall''anagrafica e mai dai documenti sorgente: una fattura ne aggrega molti, e le attivita'' senza sorgente non hanno snapshot. Slot da riempire, obbligatorieta'' e ripiego vengono da config.tipi_indirizzi_allowed (ambito FATTURA); ogni slot lo risolve script.fn_resolve_indirizzo_slot: il tipo dello slot e, se il cliente non lo ha, il ripiego (per la Fatturazione il Domicilio fiscale), scritto nello slot. Upsert idempotente su (fattura_id, tipo_indirizzo_id): a dati invariati e'' un no-op (0, 0) che non tocca l''audit; non cancella mai. Uno slot facoltativo senza indirizzo non da'' riga ne'' errore; uno obbligatorio e'' E_INDIRIZZO_FATTURA_MANCANTE, perche'' il documento e'' fiscale e nel giro notturno non c''e'' un operatore. Lo stato della fattura lo presidia il trigger sulla tabella. Ritorna inserted_rows e updated_rows. SECURITY INVOKER.';
 ```
 
 </div>

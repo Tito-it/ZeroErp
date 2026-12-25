@@ -5,9 +5,7 @@
 -- Test:
 --   - Guard anagrafiche.trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo
 --     su RES/SEDELEG per Gestore
---   - Fallback fn_get_indirizzo per SEDEOP → SEDELEG
---   - Coerenza funzioni/vista resolved:
---       script.fn_get_indirizzi_by_ruolo
+--   - Coerenza delle viste resolved:
 --       anagrafiche.vw_indirizzi_resolved_soggetto
 --       anagrafiche.vw_indirizzi_resolved_all
 -- ------------------------------------------------------------
@@ -37,9 +35,9 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(14);
+SELECT plan(11);
 
--- Catalogo assert (14/14)
+-- Catalogo assert (11/11)
 --  1) Esiste almeno un Gestore (tmp_gestore_guard valorizzata)
 --  2) Esistono almeno RES e SEDELEG in config.tipi_indirizzi
 --  3) Upsert indirizzo_dettaglio di test produce esattamente 1 id
@@ -47,13 +45,16 @@ SELECT plan(14);
 --  5) Guard blocca inserimento RES per Gestore (throws_ok)
 --  6) Dopo il tentativo RES fallito non esistono RES sul ruolo test
 --  7) Inserimento SEDELEG sul ruolo test riuscito (count=1)
---  8) fn_get_indirizzo(SEDEOP) applica fallback a SEDELEG
---  9) fn_get_indirizzi_by_ruolo allineata a vw_indirizzi_resolved_base scope=RUOLO
--- 10) fn_get_indirizzi_by_ruolo include SEDELEG del ruolo test
--- 11) vw_indirizzi_resolved_soggetto allineata a vw_indirizzi_resolved_base scope=SOGGETTO
--- 12) vw_indirizzi_resolved_all ha source valorizzato nel dominio RUOLO/SOGGETTO
--- 13) vw_indirizzi_resolved_all espone SEDELEG del ruolo test con source=RUOLO
--- 14) Coerenza cardinalita viste: ALL = RUOLO + SOGGETTO
+--  8) vw_indirizzi_resolved_soggetto allineata a vw_indirizzi_resolved_base scope=SOGGETTO
+--  9) vw_indirizzi_resolved_all ha source valorizzato nel dominio RUOLO/SOGGETTO
+-- 10) vw_indirizzi_resolved_all espone SEDELEG del ruolo test con source=RUOLO
+-- 11) Coerenza cardinalita viste: ALL = RUOLO + SOGGETTO
+--
+-- Rev 2026-12-25 (brief-db-revisione-script, Q-S-6, D-IN-4): escono il caso di
+--   script.fn_get_indirizzo e i due di script.fn_get_indirizzi_by_ruolo,
+--   ritirate; il ripiego delle matrici dice con quale
+--   tipo si soddisfa un obbligatorio, e lo prova
+--   test-indirizzi-obbligatori-ripiego-e-cancellazione-v1.
 --
 -- =========================================================
 -- 1) Gestore e soggetto_ruolo
@@ -251,69 +252,6 @@ SELECT is(
 -- La sede legale c'e' di nuovo: si richiude la finestra aperta dalla pulizia,
 -- e il guard degli obbligatori del gestore giudica qui.
 SET CONSTRAINTS ALL IMMEDIATE;
-
--- =========================================================
--- 7) Test fallback fn_get_indirizzo: richiesta SEDEOP → ritorna SEDELEG
--- =========================================================
-
--- Se non hai configurato SEDEOP in tipi_indirizzi / matrice, puoi saltare questo step.
--- Qui assumiamo:
---   - in config.tipi_ruolo_tipi_indirizzo per GE:
---       SEDEOP has fallback_tipo_indirizzo_id = SEDELEG
-
--- Il tipo si confronta per id (rev 2026-11-01): tipo_indirizzo e' il codice
--- di display, che l'utente puo' rinominare; la funzione non espone il
--- codice interno.
-SELECT results_eq(
-    $$
-    SELECT tipo_indirizzo_id
-    FROM script.fn_get_indirizzo(
-        (SELECT soggetto_ruolo_id FROM tmp_gestore_guard),
-        'SEDEOP'
-    )
-    ORDER BY tipo_indirizzo_id
-    $$,
-    $$
-    SELECT id FROM tmp_tipo_sedeleg_guard
-    $$,
-    'fn_get_indirizzo: richiesta SEDEOP per Gestore usa fallback SEDELEG'
-);
-
--- =========================================================
--- 8) fn_get_indirizzi_by_ruolo: set coerente con vista base scope=RUOLO
--- =========================================================
-SELECT results_eq(
-    $$
-    SELECT f.tipo_indirizzo, f.indirizzo_id
-    FROM script.fn_get_indirizzi_by_ruolo(
-        (SELECT soggetto_ruolo_id FROM tmp_gestore_guard)
-    ) f
-    ORDER BY f.tipo_indirizzo, f.indirizzo_id
-    $$,
-    $$
-    SELECT r.tipo_indirizzo_codice, r.indirizzo_id
-    FROM anagrafiche.vw_indirizzi_resolved_base r
-    WHERE r.scope = 'RUOLO'
-      AND r.soggetto_ruolo_id = (SELECT soggetto_ruolo_id FROM tmp_gestore_guard)
-    ORDER BY r.tipo_indirizzo_codice, r.indirizzo_id
-    $$,
-    'fn_get_indirizzi_by_ruolo: risultato allineato a vw_indirizzi_resolved_base (scope=RUOLO)'
-);
-
--- =========================================================
--- 9) fn_get_indirizzi_by_ruolo: presenza SEDELEG inserito nel test
--- =========================================================
-SELECT is(
-    (
-      SELECT count(*)::int
-      FROM script.fn_get_indirizzi_by_ruolo(
-          (SELECT soggetto_ruolo_id FROM tmp_gestore_guard)
-      ) f
-      WHERE f.tipo_indirizzo_id = (SELECT id FROM tmp_tipo_sedeleg_guard)  -- per id, non sul display
-    ),
-    1,
-    'fn_get_indirizzi_by_ruolo include SEDELEG del soggetto_ruolo di test'
-);
 
 -- =========================================================
 -- 10) vw_indirizzi_resolved_soggetto: set coerente con vista base scope=SOGGETTO

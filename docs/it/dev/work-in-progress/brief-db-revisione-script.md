@@ -1,9 +1,11 @@
 # Brief DB — Revisione dello schema `script`: la documentazione, il codice contro la doc, i duplicati e i building block
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-25, all'analisi di Q-S-6
+## ⏭️ Chi riparte — aggiornato al 2026-12-25, alla chiusura di Q-S-6
 
-**Riparte: Tid**, con le quattro scelte di Q-S-6, D-IN-1 … D-IN-4 (§5.7): la storia è riletta e il censimento è fatto,
-in sola lettura; niente è scritto nel database. Il giro di Q-S-11 è **chiuso il 2026-12-25**
+**Riparte: Tid**, con il via a Q-S-17 (il registro degli errori conserva i valori) e con le due decisioni nate da
+Q-S-11, qui sotto. Il giro di Q-S-6 è **chiuso il 2026-12-25**: `20261224-55 … -63` e i due CSV verificati
+(`/verifica-db`), applicati da Tid, scratch ricostruito da zero oltre `20261223-85`, pgTAP verdi, doc autogenerata
+rigenerata, committato su richiesta di Tid (§5.7, «Chiusura»). Il giro di Q-S-11 è **chiuso il 2026-12-25**
 (D-6, D-2, D-4): `20261224-47 … -54` verificati (`/verifica-db`), applicati da Tid, pgTAP verdi, doc autogenerata
 rigenerata, committato su richiesta di Tid (§5.6, «Chiusura»). D-5 è decaduta senza codice (Tid, 2026-12-25): un kit si vende solo a
 quantità fissa, come dice la I-D6. Il giro di Q-S-2 è **chiuso il 2026-12-25**:
@@ -12,13 +14,11 @@ rigenerata, committato su richiesta di Tid (§5.5, «Esito», «Esito della veri
 veste e l'identità di sessione hanno ciascuna la sua sede, `script.fn_ruolo_applicativo_di_sessione` e
 `script.fn_identita_di_sessione`, e nessuna funzione, vista o policy le legge più da sé; una veste o
 un'identità **fuori dominio** è `E_SCRIPT_CHIAMATA_NON_VALIDA` per tutti (§5.5, «Garanzie ritirate»). I
-segnaposto `-43 … -45` sono tolti. La richiesta non bloccante al team BE (§7) è **fatta il 2026-12-25**, non
-committata. **Decisioni aperte di Tid:** Q-S-13 (§7: il censimento non trova chi accende l'interruttore). **Da
-committare:** la metà BE di Q-S-2 (`dev/backend-tid`: `permissions_resolver.py`, il suo test, la pagina di doc).
-segnaposto `-43 … -45` sono tolti. Al team BE/FE restano due richieste, non bloccanti: quella di Q-S-2 e quella di Q-S-11 (§7). Lo stesso giorno
+segnaposto `-43 … -45` sono tolti. La richiesta al team BE di Q-S-2 è **fatta il 2026-12-25** (`f149a66db`). Al team BE/FE restano due richieste,
+non bloccanti: quella di Q-S-11 e lo smoke di Q-S-6 (§7). Lo stesso giorno
 **Q-S-13 è chiusa senza codice** (Tid, 2026-12-25; §7): nessun gesto imposta la password di un altro, quindi
 l'obbligo di cambio resta spento e pronto; corrette le guide e le pagine che dicevano il contrario. **Decisioni
-aperte di Tid:** le quattro di Q-S-6 (§5.7), e due nate da Q-S-11 (§5.6, «Trovato e non toccato»): la riga che cambia kit a parità di quantità, e la
+aperte di Tid:** due, nate da Q-S-11 (§5.6, «Trovato e non toccato»): la riga che cambia kit a parità di quantità, e la
 copia di un kit con un legame chiuso.
 
 Il 2026-12-24, su richiesta di Tid, i giri chiusi sono passati all'archivio: il racconto e le righe chiuse di
@@ -28,7 +28,9 @@ dopo quelli del 2026-12-22.
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 5-quinquies | team BE/FE | ✅ `PermissionsResolver.get_ruolo_applicativo` legge la veste dalla sede, fatto il 2026-12-25 | §7 | — |
-| 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
+| 5-sexies | team BE/FE | Il codice nuovo dei componenti (policy generata e ripiego) e il censimento dei lettori | §7, Q-S-11 | — (il lato DB è applicato dal 2026-12-25) |
+| 5-septies | team BE/FE | Lo smoke della fattura si adegua al ripiego sul domicilio fiscale | §7, Q-S-6 | — (il lato DB è applicato dal 2026-12-25) |
+| 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11, chiusa il 2026-12-25), indirizzi (Q-S-6, chiusa il 2026-12-25), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | per Q-S-17 il via |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
 
@@ -107,11 +109,13 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
     * [x] D-5 decaduta senza codice: un kit si vende solo a quantità fissa, vale la I-D6 (Tid, 2026-12-25)
     * [x] `/verifica-db` in una sessione nuova (2026-12-25)
     * [x] Apply e pgTAP verdi (Tid), doc autogenerata rigenerata, commit su richiesta di Tid (2026-12-25)
-  * [ ] Q-S-6, la catena unica dell'indirizzo; la guida `gestione-degli-indirizzi` nello stesso giro (§5.7)
+  * [x] Q-S-6, la catena unica dell'indirizzo; la guida `gestione-degli-indirizzi` nello stesso giro (§5.7)
     * [x] Storia riletta, censimento dei lettori e due controesempi provati sullo scratch, in sola lettura (2026-12-25)
-    * [ ] Le scelte di Tid: D-IN-1 … D-IN-4
-    * [ ] Il via, la scrittura e la prova; pgTAP, pagine e guida
-    * [ ] `/verifica-db`, apply, doc autogenerata, commit
+    * [x] Le scelte di Tid: D-IN-1 … D-IN-4 accolte come proposte; il via (2026-12-25)
+    * [x] `20261224-55 … -63` e i due CSV scritti e provati sullo scratch, andata e ritorno; pgTAP, pagine e guide (2026-12-25)
+    * [x] `/verifica-db` (2026-12-25)
+    * [x] Apply di Tid su dbdev e sullo scratch (2026-12-25)
+    * [x] Ricostruzione da zero (§5.4, «Trovato dalla CI») e pgTAP verdi (Tid), doc autogenerata, commit su richiesta di Tid (2026-12-25)
   * [ ] Q-S-17, il registro degli errori conserva i valori
   * [x] Q-S-13, l'accensione del cambio password obbligato: chiusa senza codice, con la documentazione
     corretta (Tid, 2026-12-25; §7)
@@ -551,6 +555,14 @@ voci degli indici; cambiano le schede di `anagrafiche.identita_digitali` (senza 
 Committato su richiesta di Tid, coi soli file di questo giro: il lotto `20261224-03 … -12` dell'altra
 sessione, applicato insieme, ha il suo commit (`f3d6cf6b5`).
 
+**Trovato dalla CI (2026-12-25).** Da zero il migrate si fermava su `20261223-85`, del passo 1: la sua `preCondition`
+trovava viva `vendite.fn_chiudi_versioni_listino_scadute`, che nomina un adattatore e che `90_end/20261216-57` ritira
+**dopo** `20_code`. Sui database già migrati era sparita prima, quindi lì non si vedeva. Con l'ok di Tid la `preCondition`
+la lascia fuori dal conteggio; `changes` e rollback non cambiano. Provato sullo scratch in `ROLLBACK`: con la funzione
+viva la domanda vecchia dà 1 e la nuova 0, e un altro lettore costruito la ferma ancora. ⚠️ La CI non era mai andata
+oltre `-85`. **Esito:** lo scratch ricostruito da zero lo stesso giorno arriva in fondo, con `-85` e i nove changeSet di
+Q-S-6 `EXECUTED` (letto nel suo `databasechangelog`). La CI su GitHub parte col push.
+
 **Guide e pagine, esito.** Aggiornate nello stesso giro, con la data: `architettura-multi-face-auth` (via il
 paragrafo del registro e il diagramma §10.3), `architettura-permessi-e-autorizzazioni`, `contratto-guc-app`,
 `risorse-umane-e-accessi`, `storicizzazione-tabelle`, linee guida SQL §10 (gli esempi passano a
@@ -888,9 +900,9 @@ funzioni riscritte e delle tre tabelle coi trigger toccati. Committato su richie
 Q-S-13. Restano aperte le due domande di «Trovato e non toccato» e la richiesta al team BE (§7), che non bloccano.
 
 
-### 5.7 Q-S-6: la storia riletta, il censimento e l'analisi (2026-12-25)
+### 5.7 Q-S-6: la storia riletta, il censimento, l'analisi e la scrittura (2026-12-25)
 
-Ripreso su richiesta di Tid. Sola lettura: nessun changeSet scritto.
+Ripreso su richiesta di Tid. L'analisi è in sola lettura; che cosa è stato scritto dopo il via sta in «Esito».
 
 **Le due catene, com'erano al censimento.** Tutte e due guardano istanza, ruolo generico, soggetto. Divergono in tre
 punti; il primo era nel censimento (F-12), gli altri due no:
@@ -930,7 +942,7 @@ quale indirizzo ha trovato: il livello (istanza, ruolo, soggetto), il tipo, e l'
 tabella, così un id del soggetto non si scambia più con uno del ruolo. Quali tipi provare lo dichiara chi chiama.
 `fn_resolve_indirizzo_documento` tiene firma e risposta e ci sta sopra.
 
-**Le scelte per Tid.**
+**Le scelte per Tid.** ✅ Accolte tutte e quattro come proposte, col via e i numeri dal primo libero (Tid, 2026-12-25).
 
 | # | Domanda | Proposta | Rapporto con le decisioni prese |
 | --- | --- | --- | --- |
@@ -953,6 +965,69 @@ il requisito e i tipi ammessi, che non cambiano; da rileggere per intero alla sc
 
 **Prova da scrivere.** I due controesempi come pgTAP. L'asserzione 11 di `test-indirizzi-istanza-cascata` (`count >= 0`)
 è vera sempre: si sostituisce. `dbops/test-character-n-v1` elenca `fn_get_indirizzo`: si adegua se si ritira.
+
+**Esito (2026-12-25).** Scritto e provato sullo scratch, non applicato né committato:
+
+| changeSet | Che cosa |
+| --- | --- |
+| `-55` | `config.tipi_indirizzi_allowed`: via il `CHECK` «ripiego solo sullo slot di default» (D-IN-2) |
+| `-56` | `script.fn_trova_indirizzo`: ruolo, istanza ed elenco ordinato di tipi; prima il tipo, poi il livello (D-IN-1) |
+| `-57` | `script.fn_resolve_indirizzo_documento` sopra la catena; firma e risposta restano, dichiara `ROWS 1` |
+| `-58` | `script.fn_resolve_indirizzo_slot`: il tipo dello slot, poi il suo ripiego. Con la fattura la regola avrebbe avuto due copie |
+| `-59` | `vendite.fn_doc_indirizzo_default` legge da `-58`; comportamento invariato |
+| `-60` | `vendite.fn_snapshot_indirizzi_fattura` legge da `-58`, ripiego compreso (D-IN-2) |
+| `-61` | `script.fn_get_search_detail`: l'elenco dei tipi, una ricerca per chiamata; forma del JSON invariata (D-IN-3) |
+| `-62` | DROP di `script.fn_get_indirizzo` e `script.fn_get_indirizzo_by_soggetto` (D-IN-4) |
+| `-63` | DROP di `script.fn_get_indirizzi_by_ruolo`, rimasta senza lettori |
+
+I CSV: `tipi_indirizzi_allowed` (`FATTURA` × `FATT` → ripiego `DOMFISC`) e `messaggi_errore` (la spiegazione e la
+soluzione di `E_INDIRIZZO_FATTURA_MANCANTE` non nominavano il domicilio fiscale).
+
+*Prove.* Il lotto passa in `ROLLBACK`. Dopo l'andata firme, volatilità, `SECURITY` e permessi delle quattro funzioni
+ricreate sono quelli vivi; dopo il ritorno il catalogo confrontato è identico a prima. pgTAP col lotto: nuovo
+`script/test-catena-indirizzo-unica-v1` 20 su 20, rosso senza; `vendite/test-snapshot-indirizzi-fattura-v1` 18 su 18;
+verdi gli altri quattro file adeguati. Gli altri lettori provati danno gli stessi conteggi con e senza il lotto.
+⚠️ Il valore del CSV è simulato con un `UPDATE` nella prova: il caricamento vero lo fa l'apply. La suite intera non è
+stata corsa.
+
+*Trovato nel fare.* `test-snapshot-indirizzi-fattura-v1` sullo scratch non trovava la sua fixture e saltava quasi tutte
+le asserzioni: ora la costruisce con `dbops.fn_pgtap_crea_fattura`, e prova anche `E_INDIRIZZO_FATTURA_MANCANTE`, che
+nell'analisi era solo letto sul corpo.
+
+*Che cosa cambia per chi usa il sistema.* Un cliente col solo domicilio fiscale si fattura; una società compare nel
+dettaglio della ricerca col suo indirizzo.
+
+*Garanzie ritirate.* Il `CHECK` che teneva il ripiego sullo slot di default: ora un ripiego è lecito su ogni slot, e lo
+legge `-58`. Nel diario degli errori un parametro non valido porta il nome `fn_trova_indirizzo` al posto di
+`fn_resolve_indirizzo_documento`; i codici sono gli stessi.
+
+*Aggiunto dopo, su richiesta di Tid (2026-12-25).* `-63` ritira `script.fn_get_indirizzi_by_ruolo`: aveva un solo
+lettore, la funzione tolta da `-62`. Il layer ruolo si legge da `anagrafiche.vw_indirizzi_resolved_ruolo`. Escono i suoi
+quattro casi pgTAP e la pagina.
+
+*Guide e note.* `gestione-degli-indirizzi` riscritta («Policy di risoluzione», «Chi risolve e chi copia», «La fattura
+risolve per istanza», «Lettura e risoluzione», «Best practice», pgTAP) e `gestione-ddt` corretta. `_indirizzi-obbligatori`
+e `_tipo-indirizzo-ammesso` rilette: coerenti. Pagine nuove: `fn_trova_indirizzo`, `fn_resolve_indirizzo_slot`,
+`fn_doc_indirizzo_default`; riscritta `tipi_indirizzi_allowed`; ritirate le tre delle funzioni tolte. Le schede
+autogenerate sono rigenerate dopo l'apply (vedi «Chiusura»).
+
+**Esito della verifica critica (`/verifica-db`, 2026-12-25).** Nessun difetto nei nove changeSet; niente applicato né committato.
+
+* Corretto: la richiesta al BE del §7, che diceva «nessuna richiesta di codice» (lo smoke della fattura va adeguato); la
+  pagina `vw_indirizzi_resolved_soggetto`, che taceva il backend fra i lettori; la pagina `api_tipi_ruolo_tipi_indirizzo`,
+  che dava il ripiego della matrice per un sostituto automatico dell'indirizzo mancante.
+* Provato di nuovo sullo scratch, in `ROLLBACK`: il lotto; il ritorno, col ripiego della fattura già scritto, che lascia
+  identiche le funzioni di `script` e `vendite` (corpo, commento, permessi) e i vincoli e commenti di
+  `config.tipi_indirizzi_allowed`; quattordici pgTAP, tredici verdi. `script/test-search-soggetti-universale` si
+  interrompe allo stesso punto con e senza il lotto: sullo scratch non prova niente.
+* Non provato in quella sede: il caricamento vero dei due CSV. L'ha provato l'apply (vedi «Chiusura»).
+
+**Chiusura (2026-12-25).** Tid ha applicato il lotto. Sullo scratch, ricostruito da zero, i nove changeSet sono
+`EXECUTED` e la coppia `FATTURA` × `FATT` ha il ripiego scritto dal CSV (letto il 2026-12-25). I pgTAP sono verdi (esito
+riferito da Tid). La doc autogenerata è rigenerata: nascono le schede di `script.fn_trova_indirizzo` e
+`script.fn_resolve_indirizzo_slot`, cadono quelle delle tre funzioni ritirate, cambiano quelle delle funzioni riscritte e
+di `config.tipi_indirizzi_allowed`. Committato su richiesta di Tid. Resta al team BE lo smoke della fattura (§7), che non
+blocca.
 
 ## 7. Ricadute su BE e FE
 
@@ -985,11 +1060,18 @@ Restano:
   `E_SCRIPT_CHIAMATA_NON_VALIDA` alla prima lettura sotto RLS, dove prima vedeva zero righe. Il censimento dei
   valori scritti in `backend/` trova solo vesti vere e la stringa vuota.
 
-  ✅ **Fatta dal team BE il 2026-12-25** (`dev/backend-tid`, non committata): i punti 1 e 2. Provata con una
+  ✅ **Fatta dal team BE il 2026-12-25** (`f149a66db`): i punti 1 e 2. Provata con una
   chiamata vera su dbdev, in una transazione annullata: `OPERATORE` e `CLIENTE` tornano come sono, la GUC vuota
   dà `None`, un valore fuori dominio solleva `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome del chiamante. Il test del
   modulo finge il cursore e guarda solo che la domanda vada alla sede: il binding lo dice la chiamata vera;
-  valori scritti in `backend/` trova solo vesti vere e la stringa vuota;
+* **Q-S-6, una richiesta al team BE, non bloccante: lo smoke della fattura.** Nel codice applicativo non cambia
+  niente: il backend non chiama le funzioni ritirate, e quelle che chiama tengono firma, risposta e codici. Dopo l'apply `backend/scripts/tests/smoke-fattura-indirizzi-snapshot.py` diventa rosso ai
+  controlli 1 e 2, e il 2b non prova più gli indirizzi mancanti. Per avere un cliente senza `FATT` sposta quelle righe
+  sul primo tipo fuori dall'ambito `FATTURA`, che è `DOMFISC`, ora il ripiego; e se il cliente ha già un `DOMFISC` la
+  fattura si risolve comunque. Da cambiare nella «FASE ERRORE»: escludere `DOMFISC` dai tipi di parcheggio, e togliere
+  `DOMFISC` oltre a `FATT` su tutti e due i layer, ruolo e soggetto. Se le righe del ruolo da spostare sono due, servono
+  due tipi di parcheggio diversi: l'unicità è per ruolo e tipo. Poi rilanciare anche `smoke-indirizzi-documento-catena.py`.
+  La pagina `api_search_universale` è già corretta;
 * **Q-S-11, una richiesta al team BE, non bloccante.** Il lato DB cambia per primo, e il backend di oggi continua a
   funzionare: gli init rendono 0 come prima, e il BE non cambia l'articolo di una riga già creata. Il lato DB è applicato dal 2026-12-25:
   1. rigenerare `backend/apps/core/services/error_policies_generated.py` e aggiungere il ripiego di

@@ -89,8 +89,7 @@ Vale per DB, backend e frontend. È il criterio con cui nascono i building block
   sede comune (`apps/core/…` lato BE, `src/core/…` lato FE, lo schema `script`
   o `dbops` lato DB), e si **registra nel catalogo** nello stesso giro.
 * ⛔ **Le copie si ritirano nello STESSO giro dell'estrazione, non «dopo».** Un
-  BB accanto alle copie che doveva sostituire è una terza versione della stessa
-  logica, non una sede.
+  BB accanto alle copie che doveva sostituire è una terza versione, non una sede.
 * ⭐ **Il criterio è il SIGNIFICATO, non il testo.** Due righe uguali che dicono
   cose diverse non sono una copia; due righe diverse che dicono la stessa cosa
   lo sono. Il rischio che la regola previene è la **divergenza**: due copie
@@ -103,8 +102,26 @@ Vale per DB, backend e frontend. È il criterio con cui nascono i building block
   nello stesso giro in cui si tocca il catalogo.
 * Un'estrazione che tocca più domini si concorda con Tid («ok Tid» nel catalogo).
 
-Esempi applicati: `frontend-standards.md` §«Dove vive il NOME di un'icona»
-(la regola applicata al significato) e le voci «regola del 2» dei due cataloghi.
+## Un difetto si pesa sul danno, e un errore non è già una regola
+
+Vale per DB, backend e frontend (Tid, 2026-12-25). Ogni scoperta di una verifica, di una
+revisione o di un censimento porta la sua classe: **che cosa succede, se succede**. Quante volte
+capita non conta (regola zero). Nel dubbio fra due classi vale la più alta.
+
+| Classe | Se succede… | Che cosa si fa |
+| --- | --- | --- |
+| **A** | soldi, IVA, numerazione, permessi, perimetro o dati sbagliati, senza un errore | subito |
+| **B** | l'operatore è fermo o legge un messaggio falso; il migrate o la CI si rompono | nel giro in corso |
+| **C** | duplicati, nomi, commenti, pagine indietro | quando il lavoro tocca quell'oggetto, non con un giro apposta |
+| **D** | nessun effetto su chi usa o legge | si scarta, con una riga di motivo, e non si ripropone |
+
+Quando un errore si ripete:
+
+1. **la prima volta** si corregge, senza scrivere una regola;
+2. **la seconda**, se si può controllare, nasce uno script o un test, e la regola scritta si
+   riduce a una riga che lo nomina;
+3. se non si può controllare, la regola è breve e **sostituisce o assorbe** la più vicina;
+4. **⛔** si usa solo per un danno di classe A o per ciò che non si può annullare.
 
 ## ⏭️ Ogni brief dice in cima chi riparte
 
@@ -117,8 +134,7 @@ Chi lo apre deve sapere **a chi tocca** senza leggerlo tutto.
   all'archiviazione. In fondo: le **decisioni aperte di Tid** (o «nessuna») e
   se il lavoro fatto è ancora da committare.
 * **Si aggiorna nello stesso momento** in cui si chiude un giro o Tid prende
-  una decisione, insieme alla data. Un blocco con la data vecchia è peggio di
-  nessun blocco: dice a qualcuno che tocca a lui quando non è vero.
+  una decisione, insieme alla data: un blocco vecchio è peggio di nessun blocco.
 * Il blocco dice **chi** e **dove**: il dettaglio resta nella sua sezione, non
   si ricopia qui.
 * **Non solo la testata: il brief si aggiorna nello stesso turno** in cui nasce
@@ -134,20 +150,15 @@ Chi lo apre deve sapere **a chi tocca** senza leggerlo tutto.
   arrivato alla sessione sbagliata ha sbagliato destinatario, non per forza
   contenuto: prima di togliere un fatto dal brief si verifica a chi era.
 
-Esempio:
-[brief-db-indirizzi-documento-seguono-il-cliente](../docs/it/dev/work-done/2026/brief-db-indirizzi-documento-seguono-il-cliente.md).
-
 ## ⛔ Un tema, un brief — prima di aprirne uno si cercano i vicini
 
-Vale per DB, backend e frontend (Tid, 2026-10-21). Due brief aperti sullo stesso tema, o sugli
-stessi oggetti, si pestano i piedi: riscrivono la stessa funzione per ragioni diverse, a pochi
-giorni di distanza, e ognuno lascia all'altro un pezzo da rifare.
+Vale per DB, backend e frontend (Tid, 2026-10-21). Due brief aperti sugli stessi oggetti
+riscrivono la stessa funzione per ragioni diverse, e ognuno lascia all'altro un pezzo da rifare.
 
 * **Di default un brief non si apre.** Serve quando porta qualcosa che le intestazioni di
   changeSet, pgTAP e pagine `manual/` non portano: richieste a un altro team, decisioni di Tid
   da prendere, più giri. Una richiesta di un altro team non basta, e nemmeno un debito trovato
-  analizzandola: lo si chiude nello stesso giro, oppure lo si dice in chat e decide Tid. Un
-  brief di troppo è un doppione da tenere allineato.
+  analizzandola: lo si chiude nello stesso giro, oppure lo si dice in chat e decide Tid.
 * **Prima di aprire un brief, e anche prima di proporre o costruire una regola**, si cercano
   in `docs/it/dev/work-in-progress/` (brief, piani, analisi) quelli che toccano **lo stesso
   tema** o **gli stessi oggetti** (tabelle, colonne, funzioni, documenti, endpoint), anche se il
@@ -178,10 +189,8 @@ giorni di distanza, e ognuno lascia all'altro un pezzo da rifare.
 
 Vale per DB, backend e frontend (Tid, 2026-11-23). Le guide (`docs/it/guide/`) e le note di
 dominio (`docs/it/dbzero/<schema>/_*.md`) descrivono il **modello** del dominio: magazzino,
-indirizzi, soggetti, clienti, documenti. Uno sviluppo che non le apre ne smentisce una senza
-saperlo, oppure costruisce come «mancanza» una cosa già decisa, e la guida resta indietro
-rispetto al funzionamento reale. Che lo sviluppo cambi qualcosa è normale. Non è normale che lo
-cambi **senza dirlo**.
+indirizzi, soggetti, clienti, documenti. Che lo sviluppo cambi qualcosa è normale. Non è normale
+che lo cambi **senza dirlo**.
 
 * **Prima di analizzare**, cioè prima di proporre, aprire un brief o scrivere codice, si
   lancia `scripts/guide_coinvolte.py` sui file o sugli oggetti che il lavoro tocca
@@ -206,9 +215,6 @@ cambi **senza dirlo**.
 * Una sessione DB non apre la doc `backend/`: una guida che descrive il comportamento
   applicativo e ne esce indietro va nel brief come richiesta al team BE/FE, con la sezione
   da aggiornare.
-* Il brief lo registra in testata, nella riga **«Guide verificate»**, e le verifiche
-  (`/verifica-db`, `/verifica`) rilanciano lo script sul diff: una guida trovata senza un
-  esito è un censimento saltato.
 
 ## ⛔ Una garanzia ritirata si censisce in tutti i lettori, nello stesso giro
 
@@ -216,8 +222,7 @@ Vale per DB, backend e frontend (Tid, 2026-11-20). Un trigger, un `require`, un 
 FK che diventa eccezione ATTIVO, un `NOT NULL` tolto: ognuno, oltre a fermare un caso,
 **garantisce una proprietà** a chi legge la colonna dopo. «L'account scritto sul log è
 acceso» non lo diceva nessun commento, lo garantiva `prevent_deactivate_if_children`; il
-codice che leggeva il log ci contava senza saperlo. Togliere la garanzia cambia il
-comportamento di **ogni lettore**, non solo di quello che ha portato la richiesta.
+codice che leggeva il log ci contava. Toglierla cambia il comportamento di **ogni lettore**.
 
 * Il brief di un giro che ritira o allenta una garanzia ha la sezione **«Garanzie
   ritirate»**: per ognuna l'oggetto, la proprietà che i lettori davano per scontata
@@ -234,10 +239,7 @@ comportamento di **ogni lettore**, non solo di quello che ha portato la richiest
 * Un lettore che non si adegua dichiara perché non dipende dalla proprietà: «non ne dipende»
   senza un motivo è un lettore non censito.
 
-Il caso: [brief-db-seed-primo-impianto-non-si-riscrive](../docs/it/dev/work-done/2026/brief-db-seed-primo-impianto-non-si-riscrive.md).
-La Q24 (2026-11-19) ha reso spegnibile un account che ha spedito, e la richiesta al BE ha censito
-un solo lettore del log (R1-BE-ter, §16.14). Il rilancio batch e la porta di chiusura delle mail
-di sistema li ha trovati il BE lavorando, e ne è nato un secondo giro DB (§16.16, 2026-11-20).
+Il caso: [brief-db-seed-primo-impianto-non-si-riscrive](../docs/it/dev/work-done/2026/brief-db-seed-primo-impianto-non-si-riscrive.md), §16.14 e §16.16.
 
 ## Dove sta cosa
 
@@ -307,9 +309,7 @@ sede al primo aggiornamento, e allora questo file diventa fuorviante.
   sbagliati, chiedere se è più veloce correggerli a mano. Un fix per un problema
   di dati lascia codice che poi va tolto.
 - ⛔ **I test si lanciano sul blocco di attività, mai la suite intera di
-  iniziativa** (decisione di Tid, 2026-11-25). La suite Django supera i 10 minuti
-  e gira già in CI su ogni push e PR (`CI-Validate`): rilanciarla a ogni blocco
-  la fa girare tre volte sullo stesso codice.
+  iniziativa** (decisione di Tid, 2026-11-25): gira già in CI (`CI-Validate`).
   A fine blocco si lanciano **solo** i test di ciò che il blocco ha toccato: i
   moduli di test dei file cambiati e quelli che li importano o li chiamano
   (`./manage-test.sh apps.<app>.tests.<modulo>`, `npx vitest run <file>`,
