@@ -21,6 +21,11 @@
 # L'indice e' un DERIVATO: non si modifica a mano. Si corregge il catalogo e si
 # rigenera. `--check` esce 1 se un indice non corrisponde al suo catalogo.
 #
+# La riga «Ultimo aggiornamento» dell'indice e' quella del catalogo, non la data
+# in cui gira lo script: l'indice e' vecchio quanto cio' che riassume, e una data
+# di generazione farebbe fallire `--check` ogni giorno. Un catalogo senza quella
+# riga e' un errore, non un indice senza data.
+#
 # Uso:
 #   python3 scripts/gen_indice_bb.py           # rigenera i due indici
 #   python3 scripts/gen_indice_bb.py --check   # verifica, senza scrivere
@@ -55,6 +60,9 @@ _RIGA_DI_TRATTINI = re.compile(r"^\|[\s:|-]+\|?\s*$")
 _LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 _DATA_FRA_PARENTESI = re.compile(r"^\(\s*\d{4}-\d{2}-\d{2}[^)]*\)\s*")
 _SPAZI = re.compile(r"\s+")
+_ULTIMO_AGGIORNAMENTO = re.compile(
+    r"^> \*\*Ultimo aggiornamento\*\*: (\d{1,2} [a-z]+ \d{4})\s*$"
+)
 
 
 def _celle(riga: str) -> list[str]:
@@ -86,12 +94,27 @@ def _inizio_descrizione(testo: str) -> str:
     return testo[:taglio].rstrip(" ,;:(") + "…"
 
 
+def _data_catalogo(righe: list[str], catalogo: Path) -> str:
+    for riga in righe:
+        trovata = _ULTIMO_AGGIORNAMENTO.match(riga)
+        if trovata:
+            return trovata[1]
+        if riga.startswith("## "):
+            break
+    raise SystemExit(
+        f"{catalogo.name}: manca in testa la riga "
+        "«> **Ultimo aggiornamento**: <giorno> <mese> <anno>»"
+    )
+
+
 def costruisci_indice(catalogo: Path) -> str:
     righe = catalogo.read_text(encoding="utf-8").splitlines()
     titolo = next((r[2:].strip() for r in righe if r.startswith("# ")), catalogo.name)
     uscita = [
         f"# Indice — {titolo}",
         "",
+        f"> **Ultimo aggiornamento**: {_data_catalogo(righe, catalogo)}",
+        ">",
         "> ⛔ **File generato: non si modifica a mano.** Si corregge",
         f"> [{catalogo.name}]({catalogo.name}) e si rigenera con",
         "> `python3 scripts/gen_indice_bb.py`.",
