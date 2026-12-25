@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_motivo_fatture_legami_fermano`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -40,7 +40,8 @@ Chi ferma, per ogni regola, lo dice il vocabolario dei legami. Un tipo di legame
 con la sola riga nel vocabolario.
 
 Chi chiama può escludere dei tipi, quando per quelli ha già un motivo più preciso, e passa la chiave di traduzione
-con cui vuole che il motivo esca.
+con cui vuole che il motivo esca. Può anche passare le fatture del gruppo che non cancella: i loro legami non
+fermano, ma restano nel gruppo.
 
 ---
 
@@ -72,6 +73,7 @@ vocabolario.
 
 * 2026-12-23 — nasce quando il motivo serve a una seconda check: la composizione, prima scritta dentro la check
   della pulizia, viene qui, e quella la chiama.
+* 2026-12-25 — il parametro delle fatture che chi chiama non cancella.
 
 ---
 

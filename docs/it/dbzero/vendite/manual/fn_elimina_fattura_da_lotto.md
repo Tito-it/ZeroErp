@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_elimina_fattura_da_lotto`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,8 @@
 >
 > Approfondimento funzioni:
 >
-> * [vendite.fn_cleanup_fatture_by_ids](/dbzero/vendite/funzioni/fn_cleanup_fatture_by_ids) — la pulizia, riservata
+> * [vendite.fn_cleanup_fatture_conservando](/dbzero/vendite/funzioni/fn_cleanup_fatture_conservando) — la pulizia, riservata
+> * [vendite.fn_fatture_da_conservare](/dbzero/vendite/funzioni/fn_fatture_da_conservare) · [vendite.fn_lotto_sgancia_fatture](/dbzero/vendite/funzioni/fn_lotto_sgancia_fatture) — la fattura che esce senza essere cancellata
 > * [script.fn_check_fattura_eliminabile_da_lotto](/dbzero/script/funzioni/fn_check_fattura_eliminabile_da_lotto) — i motivi
 > * [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) — il permesso: l'azione `reset_lotto_fattura_draft`
 > * [vendite.fn_annulla_lotto_da_draft](/dbzero/vendite/funzioni/fn_annulla_lotto_da_draft) · [vendite.fn_riporta_lotto_a_draft](/dbzero/vendite/funzioni/fn_riporta_lotto_a_draft) — le sorelle sul lotto intero
@@ -87,6 +88,14 @@ in archivio un documento vuoto.
 
 ---
 
+### ⭐ L'eccezione: la fattura recuperata e già stampata
+
+Dopo un recupero dei numeri la fattura tiene i PDF già stampati, segnati come superati, e finché ci sono non si cancella.
+Se sono l'unica cosa che la ferma, il verbo la **svuota e la toglie dal lotto**: resta una bozza vuota coi suoi PDF, e nel
+giornale del lotto c'è `LOTTO_TESTATE_SGANCIATE`. In questo caso `deleted_fatture` vale **0**.
+
+---
+
 ### Regole principali
 
 * `p_lotto_id` e `p_fattura_id` obbligatori e `> 0`.
@@ -94,7 +103,7 @@ in archivio un documento vuoto.
   `script.fn_check_fattura_eliminabile_da_lotto`, che è anche la sorgente dei messaggi.
   Si solleva il **primo** motivo con `script.fn_raise_primo_motivo_se_presente`, con l'elenco
   completo, il lotto e la fattura nel contesto.
-* La pulizia è **tutta** di `vendite.fn_cleanup_fatture_by_ids`: questa funzione decide
+* La pulizia è **tutta** di `vendite.fn_cleanup_fatture_conservando`: questa funzione decide
   *cosa* si toglie, non *come* si ripulisce.
 * ⚠️ Alla primitiva si passa **`NULL`** come `lock_batch_id` (C-22): passando quello del
   lotto si libererebbero anche le attività delle **altre** fatture, che invece restano
@@ -152,6 +161,8 @@ sono fatti diversi.
   (brief-db-porte-aperte-dalla-sola-guc, giro 1-7, D-Y a).
 * 2026-12-22 — il primo motivo si solleva con `script.fn_raise_primo_motivo_se_presente`, che compone la frase
   dai `valori` del motivo; prima il verbo la componeva lui dal `dettaglio`.
+* 2026-12-25 — la fattura recuperata con soli PDF superati esce dal lotto, vuota, invece di essere rifiutata (deciso
+  da Tid).
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_recupera_numeri_fatture`
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -82,7 +82,8 @@ Tutto in una transazione: se un passo non riesce non resta niente.
 4. **Plafond, numero, contatore**, attraverso la porta: si cancellano i movimenti di plafond delle fatture, si
    toglie il numero, i contatori scendono al numero prima della soglia, con la data dell'ultima fattura che resta
    numerata.
-5. **Le fatture in bozza**, e poi **svuotate** dal nucleo comune, con la regola `RECUPERO`: la testata resta nel
+5. **Le fatture in bozza e vuote**, da
+   [`vendite.fn_riporta_fatture_in_bozza`](/dbzero/vendite/funzioni/fn_riporta_fatture_in_bozza): la testata resta nel
    lotto.
 6. **I lotti in bozza**, dal nucleo comune: corse dei task annullate, stato operativo `APERTO`, evento
    `LOTTO_NUMERI_RECUPERATI` nel giornale.

@@ -29,6 +29,8 @@ AS $function$
 -- Scopo: rollback tecnico di un lotto in DRAFT — cancella le
 --        fatture PRE-FISCALI (DRAFT/EMESSA), ripristina le
 --        attivita' e CHIUDE il lotto portandolo ad ANNULLATA.
+--        La fattura recuperata con soli PDF superati non si cancella:
+--        esce dal lotto, vuota.
 -- Perimetro (D-L pt.2 + D-T): vale per MASSIVO **e** GIORNALIERO.
 --        Il vincolo al solo MASSIVO e' caduto quando D-T ha reso
 --        lecita la transizione DRAFT->ANNULLATA per entrambi.
@@ -75,6 +77,8 @@ DECLARE
     v_uscita_motivo        vendite.fatturazione_lotti_esiti.uscita_motivo%TYPE;
     v_motivi               jsonb;
     v_fatture_ids          BIGINT[];
+    -- id di vendite.fatture: quelle da svuotare e far uscire dal lotto
+    v_da_conservare        BIGINT[];
     v_updated_lotti        INTEGER := 0;
     v_updated_attivita     INTEGER := 0;
     v_deleted_fatture      INTEGER := 0;
@@ -165,12 +169,21 @@ BEGIN
       FROM vendite.fatturazione_lotti_fatture lf WHERE lf.lotto_id = p_lotto_id;
     IF v_fatture_ids IS NULL THEN v_fatture_ids := ARRAY[]::BIGINT[]; END IF;
 
+    -- ⭐ Le fatture recuperate con soli PDF superati non si cancellano: il
+    --   PDF e' la traccia di un documento che puo' essere gia' uscito. La
+    --   pulizia le svuota, e poi escono dal lotto: un lotto annullato e'
+    --   vuoto. Quali sono lo dice la funzione che ha letto anche la check.
+    v_da_conservare := vendite.fn_fatture_da_conservare(v_fatture_ids);
+
     -- ⚠️ Qui il lock_batch_id SI passa, ed e' corretto: il reset
     -- globale deve liberare anche le attivita' agganciate al lotto
     -- che non sono mai diventate riga. E' il per-fattura che deve
     -- passare NULL (C-22).
     SELECT c.deleted_fatture, c.deleted_righe, c.updated_attivita INTO v_deleted_fatture, v_deleted_righe, v_updated_attivita
-      FROM vendite.fn_cleanup_fatture_by_ids(v_fatture_ids, v_lock_batch_id) AS c;
+      FROM vendite.fn_cleanup_fatture_conservando(v_fatture_ids, v_lock_batch_id, v_da_conservare) AS c;
+
+    -- Senza fatture conservate non scrive niente.
+    PERFORM vendite.fn_lotto_sgancia_fatture(p_lotto_id, v_da_conservare);
 
     -- 🔴 D4 — la bandiera si abbassa QUI, e per ESITO.
     -- Stessa forma della sorella fn_riporta_lotto_a_draft: si
@@ -198,8 +211,8 @@ BEGIN
     SELECT count(*)::INTEGER INTO v_annullati_task_run FROM annullati;
 
     -- ⭐ rev 2026-09-23 — GLI ESITI ESCONO TUTTI. Un lotto annullato
-    --   e' vuoto: la pulizia qui sopra ha cancellato ogni fattura del
-    --   giro, quindi nessun esito puo' piu' dire com'e' andato un
+    --   e' vuoto: ogni fattura del giro qui sopra e' stata cancellata, o e'
+    --   uscita vuota, quindi nessun esito puo' piu' dire com'e' andato un
     --   documento in QUESTO lotto — nemmeno COMPLETED, che direbbe
     --   «e' andato bene» su un documento senza fattura.
     -- ⭐ ESCLUSO, lo stato che dice gia' «uscito dal giro», con il
@@ -275,7 +288,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_annulla_lotto_da_draft(p_lotto_id bigint)
-IS 'Verbo SECURITY DEFINER: legge il lotto nel perimetro, e con lui tutte le sue fatture (fuori: E_LOTTO_NON_TROVATO, come un lotto che non esiste), poi il permesso del passaggio verso lo stato d''annullo con vendite.fn_guard_passaggio_lotto (l''azione della riga, o il livello TUTTO sull''area vendite: lo stesso controllo dell''endpoint). Spegne all''ingresso le GUC delle porte; la pulizia riservata gira da proprietario e apre la porta del reset solo mentre lavora. Annullo di un lotto in DRAFT (MASSIVO e GIORNALIERO): precondizioni da script.fn_check_lotto_annullabile, cancella le fatture pre-fiscali e ripristina le attivita'' (fn_cleanup_fatture_by_ids), chiude i task run con esito ANNULLATO, porta il lotto a CHIUSO/ANNULLATA senza toccare stato_lotto. Lo stato fiscale lo scrive il verbo del lotto, vendite.fn_cambia_stato_lotto, dopo la pulizia (la porta non lascia passare l''UPDATE); il passaggio DRAFT -> ANNULLATA non chiede un''azione. Lo stato d''annullo viene dal vocabolario (script.fn_stato_abortito_id), non dal letterale ANNULLATA. ⭐ Chiude anche gli ESITI — ogni riga di vendite.fatturazione_lotti_esiti non ancora ESCLUSO passa a ESCLUSO con uscita_motivo «Annullo del lotto <codice>» (timbro dal trigger) — e scrive una riga I nel giornale (fase ANNULLO_LOTTO) col numero di documenti usciti. Un lotto annullato e'' VUOTO: nessun controllo deve escluderlo. ⚠️ La sorella fn_riporta_lotto_a_draft non chiude gli esiti, ed e'' voluto: il lotto resta vivo e il giro dopo li riscrive. Il backend legge le cinque colonne del risultato per posizione.';
+IS 'Verbo SECURITY DEFINER: legge il lotto nel perimetro, e con lui tutte le sue fatture (fuori: E_LOTTO_NON_TROVATO, come un lotto che non esiste), poi il permesso del passaggio verso lo stato d''annullo con vendite.fn_guard_passaggio_lotto (l''azione della riga, o il livello TUTTO sull''area vendite: lo stesso controllo dell''endpoint). Spegne all''ingresso le GUC delle porte; la pulizia riservata gira da proprietario e apre la porta del reset solo mentre lavora. Annullo di un lotto in DRAFT (MASSIVO e GIORNALIERO): precondizioni da script.fn_check_lotto_annullabile, cancella le fatture pre-fiscali e ripristina le attivita'' (vendite.fn_cleanup_fatture_conservando), fa uscire dal lotto, vuote e non cancellate, quelle di vendite.fn_fatture_da_conservare (liberate da un recupero dei numeri, con soli PDF superati; evento LOTTO_TESTATE_SGANCIATE da vendite.fn_lotto_sgancia_fatture), chiude i task run con esito ANNULLATO, porta il lotto a CHIUSO/ANNULLATA senza toccare stato_lotto. Lo stato fiscale lo scrive il verbo del lotto, vendite.fn_cambia_stato_lotto, dopo la pulizia (la porta non lascia passare l''UPDATE); il passaggio DRAFT -> ANNULLATA non chiede un''azione. Lo stato d''annullo viene dal vocabolario (script.fn_stato_abortito_id), non dal letterale ANNULLATA. Chiude anche gli ESITI — ogni riga di vendite.fatturazione_lotti_esiti non ancora ESCLUSO passa a ESCLUSO con uscita_motivo «Annullo del lotto <codice>» (timbro dal trigger) — e scrive una riga I nel giornale (fase ANNULLO_LOTTO) col numero di documenti usciti. Un lotto annullato e'' VUOTO: nessun controllo deve escluderlo. La sorella fn_riporta_lotto_a_draft non chiude gli esiti, ed e'' voluto: il lotto resta vivo e il giro dopo li riscrive. Il backend legge le cinque colonne del risultato per posizione; deleted_fatture conta le sole cancellate, non quelle uscite dal lotto.';
 ```
 
 </div>

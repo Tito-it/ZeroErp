@@ -19,6 +19,8 @@ CREATE OR REPLACE FUNCTION script.fn_check_lotto_fatture_demolibili(p_lotto_id b
 AS $function$
 -- Scopo: elencare i motivi, sul versante FATTURE, che impediscono di
 --   demolire il contenuto di un lotto, cioe' di cancellarne le fatture.
+--   Le fatture di vendite.fn_fatture_da_conservare non si cancellano, si
+--   svuotano: i loro legami non fermano.
 --   Funzione PURA (fn_check_*): nessun raise di dominio, nessuna scrittura.
 --   Consumatori: script.fn_check_lotto_annullabile,
 --   script.fn_check_lotto_riportabile_a_draft e, per loro tramite,
@@ -104,14 +106,16 @@ BEGIN
   --   numera_fatture): una fattura puo' avere consumato senza avere ancora
   --   il numero.
   v_motivi := v_motivi
-            || script.fn_check_fatture_legami_fermano_pulizia(v_fatture_ids);
+            || script.fn_check_fatture_legami_fermano_pulizia(
+                   v_fatture_ids,
+                   vendite.fn_fatture_da_conservare(v_fatture_ids));
 
   RETURN v_motivi;
 END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_lotto_fatture_demolibili(p_lotto_id bigint)
-IS 'Funzione pura (fn_check_*): i motivi, sul versante delle fatture, che impediscono di demolire il contenuto di un lotto, cioe'' di cancellarne le fatture. Ritorna [] oppure l''array ordinato di {codice, reason, reason_key, dettaglio, valori}, in quest''ordine: 1) fatture oltre il pre-fiscale, in uno stato che congela (config.stati_doc_fiscale.congela_fiscale; uno stato che non si trova conta come congelato) -> E_LOTTO_FATTURE_NON_PRE_FISCALI; 2) fatture gia'' numerate -> E_LOTTO_FATTURE_NUMERATE, ridondante col primo e tenuto di proposito: guarda il numero e non lo stato che dovrebbe implicarlo, perche'' una fattura numerata cancellata apre un buco nella numerazione fiscale; 3) righe gia'' rettificate, 4) plafond IVA gia'' consumato e 5) gli altri legami che fermano (E_FATTURE_LEGAMI_FERMANO, con la chiave legami), tutti e tre da script.fn_check_fatture_legami_fermano_pulizia, che legge i legami della fattura. Il terzo e il quarto il numero non li copre: accredito e consumo avvengono prima della numerazione. Nei primi due dettaglio e l''unico valore sono il conteggio delle fatture. La chiamano script.fn_check_lotto_annullabile e script.fn_check_lotto_riportabile_a_draft, che vi premettono il motivo sullo stato del lotto e ne verificano l''esistenza; per loro tramite i verbi e le capability del lotto. Errore: E_PARAMETRO_INVALIDO su un id assente o non positivo.';
+IS 'Funzione pura (fn_check_*): i motivi, sul versante delle fatture, che impediscono di demolire il contenuto di un lotto, cioe'' di cancellarne le fatture. Ritorna [] oppure l''array ordinato di {codice, reason, reason_key, dettaglio, valori}, in quest''ordine: 1) fatture oltre il pre-fiscale, in uno stato che congela (config.stati_doc_fiscale.congela_fiscale; uno stato che non si trova conta come congelato) -> E_LOTTO_FATTURE_NON_PRE_FISCALI; 2) fatture gia'' numerate -> E_LOTTO_FATTURE_NUMERATE, ridondante col primo e tenuto di proposito: guarda il numero e non lo stato che dovrebbe implicarlo, perche'' una fattura numerata cancellata apre un buco nella numerazione fiscale; 3) righe gia'' rettificate, 4) plafond IVA gia'' consumato e 5) gli altri legami che fermano (E_FATTURE_LEGAMI_FERMANO, con la chiave legami), tutti e tre da script.fn_check_fatture_legami_fermano_pulizia, che legge i legami della fattura. Il terzo e il quarto il numero non li copre: accredito e consumo avvengono prima della numerazione. Nei primi due dettaglio e l''unico valore sono il conteggio delle fatture. La chiamano script.fn_check_lotto_annullabile e script.fn_check_lotto_riportabile_a_draft, che vi premettono il motivo sullo stato del lotto e ne verificano l''esistenza; per loro tramite i verbi e le capability del lotto. Non fermano i legami delle fatture di vendite.fn_fatture_da_conservare (liberate da un recupero dei numeri, con soli PDF superati): i verbi le svuotano e non le cancellano. Errore: E_PARAMETRO_INVALIDO su un id assente o non positivo.';
 ```
 
 </div>

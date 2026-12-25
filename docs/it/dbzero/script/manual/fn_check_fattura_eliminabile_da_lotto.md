@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_fattura_eliminabile_da_lotto`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -94,6 +94,14 @@ lotto.
 
 ---
 
+### ⭐ Il PDF superato non ferma «togli la fattura»
+
+La fattura passata da un recupero dei numeri e già stampata esce dal lotto vuota, senza essere cancellata: se i PDF
+superati sono l'unica cosa che la ferma, il motivo 7 non esce. Lo dice `vendite.fn_fatture_da_conservare`, chiesta sulla
+fattura **sola**: una nota di credito nello stesso lotto resterebbe lì, quindi continua a fermare.
+
+---
+
 ### Codici errore
 
 * `E_PARAMETRO_INVALIDO` — lotto o fattura assenti o non positivi.
@@ -127,6 +135,7 @@ lotto.
   per motivo, sono ritirate. Codici, frasi e ordine restano quelli.
 * 2026-12-23 — dalla stessa check arriva il motivo 7, generico, per gli altri legami che fermano. Come il 6 ha la
   `reason_key` al singolare (`vendite.lotti.azione_reason.fattura_legami_fermano`), e porta l'elenco dei legami.
+* 2026-12-25 — la fattura recuperata con soli PDF superati si può togliere (deciso da Tid).
 
 ---
 

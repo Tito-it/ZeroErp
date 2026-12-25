@@ -920,6 +920,11 @@ WHERE (n.nspname, p.proname) IN (
         --   dei numeri. Forward 90_end/20261223-98; presidio
         --   vendite/test-recupera-numeri-fatture-v1.
         ('vendite', 'fn_svuota_fatture_by_ids'), ('vendite', 'fn_lotto_riapri_in_bozza'),
+        -- ⭐ Dal 2026-12-25 le tre primitive delle fatture che un reset conserva (recuperate,
+        --   con soli PDF superati): ci arrivano solo i verbi. Forward 90_end/20261224-77;
+        --   presidio vendite/test-annulla-lotto-dopo-recupero-v1.
+        ('vendite', 'fn_lotto_sgancia_fatture'), ('vendite', 'fn_riporta_fatture_in_bozza'),
+        ('vendite', 'fn_cleanup_fatture_conservando'),
         -- ⭐ Dal 2026-12-16 il riallineamento della fattura che riceve o perde un fondo.
         --   Forward 90_end/20261215-14; presidio pagamenti/test-porta-pagamenti-postura-v1.
         ('vendite', 'fn_riallinea_figlia_fondo'),

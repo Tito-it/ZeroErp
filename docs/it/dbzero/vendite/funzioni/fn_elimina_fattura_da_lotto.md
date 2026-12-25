@@ -35,6 +35,8 @@ AS $function$
 DECLARE
     v_utente            config.user_override_azioni.auth_user_id%TYPE;
     v_motivi            jsonb;
+    -- id di vendite.fatture: la fattura stessa, se non si puo' cancellare
+    v_da_conservare     BIGINT[];
     v_updated_attivita  INTEGER := 0;
     v_deleted_fatture   INTEGER := 0;
     v_deleted_righe     INTEGER := 0;
@@ -95,10 +97,17 @@ BEGIN
         'vendite', 'fn_elimina_fattura_da_lotto', v_motivi,
         p_context_extra => jsonb_build_object('lotto_id', p_lotto_id, 'fattura_id', p_fattura_id));
 
+    -- ⭐ La fattura recuperata con soli PDF superati non si cancella: si
+    --   svuota, ed esce dal lotto come dall'annullo.
+    v_da_conservare := vendite.fn_fatture_da_conservare(ARRAY[p_fattura_id]);
+
     -- C-22: NULL, non il lock_batch_id del lotto.
     SELECT c.deleted_fatture, c.deleted_righe, c.updated_attivita, c.riemesse_attivita
       INTO v_deleted_fatture, v_deleted_righe, v_updated_attivita, v_riemesse_attivita
-      FROM vendite.fn_cleanup_fatture_by_ids(ARRAY[p_fattura_id], NULL::uuid) AS c;
+      FROM vendite.fn_cleanup_fatture_conservando(ARRAY[p_fattura_id], NULL::uuid, v_da_conservare) AS c;
+
+    -- Senza fatture conservate non scrive niente.
+    PERFORM vendite.fn_lotto_sgancia_fatture(p_lotto_id, v_da_conservare);
 
     RETURN QUERY SELECT v_updated_attivita, v_deleted_fatture,
                         v_deleted_righe, v_riemesse_attivita;
@@ -106,7 +115,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_elimina_fattura_da_lotto(p_lotto_id bigint, p_fattura_id bigint)
-IS 'Verbo SECURITY DEFINER di «togli la fattura dal lotto»: in prima riga script.fn_guard_azione con reset_lotto_fattura_draft (l''azione dell''endpoint), poi il perimetro su lotto e fattura (fuori: E_LOTTO_NON_TROVATO o E_FATTURA_NON_TROVATA, come se non esistessero); spegne all''ingresso le GUC delle porte. Toglie UNA fattura da un lotto PRE-FISCALE cancellandola, senza toccare il lotto ne'' le altre fatture. Rinominata da fn_elimina_fattura_da_lotto_draft il 2026-08-04 (RD-7): il «draft» era riferito al LOTTO, che ora non deve piu'' essere in bozza — basta che sia pre-fiscale, lo stesso confine delle due sorelle. ⚠️ L''allargamento chiude un disallineamento vivo: il drawer gatava la voce di riga sul solo stato della fattura, quindi su un lotto EMESSA la proponeva e la chiamata falliva (terza occorrenza dello stesso difetto). RD-7: togliere = CANCELLARE, il modello «reperto» e'' caduto perche'' era incoerente che il ritorno in bozza di un lotto INTERO cancellasse le sue fatture EMESSA mentre la stessa operazione su UNA riga lasciasse un documento vuoto. ⚠️ La cancellazione NON lascia traccia del contenuto: vendite.fatture.storicizza e'' false di default; resta storicizzata la sola riga di ponte. Le precondizioni non sono scritte qui — arrivano da script.fn_check_fattura_eliminabile_da_lotto, che solleva codici parlanti (831-834) al posto di quattro E_PARAMETRO_INVALIDO indistinguibili. Da C-22 passa NULL come lock_batch_id alla primitiva: il batch del lotto libererebbe anche le attivita'' delle altre fatture. Quarto contatore riemesse_attivita dal 2026-08-04, coerente con le sorelle (RD-4: le commesse_attivita tornano NON_EMESSA, ed e'' un fatto diverso dallo sblocco delle attivita_fatturabili).';
+IS 'Verbo SECURITY DEFINER di «togli la fattura dal lotto»: in prima riga script.fn_guard_azione con reset_lotto_fattura_draft (l''azione dell''endpoint), poi il perimetro su lotto e fattura (fuori: E_LOTTO_NON_TROVATO o E_FATTURA_NON_TROVATA, come se non esistessero); spegne all''ingresso le GUC delle porte. Toglie UNA fattura da un lotto pre-fiscale (DRAFT o EMESSA) cancellandola, senza toccare il lotto ne'' le altre fatture; del contenuto non resta traccia, resta storicizzata la riga del ponte. Fa eccezione la fattura di vendite.fn_fatture_da_conservare (liberata da un recupero dei numeri, con soli PDF superati): si svuota ed esce dal lotto, bozza coi suoi PDF, con l''evento LOTTO_TESTATE_SGANCIATE (vendite.fn_lotto_sgancia_fatture). Le precondizioni arrivano da script.fn_check_fattura_eliminabile_da_lotto, di cui si solleva il primo motivo. La pulizia e'' vendite.fn_cleanup_fatture_conservando, chiamata senza il marchio del giro: quello del lotto libererebbe anche le attivita'' delle altre fatture. Ritorna attivita'' liberate, fatture cancellate (0 se la fattura e'' uscita senza essere cancellata), righe cancellate, attivita'' di commessa rimesse in coda.';
 ```
 
 </div>

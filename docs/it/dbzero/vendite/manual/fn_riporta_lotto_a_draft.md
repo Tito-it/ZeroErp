@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_riporta_lotto_a_draft`
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,8 @@
 > Approfondimento funzioni:
 >
 > * [vendite.fn_guard_passaggio_lotto](/dbzero/vendite/funzioni/fn_guard_passaggio_lotto) — il permesso del passaggio verso la bozza
-> * [vendite.fn_cleanup_fatture_by_ids](/dbzero/vendite/funzioni/fn_cleanup_fatture_by_ids) — la pulizia, riservata
+> * [vendite.fn_cleanup_fatture_conservando](/dbzero/vendite/funzioni/fn_cleanup_fatture_conservando) — la pulizia, riservata
+> * [vendite.fn_fatture_da_conservare](/dbzero/vendite/funzioni/fn_fatture_da_conservare) — le fatture che si svuotano e restano nel lotto
 > * [vendite.fn_lotto_riapri_in_bozza](/dbzero/vendite/funzioni/fn_lotto_riapri_in_bozza) — il nucleo che riapre il lotto, dopo la pulizia
 > * [vendite.fn_cambia_stato_lotto](/dbzero/vendite/funzioni/fn_cambia_stato_lotto) — il verbo dei passaggi manuali del lotto
 > * [vendite.fn_annulla_lotto_da_draft](/dbzero/vendite/funzioni/fn_annulla_lotto_da_draft) — la sorella, che chiude il lotto
@@ -95,6 +96,17 @@ fatture, quindi il lotto riaperto riparte senza doverle disattivare una per una.
 
 ---
 
+### ⭐ La fattura recuperata e già stampata si svuota e resta
+
+Dopo un recupero dei numeri la fattura tiene i PDF già stampati, segnati come superati, e finché ci sono non si cancella.
+Qui il lotto resta vivo, quindi la fattura non esce: si **svuota** e resta nel suo lotto, com'era dopo il recupero. La
+rigenerazione la ritrova e la riempie; se non la ritrova, esce dal lotto quando il lotto lascia la bozza.
+
+Vale solo se il PDF superato è l'unica cosa che la ferma. Il numero delle fatture svuotate è nel giornale
+(`fatture_svuotate` nell'evento `LOTTO_RIAPERTO`); `deleted_fatture` conta le sole cancellate.
+
+---
+
 ### Si torna indietro per qualsiasi motivo
 
 Che il lotto contenga fatture **in errore** o fatture **semplicemente da
@@ -120,7 +132,7 @@ incoerente** — e quel presidio vive altrove, nella funzione che assegna il num
   riepiloghi IVA, note, segnalazioni, collegamento al lotto, saldo
   d'arrotondamento, fondi, `attivita_fatturabili` **e** `commesse_attivita` —
   è tutto di
-  [`fn_cleanup_fatture_by_ids`](/dbzero/vendite/funzioni/fn_cleanup_fatture_by_ids),
+  [`fn_cleanup_fatture_conservando`](/dbzero/vendite/funzioni/fn_cleanup_fatture_conservando),
   che ne è il **proprietario unico**.
   Questa funzione decide **cosa** si riporta indietro e **in che stato lascia il
   lotto**; il **come si ripulisce** non le appartiene. È la divisione che rende
@@ -289,6 +301,8 @@ indaga a mesi di distanza non ha altro modo di saperlo.
   D-X a, D-Y a).
 * 2026-12-22 — il primo motivo si solleva con `script.fn_raise_primo_motivo_se_presente`, che compone la frase
   dai `valori` del motivo; prima il verbo la componeva lui dal `dettaglio`.
+* 2026-12-25 — la fattura recuperata con soli PDF superati si svuota e resta nel lotto, invece di fermare il ritorno
+  (deciso da Tid).
 
 ---
 

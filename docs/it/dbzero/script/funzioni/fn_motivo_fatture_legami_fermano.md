@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_motivo_fatture_legami_fermano`
 
 ```sql
-CREATE FUNCTION fn_motivo_fatture_legami_fermano(p_fatture_ids bigint[], p_regola text, p_tipi_esclusi text[], p_reason_key text)
+CREATE FUNCTION fn_motivo_fatture_legami_fermano(p_fatture_ids bigint[], p_regola text, p_tipi_esclusi text[], p_reason_key text, p_fatture_escluse bigint[])
 ```
 
 > 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
@@ -12,14 +12,15 @@ CREATE FUNCTION fn_motivo_fatture_legami_fermano(p_fatture_ids bigint[], p_regol
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION script.fn_motivo_fatture_legami_fermano(p_fatture_ids bigint[], p_regola text, p_tipi_esclusi text[], p_reason_key text)
+CREATE OR REPLACE FUNCTION script.fn_motivo_fatture_legami_fermano(p_fatture_ids bigint[], p_regola text, p_tipi_esclusi text[], p_reason_key text, p_fatture_escluse bigint[] DEFAULT NULL::bigint[])
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE
 AS $function$
 -- Scopo: comporre il motivo generico E_FATTURE_LEGAMI_FERMANO per un
 --   gruppo di fatture: tutti i legami che fermano secondo la regola
---   chiesta, tolti i tipi che chi chiama ha gia' motivato da se'.
+--   chiesta, tolti i tipi che chi chiama ha gia' motivato da se' e le
+--   fatture che non cancella (p_fatture_escluse).
 --   Funzione PURA: nessun raise di dominio, nessuna scrittura.
 -- Ritorna: NULL se niente ferma; altrimenti UN oggetto
 --   {codice, reason, reason_key, dettaglio, valori, legami}.
@@ -68,6 +69,7 @@ BEGIN
          WHERE CASE p_regola WHEN 'PULIZIA' THEN l.ferma_pulizia
                              ELSE l.ferma_recupero END
            AND l.tipo <> ALL (COALESCE(p_tipi_esclusi, ARRAY[]::text[]))
+           AND l.fattura_id <> ALL (COALESCE(p_fatture_escluse, ARRAY[]::bigint[]))
     ),
     per_tipo AS (
         SELECT a.tipo, a.descrizione, a.come_si_disfa, a.ordine,
@@ -106,8 +108,8 @@ BEGIN
 END;
 $function$
 
-COMMENT ON FUNCTION script.fn_motivo_fatture_legami_fermano(p_fatture_ids bigint[], p_regola text, p_tipi_esclusi text[], p_reason_key text)
-IS 'Il motivo generico dei legami che fermano, per un gruppo di fatture: NULL se niente ferma, altrimenti un oggetto {codice E_FATTURE_LEGAMI_FERMANO, reason LEGAMI_FERMANO, reason_key, dettaglio, valori, legami}. dettaglio e il primo valore dicono quante fatture sono fermate, il secondo valore le descrizioni dei tipi di legame; legami porta un elemento per tipo con {tipo, descrizione, quanti, fatture, come_si_disfa} nell''ordine del vocabolario vendite.tipi_legami_fattura. La regola (secondo parametro) sceglie chi ferma fra le due risposte di vendite.fn_fatture_legami: PULIZIA legge ferma_pulizia, RECUPERO legge ferma_recupero. Il terzo parametro toglie i tipi a cui chi chiama ha gia'' dato un motivo suo; il quarto e'' la chiave del testo, che cambia con la porta che chiede. La chiamano script.fn_check_fatture_legami_fermano_pulizia e script.fn_check_fatture_recuperabili. Gruppo nullo o vuoto: NULL. Una regola diversa dalle due, o una chiave vuota: E_SCRIPT_CHIAMATA_NON_VALIDA. Funzione pura, STABLE, SECURITY INVOKER: legge sotto la RLS di chi chiama.';
+COMMENT ON FUNCTION script.fn_motivo_fatture_legami_fermano(p_fatture_ids bigint[], p_regola text, p_tipi_esclusi text[], p_reason_key text, p_fatture_escluse bigint[])
+IS 'Il motivo generico dei legami che fermano, per un gruppo di fatture: NULL se niente ferma, altrimenti un oggetto {codice E_FATTURE_LEGAMI_FERMANO, reason LEGAMI_FERMANO, reason_key, dettaglio, valori, legami}. dettaglio e il primo valore dicono quante fatture sono fermate, il secondo valore le descrizioni dei tipi di legame; legami porta un elemento per tipo con {tipo, descrizione, quanti, fatture, come_si_disfa} nell''ordine del vocabolario vendite.tipi_legami_fattura. La regola (secondo parametro) sceglie chi ferma fra le due risposte di vendite.fn_fatture_legami: PULIZIA legge ferma_pulizia, RECUPERO legge ferma_recupero. Il terzo parametro toglie i tipi a cui chi chiama ha gia'' dato un motivo suo; il quarto e'' la chiave del testo, che cambia con la porta che chiede. Il quinto, facoltativo, sono le fatture che chi chiama non cancella: i loro legami non fermano, ma restano nel gruppo, e un legame con loro resta interno. La chiamano script.fn_check_fatture_legami_fermano_pulizia e script.fn_check_fatture_recuperabili. Gruppo nullo o vuoto: NULL. Una regola diversa dalle due, o una chiave vuota: E_SCRIPT_CHIAMATA_NON_VALIDA. Funzione pura, STABLE, SECURITY INVOKER: legge sotto la RLS di chi chiama.';
 ```
 
 </div>

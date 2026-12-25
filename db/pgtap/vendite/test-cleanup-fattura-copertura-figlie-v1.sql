@@ -203,7 +203,7 @@ SELECT is(
 --   (se tornasse a cercarsi i legami da se', il vocabolario non lo governerebbe
 --   piu'). Le due di prima non devono tornare.
 SELECT is(
-  (to_regprocedure('script.fn_check_fatture_legami_fermano_pulizia(bigint[])') IS NOT NULL)::text
+  (to_regprocedure('script.fn_check_fatture_legami_fermano_pulizia(bigint[],bigint[])') IS NOT NULL)::text
   || '|' || (position('fn_check_fatture_legami_fermano_pulizia' IN (SELECT c.src FROM tmp_corpo c)) > 0)::text
   || '|' || (SELECT (position('fn_fatture_legami(' IN p.prosrc) > 0)::text
                FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

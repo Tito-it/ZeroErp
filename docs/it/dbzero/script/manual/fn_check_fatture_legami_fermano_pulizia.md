@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_fatture_legami_fermano_pulizia`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -77,6 +77,13 @@ legge: chi chiama mette davanti il proprio motivo sul numero, e si solleva il pr
 
 ---
 
+### Le fatture che chi chiama non cancella
+
+Il secondo parametro, facoltativo, sono le fatture del gruppo che chi chiama non cancella: i loro legami non fermano
+nessuno dei tre motivi. Restano nel gruppo, perché un legame fra una di loro e un'altra fattura è ancora interno.
+
+---
+
 ### ⚠️ Un gruppo vuoto non è un errore
 
 Senza fatture la risposta è l'elenco vuoto: un lotto può non averne, e chi chiama lo passa così.
@@ -112,6 +119,7 @@ Senza fatture la risposta è l'elenco vuoto: un lotto può non averne, e chi chi
   arrivavano, la pulizia si fermava sull'errore di chiave esterna.
 * 2026-12-23 — la composizione del motivo generico esce in una funzione sua, perché serve anche alla check del
   recupero. Motivi, ordine e frasi non cambiano.
+* 2026-12-25 — il secondo parametro, le fatture che chi chiama non cancella.
 
 ---
 
