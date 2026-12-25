@@ -14,6 +14,8 @@ from apps.vendite.api.views_registri import (
     ApiRegistroDetail,
 )
 from apps.vendite.api.views_recupero_numeri import (
+    ApiRecuperiNumeriExport,
+    ApiRecuperiNumeriList,
     ApiRecuperoNumeri,
     ApiRecuperoNumeriInsieme,
     ApiRecuperoNumeriPunti,
@@ -21,6 +23,18 @@ from apps.vendite.api.views_recupero_numeri import (
 
 urlpatterns = [
     path("", ApiRegistriList.as_view(), name="vendite-registri-list"),
+    # ⭐ I recuperi di numeri fatti (K-20): la traccia è di tutti i registri
+    #    dell'azienda, quindi sta accanto alla lista e non sotto un registro.
+    path(
+        "recuperi-numeri/",
+        ApiRecuperiNumeriList.as_view(),
+        name="vendite-registri-recuperi-numeri-list",
+    ),
+    path(
+        "recuperi-numeri/export/",
+        ApiRecuperiNumeriExport.as_view(),
+        name="vendite-registri-recuperi-numeri-export",
+    ),
     path(
         "<int:registro_id>/",
         ApiRegistroDetail.as_view(),

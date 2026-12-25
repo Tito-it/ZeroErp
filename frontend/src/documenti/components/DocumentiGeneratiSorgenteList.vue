@@ -331,6 +331,16 @@ async function onRistampaFedele(documentoId) {
 
       <template #cell-stato="{ data }">
         <Tag :value="data.stato" :severity="statoSeverity(data.stato)" />
+        <!-- La stampa porta un dato che il documento non ha piu' (il numero
+             tolto da un recupero). Lo dice il DB, riga per riga (`superata`):
+             qui non si guarda la cronologia. -->
+        <Tag
+          v-if="data.superata"
+          class="ml-05"
+          :value="t('documenti.lista.superata')"
+          severity="warn"
+          v-tooltip.top="t('documenti.lista.superata_hint')"
+        />
       </template>
 
       <!-- Presenza del file originale: dice a colpo d'occhio quali documenti

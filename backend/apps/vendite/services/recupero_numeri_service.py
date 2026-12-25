@@ -3,9 +3,10 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: La PROCEDURA DI RECUPERO DEI NUMERI di fattura vista dall'applicazione:
-#        la domanda («da dove posso ripartire?», «che cosa libero?») e il gesto
-#        che libera. Brief: brief-db-fattura-numerata-non-inviata §9, §13.2
-#        (K-12, K-13) e §13.3.
+#        la domanda («da dove posso ripartire?», «che cosa libero?»), il gesto
+#        che libera e la lista dei recuperi fatti. Brief:
+#        brief-db-fattura-numerata-non-inviata §9, §13.2 (K-12, K-13, K-20),
+#        §13.3 e §13.6.
 # ------------------------------------------------------------
 #
 # ⛔ L'APPLICAZIONE NON DECIDE CHE COSA E' LIBERABILE, non filtra i lotti e non
@@ -164,6 +165,33 @@ class RecuperoNumeriService:
             numero_da=numero_da,
             motivo=motivo,
             fatture_attese=fatture_attese,
+        )
+
+    # =================================================================
+    # La traccia
+    # =================================================================
+
+    # Scopo: la pagina dei recuperi fatti (`vendite.vw_recuperi_numeri`).
+    # ⛔ Nessuna regola qui: perimetro, ricerca e ordinamento sono del
+    #    repository e del catalogo della lista. Una colonna di ordinamento
+    #    fuori whitelist da' l'ordine di partenza, non un errore.
+    def lista_recuperi(
+        self,
+        auth_user_id: int | None,
+        *,
+        search: str | None = None,
+        order_by: str | None = None,
+        order_dir: str | None = None,
+        limit: int,
+        offset: int,
+    ) -> tuple[list[dict[str, Any]], int]:
+        return self.repo.list_recuperi(
+            auth_user_id=auth_user_id,
+            search=search,
+            order_by=order_by,
+            order_dir=order_dir,
+            limit=limit,
+            offset=offset,
         )
 
     # =================================================================

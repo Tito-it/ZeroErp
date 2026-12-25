@@ -1484,11 +1484,16 @@ class DocumentiRepository:
         #    «costo»): sotto la `COUNT(*) OVER ()` girerebbe per ogni riga
         #    filtrata, non per le sole mostrate. L'ordine della pagina lo porta
         #    `_pos`, che si toglie dalle righe.
+        # ⭐ `superata` (K-16 di brief-db-fattura-numerata-non-inviata): la
+        #    stampa porta un dato che il documento non ha piu'. La regola e'
+        #    del DB (`documenti.fn_documento_generato_superato`), innestata
+        #    sopra la pagina come la capability, per lo stesso costo.
         # ⛔ Il permesso `invia_email` non e' un motivo: nasconde l'azione
         #    (lo decide la UI dal profilo), qui non entra.
         righe, totale = fetch_paged_with_total(
             f"""
             SELECT p.*,
+                   documenti.fn_documento_generato_superato(p.id) AS superata,
                    az.invia_email_blocco_reason,
                    az.invia_email_blocco_reason_key
               FROM (

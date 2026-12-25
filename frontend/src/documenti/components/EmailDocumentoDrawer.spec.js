@@ -33,6 +33,9 @@
 //     vivo e «Invia» c'e'. ⚠️ Col guscio VERO: quello finto non legge la
 //     catena, e il difetto del 2026-12-21 passava con dodici casi verdi
 // 14. «Vedi» apre l'allegato a video; un Word non ce l'ha, si scarica soltanto
+// 15. l'invio rifiutato per un allegato: il motivo resta a video e l'allegato
+//     si toglie; tolto lui, il motivo se ne va
+// 16. la stampa scelta dal picker e rifiutata: il motivo resta a video
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -388,5 +391,38 @@ describe('EmailDocumentoDrawer — la mail di una stampa', () => {
     expect(file.nome).toBe('P-1.pdf')
     expect(await file.carica()).toBe(blob)
     expect(api.downloadEmailAllegato).toHaveBeenCalledWith(1)
+  })
+
+  const rifiutata = (message) => ({
+    response: { data: { error: { code: 'E_EMAIL_DOCUMENTO_SUPERATO', message } } },
+  })
+
+  it('15. l\'invio rifiutato lascia il motivo a video finché l\'allegato non si toglie', async () => {
+    const conDestinatario = { ...BOZZA, destinatario: 'rossi@example.invalid' }
+    api.creaBozzaDaDocumento.mockImplementation(
+      () => risposta({ bozza: conDestinatario, destinatari_proposti: PROPOSTI }),
+    )
+    api.getBozza.mockImplementation(() => risposta(conDestinatario))
+    api.inviaBozza.mockRejectedValue(rifiutata('la stampa è superata'))
+    const w = await apri()
+    await clic(w, '.salva-finto')
+    expect(w.emitted('update:visible')).toBeUndefined()
+    expect(w.find('[data-rifiuto]').text()).toContain('la stampa è superata')
+
+    api.togliAllegatoBozza.mockImplementation(() => risposta({}))
+    api.getBozza.mockImplementation(() => risposta({ ...conDestinatario, allegati: [] }))
+    await clic(w, '.app-elenco-voce .p-button-danger')
+    expect(api.togliAllegatoBozza).toHaveBeenCalledWith(1)
+    expect(w.find('[data-rifiuto]').exists()).toBe(false)
+    expect(w.text()).not.toContain('P-1.pdf')
+  })
+
+  it('16. la stampa rifiutata dal picker lascia il motivo a video', async () => {
+    api.allegaDocumentoBozza.mockRejectedValue(rifiutata('fattura non inviata'))
+    const w = await apri()
+    w.findComponent(Vuoto).vm.$emit('scegli-file', { id: 33 })
+    await flushPromises()
+    expect(api.allegaDocumentoBozza).toHaveBeenCalledWith(7, 33)
+    expect(w.find('[data-rifiuto]').text()).toContain('fattura non inviata')
   })
 })

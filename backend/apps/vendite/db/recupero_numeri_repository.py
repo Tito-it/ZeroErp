@@ -3,10 +3,11 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: Accesso DB della PROCEDURA DI RECUPERO DEI NUMERI di fattura: la
-#        domanda (due letture), il gesto (un verbo) e i due elenchi che danno
-#        un nome a video agli id della risposta.
+#        domanda (due letture), il gesto (un verbo), i due elenchi che danno
+#        un nome a video agli id della risposta, e la lista dei recuperi fatti.
 #        Brief: brief-db-fattura-numerata-non-inviata §9 (il contratto della
-#        domanda), §13.2 K-12 e K-13, §13.3 (il contratto del gesto).
+#        domanda), §13.2 K-12, K-13 e K-20, §13.3 (il contratto del gesto),
+#        §13.6 (la lista).
 # ------------------------------------------------------------
 #
 # ⛔ QUI NON C'E' NESSUNA REGOLA, E NON NE DEVE NASCERE UNA. Che cosa si puo'
@@ -30,15 +31,76 @@ from typing import Any
 
 from django.db import connection
 
-from apps.core.db._helpers import row_to_dict, rows_to_list
+from apps.core.db._helpers import (
+    RicercaFull,
+    add_ricerca_full_condition,
+    colonne_identita,
+    fetch_paged_with_total,
+    row_to_dict,
+    rows_to_list,
+    sql_order_clause,
+)
+from apps.core.db.emittente_scope_helpers import add_emittente_scope_condition
 
 # Le colonne della domanda, nell'ordine del `RETURNS TABLE`: una sede sola per
 # le due letture, che hanno la stessa forma (§9 del brief).
 _COLONNE_DOMANDA = "numero_da, liberabile, lotti_ids, fatture_ids, contatori, motivi, avvisi"
 
+# ── La lista dei recuperi fatti (`vendite.vw_recuperi_numeri`, K-20) ──
+
+# Che cosa si legge di un atto: le colonne della vista, tutte. Le tre che la
+# lista a catalogo non mostra (`auth_user_id`, `emittente_soggetto_ruolo_id`,
+# `registro_id`) sono le chiavi con cui la riga si lega al resto.
+_COLONNE_RECUPERI = (
+    "recupero_id",
+    "data_recupero",
+    "emittente_soggetto_ruolo_id",
+    "emittente_ragione_sociale",
+    "registro_id",
+    "registro_codice",
+    "registro_descrizione",
+    "contatore_anno",
+    "serie",
+    "numero_da",
+    "numero_a",
+    "fatture_liberate",
+    "lotti_riaperti",
+    "motivo",
+    "auth_user_id",
+    "utente",
+    "avvisi_accettati",
+    "plafond_movimenti_cancellati",
+)
+
+# Whitelist di ordinamento: chiave = `campo_sorgente` del catalogo
+# `vendite.recuperi_numeri`, che e' gia' il nome della colonna nella vista.
+# Sono le colonne che il seed da' per ordinabili: tutte quelle mostrate, tranne
+# `motivo` e `registro_descrizione`.
+RECUPERI_ORDER_COLS: dict[str, str] = colonne_identita(
+    "recupero_id",
+    "data_recupero",
+    "registro_codice",
+    "contatore_anno",
+    "serie",
+    "numero_da",
+    "numero_a",
+    "fatture_liberate",
+    "lotti_riaperti",
+    "utente",
+    "emittente_ragione_sociale",
+    "avvisi_accettati",
+    "plafond_movimenti_cancellati",
+)
+
+# Cosa si PUO' cercare; cosa si cerca lo dice il catalogo (`add_ricerca_full_condition`).
+RICERCA_RECUPERI = RicercaFull(
+    "vendite.recuperi_numeri",
+    ("registro_codice", "registro_descrizione", "motivo", "utente"),
+)
+
 
 class RecuperoNumeriRepository:
-    """La domanda e il gesto del recupero dei numeri di fattura."""
+    """La domanda, il gesto e la traccia del recupero dei numeri di fattura."""
 
     # =================================================================
     # La domanda (letture)
@@ -150,3 +212,54 @@ class RecuperoNumeriRepository:
         # Un verbo risponde o solleva.
         assert riga is not None
         return riga
+
+    # =================================================================
+    # La traccia (lettura)
+    # =================================================================
+
+    # Scopo: la pagina dei recuperi fatti, una riga per atto, dal piu' recente.
+    # ⚠️ La vista e' `security_invoker`: il perimetro lo applicano le policy
+    #    di `vendite.recuperi_numeri` con l'identita' della richiesta. Lo scope
+    #    applicativo sull'azienda si somma, come nelle altre liste, e senza
+    #    utente rifiuta (`E_SCOPE_SENZA_UTENTE`).
+    # ⛔ Sola lettura: la traccia la scrive il verbo, in sola aggiunta.
+    def list_recuperi(
+        self,
+        *,
+        auth_user_id: int | None,
+        search: str | None = None,
+        order_by: str | None = None,
+        order_dir: str | None = None,
+        limit: int,
+        offset: int,
+    ) -> tuple[list[dict[str, Any]], int]:
+        conditions: list[str] = []
+        params: list[Any] = []
+        add_emittente_scope_condition(
+            conditions,
+            params,
+            auth_user_id=auth_user_id,
+            column="v.emittente_soggetto_ruolo_id",
+            convention="sr",
+        )
+        # Soglia e colonne della ricerca: le dichiara il catalogo della lista.
+        add_ricerca_full_condition(conditions, params, search, RICERCA_RECUPERI)
+        where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+        ordinamento = sql_order_clause(
+            order_by, order_dir,
+            colonne=RECUPERI_ORDER_COLS,
+            default="data_recupero",
+            default_desc=True,
+            tiebreak="v.recupero_id",
+        )
+        colonne = ", ".join(f"v.{colonna}" for colonna in _COLONNE_RECUPERI)
+        sql = f"""
+            SELECT {colonne},
+                   COUNT(*) OVER () AS total_count
+              FROM vendite.vw_recuperi_numeri v
+              {where}
+             ORDER BY {ordinamento}
+             LIMIT %s OFFSET %s
+        """  # noqa: S608 — colonne e ordinamento da costanti del modulo, valori come parametri
+        params.extend([limit, offset])
+        return fetch_paged_with_total(sql, params, offset=offset)

@@ -13,6 +13,7 @@
 //  1. «Scarica originale» e «Ristampa fedele» rifiutati: il messaggio del backend
 //  2. il file del dettaglio rifiutato: il messaggio del backend
 //  3. senza un messaggio leggibile resta la frase della lista
+//  4. la stampa superata porta il segno, le altre no
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
@@ -23,9 +24,10 @@ const azioni = vi.hoisted(() => ({
   listFiles: vi.fn(), downloadFile: vi.fn(),
 }))
 const errore = vi.hoisted(() => vi.fn())
+const righe = vi.hoisted(() => ({ elenco: [{ id: 9, titolo: 'P-1' }] }))
 vi.mock('../stores/documentiPerSorgente', () => ({ useDocumentiPerSorgenteStore: () => azioni }))
 vi.mock('../stores/documentiSorgenteLista', () => ({
-  useDocumentiSorgenteListaStore: () => ({ items: [{ id: 9, titolo: 'P-1' }], totalRecords: 1 }),
+  useDocumentiSorgenteListaStore: () => ({ items: righe.elenco, totalRecords: righe.elenco.length }),
 }))
 vi.mock('../../core/composables/useNotify', () => ({
   useNotify: () => ({ error: errore, warn: vi.fn(), success: vi.fn(), info: vi.fn() }),
@@ -90,5 +92,25 @@ describe('le stampe di un documento — il download rifiutato', () => {
     azioni.download.mockRejectedValue(rifiuto('<html>502</html>'))
     await comando('download')()
     await vi.waitFor(() => expect(errore).toHaveBeenCalledWith('documenti.genera_pdf.download_error'))
+  })
+})
+
+describe('le stampe di un documento — la stampa superata', () => {
+  it('4. il segno viene dalla riga, e solo da lei', () => {
+    righe.elenco = [
+      { id: 9, stato: 'GENERATO', superata: true },
+      { id: 10, stato: 'GENERATO', superata: false },
+    ]
+    const TabellaStato = defineComponent({
+      props: ['rows'],
+      setup: (props, { slots }) => () => h('div', props.rows.map(
+        (data) => h('p', { 'data-id': data.id }, slots['cell-stato']?.({ data })),
+      )),
+    })
+    const w = monta(Lista, { sorgenteCode: 'FATTURA', sorgenteId: 5, emittenteFiscaleId: 1 }, {
+      global: { stubs: { DrawerTabLista: TabellaStato, AnteprimaFileDialog: true } },
+    })
+    expect(w.find('[data-id="9"]').text()).toContain('documenti.lista.superata')
+    expect(w.find('[data-id="10"]').text()).not.toContain('documenti.lista.superata')
   })
 })

@@ -1,6 +1,6 @@
 # API dettaglio fattura (Django)
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 
 ## Scopo
 
@@ -86,6 +86,7 @@ service `get_fattura_dettaglio` (`apps.vendite.services.vendite_service`).
       ]
     },
     "errore_vivo": null,
+    "uscita_dal_lotto": null,
     "contatori": { "note": 3 }
   },
   "meta": { "request_id": "…" }
@@ -249,6 +250,16 @@ video sembra sano, senza nessun errore.
 - ⛔ **Non è una capability** (non dice cosa si può *fare*, dice com'è il
   documento): per questo non sta sotto `capabilities` ma accanto agli altri
   satelliti, **dopo** il cancello della testata — la vista è `security_invoker`.
+
+### `uscita_dal_lotto` — la bozza vuota dopo un recupero *(dal 2026-12-25)*
+
+`null`, oppure `{recupero_id, data_recupero, numero_documento, data_documento}`: il numero e la data che la fattura
+portava prima dell'ultimo recupero. È valorizzato solo se la fattura è **senza numero, senza righe, fuori da ogni
+lotto** e sta nella traccia dei recuperi (`vendite.recuperi_numeri_fatture`): è la testata che la rigenerazione del
+lotto non ha ritrovato. Una fattura recuperata e ancora nel suo lotto dà `null`, perché si rigenera da lì.
+
+Il `FatturaDrawer` lo dice in testa: senza, mostrerebbe una fattura vuota senza spiegare perché. Lettore:
+`VenditeRepository.get_fattura_uscita_dal_lotto`, dopo il cancello della testata.
 
 ### `contatori` — i badge senza un secondo round-trip
 

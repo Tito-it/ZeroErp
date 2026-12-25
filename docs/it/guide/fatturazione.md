@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -588,6 +588,11 @@ distinta, il piano di quella fattura non si può rifare (`E_SCADENZE_RATE_IMPEGN
 suo registro, e il giro prosegue con le altre. Che cosa fare è in
 [Termini di pagamento](/guide/termini-di-pagamento).
 
+**Il piano si rifà una seconda volta se il plafond non basta.** Lo step DEFINITIVA, prima di numerare, consuma il
+plafond dei titoli IVA. Se una riga passa così all'aliquota ordinaria, lo stesso passo rifà riepilogo IVA, totali e
+rate di quella fattura. Qui una rata già citata da un incasso **ferma il lotto**, e il plafond non risulta consumato.
+Vedi [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga).
+
 > Rollback: ammesso solo da stati **pre-fiscali** (DRAFT/EMESSA). `fn_annulla_lotto_da_draft`
 > **cancella** le fatture pre-fiscali del lotto (non numerate); le fiscali (DEFINITIVA in poi)
 > sono rifiutate.
@@ -829,7 +834,8 @@ legami e, per ognuno, come si disfa.
   posto in cui sta scritto come si disfa.
 
 L'elenco dei tipi e la regola di ognuno stanno nella scheda di
-[vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura).
+[vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura). Per una fattura sola si leggono a video
+nella sua scheda «Legami»: prima ciò che la trattiene, poi il resto, e per ognuno come si disfa.
 
 ### Recuperare i numeri di fatture non inviate
 
@@ -881,7 +887,10 @@ sola aggiunta e senza scadenza, a differenza dei diari del lotto. Nomina fattura
 lotto liberato si rigenera e la fattura può non esistere più: i valori che servono stanno copiati nella riga.
 
 I recuperi fatti si leggono in un elenco, uno per riga: registro e contatore, la coda liberata, quante fatture e quanti
-lotti, il motivo, chi e quando (`vendite.vw_recuperi_numeri`, lista `vendite.recuperi_numeri`).
+lotti, il motivo, chi e quando (`vendite.vw_recuperi_numeri`, lista `vendite.recuperi_numeri`). L'elenco è il tab
+«Recuperi di numeri» di **Tool fatturazione**, nel menu delle vendite: si cerca per registro, motivo o utente, si
+ordina e si esporta. Le righe sono di sola lettura, e chi vede più aziende ne sceglie una. Da qui il pulsante
+«Recupera numeri» apre la procedura facendo scegliere registro di fatture e contatore.
 
 #### Il gesto: che cosa fa il recupero
 
@@ -912,7 +921,8 @@ ai primi documenti che li chiedono.
 **La testata che la rigenerazione non ritrova.** Può capitare che il documento che aveva dato origine a una fattura
 non sia più da fatturare. La sua testata resta vuota, e una fattura senza righe non si numera: fermerebbe il lotto.
 Quando il lotto lascia la bozza, le testate rimaste vuote **escono dal lotto** da sole
-(`LOTTO_TESTATE_SGANCIATE` nel giornale). Restano fatture in bozza, vuote, fuori da ogni lotto. Vale solo per i
+(`LOTTO_TESTATE_SGANCIATE` nel giornale). Restano fatture in bozza, vuote, fuori da ogni lotto, e la loro scheda lo
+dice in testa, col numero che portavano e il giorno del recupero. Vale solo per i
 lotti passati da un recupero: in un lotto qualunque una testata vuota è un difetto, e ferma la numerazione.
 
 **Le porte.** Togliere un numero, far scendere un contatore e cancellare un movimento di plafond sono tre cose

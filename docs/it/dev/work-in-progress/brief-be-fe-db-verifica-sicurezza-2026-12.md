@@ -13,12 +13,12 @@ Decisioni D-VS-1 … D-VS-6 prese da Tid il 2026-12-25.
 | 2 | Tid | ricaricare il backend di sviluppo | — | — |
 | 3 | DB | la metà DB di S-2 e di S-10; se S-5 va anche in RLS; le tre letture | §6 | — |
 | 4 | BE | S-2 | §3 | riga 3 |
-| 5 | BE/FE | i rilievi bassi, in un giro solo, rileggendoli prima | §4 | — |
+| 5 | Tid, poi BE/FE | l'ok al giro dei bassi e la risposta su B-17; la rilettura è fatta (§4.1) | §4.1 | — |
 | 6 | BE/FE | le due guide ancora indietro (B-8, B-11) e il vhost di produzione | §7 | riga 5 |
 | 7 | Tid | archiviazione, dopo la suite intera | — | righe 2-6 |
 
-**Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente.
+**Decisioni aperte di Tid:** l'ok all'elenco del §4.1 e B-17 (perimetro dei preset).
+**Da committare:** questo brief (la rilettura del §4.1).
 
 > **Brief vicini verificati (2026-12-25):** nessuno aperto sul tema. In `work-done/2026/` stanno
 > [brief-be-fe-sicurezza-header-token-mfa](../work-done/2026/brief-be-fe-sicurezza-header-token-mfa.md)
@@ -288,7 +288,8 @@ montato su `/app/logs` o `/app/var/documenti` va reso scrivibile a quell'uid.
 
 ## 4. I rilievi bassi
 
-Nessuno è stato riletto, salvo dove indicato. B-16 e B-26 sono chiusi (2026-12-25).
+⚠️ La rilettura sul codice è nel §4.1 e corregge questa tabella dove differisce (B-7, B-13, B-14).
+B-16 e B-26 sono chiusi (2026-12-25).
 Gli altri si chiudono quando si tocca il file, o in un giro solo dopo i medi.
 
 | # | Rilievo | Dove | Correzione |
@@ -323,6 +324,40 @@ Gli altri si chiudono quando si tocca il file, o in un giro solo dopo i medi.
 | B-28 | Con il listener dei permessi fermo, una revoca resta servita dalla cache fino a 300 s | `permissions_cache.py` | proprietà da dichiarare |
 | B-29 | Corsa fra login e revoca (o blocco dell'admin): un login con la password vecchia, verificata un istante prima, apre una sessione che la revoca non vede; il rinnovo non rilegge `bloccata_at` | `auth_views.py`, `revoca_token.py` | al DB una lettura del solo blocco, da rileggere sotto il lucchetto (§6) |
 | B-30 | Il campo di una colonna `BLOCCATO` non parte, ma chi chiama l'API a mano può ancora ordinare o filtrare per quel campo, e dedurne il valore | repository delle liste, `colonna_ordinamento` | rifiutare la chiave nella sede unica dell'ordinamento; censire i filtri |
+
+### 4.1 Rilettura sul codice e proposta (2026-12-25)
+
+Letti i 28 aperti, niente corretto. **Proposta, da confermare da Tid.**
+
+| Esito proposto | Rilievi |
+| --- | --- |
+| Correggere, in quest'ordine | B-14, B-9, B-4, B-3, B-24, B-30, B-10, B-15, B-20, B-27, B-6 |
+| Solo guida | B-8, B-11, B-28 |
+| Decide Tid | B-17 |
+| Aspetta il DB (§6.5) | B-29 |
+| Non correggere | B-1, B-2, B-5, B-7, B-12, B-13, B-18, B-19, B-21, B-22, B-23, B-25 |
+
+* **B-14 è medio, non basso.** Provato su `_send_smtp` con lo SMTP simulato: un a-capo nell'oggetto
+  solleva `HeaderWriteError` (non è un `ValueError`), nessun esito scritto. Letto, non provato:
+  `send_pending_emails._esegui_giro` non isola la singola mail e legge la coda per `data_insert`,
+  quindi la riga resta in coda e a ogni giro ferma quelle dopo di lei, reset password compresi.
+  Correzione in tre punti: oggetto senza CR/LF, `MessageError` fra le eccezioni che scrivono
+  `FAILED`, ogni mail isolata nel ciclo.
+* **B-9**: il token è ancora valido quando finisce nel log (la validazione precede il consumo): reset
+  1 ora, invito 72. `request.path` va anche nei log applicativi, non solo in `request_log`: conviene
+  portarlo nel corpo. Resta l'indirizzo della pagina, che nginx registra.
+* **B-4**: dopo S-3 pesa di più. Il cambio emittente non prende `lucchetto_sessioni` e riscrive il
+  cookie con lo stesso `jti`: se un rinnovo ruota in mezzo, il cookie torna quello vecchio e il
+  rinnovo dopo lo legge come riuso, chiudendo una sessione buona (letto, non provato).
+* **B-30** completa D-VS-4; l'ordinamento ha una sede sola (`colonna_ordinamento`), i filtri vanno censiti.
+* **B-7 non esiste**: Django 6.1.4 calcola un hash a vuoto anche per una password non utilizzabile
+  (`verify_password`).
+* **B-13 non è sfruttabile**: la miniatura vuole l'access nell'header, e il FE la mostra in un `<img>`.
+* **B-5, B-18, B-19** sono decisioni già scritte. **B-12** ha il tetto di 30 MB di nginx.
+  **B-23** si chiude quando le pratiche avranno l'upload vero.
+* **B-17**: l'intestazione di `lista_preset_admin_service.py` dice che il perimetro lo applica la view;
+  la view non lo fa. Proposta: il preset di un'azienda lo scrive solo chi vede quell'azienda; preset di
+  sistema e di ruolo, e livelli di colonna, restano globali, dichiarati in guida.
 
 ---
 

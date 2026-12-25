@@ -29,6 +29,10 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 4) RecuperoNumeriDbTests.test_senza_motivo_rifiuta_il_verbo — E_RECUPERO_MOTIVO_OBBLIGATORIO
 5) RecuperoNumeriDbTests.test_elenco_diverso_dall_insieme — E_RECUPERO_INSIEME_CAMBIATO
 6) RecuperoNumeriDbTests.test_senza_l_azione_rifiuta_il_verbo — E_PERMESSO_NEGATO
+7) RecuperoNumeriDbTests.test_la_lista_mostra_l_atto_e_la_ricerca_lo_trova — K-20:
+   la riga della vista come la legge il repository, ogni ordinamento della
+   whitelist, e la ricerca colonna per colonna
+8) RecuperoNumeriDbTests.test_la_lista_senza_utente_rifiuta — E_SCOPE_SENZA_UTENTE
 """
 from __future__ import annotations
 
@@ -44,7 +48,9 @@ from apps.core.tests.db_e2e import (
     apri_contesto_su,
     apri_transazione_annullata,
     richiedi_db_provvisto,
+    verifica_ricerca_colonna_per_colonna,
 )
+from apps.vendite.db.recupero_numeri_repository import RECUPERI_ORDER_COLS
 from apps.vendite.services.recupero_numeri_service import (
     AZIONE_RECUPERA_NUMERI,
     RecuperoNumeriService,
@@ -248,3 +254,56 @@ class RecuperoNumeriDbTests(unittest.TestCase):
 
     def test_senza_l_azione_rifiuta_il_verbo(self) -> None:
         self._rifiutato(self._corpo(), "E_PERMESSO_NEGATO")
+
+    # ── La lista dei recuperi fatti (K-20) ──
+
+    def test_la_lista_mostra_l_atto_e_la_ricerca_lo_trova(self) -> None:
+        self._concedi_azione()
+        recupero = self._recupera(self._corpo(motivo="Motivo ricmotrec"))["recupero_id"]
+
+        righe, totale = self.service.lista_recuperi(self.utente, limit=200, offset=0)
+        self.assertGreaterEqual(totale, 1)
+        riga = next((r for r in righe if r["recupero_id"] == recupero), None)
+        self.assertIsNotNone(riga, "l'atto appena scritto e' nella lista di chi lo ha fatto")
+        assert riga is not None
+        self.assertEqual(riga["registro_id"], self.registro)
+        self.assertEqual(riga["emittente_soggetto_ruolo_id"], self.emittente_sr)
+        self.assertEqual(riga["contatore_anno"], self.anno)
+        self.assertEqual(riga["serie"], self.serie)
+        self.assertEqual(riga["numero_da"], self.numero)
+        self.assertEqual(riga["numero_a"], self.numero)
+        self.assertEqual(riga["fatture_liberate"], 1)
+        self.assertEqual(riga["lotti_riaperti"], 1)
+        self.assertEqual(riga["motivo"], "Motivo ricmotrec")
+        self.assertEqual(riga["auth_user_id"], self.utente)
+
+        # Ogni colonna della whitelist ordina davvero, nei due versi.
+        for colonna in RECUPERI_ORDER_COLS:
+            for verso in ("asc", "desc"):
+                with self.subTest(order_by=colonna, order_dir=verso):
+                    self.service.lista_recuperi(
+                        self.utente, order_by=colonna, order_dir=verso, limit=1, offset=0,
+                    )
+
+        # La ricerca, sulle colonne che il catalogo accende per l'operatore.
+        self.assertTrue(riga["utente"], "la credenziale di chi ha fatto il recupero si legge")
+        with connection.cursor() as cur:
+            verifica_ricerca_colonna_per_colonna(
+                self, cur, "vendite.recuperi_numeri", recupero,
+                {
+                    "registro_codice": riga["registro_codice"],
+                    "registro_descrizione": riga["registro_descrizione"],
+                    "motivo": "ricmotrec",
+                    "utente": riga["utente"],
+                },
+                lambda t: self.service.lista_recuperi(
+                    self.utente, search=t, limit=200, offset=0,
+                )[0],
+                chiave="recupero_id",
+            )
+
+    # Lo scope applicativo non ha un «tutti» per chi non si dichiara.
+    def test_la_lista_senza_utente_rifiuta(self) -> None:
+        with self.assertRaises(ServiceError) as cm:
+            self.service.lista_recuperi(None, limit=1, offset=0)
+        self.assertEqual(cm.exception.code, "E_SCOPE_SENZA_UTENTE")

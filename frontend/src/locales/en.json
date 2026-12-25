@@ -1248,6 +1248,19 @@
       "col_ultima_data": "Last date",
       "recupero": {
         "azione": "Recover numbers",
+        "scelta": {
+          "titolo": "Choose register and counter",
+          "intro": "The procedure only applies to invoice registers.",
+          "registro": "Register",
+          "registro_placeholder": "Choose a register",
+          "contatore": "Counter",
+          "contatore_placeholder": "Choose a counter",
+          "contatore_opzione": "{contatore} — last number {numero}",
+          "registro_spento": "{registro} (disabled)",
+          "avanti": "Next",
+          "nessun_registro": "No invoice register found.",
+          "nessun_contatore": "This register has not issued any number yet: there is nothing to recover."
+        },
         "titolo": "Number recovery — {registro} {contatore}",
         "anno_continuo": "continuous",
         "intro": "Frees the last numbers of a counter by taking the batches that used them back to draft. Only invoices never sent to SDI can be recovered: what can be freed is decided by the system.",
@@ -3426,6 +3439,19 @@
       "sez_righe": "Lines",
       "tab_documento": "Document",
       "tab_storia": "History",
+      "tab_legami": "Links",
+      "legami": {
+        "sez_ferma": "What holds it back",
+        "sez_libero": "What does not hold it back",
+        "ferma_pulizia": "Blocks leaving the batch",
+        "ferma_recupero": "Blocks number recovery",
+        "dove": "{tabella}, id {ids}",
+        "dove_altri": "{tabella}, id {ids} and {n} more",
+        "controparte_id": "Invoice with id {id}",
+        "nessuno": "Nothing is linked to this invoice.",
+        "non_caricati": "The invoice links could not be read. Reopen the tab to try again."
+      },
+      "uscita_dal_lotto": "This invoice is empty and outside every batch. It was {numero} dated {data}: its number was recovered on {recupero}.",
       "giornale_vai": "See document history",
       "cliente": "Company name",
       "id_fiscale": "Tax ID / VAT no.",
@@ -4944,12 +4970,14 @@
       "col_emittente_fiscale": "Company",
       "col_avvisi_accettati": "Warnings",
       "col_plafond_movimenti_cancellati": "Plafond movements",
-      "col_registro_descrizione": "Register description"
+      "col_registro_descrizione": "Register description",
+      "nessuna_riga": "No number recovery found."
     },
     "tool_fatturazione": {
       "page_title": "Invoicing tools",
       "page_description": "The lists the automatic run produces but cannot close by itself: a person decides them here.",
-      "tab_fondi_da_decidere": "Funds to decide"
+      "tab_fondi_da_decidere": "Funds to decide",
+      "tab_recuperi_numeri": "Number recoveries"
     },
     "attivita": {
       "azione_reason": {
@@ -6256,6 +6284,8 @@
       "search_placeholder": "Search by title or file name",
       "originale_presente": "Available",
       "originale_assente": "Not stored",
+      "superata": "Superseded",
+      "superata_hint": "The document changed after this print: the file stays in the archive but cannot be emailed.",
       "download_non_disponibile": "The original file was not stored for this document: use the faithful reprint.",
       "action_ristampa_fedele": "Faithful reprint",
       "ristampa_fedele_hint": "Reproduces the document as it was: template and data of that time.",

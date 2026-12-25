@@ -1613,7 +1613,9 @@ class PipelineStepExecutor:
     #    rende innocuo il secondo giro.
     # Scopo: Task `consuma_plafond_lotto` (step DEFINITIVA, `I4` / `P5`):
     #        consuma il plafond dei titoli IVA sulle fatture del lotto e spezza
-    #        le righe che il titolo copre solo in parte.
+    #        le righe che il titolo copre solo in parte. Se l'IVA di una riga
+    #        cambia, rifa' riepilogo, totali e rate della sua fattura (K-19):
+    #        in questo step non c'e' un altro task che lo faccia.
     #
     # ⛔ VA PRIMA DI `numera_fatture`, e non e' una preferenza: li' la fattura e'
     #    ancora `EMESSA`, e il guard di congelamento legge lo stato VIVO. Dopo,
@@ -1648,9 +1650,9 @@ class PipelineStepExecutor:
             #    lavorato affatto.
             logging.getLogger(__name__).info(
                 "pipeline.consuma_plafond_lotto lotto_id=%s fatture=%s "
-                "righe_spezzate=%s movimenti=%s restituzioni=%s",
+                "righe_spezzate=%s movimenti=%s restituzioni=%s ricalcolate=%s",
                 lotto_id, esito["fatture"], esito["righe_spezzate"],
-                esito["movimenti"], esito["restituzioni"],
+                esito["movimenti"], esito["restituzioni"], esito["ricalcolate"],
             )
 
         self._run_validated_task(

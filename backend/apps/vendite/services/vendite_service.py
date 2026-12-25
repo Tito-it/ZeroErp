@@ -2066,6 +2066,10 @@ def get_fattura_dettaglio(
         "errore_vivo": repository.get_giornale_errore_vivo(
             entity_type="FATTURA", entity_id=fattura_id,
         ),
+        # La bozza vuota uscita dal lotto dopo un recupero di numeri (K-15 di
+        # brief-db-fattura-numerata-non-inviata), o `None`: senza, la scheda
+        # mostra una fattura senza righe e senza numero, e non dice perche'.
+        "uscita_dal_lotto": repository.get_fattura_uscita_dal_lotto(fattura_id),
         "contatori": contatori_documento(NOTE_REPO_FATTURA, fattura_id),
     }
 
@@ -2224,6 +2228,42 @@ def get_fattura_giornale(
     )
     envelope["fattura_id"] = fattura_id
     return envelope
+
+
+_FN_FATTURA_LEGAMI = "vendite.vendite_service.get_fattura_legami"
+
+
+# Scopo: I LEGAMI DI UNA FATTURA, per l'assistenza: tutto cio' che le sta
+#        attaccato, chi lo disfa e se ferma la pulizia o il recupero
+#        (brief-db-fattura-numerata-non-inviata §7, K-3). Risponde a «che cosa
+#        bisogna disfare, e chi lo fa».
+# ⛔ Non e' il pannello «Collegamenti» (`/passaggi/`, da quale documento nasce)
+#    ne' la Storia (`/giornale/`, cosa le e' successo).
+# ⛔ Si trasporta, non si giudica: le due risposte (`ferma_pulizia`,
+#    `ferma_recupero`) sono del DB, dal vocabolario
+#    `vendite.tipi_legami_fattura`. I due contatori qui sotto CONTANO le
+#    risposte arrivate, non le ricalcolano: un tipo nuovo arriva da se'.
+# 🔴 IL CANCELLO E' LA TESTATA, come per il giornale: la funzione legge sotto
+#    la RLS, e su una fattura fuori scope risponderebbe «nessun legame» invece
+#    di «non la vedi».
+def get_fattura_legami(
+    *,
+    fattura_id: int,
+    auth_user_id: int | None,
+) -> dict[str, Any]:
+    repository = VenditeRepository()
+    _testata_fattura_o_404(
+        repository, fattura_id,
+        auth_user_id=auth_user_id, function_name=_FN_FATTURA_LEGAMI,
+    )
+    righe = repository.list_fattura_legami(fattura_id)
+    return {
+        "fattura_id": fattura_id,
+        "legami": len(righe),
+        "fermano_pulizia": sum(1 for r in righe if r["ferma_pulizia"]),
+        "fermano_recupero": sum(1 for r in righe if r["ferma_recupero"]),
+        "righe": righe,
+    }
 
 
 _FN_LOTTO_GIORNALE = "vendite.vendite_service.get_lotto_giornale"
