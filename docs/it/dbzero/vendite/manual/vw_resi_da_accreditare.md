@@ -117,8 +117,11 @@ coda (il fulfillment rialza `evaso`, `differenza` torna a 0).
 * **Riferimenti**: reso, DDT/riga DDT d'origine, `ordine_riga_id`, billing account, emittente,
   articolo, quantità resa
 
-⚠️ **`ddt_id` e `ddt_numero` ora possono essere NULL**: la riga si aggancia alla partita via
-`ordine_riga_id`, e il join al DDT è diventato facoltativo.
+* **Per ordinare per numero**: `reso_anno` e `reso_progressivo`, `ddt_anno`, `ddt_serie` e
+  `ddt_progressivo`. Il progressivo è il numero nudo consegnato dal contatore del registro: con anno e serie dà l'ordine, che la stringa del numero non dà quando le cifre del registro
+  aumentano. Vuoto senza numero, o se il numero non viene dal registro.
+
+La partita è la riga di bolla: `ddt_id` e `ddt_numero` ci sono sempre.
 
 ---
 
@@ -223,7 +226,7 @@ una riga di DDT che evade due ordini sta nella coda di **entrambi**, com'è
 sempre stato dal building block `filtro_coda_per_documento`.
 
 ⚠️ **La vista proietta le colonne per nome, coi cinque `varchar` ricastati**
-(`reso_numero` 32, `ba_codice` 30, `descrizione` e `motivo` 255, `ddt_numero`
+(`reso_numero` 32, `ba_codice` 30, `descrizione` 200, `motivo` 255, `ddt_numero`
 20): un `RETURNS TABLE` perde i typmod, e un `SELECT *` sarebbe passato
 cambiando il contratto in silenzio. Il pgTAP della chiusura li pinna.
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_competenza_gruppi`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -157,6 +157,7 @@ produce per un documento che esiste.
 | `n_attivita` · `valore` | il **peso** di ciò che si sta per fatturare, *prima* di agire |
 | `ha_oneri` | difensivo: un gruppo dovrebbe essere interamente ONERE o interamente NORMALE |
 | `stadio` | nel GROUP BY, vedi sopra |
+| `commessa_anno` · `commessa_progressivo` | per ordinare per commessa. Stanno nel GROUP BY accanto a `commessa_id`, da cui dipendono: i gruppi restano gli stessi. ⚠️ Non ordinano `riferimento`, che nomina il documento |
 
 ---
 
@@ -297,6 +298,7 @@ passerebbe a vuoto sempre.
   dal catalogo dei tipi.
 * 2026-12-08 — il secondo motivo del blocco, `SOGGETTO_DA_VERIFICARE`, col bersaglio
   `emissione_blocco_soggetto_id` (brief-db-accessi-area-clienti, R-F-2).
+* 2026-12-25 — anno e progressivo della commessa (brief-db-progressivo-numerico-sui-documenti, F3).
 
 ---
 

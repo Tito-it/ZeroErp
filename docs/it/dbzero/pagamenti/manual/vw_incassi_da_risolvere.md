@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `pagamenti.vw_incassi_da_risolvere`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -66,7 +66,9 @@ Escono, perché la check non le ripensa:
 * le righe eliminate.
 
 La riga porta i fatti che servono a riconoscerla (distinta e suo codice, azienda, centro,
-canale, data contabile, riferimento del canale, date, importo, motivo della sospensione).
+canale, data contabile, riferimento del canale, date, importo, motivo della sospensione). Per ordinare
+per distinta ci sono `contabile_anno` e `contabile_progressivo`, il numero nudo consegnato dal contatore
+del registro: il codice è una stringa, e non dà l'ordine quando le cifre aumentano.
 
 ---
 
@@ -93,6 +95,7 @@ distinte. L'applicazione la legge soltanto; `PUBLIC` non ha niente.
   chiusura della scartata.
 * 2026-12-14 — D-G2b-1 (a): il filtro scritto a mano lascia il posto alle due check, e l'elenco
   porta il motivo della chiusura dello scarto.
+* 2026-12-25 — anno e progressivo della distinta (brief-db-progressivo-numerico-sui-documenti, F3).
 
 ---
 

@@ -1,9 +1,9 @@
 # Brief DB — Il progressivo di un documento è un numero, la stringa è il suo vestito
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo l'apply di F1 e F2
+## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo l'apply di F3
 
-**Riparte: la sessione DB** (`dev/db-tid`), da F3, le viste di lista (§9). F1 e F2 (`20261225-01 … -09`) sono applicate su
-dbdev da Tid, riviste con `/verifica-db`, coi pgTAP verdi e la doc rigenerata (2026-12-25).
+**Riparte: la sessione DB** da F4, le liste miste (§9), col via di Tid. F1, F2 e F3 sono applicate, coi pgTAP verdi e la
+doc rigenerata (2026-12-25).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -12,12 +12,13 @@ dbdev da Tid, riviste con `/verifica-db`, coi pgTAP verdi e la doc rigenerata (2
 | 3 | ✅ Tid | Le decisioni D-PN-5 … D-PN-8, prese il 2026-12-25 | §8.5, §10.4 | — |
 | 4a | ✅ sessione DB | F1 e F2: changeSet, CSV e pgTAP scritti, 2026-12-25 | §10 | — |
 | 4b | ✅ Tid | `20261225-01 … -09` applicati, pgTAP verdi, verifica fatta, doc rigenerata, 2026-12-25 | §10.3 | — |
-| 4c | sessione DB (`dev/db-tid`) | F3, F4, F5 | §9 | — |
-| 5 | team BE/FE (`dev/backend-tid`) | Le whitelist di ordinamento passano dalla stringa al progressivo | §5, corretto dal §8.4 | 4c, applicato |
+| 4c | ✅ sessione DB | F3 scritta e provata sullo scratch, 2026-12-25 | §11 | — |
+| 4d | ✅ Tid | `20261225-14 … -21` applicati, pgTAP verdi, verifica fatta, doc rigenerata, 2026-12-25 | §11.3 | — |
+| 4e | sessione DB (`dev/db-tid`) | F4, F5 | §9 | — |
+| 5 | team BE/FE (`dev/backend-tid`) | Le whitelist di ordinamento passano dalla stringa al progressivo | §5, corretto dal §8.4 | 4e, applicato |
 | 6 | sessione DB | Archiviazione | §9, F6 | 5 |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** niente, F1 e F2 sono nel commit
-del 2026-12-25.
+**Decisioni aperte di Tid:** nessuna.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-24, su richiesta di Tid. **A chi:** Tid e team DB.
 > **Origine:** l'avviso lasciato dal giro delle cifre in aumento
@@ -247,10 +248,11 @@ I numeri dei changeSet si prendono al momento di scrivere (F1 e F2 sono `2026122
     resi, e `codice`, `registro_id`, `anno` della commessa. I due guard su misura (`trgfn_v_ddt_protect_num`,
     `trgfn_v_resi_protect_num`) si ritirano: il blocco scatta in `a03`, prima del generatore, e vede solo ciò che scrive
     chi chiama.
-* [ ] **F3. Le viste di lista**, colonne in coda e opzioni della vista ripetute:
+* [x] **F3. Le viste di lista** (applicata il 2026-12-25; esito al §11), colonne in coda e opzioni ripetute:
   * `vw_ddt_lista`: `progressivo` e, dell'ordine d'origine, anno, serie, progressivo;
   * `vw_ordini_lista`: `progressivo`; `vw_resi_lista`: `progressivo` e la terna del DDT d'origine;
-  * `vw_resi_da_accreditare`, `vw_resi_da_riconsegnare`: anno e progressivo del reso, la terna del DDT;
+  * `vw_resi_da_accreditare`, `vw_resi_da_riconsegnare`: anno e progressivo del reso, la terna del DDT
+    (sugli accrediti dalla funzione, §11.2);
   * `vw_incassi_da_risolvere`: anno e progressivo della distinta (distinte e coda del riconciliatore leggono la tabella);
   * `vw_dash_competenza_attivita`, `vw_dash_competenza_gruppi`: anno e progressivo della commessa.
 * [ ] **F4. Le liste miste** (D-PN-7): anno e progressivo nelle `vw_dash_fatturazione_*`, poi `_documenti`,
@@ -326,3 +328,42 @@ ancora numero, e il generatore riscrive registro e anno. Nel BE nessuna strada s
 di `20261225-09` da 10 a 13, i casi 21-23 nel pgTAP. Completa D-PN-6, che nominava la sola commessa. Fuori bozza a
 parlare è ora il lucchetto (`a03`, `E_CODICE_NON_MODIFICABILE`), prima di `E_DOC_IDENTITA_FUORI_BOZZA` (`a05`): le tre
 colonne restano anche nel blocco `a05`, ridondanti e innocue.
+
+## 11. Esito di F3 (2026-12-25, applicata)
+
+### 11.1 I file
+
+| File | Che cosa fa |
+| --- | --- |
+| `20261225-14` | `vendite.fn_resi_da_accreditare` e la sua vista; ricrea identiche le due viste del backlog |
+| `20261225-15`, `-16`, `-17`, `-18` | `vw_ddt_lista`, `vw_ordini_lista`, `vw_resi_lista`, `vw_resi_da_riconsegnare` |
+| `20261225-19` | `pagamenti.vw_incassi_da_risolvere` |
+| `20261225-20`, `-21` | `vw_dash_competenza_attivita`, `vw_dash_competenza_gruppi` |
+| `db/pgtap/vendite/test-progressivo-liste-v1.sql` | Nuovo, 10 asserzioni |
+| `test-fn-resi-da-accreditare-chiusura-v1` | Le colonne fissate passano da 27 a 32 |
+
+**I nomi per il BE:** `progressivo` per il documento della riga; `ordine_origine_*`, `ddt_origine_*`, `reso_*`, `ddt_*`,
+`contabile_*`, `commessa_*` con `anno`, `serie` (solo ordine e bolla) e `progressivo` per quelli che la riga nomina.
+
+### 11.2 La coda degli accrediti passa dalla funzione
+
+La vista è per scelta la sola proiezione di `vendite.fn_resi_da_accreditare` (D1 di
+`brief-db-partita-merce-per-documento`, fissata da un test), e il BE per documento legge la funzione. Un join nella vista
+avrebbe rotto quella regola e lasciato la funzione senza le colonne. Il costo è un `DROP` + `CREATE` della funzione e di
+tre viste, in un changeSet solo.
+
+### 11.3 Che cosa è provato, prima e dopo l'apply
+
+* **Dopo l'apply** (2026-12-25): Tid ha applicato gli otto changeSet, lanciato i pgTAP, verdi, e rigenerato la doc. Le
+  colonne nuove sono nel catalogo di dbdev.
+* Prima dell'apply, sullo scratch, il pgTAP nuovo è verde, 10 su 10: valori uguali a quelli dei documenti, 9 prima di 10, vuoti in fondo nei due versi.
+* I 47 pgTAP che nominano queste viste o la funzione, più quelli dei commenti e dei privilegi delle viste: nessun rosso
+  nuovo. I rossi rimasti ci sono anche senza questi file, da proprietario o su un database vuoto.
+* **pgTAP del perimetro, come applicazione:** `vendite/test-progressivo-liste-v1`,
+  `vendite/test-fn-resi-da-accreditare-chiusura-v1`, `vendite/test-vw-dash-competenza-gruppi-v1`,
+  `vendite/test-vw-dash-backlog-resi-v1`, `pagamenti/test-ripensamento-righe-v1`, `dbops/test-viste-app-solo-select-v1`,
+  `rls/test-rls-viste-security-invoker`.
+* **Le pagine `manual/`** delle otto viste e della funzione nominano le colonne nuove (2026-12-25, `/verifica-db`). Due
+  dicevano cose superate, corrette: negli accrediti la bolla c'è sempre, nelle riconsegne il filtro è «merce rientrata».
+* **Revisione** (`/verifica-db`, 2026-12-25): i corpi degli otto changeSet, confrontati col catalogo di dbdev, differiscono
+  solo per le colonne nuove; nessun lettore legge le viste per posizione o con `SELECT *`.

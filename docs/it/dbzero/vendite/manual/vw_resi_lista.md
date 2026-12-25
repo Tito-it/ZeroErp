@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_resi_lista`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -40,6 +40,8 @@ La vista **lista e dettaglio** dei resi per backend e frontend, gemella di `vw_d
   `descrizione AS stato_descrizione` (display).
 * `fase` viene da `config.stati_doc_reso`: la colonna della lista la cerca con quel nome esatto, e
   senza la vista la lascerebbe vuota in silenzio.
+* `progressivo` è il numero nudo consegnato dal contatore del registro: con anno e serie dà l'ordine, che la stringa del numero non dà quando le cifre del registro
+  aumentano. Vuoto senza numero, o se il numero non viene dal registro.
 * Niente colonne di trasporto, logistica o importi: è un'asimmetria voluta rispetto alla bolla.
 
 ---
@@ -49,7 +51,8 @@ La vista **lista e dettaglio** dei resi per backend e frontend, gemella di `vw_d
 Il reso nasce sempre da una bolla, e la dichiara con la provenienza del modello: la vista espone
 `sorgente_tipo_id`, `sorgente_codice_interno`, `sorgente_id` e `sorgente_uid` così come stanno sulla
 testata. La bolla, tipo `DDT_VENDITA` a chiave `id`, sta in `sorgente_id`, e `sorgente_uid` resta
-vuota; la vista ne espone `ddt_origine_id` e `ddt_origine_numero` con un join **qualificato sul
+vuota; la vista ne espone `ddt_origine_id`, `ddt_origine_numero` e, per ordinare, `ddt_origine_anno`,
+`ddt_origine_serie` e `ddt_origine_progressivo`, con un join **qualificato sul
 tipo** e per `sorgente_id`. Un reso con un altro tipo non si scrive (lo rifiuta
 [vendite.trgfn_resi_guard_cliente_ddt](/dbzero/vendite/funzioni/trgfn_resi_guard_cliente_ddt)); il
 join qualificato fa sì che `ddt_origine_*` nomini solo una bolla.

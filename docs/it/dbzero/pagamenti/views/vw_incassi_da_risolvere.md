@@ -32,7 +32,9 @@ SELECT cr.id AS contabile_riga_id,
             ELSE 'NON_NOSTRO'::text
         END AS situazione,
     ((chi.motivi -> 0) ->> 'reason'::text) AS chiusura_scarto_blocco_reason,
-    ((chi.motivi -> 0) ->> 'reason_key'::text) AS chiusura_scarto_blocco_reason_key
+    ((chi.motivi -> 0) ->> 'reason_key'::text) AS chiusura_scarto_blocco_reason_key,
+    c.anno AS contabile_anno,
+    c.progressivo AS contabile_progressivo
    FROM (((((pagamenti.vendite_contabili_righe cr
      JOIN pagamenti.vendite_contabili c ON ((c.id = cr.contabile_id)))
      JOIN pagamenti.vendite_contabili_stati cs ON ((cs.id = c.stato_id)))

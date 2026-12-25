@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_ddt_lista`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,7 +51,9 @@ La vista sorgente della lista configurabile delle bolle di vendita (`<ListaConfi
 si applicano. Nomi canonici: `ragione_sociale_completa`, `id_fiscale_univoco_cf_piva`, `ba_codice`,
 `stato_codice_interno`. `numero` è vuoto in bozza, valorizzato all'emissione.
 
-* **PDF**: **`pdf_mode`**, in ultima posizione, da `config.stati_doc_ddt.pdf_mode`: la lista accende il PDF dove è `ARCHIVE`, come le liste di ordini, preventivi, offerte e contratti, senza confrontare il codice della bozza.
+* **Per ordinare**: `progressivo`, il numero nudo consegnato dal contatore del registro. Con anno e serie dà l'ordine, che la stringa del numero non dà quando le cifre del registro
+  aumentano. Vuoto senza numero, o se il numero non viene dal registro.
+* **PDF**: **`pdf_mode`**, da `config.stati_doc_ddt.pdf_mode`: la lista accende il PDF dove è `ARCHIVE`, come le liste di ordini, preventivi, offerte e contratti, senza confrontare il codice della bozza.
 
 ---
 
@@ -62,7 +64,8 @@ Una bolla dichiara il documento da cui nasce con la provenienza del modello: la 
 testata. Due popolazioni:
 
 * la bolla **da ordine** dichiara `ORDINE_VENDITA`, a chiave `id`: l'id dell'ordine sta in
-  `sorgente_id`, e la vista ne espone anche `ordine_origine_id` e `ordine_origine_numero`;
+  `sorgente_id`, e la vista ne espone anche `ordine_origine_id`, `ordine_origine_numero` e,
+  per ordinare, `ordine_origine_anno`, `ordine_origine_serie` e `ordine_origine_progressivo`;
 * la bolla **di riconsegna** dichiara `RESO_VENDITA`, il reso da cui nasce
   ([`fn_genera_ddt_riconsegna`](/dbzero/vendite/funzioni/fn_genera_ddt_riconsegna)), anche lui a
   chiave `id`. Lì la lista dice **da dove viene il documento** e lascia vuoto `ordine_origine_*`,

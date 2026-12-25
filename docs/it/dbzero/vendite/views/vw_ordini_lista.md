@@ -75,7 +75,8 @@ SELECT o.id,
     reg.descrizione AS registro_descrizione,
     o.sorgente_tipo_id,
     o.sorgente_id,
-    o.sorgente_uid
+    o.sorgente_uid,
+    o.progressivo
    FROM (((((((((((((((((((vendite.ordini o
      JOIN config.stati_doc_ordini sd ON ((sd.id = o.stato_doc_ordine_id)))
      JOIN anagrafiche.soggetti_ruoli sr ON ((sr.id = o.soggetto_ruolo_id)))
