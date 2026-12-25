@@ -1,25 +1,25 @@
 # Brief DB — La fattura numerata e non ancora inviata
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo il giro BE/FE e la sua verifica
+## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo il collaudo a video di Tid
 
-**Riparte: Tid**, con la prova a video e i pgTAP come applicazione. Il giro DB (`20261224-64 … -83`) è applicato, e il
+**Riparte: Tid**, con i pgTAP come applicazione. «Recupera numeri» e il successivo «Annulla lotto» sono collaudati a video. Il giro DB (`20261224-64 … -83`) è applicato, e il
 BE/FE lo legge (§13.11). Il racconto dei giri chiusi è nell'archivio
 [brief-db-fattura-numerata-non-inviata-storia](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md),
 con la stessa numerazione dei paragrafi.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid | la prova a video: il pulsante «Recupera numeri» solo sui registri di fatture, e «Annulla lotto» sul lotto 18204 | §13.11 | — |
+| 1 | Tid | ✅ fatto (2026-12-25): a video «Recupera numeri» funziona, e dopo il recupero il lotto si annulla | §13.11 | — |
 | 2 | Tid | lanciare i pgTAP come applicazione | §13.10 | — |
-| 3 | Tid | che fine fanno i preventivi che lo smoke emette e non può cancellare; poi il team BE/FE sistema il `cleanup`. Senza fretta | §13.7 B, §13.11 | — |
+| 3 | Tid | lanciare una volta lo smoke dei preventivi col suo utente (`SMOKE_USER`): il `cleanup` è cambiato. Senza fretta | §13.11 | — |
 | 4 | sessione DB | dopo il giro delle 03:03, controllare che non siano nati utenti `pgtap_…` | §13.7 B | la notte |
 | 5 | sessione DB | `fn_escludi_documento_da_giro`: nel consuntivo, quante fatture sono uscite vuote invece di cancellarsi. Non bloccante; poi il BE/FE lo mostra | §13.11 «Richiesta al DB» | — |
 | 6 | Tid | la domanda 5: il gesto anche dalle righe dei lotti? | §13.2 | — |
 | 7 | Tid | il via al secondo giro, la strada A (S-7) | §2.1, §6 | — |
 
-**Decisioni aperte di Tid:** le righe 3 e 6. Senza fretta: la guida dello SDI (T-4) e la guida dei legami
+**Decisioni aperte di Tid:** la riga 6. Senza fretta: la guida dello SDI (T-4) e la guida dei legami
 della fattura (§5.1).
-**Da committare:** niente. Il giro BE/FE del §13.11 è committato su `dev/backend-tid`.
+**Da committare:** niente. Il giro BE/FE (§13.11) e il `cleanup` dello smoke dei preventivi sono committati.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-22. **A chi:** Tid e team DB.
 > **Ultima revisione: 2026-12-25** (il giro BE/FE che legge il giro DB dello stesso giorno: §13.11).
@@ -291,7 +291,8 @@ indici FK non la vede. Non blocca nessuno.
 
 **Una domanda per Tid**
 
-5. **Il gesto dalle righe dei lotti?** Oggi si entra solo dal contatore. Un ingresso dal lotto DEFINITIVA («libera
+5. **Il gesto dalle righe dei lotti?** Oggi si entra da due punti: la riga del contatore nel drawer del registro, e
+   Tool fatturazione, tab «Recuperi di numeri», dove si scelgono registro e contatore (K-20). Un ingresso dal lotto DEFINITIVA («libera
    i numeri di questo lotto») è un'altra schermata, non chiesta da K-14: si segnala e basta.
 
 **D. Per il cantiere dell'invio allo SDI, quando nasce: regole, non lavoro di oggi**
@@ -579,7 +580,8 @@ e `test-tipi-legami-fattura` (uno).
 **Riletto su dbdev dopo l'apply**: le tre primitive sono chiuse all'app, le due domande aperte; la nota nuova del CSV c'è;
 `script.fn_check_lotto_annullabile(18204)` rende `[]`, quindi «Annulla lotto» sul lotto del collaudo si accende.
 
-**Non provato**: i pgTAP come applicazione; la gara fra due sessioni; i tre gesti a video.
+**Non provato**: i pgTAP come applicazione; la gara fra due sessioni; a video «riporta in lavorazione» e «togli la
+fattura» dopo un recupero («Annulla lotto» è collaudato: §13.11).
 
 **Guide verificate** (2026-12-25): [fatturazione](../../guide/fatturazione.md) era indietro, aggiornata (l'annullo, le
 condizioni di numerazione, il ritorno in bozza di una fattura);
@@ -602,16 +604,21 @@ d'esito dice quante e dove sono finite: fuori dal lotto, oppure nel lotto, vuote
 prima. Tolti l'aggiunta a `legami_fermano` e l'avviso nelle due pagine API.
 
 **Provato**: test di service, API e spec dei file toccati; sul database vero, in transazione annullata, il verdetto e
-il filtro del registro, e i tre reset dopo un recupero su una fattura stampata. **Non provato** a video; il
-messaggio di «togli la fattura» nel drawer del lotto non ha nemmeno uno spec.
+il filtro del registro, e i tre reset dopo un recupero su una fattura stampata.
+
+**Collaudato a video da Tid (2026-12-25).** «Recupera numeri» funziona, e dopo il recupero «Annulla lotto» si può fare.
+Il gesto sta anche in Tool fatturazione, tab «Recuperi di numeri». **Non risultano provati a video** «riporta in
+lavorazione» e «togli la fattura» dopo un recupero; il messaggio del secondo, nel drawer del lotto, non ha nemmeno uno
+spec.
 
 **Rivisto** con `/verifica` (2026-12-25): nessun difetto nel codice; corretti la guida della fatturazione, le pagine API e
 i commenti rimasti indietro. Il conto di `fatture_conservate` gira coi permessi dell'operatore e il verbo da
 proprietario: le policy delle tabelle lette seguono la stessa azienda che il verbo pretende, quindi non divergono.
 
-**Lo smoke dei preventivi (§13.7 B) non è toccato.** Il preventivo emesso non si cancella, quindi un `cleanup` che non
-nasconde l'errore fallirebbe a ogni giro finché non si decide che fine fanno quei documenti. Proposta: il `cleanup`
-toglie le sole pratiche, che si cancellano, e dichiara che i due preventivi restano.
+**Lo smoke dei preventivi (§13.7 B).** ✅ Deciso da Tid (2026-12-25): i preventivi emessi restano, due per giro. Il
+`cleanup` toglie le sole pratiche, in una transazione, e lo dichiara; un suo errore si vede e fa fallire lo smoke.
+Provato col codice dello script: `seed` e `cleanup` su dbdev in transazione annullata (la pratica sparisce, il
+preventivo resta), e un errore forzato. **Non lanciato** lo smoke intero: servono le credenziali del suo utente.
 
 **Richiesta al DB, non bloccante.** `vendite.fn_escludi_documento_da_giro` compone «togli la fattura»: se la bozza del
 documento tolto era recuperata e stampata, `fatture_cancellate` è 0 e il messaggio dice «0 bozze cancellate», senza

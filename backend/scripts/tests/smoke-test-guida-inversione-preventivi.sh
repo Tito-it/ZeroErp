@@ -15,7 +15,8 @@
 #
 # Setup/cleanup: direct-insert controllato (modello pgTAP) sullo step 9011 reale
 # (tipo 9004, def 7), con la catena prerequisiti 9009→9010 completata a due-salti.
-# Idempotente: marker 'SMOKE_GUIDA' + cleanup all'inizio e via trap EXIT.
+# Idempotente: marker 'SMOKE_GUIDA' + cleanup all'inizio e via trap EXIT. Il
+# cleanup toglie le pratiche; i due preventivi emessi restano (vedi `cleanup`).
 #
 # Uso:  ./scripts/tests/smoke-test-guida-inversione-preventivi.sh [password]
 #   oppure, col login unico: eval "$(./scripts/tests/smoke-login.sh)" e poi lo smoke
@@ -91,21 +92,38 @@ export SMOKE_SEED_BA="$BA_ID" SMOKE_SEED_UTILITY="$UTILITY_ID" SMOKE_SEED_ISTANZ
 log_info "cliente del seed: BA=$BA_ID utility=$UTILITY_ID istanza=$ISTANZA_ID valuta=$SMOKE_SEED_VALUTA"
 
 # --- Cleanup (inizio + trap) ---
+# Toglie le sole PRATICHE. ⛔ I preventivi RESTANO (Tid, 2026-12-25): sono emessi,
+# e un preventivo emesso non si cancella
+# (`trg_preventivi_a10_guard_delete_solo_bozza_dlt`). Ogni giro ne lascia due,
+# riconoscibili dal numero `SMOKE_GUIDA-…`.
+# ⚠️ Un errore qui si vede e fa fallire lo smoke. Fino al 2026-12-25 il cleanup
+# provava a cancellare anche i preventivi e l'errore finiva in /dev/null.
 cleanup() {
-    "${MANAGE[@]}" >/dev/null 2>&1 <<PY
+    local uscita
+    if ! uscita="$("${MANAGE[@]}" 2>&1 <<PY
 $GUC_PY
-with connection.cursor() as c:
+from django.db import transaction
+with transaction.atomic(), connection.cursor() as c:
     _guc(c)
     sub = "(SELECT id FROM pratiche.pratiche WHERE descrizione LIKE 'SMOKE_GUIDA%')"
     c.execute(f"DELETE FROM pratiche.giornale WHERE pratica_id IN {sub}")
     c.execute(f"DELETE FROM pratiche.pratiche_sorgenti WHERE pratica_id IN {sub}")
     c.execute(f"DELETE FROM pratiche.flussi WHERE pratica_id IN {sub}")
     c.execute("DELETE FROM pratiche.pratiche WHERE descrizione LIKE 'SMOKE_GUIDA%'")
-    c.execute("DELETE FROM vendite.preventivi WHERE numero LIKE 'SMOKE_GUIDA%'")
 PY
+    )"; then
+        log_fail "Cleanup delle pratiche SMOKE_GUIDA non riuscito: $(tail -n 5 <<<"$uscita")"
+        return 1
+    fi
 }
-trap cleanup EXIT
-cleanup  # sweep residui pre-run
+# All'uscita: un cleanup fallito rende rosso anche un giro verde.
+al_termine() {
+    local esito=$?
+    cleanup || esito=1
+    exit "$esito"
+}
+trap al_termine EXIT
+cleanup || exit 1  # residui di un giro precedente
 
 # seed → stampa "SEED <pratica_id> <preventivo_id> <flusso9011_id>". Crea pratica
 # 9004 + preventivo EMESSO + catena prereq 9009→9010 completata + flusso 9011 aperto
@@ -219,6 +237,7 @@ scenario() {
 scenario "Accetta" "ACCETTATO" ',"fatturazione_immediata":true' "ACCETTATO" "POSITIVO"
 scenario "Rifiuta" "RIFIUTATO" "" "RIFIUTATO" "NEGATIVO"
 
+log_info "i preventivi di questo giro restano: un preventivo emesso non si cancella"
 echo ""; echo "========================================="
 echo -e " Risultato: ${GREEN}$PASS OK${NC} / ${RED}$FAIL FAIL${NC}"
 echo "========================================="
