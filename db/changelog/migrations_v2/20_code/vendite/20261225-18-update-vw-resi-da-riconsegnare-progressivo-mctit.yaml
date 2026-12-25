@@ -1,0 +1,99 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vw_resi_da_riconsegnare: IL PROGRESSIVO PER ORDINARE
+#   Brief: brief-db-progressivo-numerico-sui-documenti §9, F3 (D-PN-1, Tid 2026-12-24).
+#   + anno e progressivo del reso; + anno, serie e progressivo della bolla.
+#
+#   Colonne in coda, CREATE OR REPLACE VIEW, security_invoker ripetuto: COMMENT
+#   della vista e GRANT restano. Corpo da pg_get_viewdef su dbdev, 2026-12-25.
+#   Il COMMENT della vista si riscrive al presente: portava revisioni e brief.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261225-18-update-vw-resi-da-riconsegnare-progressivo-mctit.yaml
+
+  - changeSet:
+      id: 20261225-18-update-vw-resi-da-riconsegnare-progressivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.vw_resi_da_riconsegnare: anno e progressivo del reso, e anno, serie e progressivo della bolla.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_resi_da_riconsegnare WITH (security_invoker = on) AS
+               SELECT rr.id AS resi_riga_id,
+                  r.id AS reso_id,
+                  r.uid AS reso_uid,
+                  r.numero AS reso_numero,
+                  r.data,
+                  r.emittente_fiscale_id,
+                  r.billing_account_id,
+                  r.destinatario_soggetto_ruolo_id,
+                  s_dest.ragione_sociale_completa AS destinatario_denominazione,
+                  rr.articolo_id,
+                  rr.descrizione,
+                  rr.uom_operativa_id,
+                  rr.quantita AS qta_resa,
+                  COALESCE(ric.tot, 0::numeric) AS qta_riconsegnata,
+                  vendite.fn_resi_riga_residuo_riconsegna(rr.id) AS qta_residua,
+                      CASE
+                          WHEN vendite.fn_resi_riga_residuo_riconsegna(rr.id) = 0::numeric AND COALESCE(rin.tot, 0::numeric) > 0::numeric THEN 'RINUNCIATA'::text
+                          WHEN COALESCE(ric.tot, 0::numeric) = 0::numeric AND COALESCE(rin.tot, 0::numeric) = 0::numeric THEN 'DA_RICONSEGNARE'::text
+                          WHEN vendite.fn_resi_riga_residuo_riconsegna(rr.id) > 0::numeric THEN 'PARZIALE'::text
+                          ELSE 'COMPLETATA'::text
+                      END AS stato_riconsegna,
+                  rr.ddt_riga_id,
+                  dr.ddt_id,
+                  d.numero AS ddt_numero,
+                  rr.ordine_riga_id,
+                  COALESCE(rin.tot, 0::numeric) AS qta_rinunciata,
+                  r.anno AS reso_anno,
+                  r.progressivo AS reso_progressivo,
+                  d.anno AS ddt_anno,
+                  d.serie AS ddt_serie,
+                  d.progressivo AS ddt_progressivo
+                 FROM vendite.resi_righe rr
+                   JOIN vendite.resi r ON r.id = rr.reso_id
+                   JOIN script.vw_stati_doc_reso_merce_rientrata sr ON sr.id = r.stato_doc_reso_id
+                   JOIN config.tipi_reso tr ON tr.id = rr.tipo_reso_id
+                   JOIN vendite.ddt_righe dr ON dr.id = rr.ddt_riga_id
+                   JOIN vendite.ddt d ON d.id = dr.ddt_id
+                   JOIN anagrafiche.soggetti_ruoli sr_dest ON sr_dest.id = r.destinatario_soggetto_ruolo_id
+                   JOIN anagrafiche.soggetti s_dest ON s_dest.id = sr_dest.soggetto_id
+                   LEFT JOIN ( SELECT resi_righe_riconsegne.resi_riga_id,
+                          sum(resi_righe_riconsegne.qta) AS tot
+                         FROM vendite.resi_righe_riconsegne
+                        GROUP BY resi_righe_riconsegne.resi_riga_id) ric ON ric.resi_riga_id = rr.id
+                   LEFT JOIN ( SELECT resi_righe_rinunce.resi_riga_id,
+                          sum(resi_righe_rinunce.qta) AS tot
+                         FROM vendite.resi_righe_rinunce
+                        GROUP BY resi_righe_rinunce.resi_riga_id) rin ON rin.resi_riga_id = rr.id
+                WHERE sr.merce_rientrata AND tr.riapre_residuo = true AND rr.attivo IS TRUE AND vendite.fn_resi_riga_residuo_riconsegna(rr.id) > 0::numeric;
+
+              COMMENT ON VIEW vendite.vw_resi_da_riconsegnare IS
+                  'Le righe di reso ancora da rispedire al cliente: la merce è rientrata (script.vw_stati_doc_reso_merce_rientrata), il tipo di reso riapre il residuo e il residuo è maggiore di zero. qta_residua viene da vendite.fn_resi_riga_residuo_riconsegna, che toglie le quote già riconsegnate e quelle rinunciate: una riga dichiarata definitiva ha residuo zero ed esce dall''elenco. qta_rinunciata è la somma delle rinunce. security_invoker: chi legge vede il suo perimetro.';
+
+              COMMENT ON COLUMN vendite.vw_resi_da_riconsegnare.reso_progressivo IS
+                  'Il numero nudo consegnato dal contatore del registro al reso: con anno e serie dà l''ordine, che la stringa non dà quando le cifre del registro aumentano. Vuoto senza numero, o se il numero non viene dal registro.';
+
+              COMMENT ON COLUMN vendite.vw_resi_da_riconsegnare.ddt_progressivo IS
+                  'Il numero nudo consegnato dal contatore del registro alla bolla: con anno e serie dà l''ordine, che la stringa non dà quando le cifre del registro aumentano. Vuoto senza numero, o se il numero non viene dal registro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: una vista non perde colonne con CREATE OR REPLACE, e colonne in
+              -- piu' in coda non cambiano chi la legge.
+              SELECT 1;

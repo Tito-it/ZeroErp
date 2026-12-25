@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_ordini_lista`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -92,6 +92,10 @@ valida il trigger anti-refuso del catalogo colonne):
 | Identificativo fiscale (CF/P.IVA) | **`id_fiscale_univoco_cf_piva`** |
 | Codice billing account | **`ba_codice`** |
 | Codice interno stato (severità del Tag nel frontend) | **`stato_codice_interno`** |
+
+**Per ordinare per numero** c'è `progressivo`, il numero nudo consegnato dal contatore del registro:
+con anno e serie dà l'ordine, che la stringa del numero non dà quando le cifre del registro
+aumentano. Vuoto senza numero, o se il numero non viene dal registro.
 
 ---
 

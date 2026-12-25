@@ -493,6 +493,31 @@ SELECT format(
 WHERE EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'storico')
 \gexec
 
+-- ⭐ LO SCHEMA dbops (dal 2026-12-25): brief
+--   brief-be-fe-db-verifica-sicurezza-2026-12, §6.11 (D-VS-9). I registri di dbops
+--   governano cio' che il proprietario esegue (indici, vincoli, lucchetti, storico,
+--   presidi): l'app li legge soltanto, tranne le tabelle qui sotto, che scrive il
+--   backend o una funzione INVOKER. audit_log ed error_log restano append-only (blocco
+--   sopra). La regola e' dello schema: un registro nuovo nasce chiuso, anche nei
+--   privilegi di default. Stesso elenco di `v_dbops_scritte_dall_app` nel loop
+--   20260205-41 e del forward 90_end/20261225-13;
+--   `db/pgtap/dbops/test-dbops-sola-lettura-app-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', c.oid::regclass, :'app_role')
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'dbops'
+  AND c.relkind IN ('r', 'p')
+  AND c.relname NOT IN ('audit_log', 'error_log',
+                        'ai_query_log', 'coda_lavori', 'idempotency_keys',
+                        'processi_accensione', 'request_log', 'sessioni_utente')
+\gexec
+
+SELECT format(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I REVOKE INSERT, UPDATE, DELETE ON TABLES FROM %I',
+    :'migrator_role', 'dbops', :'app_role')
+WHERE EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'dbops')
+\gexec
+
 -- ⭐ LA PORTA DEL LEDGER DI MAGAZZINO (dal 2026-09-18): brief
 --   brief-db-magazzino-lotto-2-motore, sezione 4.1 (D-L2-b) e 6-ter C2.
 --   `magazzino.movimenti` e `magazzino.valore_giacenza` sono in SOLA LETTURA
@@ -581,25 +606,17 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   SOLA LETTURA per l'applicazione: lo scrive solo questa fase, una volta
 --   (blocco «L'ambiente» piu' sotto). Se l'app lo potesse cambiare, il
 --   provisioning di sviluppo si accenderebbe in produzione con un giro di
---   UPDATE. Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41
---   e del forward 90_end/20261016-32;
+--   UPDATE. Forward 90_end/20261016-32;
 --   `db/pgtap/dbops/test-installazione-ambiente-v1.sql` lo dice se non lo fa.
-SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
-FROM (VALUES ('dbops.installazione')) AS t(nome)
-WHERE to_regclass(t.nome) IS NOT NULL
-\gexec
+-- La revoca la fa il blocco «LO SCHEMA dbops» qui sopra, che copre tutto lo schema.
 
 -- ⭐ LE ETICHETTE DI PROVA (dal 2026-10-18): brief
 --   brief-db-processi-accensione-per-ambiente, R-4. `dbops.credenziali_di_prova`
 --   e `dbops.soggetti_di_prova` sono in SOLA LETTURA per l'applicazione: le
---   scrive solo il verbo dei dati di sviluppo (DEFINER). Stesso elenco di
---   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   scrive solo il verbo dei dati di sviluppo (DEFINER). Forward
 --   90_end/20261018-61; `db/pgtap/dbops/test-etichette-di-prova-v1.sql` lo dice
 --   se non lo fa.
-SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
-FROM (VALUES ('dbops.credenziali_di_prova'), ('dbops.soggetti_di_prova')) AS t(nome)
-WHERE to_regclass(t.nome) IS NOT NULL
-\gexec
+-- La revoca la fa il blocco «LO SCHEMA dbops» qui sopra, che copre tutto lo schema.
 
 -- ⭐ I VOCABOLARI DI documenti E I FORMATI DI FILE (dal 2026-11-16): brief
 --   brief-db-revisione-documenti, Q10. Li possiede il CSV: un valore nasce col
@@ -631,14 +648,9 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   brief-db-seed-primo-impianto-non-si-riscrive, §16.11. Il registro delle righe di
 --   seed lo scrive solo il trigger DEFINER script.trgfn_seed_primo_impianto, il
 --   diario delle porte solo script.fn_porta_manutenzione_aperta, il registro delle
---   tabelle iscritte il CSV. Stesso elenco di `v_tabelle_sola_lettura_app` nel
---   loop 20260205-41 e del forward 90_end/20261117-21;
+--   tabelle iscritte il CSV. Forward 90_end/20261117-21;
 --   `db/pgtap/dbops/test-seed-primo-impianto-postura-v1.sql` lo dice se non lo fa.
-SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
-FROM (VALUES ('dbops.seed_righe'), ('dbops.porte_manutenzione_passaggi'),
-             ('dbops.automazione_seed_primo_impianto')) AS t(nome)
-WHERE to_regclass(t.nome) IS NOT NULL
-\gexec
+-- La revoca la fa il blocco «LO SCHEMA dbops» qui sopra, che copre tutto lo schema.
 
 -- ⭐ IL CATALOGO DEI REGIMI FISCALI (dal 2026-11-22): brief
 --   brief-db-fornitore-doppioni-del-soggetto, D-8 (la Q10 applicata). Lo possiede
@@ -865,14 +877,10 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   la sync la applica: chi scrive il registro sceglie il proprietario. Lo scrive
 --   solo il migratore; l'app legge. La sync NON si revoca qui (D-3): e' di
 --   postgres, la difende la guardia nel suo corpo (20_code/dbops/20260926-11), e
---   il `GRANT ... ON ALL FUNCTIONS` sopra resta innocuo. Stesso elenco di
---   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   il `GRANT ... ON ALL FUNCTIONS` sopra resta innocuo. Forward
 --   90_end/20260926-12; `db/pgtap/dbops/test-sec-functions-owner-riservato-v1.sql`
 --   lo dice se non lo fa.
-SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
-FROM (VALUES ('dbops.sec_functions_owner')) AS t(nome)
-WHERE to_regclass(t.nome) IS NOT NULL
-\gexec
+-- La revoca la fa il blocco «LO SCHEMA dbops» qui sopra, che copre tutto lo schema.
 
 -- ⭐ E LA PORTA SULLE FUNZIONI (dal 2026-09-24): brief
 --   brief-db-magazzino-verbi-con-permesso, sezione 2.3 (P-4). La primitiva e il

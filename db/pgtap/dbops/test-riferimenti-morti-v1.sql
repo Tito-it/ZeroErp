@@ -357,13 +357,15 @@ LANGUAGE sql AS $f$
          ('REALE',        'pgtap_rm', 'fn_coperta',      '', 'error:42P01:1:istruzione SQL:tabella_sparita_pgtap')
 $f$;
 
-INSERT INTO dbops.riferimenti_morti_esenzioni (id, schema_nome, funzione, esito_like, motivo)
-VALUES (990001, 'pgtap_rm', 'fn_non_misurata', '%tabella_sparita_pgtap%',
-        'pgTAP: voce su una funzione che lo strumento non ha potuto misurare'),
-       (990002, 'pgtap_rm', 'fn_coperta',      '%tabella_sparita_pgtap%',
-        'pgTAP: voce su una funzione col difetto ancora presente nella misura'),
-       (990003, 'pgtap_rm', 'fn_guarita',      '%tabella_sparita_pgtap%',
-        'pgTAP: voce su una funzione che la misura non vede piu, da togliere');
+-- (dalla fixture: l'app legge soltanto i registri di dbops, 90_end/20261225-13)
+CREATE TEMP TABLE _esenzioni_di_prova ON COMMIT DROP AS
+SELECT dbops.fn_pgtap_scrivi_registro('dbops.riferimenti_morti_esenzioni', jsonb_build_object(
+           'id', v.id, 'schema_nome', 'pgtap_rm', 'funzione', v.funzione,
+           'esito_like', '%tabella_sparita_pgtap%', 'motivo', v.motivo)) AS riga
+  FROM (VALUES (990001, 'fn_non_misurata', 'pgTAP: voce su una funzione che lo strumento non ha potuto misurare'),
+               (990002, 'fn_coperta',      'pgTAP: voce su una funzione col difetto ancora presente nella misura'),
+               (990003, 'fn_guarita',      'pgTAP: voce su una funzione che la misura non vede piu, da togliere'))
+       AS v(id, funzione, motivo);
 
 -- ⚠️ Il testo si legge con search_path = pg_catalog: pg_get_viewdef qualifica
 --   i nomi RISPETTO al search_path di chi chiama, e l'app ha dbops nel suo

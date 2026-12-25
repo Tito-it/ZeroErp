@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Elenco operativo delle righe reso ancora da ri-spedire al cliente (resi in cui la merce e' rientrata, dal BB script.vw_stati_doc_reso_merce_rientrata; tipo riapre_residuo, residuo &gt; 0). rev 2026-07-26 (brief-db-chiusura-riconsegna-reso-definitivo S4.2-bis): qta_residua viene dall'helper unico vendite.fn_resi_riga_residuo_riconsegna, che sottrae ANCHE le quote rinunciate - una riga dichiarata definitiva ha residuo 0 e sparisce da questo elenco, che era il punto del brief. Nuove: qta_rinunciata (consuntivo) e lo stato RINUNCIATA (residuo 0 con almeno una rinuncia, distinto da COMPLETATA = tutto ri-spedito). rev 2026-11-09 (brief-db-sorgente-documento-e-riga lotto M, D29): lo stato dal BB, non dal letterale CONFERMATO.
+> Le righe di reso ancora da rispedire al cliente: la merce è rientrata (script.vw_stati_doc_reso_merce_rientrata), il tipo di reso riapre il residuo e il residuo è maggiore di zero. qta_residua viene da vendite.fn_resi_riga_residuo_riconsegna, che toglie le quote già riconsegnate e quelle rinunciate: una riga dichiarata definitiva ha residuo zero ed esce dall'elenco. qta_rinunciata è la somma delle rinunce. security_invoker: chi legge vede il suo perimetro.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=on` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -39,7 +39,12 @@ SELECT rr.id AS resi_riga_id,
     dr.ddt_id,
     d.numero AS ddt_numero,
     rr.ordine_riga_id,
-    COALESCE(rin.tot, (0)::numeric) AS qta_rinunciata
+    COALESCE(rin.tot, (0)::numeric) AS qta_rinunciata,
+    r.anno AS reso_anno,
+    r.progressivo AS reso_progressivo,
+    d.anno AS ddt_anno,
+    d.serie AS ddt_serie,
+    d.progressivo AS ddt_progressivo
    FROM (((((((((vendite.resi_righe rr
      JOIN vendite.resi r ON ((r.id = rr.reso_id)))
      JOIN script.vw_stati_doc_reso_merce_rientrata sr ON ((sr.id = r.stato_doc_reso_id)))

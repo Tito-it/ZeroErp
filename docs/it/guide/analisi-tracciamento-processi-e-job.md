@@ -1,6 +1,6 @@
 # Guida — Tracciamento processi e job
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -453,29 +453,11 @@ erDiagram
 
 ## Area tecnica — esempi
 
-**Registrare un nuovo dominio con i suoi task** — l'ordine conta: il task cerca il
-`dominio_id` per codice, e l'implementazione cerca il task per `task_code`.
-
-```sql
--- Dominio
-INSERT INTO dbops.domini_task (codice, descrizione)
-VALUES ('PRATICHE', 'Gestione pratiche');
-
--- Task
-INSERT INTO dbops.pipeline_task_registry (dominio_id, task_code, descrizione)
-VALUES
-  ((SELECT id FROM dbops.domini_task WHERE codice = 'PRATICHE'),
-   'assegna_pratica', 'Assegnazione pratica a operatore'),
-  ((SELECT id FROM dbops.domini_task WHERE codice = 'PRATICHE'),
-   'valida_documenti', 'Validazione documenti allegati');
-
--- Implementazione default
-INSERT INTO dbops.pipeline_task_registry_impl
-  (task_registry_id, implementation_key, handler_code, is_default)
-SELECT id, 'default', 'pratiche_assegna_v1', true
-FROM dbops.pipeline_task_registry
-WHERE task_code = 'assegna_pratica';
-```
+**Registrare un nuovo dominio con i suoi task** — tre righe di seed, in
+`80_data/sql/dbops/`: `domini_task.csv` (il dominio), `pipeline_task_registry.csv` (il task,
+che nomina il dominio) e `pipeline_task_registry_impl.csv` (l'implementazione, che nomina il
+task). Le scrive il migrate: l'applicazione questi registri li legge soltanto, e un `INSERT`
+suo riceve «permesso negato».
 
 **Aprire e chiudere il verbale di un job headless** — i due estremi di un corpo
 Python, con l'advisory lock per l'anti-overlap:

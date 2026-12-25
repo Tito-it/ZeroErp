@@ -104,6 +104,10 @@ letta da lì. Il tetto non cambia natura.
 | BE `list_situazione_merce_accrediti` e `ResiRepository.list_da_accreditare` con `ddt_id`/`ordine_id` | ⏳ richiesta BE nel brief: `(ARRAY[%s], NULL)` / `(NULL, ARRAY[%s])` **senza** il predicato del BB, che la funzione incorpora; oggi leggono la vista, che risponde giusto ma paga tutto |
 | la lista configurabile `vendite.resi_da_accreditare`, `vw_dash_backlog_documenti` | la vista: leggono **tutta** la coda, ed è giusto così |
 
+Le ultime cinque colonne (`reso_anno`, `reso_progressivo`, `ddt_anno`, `ddt_serie`,
+`ddt_progressivo`) servono a ordinare per numero. Stanno qui e non in un join della vista, che è la
+sola proiezione della funzione.
+
 ---
 
 ### Esempio d'uso
@@ -134,7 +138,7 @@ casi che contano sono costruiti, non letti dai dati:
   — la coda del DDT è vuota;
 * `FACOLTATIVA` su un reso per ri-consegna con residuo aperto; zero righe su una
   partita non fatturata;
-* più i pin di forma (la vista nomina la funzione e nessuna tabella; 27 colonne
+* più i pin di forma (la vista nomina la funzione e nessuna tabella; 32 colonne
   coi cinque `varchar` che tengono il typmod; `security_invoker`), il vuoto che
   non è «tutta», lo scope.
 

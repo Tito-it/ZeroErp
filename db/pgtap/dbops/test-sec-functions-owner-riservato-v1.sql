@@ -8,8 +8,8 @@
 --            20_code/dbops/20260929-08/-09 (la domanda passa nel BB
 --            dbops.fn_sessione_del_migratore, brief-db-secondo-fattore-totp)
 --            90_end/20260926-12 (il registro in sola lettura, forward su dev)
---            90_end/ci_apply/20260205-41 (voce in v_tabelle_sola_lettura_app)
---            scripts/sql/provision_zeroerp.sql (fase post) (la stessa voce: e' l'ULTIMA
+--            90_end/ci_apply/20260205-41 (la regola dello schema dbops)
+--            scripts/sql/provision_zeroerp.sql (fase post) (la stessa regola: e' l'ULTIMA
 --            parola in CI, gira dopo ci_apply)
 --
 -- ⭐ CHI SCRIVE IL REGISTRO ED ESEGUE LA SYNC SCEGLIE CHI POSSIEDE LE DEFINER

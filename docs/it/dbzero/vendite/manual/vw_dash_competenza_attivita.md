@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_competenza_attivita`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -56,6 +56,7 @@ che raggruppa per commessa.
 | `cliente_display` | L'intestatario del billing account della commessa |
 | `emittente_ragione_sociale` | Il nome dell'emittente della commessa |
 | `commessa_stato_descrizione` | La descrizione dello stato della commessa, o il suo codice quando a catalogo la descrizione manca |
+| `commessa_anno`, `commessa_progressivo` | Per ordinare per commessa: il progressivo è il numero nudo consegnato dal contatore del registro, vuoto se il codice non viene da lì. Il codice è una stringa, e non dà l'ordine quando le cifre aumentano |
 
 **Perimetro computabile.** Restano fuori le commesse annullate e le attività che non arriveranno mai
 in fattura: annullate, oppure rifiutate e non emesse.

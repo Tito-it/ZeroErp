@@ -129,10 +129,12 @@ SELECT ok(dbops.fn_get_or_create_session_tx_id() = script.uuid_nil()
           AND coalesce(current_setting('dbops.tx_id', true), '') = '',
           '9. ... restituisce la sentinella e non pubblica la GUC');
 
+-- ⚠️ rev 2026-12-25: la tabella deve avere il trigger del tx_id e scriverla l'app.
+--   Era dbops.processi, che il trigger non ce l'ha piu' e che l'app legge soltanto:
+--   il caso non provava il canale.
 SELECT lives_ok(
-    $$INSERT INTO dbops.processi (id, codice, descrizione, classe, canale, causa_fallimento)
-      VALUES (9704, 'PGTAP_PROC_CANALE_LOG', 'processo di prova per test-canale-log',
-              'MANUTENZIONE', 'CODA', 'PROGRAMMA')$$,
+    $$INSERT INTO dbops.sessioni_utente (auth_user_id, evento)
+      VALUES (current_setting('app.current_user_id')::integer, 'LOGIN')$$,
     '10. con il canale irraggiungibile, un INSERT su una tabella tracciata riesce');
 
 SET LOCAL dbops.tx_id = '';

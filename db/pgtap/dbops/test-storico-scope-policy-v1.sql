@@ -22,8 +22,9 @@
 --
 -- ⚠️ Gira come l'applicazione (runner di default): il resolver è SECURITY
 --   DEFINER e lo chiamerà il trigger sotto zeroerp_app — è ESATTAMENTE il
---   percorso da collaudare. Le righe di prova nella mappa le scrive l'app,
---   che sulle tabelle di dbops ha i DML del loop dei grant.
+--   percorso da collaudare. Le righe di prova nella mappa le scrive la
+--   fixture dbops.fn_pgtap_scrivi_registro: l'app la mappa la legge soltanto
+--   (90_end/20261225-13).
 --
 -- Elenco test (plan 35):
 --   MAPPA — completezza
@@ -314,10 +315,17 @@ END
 $grant$;
 INSERT INTO padre_prova  VALUES (10, 4242);
 INSERT INTO figlio_prova VALUES (20, 10);
-INSERT INTO dbops.storico_scope_policy (id, schema_tabella, nome_tabella, modo, colonna, padre_schema, padre_tabella) VALUES
-    (900001, 'pg_temp', 'padre_prova',  'EF',    'emittente_fiscale_id', NULL,      NULL),
-    (900002, 'pg_temp', 'figlio_prova', 'PADRE', 'padre_id',             'pg_temp', 'padre_prova'),
-    (900003, 'pg_temp', 'nipote_prova', 'PADRE', 'figlio_id',            'pg_temp', 'figlio_prova');
+DO $reg$ BEGIN
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.storico_scope_policy', jsonb_build_object(
+        'id', 900001, 'schema_tabella', 'pg_temp', 'nome_tabella', 'padre_prova',
+        'modo', 'EF', 'colonna', 'emittente_fiscale_id'));
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.storico_scope_policy', jsonb_build_object(
+        'id', 900002, 'schema_tabella', 'pg_temp', 'nome_tabella', 'figlio_prova',
+        'modo', 'PADRE', 'colonna', 'padre_id', 'padre_schema', 'pg_temp', 'padre_tabella', 'padre_prova'));
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.storico_scope_policy', jsonb_build_object(
+        'id', 900003, 'schema_tabella', 'pg_temp', 'nome_tabella', 'nipote_prova',
+        'modo', 'PADRE', 'colonna', 'figlio_id', 'padre_schema', 'pg_temp', 'padre_tabella', 'figlio_prova'));
+END $reg$;
 
 SELECT is(dbops.fn_storico_risolvi_scope('pg_temp', 'nipote_prova', '{"figlio_id": 20}'::jsonb),
           4242::bigint,
@@ -341,13 +349,20 @@ SELECT is(dbops.fn_storico_risolvi_scope('pg_catalog', 'pg_class', '{}'::jsonb),
           NULL::bigint,
           '25. madre non mappata → NULL, e il test 2 la vedrebbe');
 
--- Fixture: il ciclo. Le due righe si puntano a vicenda: in UNA istruzione,
--- perché la FK è IMMEDIATE e ciascuna ha bisogno dell'altra.
+-- Fixture: il ciclo. Le due righe si puntano a vicenda, e la fixture ne scrive una
+-- per volta: la FK aspetta la seconda, poi torna IMMEDIATE.
 INSERT INTO ciclo_a VALUES (1, 1);
 INSERT INTO ciclo_b VALUES (1, 1);
-INSERT INTO dbops.storico_scope_policy (id, schema_tabella, nome_tabella, modo, colonna, padre_schema, padre_tabella) VALUES
-    (900004, 'pg_temp', 'ciclo_a', 'PADRE', 'b_id', 'pg_temp', 'ciclo_b'),
-    (900005, 'pg_temp', 'ciclo_b', 'PADRE', 'a_id', 'pg_temp', 'ciclo_a');
+SET CONSTRAINTS dbops.fk_storico_scope_policy_padre DEFERRED;
+DO $reg$ BEGIN
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.storico_scope_policy', jsonb_build_object(
+        'id', 900004, 'schema_tabella', 'pg_temp', 'nome_tabella', 'ciclo_a',
+        'modo', 'PADRE', 'colonna', 'b_id', 'padre_schema', 'pg_temp', 'padre_tabella', 'ciclo_b'));
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.storico_scope_policy', jsonb_build_object(
+        'id', 900005, 'schema_tabella', 'pg_temp', 'nome_tabella', 'ciclo_b',
+        'modo', 'PADRE', 'colonna', 'a_id', 'padre_schema', 'pg_temp', 'padre_tabella', 'ciclo_a'));
+END $reg$;
+SET CONSTRAINTS dbops.fk_storico_scope_policy_padre IMMEDIATE;
 
 SELECT throws_ok(
     $$ SELECT dbops.fn_storico_risolvi_scope('pg_temp', 'ciclo_a', '{"b_id": 1}'::jsonb) $$,
@@ -454,8 +469,11 @@ SELECT ok((SELECT count(*) FROM dbops.vw_storico_scope_da_dichiarare v
 --   su uno schema senza USAGE per chi legge (successo con shop.ricevute, riga 126).
 --   pg_toast non ha USAGE né per l'app né per il migratore: la riga di prova vale
 --   con tutti e due i runner. Con to_regclass il SELECT andrebbe in errore.
-INSERT INTO dbops.storico_scope_policy (id, schema_tabella, nome_tabella, modo, colonna) VALUES
-    (900202, 'pg_toast', 'zz_riga_schema_chiuso', 'EF', 'emittente_fiscale_id');
+DO $reg$ BEGIN
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.storico_scope_policy', jsonb_build_object(
+        'id', 900202, 'schema_tabella', 'pg_toast', 'nome_tabella', 'zz_riga_schema_chiuso',
+        'modo', 'EF', 'colonna', 'emittente_fiscale_id'));
+END $reg$;
 
 SELECT is((SELECT string_agg(v.motivo, ',') FROM dbops.vw_storico_scope_da_dichiarare v
             WHERE v.madre = 'pg_toast.zz_riga_schema_chiuso'),

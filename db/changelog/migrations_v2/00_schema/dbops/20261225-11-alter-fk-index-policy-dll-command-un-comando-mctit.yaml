@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.fk_index_policy.dll_command: UN comando solo, nella forma intera
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.11, L-1 (D-VS-9).
+#
+# PERCHE'
+#   dbops.apply_fk_index_policy esegue dll_command com'e', da proprietario (il migrate e il
+#   job maintenance.proc_apply_fk_index_policy_job). Il CHECK di prima guardava solo
+#   l'inizio del testo: «CREATE INDEX … ON a.b(c); <altro comando>» lo superava.
+#   Ora descrive il testo intero, dall'inizio alla fine:
+#     CREATE INDEX IF NOT EXISTS <nome> ON <schema>.<tabella>(<colonna>[, …])
+#       [ WHERE <colonna> IS NOT NULL];
+#   Niente espressioni, niente secondo comando: il «;» e' uno, ed e' l'ultimo carattere.
+#   Un nome puo' essere fra doppi apici: li mette %I in dbops.vw_fk_senza_indice, da cui la
+#   scoperta (dbops.fn_populate_fk_index_policy) copia il comando.
+#
+# Il nome del vincolo resta lo stesso; indice_nome si genera come prima (il nome dell'indice
+#   e la parte iniziale del comando non cambiano forma).
+# Presidio: db/pgtap/dbops/test-fk-index-policy-decisione-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/dbops/20261225-11-alter-fk-index-policy-dll-command-un-comando-mctit.yaml
+
+  - changeSet:
+      id: 20261225-11-alter-fk-index-policy-dll-command-un-comando
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fk_index_policy: il CHECK di dll_command descrive il comando intero, uno solo.
+        Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.11 (D-VS-9).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_constraint WHERE conname = 'chk_fk_index_policy_dll_command_forma'
+              AND conrelid = to_regclass('dbops.fk_index_policy')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.fk_index_policy
+                  DROP CONSTRAINT chk_fk_index_policy_dll_command_forma;
+
+              ALTER TABLE dbops.fk_index_policy
+                  ADD CONSTRAINT chk_fk_index_policy_dll_command_forma
+                  CHECK (dll_command ~ '^CREATE INDEX IF NOT EXISTS [a-z_][a-z0-9_$]* ON ([a-z_][a-z0-9_$]*|"[^"]+")\.([a-z_][a-z0-9_$]*|"[^"]+")\(([a-z_][a-z0-9_$]*|"[^"]+")(, ([a-z_][a-z0-9_$]*|"[^"]+"))*\)( WHERE ([a-z_][a-z0-9_$]*|"[^"]+") IS NOT NULL)?;$');
+
+              COMMENT ON CONSTRAINT chk_fk_index_policy_dll_command_forma ON dbops.fk_index_policy IS
+                  'dll_command e'' SQL che dbops.apply_fk_index_policy esegue com''e'', da proprietario: il vincolo descrive il testo intero e ammette un comando solo, CREATE INDEX IF NOT EXISTS <nome> ON <schema>.<tabella>(<colonna>[, ...])[ WHERE <colonna> IS NOT NULL]; col punto e virgola come ultimo carattere. Niente espressioni e niente secondo comando. Il nome dell''indice non e'' fra doppi apici, perche'' ne nasce indice_nome; schema, tabella e colonne possono esserlo.';
+
+              COMMENT ON COLUMN dbops.fk_index_policy.dll_command IS
+                  'Comando che crea l''indice della FK, uno solo, nella forma CREATE INDEX IF NOT EXISTS <nome> ON <schema>.<tabella>(<colonne>)[ WHERE <colonna> IS NOT NULL]; (chk_fk_index_policy_dll_command_forma, che controlla il testo intero). Si scrive su ogni riga, anche SENZA_INDICE e DA_DECIDERE: ne nasce indice_nome, il solo dato che serve per togliere l''indice, e una decisione che passa a CON_INDICE crea l''indice col nome di prima.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.fk_index_policy
+                  DROP CONSTRAINT IF EXISTS chk_fk_index_policy_dll_command_forma;
+              ALTER TABLE dbops.fk_index_policy
+                  ADD CONSTRAINT chk_fk_index_policy_dll_command_forma
+                  CHECK (dll_command ~ '^CREATE INDEX IF NOT EXISTS [a-z_][a-z0-9_$]* ON ');

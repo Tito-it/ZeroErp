@@ -1,5 +1,9 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- pgtap-runner: owner
+-- pgtap-runner-motivo: il test costruisce dominio, task e implementazione nei registri della
+--   pipeline (dbops.domini_task, pipeline_task_registry, pipeline_task_registry_impl), che l'app
+--   legge soltanto (90_end/20261225-13): li scrive il seed. Nessuna delle tre e' sotto RLS.
 -- pgTAP test per Zero ERP
 -- Funzioni: dbops.fn_check_pipeline_task_registered, dbops.fn_get_pipeline_task_implementation
 -- ------------------------------------------------------------
@@ -31,10 +35,7 @@ BEGIN;
 --   Brief: brief-db-pgtap-runner-rls-baseline §19.
 SET CONSTRAINTS ALL IMMEDIATE;
 
--- Contesto applicativo: questo test gira come gira l'applicazione (ruolo
--- OPERATORE + RLS attiva), non come owner. Senza, con FORCE ROW LEVEL
--- SECURITY disattivo l'owner salta la RLS e il test non la esercita mai.
--- Brief: brief-db-pgtap-runner-rls-baseline §8.
+-- Contesto applicativo (preambolo). Il file gira come owner, vedi il motivo in testa.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SELECT plan(10);

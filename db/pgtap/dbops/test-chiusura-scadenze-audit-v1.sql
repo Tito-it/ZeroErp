@@ -27,7 +27,10 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SELECT plan(2);
 
-UPDATE dbops.automazione_chiusura_scadenze SET attivo = false WHERE attivo;
+-- (dalla fixture: l'app legge soltanto i registri di dbops, 90_end/20261225-13)
+DO $reg$ BEGIN PERFORM dbops.fn_pgtap_scrivi_registro(
+    'dbops.automazione_chiusura_scadenze', '{"attivo": false}'::jsonb, '{"attivo": true}'::jsonb);
+END $reg$;
 
 CREATE TEMP TABLE tmp_prima AS
 SELECT coalesce(max(id), 0) AS max_id FROM dbops.audit_log;

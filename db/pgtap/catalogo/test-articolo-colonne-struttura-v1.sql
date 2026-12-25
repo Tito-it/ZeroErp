@@ -189,10 +189,14 @@ SELECT throws_like(
 
 -- Una nona regola, nel registro del form: la dichiarazione non cambia, e il
 -- verbo non accetta la colonna.
-INSERT INTO dbops.lock_columns_conditional
-    (schema_name, table_name, column_name, condition_expr, descrizione)
-VALUES ('catalogo', 'articoli', 'descrizione', 'catalogo.fn_articolo_usato($1::uuid)',
-        'pgTAP: una nona colonna');
+-- (la scrive la fixture: l'app legge soltanto i registri di dbops, 90_end/20261225-13)
+DO $reg$ BEGIN PERFORM dbops.fn_pgtap_scrivi_registro(
+    'dbops.lock_columns_conditional',
+    jsonb_build_object('schema_name', 'catalogo', 'table_name', 'articoli',
+                       'column_name', 'descrizione',
+                       'condition_expr', 'catalogo.fn_articolo_usato($1::uuid)',
+                       'descrizione', 'pgTAP: una nona colonna'));
+END $reg$;
 
 SELECT throws_like(
     format($$SELECT catalogo.fn_articolo_correggi_struttura(%L, '{"descrizione": "x"}'::jsonb)$$,
@@ -201,12 +205,13 @@ SELECT throws_like(
     '10) una regola nuova nel registro del form non entra nella sede, e il verbo non la accetta');
 
 -- Una regola del form spenta non esce dalla dichiarazione.
-UPDATE dbops.lock_columns_conditional
-   SET enabled = false
- WHERE schema_name    = 'catalogo'
-   AND table_name     = 'articoli'
-   AND column_name    = 'requires_serial'
-   AND condition_expr = 'catalogo.fn_articolo_usato($1::uuid)';
+DO $reg$ BEGIN PERFORM dbops.fn_pgtap_scrivi_registro(
+    'dbops.lock_columns_conditional',
+    '{"enabled": false}'::jsonb,
+    jsonb_build_object('schema_name', 'catalogo', 'table_name', 'articoli',
+                       'column_name', 'requires_serial',
+                       'condition_expr', 'catalogo.fn_articolo_usato($1::uuid)'));
+END $reg$;
 
 SELECT ok(
     'requires_serial' = ANY (catalogo.fn_articolo_colonne_struttura()),

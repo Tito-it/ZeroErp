@@ -12,7 +12,8 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
-> Ultima revisione: 2026-12-24 (dei residui di `brief-db-revisione-magazzino` si chiude la voce dei COMMENT con la
+> Ultima revisione: 2026-12-25 (dei residui dei presidi si chiude la postura in sola lettura di `dbops.presidi`: passa
+> all'archivio; resta D-4); 2026-12-24 (dei residui di `brief-db-revisione-magazzino` si chiude la voce dei COMMENT con la
 > marca «rev» degli adattatori `script.fn_scope_ef_whitelist_via_*`: passa all'archivio; ne restano tre); il
 > 2026-12-22, notte, dopo (dei residui di `brief-db-email-documenti-stampati` si chiudono le pagine
 > `manual/` e le copie della fixture della stampa: passano all'archivio; ne restano quattro).
@@ -198,9 +199,7 @@
   - **D-4**, le quattro misure larghe per costruzione (`vw_codici_errore_forme_condizione`,
     `vw_codici_errore_da_dichiarare`, `vw_punti_primo_motivo`, `vw_punti_canale_campo`): il pannello le mostra
     come un numero da guardare. O diventano `INVENTARIO`, o la natura del pannello si separa da quella del
-    cancello (§7, decisione del team DB e di Tid);
-  - la **postura in sola lettura** di `dbops.presidi` e `dbops.presidi_testi` per l'app (§8.1): oggi il loop
-    dei grant di `ci_apply` dà anche la scrittura. Non chiesta, da decidere.
+    cancello (§7, decisione del team DB e di Tid).
 - **`HTML_MARKDOWN_BLOCKS` si sceglie ma non fa niente** (BE `documenti`, ereditato il 2026-10-04
   dalla chiusura di `work-done/2026/brief-db-vocabolari-versione-template.md` §5.6): il valore sta nel
   vocabolario `documenti.formati_template` (la Decisione 4, «markdown solo per blocchi controllati»),

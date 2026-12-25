@@ -51,7 +51,11 @@ SELECT r.id,
     pr.n_pratiche,
     reg.codice AS registro_codice,
     reg.descrizione AS registro_descrizione,
-    r.sorgente_id
+    r.sorgente_id,
+    r.progressivo,
+    d_src.anno AS ddt_origine_anno,
+    d_src.serie AS ddt_origine_serie,
+    d_src.progressivo AS ddt_origine_progressivo
    FROM (((((((((((((vendite.resi r
      JOIN config.stati_doc_reso sr ON ((sr.id = r.stato_doc_reso_id)))
      JOIN anagrafiche.soggetti_ruoli sr_dest ON ((sr_dest.id = r.destinatario_soggetto_ruolo_id)))

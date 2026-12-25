@@ -2,19 +2,23 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-25
 
-**Riparte: il BE/FE**, con S-2 (§6.8) e B-29 (§6.10). La metà DB di S-2, S-10 e B-29 è applicata su dbdev, con i
-pGTAP verdi e la doc rigenerata (Tid, 2026-12-25). In parallelo la sessione DB fa le tre letture del §6. I rilievi
+**Riparte il BE/FE**: per primi i quattro test di §6.12, poi S-2 (§6.8), B-29 (§6.10) e L-2 (§6.11). La metà DB di S-2, S-10 e B-29 è applicata su dbdev, con i
+pgTAP verdi e la doc rigenerata (Tid, 2026-12-25). Le tre letture del §6 sono fatte (§6.11). L-1 (D-VS-9, §6.12)
+è applicata, coi pgTAP verdi e la doc rigenerata (Tid, 2026-12-25), e committata su `dev/db-tid`: **la CI del backend è rossa
+sui quattro test finché il BE non li adegua**. I rilievi
 bassi sono chiusi nel codice BE/FE (§4.1). Medi e bassi sono verificati (`/verifica`) e committati
 su `dev/backend-tid` il 2026-12-25.
-Decisioni D-VS-1 … D-VS-8 prese da Tid il 2026-12-25.
+Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | il commit di S-1, S-1b, S-3 … S-11, B-16 e B-26, dopo la revisione (2026-12-25; ciò che non è provato è detto nei singoli rilievi) | §3 | — |
 | 2 | Tid | ricaricare il backend di sviluppo | — | — |
 | 3a | ✅ | la metà DB di S-2, S-10 e B-29: `20261224-84 … -92` e `20261225-10` applicati, pgTAP verdi, `/verifica-db` fatta, doc rigenerata (2026-12-25) | §6.8 … §6.10 | — |
-| 3b | DB | se S-5 va anche in RLS; le tre letture; §6.6 | §6 | — |
-| 4 | BE/FE | S-2 e B-29 | §6.8, §6.10 | — |
+| 3b | DB | se S-5 va anche in RLS; §6.6 | §6 | — |
+| 3c | ✅ | L-1: `20261225-11 … -13` applicati, `/verifica-db` fatta, pgTAP verdi, doc rigenerata, commit (2026-12-25) | §6.12 | — |
+| 3d | BE | L-1: quattro test sul database vero scrivono registri che l'app non scrive più; entrano in `Tito-dev` insieme al lavoro DB | §6.12 | — |
+| 4 | BE/FE | S-2, B-29 e L-2 (D-VS-10) | §6.8, §6.10, §6.11 | — |
 | 5 | ✅ | la revisione (`/verifica`) e il commit dei rilievi bassi (2026-12-25) | §4.1 | — |
 | 6 | Tid, poi BE/FE | sulle macchine: `zeroerp-log.conf` in nginx (B-9), provato con `nginx -t`; nel repo: il vhost di produzione | §7 | — |
 | 7 | Tid | archiviazione, dopo la suite intera | — | righe 2-6 |
@@ -389,6 +393,8 @@ L'esito di ogni altro rilievo è nel §4.1.
 | D-VS-6 | Nessun tetto al costo di un render, per ora | S-1 |
 | D-VS-7 | Il preset di un'**azienda** lo legge e lo scrive solo chi vede quell'azienda. Preset di sistema e di ruolo, e livelli di colonna, restano globali, dichiarati in guida. Con la stessa risposta, l'ok al giro dei bassi | B-17 |
 | D-VS-8 | La soglia personale di un altro utente la scrive chi amministra, **scegliendo l'utente nel drawer** delle impostazioni (§6.8, punto 4) | S-2 |
+| D-VS-9 | I registri di `dbops` sono in **sola lettura** per l'app, tranne le tabelle che scrive per mestiere; il `CHECK` di `dll_command` ammette un comando solo (§6.11) | L-1 |
+| D-VS-10 | Le rotte `job-runs` e `audit-log` sono riservate al **SUPER_ADMIN**. Rivede la scelta del 2026-07-21, che le apriva all'area `core` (§6.11) | L-2 |
 
 ---
 
@@ -405,7 +411,7 @@ Le decisioni sono prese (§5): la sessione DB può partire.
    suo billing account. Al DB si chiede se la stessa regola va
    anche in RLS su `soggetti_ruoli_conti_bancari` e sui contatti e indirizzi del ruolo, come
    seconda difesa.
-3. **Tre letture che la verifica non ha fatto**, perché sono del DB:
+3. ✅ fatte (§6.11). **Tre letture che la verifica non ha fatto**, perché sono del DB:
    * l'SQL dinamico dentro le funzioni PL/pgSQL (`EXECUTE`), in particolare
      `dbops.fn_conta_presidio*`, `dbops.fn_get_lookup_codici`, `ui.fn_lista_colonne_ricerca_full`;
    * `dbops.audit_log` non ha RLS, e lo leggono le rotte `ApiAuditLog`, `ApiJobRuns`,
@@ -546,6 +552,140 @@ lucchetto o viene prima, e il blocco trova il suo token, o viene dopo, e la lett
    lucchetto della revoca. Un blocco dell'amministratore in quell'istante non lo vede. Cambio, revoca, lettura del
    blocco ed emissione vanno sotto un `lucchetto_sessioni` solo.
 4. Test con due connessioni reali: è ciò che S-3 dichiara «non provato».
+
+### 6.11 Le tre letture (2026-12-25)
+
+Solo lettura, sul catalogo vivo di dbdev e sul codice BE. Nessuno scenario eseguito.
+
+| Lettura | Esito |
+| --- | --- |
+| SQL dinamico nelle funzioni PL/pgSQL | **nessuna injection dai parametri**. Un rilievo sulle tabelle da cui nasce l'SQL: L-1 |
+| `dbops.audit_log` senza RLS | **non contiene dati per azienda**, salvo un caso ai margini. Il rilievo è sul giornale accanto: L-2 |
+| le funzioni `fn_pgtap_*` eseguibili dall'app | **chiuse in produzione**. Nessun rilievo |
+
+**Come è stata fatta la prima.** Tutte le funzioni PL/pgSQL con un `EXECUTE` che l'app può eseguire, trigger
+esclusi: per ognuna i punti in cui un valore entra nel testo senza `%I`, `%L` o `USING`. Le `SECURITY DEFINER`
+hanno tutte il `search_path` fissato. I valori entrano come parametri; i nomi vengono dal catalogo di sistema, da
+mappe chiuse nel codice, o passano da `%I`. Delle tre nominate nel §6.3: `fn_conta_presidio*` conta solo le viste
+a catalogo e quota i nomi, `fn_get_lookup_codici` accetta due colonne e due versi, `ui.fn_lista_colonne_ricerca_full`
+non ha SQL dinamico. I corpi delle `INVOKER` sono stati letti per punti sospetti, non riga per riga.
+
+**Funzioni di test.** Le undici `SECURITY DEFINER` rifiutano in `PRODUZIONE` prima di scrivere
+(`E_DATI_DI_SVILUPPO_IN_PRODUZIONE`); `fn_pgtap_crea_riga_contabile` non lo ripete, perché scrive solo passando da
+`fn_pgtap_scrivi_pagamenti`, che lo fa. Le altre girano coi privilegi dell'app. L'ambiente sta in
+`dbops.installazione`, che l'app non scrive. Il codice applicativo non le chiama. ⚠️ Vale se l'installazione è
+dichiarata `PRODUZIONE`: su una macchina esposta e dichiarata `SVILUPPO` il cancello è aperto per costruzione.
+
+#### L-1 — L'app può scrivere il testo SQL che il proprietario esegue (media)
+
+`dbops.fk_index_policy.dll_command` si esegue com'è (`dbops.apply_fk_index_policy`), e in
+`dbops.automazione_overlap` le colonne `key_expressions` e `where_predicate` entrano nel DDL senza quotatura
+(`dbops.fn_apply_automazione_overlap`: «DDL di fiducia»). Li lanciano il migrate e i job pianificati
+`maintenance.proc_apply_fk_index_policy_job` e `proc_automations_overlap_job`, `SECURITY DEFINER` del proprietario.
+
+* Il `CHECK` su `dll_command` guarda solo l'inizio: `CREATE INDEX … ON a.b(c); <altro comando>` lo supera
+  (provata la sola espressione regolare).
+* L'app ha `INSERT, UPDATE, DELETE` su tutte e due, e su quasi tutti i registri di `dbops`: anche quelli che
+  accendono i lucchetti di colonna, il blocco del `DELETE`, la mappa dello storico, i presidi.
+
+**Che cosa succede, se succede.** Nessuna rotta scrive quelle tabelle: serve già poter eseguire SQL come app. Da
+lì, però, si passa a proprietario al primo job, cioè si scavalca la RLS e ogni porta. Il modello dichiara di
+proteggere da un backend che sbaglia e non da uno manomesso (guida dei permessi §7.4): questa è la differenza fra
+perdere i dati che l'app vede e perdere il database.
+
+**D-VS-9** (decisa, 2026-12-25): i registri di `dbops` in **sola lettura** per l'app, nelle tre sedi della postura
+(linee guida SQL §11.8), tranne le tabelle che l'app scrive per mestiere (`request_log`, `sessioni_utente`,
+`idempotency_keys`, `ai_query_log`, `coda_lavori`, `transaction_ids`, `processi`; l'elenco si chiude censendo gli
+scrittori, funzioni `INVOKER` comprese). Assorbe il residuo «postura in sola lettura di `dbops.presidi`». Il `CHECK`
+di `dll_command` si stringe nello stesso giro: un comando solo, senza `;`.
+
+#### L-2 — Il giornale delle corse dice i nomi delle altre aziende (bassa)
+
+`GET /tracciamento/job-runs/` legge `maintenance.job_run_log`, senza RLS, e lo apre a chi ha l'area `core` in
+lettura. `message` ed `error_detail` portano ciò che il processo ha scritto: su dbdev, per esempio, i codici delle
+aziende con la coda di stampa ferma, e i dettagli grezzi di un errore di PostgreSQL. La schermata «Processi
+automatici» è riservata al `SUPER_ADMIN` proprio perché quei dati nominano tutte le aziende: la rotta è più larga
+della sua schermata.
+
+`GET /tracciamento/audit-log/` ha lo stesso cancello. `dbops.audit_log` registra esecuzioni delle automazioni
+(tabella, regola, esito); può contenere valori di righe solo nel `dettaglio` di una sovrapposizione trovata da
+`fn_apply_automazione_overlap`. Il registro dei task è un catalogo: niente da dire.
+
+**D-VS-10** (decisa, 2026-12-25): `job-runs` e `audit-log` riservati al `SUPER_ADMIN` (`AdminAPIView`), come la
+schermata e come `error_log`. Rivede la scelta del 2026-07-21 (`views_tracciamento.py`: «leggibile da chi ha l'area
+core»). Solo BE, nessun changeSet: `ApiAuditLog` e `ApiJobRuns` in `core/api/views_tracciamento.py`, i loro test, e
+la pagina API che dichiara l'area. Prima si censisce chi le chiama.
+
+### 6.12 L-1, i registri di `dbops` in sola lettura (2026-12-25): applicato, restano i quattro test del BE
+
+- [x] censimento degli scrittori (2026-12-25)
+- [x] i tre changeSet, le altre due sedi della postura, i pgTAP, la doc (2026-12-25)
+- [x] prova in `ROLLBACK` sullo scratch e, come app, su un clone usa e getta (2026-12-25)
+- [x] `/verifica-db`, apply su dbdev, pgTAP verdi, doc rigenerata (Tid, 2026-12-25)
+- [ ] i quattro test del BE
+
+| ChangeSet | Che cosa fa |
+| --- | --- |
+| `00_schema/20261225-11` | il `CHECK` di `dll_command` descrive il comando **intero**: un indice, le sue colonne, al più «colonna non nulla», il `;` in fondo. D-VS-9 diceva «senza `;`»: ogni riga del CSV e la scoperta lo mettono in coda, quindi è ammesso **solo** come ultimo carattere |
+| `20_code/20261225-12` | `dbops.fn_pgtap_scrivi_registro`, la fixture per i test che girano come app; rifiuta in `PRODUZIONE` |
+| `90_end/20261225-13` | la revoca, i privilegi di default dello schema, e il `COMMENT` del guard di `emittente_modi`, che si motivava col giro dei grant |
+
+**La regola è dello schema, non un elenco di tabelle chiuse**: un registro nuovo nasce chiuso. Le altre due sedi sono
+aggiornate (loop `20260205-41`, elenco `v_dbops_scritte_dall_app`; `provision_zeroerp.sql`, fase post), e gli elenchi per
+tabella di `dbops` che c'erano prima sono ritirati, perché la regola li copre.
+
+**Che cosa l'app scrive ancora**, dal censimento: `ai_query_log`, `coda_lavori`, `idempotency_keys`, `request_log`,
+`sessioni_utente` (il backend) e `processi_accensione` (`dbops.fn_imposta_accensione_processo`, `INVOKER`: il permesso
+resta del backend, com'è deciso dal 2026-10-16). `audit_log` ed `error_log` restano in sola aggiunta. Rispetto all'elenco
+di D-VS-9 il censimento ne **toglie due**: `transaction_ids`, che scrive solo `dbops.fn_generate_tx_id` (`DEFINER`), e
+`processi`, che scrive solo il seed.
+
+**Garanzie ritirate**: nessuna. Il giro toglie un privilegio, non una proprietà dei dati.
+
+**Guide verificate**: [permessi](../../guide/architettura-permessi-e-autorizzazioni.md) §7.4 e
+[come si scrive un pgTAP](../../guide/pgtap-come-si-scrive-un-test.md), indietro, **aggiornate**; linee guida SQL §8.7 e
+§11.8, **aggiornate**; [tracciamento dei processi](../../guide/analisi-tracciamento-processi-e-job.md), indietro (mostrava
+tre `INSERT` nei registri della pipeline), **aggiornata**; [automazione DB](../../guide/automazione-db.md) §1.1, coerente (dice già che quei cataloghi li scrive
+solo la migrazione).
+
+**Prove.** In `ROLLBACK` sullo scratch, da owner: tutti i pgTAP toccati verdi, tranne i casi che provano l'app. Poi su un
+clone dello scratch in un cluster temporaneo, col login `zeroerp_app`: 266 file (la cartella `dbops`, quelli toccati e quelli
+che nominano i registri), nessuna regressione. Sei file hanno lo stesso esito prima e dopo, per limiti del clone; un
+settimo (il costo sotto il JIT) dipendeva dal catalogo gonfio del clone, ed è verde dopo un `VACUUM`. Ogni sede, da sola, lascia la stessa
+postura; il rollback riporta a quella di partenza; il presidio vede una tabella riaperta, una nuova scrivibile e i
+privilegi di default riaperti. **Non provati**: la costruzione da zero, e i test Django.
+
+**pgTAP del giro**, verdi dopo l'apply (Tid, 2026-12-25): `dbops/test-dbops-sola-lettura-app-v1` (nuovo) e i diciassette adeguati, cioè i file di
+`db/pgtap/` cambiati in questo giro. Due casi non provavano più quello che dicevano, e sono riscritti: il 10 di
+`script/test-canale-log-v1` (scriveva `dbops.processi`, che non ha più il trigger del `tx_id`) e
+`dbops/test-emittente-modi-solo-migrazione-v1` (si sarebbe tutto saltato).
+
+**Revisione** (`/verifica-db`, 2026-12-25). Nessun difetto nei tre changeSet: gli scrittori `INVOKER`, i lucchetti di riga
+(che chiedono il privilegio `UPDATE`) e le scritture del backend sono ricensiti, e non ne manca nessuno; le righe del CSV e
+quelle di dbdev passano il `CHECK` nuovo. Corretti il `COMMENT` e le due pagine del guard di `emittente_modi`, la guida del
+tracciamento, le testate di due pgTAP di postura.
+
+#### Richiesta al BE: quattro test
+
+Il codice applicativo non cambia. Quattro test sul database vero costruiscono il caso scrivendo un registro come app, e dopo
+l'apply rispondono «permesso negato»:
+
+| File | Scrive | Diventa |
+| --- | --- | --- |
+| `core/tests/db/test_processi_filtro_vivo_db.py` (`_ritira`) | `UPDATE dbops.processi` | la fixture, col terzo parametro |
+| `core/tests/db/test_processi_vuole_identita.py` (test 3) | `UPDATE dbops.processi` | idem |
+| `vendite/tests/db/test_rollback_step_automatico_db.py` (`setUp`) | `INSERT dbops.pipeline_task_registry` | la fixture, una chiamata per task |
+| `vendite/tests/db/test_date_consegna_righe_db.py` (`_ferma_data_sulle_righe`) | `INSERT dbops.lock_columns_conditional` | la fixture |
+
+```sql
+SELECT dbops.fn_pgtap_scrivi_registro('dbops.processi',
+           jsonb_build_object('attivo', true, 'obsoleto_dal', script.fn_data_operativa()),
+           jsonb_build_object('codice', 'FATTURAZIONE_GIRO'));
+```
+
+Rende la riga scritta, `NULL` se non ne trova: prende il posto del controllo su `rowcount`. **Cambia per primo il DB**, perché
+la fixture nasce con lui. ⚠️ Fra il push del DB e quello del BE la CI del backend è rossa su questi quattro file, e solo
+su questi: i due lavori entrano insieme in `Tito-dev`.
 
 ---
 

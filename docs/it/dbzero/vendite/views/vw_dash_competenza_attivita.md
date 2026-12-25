@@ -94,7 +94,9 @@ SELECT ca.competenza_mese,
         CASE
             WHEN (af.fattura_riga_id IS NULL) THEN reg.ba_fatturazione_id
             ELSE f.billing_account_id
-        END AS ba_fatturazione_id
+        END AS ba_fatturazione_id,
+    co.anno AS commessa_anno,
+    co.progressivo AS commessa_progressivo
    FROM (((((((((((((((((((vendite.commesse co
      JOIN vendite.stati_commessa sc ON ((sc.id = co.stato_commessa_id)))
      JOIN vendite.commesse_attivita ca ON ((ca.commessa_id = co.id)))
