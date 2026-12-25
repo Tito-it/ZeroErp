@@ -26,7 +26,7 @@ del 2026-12-25.
 > **Brief vicini verificati:**
 > [brief-db-revisione-script](brief-db-revisione-script.md) ha fatto nascere l'avviso ma è la revisione dello
 > schema `script`: questo lavoro aggiunge un fatto ai documenti di `vendite` e `pagamenti`, e lì resta un rimando.
-> [brief-db-fattura-numerata-non-inviata](brief-db-fattura-numerata-non-inviata.md) tocca il numero della sola
+> [brief-db-fattura-numerata-non-inviata](../work-done/2026/brief-db-fattura-numerata-non-inviata.md) tocca il numero della sola
 > fattura, che è già un numero (§2) e non è nel perimetro.
 > [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) dà all'ordine d'acquisto un
 > `registro_id` (riga O3): è un vicino vero, e per D-PN-2 l'ordine d'acquisto prende il progressivo là.

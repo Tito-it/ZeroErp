@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-22
 
-**Chiuso il 2026-12-22.** Il giro è applicato su dbdev e sullo scratch, coi pgTAP verdi e la doc auto-generata rigenerata (§6.6), e committato. Anche `20261222-06`, che rimette i `%TYPE` nella firma del motore col corpo identico (§6.7), è applicato su dbdev coi test verdi. La fattura numerata e non inviata (la strada A e la procedura di recupero, §3.4 e §4.1) continua in [brief-db-fattura-numerata-non-inviata](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), aperto e non iniziato. Le due voci minori del §3.4 sono nel registro dei residui, alla voce «Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`».
+**Chiuso il 2026-12-22.** Il giro è applicato su dbdev e sullo scratch, coi pgTAP verdi e la doc auto-generata rigenerata (§6.6), e committato. Anche `20261222-06`, che rimette i `%TYPE` nella firma del motore col corpo identico (§6.7), è applicato su dbdev coi test verdi. La fattura numerata e non inviata (la strada A e la procedura di recupero, §3.4 e §4.1) continua in [brief-db-fattura-numerata-non-inviata](brief-db-fattura-numerata-non-inviata.md), aperto e non iniziato. Le due voci minori del §3.4 sono nel registro dei residui, alla voce «Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`».
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -187,7 +187,7 @@ Aggiunti il 2026-12-22:
   step dopo. Un errore trovato in mezzo oggi si ripara solo con la nota di credito. Il rimedio giusto è correggere
   il contenuto **tenendo numero e data** (§4.1): è uno sviluppo sulla macchina a stati della fattura, non sul
   contatore, e **si apre a parte** (Tid, 2026-12-22), insieme alla procedura che libera i numeri (§4.1). ➡️ Dal
-  2026-12-22 in [brief-db-fattura-numerata-non-inviata](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md).
+  2026-12-22 in [brief-db-fattura-numerata-non-inviata](brief-db-fattura-numerata-non-inviata.md).
 * **Il registro nuovo della guida §6.7.** Un registro nuovo nasce dal seme, cioè da 0, non dal massimo emesso
   dall'azienda. Il varco è già stretto: la coppia prefisso+suffisso è unica dentro l'emittente (pagina `manual/` di
   `registri_fatturazione`), e cancellare e ricreare un registro che ha numerato lo chiude Q-2. Restano due registri
@@ -337,7 +337,7 @@ Che cosa questo giro lascia pronto, e che cosa resta a quello sviluppo. Sono app
 
 Va nello **stesso brief** della correzione che tiene il numero (§3.4): sono le due strade per la fattura numerata e
 non inviata, e un tema fa un brief solo. ➡️ Aperto il 2026-12-22,
-[brief-db-fattura-numerata-non-inviata](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md): questi appunti
+[brief-db-fattura-numerata-non-inviata](brief-db-fattura-numerata-non-inviata.md): questi appunti
 sono le sue decisioni D-2 … D-7.
 
 ## 5. Il giro

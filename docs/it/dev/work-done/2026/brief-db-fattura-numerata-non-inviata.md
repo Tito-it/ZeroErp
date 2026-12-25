@@ -1,41 +1,30 @@
 # Brief DB — La fattura numerata e non ancora inviata
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo il giro BE/FE e la sua verifica
+## ✅ Chiuso il 2026-12-25
 
-**Riparte: Tid**, con la prova a video e i pgTAP come applicazione. Il giro DB (`20261224-64 … -83`) è applicato, e il
-BE/FE lo legge (§13.11). Il racconto dei giri chiusi è nell'archivio
-[brief-db-fattura-numerata-non-inviata-storia](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md),
-con la stessa numerazione dei paragrafi.
-
-| # | Chi | Che cosa | Dove | Aspetta |
-| --- | --- | --- | --- | --- |
-| 1 | Tid | la prova a video: il pulsante «Recupera numeri» solo sui registri di fatture, e «Annulla lotto» sul lotto 18204 | §13.11 | — |
-| 2 | Tid | lanciare i pgTAP come applicazione | §13.10 | — |
-| 3 | Tid | che fine fanno i preventivi che lo smoke emette e non può cancellare; poi il team BE/FE sistema il `cleanup`. Senza fretta | §13.7 B, §13.11 | — |
-| 4 | sessione DB | dopo il giro delle 03:03, controllare che non siano nati utenti `pgtap_…` | §13.7 B | la notte |
-| 5 | sessione DB | `fn_escludi_documento_da_giro`: nel consuntivo, quante fatture sono uscite vuote invece di cancellarsi. Non bloccante; poi il BE/FE lo mostra | §13.11 «Richiesta al DB» | — |
-| 6 | Tid | la domanda 5: il gesto anche dalle righe dei lotti? | §13.2 | — |
-| 7 | Tid | il via al secondo giro, la strada A (S-7) | §2.1, §6 | — |
-
-**Decisioni aperte di Tid:** le righe 3 e 6. Senza fretta: la guida dello SDI (T-4) e la guida dei legami
-della fattura (§5.1).
-**Da committare:** niente. Il giro BE/FE del §13.11 è committato su `dev/backend-tid`.
+**Chiuso da Tid.** Il recupero dei numeri è costruito, applicato e nell'applicazione. Tid ha provato a video «Recupera
+numeri» e i tre reset dopo un recupero, ha eseguito i pgTAP come applicazione (§13.10), tutti verdi, e lo smoke dei preventivi, verde.
+Alla chiusura le suite intere sono verdi: vitest (333 file, 2156 test) e Django, lanciata da Tid.
+Ciò che resta, cioè la strada A e i residui, continua in
+[brief-db-be-correzione-fattura-numerata](../../work-in-progress/brief-db-be-correzione-fattura-numerata.md). Le caselle
+ancora vuote del §5 e le voci del §5.1 si seguono lì. Il racconto dei giri chiusi è nell'archivio
+[brief-db-fattura-numerata-non-inviata-storia](brief-db-fattura-numerata-non-inviata-storia.md), con la stessa numerazione dei paragrafi.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-22. **A chi:** Tid e team DB.
 > **Ultima revisione: 2026-12-25** (il giro BE/FE che legge il giro DB dello stesso giorno: §13.11).
 > **Origine:** la chiusura di
-> [brief-db-contatori-non-arretrano](../work-done/2026/brief-db-contatori-non-arretrano.md) (§3.4 e §4.1). Lì Tid ha
+> [brief-db-contatori-non-arretrano](brief-db-contatori-non-arretrano.md) (§3.4 e §4.1). Lì Tid ha
 > deciso che il contatore di un registro va solo avanti, e che le due strade per una fattura numerata per errore e
 > non ancora inviata si aprono a parte, in un brief solo (Tid, 2026-12-22).
 > **Brief vicini verificati** (2026-12-22): nessuno in `work-in-progress/` tratta la fattura numerata e non inviata,
 > la discesa del contatore o il ritorno da DEFINITIVA. Archiviato e letto per la storia:
-> [brief-db-contatori-non-arretrano](../work-done/2026/brief-db-contatori-non-arretrano.md), che costruisce il guard
+> [brief-db-contatori-non-arretrano](brief-db-contatori-non-arretrano.md), che costruisce il guard
 > di monotonia che questo sviluppo deve attraversare.
 >
 > **Guide verificate**: gli esiti, giro per giro, sono nell'archivio (testata, §4.3, §8.6, §10, §11.6 «Le guide»,
 > §12.7 «Le guide e le pagine»). Due guide erano contraddette, e sono state riscritte come revoche decise da Tid:
-> [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §6.7 (D-3) e
-> [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md) (D-10). Le altre erano indietro e sono
+> [numerazione-documenti-e-codici](../../../guide/numerazione-documenti-e-codici.md) §6.7 (D-3) e
+> [iva-risolutore-di-riga](../../../guide/iva-risolutore-di-riga.md) (D-10). Le altre erano indietro e sono
 > aggiornate, oppure coerenti. Restano senza una guida loro lo SDI e i legami della fattura (§5.1). Le guide del
 > passo 5 sono nell'archivio, §13.4 e gli esiti del §13.2 e del §13.6.
 >
@@ -69,14 +58,14 @@ sviluppo sulla macchina a stati della fattura, non sul contatore: il guard di mo
 ### 2.2 La procedura di recupero — liberare la coda
 
 Costruita nei passi 1 … 4. Com'è oggi la descrive la guida della
-[fatturazione](../../guide/fatturazione.md), nelle sezioni sul recupero dei numeri e sui tentativi di invio allo
+[fatturazione](../../../guide/fatturazione.md), nelle sezioni sul recupero dei numeri e sui tentativi di invio allo
 SDI. La regola di Tid del 2026-12-22, la forma in due pezzi (domanda e verbo) e la gara con l'invio allo SDI sono
-nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §2.2.
+nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §2.2.
 
 ## 3. Le decisioni per Tid
 
 Tutte decise, e costruite nei passi 1 … 4. Il testo, con le riscritture e le righe superate, è
-nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), dove ogni sigla ha il suo
+nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), dove ogni sigla ha il suo
 paragrafo: D-2 … D-13 nel §3; C-1 … C-3 nel §4.3; S-1 … S-6 e S-8 nel §6; P-1 e P-2 nel §8.2; P-4 e P-5 nel §8.5;
 Q-1 … Q-4 nel §10; V-P2-1 nel §10.1; R-1 … R-5 nel §11.5; D-RC-1 nel §11.7; T-1 … T-4 nel §12.4.
 
@@ -118,12 +107,12 @@ fiscali di D-4, che aspettano il commercialista. S-7, che fissa il perimetro del
 ## 4. Censimento
 
 Chiuso il 2026-12-23. I fatti accertati (§4.1), i punti da chiudere (§4.2) e l'esito con C-1, C-2 e C-3 (§4.3)
-sono nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §4.
+sono nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §4.
 
 ## 5. Il giro
 
 Il piano con le spunte e il dettaglio di ogni voce, com'era al 2026-12-24, è
-nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §5.
+nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §5.
 
 * [x] Le decisioni: D-1 … D-13, S-1 … S-8, C-1 … C-3 (Tid, 2026-12-22 e 2026-12-23)
 * [x] Il censimento, §4 (2026-12-23)
@@ -137,15 +126,15 @@ nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.m
   * [x] passo 4, lo SDI e la mail intorno al recupero: `20261224-03 … -12` (2026-12-24)
   * [x] le guide, col verbo e col passo 4 (2026-12-24)
   * [x] passo 5, la richiesta al team BE/FE (2026-12-24) e la lista dei recuperi fatti, D-P5-1: `20261224-46`,
-    applicato il 2026-12-25 ([archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §13)
+    applicato il 2026-12-25 ([archivio](brief-db-fattura-numerata-non-inviata-storia.md), §13)
   * [x] il giro del team BE/FE sulla richiesta: K-3, K-9 … K-17, K-19, K-20 (2026-12-25)
   * [ ] le richieste nate dal giro BE/FE e dal collaudo:
     * [x] scritte e provate sullo scratch, `20261224-64 … -82`: §13.7 A, §13.8 (tutte e tre le porte), §13.9, l'indice del
       §13.2 (2026-12-25)
     * [x] trovato chi lascia gli utenti `pgtap_…`: §13.7 B (2026-12-25)
     * [x] applicate su dbdev, doc rigenerata: §13.10 (2026-12-25)
-    * [ ] i pgTAP lanciati come applicazione: §13.10
-    * [ ] il lato BE/FE: §13.7 A e B, §13.8
+    * [x] i pgTAP lanciati come applicazione, da Tid: §13.10 (2026-12-25)
+    * [x] il lato BE/FE: §13.7 A e B, §13.8 (2026-12-25, §13.11)
     * [x] l'elenco dei dati di prova da pulire, chiesto da Tid: §13.7 B (2026-12-25)
     * [x] la causa fermata nella fixture, `20261224-83`, e lo script di pulizia provato su dbdev: §13.7 B (2026-12-25)
     * [x] la pulizia lanciata da Tid: §13.7 B (2026-12-25)
@@ -204,7 +193,7 @@ Raccolto dall'archivio il 2026-12-24, e il 2026-12-25 per il passo 5, perché no
 ## 6. Seconda analisi critica (2026-12-22)
 
 S-1 … S-6 e S-8, decise e costruite, sono
-nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §6. Qui restano S-7, che è il
+nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §6. Qui restano S-7, che è il
 secondo giro, e i fatti a lato.
 
 ### 6.2 Punti che mancano
@@ -232,45 +221,45 @@ secondo giro, e i fatti a lato.
   La fattura che prende una data nuova ha rate da rifare e, a cavallo d'anno, un altro secchio.
 * La policy `rls_fatture_ba_ownership` mostra al cliente del portale le sue fatture senza filtro di stato. Le API
   del portale non sono costruite: quando arrivano, «uscita» deve valere anche lì.
-* Guide da aggiungere in testata: [gestione-mail](../../guide/gestione-mail.md), «Quando un documento non si può
-  spedire» (D-2 aggiunge un motivo); [cruscotti-fatturazione](../../guide/cruscotti-fatturazione.md) §7.6, oltre al
+* Guide da aggiungere in testata: [gestione-mail](../../../guide/gestione-mail.md), «Quando un documento non si può
+  spedire» (D-2 aggiunge un motivo); [cruscotti-fatturazione](../../../guide/cruscotti-fatturazione.md) §7.6, oltre al
   §7.2 («le tre vie d'uscita», «un numero fiscale ferma tutto»); nella guida fatturazione anche «Quando il
   documento si congela», i «Vincoli» del rollback di step e «Le due strade, complementari»;
-  [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §6.6, «I numeri già assegnati non
-  si rifanno». [documenti-e-stampe](../../guide/documenti-e-stampe.md) passa da «da confrontare» a **contraddetta**
+  [numerazione-documenti-e-codici](../../../guide/numerazione-documenti-e-codici.md) §6.6, «I numeri già assegnati non
+  si rifanno». [documenti-e-stampe](../../../guide/documenti-e-stampe.md) passa da «da confrontare» a **contraddetta**
   (S-4).
 
 ## 7. Richiesta al team BE/FE — primo pezzo, i legami della fattura (2026-12-23)
 
 K-1 … K-4 sono fatte. La richiesta, il contratto di `vendite.fn_fatture_legami` e l'esito sono
-nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §7, §9 e §13.2.
+nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §7, §9 e §13.2.
 
 ## 8. Proposta del resto della procedura — primo passo, la domanda (2026-12-23)
 
 Applicata e committata il 2026-12-23 (`20261223-64 … -71`). Proposta, P-1 … P-5, che cosa è scritto e l'esito
-della verifica sono nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §8. Il
+della verifica sono nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §8. Il
 contratto delle due funzioni è nell'archivio, §9.
 
 ## 9. Richiesta al team BE/FE — la domanda di recupero (2026-12-23)
 
 K-5, K-6 e K-7 sono fatte. La richiesta, l'esito del giro BE/FE e il contratto delle due funzioni della domanda sono
-nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §9.
+nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §9.
 
 ## 10. Proposta del passo 2 — il permesso, la traccia, il vincolo del ponte (2026-12-23)
 
 Applicato e committato il 2026-12-23 (`20261223-72 … -75`). Proposta, Q-1 … Q-4, che cosa è scritto, la verifica
-e K-8 (fatta) sono nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §10.
+e K-8 (fatta) sono nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §10.
 
 ## 11. Proposta del passo 3 — il verbo (2026-12-23)
 
 Applicato e committato il 2026-12-24 (`20261223-87 … -99`), con la risalita dei motivi che ne è uscita
 (`20261224-01`, `-02`, §11.7). Proposta, R-1 … R-5, che cosa è scritto, verifica, esito dell'apply e D-RC-1 sono
-nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §11, con K-9 (fatta: esito nel §13.2 dell'archivio).
+nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §11, con K-9 (fatta: esito nel §13.2 dell'archivio).
 
 ## 12. Proposta del passo 4 — lo SDI e la mail intorno al recupero (2026-12-24)
 
 Applicato e committato il 2026-12-24 (`20261224-03 … -12`). Proposta, T-1 … T-4, che cosa è scritto, verifica ed
-esito dell'apply sono nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §12.
+esito dell'apply sono nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §12.
 I due elenchi per il team BE/FE (§12.6, §12.7) sono lì; ciò che vale ancora, per il cantiere dell'invio allo SDI, è
 K-18 (§13.2).
 
@@ -278,7 +267,7 @@ K-18 (§13.2).
 
 Chiuso e committato il 2026-12-25. La richiesta, il percorso censito (§13.1), l'elenco con gli esiti (§13.2), il
 contratto del gesto (§13.3), le guide (§13.4), D-P5-1 (§13.5) e la lista dei recuperi fatti (§13.6) sono
-nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §13. Qui resta ciò che è aperto.
+nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §13. Qui resta ciò che è aperto.
 
 ### 13.2 Che cosa resta dell'elenco
 
@@ -291,7 +280,8 @@ indici FK non la vede. Non blocca nessuno.
 
 **Una domanda per Tid**
 
-5. **Il gesto dalle righe dei lotti?** Oggi si entra solo dal contatore. Un ingresso dal lotto DEFINITIVA («libera
+5. **Il gesto dalle righe dei lotti?** Oggi si entra da due punti: la riga del contatore nel drawer del registro, e
+   Tool fatturazione, tab «Recuperi di numeri», dove si scelgono registro e contatore (K-20). Un ingresso dal lotto DEFINITIVA («libera
    i numeri di questo lotto») è un'altra schermata, non chiesta da K-14: si segnala e basta.
 
 **D. Per il cantiere dell'invio allo SDI, quando nasce: regole, non lavoro di oggi**
@@ -467,7 +457,7 @@ rigenerazione (`vendite.fn_lotto_proietta_stato_step`, evento `LOTTO_TESTATE_SGA
    verbo, che quella fattura non la cancella più.
 5. pgTAP: recupero e annullo su una fattura stampata; lo stesso con un secondo legame che ferma (resta fermo); lotto
    misto, una fattura stampata e una no; il lotto annullato è vuoto; la fattura sganciata è vuota e tiene i PDF.
-6. La guida [fatturazione](../../guide/fatturazione.md) va aggiornata nello stesso giro: oggi dice che l'annullo cancella
+6. La guida [fatturazione](../../../guide/fatturazione.md) va aggiornata nello stesso giro: oggi dice che l'annullo cancella
    tutte le fatture del lotto.
 
 *Da decidere scrivendo, con una proposta.* «Riporta in bozza» si ferma per lo stesso PDF, su un lotto rigenerato dopo un
@@ -521,7 +511,7 @@ può essere 0 su un'operazione riuscita: non va letto come «niente fatto».
 ### 13.9 Il ricalcolo dopo il consumo del plafond (K-19): risolto nel backend, resta un controllo da chiedere al DB (2026-12-25)
 
 Il consumo del plafond ora rifà riepilogo, totali e rate delle fatture a cui cambia l'IVA, nella stessa transazione:
-il difetto, il rimedio e le prove sono nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §13.9. Resta il buco che
+il difetto, il rimedio e le prove sono nell'[archivio](brief-db-fattura-numerata-non-inviata-storia.md), §13.9. Resta il buco che
 lo lasciava passare: la numerazione confronta riepilogo, testata e rate **fra loro**, mai con le righe.
 
 *Che cosa si chiede alla sessione DB*
@@ -539,7 +529,7 @@ entra nell'errore di sempre (`E_FATTURA_NON_NUMERABILE_INCOERENTE`) e nomina il 
 un titolo IVA, quindi il difetto di K-19 qui non ha lasciato documenti sbagliati. Tre fatture definitive di giugno e
 luglio (210, 244, 329) hanno il riepilogo a zero con righe per 200, 2000 e 500: è un caso noto e chiuso. Sono nate
 prima del 2026-07-28, quando l'importo di riga non lo scriveva nessuno, e Tid ha deciso di non toccare quei dati
-([brief-fix-importi-riga-fattura-zero](../work-done/2026/brief-fix-importi-riga-fattura-zero.md) §7). Il controllo
+([brief-fix-importi-riga-fattura-zero](brief-fix-importi-riga-fattura-zero.md) §7). Il controllo
 chiesto qui sopra non le riguarda: gira quando si assegna il numero, e loro ce l'hanno già.
 
 ### 13.10 Il giro DB del 2026-12-25: che cosa si è applicato e che cosa resta da provare
@@ -565,7 +555,7 @@ proprietario falliscono per costruzione: `test-recupera-numeri-fatture` 8-10, `t
 `test-reset-fattura-plafond-consumato` 9, e i quattro già rossi senza l'estratto in `test-porta-reset-lotto-e-fondo` (tre)
 e `test-tipi-legami-fattura` (uno).
 
-**Da lanciare**, come applicazione:
+**Eseguiti da Tid come applicazione, tutti verdi** (riferito il 2026-12-25). L'elenco:
 
 * nuovo: `vendite/test-annulla-lotto-dopo-recupero-v1`;
 * cambiati: `vendite/test-numerazione-guard-coerenza-v1`, `vendite/test-recupero-fatture-domanda-v1`,
@@ -579,14 +569,14 @@ e `test-tipi-legami-fattura` (uno).
 **Riletto su dbdev dopo l'apply**: le tre primitive sono chiuse all'app, le due domande aperte; la nota nuova del CSV c'è;
 `script.fn_check_lotto_annullabile(18204)` rende `[]`, quindi «Annulla lotto» sul lotto del collaudo si accende.
 
-**Non provato**: i pgTAP come applicazione; la gara fra due sessioni; i tre gesti a video.
+**Non provato**: la gara fra due sessioni. I tre gesti sono collaudati a video (§13.11).
 
-**Guide verificate** (2026-12-25): [fatturazione](../../guide/fatturazione.md) era indietro, aggiornata (l'annullo, le
+**Guide verificate** (2026-12-25): [fatturazione](../../../guide/fatturazione.md) era indietro, aggiornata (l'annullo, le
 condizioni di numerazione, il ritorno in bozza di una fattura);
-[cruscotti-fatturazione](../../guide/cruscotti-fatturazione.md) §7.6 era indietro, aggiornata dalla verifica (che cosa fa
+[cruscotti-fatturazione](../../../guide/cruscotti-fatturazione.md) §7.6 era indietro, aggiornata dalla verifica (che cosa fa
 le tre vie d'uscita su una fattura recuperata e già stampata);
-[modello-documento-di-vendita](../../guide/modello-documento-di-vendita.md) e
-[numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) coerenti. Nessuna contraddetta.
+[modello-documento-di-vendita](../../../guide/modello-documento-di-vendita.md) e
+[numerazione-documenti-e-codici](../../../guide/numerazione-documenti-e-codici.md) coerenti. Nessuna contraddetta.
 
 ### 13.11 Il giro BE/FE sulle richieste del DB (2026-12-25)
 
@@ -602,22 +592,27 @@ d'esito dice quante e dove sono finite: fuori dal lotto, oppure nel lotto, vuote
 prima. Tolti l'aggiunta a `legami_fermano` e l'avviso nelle due pagine API.
 
 **Provato**: test di service, API e spec dei file toccati; sul database vero, in transazione annullata, il verdetto e
-il filtro del registro, e i tre reset dopo un recupero su una fattura stampata. **Non provato** a video; il
-messaggio di «togli la fattura» nel drawer del lotto non ha nemmeno uno spec.
+il filtro del registro, e i tre reset dopo un recupero su una fattura stampata.
+
+**Collaudato a video da Tid (2026-12-25).** «Recupera numeri» funziona, e dopo il recupero «Annulla lotto» si può fare.
+Il gesto sta anche in Tool fatturazione, tab «Recuperi di numeri». Provati a video anche «riporta in
+lavorazione» e «togli la fattura» dopo un recupero. Il messaggio di «togli la fattura» nel drawer del lotto resta senza
+uno spec.
 
 **Rivisto** con `/verifica` (2026-12-25): nessun difetto nel codice; corretti la guida della fatturazione, le pagine API e
 i commenti rimasti indietro. Il conto di `fatture_conservate` gira coi permessi dell'operatore e il verbo da
 proprietario: le policy delle tabelle lette seguono la stessa azienda che il verbo pretende, quindi non divergono.
 
-**Lo smoke dei preventivi (§13.7 B) non è toccato.** Il preventivo emesso non si cancella, quindi un `cleanup` che non
-nasconde l'errore fallirebbe a ogni giro finché non si decide che fine fanno quei documenti. Proposta: il `cleanup`
-toglie le sole pratiche, che si cancellano, e dichiara che i due preventivi restano.
+**Lo smoke dei preventivi (§13.7 B).** ✅ Deciso da Tid (2026-12-25): i preventivi emessi restano, due per giro. Il
+`cleanup` toglie le sole pratiche, in una transazione, e lo dichiara; un suo errore si vede e fa fallire lo smoke.
+Provato col codice dello script: `seed` e `cleanup` su dbdev in transazione annullata (la pratica sparisce, il
+preventivo resta), e un errore forzato. ✅ Lo smoke intero l'ha lanciato Tid: verde (2026-12-25).
 
 **Richiesta al DB, non bloccante.** `vendite.fn_escludi_documento_da_giro` compone «togli la fattura»: se la bozza del
 documento tolto era recuperata e stampata, `fatture_cancellate` è 0 e il messaggio dice «0 bozze cancellate», senza
 dire che la fattura è uscita vuota. Per dirlo serve un conto in più nel consuntivo della funzione.
 
-**Guide verificate** (2026-12-25): [fatturazione](../../guide/fatturazione.md) era indietro sul pulsante, che dava
+**Guide verificate** (2026-12-25): [fatturazione](../../../guide/fatturazione.md) era indietro sul pulsante, che dava
 «accanto a ogni contatore»: aggiornata dalla verifica. Coerenti
-[cruscotti-fatturazione](../../guide/cruscotti-fatturazione.md) §7.6 e
-[numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §6.
+[cruscotti-fatturazione](../../../guide/cruscotti-fatturazione.md) §7.6 e
+[numerazione-documenti-e-codici](../../../guide/numerazione-documenti-e-codici.md) §6.
