@@ -109,8 +109,12 @@ WITH ins AS (
 )
 UPDATE tmp_rb_ids SET pipeline_id = (SELECT id FROM ins);
 
-INSERT INTO dbops.pipeline_task_registry (dominio_id, task_code, descrizione, attivo, distruttivo)
-SELECT d.id, v.task_code, 'Task di prova del rollback automatico', v.attivo, v.distruttivo
+-- (dalla fixture: l'app legge soltanto i registri di dbops, 90_end/20261225-13)
+CREATE TEMP TABLE tmp_rb_task AS
+SELECT dbops.fn_pgtap_scrivi_registro('dbops.pipeline_task_registry', jsonb_build_object(
+           'dominio_id', d.id, 'task_code', v.task_code,
+           'descrizione', 'Task di prova del rollback automatico',
+           'attivo', v.attivo, 'distruttivo', v.distruttivo)) AS riga
   FROM dbops.domini_task d
  CROSS JOIN (VALUES ('zz_pgtap_rb_sicuro',      true,  false),
                     ('zz_pgtap_rb_distruttivo', true,  true),

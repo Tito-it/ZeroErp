@@ -1,6 +1,6 @@
 # Registro dei residui aperti — archivio delle voci chiuse
 
-> **Ultima revisione: 2026-12-24.** Archivio del
+> **Ultima revisione: 2026-12-25.** Archivio del
 > [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md): le voci che si sono chiuse, o che
 > sono passate a un brief, col testo che avevano nel registro il giorno in cui ne sono uscite. Il registro tiene solo
 > ciò che è aperto; il suo indice, una riga per voce, sta in `.codex/PROJECT_CONTEXT.md`.
@@ -17,6 +17,13 @@
 > chiusi, nel brief d'origine.
 
 ## Le voci chiuse
+
+- **2026-12-25, la postura di `dbops.presidi`** (dai residui del brief dei testi per chi agisce; la voce resta aperta per
+  D-4). Decisa da Tid con D-VS-9 e scritta nei changeSet `20261225-11 … -13`: tutto `dbops` è in sola lettura per
+  l'app, tranne le tabelle che scrive (`work-in-progress/brief-be-fe-db-verifica-sicurezza-2026-12.md` §6.12). Il testo
+  com'era:
+  - la **postura in sola lettura** di `dbops.presidi` e `dbops.presidi_testi` per l'app (§8.1): oggi il loop
+    dei grant di `ci_apply` dà anche la scrittura. Non chiesta, da decidere.
 
 ### I COMMENT con la marca «rev» degli adattatori `script.fn_scope_ef_whitelist_via_*` — uscita il 2026-12-24
 

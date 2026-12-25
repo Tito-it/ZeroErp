@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.emittente_modi`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -57,8 +57,10 @@ il seed, il migrate riscrive i due risolutori. Non si scrive nessun ramo a mano:
 successivo lo cancellerebbe, riportando il risolutore al registro.
 
 ⚠️ **Il registro lo scrive solo il migrate.** Da queste righe nasce la funzione che decide di chi è
-ogni riga per le policy e i guard di scrittura, cioè il controllo che separa le aziende. Una
-scrittura dall'applicazione riceve `E_EMITTENTE_MODI_NON_SCRIVIBILE`.
+ogni riga per le policy e i guard di scrittura, cioè il controllo che separa le aziende.
+L'applicazione non ha il privilegio di scrittura, come sugli altri registri di `dbops`: PostgreSQL
+risponde «permesso negato» (42501). Se un privilegio riaprisse la tabella, la fermerebbe il trigger,
+con `E_EMITTENTE_MODI_NON_SCRIVIBILE`.
 
 ⚠️ Togliere una riga dal CSV non toglie il modo: il caricamento aggiunge e aggiorna, non cancella. Il
 ritiro di un modo va fatto con una migrazione sua, dopo aver cercato i guard e le dichiarazioni che lo
@@ -84,7 +86,7 @@ nome del modo è fatto di minuscole, cifre e trattini bassi.
   con una colonna che non c'è; ogni modo nominato da un guard, una funzione o una policy è nel
   registro.
 * `dbops/test-emittente-modi-solo-migrazione-v1` (come applicazione): scrivere, cambiare, togliere
-  e svuotare il registro sono respinti.
+  e svuotare il registro sono respinti dal privilegio, e il trigger è montato e acceso.
 
 ---
 
@@ -93,6 +95,9 @@ nome del modo è fatto di minuscole, cifre e trattini bassi.
 * 2026-11-08 — perde `tx_id`, `data_update` e `user_update`, che nessun trigger scriveva: la tabella
   la scrive solo la migrazione, dal CSV (regola dello scrittore, `automazione-db.md` §1.1;
   `brief-db-revisione-dbops`, giro 7-bis). Esce dal registro `dbops.marcatori_automazione_debito`.
+
+* 2026-12-25 — l'applicazione perde il privilegio di scrittura, con tutti i registri di `dbops`
+  (`20261225-13`; `brief-be-fe-db-verifica-sicurezza-2026-12` §6.12).
 
 ---
 

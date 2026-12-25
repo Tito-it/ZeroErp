@@ -378,23 +378,27 @@ SELECT is(
     'smoke_notturno',
     '43. i non accendibili in produzione sono esattamente smoke_notturno (R-BE-5)');
 
+-- 44-46: dalla fixture, perche' l'app legge soltanto dbops.processi (90_end/20261225-13).
 SELECT throws_like(
-    $$INSERT INTO dbops.processi (id, codice, descrizione, classe, canale,
-                                  acceso_in_sviluppo, acceso_in_produzione, spegnibile, causa_fallimento, accendibile_in_produzione)
-      VALUES (9851, 'PGTAP-NON-ACCENDIBILE-ACCESO', 'prova', 'MANUTENZIONE', 'COMMAND', true, true, true, 'PROGRAMMA', false)$$,
+    $$SELECT dbops.fn_pgtap_scrivi_registro('dbops.processi',
+        '{"id": 9851, "codice": "PGTAP-NON-ACCENDIBILE-ACCESO", "descrizione": "prova", "classe": "MANUTENZIONE",
+          "canale": "COMMAND", "causa_fallimento": "PROGRAMMA", "acceso_in_sviluppo": true,
+          "acceso_in_produzione": true, "spegnibile": true, "accendibile_in_produzione": false}'::jsonb)$$,
     '%chk_processi_accensione%',
     '44. un non accendibile acceso di default in produzione: il divieto non vieterebbe niente, chk_processi_accensione');
 
 SELECT throws_like(
-    $$INSERT INTO dbops.processi (id, codice, descrizione, classe, canale,
-                                  acceso_in_sviluppo, acceso_in_produzione, spegnibile, causa_fallimento)
-      VALUES (9852, 'PGTAP-SENZA-ACCENDIBILE', 'prova', 'MANUTENZIONE', 'COMMAND', true, true, true, 'PROGRAMMA')$$,
+    $$SELECT dbops.fn_pgtap_scrivi_registro('dbops.processi',
+        '{"id": 9852, "codice": "PGTAP-SENZA-ACCENDIBILE", "descrizione": "prova", "classe": "MANUTENZIONE",
+          "canale": "COMMAND", "causa_fallimento": "PROGRAMMA", "acceso_in_sviluppo": true,
+          "acceso_in_produzione": true, "spegnibile": true}'::jsonb)$$,
     '%chk_processi_accensione%',
     '45. un processo con sveglia dichiara accendibile_in_produzione: chk_processi_accensione');
 
 SELECT throws_like(
-    $$INSERT INTO dbops.processi (id, codice, descrizione, classe, canale, causa_fallimento, accendibile_in_produzione)
-      VALUES (9853, 'PGTAP-CODA-ACCENDIBILE', 'prova', 'DOMINIO', 'CODA', 'PROGRAMMA', true)$$,
+    $$SELECT dbops.fn_pgtap_scrivi_registro('dbops.processi',
+        '{"id": 9853, "codice": "PGTAP-CODA-ACCENDIBILE", "descrizione": "prova", "classe": "DOMINIO",
+          "canale": "CODA", "causa_fallimento": "PROGRAMMA", "accendibile_in_produzione": true}'::jsonb)$$,
     '%chk_processi_accensione%',
     '46. un CODA non ha sveglia: accendibile_in_produzione NULL, chk_processi_accensione');
 

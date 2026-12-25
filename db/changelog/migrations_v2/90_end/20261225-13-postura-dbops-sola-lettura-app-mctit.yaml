@@ -1,0 +1,112 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LO SCHEMA dbops IN SOLA LETTURA PER L'APP, tranne le tabelle che scrive
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.11, L-1 (D-VS-9).
+#
+# PERCHE'
+#   I registri di dbops governano cio' che il proprietario esegue: il testo degli indici
+#   (fk_index_policy), le espressioni dei vincoli di sovrapposizione (automazione_overlap), i
+#   lucchetti di colonna, il blocco del DELETE, la mappa dello storico, i presidi. Li scrive il
+#   migratore dal CSV. Con la scrittura all'app, chi esegue SQL come app diventa proprietario
+#   al primo job.
+#
+# LA REGOLA E' DELLO SCHEMA, non un elenco di chiuse: un registro nuovo nasce chiuso. Aperte
+#   restano le tabelle che l'app scrive di suo, dal censimento degli scrittori (funzioni INVOKER
+#   e backend, 2026-12-25):
+#     ai_query_log, coda_lavori, idempotency_keys, request_log, sessioni_utente  il backend
+#     processi_accensione      dbops.fn_imposta_accensione_processo, INVOKER
+#     audit_log, error_log     SELECT e INSERT, com'erano (90_end/20260911-09): qui non si toccano
+#   ⚠️ dbops.transaction_ids e dbops.processi sono chiuse: il primo lo scrive solo
+#     dbops.fn_generate_tx_id (DEFINER), il secondo solo il seed.
+#
+# IL COMMENT di dbops.trgfn_emittente_modi_solo_migrazione motivava il trigger col giro dei grant
+#   che ridava i privilegi all'app: con questa regola non li rida' piu', e il COMMENT si riscrive.
+#
+# TRE SEDI (linee-guida-sql §11.8): questo forward, il loop ci_apply 20260205-41
+#   (v_dbops_scritte_dall_app), provision_zeroerp.sql fase post. Presidio:
+#   db/pgtap/dbops/test-dbops-sola-lettura-app-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261225-13-postura-dbops-sola-lettura-app-mctit.yaml
+
+  - changeSet:
+      id: 20261225-13-postura-dbops-sola-lettura-app
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops in sola lettura per zeroerp_app, tranne le tabelle che l'app scrive; anche i privilegi di
+        default. Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.11 (D-VS-9).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              DECLARE
+                  v_rel record;
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: postura dell''app saltata.';
+                      RETURN;
+                  END IF;
+
+                  FOR v_rel IN
+                      SELECT c.oid::regclass AS nome
+                        FROM pg_catalog.pg_class c
+                       WHERE c.relnamespace = 'dbops'::regnamespace
+                         AND c.relkind IN ('r', 'p')
+                         AND c.relname <> ALL (ARRAY['ai_query_log', 'audit_log', 'coda_lavori', 'error_log',
+                                                     'idempotency_keys', 'processi_accensione', 'request_log',
+                                                     'sessioni_utente'])
+                       ORDER BY c.relname
+                  LOOP
+                      EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM zeroerp_app', v_rel.nome);
+                  END LOOP;
+
+                  -- La tabella di domani nasce gia' in sola lettura.
+                  ALTER DEFAULT PRIVILEGES IN SCHEMA dbops REVOKE INSERT, UPDATE, DELETE ON TABLES FROM zeroerp_app;
+              END
+              $porta$;
+
+              COMMENT ON FUNCTION dbops.trgfn_emittente_modi_solo_migrazione() IS
+                  'Guard di dbops.emittente_modi (BEFORE INSERT, UPDATE, DELETE di riga e BEFORE TRUNCATE): il registro dei modi lo scrive solo il proprietario della tabella, cioe'' il migrate dal seed emittente_modi.csv (script.fn_is_proprietario_tabella); chiunque altro riceve E_EMITTENTE_MODI_NON_SCRIVIBILE. Dal registro si generano i risolutori dell''emittente, SECURITY DEFINER e letti dalle policy: una riga e'' codice di sicurezza, non configurazione. E'' la seconda difesa: la prima e'' il privilegio, perche'' l''applicazione legge soltanto i registri di dbops e PostgreSQL la ferma prima del trigger (42501). Il trigger vale se un GRANT riaprisse la tabella.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Riapre i registri che questo changeSet ha chiuso; restano chiusi quelli di prima.
+              --   Senza togliere la regola dal loop 20260205-41 e dal provisioning, la passata
+              --   ci_apply successiva richiude.
+              DO $riapri$
+              DECLARE
+                  v_rel record;
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  FOR v_rel IN
+                      SELECT c.oid::regclass AS nome
+                        FROM pg_catalog.pg_class c
+                       WHERE c.relnamespace = 'dbops'::regnamespace
+                         AND c.relkind IN ('r', 'p')
+                         AND c.relname <> ALL (ARRAY['audit_log', 'error_log', 'automazione_seed_primo_impianto',
+                                                     'credenziali_di_prova', 'installazione',
+                                                     'porte_manutenzione_passaggi', 'sec_functions_owner',
+                                                     'seed_righe', 'soggetti_di_prova'])
+                  LOOP
+                      EXECUTE format('GRANT INSERT, UPDATE, DELETE ON TABLE %s TO zeroerp_app', v_rel.nome);
+                  END LOOP;
+                  ALTER DEFAULT PRIVILEGES IN SCHEMA dbops GRANT INSERT, UPDATE, DELETE ON TABLES TO zeroerp_app;
+              END
+              $riapri$;

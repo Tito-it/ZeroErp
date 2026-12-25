@@ -41,12 +41,12 @@
 --   versione di listino e la variazione globale, che il builder non accetta.
 --
 -- Strategia fixture:
---   - Disattiva temporaneamente le righe seed di automazione_chiusura_scadenze
---     (UPDATE attivo=false; il rollback finale ripristina). Cosi' i test
+--   - Toglie di mezzo le righe seed di automazione_chiusura_scadenze
+--     (pg_temp.togli; il rollback finale ripristina). Cosi' i test
 --     controllano puntualmente la propria casistica senza interferenze.
---   - Per ogni test inserisce una riga config con id > 1000, esegue la fn,
---     verifica esito, poi delete (per evitare collisioni con pre-check
---     dei test successivi).
+--   - Per ogni test inserisce una riga config con id > 1000 (pg_temp.config),
+--     esegue la fn, verifica esito, poi la toglie di mezzo (per evitare
+--     collisioni con pre-check dei test successivi).
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -79,10 +79,25 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 --   (preventivi e contratti portano entrambi l'emittente).
 SELECT plan(8);
 
--- Rimuove le righe seed durante il test per evitare conflitti con
--- l'UNIQUE su (schema_tabella, nome_tabella). Il ROLLBACK finale
--- ripristina lo stato originale del DB.
-DELETE FROM dbops.automazione_chiusura_scadenze;
+-- La configurazione la scrive la fixture: l'app la legge soltanto (90_end/20261225-13),
+-- e il file resta come app perche' il framework gira dal suo handler, sotto RLS.
+CREATE FUNCTION pg_temp.config(p_riga jsonb) RETURNS void
+LANGUAGE sql AS $f$
+    SELECT dbops.fn_pgtap_scrivi_registro('dbops.automazione_chiusura_scadenze', p_riga);
+$f$;
+
+-- Una riga tolta di mezzo: spenta (il framework non la legge) e col nome liberato
+-- (UNIQUE su schema_tabella, nome_tabella). Il ROLLBACK la rimette com'era.
+CREATE FUNCTION pg_temp.togli(p_id bigint) RETURNS void
+LANGUAGE sql AS $f$
+    SELECT dbops.fn_pgtap_scrivi_registro('dbops.automazione_chiusura_scadenze',
+               jsonb_build_object('attivo', false, 'nome_tabella', 'pgtap_tolta_' || p_id),
+               jsonb_build_object('id', p_id));
+$f$;
+
+DO $seed$ BEGIN
+    PERFORM pg_temp.togli(a.id) FROM dbops.automazione_chiusura_scadenze a;
+END $seed$;
 
 -- =============================================================
 -- Setup: il mondo, il listino e il contratto — COSTRUITI
@@ -181,17 +196,16 @@ UPDATE config.parameters SET default_value = 'Pacific/Kiritimati' WHERE code = '
 -- =============================================================
 -- 1) Esecuzione col verbo: il preventivo con la validita' finita
 -- =============================================================
-INSERT INTO dbops.automazione_chiusura_scadenze (
-    id, schema_tabella, nome_tabella, col_stato, tipo_stato,
-    col_valido_al, stato_attivo_codice, stato_chiuso_codice,
-    fk_lookup_schema, fk_lookup_table, fk_lookup_codice_col, fk_lookup_id_col,
-    attivo, descrizione, classe, verbo_chiusura
-) VALUES (
-    1001, 'vendite', 'preventivi', 'stato_doc_preventivo_id', 'FK',
-    'validita_al', 'EMESSO', 'SCADUTO',
-    'config', 'stati_doc_preventivi', 'codice_interno', 'id',
-    true, 'pgtap test 1', 'DOMINIO', 'vendite.fn_chiudi_preventivi_scaduti'
-);
+DO $cfg$ BEGIN PERFORM pg_temp.config(jsonb_build_object(
+    'id', 1001, 'schema_tabella', 'vendite',
+    'nome_tabella', 'preventivi', 'col_stato', 'stato_doc_preventivo_id',
+    'tipo_stato', 'FK', 'col_valido_al', 'validita_al',
+    'stato_attivo_codice', 'EMESSO', 'stato_chiuso_codice', 'SCADUTO',
+    'fk_lookup_schema', 'config', 'fk_lookup_table', 'stati_doc_preventivi',
+    'fk_lookup_codice_col', 'codice_interno', 'fk_lookup_id_col', 'id',
+    'attivo', true, 'descrizione', 'pgtap test 1',
+    'classe', 'DOMINIO', 'verbo_chiusura', 'vendite.fn_chiudi_preventivi_scaduti'));
+END $cfg$;
 
 -- Esegui il framework.
 DO $$ BEGIN PERFORM dbops.fn_apply_chiusura_scadenze(); END $$;
@@ -206,22 +220,23 @@ SELECT is(
 );
 
 -- Disattiva la riga di config per test 2 (no double processing).
-UPDATE dbops.automazione_chiusura_scadenze SET attivo = false WHERE id = 1001;
+DO $upd$ BEGIN PERFORM dbops.fn_pgtap_scrivi_registro(
+    'dbops.automazione_chiusura_scadenze', '{"attivo": false}'::jsonb, '{"id": 1001}'::jsonb);
+END $upd$;
 
 -- =============================================================
 -- 2) Esecuzione FK: chiude contratto scaduto via lookup codice_interno
 -- =============================================================
-INSERT INTO dbops.automazione_chiusura_scadenze (
-    id, schema_tabella, nome_tabella, col_stato, tipo_stato,
-    col_valido_al, stato_attivo_codice, stato_chiuso_codice,
-    fk_lookup_schema, fk_lookup_table, fk_lookup_codice_col, fk_lookup_id_col,
-    attivo, descrizione, classe, verbo_chiusura
-) VALUES (
-    1002, 'vendite', 'contratti', 'stato_doc_contratto_id', 'FK',
-    'valido_al', 'ATTIVO', 'CESSATO',
-    'config', 'stati_doc_contratti', 'codice_interno', 'id',
-    true, 'pgtap test 2', 'DOMINIO', 'vendite.fn_cessa_contratti_scaduti'
-);
+DO $cfg$ BEGIN PERFORM pg_temp.config(jsonb_build_object(
+    'id', 1002, 'schema_tabella', 'vendite',
+    'nome_tabella', 'contratti', 'col_stato', 'stato_doc_contratto_id',
+    'tipo_stato', 'FK', 'col_valido_al', 'valido_al',
+    'stato_attivo_codice', 'ATTIVO', 'stato_chiuso_codice', 'CESSATO',
+    'fk_lookup_schema', 'config', 'fk_lookup_table', 'stati_doc_contratti',
+    'fk_lookup_codice_col', 'codice_interno', 'fk_lookup_id_col', 'id',
+    'attivo', true, 'descrizione', 'pgtap test 2',
+    'classe', 'DOMINIO', 'verbo_chiusura', 'vendite.fn_cessa_contratti_scaduti'));
+END $cfg$;
 
 DO $$ BEGIN PERFORM dbops.fn_apply_chiusura_scadenze(); END $$;
 
@@ -238,7 +253,9 @@ SELECT is(
 -- 3) Idempotenza: rerun non tocca righe gia' chiuse
 -- =============================================================
 -- Riattiva la riga test 1 per il rerun (test 2 e' gia' attiva).
-UPDATE dbops.automazione_chiusura_scadenze SET attivo = true WHERE id = 1001;
+DO $upd$ BEGIN PERFORM dbops.fn_pgtap_scrivi_registro(
+    'dbops.automazione_chiusura_scadenze', '{"attivo": true}'::jsonb, '{"id": 1001}'::jsonb);
+END $upd$;
 
 DO $$
 DECLARE
@@ -254,20 +271,19 @@ END $$;
 SELECT pass('Framework e'' idempotente: rerun non tocca righe gia'' chiuse');
 
 -- Cleanup righe config per test pre-check.
-DELETE FROM dbops.automazione_chiusura_scadenze WHERE id IN (1001, 1002);
+DO $togli$ BEGIN PERFORM pg_temp.togli(1001), pg_temp.togli(1002); END $togli$;
 
 -- =============================================================
 -- 4) Pre-check tabella inesistente -> raise
 -- =============================================================
-INSERT INTO dbops.automazione_chiusura_scadenze (
-    id, schema_tabella, nome_tabella, col_stato, tipo_stato,
-    col_valido_al, stato_attivo_codice, stato_chiuso_codice,
-    attivo, descrizione, classe
-) VALUES (
-    1003, 'vendite', 'tabella_che_non_esiste_pgtap', 'stato', 'VARCHAR',
-    'valido_al', 'ATTIVO', 'CESSATO',
-    true, 'pgtap test 4', 'DOMINIO'
-);
+DO $cfg$ BEGIN PERFORM pg_temp.config(jsonb_build_object(
+    'id', 1003, 'schema_tabella', 'vendite',
+    'nome_tabella', 'tabella_che_non_esiste_pgtap', 'col_stato', 'stato',
+    'tipo_stato', 'VARCHAR', 'col_valido_al', 'valido_al',
+    'stato_attivo_codice', 'ATTIVO', 'stato_chiuso_codice', 'CESSATO',
+    'attivo', true, 'descrizione', 'pgtap test 4',
+    'classe', 'DOMINIO'));
+END $cfg$;
 
 SELECT throws_ok(
     $$SELECT dbops.fn_apply_chiusura_scadenze()$$,
@@ -276,20 +292,19 @@ SELECT throws_ok(
     'Pre-check tabella inesistente solleva E_AUTOMAZIONE_CHIUSURA_CONFIG_INVALIDA'
 );
 
-DELETE FROM dbops.automazione_chiusura_scadenze WHERE id = 1003;
+DO $togli$ BEGIN PERFORM pg_temp.togli(1003); END $togli$;
 
 -- =============================================================
 -- 5) Pre-check colonna inesistente -> raise
 -- =============================================================
-INSERT INTO dbops.automazione_chiusura_scadenze (
-    id, schema_tabella, nome_tabella, col_stato, tipo_stato,
-    col_valido_al, stato_attivo_codice, stato_chiuso_codice,
-    attivo, descrizione, classe
-) VALUES (
-    1004, 'vendite', 'contratti', 'colonna_inesistente_pgtap', 'VARCHAR',
-    'valido_al', 'ATTIVO', 'CESSATO',
-    true, 'pgtap test 5', 'DOMINIO'
-);
+DO $cfg$ BEGIN PERFORM pg_temp.config(jsonb_build_object(
+    'id', 1004, 'schema_tabella', 'vendite',
+    'nome_tabella', 'contratti', 'col_stato', 'colonna_inesistente_pgtap',
+    'tipo_stato', 'VARCHAR', 'col_valido_al', 'valido_al',
+    'stato_attivo_codice', 'ATTIVO', 'stato_chiuso_codice', 'CESSATO',
+    'attivo', true, 'descrizione', 'pgtap test 5',
+    'classe', 'DOMINIO'));
+END $cfg$;
 
 SELECT throws_ok(
     $$SELECT dbops.fn_apply_chiusura_scadenze()$$,
@@ -298,22 +313,21 @@ SELECT throws_ok(
     'Pre-check colonna inesistente solleva E_AUTOMAZIONE_CHIUSURA_CONFIG_INVALIDA'
 );
 
-DELETE FROM dbops.automazione_chiusura_scadenze WHERE id = 1004;
+DO $togli$ BEGIN PERFORM pg_temp.togli(1004); END $togli$;
 
 -- =============================================================
 -- 6) Pre-check codice FK inesistente -> raise
 -- =============================================================
-INSERT INTO dbops.automazione_chiusura_scadenze (
-    id, schema_tabella, nome_tabella, col_stato, tipo_stato,
-    col_valido_al, stato_attivo_codice, stato_chiuso_codice,
-    fk_lookup_schema, fk_lookup_table, fk_lookup_codice_col, fk_lookup_id_col,
-    attivo, descrizione, classe
-) VALUES (
-    1005, 'vendite', 'contratti', 'stato_doc_contratto_id', 'FK',
-    'valido_al', 'CODICE_INESISTENTE_PGTAP', 'CESSATO',
-    'config', 'stati_doc_contratti', 'codice_interno', 'id',
-    true, 'pgtap test 6', 'DOMINIO'
-);
+DO $cfg$ BEGIN PERFORM pg_temp.config(jsonb_build_object(
+    'id', 1005, 'schema_tabella', 'vendite',
+    'nome_tabella', 'contratti', 'col_stato', 'stato_doc_contratto_id',
+    'tipo_stato', 'FK', 'col_valido_al', 'valido_al',
+    'stato_attivo_codice', 'CODICE_INESISTENTE_PGTAP', 'stato_chiuso_codice', 'CESSATO',
+    'fk_lookup_schema', 'config', 'fk_lookup_table', 'stati_doc_contratti',
+    'fk_lookup_codice_col', 'codice_interno', 'fk_lookup_id_col', 'id',
+    'attivo', true, 'descrizione', 'pgtap test 6',
+    'classe', 'DOMINIO'));
+END $cfg$;
 
 SELECT throws_ok(
     $$SELECT dbops.fn_apply_chiusura_scadenze()$$,
@@ -322,22 +336,21 @@ SELECT throws_ok(
     'Pre-check codice FK attivo inesistente solleva E_AUTOMAZIONE_CHIUSURA_CONFIG_INVALIDA'
 );
 
-DELETE FROM dbops.automazione_chiusura_scadenze WHERE id = 1005;
+DO $togli$ BEGIN PERFORM pg_temp.togli(1005); END $togli$;
 
 -- =============================================================
 -- 7) Testata sotto la porta senza verbo -> raise
 -- =============================================================
-INSERT INTO dbops.automazione_chiusura_scadenze (
-    id, schema_tabella, nome_tabella, col_stato, tipo_stato,
-    col_valido_al, stato_attivo_codice, stato_chiuso_codice,
-    fk_lookup_schema, fk_lookup_table, fk_lookup_codice_col, fk_lookup_id_col,
-    attivo, descrizione, classe
-) VALUES (
-    1006, 'vendite', 'contratti', 'stato_doc_contratto_id', 'FK',
-    'valido_al', 'ATTIVO', 'CESSATO',
-    'config', 'stati_doc_contratti', 'codice_interno', 'id',
-    true, 'pgtap test 7', 'DOMINIO'
-);
+DO $cfg$ BEGIN PERFORM pg_temp.config(jsonb_build_object(
+    'id', 1006, 'schema_tabella', 'vendite',
+    'nome_tabella', 'contratti', 'col_stato', 'stato_doc_contratto_id',
+    'tipo_stato', 'FK', 'col_valido_al', 'valido_al',
+    'stato_attivo_codice', 'ATTIVO', 'stato_chiuso_codice', 'CESSATO',
+    'fk_lookup_schema', 'config', 'fk_lookup_table', 'stati_doc_contratti',
+    'fk_lookup_codice_col', 'codice_interno', 'fk_lookup_id_col', 'id',
+    'attivo', true, 'descrizione', 'pgtap test 7',
+    'classe', 'DOMINIO'));
+END $cfg$;
 
 SELECT throws_like(
     $$SELECT dbops.fn_apply_chiusura_scadenze()$$,
@@ -348,9 +361,10 @@ SELECT throws_like(
 -- =============================================================
 -- 8) verbo_chiusura che non e' una funzione viva -> raise
 -- =============================================================
-UPDATE dbops.automazione_chiusura_scadenze
-   SET verbo_chiusura = 'vendite.fn_pgtap_verbo_che_non_esiste'
- WHERE id = 1006;
+DO $upd$ BEGIN PERFORM dbops.fn_pgtap_scrivi_registro(
+    'dbops.automazione_chiusura_scadenze',
+    '{"verbo_chiusura": "vendite.fn_pgtap_verbo_che_non_esiste"}'::jsonb, '{"id": 1006}'::jsonb);
+END $upd$;
 
 SELECT throws_like(
     $$SELECT dbops.fn_apply_chiusura_scadenze()$$,

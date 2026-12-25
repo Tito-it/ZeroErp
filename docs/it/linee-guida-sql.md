@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -1756,7 +1756,7 @@ Warning e non eccezione: la procedura gira a ogni `migrate` e nel job settimanal
 
 Il nome dell'indice, `indice_nome`, è una colonna generata dal `dll_command`, con la stessa grammatica del CHECK di forma: la procedura e `vw_indici_ridondanti_prefisso` lo confrontano per uguaglianza. Una riga `SENZA_INDICE` deve quindi nominare il **nome reale** dell'indice da togliere, altrimenti il `DROP` non trova niente. E col nome canonico toglie anche l'indice con quel nome nato nel changeSet della tabella: la seconda guardia lo ferma solo se l'indice regge un vincolo.
 
-Il `dll_command` si scrive su **ogni** riga, qualunque sia la decisione: il CHECK di forma rifiuta una cella vuota, e l'errore si vede solo al migrate, non scrivendo il CSV.
+Il `dll_command` si scrive su **ogni** riga, qualunque sia la decisione: il CHECK di forma rifiuta una cella vuota, e l'errore si vede solo al migrate, non scrivendo il CSV. Il CHECK descrive il comando **intero**, uno solo: `CREATE INDEX IF NOT EXISTS <nome> ON <schema>.<tabella>(<colonne>)[ WHERE <colonna> IS NOT NULL];`. Un'espressione, un altro predicato o un secondo comando non entrano, perché il proprietario lo esegue com'è.
 
 ---
 
@@ -3029,7 +3029,11 @@ proprietario — una DEFINER, un seed, il migratore), `v_tabelle_nessun_accesso_
 (nessun privilegio, nemmeno `SELECT`: la raggiungono solo i verbi DEFINER, e una
 vista INVOKER che la legge si romperebbe), `v_schemi_sola_lettura_app`
 (lo stesso, per uno schema intero e per i suoi privilegi di default: oggi `storico`,
-che scrive solo il trigger dello storico come proprietario), `v_tabelle_senza_delete`
+che scrive solo il trigger dello storico come proprietario),
+`v_dbops_scritte_dall_app` (il verso opposto: lo schema `dbops` è in sola lettura,
+e l'elenco nomina le tabelle che l'app **scrive**; una tabella nuova di `dbops`
+nasce chiusa, e si aggiunge all'elenco solo se la scrive il backend o una funzione
+INVOKER), `v_tabelle_senza_delete`
 (tutto tranne `DELETE`), e `v_fn_riservate` (funzioni a
 cui l'`EXECUTE` è revocato **a PUBLIC e all'app**). Il presidio sta nell'unico
 posto che avrebbe potuto annullarlo, e si dichiara come dato — non come un

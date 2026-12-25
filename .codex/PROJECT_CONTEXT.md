@@ -15,7 +15,7 @@
 > Ultima revisione: 2026-12-25, dopo K-3, K-15 … K-17 e K-19 (committato su `dev/backend-tid`: la scheda «Legami» della fattura su `GET /vendite/fatture/<id>/legami/`, l'avviso sulla bozza vuota uscita dal lotto, il segno «Superata» sulle stampe, il motivo del rifiuto che resta a video nella mail; K-19: il consumo del plafond rifà riepilogo IVA, totali e rate delle fatture a cui cambia l'IVA, nella stessa transazione, provato sul DB vero; alla sessione DB resta la richiesta di un controllo nella numerazione, il riepilogo contro le righe; K-20 alla riga sopra: `brief-db-fattura-numerata-non-inviata` §13.2 C «Esito» e §13.9).
 > Ultima revisione: 2026-12-25, dopo l'analisi di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: storia riletta, lettori censiti, due controesempi provati sullo scratch in `ROLLBACK`; **niente scritto nel database**; riparte Tid con D-IN-1 … D-IN-4: `brief-db-revisione-script` §5.7).
 > Ultima revisione: 2026-12-25, dopo K-12, K-13 e K-14 del recupero dei numeri (committato su `dev/backend-tid`: tre rotte sotto `/vendite/registri/<id>/recupero-numeri/`, la domanda in due letture col perimetro sul registro e il gesto con chiave di idempotenza e `post_permission = recupera_numeri_fatture`; la schermata è il dialog `RecuperoNumeriDialog` aperto dalla riga del contatore nel drawer del registro; test backend, anche sul database provvisto, spec e guard frontend verdi, provata a video da Tid; restano K-20, K-3, K-15 … K-17, la risposta a K-19 e due domande per Tid; tre richieste alla sessione DB, il predicato del registro recuperabile e gli utenti `pgtap_…` rimasti su dbdev, §13.7, e l'annullo del lotto dopo un recupero, che sgancia la fattura col PDF superato, §13.8; estratto il BB `PayloadValidator.interi_positivi`, cinque copie ritirate: `brief-db-fattura-numerata-non-inviata` §13.2 B, «Esito di K-12, K-13, K-14» e «Domande aperte»).
-> Ultima revisione: 2026-12-25 (verifica di sicurezza BE/FE in sola lettura, contro le guide: un rilievo critico corretto, il motore dei template dei documenti ora gira in sandbox, `render_service.py` coi test 29-31; gli altri rilievi, uno alto e nove medi, nel brief nuovo `brief-be-fe-db-verifica-sicurezza-2026-12`; decisioni prese, i medi scritti, provati, rivisti con `/verifica` e committati lo stesso giorno su richiesta di Tid, coi manuali API allineati; la metà DB di S-2, S-10 e B-29 applicata, `20261224-84 … -92` e `20261225-10`, pgTAP verdi e doc rigenerata; D-VS-8 decisa; ripartono il BE/FE con S-2 e B-29, §6.8 … §6.10).
+> Ultima revisione: 2026-12-25 (verifica di sicurezza BE/FE in sola lettura, contro le guide: un rilievo critico corretto, il motore dei template dei documenti ora gira in sandbox, `render_service.py` coi test 29-31; gli altri rilievi, uno alto e nove medi, nel brief nuovo `brief-be-fe-db-verifica-sicurezza-2026-12`; decisioni prese, i medi scritti, provati, rivisti con `/verifica` e committati lo stesso giorno su richiesta di Tid, coi manuali API allineati; la metà DB di S-2, S-10 e B-29 applicata, `20261224-84 … -92` e `20261225-10`, pgTAP verdi e doc rigenerata; D-VS-8 decisa; L-1 applicata e committata, `20261225-11 … -13`, i registri di `dbops` in sola lettura per l'app, pgTAP verdi e doc rigenerata, §6.12; riparte il BE/FE coi quattro test di §6.12, poi S-2, B-29 e L-2).
 
 ## Identità del Progetto
 
@@ -223,8 +223,10 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   numero e data: D-1, S-7). ⚠️ Nessuna stampa di fattura si spedisce per mail finché l'invio SDI non scrive `INVIATA`.
 - 📝 **Verifica di sicurezza del 2026-12-25** (`work-in-progress/brief-be-fe-db-verifica-sicurezza-2026-12.md`): il
   rilievo critico S-1, i nove medi e i bassi sono chiusi. Restano S-2 (la soglia di sconto che l'operatore si alza da
-  solo) e B-29 (la corsa fra login e blocco), tutti e due col DB fatto e il BE/FE da fare (§6.8, §6.10); a DB S-5 in
-  RLS e le tre letture (§6); sulle macchine il log di nginx che maschera i token (§7). Riparte il BE/FE.
+  solo) e B-29 (la corsa fra login e blocco), tutti e due col DB fatto e il BE/FE da fare (§6.8, §6.10); le rotte
+  `job-runs` e `audit-log` al solo SUPER_ADMIN (BE, D-VS-10); quattro test BE da adeguare ai registri di `dbops` in sola
+  lettura per l'app (D-VS-9, applicata, `20261225-11 … -13`, §6.12); a DB S-5 in RLS (§6); sulle macchine il log di nginx
+  che maschera i token (§7). Riparte il BE/FE.
 - 📝 **Il progressivo di un documento è un numero** (`work-in-progress/brief-db-progressivo-numerico-sui-documenti.md`):
   D-PN-1 … D-PN-8 decise (Tid, 2026-12-24 e 2026-12-25); F1 e F2 applicate, `20261225-01 … -09` (§10); F3, le viste
   di lista, applicata, `-14 … -21` (§11). Restano F4, F5 e il lato BE/FE. Riparte la sessione DB da F4.
@@ -290,7 +292,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-istanza-nasce-col-ba.md`**: collaudo a video delle pratiche
 - **La corsa appesa non è «in corso» nella liveness del BE** [BE/FE]
 - **La lista dei processi non dice se un processo gira adesso**
-- **Presidi, i residui del brief dei testi per chi agisce**: D-4, le quattro misure larghe per costruzione; la postura in sola lettura di `dbops.presidi` per l'app
+- **Presidi, i residui del brief dei testi per chi agisce**: D-4, le quattro misure larghe per costruzione
 - **`HTML_MARKDOWN_BLOCKS` si sceglie ma non fa niente** [BE]
 - **Le versioni pubblicate stampano coi margini delle colonne (15 mm), non coi 18/16 mm del loro CSS**
 - 🟡 **L'editor dei workflow perde le righe in compilazione senza chiedere** [FE]

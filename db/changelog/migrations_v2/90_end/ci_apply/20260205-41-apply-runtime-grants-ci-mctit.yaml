@@ -105,7 +105,7 @@
 #
 # ── ⭐ IL REGISTRO DEGLI OWNER (dal 2026-09-26) ─────────────────────────────
 #   Brief: brief-db-registro-owner-e-sync-riservati-al-migratore, sezione 2.2
-#   `dbops.sec_functions_owner` entra in `v_tabelle_sola_lettura_app`: chi lo
+#   `dbops.sec_functions_owner` in sola lettura: chi lo
 #   scrive sceglie il proprietario delle DEFINER di postgres, e lo scrive solo
 #   il migratore. ⚠️ La sync `dbops.fn_sync_functions_owner` NON entra in
 #   `v_fn_riservate`, per scelta (D-3): e' di postgres, e l'ACL non la difende
@@ -235,15 +235,25 @@
 # ── ⭐ IL SEED DI PRIMO IMPIANTO E LE PORTE DI MANUTENZIONE (dal 2026-11-18) ──
 #   Brief: brief-db-seed-primo-impianto-non-si-riscrive, §16.11
 #   `dbops.seed_righe`, `dbops.porte_manutenzione_passaggi` e
-#   `dbops.automazione_seed_primo_impianto` entrano in
-#   `v_tabelle_sola_lettura_app`: i due registri li scrivono solo le DEFINER
+#   `dbops.automazione_seed_primo_impianto` in sola
+#   lettura: i due registri li scrivono solo le DEFINER
 #   del seed e della porta, il terzo il CSV. Forward su dev `90_end/20261117-21`;
 #   terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/dbops/test-seed-primo-impianto-postura-v1.sql`.
 #
+# ── ⭐ LO SCHEMA dbops (dal 2026-12-25) ──────────────────────────────────────
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12, §6.11 (D-VS-9)
+#   `dbops` e' in sola lettura per l'app, tranne le tabelle di
+#   `v_dbops_scritte_dall_app` e i due registri append-only. La regola e' dello
+#   schema: un registro nuovo nasce chiuso, privilegi di default compresi. Le
+#   tabelle di dbops chiuse prima di questa data (qui sotto, coi loro motivi) non
+#   stanno piu' in `v_tabelle_sola_lettura_app`: le copre la regola. Forward su dev
+#   `90_end/20261225-13`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/dbops/test-dbops-sola-lettura-app-v1.sql`.
+#
 # ── ⭐ L'AMBIENTE DELL'INSTALLAZIONE (dal 2026-10-16) ──────────────────────
 #   Brief: brief-db-processi-accensione-per-ambiente, R-3
-#   `dbops.installazione` entra in `v_tabelle_sola_lettura_app`: l'ambiente lo
+#   `dbops.installazione` in sola lettura: l'ambiente lo
 #   scrive solo la fase post del provisioning, una volta. Se l'app lo potesse
 #   cambiare, il controllo «il provisioning di sviluppo parte solo in
 #   SVILUPPO» non reggerebbe. Forward su dev `90_end/20261016-32`; terza sede il
@@ -261,8 +271,8 @@
 #
 # ── ⭐ LE ETICHETTE DI PROVA (dal 2026-10-18) ──────────────────────────────
 #   Brief: brief-db-processi-accensione-per-ambiente, R-4 (2b-3)
-#   `dbops.credenziali_di_prova` e `dbops.soggetti_di_prova` entrano in
-#   `v_tabelle_sola_lettura_app`: le scrive solo il verbo dei dati di sviluppo
+#   `dbops.credenziali_di_prova` e `dbops.soggetti_di_prova` in sola
+#   lettura: le scrive solo il verbo dei dati di sviluppo
 #   (anagrafiche.fn_provisiona_dati_di_sviluppo, DEFINER). Forward su dev
 #   `90_end/20261018-61`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/dbops/test-etichette-di-prova-v1.sql`.
@@ -657,6 +667,18 @@ databaseChangeLog:
                 v_schemi_sola_lettura_app text[] := ARRAY[
                   'storico'
                 ];
+                -- ⭐ Lo schema dbops e' in SOLA LETTURA per l'applicazione, tranne queste
+                --   tabelle, che scrive il backend o una funzione INVOKER. I suoi registri
+                --   governano cio' che il proprietario esegue: li scrive il migratore.
+                --   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.11 (90_end/20261225-13).
+                v_dbops_scritte_dall_app text[] := ARRAY[
+                  'dbops.ai_query_log',
+                  'dbops.coda_lavori',
+                  'dbops.idempotency_keys',
+                  'dbops.processi_accensione',
+                  'dbops.request_log',
+                  'dbops.sessioni_utente'
+                ];
                 -- ⭐ Tabelle in SOLA LETTURA per l'applicazione: l'app legge, scrive
                 --   solo una porta del proprietario (una DEFINER, un seed, il
                 --   migratore). Nata il 2026-09-18 per il ledger di
@@ -684,11 +706,6 @@ databaseChangeLog:
                   -- ⭐ Dal 2026-09-28 il catalogo delle AREE: lo possiede il CSV
                   --   (D-P9, brief-db-pannello-config-verbo-generico §4.2).
                   'config.aree_funzionali',
-                  -- ⭐ Dal 2026-09-26 il REGISTRO DEGLI OWNER: chi lo scrive sceglie
-                  --   il proprietario delle DEFINER di postgres. Lo scrive solo il
-                  --   migratore; la sync ha la sua guardia nel corpo
-                  --   (brief-db-registro-owner-e-sync-riservati-al-migratore §2.2).
-                  'dbops.sec_functions_owner',
                   -- ⭐ Dal 2026-09-28 (Lotto 3, D-L3-j): i blocchi di magazzino li
                   --   aprono e li liberano i verbi fn_apri_blocco / fn_libera_blocco.
                   'magazzino.movimenti_attesi',
@@ -706,14 +723,6 @@ databaseChangeLog:
                   --   anagrafiche.fn_scrivi_dati_societari
                   --   (brief-db-dati-fiscali-e-societari-del-soggetto, B-5).
                   'anagrafiche.dati_societari',
-                  -- ⭐ Dal 2026-10-16 l'AMBIENTE DELL'INSTALLAZIONE: lo scrive solo la
-                  --   fase post del provisioning, una volta
-                  --   (brief-db-processi-accensione-per-ambiente, R-3).
-                  'dbops.installazione',
-                  -- ⭐ Dal 2026-10-18 le ETICHETTE DI PROVA: le scrive solo il verbo
-                  --   dei dati di sviluppo (brief-db-processi-accensione-per-ambiente, R-4).
-                  'dbops.credenziali_di_prova',
-                  'dbops.soggetti_di_prova',
                   -- ⭐ Dal 2026-11-16 i VOCABOLARI DI documenti e i FORMATI DI FILE: li
                   --   possiede il CSV, un valore nasce col codice che lo sa usare
                   --   (brief-db-revisione-documenti, Q10). Forward 90_end/20261115-98.
@@ -730,15 +739,6 @@ databaseChangeLog:
                   -- ⭐ Dal 2026-12-20 i FORMATI AMMESSI DALLA MAIL: li possiede il CSV,
                   --   come gli abbinamenti delle stampe. Forward 90_end/20261219-33.
                   'config.email_formati_ammessi',
-                  -- ⭐ Dal 2026-11-18 il SEED DI PRIMO IMPIANTO e le PORTE DI
-                  --   MANUTENZIONE: il registro delle righe di seed lo scrive solo il
-                  --   trigger DEFINER, il diario delle porte solo
-                  --   script.fn_porta_manutenzione_aperta, il registro delle tabelle
-                  --   iscritte il CSV (brief-db-seed-primo-impianto-non-si-riscrive).
-                  --   Forward 90_end/20261117-21.
-                  'dbops.seed_righe',
-                  'dbops.porte_manutenzione_passaggi',
-                  'dbops.automazione_seed_primo_impianto',
                   -- ⭐ Dal 2026-11-21 il CATALOGO DELLE DASHBOARD: lo possiede il CSV,
                   --   come ui.misure_pagina; le preferenze restano scrivibili
                   --   (brief-db-revisione-ui, giro 5, U31). Forward 90_end/20261120-60.
@@ -939,6 +939,11 @@ databaseChangeLog:
                         -- rimedio. Senza questo ramo il GRANT sotto la annullerebbe.
                         EXECUTE format('GRANT SELECT, INSERT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
                         EXECUTE format('REVOKE UPDATE, DELETE ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
+                      ELSIF v_schema = 'dbops'
+                            AND v_rel.nome_qualificato <> ALL (v_dbops_scritte_dall_app) THEN
+                        -- I registri di dbops: li scrivono il migratore e le DEFINER.
+                        EXECUTE format('GRANT SELECT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
+                        EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
                       ELSIF v_schema = ANY (v_schemi_sola_lettura_app) THEN
                         -- Shadow di storico: le scrive il trigger come proprietario.
                         EXECUTE format('GRANT SELECT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
@@ -1032,8 +1037,8 @@ databaseChangeLog:
 
                   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_migrator_role) THEN
                     BEGIN
-                      IF v_schema = ANY (v_schemi_sola_lettura_app) THEN
-                        -- La shadow di domani nasce gia' in sola lettura per l'app.
+                      IF v_schema = ANY (v_schemi_sola_lettura_app) OR v_schema = 'dbops' THEN
+                        -- La shadow, o il registro, di domani nasce gia' in sola lettura per l'app.
                         EXECUTE format(
                           'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT ON TABLES TO %I',
                           v_migrator_role, v_schema, v_app_role

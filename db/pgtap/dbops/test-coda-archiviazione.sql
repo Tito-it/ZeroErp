@@ -68,13 +68,16 @@ SELECT plan(18);
 --   ⇒ La fixture si fabbrica il proprio processo invece di appoggiarsi a uno
 --     del catalogo: MANUTENZIONE, cosi' il guard di classe non entra in gioco e
 --     questo file continua a collaudare cio' che collaudava.
-INSERT INTO dbops.processi (id, codice, descrizione, classe, canale, causa_fallimento)
-VALUES (9701, 'PGTAP_PROC_ARCHIVIAZIONE', 'processo di prova per test-coda-archiviazione', 'MANUTENZIONE', 'CODA', 'PROGRAMMA');
-
-INSERT INTO dbops.coda_lavori_tipi
-  (codice, handler_code, run_as_default, attivo, processo_codice)
-VALUES ('PGTAP_ARCHIVIAZIONE', 'pgtap.archiviazione', 'SISTEMA', true,
-        'PGTAP_PROC_ARCHIVIAZIONE');
+-- ⚠️ rev 2026-12-25 (D-VS-9): i due registri li scrive la fixture, l'app li legge
+--   soltanto (90_end/20261225-13). Il file resta come app: esamina la RLS della coda.
+DO $reg$ BEGIN
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.processi', jsonb_build_object(
+        'id', 9701, 'codice', 'PGTAP_PROC_ARCHIVIAZIONE', 'descrizione', 'processo di prova per test-coda-archiviazione',
+        'classe', 'MANUTENZIONE', 'canale', 'CODA', 'causa_fallimento', 'PROGRAMMA'));
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.coda_lavori_tipi', jsonb_build_object(
+        'codice', 'PGTAP_ARCHIVIAZIONE', 'handler_code', 'pgtap.archiviazione',
+        'run_as_default', 'SISTEMA', 'attivo', true, 'processo_codice', 'PGTAP_PROC_ARCHIVIAZIONE'));
+END $reg$;
 
 -- ⭐ Rev 2026-11-07 (blocco 5b di brief-db-revisione-dbops): la coda lavori e'
 --   sotto RLS, e un lavoro SISTEMA lo scrivono solo super admin e drenatore.

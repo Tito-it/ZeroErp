@@ -1209,6 +1209,8 @@ della distinta, i suoi legami coi lotti e le sue righe, i canali d'incasso), per
 guard di perimetro le giudica come ogni scrittura.
 [`dbops.fn_pgtap_crea_riga_contabile`](/dbzero/dbops/funzioni/fn_pgtap_crea_riga_contabile)
 passa dalla prima per una riga contabile nello stato del caso.
+[`dbops.fn_pgtap_scrivi_registro`](/dbzero/dbops/funzioni/fn_pgtap_scrivi_registro) fa lo
+stesso per alcuni registri di `dbops`; quelli il cui testo il proprietario esegue ne restano fuori.
 [`dbops.fn_pgtap_apri_distinta`](/dbzero/dbops/funzioni/fn_pgtap_apri_distinta) apre la
 distinta di cui un test ha bisogno chiamando il building block della nascita, che
 l'applicazione non esegue: la nascita la giudicano comunque i trigger della tabella.
@@ -1228,6 +1230,11 @@ l'amministratore ragiona come sempre, per area, azione e oggetto.
   protegge. La postura si dichiara nel loop dei grant, non con un `REVOKE`
   sparso: l'elenco delle tabelle in sola lettura per l'app e' la lista
   `v_tabelle_sola_lettura_app` del loop;
+* lo schema **`dbops`** e' in sola lettura per intero, tranne le poche tabelle che
+  l'applicazione scrive (`v_dbops_scritte_dall_app` nel loop). I suoi registri dicono al
+  proprietario che cosa eseguire: indici, vincoli, lucchetti di colonna, storico. Chi li
+  scrivesse da applicazione passerebbe a proprietario al primo processo notturno. La
+  regola e' dello schema, quindi un registro nuovo nasce chiuso;
 * dove anche **leggere** e' una strada (i token monouso, `config.token_monouso`),
   l'applicazione non ha nessun privilegio: la lista e' `v_tabelle_nessun_accesso_app`.
   Quello che le serve sapere glielo dice un verbo;

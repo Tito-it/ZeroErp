@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.trgfn_emittente_modi_solo_migrazione`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -29,8 +29,9 @@ Dal registro il migrate genera il risolutore che dice di chi è ogni riga alle p
 scrittura: il controllo che separa le aziende. Chi scrive una riga del registro sceglie da quale
 strada quel controllo leggerà l'emittente. È codice di sicurezza, e arriva solo con una migrazione.
 
-⚠️ È un trigger e non un permesso: il passo dei permessi della migrazione ridà all'applicazione i
-privilegi sulle tabelle a ogni corsa, e un permesso tolto tornerebbe.
+⚠️ È la **seconda** difesa. La prima è il privilegio: l'applicazione legge soltanto i registri di
+`dbops`, e PostgreSQL la ferma prima del trigger (42501). Il trigger vale se un privilegio riaprisse
+la tabella.
 
 ---
 
@@ -45,7 +46,8 @@ qualcuno riferisce un modo.
 
 ### Test
 
-`dbops/test-emittente-modi-solo-migrazione-v1`, come applicazione: le quattro scritture respinte.
+`dbops/test-emittente-modi-solo-migrazione-v1`, come applicazione: le quattro scritture respinte dal
+privilegio, e il trigger montato e acceso su tutti gli eventi.
 
 ---
 

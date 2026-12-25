@@ -11,7 +11,7 @@
 -- I casi si fabbricano qui (schema pgtap_fkpol nell'ambito, pgtap_fkfuori fuori), non si leggono
 -- dalla popolazione: passano anche su un database da zero.
 --
--- Elenco test (plan 22):
+-- Elenco test (plan 26):
 --  1-3)  forma: decisione col CHECK, motivo mai vuoto, indice_nome generato dal comando
 --  4-5)  i ritiri: fn_seed_fk_index_policy e vw_fk_con_indice_missing_policy non ci sono, ne' consentito
 --  6)    una FK scoperta senza riga e' nel fatto con decisione NULL
@@ -28,6 +28,12 @@
 -- 20)    ⭐ D23: vw_indici_ridondanti_prefisso aggancia la riga per nome esatto (suffisso e `_` jolly)
 -- 21)    fn_indici_schema_nell_ambito: vero nell'ambito, falso fuori e su NULL
 -- 22)    ⭐ PRESIDIO: nessuna riga vera della politica e' fuori ambito
+-- ⭐ dll_command e' UN comando (20261225-11, brief-be-fe-db-verifica-sicurezza-2026-12 D-VS-9): il
+--   proprietario lo esegue com'e'
+-- 23)    un secondo comando in coda e' rifiutato
+-- 24)    un'espressione al posto della colonna e' rifiutata
+-- 25)    un predicato che non e' «<colonna> IS NOT NULL» e' rifiutato
+-- 26)    passano le forme della scoperta: piu' colonne, il parziale, i nomi fra doppi apici
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -36,7 +42,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(22);
+SELECT plan(26);
 
 -- ============================================================
 -- Il presidio 22 legge i dati veri: prima di ogni fixture.
@@ -242,6 +248,37 @@ SELECT is(
     (SELECT COALESCE(array_agg(chiave ORDER BY chiave), ARRAY[]::text[]) FROM pgtap_fuori_ambito_vero),
     ARRAY[]::text[],
     '22) PRESIDIO: nessuna riga vera della politica e'' su uno schema fuori ambito');
+
+-- ============================================================
+-- 23-26) dll_command: un comando solo, nella forma intera
+-- ============================================================
+CREATE FUNCTION pg_temp.con_comando(p_comando text) RETURNS text
+LANGUAGE sql AS $f$
+    SELECT format('INSERT INTO dbops.fk_index_policy (schema_name, table_name, constraint_name, dll_command) '
+                  'VALUES (%L, %L, %L, %L)', 'pgtap_fkpol', 'x', md5(p_comando), p_comando);
+$f$;
+
+SELECT throws_like(
+    pg_temp.con_comando('CREATE INDEX IF NOT EXISTS ix_x ON pgtap_fkpol.x(a); DROP TABLE pgtap_fkpol.figlia;'),
+    '%chk_fk_index_policy_dll_command_forma%',
+    '23) un secondo comando dopo il primo non entra');
+
+SELECT throws_like(
+    pg_temp.con_comando('CREATE INDEX IF NOT EXISTS ix_x ON pgtap_fkpol.x(lower(a));'),
+    '%chk_fk_index_policy_dll_command_forma%',
+    '24) un''espressione al posto della colonna non entra: chiamerebbe una funzione come proprietario');
+
+SELECT throws_like(
+    pg_temp.con_comando('CREATE INDEX IF NOT EXISTS ix_x ON pgtap_fkpol.x(a) WHERE a > 0;'),
+    '%chk_fk_index_policy_dll_command_forma%',
+    '25) un predicato diverso da «<colonna> IS NOT NULL» non entra');
+
+SELECT lives_ok(
+    concat_ws('; ',
+        pg_temp.con_comando('CREATE INDEX IF NOT EXISTS ix_x ON pgtap_fkpol.x(a, b);'),
+        pg_temp.con_comando('CREATE INDEX IF NOT EXISTS ix_x ON pgtap_fkpol.x(a) WHERE a IS NOT NULL;'),
+        pg_temp.con_comando('CREATE INDEX IF NOT EXISTS ix_x ON pgtap_fkpol."Tab"("user");')),
+    '26) le forme della scoperta passano: piu'' colonne, il parziale, i nomi fra doppi apici');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -64,14 +64,10 @@ CREATE TEMP TABLE tmp_tus_tx (
   ordine smallint PRIMARY KEY,
   tx_id  uuid NOT NULL
 );
-WITH ins AS (
-  INSERT INTO dbops.transaction_ids (generating_function, session_info)
-  SELECT 'pgtap:test-tx-id-ultima-scrittura', jsonb_build_object('ordine', g)
-    FROM generate_series(1, 3) g
-  RETURNING id, (session_info ->> 'ordine')::smallint AS ordine
-)
+-- Dalla porta del registro: l'app non scrive dbops.transaction_ids (90_end/20261225-13).
 INSERT INTO tmp_tus_tx (ordine, tx_id)
-SELECT ordine, id FROM ins;
+SELECT g, dbops.fn_generate_tx_id('pgtap:test-tx-id-ultima-scrittura', jsonb_build_object('ordine', g))
+  FROM generate_series(1, 3) g;
 
 -- Un id esplicito del chiamante, e uno che nel registro non c'e'.
 CREATE TEMP TABLE tmp_tus_id AS
