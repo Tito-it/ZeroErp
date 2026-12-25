@@ -950,6 +950,7 @@
     "password": "Password",
     "login": "Accedi",
     "logout": "Esci",
+    "logout_non_completato": "Uscita non completata: il server non risponde e la sessione è ancora aperta su questo computer. Riprova fra poco.",
     "super_admin_badge": "Super Admin",
     "veste_non_attiva": "L'utente non ha accesso a questo canale.",
     "ruolo_applicativo": {

@@ -395,7 +395,7 @@ _ESERCIZI: dict[str, Esercizio] = {
         dove="anagrafiche/db/soggetti_repository.py::list_soggetti",
         chiama=lambda ob, od: _r(
             "apps.anagrafiche.db.soggetti_repository", "SoggettiRepository"
-        ).list_soggetti(limit=1, offset=0, **_ordine(ob, od)),
+        ).list_soggetti(emittente_ids=None, limit=1, offset=0, **_ordine(ob, od)),
     ),
     "anagrafiche.emittenti_fiscali": Esercizio(
         dove="anagrafiche/db/emittenti_fiscali_repository.py::list_emittenti_fiscali",

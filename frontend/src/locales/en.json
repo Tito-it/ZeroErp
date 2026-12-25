@@ -950,6 +950,7 @@
     "password": "Password",
     "login": "Login",
     "logout": "Logout",
+    "logout_non_completato": "You are not logged out: the server is not responding and the session is still open on this computer. Try again shortly.",
     "super_admin_badge": "Super Admin",
     "veste_non_attiva": "This user has no access to this channel.",
     "ruolo_applicativo": {

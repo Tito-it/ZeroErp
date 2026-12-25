@@ -61,8 +61,7 @@ View in `apps/vendite/api/views.py`: `ApiLottoTaskRuns` (lista),
         "meta": {},
         "giro_corrente": true
       }
-    ],
-    "task_runs": [ "...stesse righe di results..." ]
+    ]
   },
   "meta": { ... }
 }
@@ -70,8 +69,7 @@ View in `apps/vendite/api/views.py`: `ApiLottoTaskRuns` (lista),
 
 - `count` è il **totale** del perimetro filtrato, non le righe della pagina;
   `esclusi_count` = quante righe i filtri (`task_stato`, `solo_giro_corrente`)
-  lasciano fuori. `task_runs` è un alias di `results` tenuto per il consumatore
-  storico del drawer.
+  lasciano fuori. L'alias `task_runs` è ritirato dal 2026-12-25.
 - `400 E_PIPELINE_VALIDATION`: `lotto_id` ≤ 0, `order_dir` non ammessa
 - `400 E_VALIDATION_INPUT`: `limit`/`offset` non interi o fuori limiti,
   `page`/`page_size` presenti (dal 2026-10-21 il service non ripete il

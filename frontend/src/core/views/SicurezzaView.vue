@@ -56,6 +56,13 @@ const successMessage = ref('')
 const loading = ref(false)
 
 const attivo = computed(() => stato.value?.stato === STATO.ATTIVO)
+
+// Scopo: l'uscita con un obbligo pendente. `false` = la sessione è ancora
+//        aperta: si resta qui e lo si dice nella card.
+async function esci() {
+  if (await auth.logout()) router.push({ name: 'login' })
+  else errorMessage.value = t('auth.logout_non_completato')
+}
 const fraseMotivo = computed(() =>
   stato.value?.motivo ? t(`auth.secondo_fattore.motivo.${stato.value.motivo}`) : ''
 )
@@ -279,7 +286,7 @@ function tornaAllApplicazione() {
         <a v-if="!auth.mustChangePassword && !auth.mustConfigureSecondFactor" href="#" class="back-link" @click.prevent="tornaAllApplicazione">
           {{ t('auth.account.torna') }}
         </a>
-        <a v-else href="#" class="back-link" @click.prevent="auth.logout().then(() => router.push({ name: 'login' }))">
+        <a v-else href="#" class="back-link" @click.prevent="esci">
           {{ t('auth.logout') }}
         </a>
       </div>

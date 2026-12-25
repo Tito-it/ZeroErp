@@ -59,6 +59,15 @@ class JsonbDocumentiDbTests(unittest.TestCase):
                 """
             )
             preventivo_id, self.emittente, uid, sorgente = cur.fetchone()
+            # La chiave la dice il DB: per il preventivo e' l'uid, non l'id.
+            chiave_id, chiave_uid = self.repo.chiave_sorgente(
+                sorgente_tipo_id=sorgente, chiave=str(preventivo_id),
+            )
+            self.sorgente = {
+                "sorgente_tipo_id": sorgente,
+                "sorgente_id": chiave_id,
+                "sorgente_uid": chiave_uid,
+            }
             giudica_la_stampa_al_commit(cur)
         self.generato = DocumentGenerationService(storage=storage).genera_documento(
             get_user_model().objects.get(pk=uid),
@@ -101,6 +110,8 @@ class JsonbDocumentiDbTests(unittest.TestCase):
         self.assertEqual(a["meta"], {"origine": "test"})
 
     def test_documento_generato_meta_oggetto(self) -> None:
-        d = self.repo.get_documento_generato(self.generato["id"], emittente_ids_scope=None)
+        d = self.repo.get_documento_generato(
+            self.generato["id"], **self.sorgente, emittente_ids_scope=None,
+        )
         assert d is not None
         self.assertIsInstance(d["meta"], dict)

@@ -163,7 +163,7 @@ I tre campi **non** vengono ripuliti dagli spazi: si verifica e si salva la pass
 
 ```http
 HTTP/1.1 200 OK
-Set-Cookie: zeroerp_refresh=eyJ...; HttpOnly; Max-Age=86400; Path=/api/v1/; SameSite=Strict; Secure
+Set-Cookie: zeroerp_refresh=eyJ...; HttpOnly; Max-Age=43200; Path=/api/v1/; SameSite=Strict; Secure
 ```
 
 ```json

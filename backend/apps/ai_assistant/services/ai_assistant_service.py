@@ -61,54 +61,65 @@ MAX_TOOL_LOOP_TIMEOUT = 30
 _conversations: dict[str, dict[str, Any]] = {}
 
 # Conferme pendenti: persistite in cache (django.core.cache) per durare tra i
-# worker gunicorn (Redis in prod; LocMemCache in CI/test). La chiave include lo
-# scope conversazione+proprietario, quindi:
-#  - una conferma pendente per (conversazione, owner): un nuovo preview sovrascrive;
+# worker gunicorn (Redis in prod; LocMemCache in CI/test).
+#  - ⛔ La chiave porta il `confirmation_id` della PROPOSTA (S-8 di
+#    brief-be-fe-db-verifica-sicurezza-2026-12): si esegue l'operazione che
+#    l'utente ha davanti, non l'ultima preparata. Fino al 2026-12-25 la chiave
+#    era la conversazione, una proposta sovrascriveva l'altra, e «Conferma» sul
+#    primo riepilogo eseguiva il secondo.
 #  - l'isolamento sicurezza e' nella chiave (un altro owner calcola una chiave
-#    diversa → non vede/annulla la conferma altrui, come il vecchio scope-match);
+#    diversa → non vede/annulla la conferma altrui);
 #  - la scadenza e' gestita dal TTL nativo della cache (niente pulizia lazy).
-# Dato persistito: tool_name, params, conv_id, owner_user_id, owner_identita_id,
-# confirmation_id (per l'azione frontend).
+# Dato persistito: tool_name, params.
 
 # TTL conferme pendenti (5 minuti — piu' corto delle conversazioni)
 _CONFIRMATION_TTL = 300
 
 
-# Scopo: Chiave cache della conferma pendente per scope (conversazione+owner).
+# Scopo: Chiave cache di UNA proposta: proprietario, conversazione, proposta.
 def _pending_confirm_key(
-    conversation_id: str, owner_user_id: int, owner_identita_id: int | None
+    conversation_id: str, owner_user_id: int, owner_identita_id: int | None,
+    confirmation_id: str,
 ) -> str:
-    return f"ai:pending_confirm:{owner_user_id}:{owner_identita_id}:{conversation_id}"
+    return (
+        f"ai:pending_confirm:{owner_user_id}:{owner_identita_id}:"
+        f"{conversation_id}:{confirmation_id}"
+    )
 
 
 # Scopo: Salva la conferma pendente in cache con TTL nativo.
 def _store_pending_confirmation(
     *, conversation_id: str, owner_user_id: int, owner_identita_id: int | None,
-    data: dict[str, Any],
+    confirmation_id: str, data: dict[str, Any],
 ) -> None:
     cache.set(
-        _pending_confirm_key(conversation_id, owner_user_id, owner_identita_id),
+        _pending_confirm_key(
+            conversation_id, owner_user_id, owner_identita_id, confirmation_id,
+        ),
         data,
         timeout=_CONFIRMATION_TTL,
     )
 
 
-# Scopo: Recupera la conferma pendente per scope (None se assente/scaduta).
-def _get_pending_confirmation(
-    *, conversation_id: str, owner_user_id: int, owner_identita_id: int | None
+# Scopo: Prende la conferma pendente e la CONSUMA: la riceve un chiamante solo.
+#        None se assente, scaduta, gia' consumata o senza identificativo.
+# ⭐ L'atomicita' e' della `delete`, che risponde True solo a chi ha davvero
+#    tolto la chiave: due «Conferma» concorrenti leggono entrambe, ma una sola
+#    esegue. ⛔ Si consuma PRIMA di eseguire: un'esecuzione fallita si ripropone,
+#    non si ripete da se'.
+def _consuma_pending_confirmation(
+    *, conversation_id: str, owner_user_id: int, owner_identita_id: int | None,
+    confirmation_id: str | None,
 ) -> dict[str, Any] | None:
-    return cache.get(
-        _pending_confirm_key(conversation_id, owner_user_id, owner_identita_id)
+    if not confirmation_id:
+        return None
+    chiave = _pending_confirm_key(
+        conversation_id, owner_user_id, owner_identita_id, confirmation_id,
     )
-
-
-# Scopo: Rimuove la conferma pendente per scope.
-def _delete_pending_confirmation(
-    *, conversation_id: str, owner_user_id: int, owner_identita_id: int | None
-) -> None:
-    cache.delete(
-        _pending_confirm_key(conversation_id, owner_user_id, owner_identita_id)
-    )
+    pending = cache.get(chiave)
+    if pending is None or not cache.delete(chiave):
+        return None
+    return pending
 
 
 # Scopo: estrae la coppia (owner_user_id, owner_identita_id) che definisce
@@ -149,6 +160,7 @@ def query(
     request: Any,
     message: str,
     conversation_id: str | None = None,
+    confirmation_id: str | None = None,
 ) -> AIQueryResult:
     start_time = time.monotonic()
 
@@ -161,12 +173,12 @@ def query(
     if message.strip() == "__confirm__" and conversation_id:
         return _execute_confirmation(
             user=user, request=request, conversation_id=conversation_id,
-            start_time=start_time,
+            confirmation_id=confirmation_id, start_time=start_time,
             owner_user_id=owner_user_id, owner_identita_id=owner_identita_id,
         )
     if message.strip() == "__cancel__" and conversation_id:
         return _cancel_confirmation(
-            conversation_id=conversation_id,
+            conversation_id=conversation_id, confirmation_id=confirmation_id,
             owner_user_id=owner_user_id, owner_identita_id=owner_identita_id,
         )
 
@@ -346,14 +358,8 @@ def _run_tool_loop(
                         conversation_id=conversation_id,
                         owner_user_id=owner_user_id,
                         owner_identita_id=owner_identita_id,
-                        data={
-                            "tool_name": tool_name,
-                            "params": tool_input,
-                            "conv_id": conversation_id,
-                            "owner_user_id": owner_user_id,
-                            "owner_identita_id": owner_identita_id,
-                            "confirmation_id": confirmation_id,
-                        },
+                        confirmation_id=confirmation_id,
+                        data={"tool_name": tool_name, "params": tool_input},
                     )
                     preview_result["requires_confirmation"] = True
                     preview_result["confirmation_id"] = confirmation_id
@@ -445,20 +451,19 @@ def _execute_confirmation(
     user: Any,
     request: Any,
     conversation_id: str,
+    confirmation_id: str | None,
     start_time: float,
     owner_user_id: int,
     owner_identita_id: int | None,
 ) -> AIQueryResult:
-    # Recupera la conferma pendente per questa conversazione. La scadenza e' gestita
-    # dal TTL della cache. Scope enforcement: la chiave include owner_user_id +
-    # owner_identita_id → un chiamante con scope diverso calcola una chiave diversa e
-    # la conferma resta "invisibile" (impedisce takeover di scrittura altrui).
-    scope: dict[str, Any] = {
-        "conversation_id": conversation_id,
-        "owner_user_id": owner_user_id,
-        "owner_identita_id": owner_identita_id,
-    }
-    pending = _get_pending_confirmation(**scope)
+    # Prende e consuma la proposta che l'utente ha confermato. Scope enforcement:
+    # la chiave include owner_user_id + owner_identita_id → un chiamante con scope
+    # diverso calcola una chiave diversa e la conferma resta "invisibile"
+    # (impedisce takeover di scrittura altrui).
+    pending = _consuma_pending_confirmation(
+        conversation_id=conversation_id, confirmation_id=confirmation_id,
+        owner_user_id=owner_user_id, owner_identita_id=owner_identita_id,
+    )
 
     if pending is None:
         return AIQueryResult(
@@ -472,7 +477,6 @@ def _execute_confirmation(
     # Recupera il tool e esegui
     tool_obj = get_tool_by_name(pending["tool_name"])
     if tool_obj is None:
-        _delete_pending_confirmation(**scope)
         return AIQueryResult(
             conversation_id=conversation_id,
             response="Strumento non piu' disponibile.",
@@ -486,7 +490,6 @@ def _execute_confirmation(
     # chiamati dai tool non rifanno il check area-level (vive nel layer view, che l'AI
     # non attraversa) → il backstop deve stare qui.
     if not is_tool_allowed_for_user(user, tool_obj):
-        _delete_pending_confirmation(**scope)
         logger.warning(
             "Conferma rifiutata: permesso non piu' disponibile per tool=%s (user=%s)",
             pending["tool_name"], getattr(user, "id", None),
@@ -526,9 +529,6 @@ def _execute_confirmation(
             reliable=True,
         )
 
-        # Rimuovi conferma pendente
-        _delete_pending_confirmation(**scope)
-
         return AIQueryResult(
             conversation_id=conversation_id,
             response=response_text,
@@ -537,7 +537,6 @@ def _execute_confirmation(
             has_more=False,
         )
     except Exception as exc:
-        _delete_pending_confirmation(**scope)
         logger.exception("Errore esecuzione confermata %s: %s", pending["tool_name"], exc)
         error_msg = getattr(exc, "message", str(exc))
         return AIQueryResult(
@@ -555,17 +554,14 @@ def _execute_confirmation(
 def _cancel_confirmation(
     *,
     conversation_id: str,
+    confirmation_id: str | None,
     owner_user_id: int,
     owner_identita_id: int | None,
 ) -> AIQueryResult:
-    scope: dict[str, Any] = {
-        "conversation_id": conversation_id,
-        "owner_user_id": owner_user_id,
-        "owner_identita_id": owner_identita_id,
-    }
-    cancelled = _get_pending_confirmation(**scope) is not None
-    if cancelled:
-        _delete_pending_confirmation(**scope)
+    cancelled = _consuma_pending_confirmation(
+        conversation_id=conversation_id, confirmation_id=confirmation_id,
+        owner_user_id=owner_user_id, owner_identita_id=owner_identita_id,
+    ) is not None
 
     return AIQueryResult(
         conversation_id=conversation_id,

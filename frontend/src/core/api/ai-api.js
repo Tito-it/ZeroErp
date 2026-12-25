@@ -10,10 +10,14 @@ const BASE = '/ai-assistant'
 const AI_TIMEOUT = 60000
 
 // Scopo: Invia una query in linguaggio naturale all'assistente AI.
-export function queryAI(message, conversationId = null) {
+// `confirmationId`: la proposta a cui rispondono `__confirm__` e `__cancel__`.
+export function queryAI(message, conversationId = null, confirmationId = null) {
   const payload = { message }
   if (conversationId) {
     payload.conversation_id = conversationId
+  }
+  if (confirmationId) {
+    payload.confirmation_id = confirmationId
   }
   return api.post(`${BASE}/query/`, payload, { timeout: AI_TIMEOUT })
 }

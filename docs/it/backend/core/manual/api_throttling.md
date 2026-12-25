@@ -31,6 +31,10 @@ di `X-Forwarded-For` di cui fidarsi lo decide il setting obbligatorio
 `TRUSTED_PROXY_COUNT` (env `DJANGO_TRUSTED_PROXY_COUNT`, 1 con Nginx), contando **da
 destra**. I valori a sinistra li scrive il client, e cambiarli non dà un contatore nuovo.
 Le richieste di cui l'IP non si ricava condividono un contatore solo (`ip-sconosciuto`).
+⭐ Un indirizzo **IPv6 conta per la sua rete /64** (`chiave_di_provenienza`, 2026-12-25): gli ultimi
+64 bit li sceglie la macchina, e con l'indirizzo intero nessun contatore scatterebbe mai. Un IPv4
+scritto in forma IPv6 (`::ffff:1.2.3.4`) torna IPv4. La stessa chiave vale per il freno del login a DB.
+Registri e audit tengono l'indirizzo intero.
 ⛔ Un throttle nuovo deriva da queste classi: `get_ident` di DRF, con `NUM_PROXIES` non
 impostato, userebbe l'header intero.
 

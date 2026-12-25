@@ -207,15 +207,16 @@ servirebbe:
 |---|---|---|
 | sorgente inesistente o fuori perimetro | `E_DOCUMENTI_NOT_FOUND` | 404 |
 | sorgente senza emittente fiscale risolto | `E_DOCUMENTI_VALIDATION` | 400 |
+| documento che non è di quella sorgente, inesistente o fuori perimetro | `E_DOCUMENTI_NOT_FOUND` | 404 |
 | tipo sorgente non configurato o non attivo | `E_DOCUMENTI_VALIDATION` | 400 |
 | render fallito | `E_DOCUMENTI_RENDER_FAILED` | 500 (`TECNICO`) |
 | storage non disponibile | `E_DOCUMENTI_STORAGE_FAILED` | 500 (`TECNICO`) |
 
-⚠️ **Perche' il controllo c'e' anche dove sembra inutile.** Su `file/`,
-`allegati/` e `ristampa/` lo scope vero e' sul `documento_id`; la verifica sulla
-sorgente e' **defense-in-depth** contro il tampering dell'URL — chiedere il
-documento di un'altra sorgente da' 404, non un file. Toglierla perche' «tanto
-c'e' lo scope sul documento» e' esattamente il passo che apre il buco.
+⛔ **Il documento si legge dentro la sorgente del path** (2026-12-25). Su `file/`,
+`file/{file_id}/`, `allegati/` (lettura e aggiunta) e `ristampa/` tipo e chiave della sorgente
+stanno nel `WHERE` insieme al `documento_id` e all'emittente: il permesso della rotta e' quello
+della sorgente, quindi il documento di un'altra e' un 404. Fino a quel giorno si filtrava per id ed
+emittente, e chi leggeva un preventivo scaricava il PDF di una fattura che gli era bloccata.
 
 ## 5. Permessi
 

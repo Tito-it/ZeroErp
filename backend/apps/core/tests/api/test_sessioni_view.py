@@ -40,7 +40,12 @@ from unittest import TestCase
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from django.conf import settings
+
 from apps.core.services.service_errors import ServiceError
+
+# La finestra delle sessioni attive e' la durata della sessione.
+_DURATA_SESSIONE = settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"]
 
 # --------------- helpers ---------------
 
@@ -564,7 +569,8 @@ class SessionAuditRepositoryTests(TestCase):
         self.assertEqual(result[1]["ultimo_evento"], "REFRESH")
         mock_cursor.execute.assert_called_once()
         call_args = mock_cursor.execute.call_args[0]
-        self.assertEqual(call_args[1], [1, 1])
+        # Utente (due volte, per la CTE) e la finestra: la durata della sessione.
+        self.assertEqual(call_args[1], [1, 1, _DURATA_SESSIONE])
 
     # Scopo: ⛔ La sessione corrente si toglie nella SQL (`IS DISTINCT FROM`),
     #        cosi' `COUNT(*) OVER ()` conta giusto; parametri nell'ordine della
@@ -581,11 +587,11 @@ class SessionAuditRepositoryTests(TestCase):
         sql, params = mock_fetch.call_args.args
         self.assertIn("r.jti IS DISTINCT FROM %s", sql)
         self.assertIn("COUNT(*) OVER () AS total_count", sql)
-        self.assertEqual(params, [7, 7, "sid-corrente", 25, 50])
+        self.assertEqual(params, [7, 7, _DURATA_SESSIONE, "sid-corrente", 25, 50])
         # Il conteggio di ripiego ha lo stesso FROM/WHERE, senza pagina.
         kwargs = mock_fetch.call_args.kwargs
         self.assertIn("r.jti IS DISTINCT FROM %s", kwargs["fallback_count_sql"])
-        self.assertEqual(kwargs["fallback_params"], [7, 7, "sid-corrente"])
+        self.assertEqual(kwargs["fallback_params"], [7, 7, _DURATA_SESSIONE, "sid-corrente"])
         self.assertEqual(kwargs["offset"], 50)
         # Default: l'ultimo evento dal piu' recente, spareggio sul sid.
         self.assertIn("ORDER BY r.data_insert DESC NULLS LAST, r.jti DESC", sql)
