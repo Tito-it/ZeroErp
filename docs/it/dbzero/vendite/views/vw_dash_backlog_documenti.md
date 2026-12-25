@@ -29,7 +29,10 @@ WITH base AS (
             d.data_riferimento,
             d.stato_codice_interno,
             d.stato_codice,
-            d.fase
+            d.fase,
+            d.anno,
+            d.serie,
+            d.progressivo
            FROM vendite.vw_dash_fatturazione_documenti d
           WHERE (d.motivo_fermo IS NOT NULL)
         UNION ALL
@@ -47,11 +50,14 @@ WITH base AS (
             q.data AS data_riferimento,
             sdr.codice_interno AS stato_codice_interno,
             sdr.codice AS stato_codice,
-            sdr.fase
+            sdr.fase,
+            q.reso_anno AS anno,
+            NULL::character varying(8) AS serie,
+            q.reso_progressivo AS progressivo
            FROM ((vendite.vw_resi_da_riconsegnare q
              JOIN vendite.resi r2 ON ((r2.id = q.reso_id)))
              JOIN config.stati_doc_reso sdr ON ((sdr.id = r2.stato_doc_reso_id)))
-          GROUP BY q.reso_id, q.reso_uid, q.reso_numero, q.data, q.destinatario_denominazione, q.emittente_fiscale_id, sdr.codice_interno, sdr.codice, sdr.fase
+          GROUP BY q.reso_id, q.reso_uid, q.reso_numero, q.reso_anno, q.reso_progressivo, q.data, q.destinatario_denominazione, q.emittente_fiscale_id, sdr.codice_interno, sdr.codice, sdr.fase
         UNION ALL
          SELECT 'RESO_VENDITA'::character varying AS area,
             script.fn_mese_di(a.data) AS competenza_mese,
@@ -67,12 +73,15 @@ WITH base AS (
             a.data AS data_riferimento,
             sdr.codice_interno AS stato_codice_interno,
             sdr.codice AS stato_codice,
-            sdr.fase
+            sdr.fase,
+            a.reso_anno AS anno,
+            NULL::character varying(8) AS serie,
+            a.reso_progressivo AS progressivo
            FROM ((vendite.vw_resi_da_accreditare a
              JOIN vendite.resi r3 ON ((r3.id = a.reso_id)))
              JOIN config.stati_doc_reso sdr ON ((sdr.id = r3.stato_doc_reso_id)))
           WHERE ((a.etichetta)::text = 'DOVUTA'::text)
-          GROUP BY a.reso_id, a.reso_uid, a.reso_numero, a.data, a.destinatario_denominazione, a.emittente_fiscale_id, sdr.codice_interno, sdr.codice, sdr.fase
+          GROUP BY a.reso_id, a.reso_uid, a.reso_numero, a.reso_anno, a.reso_progressivo, a.data, a.destinatario_denominazione, a.emittente_fiscale_id, sdr.codice_interno, sdr.codice, sdr.fase
         )
  SELECT b.area,
     b.competenza_mese,
@@ -92,7 +101,10 @@ WITH base AS (
     b.stato_codice_interno,
     b.stato_codice,
     b.fase,
-    s_ef.ragione_sociale_completa AS emittente_ragione_sociale
+    s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+    b.anno,
+    b.serie,
+    b.progressivo
    FROM ((((base b
      LEFT JOIN config.motivi_fermo mf ON ((((mf.codice_interno)::text = (b.motivo_fermo)::text) AND (mf.attivo IS TRUE))))
      LEFT JOIN anagrafiche.emittenti_fiscali ef ON ((ef.id = b.emittente_fiscale_id)))

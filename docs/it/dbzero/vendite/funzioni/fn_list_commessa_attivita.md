@@ -30,6 +30,8 @@ DECLARE
     v_tipo_movimento  vendite.commesse_attivita.tipo_movimento%TYPE;
     v_order_col       text;
     v_order_dir       text;
+    -- la clausola intera, col verso e i vuoti: una lettura del CASE chiuso
+    v_order_by        text;
 BEGIN
     IF p_commessa_id IS NULL OR p_commessa_id <= 0 THEN
         PERFORM script.fn_log_and_raise_error('vendite', 'fn_list_commessa_attivita', 'E_PARAMETRO_INVALIDO',
@@ -96,6 +98,8 @@ BEGIN
         -- 2026-10-21: la colonna «Tipo origine» mostra l'etichetta
         -- della sorgente, non piu' il suo codice.
         WHEN 'sorgente_etichetta'        THEN 's.etichetta'
+        -- L'«Origine» mescola documenti di tipo diverso e non e' una
+        -- colonna sola: la sua chiave e' composta sotto.
         WHEN 'sorgente_documento_numero' THEN 'ref.documento_numero'
         WHEN 'gruppo_key'                THEN 'grp.gruppo_key'
         ELSE NULL
@@ -112,6 +116,30 @@ BEGIN
 
     v_order_dir := CASE WHEN lower(btrim(COALESCE(p_order_dir, 'asc'))) = 'desc'
                         THEN 'DESC' ELSE 'ASC' END;
+
+    -- NULLS LAST ESPLICITO in tutti e due i versi: chi ordina per una
+    -- colonna vuole vedere per prime le righe che quel valore ce l'hanno.
+    -- Su DESC il default di PostgreSQL e' l'opposto.
+    v_order_by := format('%s %s NULLS LAST', v_order_col, v_order_dir);
+
+    -- ⭐ L'«Origine» si ordina per tipo, poi per anno, serie e progressivo,
+    --   poi per il testo: il testo da solo mette «1000» prima di «999»
+    --   quando le cifre del registro aumentano. Il testo ordina fra loro i
+    --   documenti che un registro non ce l'hanno.
+    -- ⚠️ Prima di tutto chi il numero ce l'ha: un tipo senza numero (un
+    --   consumo) salirebbe in testa col suo codice.
+    -- ⚠️ Il CASE: un ROW con dentro dei vuoti per PostgreSQL non e' vuoto,
+    --   e NULLS LAST non lo vedrebbe.
+    -- La terna si cerca qui e non in un join: costa solo a chi la chiede.
+    IF v_order_col = 'ref.documento_numero' THEN
+        v_order_by := format($o$(ref.documento_numero IS NULL),
+                   s.codice_interno %1$s NULLS LAST,
+                   (SELECT CASE WHEN n.progressivo IS NOT NULL
+                                THEN ROW(n.anno, COALESCE(n.serie, ''), n.progressivo) END
+                      FROM vendite.fn_get_documento_progressivo(s.codice_interno, ref.documento_id) n
+                   ) %1$s NULLS LAST,
+                   ref.documento_numero %1$s NULLS LAST$o$, v_order_dir);
+    END IF;
 
     IF NOT EXISTS (SELECT 1 FROM vendite.commesse c WHERE c.id = p_commessa_id) THEN
         PERFORM script.fn_log_and_raise_error('vendite', 'fn_list_commessa_attivita', 'E_VALORE_MANCANTE',
@@ -131,12 +159,6 @@ BEGIN
     -- parametro: i valori restano parametri veri (USING).
     -- Tiebreak ca.id: senza, righe con la stessa chiave possono
     -- scambiarsi fra una pagina e l'altra.
-    -- ⚠️ NULLS LAST ESPLICITO, e non solo sul DESC: chi ordina per
-    -- una colonna vuole vedere per prime le righe che quel valore
-    -- ce l'hanno. Su ASC e' gia' il default di PostgreSQL, su DESC
-    -- e' l'opposto — scriverlo per entrambi i versi evita che
-    -- l'ordinamento si comporti in due modi diversi a seconda
-    -- della freccia.
     -- ℹ️ Il filtro nuovo e' $7, in CODA ai placeholder e non al suo
     -- posto logico: rinumerare $5/$6 per infilarlo in mezzo e'
     -- esattamente il tipo di modifica che si sbaglia in silenzio.
@@ -222,16 +244,16 @@ BEGIN
            AND ($3 IS NULL OR ca.stato_approvazione = $3)
            AND ($4 IS NULL OR ca.competenza_mese = $4)
            AND ($7 IS NULL OR ca.tipo_movimento = $7)
-         ORDER BY %s %s NULLS LAST, ca.id
+         ORDER BY %s, ca.id
          LIMIT $5 OFFSET $6
-    $q$, v_order_col, v_order_dir)
+    $q$, v_order_by)
     USING p_commessa_id, p_stato_emissione, p_stato_approvazione,
           v_competenza_mese, p_limit, p_offset, v_tipo_movimento;
 END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_list_commessa_attivita(p_commessa_id bigint, p_stato_emissione character varying, p_stato_approvazione character varying, p_competenza_mese date, p_limit integer, p_offset integer, p_order_by text, p_order_dir text, p_tipo_movimento character varying)
-IS 'Elenco paginato delle attivita'' di una commessa, con whitelist chiusa di ordinamento e fail-loud sul nome fuori whitelist. Rev 2026-08-16 (richiesta BE): porta a valle tre informazioni che si fermavano al database. (1) `fatturata_il` = vendite.fatture_righe.data_insert, cioe'' quando la riga e'' stata PORTATA in fattura — NON `data_update`, che e'' «ultimo aggiornamento» e oggi coincide solo per coincidenza: misurato il 2026-08-16, 10 righe su 37 gia'' divergono, e basta un riallineamento di prezzo dopo la fatturazione perche'' l''etichetta menta. (2) `fattura_id`, `fattura_numero`, `fattura_stato`: il documento su cui navigare, preso con un LATERAL ordinato + LIMIT 1 e non con una join nuda, perche'' il rapporto 1:1 fra attivita'' e riga di fattura e'' una fotografia e non un vincolo — con una join, una fatturazione parziale raddoppierebbe le righe della lista. (3) `sorgente_uid`, `sorgente_area` e `sorgente_documento_id` per l''azione «apri documento sorgente». ⚠️ Il booleano `fatturata` resta calcolato sull''EXISTS in vendite.attivita_fatturabili, che NON ha RLS, e non deriva dalla join: vendite.fatture ce l''ha, e chi non vede la fattura leggerebbe «da fatturare» una riga gia'' fatturata. Cosi'' invece legge fatturata = true con le colonne del documento a NULL: sa che e'' fatturata e sa di non poterci navigare. Rev 2026-08-16 (sera): ORDER BY con NULLS LAST esplicito in ENTRAMBI i versi (sul DESC PostgreSQL mette i NULL in testa, quindi le righe mai fatturate finivano prime). ⭐ Rev 2026-08-20 (richiesta BE, punto 2): la PROVENIENZA della riga arriva a valle, perche'' il documento di fattura si separa per gruppo fatturabile e «da dove viene la riga» e'' il criterio con cui la fattura nasce — a video l''unica traccia era `segment_key`, una chiave tecnica. Cinque colonne additive: `tipo_movimento`, `articolo_codice` e `articolo_descrizione`, `sorgente_documento_numero` (dal resolver unico fn_get_sorgente_documento_ref) e `gruppo_key`. 🔴 La quinta esiste per una misura: le righe RETTIFICA e ONERE sono SOURCELESS per progetto — 9 su 98 il 2026-08-20, cioe'' il 100% delle righe di nota di credito — quindi `sorgente_*` e'' vuoto esattamente sulle righe per cui la colonna e'' stata chiesta, e il loro gruppo fatturabile e'' `MAN:<commessa_id>`, non il DDT. ⭐ Rev 2026-08-20 (richiesta BE, seconda mandata): filtro `p_tipo_movimento` (NULL/vuoto = tutti i movimenti). Nasce dalla colonna: resa visibile «Movimento», il passo dopo e'' isolarla — «fammi vedere solo le rettifiche» — e su una commessa vera sono una manciata di righe dentro centinaia. Un valore fuori vocabolario SOLLEVA E_PARAMETRO_INVALIDO e non filtra a vuoto: una lista vuota si legge come «non c''e'' niente», cioe'' il difetto si traveste da dato — stessa classe della freccia che non ordina. Tollera spazi e minuscole, come p_order_by e p_order_dir. ⚠️ I tre valori qui dentro sono una LETTURA del vocabolario: a enforcarlo e'' il CHECK chk_commesse_attivita_tipo_movimento sulla tabella, e non esiste una tabella-vocabolario per tipo_movimento. ⭐ Il parametro e'' il NONO, IN CODA dopo p_order_dir e non accanto agli altri tre filtri dove starebbe meglio a leggersi: una firma piu'' ordinata non vale la ricostruzione della catena di chi chiama, e appeso in fondo con un DEFAULT ogni chiamata POSIZIONALE esistente continua a funzionare identica. La posizione serve ai chiamanti, non alla logica. ⚠️ E'' comunque un DROP + CREATE: aggiungere un parametro crea un OVERLOAD, non sostituisce, e con otto parametri opzionali le due firme renderebbero ambigua ogni chiamata. La RETURNS TABLE non cambia. Rev 2026-10-20 (20261020-63, brief-db-grammatica-unica-documenti 2d, G-6): sorgente_area diventa sorgente_apribile (config.sorgenti.apribile): il documento d''origine si apre dal codice della sorgente (sorgente_codice), non piu'' dal plurale. Firma e RETURNS TABLE con %TYPE. Rev 2026-10-21 (20261021-20, brief-db-grammatica-unica-documenti, G-1): sorgente_codice esce, perche'' era config.sorgenti.codice, il nome che l''operatore puo'' cambiare. Il documento d''origine si apre da `sorgente_codice_interno`, il nome del tipo, l''unico protetto dal lock; la lista mostra `sorgente_etichetta` (in coda alla RETURNS TABLE), che e'' anche la chiave di ordinamento della colonna «Tipo origine».';
+IS 'Elenco paginato delle attivita'' di una commessa, con filtri su stato di emissione, stato di approvazione, mese di competenza e tipo di movimento. L''ordinamento e'' una whitelist chiusa: un nome che non c''e'', come un tipo di movimento fuori vocabolario, solleva E_PARAMETRO_INVALIDO. I vuoti stanno in fondo nei due versi e l''id fa da spareggio. sorgente_documento_numero si ordina per tipo di documento, poi per anno, serie e progressivo del registro (vendite.fn_get_documento_progressivo), poi per il testo. fatturata viene da vendite.attivita_fatturabili, che non ha RLS: chi non vede la fattura legge comunque che la riga e'' fatturata, con le colonne del documento vuote. fatturata_il e'' la nascita della riga di fattura, non l''ultimo aggiornamento. Il documento d''origine viene da script.fn_sorgente_documento e si apre da sorgente_codice_interno; sorgente_uid e'' il suo uid per ogni tipo. Una riga senza origine (rettifica, onere) ha vuote le colonne sorgente e gruppo_key MAN:<commessa>.';
 ```
 
 </div>

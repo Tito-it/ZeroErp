@@ -47,7 +47,10 @@ WITH righe AS (
     sdp.codice AS stato_codice,
     sdp.fase,
     s.ragione_sociale_completa AS cliente_display,
-    p.data AS data_riferimento
+    p.data AS data_riferimento,
+    NULL::smallint AS anno,
+    NULL::character varying(8) AS serie,
+    NULL::bigint AS progressivo
    FROM ((((vendite.vw_preventivi p
      JOIN config.stati_doc_preventivi sdp ON ((sdp.id = p.stato_doc_preventivo_id)))
      LEFT JOIN righe r ON ((r.preventivo_id = p.id)))

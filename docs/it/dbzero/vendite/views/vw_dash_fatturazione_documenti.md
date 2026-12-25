@@ -33,7 +33,10 @@ SELECT d.area,
     d.fase,
     d.cliente_display,
     d.data_riferimento,
-    s_ef.ragione_sociale_completa AS emittente_ragione_sociale
+    s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+    d.anno,
+    d.serie,
+    d.progressivo
    FROM (((( SELECT p.area,
             p.competenza_mese,
             p.documento_id,
@@ -52,7 +55,10 @@ SELECT d.area,
             p.stato_codice,
             p.fase,
             p.cliente_display,
-            p.data_riferimento
+            p.data_riferimento,
+            p.anno,
+            p.serie,
+            p.progressivo
            FROM vendite.vw_dash_fatturazione_preventivi p
         UNION ALL
          SELECT o.area,
@@ -73,7 +79,10 @@ SELECT d.area,
             o.stato_codice,
             o.fase,
             o.cliente_display,
-            o.data_riferimento
+            o.data_riferimento,
+            o.anno,
+            o.serie,
+            o.progressivo
            FROM vendite.vw_dash_fatturazione_ordini o
         UNION ALL
          SELECT f.area,
@@ -94,7 +103,10 @@ SELECT d.area,
             f.stato_codice,
             f.fase,
             f.cliente_display,
-            f.data_riferimento
+            f.data_riferimento,
+            f.anno,
+            f.serie,
+            f.progressivo
            FROM vendite.vw_dash_fatturazione_offerte f
         UNION ALL
          SELECT c.area,
@@ -115,7 +127,10 @@ SELECT d.area,
             c.stato_codice,
             c.fase,
             c.cliente_display,
-            c.data_riferimento
+            c.data_riferimento,
+            c.anno,
+            c.serie,
+            c.progressivo
            FROM vendite.vw_dash_fatturazione_contratti c
         UNION ALL
          SELECT m.area,
@@ -136,7 +151,10 @@ SELECT d.area,
             m.stato_codice,
             m.fase,
             m.cliente_display,
-            m.data_riferimento
+            m.data_riferimento,
+            m.anno,
+            m.serie,
+            m.progressivo
            FROM vendite.vw_dash_fatturazione_commesse m
         UNION ALL
          SELECT t.area,
@@ -157,7 +175,10 @@ SELECT d.area,
             t.stato_codice,
             t.fase,
             t.cliente_display,
-            t.data_riferimento
+            t.data_riferimento,
+            t.anno,
+            t.serie,
+            t.progressivo
            FROM vendite.vw_dash_fatturazione_ddt t) d
      LEFT JOIN anagrafiche.emittenti_fiscali ef ON ((ef.id = d.emittente_fiscale_id)))
      LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = COALESCE(d.emittente_soggetto_ruolo_id, ef.soggetto_ruolo_id))))

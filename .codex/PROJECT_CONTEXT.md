@@ -8,7 +8,7 @@
 > 2026-12-25 sono nell'archivio
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
-> Ultima revisione: 2026-12-25, dopo F1, F2 e F3 del progressivo dei documenti (applicate su dbdev, doc rigenerata, pgTAP verdi: `20261225-01 … -09` e `-14 … -21`; colonna `progressivo` su DDT, ordini, resi, commesse e distinte, scritta da chi numera; numero e progressivo non si cambiano più con un `UPDATE`, nemmeno in bozza, e con loro registro e anno della commessa, registro, anno e serie dell'ordine; otto viste di lista portano il progressivo; riparte la sessione DB da F4, le liste miste: `brief-db-progressivo-numerico-sui-documenti` §9 … §11).
+> Ultima revisione: 2026-12-26, dopo l'apply di F4 del progressivo dei documenti (F1 … F4 applicate, pgTAP verdi, `20261225-01 … -09` e `-14 … -33`; F4 sono le liste miste della dashboard e le righe di commessa per origine, D-PN-10; doc rigenerata; F5, guida e richiesta al BE/FE, fatta, senza changeSet; riparte il BE/FE: `brief-db-progressivo-numerico-sui-documenti` §5, §12, §13).
 > Ultima revisione: 2026-12-25, alla chiusura di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: `20261224-55 … -63` e due CSV applicati da Tid, scratch ricostruito da zero, pgTAP verdi, doc rigenerata, committato su richiesta di Tid; `script.fn_trova_indirizzo` cerca prima il tipo e poi il livello, `script.fn_resolve_indirizzo_slot` applica il ripiego dello slot, la fattura accetta il domicilio fiscale, il dettaglio della ricerca mostra la sede delle società, ritirate `fn_get_indirizzo`, `fn_get_indirizzo_by_soggetto` e `fn_get_indirizzi_by_ruolo`; al BE uno smoke da adeguare, non bloccante; riparte Tid col via a Q-S-17 e le due domande di Q-S-11: `brief-db-revisione-script` §5.6 e §5.7).
 > Ultima revisione: 2026-12-25, dopo il giro BE/FE che legge il giro DB sul recupero dei numeri (`20261224-64 … -83` applicati; committato su `dev/backend-tid`, rivisto con `/verifica`: `can_recuperare_numeri` e il filtro `recuperabile` sui registri, il pulsante «Recupera numeri» solo dove la procedura vale, `fatture_conservate` nell'esito dei tre reset, messaggi e conferme che dicono dove finisce la fattura non eliminata; test verdi anche sul database vero; collaudati a video da Tid «Recupera numeri» e i tre reset dopo un recupero; il `cleanup` dello smoke dei preventivi toglie le sole pratiche; pgTAP come applicazione eseguiti da Tid, tutti verdi; smoke dei preventivi verde; **brief chiuso**, il resto in `brief-db-be-correzione-fattura-numerata`: `brief-db-fattura-numerata-non-inviata` §13.11).
 > Ultima revisione: 2026-12-25, dopo K-20 del recupero dei numeri (committato su `dev/backend-tid`: la lista dei recuperi fatti lato BE/FE, cioè due rotte `GET /vendite/registri/recuperi-numeri/` ed `export/` con `lista_codice = vendite.recuperi_numeri`, `RecuperoNumeriRepository.list_recuperi` con whitelist e ricerca dichiarate e registrate nei presìdi, e il tab «Recuperi di numeri» di Tool fatturazione, col pulsante «Recupera numeri» che fa scegliere registro e contatore; test backend anche sul database provvisto, spec, lint, guard e `check_i18n_keys` verdi; non provata nel browser: `brief-db-fattura-numerata-non-inviata` §13.6 «Esito di K-20»).
@@ -227,8 +227,10 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   lettura per l'app (D-VS-9, applicata, `20261225-11 … -13`, §6.12); a DB S-5 in RLS (§6); sulle macchine il log di nginx
   che maschera i token (§7). Riparte il BE/FE.
 - 📝 **Il progressivo di un documento è un numero** (`work-in-progress/brief-db-progressivo-numerico-sui-documenti.md`):
-  D-PN-1 … D-PN-8 decise (Tid, 2026-12-24 e 2026-12-25); F1 e F2 applicate, `20261225-01 … -09` (§10); F3, le viste
-  di lista, applicata, `-14 … -21` (§11). Restano F4, F5 e il lato BE/FE. Riparte la sessione DB da F4.
+  D-PN-1 … D-PN-10 decise (Tid, 2026-12-24 … 2026-12-26); F1 e F2 applicate, `20261225-01 … -09` (§10); F3, le viste
+  di lista, applicata, `-14 … -21` (§11). F4, le liste miste, applicata,
+  `-22 … -33` (§12); F5, la guida e la richiesta al BE/FE, fatta (§13). Resta il lato BE/FE (§5). Riparte
+  il BE/FE.
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 

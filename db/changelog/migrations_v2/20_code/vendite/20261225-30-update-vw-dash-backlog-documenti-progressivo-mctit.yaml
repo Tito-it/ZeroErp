@@ -1,0 +1,143 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vw_dash_backlog_documenti: IL PROGRESSIVO PER ORDINARE LE LISTE MISTE
+#   Brief: brief-db-progressivo-numerico-sui-documenti §9, F4 (D-PN-7, Tid 2026-12-25).
+#   + anno, serie e progressivo del documento; sui due rami dei resi quelli del reso.
+#   Va dopo il 20261225-28. Sui resi le porta la coda (20261225-14 e -18), e nel
+#   GROUP BY dipendono da reso_id: le righe restano le stesse.
+#
+#   Colonne in coda, CREATE OR REPLACE VIEW, security_invoker ripetuto: COMMENT
+#   della vista e GRANT restano. Corpo da pg_get_viewdef su dbdev, 2026-12-26.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261225-30-update-vw-dash-backlog-documenti-progressivo-mctit.yaml
+
+  - changeSet:
+      id: 20261225-30-update-vw-dash-backlog-documenti-progressivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.vw_dash_backlog_documenti: anno, serie e progressivo del documento; sui due rami dei resi quelli del reso, per ordinare la lista mista.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_dash_backlog_documenti WITH (security_invoker = on) AS
+               WITH base AS (
+                       SELECT d.area,
+                          d.competenza_mese,
+                          d.documento_id,
+                          d.documento_uid,
+                          d.codice,
+                          d.cliente_display,
+                          d.emittente_fiscale_id,
+                          d.emittente_soggetto_ruolo_id,
+                          d.valore_totale - d.valore_transitato AS valore_fermo,
+                          d.unita_totali - d.unita_transitate AS unita_ferme,
+                          d.motivo_fermo,
+                          d.data_riferimento,
+                          d.stato_codice_interno,
+                          d.stato_codice,
+                          d.fase,
+                          d.anno,
+                          d.serie,
+                          d.progressivo
+                         FROM vendite.vw_dash_fatturazione_documenti d
+                        WHERE d.motivo_fermo IS NOT NULL
+                      UNION ALL
+                       SELECT 'RESO_VENDITA'::character varying AS area,
+                          script.fn_mese_di(q.data) AS competenza_mese,
+                          q.reso_id AS documento_id,
+                          q.reso_uid::text AS documento_uid,
+                          q.reso_numero::text AS codice,
+                          q.destinatario_denominazione AS cliente_display,
+                          q.emittente_fiscale_id,
+                          NULL::bigint AS emittente_soggetto_ruolo_id,
+                          NULL::numeric AS valore_fermo,
+                          count(*)::integer AS unita_ferme,
+                          'RICONSEGNA_NON_ESEGUITA'::character varying AS motivo_fermo,
+                          q.data AS data_riferimento,
+                          sdr.codice_interno AS stato_codice_interno,
+                          sdr.codice AS stato_codice,
+                          sdr.fase,
+                          q.reso_anno AS anno,
+                          NULL::character varying(8) AS serie,
+                          q.reso_progressivo AS progressivo
+                         FROM vendite.vw_resi_da_riconsegnare q
+                           JOIN vendite.resi r2 ON r2.id = q.reso_id
+                           JOIN config.stati_doc_reso sdr ON sdr.id = r2.stato_doc_reso_id
+                        GROUP BY q.reso_id, q.reso_uid, q.reso_numero, q.reso_anno, q.reso_progressivo, q.data, q.destinatario_denominazione, q.emittente_fiscale_id, sdr.codice_interno, sdr.codice, sdr.fase
+                      UNION ALL
+                       SELECT 'RESO_VENDITA'::character varying AS area,
+                          script.fn_mese_di(a.data) AS competenza_mese,
+                          a.reso_id AS documento_id,
+                          a.reso_uid::text AS documento_uid,
+                          a.reso_numero::text AS codice,
+                          a.destinatario_denominazione AS cliente_display,
+                          a.emittente_fiscale_id,
+                          NULL::bigint AS emittente_soggetto_ruolo_id,
+                          NULL::numeric AS valore_fermo,
+                          count(*)::integer AS unita_ferme,
+                          'MERCE_RESA_GIA_FATTURATA'::character varying AS motivo_fermo,
+                          a.data AS data_riferimento,
+                          sdr.codice_interno AS stato_codice_interno,
+                          sdr.codice AS stato_codice,
+                          sdr.fase,
+                          a.reso_anno AS anno,
+                          NULL::character varying(8) AS serie,
+                          a.reso_progressivo AS progressivo
+                         FROM vendite.vw_resi_da_accreditare a
+                           JOIN vendite.resi r3 ON r3.id = a.reso_id
+                           JOIN config.stati_doc_reso sdr ON sdr.id = r3.stato_doc_reso_id
+                        WHERE a.etichetta::text = 'DOVUTA'::text
+                        GROUP BY a.reso_id, a.reso_uid, a.reso_numero, a.reso_anno, a.reso_progressivo, a.data, a.destinatario_denominazione, a.emittente_fiscale_id, sdr.codice_interno, sdr.codice, sdr.fase
+                      )
+               SELECT b.area,
+                  b.competenza_mese,
+                  b.documento_id,
+                  b.documento_uid,
+                  b.codice,
+                  b.cliente_display,
+                  b.emittente_fiscale_id,
+                  b.emittente_soggetto_ruolo_id,
+                  b.valore_fermo,
+                  b.unita_ferme,
+                  b.motivo_fermo,
+                  COALESCE(mf.classe, 'ANOMALIA'::character varying) AS classe,
+                  mf.azione,
+                  b.data_riferimento,
+                  (( SELECT script.fn_data_operativa() AS fn_data_operativa)) - b.data_riferimento AS anzianita_giorni,
+                  b.stato_codice_interno,
+                  b.stato_codice,
+                  b.fase,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
+                  b.anno,
+                  b.serie,
+                  b.progressivo
+                 FROM base b
+                   LEFT JOIN config.motivi_fermo mf ON mf.codice_interno::text = b.motivo_fermo::text AND mf.attivo IS TRUE
+                   LEFT JOIN anagrafiche.emittenti_fiscali ef ON ef.id = b.emittente_fiscale_id
+                   LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON sr_ef.id = COALESCE(b.emittente_soggetto_ruolo_id, ef.soggetto_ruolo_id)
+                   LEFT JOIN anagrafiche.soggetti s_ef ON s_ef.id = sr_ef.soggetto_id
+                WHERE COALESCE(mf.classe, 'ANOMALIA'::character varying)::text <> 'FISIOLOGICO'::text;
+
+              COMMENT ON COLUMN vendite.vw_dash_backlog_documenti.progressivo IS
+                  'Il numero nudo consegnato dal contatore del registro al documento della riga: con anno e serie dà l''ordine, che la stringa non dà quando le cifre del registro aumentano. Vuoto senza numero, o se il numero non viene dal registro. Vuoto anche per preventivi, offerte e contratti, che un registro non ce l''hanno.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: una vista non perde colonne con CREATE OR REPLACE, e colonne in
+              -- piu' in coda non cambiano chi la legge.
+              SELECT 1;

@@ -1,0 +1,91 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vw_dash_fatturazione_offerte: IL PROGRESSIVO PER ORDINARE LE LISTE MISTE
+#   Brief: brief-db-progressivo-numerico-sui-documenti §9, F4 (D-PN-7, Tid 2026-12-25).
+#   + le tre colonne, sempre vuote.
+#
+#   Colonne in coda, CREATE OR REPLACE VIEW, security_invoker ripetuto: COMMENT
+#   della vista e GRANT restano. Corpo da pg_get_viewdef su dbdev, 2026-12-26.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261225-24-update-vw-dash-fatturazione-offerte-progressivo-mctit.yaml
+
+  - changeSet:
+      id: 20261225-24-update-vw-dash-fatturazione-offerte-progressivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.vw_dash_fatturazione_offerte: le tre colonne, sempre vuote, per ordinare la lista mista.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_dash_fatturazione_offerte WITH (security_invoker = on) AS
+               SELECT 'OFFERTA_COMMERCIALE'::character varying AS area,
+                  script.fn_mese_di(o.validita_dal) AS competenza_mese,
+                  o.id AS documento_id,
+                  o.uid::text AS documento_uid,
+                  o.codice,
+                  o.emittente_fiscale_id,
+                  NULL::bigint AS emittente_soggetto_ruolo_id,
+                  NULL::numeric AS valore_totale,
+                  NULL::numeric AS valore_transitato,
+                  1 AS unita_totali,
+                      CASE
+                          WHEN ct.vivo OR fo.vivo THEN 1
+                          ELSE 0
+                      END AS unita_transitate,
+                  ct.vivo OR fo.vivo AS is_transitato,
+                  COALESCE(sdo.esito::text = 'NEGATIVO'::text, false) AS is_abortito,
+                      CASE
+                          WHEN COALESCE(sdo.esito::text = 'NEGATIVO'::text, false) THEN NULL::text
+                          WHEN ct.vivo OR fo.vivo THEN NULL::text
+                          WHEN ct.esiste OR fo.esiste THEN 'FIGLIO_ABORTITO'::text
+                          WHEN sdo.iniziale THEN 'DOC_BOZZA'::text
+                          WHEN sdo.emissione THEN 'IN_ATTESA_ACCETTAZIONE'::text
+                          ELSE 'SENZA_FIGLIO'::text
+                      END::character varying AS motivo_fermo,
+                  sdo.codice_interno AS stato_codice_interno,
+                  sdo.codice AS stato_codice,
+                  sdo.fase,
+                  s.ragione_sociale_completa AS cliente_display,
+                  o.data AS data_riferimento,
+                  NULL::smallint AS anno,
+                  NULL::character varying(8) AS serie,
+                  NULL::bigint AS progressivo
+                 FROM vendite.offerte_commerciali o
+                   JOIN config.stati_doc_offerte sdo ON sdo.id = o.stato_doc_offerta_id
+                   CROSS JOIN LATERAL ( SELECT count(*) > 0 AS esiste,
+                          COALESCE(bool_or(NOT c.is_abortito_snapshot), false) AS vivo
+                         FROM vendite.contratti c
+                           JOIN config.sorgenti so_c ON so_c.id = c.sorgente_tipo_id AND so_c.codice_interno::text = 'OFFERTA_COMMERCIALE'::text
+                        WHERE c.sorgente_id = o.id OR c.sorgente_uid = o.uid) ct
+                   CROSS JOIN LATERAL ( SELECT count(*) > 0 AS esiste,
+                          COALESCE(bool_or(sdor.esito::text IS DISTINCT FROM 'NEGATIVO'::text), false) AS vivo
+                         FROM vendite.ordini od
+                           JOIN config.sorgenti so_o ON so_o.id = od.sorgente_tipo_id AND so_o.codice_interno::text = 'OFFERTA_COMMERCIALE'::text
+                           JOIN config.stati_doc_ordini sdor ON sdor.id = od.stato_doc_ordine_id
+                        WHERE od.sorgente_id = o.id OR od.sorgente_uid = o.uid) fo
+                   LEFT JOIN anagrafiche.istanze_utilities iu ON iu.id = o.istanza_utility_id
+                   LEFT JOIN anagrafiche.soggetti s ON s.id = iu.soggetto_id;
+
+              COMMENT ON COLUMN vendite.vw_dash_fatturazione_offerte.progressivo IS
+                  'Sempre vuoto: l''offerta prende il codice dal catalogo dei formati, non da un registro. La colonna c''è perché l''unione dei documenti la chiede a ogni ramo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: una vista non perde colonne con CREATE OR REPLACE, e colonne in
+              -- piu' in coda non cambiano chi la legge.
+              SELECT 1;

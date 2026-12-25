@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_competenza_gruppi`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,6 +17,7 @@
 > * [vendite.fn_build_gruppo_fatturabile_key](/dbzero/vendite/funzioni/fn_build_gruppo_fatturabile_key) — la forma della chiave di gruppo
 > * [vendite.fn_get_sorgente_documento_ref](/dbzero/vendite/funzioni/fn_get_sorgente_documento_ref) — **da qui** vengono `riferimento` e `documento_id`
 > * [script.fn_sorgente_documento_da_chiave](/dbzero/script/funzioni/fn_sorgente_documento_da_chiave) — il ponte delle chiavi in testo, su cui quella è scritta
+> * [vendite.fn_get_documento_progressivo](/dbzero/vendite/funzioni/fn_get_documento_progressivo) — anno, serie e progressivo del documento, per ordinare
 > * [anagrafiche.fn_soggetto_da_verificare_del_billing_account_visibile](/dbzero/anagrafiche/funzioni/fn_soggetto_da_verificare_del_billing_account_visibile) — il soggetto da verificare del conto di fatturazione: il nucleo INVOKER della regola, che la vista chiama
 > * [anagrafiche.fn_soggetto_da_verificare_del_billing_account](/dbzero/anagrafiche/funzioni/fn_soggetto_da_verificare_del_billing_account) — la porta DEFINER della stessa regola, quella del cancello
 > * [script.fn_check_fattura_emettibile](/dbzero/script/manual/fn_check_fattura_emettibile) — il cancello della fattura, che il motivo `SOGGETTO_DA_VERIFICARE` annuncia
@@ -158,6 +159,22 @@ produce per un documento che esiste.
 | `ha_oneri` | difensivo: un gruppo dovrebbe essere interamente ONERE o interamente NORMALE |
 | `stadio` | nel GROUP BY, vedi sopra |
 | `commessa_anno` · `commessa_progressivo` | per ordinare per commessa. Stanno nel GROUP BY accanto a `commessa_id`, da cui dipendono: i gruppi restano gli stessi. ⚠️ Non ordinano `riferimento`, che nomina il documento |
+| `riferimento_anno` · `riferimento_serie` · `riferimento_progressivo` | per ordinare per `riferimento`: vedi sotto |
+
+---
+
+### Per ordinare per `riferimento`
+
+`riferimento` è un testo che nomina documenti di tipo diverso: si ordina per `tipo_gruppo`, poi per
+(`riferimento_anno`, `riferimento_serie`, `riferimento_progressivo`), poi per il testo.
+
+**Le tre colonne seguono la stessa scala del testo.** Se `riferimento` è il numero del documento, sono del
+documento; se ripiega sul codice della commessa, sono della commessa. Un preventivo ha il numero ma non un
+registro: le tre colonne restano vuote, e non prendono quelle della commessa.
+
+La terna del documento la dà
+[`vendite.fn_get_documento_progressivo`](/dbzero/vendite/funzioni/fn_get_documento_progressivo), che copre tutte le
+famiglie di registro con una pagina: il guard della sorgente ammette ogni tipo di documento.
 
 ---
 
@@ -299,6 +316,7 @@ passerebbe a vuoto sempre.
 * 2026-12-08 — il secondo motivo del blocco, `SOGGETTO_DA_VERIFICARE`, col bersaglio
   `emissione_blocco_soggetto_id` (brief-db-accessi-area-clienti, R-F-2).
 * 2026-12-25 — anno e progressivo della commessa (brief-db-progressivo-numerico-sui-documenti, F3).
+* 2026-12-26 — anno, serie e progressivo di ciò che `riferimento` nomina (stesso brief, F4).
 
 ---
 

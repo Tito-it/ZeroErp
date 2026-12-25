@@ -1,9 +1,9 @@
 # Brief DB — Il progressivo di un documento è un numero, la stringa è il suo vestito
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo l'apply di F3
+## ⏭️ Chi riparte — aggiornato al 2026-12-26, dopo l'apply di F4
 
-**Riparte: la sessione DB** da F4, le liste miste (§9), col via di Tid. F1, F2 e F3 sono applicate, coi pgTAP verdi e la
-doc rigenerata (2026-12-25).
+**Riparte: il team BE/FE** (`dev/backend-tid`) con la richiesta del §5. F1, F2, F3 e F4 sono applicate coi pgTAP verdi, F5 non
+ha changeSet.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -14,8 +14,15 @@ doc rigenerata (2026-12-25).
 | 4b | ✅ Tid | `20261225-01 … -09` applicati, pgTAP verdi, verifica fatta, doc rigenerata, 2026-12-25 | §10.3 | — |
 | 4c | ✅ sessione DB | F3 scritta e provata sullo scratch, 2026-12-25 | §11 | — |
 | 4d | ✅ Tid | `20261225-14 … -21` applicati, pgTAP verdi, verifica fatta, doc rigenerata, 2026-12-25 | §11.3 | — |
-| 4e | sessione DB (`dev/db-tid`) | F4, F5 | §9 | — |
-| 5 | team BE/FE (`dev/backend-tid`) | Le whitelist di ordinamento passano dalla stringa al progressivo | §5, corretto dal §8.4 | 4e, applicato |
+| 4e | ✅ sessione DB | F4 scritta e provata sullo scratch, 2026-12-26 | §12 | — |
+| 4e-bis | ✅ Tid | D-PN-9, la serie nelle liste miste, 2026-12-26 | §12.2 | — |
+| 4e-ter | ✅ sessione DB | Revisione di F4 e F5 (`/verifica-db`), 2026-12-26 | §14 | — |
+| 4e-quater | ✅ Tid, sessione DB | D-PN-10, l'«Origine» nelle righe di una commessa: decisa e scritta, 2026-12-26 | §14.1 | — |
+| 4e-quinquies | ✅ sessione DB | Prove e revisione di `20261225-31 … -33` sullo scratch, 2026-12-26 | §14.1 | — |
+| 4f | ✅ Tid | `20261225-22 … -33` applicati, pgTAP verdi, verifica fatta, 2026-12-26 | §12.5 | — |
+| 4g | ✅ sessione DB | F5: guida, schede e richiesta definitiva al BE/FE, 2026-12-26 | §13, §5 | — |
+| 4h | ✅ Tid | Doc rigenerata, 2026-12-26 | §12.5 | — |
+| 5 | team BE/FE (`dev/backend-tid`) | Le whitelist di ordinamento passano dalla stringa al progressivo | §5 | — |
 | 6 | sessione DB | Archiviazione | §9, F6 | 5 |
 
 **Decisioni aperte di Tid:** nessuna.
@@ -116,33 +123,89 @@ forma è cambiata dopo il primo numero (le cifre aumentate), la stringa vecchia 
 reggere le due lunghezze. Un documento la cui stringa non si lascia leggere non si indovina: resta senza
 progressivo, si elenca e decide Tid caso per caso (D-PN-4).
 
-## 5. Che cosa cambia dopo nel backend (richiesta al team BE/FE, dopo l'apply)
+## 5. La richiesta al team BE/FE (definitiva, 2026-12-26)
 
-⚠️ **Corretto dal §8.4 (2026-12-25):** mancano quattro liste, e la forma `(anno, serie, progressivo)` coi vuoti ordina
-male.
+Riscritta in F5: assorbe il censimento del 2026-12-24, le correzioni del §8.4 e il §12.4. **Si parte dopo l'apply di F4**
+(passo 4f). Il censimento viene dai repository, in sola lettura: chi comincia rilancia la ricerca, perché l'elenco dice
+ciò che è stato trovato e non che non c'è altro.
 
-Censimento del 2026-12-24 (sola lettura). Sono tutte colonne ordinabili con un click sull'intestazione; nessuna
-lista parte ordinata per numero (ordini, DDT e resi partono dalla data).
+### 5.1 La regola
 
-| Lista | Chiave di ordinamento | File |
-| --- | --- | --- |
-| Ordini | `numero` | `backend/apps/vendite/db/ordini_repository.py` (`_ORDER_COLS_ORDINI`) |
-| DDT | `numero`, `ordine_origine_numero` | `backend/apps/vendite/db/ddt_repository.py` (`_ORDER_COLS_DDT`) |
-| Resi | `numero`, `ddt_origine_numero` | `backend/apps/vendite/db/resi_repository.py` (`_ORDER_COLS_RESI`) |
-| Resi da accreditare, resi da riconsegnare | `reso_numero`, `ddt_numero` | `backend/apps/vendite/db/resi_repository.py` (`_CODA_META`) |
-| Distinte contabili | `codice` | `backend/apps/pagamenti/db/pagamenti_repository.py` (`DISTINTE_SORT_COLUMNS`) |
-| Coda del riconciliatore, incassi da risolvere | `contabile_codice` | `backend/apps/pagamenti/db/pagamenti_repository.py` (`RIGHE_SORT_COLUMNS`, `INCASSI_DA_RISOLVERE_SORT_COLUMNS`) |
-| Liste di fatturazione e di commessa che portano la commessa | `commessa_codice` | `backend/apps/vendite/db/vendite_repository.py` (cinque whitelist) |
+Un click sull'intestazione di una colonna che mostra il numero di un documento ordina per **anno, serie e progressivo**,
+non per il testo. Le chiavi non cambiano (`numero`, `reso_numero`, `commessa_codice`…): cambia l'espressione dietro la
+chiave, quindi catalogo delle liste e frontend restano come sono.
 
-Ogni voce passa dall'espressione sul testo a quella sull'identità ordinabile (anno, serie, progressivo), con un
-test sul DB vero per lista: una colonna che la vista non espone è un 500 al primo click.
+```sql
+CASE WHEN v.progressivo IS NOT NULL
+     THEN ROW(v.anno, COALESCE(v.serie, ''), v.progressivo) END
+```
 
-Già a posto: le liste delle rate ordinano la fattura per `(numero, serie)`. Il frontend non ordina questi numeri
-lato client. `acquisti` non ha ancora liste nel backend.
+* **Il `CASE` serve.** Un `ROW` con dentro dei vuoti per PostgreSQL non è vuoto: senza, i documenti senza progressivo
+  uscirebbero per primi nel verso decrescente.
+* ⚠️ **I vuoti stanno in fondo in tutti e due i versi** (D-PN-3): `ASC NULLS LAST` e `DESC NULLS LAST`. Oggi
+  `sql_order_direction` non lo sa dire: dà `ASC NULLS FIRST`, e con `vuoto_massimo` `DESC NULLS FIRST`. Serve un modo di
+  dichiararlo per queste chiavi nel building block, non un `NULLS LAST` incollato a mano. Come, lo decide il BE.
+* **La serie** c'è solo su ordini e bolle; altrove il `ROW` è `(anno, progressivo)`.
+* L'espressione è la stessa in tutte le liste: è un building block (regola del 2).
 
-⚠️ **Limite del censimento:** lato DB sono state guardate solo le funzioni di `vendite` e `pagamenti` che la doc
-auto-generata riporta, e non è emerso nessun `ORDER BY` su questi numeri. Il censimento dei lettori lato DB
-(funzioni, viste, job che ordinano o confrontano la stringa) è della sessione DB.
+### 5.2 Le liste di un tipo solo
+
+| Lista | Chiave | Colonne da usare | File |
+| --- | --- | --- | --- |
+| Ordini | `numero` | `anno`, `serie`, `progressivo` | `ordini_repository.py`, `_ORDER_COLS_ORDINI` |
+| Bolle | `numero` | `anno`, `serie`, `progressivo` | `ddt_repository.py`, `_ORDER_COLS_DDT` |
+| Bolle | `ordine_origine_numero` | `ordine_origine_anno`, `_serie`, `_progressivo` | idem |
+| Resi | `numero` | `anno`, `progressivo` | `resi_repository.py`, `_ORDER_COLS_RESI` |
+| Resi | `ddt_origine_numero` | `ddt_origine_anno`, `_serie`, `_progressivo` | idem |
+| Resi da accreditare, da riconsegnare | `reso_numero` | `reso_anno`, `reso_progressivo` | `resi_repository.py`, `_CODA_META` |
+| Resi da accreditare, da riconsegnare | `ddt_numero` | `ddt_anno`, `ddt_serie`, `ddt_progressivo` | idem |
+| Distinte contabili | `codice` | `anno`, `progressivo` di `pagamenti.vendite_contabili` | `pagamenti_repository.py`, `DISTINTE_SORT_COLUMNS` |
+| Coda del riconciliatore | `contabile_codice` | `anno`, `progressivo` della distinta (alias `c`) | idem, `RIGHE_SORT_COLUMNS` |
+| Incassi da risolvere | `contabile_codice` | `contabile_anno`, `contabile_progressivo` | idem, `INCASSI_DA_RISOLVERE_SORT_COLUMNS` |
+| Competenza: attività, residui, commesse, gruppi | `commessa_codice` | `commessa_anno`, `commessa_progressivo` | `vendite_repository.py`, le quattro `DASH_COMPETENZA_*_SORT_COLUMNS` |
+| Gruppi di un lotto | `commessa_codice` | `commessa_anno`, `commessa_progressivo` | idem, `LOTTO_GRUPPI_SORT_COLUMNS` |
+
+I file di `vendite` stanno in `backend/apps/vendite/db/`, quello degli incassi in `backend/apps/pagamenti/db/`.
+
+### 5.3 Le liste che mescolano tipi diversi
+
+| Lista | Chiave | Tipo | Colonne | Dove |
+| --- | --- | --- | --- | --- |
+| Situazione aperta | `codice` | `area` | `anno`, `serie`, `progressivo` | `DASH_APERTO_SORT_COLUMNS` |
+| Backlog | `codice` | `area` | `anno`, `serie`, `progressivo` | `DASH_BACKLOG_SORT_COLUMNS` |
+| Gruppi della competenza | `riferimento` | `tipo_gruppo` | `riferimento_anno`, `_serie`, `_progressivo` | `DASH_COMPETENZA_GRUPPI_SORT_COLUMNS` |
+| Gruppi di un lotto | `riferimento` | `tipo_gruppo` | `riferimento_anno`, `_serie`, `_progressivo` | `LOTTO_GRUPPI_SORT_COLUMNS` |
+
+L'ordine è **tipo, poi l'espressione del §5.1, poi il testo** (D-PN-7, D-PN-9). Il testo ordina fra loro preventivi, offerte
+e contratti, che non hanno un registro. Il verso chiesto vale per tutti e tre, come nelle righe di una commessa (§14.1), che
+ordinano già così nel DB. Sono tre termini: non entrano in una sola coppia
+«colonna, verso», e un `ROW` unico rimetterebbe i vuoti al posto sbagliato.
+
+### 5.4 Dove è facile sbagliare
+
+* **L'ordinamento si applica fuori dalla query** nelle liste che passano da `query_paged_view` e `lista_paginata`: le
+  colonne nuove vanno anche nel `SELECT` interno, **in coda**, perché i cruscotti leggono le righe per posizione
+  (`row[3]`).
+* **Competenza, commesse:** la query raggruppa. `commessa_anno` e `commessa_progressivo` entrano nel `GROUP BY`; dipendono
+  da `commessa_id`, quindi le righe restano le stesse.
+* **Gruppi di un lotto** (`list_lotto_gruppi`): la query riduce la vista a una riga per gruppo con un `min()` per colonna.
+  Le tre colonne del riferimento **non si riducono una alla volta**: con due commesse sullo stesso gruppo uscirebbe una
+  terna di nessuno. Si prendono dalla stessa riga da cui viene `riferimento`. Quelle della commessa seguono
+  `commessa_codice`: solo se la commessa è una.
+* **Gli ordinamenti di partenza e gli spareggi che usano il testo**: `riferimento ASC` nei gruppi di un lotto,
+  `commessa_codice ASC` nelle attività e nei residui. Seguono la stessa regola.
+
+### 5.5 Che cosa si chiede anche
+
+1. **Censire chi scrive** `numero`, `codice`, `progressivo`, `registro_id`, `anno` o `serie` con un `UPDATE` su ordini, bolle,
+   resi, commesse e distinte: ora il database lo rifiuta con `E_CODICE_NON_MODIFICABILE`, anche in bozza (D-PN-6, D-PN-8).
+   Dalla sessione DB non ne è emerso nessuno.
+2. **Un test sul database vero per lista**: una colonna che la vista non espone è un 500 al primo click. Almeno uno con
+   le cifre aumentate (999 e 1000), un documento senza progressivo, e i due versi.
+3. **I manuali API** delle liste, dove dicono come si ordina per numero.
+
+Fuori perimetro: le liste delle rate, che ordinano già la fattura per numero e serie; preventivi, offerte, contratti e
+anagrafiche, che non hanno un registro.
 
 ## 6. Decisioni di Tid — prese il 2026-12-24, tutte come da proposta
 
@@ -155,10 +218,8 @@ auto-generata riporta, e non è emerso nessun `ORDER BY` su questi numeri. Il ce
 
 ## 7. Guida
 
-Alla chiusura la sessione DB aggiorna
-[numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md): §3 (l'avviso sulle lunghezze
-diverse diventa «l'ordine si chiede al progressivo») e §4 («tre modi di scrivere l'identità»: il progressivo c'è
-in tutte le famiglie del registro).
+✅ Fatta il 2026-12-26 (§13): [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §2.2, §4, §6.6 e
+§8.
 
 ## 8. Analisi critica della sessione DB (2026-12-25)
 
@@ -203,6 +264,8 @@ D-PN-4 parla della «forma del suo registro»: non copre chi un registro non ce 
 
 ### 8.4 Correzioni alla richiesta per il BE (§5)
 
+⚠️ **Assorbito dal §5** (2026-12-26): qui resta il perché.
+
 * **La forma dell'ordinamento.** Un `ROW` con dentro dei vuoti per PostgreSQL non è vuoto: con
   `(anno, serie, progressivo) DESC NULLS LAST` i documenti senza numero escono **per primi** (provato). La forma che
   regge è `CASE WHEN progressivo IS NOT NULL THEN ROW(anno, COALESCE(serie, ''), progressivo) END`: resta
@@ -214,6 +277,8 @@ D-PN-4 parla della «forma del suo registro»: non copre chi un registro non ce 
   (`DASH_COMPETENZA_GRUPPI_SORT_COLUMNS`) e dei gruppi di un lotto (`LOTTO_GRUPPI_SORT_COLUMNS`). Mescolano famiglie
   diverse: D-PN-7.
 * Il catalogo delle liste (`ui.lista_colonna`) **non cambia**: la chiave resta quella del numero scritto.
+
+⚠️ **Smentito dal §14.1 (2026-12-26):** una funzione c'è, `vendite.fn_list_commessa_attivita`.
 
 **Lettori lato DB:** nessuna funzione, vista o job ordina o confronta queste stringhe. Lo storico salva la riga in
 `jsonb`: nessuna colonna da aggiungere.
@@ -228,7 +293,7 @@ fuori perimetro.
 | --- | --- | --- |
 | D-PN-5 | I documenti del §8.3 che non si ricompongono (139 senza registro, 60 commesse) | **Progressivo vuoto**, per regola: quel numero non l'ha dato il registro. È D-PN-3 estesa, e la guida §6.6 («è storia, resta com'è») |
 | D-PN-6 | Si chiudono in questo giro i due difetti di classe A (§8.2, punti 2 e 3)? | **Sì.** Numero e progressivo non si cambiano mai con un `UPDATE` di chi chiama; sulla commessa si bloccano anche registro e anno. Resta ammesso l'`INSERT` con un numero da fuori, che lascia il progressivo vuoto |
-| D-PN-7 | Le quattro liste miste del §8.4 | **Dentro, come ultima fase DB (F4)**: ordinano per tipo di documento, poi anno e progressivo, poi codice. Lasciarle sul testo terrebbe il difetto proprio dove le famiglie si confrontano |
+| D-PN-7 | Le quattro liste miste del §8.4 | **Dentro, come ultima fase DB (F4)**: ordinano per tipo di documento, poi anno e progressivo, poi codice (⚠️ completata da D-PN-9, §12.2: dopo l'anno viene la serie). Lasciarle sul testo terrebbe il difetto proprio dove le famiglie si confrontano |
 
 ## 9. Piano di sviluppo
 
@@ -255,10 +320,10 @@ I numeri dei changeSet si prendono al momento di scrivere (F1 e F2 sono `2026122
     (sugli accrediti dalla funzione, §11.2);
   * `vw_incassi_da_risolvere`: anno e progressivo della distinta (distinte e coda del riconciliatore leggono la tabella);
   * `vw_dash_competenza_attivita`, `vw_dash_competenza_gruppi`: anno e progressivo della commessa.
-* [ ] **F4. Le liste miste** (D-PN-7): anno e progressivo nelle `vw_dash_fatturazione_*`, poi `_documenti`,
+* [x] **F4. Le liste miste** (D-PN-7; applicata il 2026-12-26; esito al §12): anno e progressivo nelle `vw_dash_fatturazione_*`, poi `_documenti`,
   `vw_dash_aperto_documenti`, `vw_dash_backlog_documenti`, e il documento dietro `riferimento` in
   `vw_dash_competenza_gruppi`. Vuoti per preventivi, offerte e contratti.
-* [ ] **F5. Prove e documentazione.** Un pgTAP nuovo, coi documenti costruiti dal test:
+* [x] **F5. Prove e documentazione** (2026-12-26; esito al §13). Un pgTAP nuovo, coi documenti costruiti dal test:
   * ogni famiglia numera e la stringa è il progressivo ricomposto;
   * dopo un aumento delle cifre, 999 viene prima di 1000 per progressivo e non per stringa;
   * una bozza ha il progressivo vuoto; un numero da fuori lo lascia vuoto;
@@ -367,3 +432,118 @@ tre viste, in un changeSet solo.
   dicevano cose superate, corrette: negli accrediti la bolla c'è sempre, nelle riconsegne il filtro è «merce rientrata».
 * **Revisione** (`/verifica-db`, 2026-12-25): i corpi degli otto changeSet, confrontati col catalogo di dbdev, differiscono
   solo per le colonne nuove; nessun lettore legge le viste per posizione o con `SELECT *`.
+
+## 12. Esito di F4 (2026-12-26, applicata)
+
+### 12.1 I file
+
+| File | Che cosa fa |
+| --- | --- |
+| `20261225-22 … -27` | I sei rami `vw_dash_fatturazione_*`: anno, serie e progressivo; vuoti per preventivi, offerte e contratti |
+| `20261225-28` | `vw_dash_fatturazione_documenti` |
+| `20261225-29`, `-30` | `vw_dash_aperto_documenti`, `vw_dash_backlog_documenti` (sui resi, quelli del reso) |
+| `20261225-31` | `vendite.fn_get_documento_progressivo`, il building block di D-PN-10 (§14.1) |
+| `20261225-32` | `vw_dash_competenza_gruppi`: `riferimento_anno`, `riferimento_serie`, `riferimento_progressivo` (era il `-31`) |
+| `20261225-33` | `fn_list_commessa_attivita`: l'«Origine» per tipo e progressivo (§14.1) |
+| `db/pgtap/vendite/test-progressivo-liste-miste-v1.sql` | Nuovo, 14 asserzioni |
+
+Tutte colonne in coda, con `CREATE OR REPLACE VIEW`. Le pagine `manual/` delle dieci viste sono aggiornate; dove
+nominavano le aree col plurale ritirato (`PREVENTIVI`), i filtri d'esempio e l'elenco dei valori sono corretti.
+
+### 12.2 Due scelte
+
+* **D-PN-9 (Tid, 2026-12-26): nelle liste miste ordini e bolle si raggruppano per serie, come nelle loro liste.**
+  Completa D-PN-7, che non nominava la serie: tipo, anno, serie, progressivo, codice. Per questo le viste la portano.
+* **Nei gruppi le tre colonne seguono il testo di `riferimento`**: del documento se il testo è il suo numero, della
+  commessa se ripiega sul suo codice. Sono coperte tutte le famiglie di registro che hanno una pagina, perché il guard
+  della sorgente ammette ogni tipo; il caso 3 del pgTAP ferma una famiglia nuova dimenticata.
+
+### 12.3 Che cosa è provato
+
+* Sullo scratch, da proprietario: il pgTAP nuovo è verde (12 su 12 allora, 14 su 14 con D-PN-10, §14.1). I 34 pgTAP che nominano queste viste, o ne controllano
+  forma e privilegi, non hanno rossi nuovi.
+* **Un vicolo cieco:** la prima forma dei gruppi, senza `LIMIT 1` sull'unione dei rami, faceva stimare cinque righe al
+  planner e cambiava il piano a valle. L'ha visto il caso 12 di
+  `test-vw-dash-competenza-gruppi-soggetto-da-verificare-v1`.
+* Su dbdev, come applicazione, con viste temporanee in `ROLLBACK` (2026-12-26): nelle quattro viste che il BE legge le righe
+  e i valori di prima sono identici, e ogni progressivo compare nel suo testo. Il tempo dei gruppi non cambia.
+* **I pgTAP del dopo apply:** i sei che nominano `fn_list_commessa_attivita` (§14.1), `vendite/test-srf-una-riga-rows-v1`,
+  `vendite/test-progressivo-liste-miste-v1`, `vendite/test-progressivo-liste-v1`, i cinque
+  `vendite/test-vw-dash-competenza*`, `vendite/test-vw-dash-fatturazione-v1`, `vendite/test-vw-dash-aperto-v1`,
+  `vendite/test-vw-dash-backlog-v1`, `vendite/test-vw-dash-backlog-resi-v1`, `rls/test-rls-viste-security-invoker`,
+  `dbops/test-viste-app-solo-select-v1`.
+* **Guide:** `scripts/guide_coinvolte.py` sulle quattro viste che il BE legge non trova guide (⚠️ una c'è, §14.2); la sola nota di dominio,
+  `anagrafiche/_soggetto-da-verificare`, è coerente (il motivo del blocco non cambia).
+
+### 12.4 Per il BE
+
+⚠️ **Assorbito dal §5** (2026-12-26).
+
+* **L'ordine delle liste miste:** tipo (`area`, o `tipo_gruppo` nei gruppi), poi la forma del §8.4 su anno, serie e
+  progressivo, poi il testo. Il testo ordina i documenti senza registro.
+* **I gruppi di un lotto** (`list_lotto_gruppi`) riducono la vista a una riga per gruppo con un `min()` per colonna. Le
+  tre colonne non si riducono una alla volta: con due commesse sullo stesso gruppo uscirebbe una terna di nessuno. Si
+  prendono tutte dalla stessa riga da cui viene `riferimento`.
+
+### 12.5 Dopo l'apply (2026-12-26)
+
+* I dodici changeSet `20261225-22 … -33` risultano eseguiti su dbdev e sullo scratch. Riletti dal catalogo: la funzione
+  `vendite.fn_get_documento_progressivo` c'è, la vista dei gruppi porta le tre colonne del riferimento, la lista delle righe di
+  commessa usa la funzione.
+* pgTAP verdi e verifica fatta, da Tid in un'altra sessione.
+* Doc rigenerata.
+
+## 13. Esito di F5 (2026-12-26)
+
+Nessun changeSet.
+
+* **Le prove** elencate in F5 c'erano già: le ha scritte F1/F2 in `test-progressivo-documenti-v1` (23 casi), presidio derivato
+  dalle famiglie compreso (caso 1). F3 e F4 hanno aggiunto le liste.
+* **La guida della numerazione:** l'ordine si chiede al progressivo (§2.2); una sezione nuova dice che cos'è, chi lo scrive,
+  che non si cambia e quando è vuoto (§4); i documenti di prima dei registri lo hanno vuoto (§6.6); la colonna non è quella
+  scartata (§8). Il §4 diceva che solo la distinta accetta un numero da fuori: lo accettano anche ordini, bolle e resi.
+* **Le schede** di `vendite.famiglie_documento` e `config.sistema_codici`: chi porta una famiglia nuova sui registri trova il
+  progressivo fra i passi.
+* **La richiesta al BE/FE** è il §5, riscritto. Rispetto al censimento di partenza nomina anche il building block della
+  direzione, che oggi non sa mettere i vuoti in fondo nei due versi, e le query che riducono o raggruppano.
+
+## 14. Revisione di F4 e F5 (2026-12-26, `/verifica-db`)
+
+### 14.1 D-PN-10: un lettore saltato
+
+`vendite.fn_list_commessa_attivita`, le righe di una commessa, ordina la colonna «Origine» (`sorgente_documento_numero`) per
+`ref.documento_numero`, cioè per testo. È una lista mista come quelle di D-PN-7: nella stessa commessa stanno righe di
+ordini, bolle, resi e preventivi. L'ordinamento è dentro la funzione, quindi il BE da solo non lo può correggere. Il
+censimento del §5 non la nomina e il §8.4 diceva che un lettore così non c'era.
+
+**Decisa da Tid il 2026-12-26: dentro questo giro, prima dell'apply.** Fatto:
+
+* **`20261225-31`, il building block** `vendite.fn_get_documento_progressivo`: dal tipo di sorgente e dall'id dà anno, serie e
+  progressivo. La vista dei gruppi, che ricavava la terna da sé, ora lo legge. La vista è passata al numero `-32`, perché
+  una vista risolve la funzione quando nasce.
+* **`20261225-33`, la funzione** ordina l'«Origine» per tipo, terna, testo; le righe senza numero in fondo nei due versi, e il
+  verso vale per tutti i termini. Le altre colonne ordinano come prima. Firma e colonne non cambiano: niente da fare nel BE.
+* **pgTAP:** i casi 13 e 14 di `test-progressivo-liste-miste-v1`, col nono e il decimo ordine a cavallo dell'aumento delle
+  cifre; il caso 6 di `test-srf-una-riga-rows-v1`.
+* **Il censimento, rifatto sul catalogo delle liste** (le colonne ordinabili che nominano un documento): non ne manca altro.
+* **Provato e rivisto** (`/verifica-db`, 2026-12-26), sullo scratch, da proprietario: l'estratto dei dodici changeSet gira per
+  intero e 17 pgTAP non hanno rossi nuovi, quello di F4 14 su 14. La vista dei gruppi cambia solo per le tre colonne e il
+  join al building block; il corpo della funzione, confrontato col vivo, solo per l'ordinamento dell'«Origine».
+* I casi 13 e 14 costruiscono anche un **ordine numerato da fuori**, senza progressivo: sta dopo gli altri ordini nei due
+  versi. Senza il `CASE` attorno al `ROW` il caso 14 è rosso.
+
+I sei pgTAP che nominano la funzione: `test-fn-list-commessa-attivita-v1`, `-provenienza-v1`, `-sorgente-codice-interno-v1`,
+`test-lista-commessa-attivita-fatturata-v1`, `test-sorgente-commesse-attivita-v1`, `test-motivo-non-fatturata-v1`.
+
+### 14.2 Che cosa è stato controllato
+
+* **I corpi:** le definizioni delle dieci viste, prima e dopo l'estratto sullo scratch, differiscono solo per le colonne nuove
+  e per i `GROUP BY` che le portano. `security_invoker`, permessi e commenti di vista restano.
+* **I pgTAP:** 24 file, con e senza l'estratto, da proprietario: nessun rosso nuovo, quello di F4 12 su 12.
+* **I tempi su dbdev** del §12.3 non sono stati rimisurati.
+* **Guide:** [cruscotti-fatturazione](../../guide/cruscotti-fatturazione.md) descrive queste viste e
+  `scripts/guide_coinvolte.py` non la trova, perché le nomina senza schema e con link a `manual/`. Esito: **indietro** sui nomi
+  delle aree, ancora al plurale ritirato il 2026-10-20, corretta; coerente sul resto (gli ordini di partenza vanno per
+  anzianità). [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §4 non diceva che anche la
+  serie dell'ordine è bloccata (D-PN-8): corretta.
+* **Scheda** di `vw_dash_fatturazione_ddt`: diceva 19 colonne in un punto e 22 in un altro. Sono 22.

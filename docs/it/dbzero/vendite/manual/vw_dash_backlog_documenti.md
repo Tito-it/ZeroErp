@@ -13,7 +13,7 @@ Rami resi (dal 2026-07-18):
 
 ---
 ### 🎯 Scopo Principale
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 **Lente 2 Backlog** (cruscotti fatturazione a due lenti): la lista dei
 **non-collegati azionabili** — cosa è fermo prima della commessa, da quanto, e
@@ -38,8 +38,8 @@ l'**azionabilità** (`classe` dalla lookup `config.motivi_fermo`).
 | **Conseguenze DL-7** | Contratti: dal 2026-10-31 `CANONE_NON_GENERATO` 🟠 e `CANONE_NON_GENERABILE` 🔴 (prima fuori: giudizio sospeso) · Offerte: solo `FIGLIO_ABORTITO` 🔴 e `IN_ATTESA_ACCETTAZIONE` 🔵 · Preventivi/Ordini/Commesse: il loro 🟠 |
 | **Anzianità (v1 proxy)** | `data_riferimento`: data documento (preventivi/ordini/offerte/DDT), l'addebito più vecchio che aspetta (contratti, mai dopo oggi), mese della riga (commesse), **data del reso** (area RESI). `anzianita_giorni = CURRENT_DATE - data_riferimento` |
 | `valore_fermo` / `unita_ferme` | `totale - transitato` (valore NULL per le aree a conteggi) |
-| **Area `RESI` — grana** | Una riga per **(reso × motivo)**, non per riga di reso né per documento. Un **reso misto** (parte da ri-spedire, parte a credito) ha davvero due cose in corso e compare **due volte**, ciascuna con la sua azione e la sua classe: è una **deroga dichiarata**, unica area in cui accade — non un doppione da de-duplicare |
-| **Area `RESI` — misura** | **A conteggi** (i resi non hanno importi): `valore_fermo` **NULL**, mai `0` — zero direbbe «valore nullo», NULL dice «non misurabile in euro». `unita_ferme` = numero di righe reso del motivo |
+| **Area `RESO_VENDITA` — grana** | Una riga per **(reso × motivo)**, non per riga di reso né per documento. Un **reso misto** (parte da ri-spedire, parte a credito) ha davvero due cose in corso e compare **due volte**, ciascuna con la sua azione e la sua classe: è una **deroga dichiarata**, unica area in cui accade — non un doppione da de-duplicare |
+| **Area `RESO_VENDITA` — misura** | **A conteggi** (i resi non hanno importi): `valore_fermo` **NULL**, mai `0` — zero direbbe «valore nullo», NULL dice «non misurabile in euro». `unita_ferme` = numero di righe reso del motivo |
 
 ---
 
@@ -109,6 +109,15 @@ perimetro-emittente §7, decisione 3). Il controllo automatico
 `dbops.vw_liste_multi_emittente_non_certificate` deve restare a zero righe.
 
 * Test: `db/pgtap/vendite/test-viste-dash-emittente-v1.sql`.
+
+---
+
+### Per ordinare per numero
+
+La lista mescola tipi di documento diversi: si ordina per `area`, poi per (`anno`, `serie`, `progressivo`),
+poi per `codice`. Sui due rami dei resi sono quelle del reso, con `serie` vuota.
+Le tre colonne sono vuote per preventivi, offerte e contratti, che non hanno un registro:
+fra loro ordina il codice.
 
 ---
 
