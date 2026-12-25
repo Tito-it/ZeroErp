@@ -538,7 +538,15 @@ export const useAuthStore = defineStore('auth', () => {
   // ⛔ Nessuna scorciatoia per il SUPER_ADMIN (ritirata il 2026-12-21, Q-S-23 di
   //    brief-db-revisione-script): la mappa gli porta gia' TUTTO sulle aree
   //    accese, e un'area spenta, che nella mappa non c'e', e' chiusa anche a lui.
+  // ⚠️ `amm_software` NON e' un'area del catalogo (`config.aree_funzionali` non
+  //    l'ha mai avuta): e' il dominio `adminOnly`, e il suo cancello e' essere
+  //    SUPER_ADMIN, come nel backend (`AdminAPIView`). Cercato nella mappa non
+  //    c'e' mai: ritirata la scorciatoia, emittenti fiscali, accessi e famiglie
+  //    risultavano bloccati anche a lui (corretto il 2026-12-25).
   function getLivelloArea(schemaDb) {
+    if (DOMAINS.some(d => d.adminOnly && d.schemaDb === schemaDb)) {
+      return isSuperAdmin.value ? LIVELLO_ACCESSO.TUTTO : LIVELLO_ACCESSO.BLOCCATO
+    }
     return permessiArea.value[schemaDb] || LIVELLO_ACCESSO.BLOCCATO
   }
 

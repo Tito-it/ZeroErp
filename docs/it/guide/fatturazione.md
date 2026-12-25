@@ -840,6 +840,9 @@ a parte, il **recupero**.
 Il recupero ha due momenti: la **domanda** (che cosa si può liberare, e perché no) e il **gesto** che libera
 davvero (`vendite.fn_recupera_numeri_fatture`).
 
+Si parte dalla scheda del registro di numerazione: nella tabella dei contatori, chi ha il permesso trova «Recupera
+numeri» accanto a ogni contatore.
+
 La domanda si fa su un contatore (registro, anno, serie) e segue tre regole.
 
 * **Si libera una coda.** Dal numero scelto fino all'ultimo consegnato: mai un numero in mezzo, che lascerebbe un

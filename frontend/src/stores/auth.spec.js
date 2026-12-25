@@ -38,6 +38,8 @@ Indice test eseguiti:
     con più chiamate insieme una lettura sola; una lettura fallita lascia il profilo di prima
 16) la pagina torna in primo piano → rilegge, ma non due volte di seguito a pochi secondi
 17) il super admin segue la mappa del DB: un'area o un'azione che non c'è gli è chiusa (Q-S-23)
+19) il dominio riservato (`amm_software`) non è un'area della mappa: aperto al super admin,
+    chiuso agli altri
 */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -350,5 +352,16 @@ describe('il super admin e le mappe del DB (Q-S-23, brief-db-revisione-script)',
     expect(auth.isAreaBlocked('magazzino')).toBe(true)
     expect(auth.isActionAllowed('genera_fatture_lotti')).toBe(true)
     expect(auth.isActionAllowed('azione_ritirata')).toBe(false)
+  })
+})
+
+describe('il dominio riservato al super admin non è un\'area del catalogo', () => {
+  it('19) amm_software: aperto al super admin, chiuso agli altri, anche se la mappa non lo nomina', () => {
+    const auth = useAuthStore()
+    auth.user = { is_super_admin: true, permessi_area: { vendite: 'TUTTO' } }
+    expect(auth.isAreaBlocked('amm_software')).toBe(false)
+    expect(auth.isAreaReadonly('amm_software')).toBe(false)
+    auth.user = { is_super_admin: false, permessi_area: { vendite: 'TUTTO' } }
+    expect(auth.isAreaBlocked('amm_software')).toBe(true)
   })
 })

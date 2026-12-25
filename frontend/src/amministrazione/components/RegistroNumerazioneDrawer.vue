@@ -53,6 +53,7 @@ import { displayDate, oggiAziendale } from '../../core/utils/date'
 import { useLookup } from '../../core/composables/useLookup'
 import { DRAWER_WIDTH, FIELD_LENGTH, MANAGE_ICONS } from '../../core/constants'
 import {
+  AZIONE_RECUPERA_NUMERI_FATTURE,
   REGISTRO_CIFRE_MAX,
   REGISTRO_CIFRE_MIN,
   REGISTRO_POLITICA_DATA,
@@ -62,6 +63,9 @@ import {
 } from '../constants'
 import { useRegistriNumerazioneStore } from '../stores/registriNumerazione'
 import { getRegistro, listRegistri } from '../api/registriNumerazione'
+import RecuperoNumeriDialog from './RecuperoNumeriDialog.vue'
+import { useActionPermission } from '../../core/composables/useActionPermission'
+import Button from 'primevue/button'
 import { lookupFamiglie } from '../api/famiglieDocumento'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import InputText from 'primevue/inputtext'
@@ -93,6 +97,31 @@ const form = ref(defaultForm())
 const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(form, { visibile: () => props.visible })
 const dettaglio = ref(null)
 const salvando = ref(false)
+
+// ── Il recupero dei numeri di fattura, dalla riga del contatore ──
+// ⭐ La voce c'e' per chi ha l'azione e non e' in sola lettura (permesso ⇒
+//    nascondi). ⛔ Non si guarda qui se il registro e' di fatture ne' se c'e'
+//    qualcosa da liberare: lo dice la domanda, che il dialog fa all'apertura
+//    e di cui mostra la risposta, rifiuto compreso.
+const { isAllowed: puoRecuperareNumeri } = useActionPermission(AZIONE_RECUPERA_NUMERI_FATTURE)
+const recuperoVisibile = ref(false)
+const recuperoContatore = ref(null)
+
+function apriRecupero(p) {
+  recuperoContatore.value = { anno: p.anno, serie: p.serie || '' }
+  recuperoVisibile.value = true
+}
+
+// Scopo: dopo un recupero i contatori a video sono stantii: si rileggono i
+//        soli contatori.
+// ⛔ Non `carica()`: rifarebbe il form, e butterebbe le modifiche non salvate.
+async function ricaricaContatori() {
+  const id = props.registroId
+  const dati = await execute(() => getRegistro(id))
+  if (dati && dettaglio.value && id === props.registroId) {
+    dettaglio.value = { ...dettaglio.value, progressivi: dati.progressivi }
+  }
+}
 
 // Vocabolario APERTO: le famiglie stanno in `vendite.famiglie_documento` e una
 // nuova arriva dal suo CRUD, non da un rilascio del frontend.
@@ -640,6 +669,10 @@ const titolo = computed(() => {
          "per l'amministratore": cambiare `last_numero` a mano significa
          riassegnare un numero già uscito, cioè due documenti con lo stesso
          numero sullo stesso sezionale.
+         ⭐ L'unica via per far scendere un contatore è la procedura di
+         recupero dei numeri di fattura (`RecuperoNumeriDialog`), che parte
+         dalla riga: libera i numeri insieme alle fatture che li portavano, e
+         a decidere che cosa è liberabile è il database.
          ⚠️ Tabella HTML e non `DataTable`: sono poche righe di sola lettura
          dentro un drawer, e importare `primevue/datatable` qui farebbe salire
          il contatore della regola zero per una cosa che non è una lista. -->
@@ -652,6 +685,7 @@ const titolo = computed(() => {
             <th>{{ t('vendite.registri_numerazione.col_serie_default') }}</th>
             <th>{{ t('amministrazione.registri_numerazione.col_ultimo_numero') }}</th>
             <th>{{ t('amministrazione.registri_numerazione.col_ultima_data') }}</th>
+            <th v-if="puoRecuperareNumeri && !isReadonly" />
           </tr>
         </thead>
         <tbody>
@@ -662,28 +696,28 @@ const titolo = computed(() => {
             <td>{{ p.serie || '—' }}</td>
             <td>{{ p.last_numero }}</td>
             <td>{{ displayDate(p.ultima_data) }}</td>
+            <td v-if="puoRecuperareNumeri && !isReadonly">
+              <Button
+                size="small"
+                text
+                :icon="MANAGE_ICONS.RIPORTA_A_BOZZA"
+                :label="t('amministrazione.registri_numerazione.recupero.azione')"
+                :data-test="`recupera-${p.anno}-${p.serie}`"
+                @click="apriRecupero(p)"
+              />
+            </td>
           </tr>
         </tbody>
       </table>
     </template>
+
+    <RecuperoNumeriDialog
+      v-if="isEdit"
+      v-model:visible="recuperoVisibile"
+      :registro-id="registroId"
+      :anno="recuperoContatore?.anno ?? null"
+      :serie="recuperoContatore?.serie ?? ''"
+      @recuperato="ricaricaContatori"
+    />
   </AppDrawer>
 </template>
-
-<style scoped>
-/* Tabella di sola lettura dei contatori: quattro colonne, poche righe.
-   ⛔ Non è una lista e non deve sembrarlo — niente paginator, niente azioni. */
-.app-mini-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-}
-.app-mini-table th,
-.app-mini-table td {
-  padding: 0.35rem 0.5rem;
-  border-bottom: 1px solid var(--app-border-color);
-  text-align: left;
-}
-.app-mini-table th {
-  font-weight: 600;
-}
-</style>

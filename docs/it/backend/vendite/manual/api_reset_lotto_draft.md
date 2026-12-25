@@ -36,7 +36,11 @@ View `ApiResetLottoDraft` → `fn_annulla_lotto_da_draft`
   `script.fn_check_lotto_annullabile` (sede unica della regola, letta anche da
   `fn_available_actions_lotto` per il pulsante): `E_LOTTO_NON_ANNULLABILE` (lotto non
   in DRAFT), `E_LOTTO_FATTURE_NON_PRE_FISCALI`, `E_LOTTO_FATTURE_NUMERATE`,
-  `E_FATTURE_RIGHE_RETTIFICATE`, `E_FATTURE_PLAFOND_CONSUMATO`
+  `E_FATTURE_RIGHE_RETTIFICATE`, `E_FATTURE_PLAFOND_CONSUMATO`,
+  `E_FATTURE_LEGAMI_FERMANO` (una fattura ha un legame che ferma la pulizia)
+- ⚠️ Un PDF ferma anche quando è **superato**: un lotto riportato in bozza dal recupero dei
+  numeri ([api_registri_numerazione](api_registri_numerazione.md)) è rifiutato con
+  `E_FATTURE_LEGAMI_FERMANO` se una sua fattura era stampata.
 
 ## Regole
 - Ammesso per lotti `MASSIVO` **e** `GIORNALIERO` in DRAFT; le precondizioni sono del

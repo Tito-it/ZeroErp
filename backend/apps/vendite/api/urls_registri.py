@@ -13,6 +13,11 @@ from apps.vendite.api.views_registri import (
     ApiRegistroAttivo,
     ApiRegistroDetail,
 )
+from apps.vendite.api.views_recupero_numeri import (
+    ApiRecuperoNumeri,
+    ApiRecuperoNumeriInsieme,
+    ApiRecuperoNumeriPunti,
+)
 
 urlpatterns = [
     path("", ApiRegistriList.as_view(), name="vendite-registri-list"),
@@ -27,5 +32,23 @@ urlpatterns = [
         "<int:registro_id>/attivo/",
         ApiRegistroAttivo.as_view(),
         name="vendite-registri-attivo",
+    ),
+    # ⭐ Il recupero dei numeri di fatture non inviate (brief-db-fattura-
+    #    numerata-non-inviata §13.2): sta sotto il registro perche' la domanda
+    #    si fa su un suo contatore. Due letture e il verbo.
+    path(
+        "<int:registro_id>/recupero-numeri/punti/",
+        ApiRecuperoNumeriPunti.as_view(),
+        name="vendite-registri-recupero-numeri-punti",
+    ),
+    path(
+        "<int:registro_id>/recupero-numeri/insieme/",
+        ApiRecuperoNumeriInsieme.as_view(),
+        name="vendite-registri-recupero-numeri-insieme",
+    ),
+    path(
+        "<int:registro_id>/recupero-numeri/",
+        ApiRecuperoNumeri.as_view(),
+        name="vendite-registri-recupero-numeri",
     ),
 ]
