@@ -5,12 +5,15 @@
 >
 > Tutti gli indirizzi, dei ruoli (anagrafiche.indirizzi, scope RUOLO) e dei soggetti (anagrafiche.indirizzi_soggetti, scope SOGGETTO), in una forma sola: il tipo, il testo da mostrare (indirizzo_display: l'indirizzo normalizzato, o il libero, o le sue parti), comune, CAP, provincia, regione e stato risolti sia dal dettaglio sia dalla forma libera, il punto (quello del civico, poi della via, poi della riga). Per un indirizzo di soggetto soggetto_ruolo_id e istanza_utility_id sono NULL. Le tre viste vw_indirizzi_resolved_all, _ruolo e _soggetto ne sono proiezioni.
 
-> 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
+> 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
+
+> 🔓 **Sicurezza**: `security_invoker` — le tabelle sotto si leggono con i privilegi e la RLS di chi interroga; owner `zeroerp_owner`.
 
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE VIEW anagrafiche.vw_indirizzi_resolved_base AS
+CREATE OR REPLACE VIEW anagrafiche.vw_indirizzi_resolved_base
+WITH (security_invoker=true) AS
 SELECT b.scope,
     b.scope AS source,
     b.indirizzo_id,

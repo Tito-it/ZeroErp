@@ -175,6 +175,7 @@ search:
 - [fn_doc_testata_in_stato](funzioni/fn_doc_testata_in_stato.md) — Dice al form, per la testata di un documento in uno stato, quali colonne non si cambiano e se la testata si modifica, leggendolo da ciò che il database rifiuterebbe.
 - [fn_documento_riga_vicina](funzioni/fn_documento_riga_vicina.md)
 - [fn_e_obsoleto](funzioni/fn_e_obsoleto.md) — Dice se una voce di catalogo è ritirata oggi, cioè se la sua data di ritiro c'è ed è già raggiunta alla data operativa dell'azienda.
+- [fn_e_ruolo_cliente](funzioni/fn_e_ruolo_cliente.md)
 - [fn_elimina_credenziale](funzioni/fn_elimina_credenziale.md) — Elimina una credenziale che non ha nessuna veste né storia, per decisione di un SUPER_ADMIN, e ne lascia traccia. È il gesto che il presidio delle credenziali da sanare chiede quando una credenziale non entra da nessuna parte.
 - [fn_email_esito_finale](funzioni/fn_email_esito_finale.md) — Il predicato: una riga del registro delle mail non cambierà più esito.
 - [fn_email_tentativi_esauriti](funzioni/fn_email_tentativi_esauriti.md) — Il predicato: i tentativi d'invio fatti hanno raggiunto il massimo della riga del registro.
@@ -220,6 +221,7 @@ search:
 - [fn_get_permessi_riepilogo_aree](funzioni/fn_get_permessi_riepilogo_aree.md) — Il riepilogo dei permessi per area di un gruppo di operatori, di solito quelli di una pagina della lista operatori: per ciascuno e per ogni area attiva, il livello, quante eccezioni ha e quante voci l'area sta fermando.
 - [fn_get_profili_accesso_applicabili](funzioni/fn_get_profili_accesso_applicabili.md) — Elenca i profili d'accesso che valgono per un utente, ciascuno con la sua priorità: il profilo personale, quello del reparto e quello del tipo di veste.
 - [fn_get_record_id_as_of](funzioni/fn_get_record_id_as_of.md) — `script.fn_get_record_id_as_of` restituisce l'id della versione dello storico valida in un dato istante per una riga: l'id della riga nella tabella di storico, non quello della riga originale.
+- [fn_get_ruolo_emittenti_sr_ids](funzioni/fn_get_ruolo_emittenti_sr_ids.md)
 - [fn_get_search_detail](funzioni/fn_get_search_detail.md) — È il secondo livello della ricerca universale dei soggetti: dato un soggetto e un tipo di ruolo, restituisce le righe di quel soggetto per quel ruolo, quando l'utente espande una riga della lista.
 - [fn_get_setup_status](funzioni/fn_get_setup_status.md) — Restituisce in un solo oggetto lo stato di setup fra operatori e aziende: quante aziende sono attive, quanti operatori ci sono, quanti sono assegnati a un'azienda e quanti no. La legge il backend per il banner dell'amministrazione degli operatori.
 - [fn_get_sistemazione_di_contabile](funzioni/fn_get_sistemazione_di_contabile.md) — Dice se una **distinta contabile è nata da un atto di sistemazione**, e quale: un id, letto **fuori dalla row security**.
@@ -246,6 +248,7 @@ search:
 - [fn_guard_livello](funzioni/fn_guard_livello.md) — Il guard con cui un verbo di scrittura chiede che chi agisce abbia almeno un certo livello su un oggetto: si chiama nella prima riga del verbo, e se il livello non basta il verbo si ferma prima di toccare qualunque cosa.
 - [fn_guard_livello_area](funzioni/fn_guard_livello_area.md) — Il guard con cui un verbo di scrittura chiede che chi agisce abbia almeno un certo livello su un'area funzionale, senza un oggetto: si chiama nella prima riga del verbo, e se il livello non basta il verbo si ferma prima di toccare qualunque cosa.
 - [fn_guard_passaggio](funzioni/fn_guard_passaggio.md) — La prima riga del verbo di stato di un documento: controlla il permesso del passaggio chiesto, prima che il verbo scriva qualunque cosa.
+- [fn_guard_ruolo_in_perimetro](funzioni/fn_guard_ruolo_in_perimetro.md)
 - [fn_guard_soggetto_pf_pura](funzioni/fn_guard_soggetto_pf_pura.md) — Verifica che un soggetto sia una persona fisica pura, cioè che possa avere la veste di operatore interno: deve avere il codice fiscale e non deve avere la partita IVA.
 - [fn_guard_soggetto_ruolo](funzioni/fn_guard_soggetto_ruolo.md) — Verifica che un legame soggetto–ruolo esista e sia del ruolo atteso, e, se il chiamante lo nomina, dello stesso soggetto; se tutto torna restituisce l'id del legame che ha ricevuto.
 - [fn_guard_super_admin](funzioni/fn_guard_super_admin.md) — Il guard con cui un verbo di scrittura chiede che chi agisce sia un super admin: si chiama nella prima riga del verbo, e se la risposta è no il verbo si ferma prima di toccare qualunque cosa.
@@ -330,6 +333,7 @@ search:
 - [fn_riga_sezione_documento](funzioni/fn_riga_sezione_documento.md) — Dice in quale sezione del documento sta una riga di vendita: 1 per gli articoli, 2 per gli oneri. Un documento si mostra e si stampa per sezione, poi per posizione: gli oneri vengono dopo gli articoli.
 - [fn_righe_posizioni_applica](funzioni/fn_righe_posizioni_applica.md)
 - [fn_ruolo_applicativo_di_sessione](funzioni/fn_ruolo_applicativo_di_sessione.md) — Dà la veste con cui la sessione sta lavorando: operatore, cliente, fornitore del portale. È il valore che il backend scrive nella sessione (`app.ruolo_applicativo`) a ogni chiamata autenticata. Ogni funzione e ogni policy RLS che ha bisogno di sapere **in che veste** si sta agendo lo legge da qui, invece di leggere il valore da sé.
+- [fn_ruolo_in_perimetro](funzioni/fn_ruolo_in_perimetro.md) — Risponde a una domanda sola: **chi è in sessione vede questo soggetto-ruolo**, e quindi i suoi contatti, i suoi indirizzi e i suoi conti?
 - [fn_sblocca_credenziale](funzioni/fn_sblocca_credenziale.md) — Toglie il blocco dell'amministratore da una credenziale. È l'unica strada: il blocco non scade da solo e il reset della password non lo toglie.
 - [fn_scope_ba_perimetro](funzioni/fn_scope_ba_perimetro.md) — Il confronto delle policy della veste `CLIENTE`: il conto della riga sta fra i conti della veste che guarda?
 - [fn_scope_coda_lavori_perimetro](funzioni/fn_scope_coda_lavori_perimetro.md) — La regola di visibilità della coda dei lavori: chi guarda può vedere questo lavoro? È la sede unica della regola della policy `rls_coda_lavori_ef_perimetro` su `dbops.coda_lavori`.
@@ -345,6 +349,7 @@ search:
 - [fn_scope_note_cliente_perimetro](funzioni/fn_scope_note_cliente_perimetro.md) — Lo smistatore delle note di vendita per la veste `CLIENTE`: la nota è appesa a un documento di un conto della veste che guarda?
 - [fn_scope_note_ef_perimetro](funzioni/fn_scope_note_ef_perimetro.md) — Lo smistatore delle note di vendita per l'operatore: l'azienda del documento a cui la nota è appesa sta nel perimetro di chi guarda?
 - [fn_scope_note_magazzino_ef_perimetro](funzioni/fn_scope_note_magazzino_ef_perimetro.md) — Lo smistatore delle note di magazzino per l'operatore: l'azienda del documento a cui la nota è appesa sta nel perimetro di chi guarda?
+- [fn_scope_ruolo_perimetro](funzioni/fn_scope_ruolo_perimetro.md)
 - [fn_scope_sr_perimetro](funzioni/fn_scope_sr_perimetro.md) — Il confronto delle policy del fornitore: il soggetto della riga è quello della veste che guarda?
 - [fn_scrivi_riga_da_jsonb](funzioni/fn_scrivi_riga_da_jsonb.md) — Scrive una riga di una tabella con le sole colonne presenti nei dati ricevuti come oggetto: le altre restano al loro default in inserimento, o com'erano in modifica.
 - [fn_search_soggetti_universale](funzioni/fn_search_soggetti_universale.md) — Il primo livello della ricerca universale: dato un termine e un tipo di ruolo, restituisce una pagina di soggetti in quel ruolo che chi chiede vede, col totale delle corrispondenze.

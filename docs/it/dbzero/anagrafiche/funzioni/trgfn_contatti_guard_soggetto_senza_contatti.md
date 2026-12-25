@@ -5,7 +5,7 @@
 CREATE FUNCTION trgfn_contatti_guard_soggetto_senza_contatti()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION trgfn_contatti_guard_soggetto_senza_contatti()
 CREATE OR REPLACE FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_chi CONSTANT text := 'anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti';
@@ -74,7 +76,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti()
-IS 'Un soggetto ha sempre almeno un contatto, di qualunque contesto: al COMMIT, il soggetto che un contatto lascia (cancellato, o passato a un altro soggetto) deve averne ancora uno, altrimenti E_SOGGETTO_NO_CONTATTI, col bersaglio SOGGETTO (script.fn_bersaglio_di_riga): l''operatore apre il soggetto e ne corregge i contatti. L''ultimo contatto si sostituisce nella stessa transazione; la cascata della cancellazione del soggetto non si giudica. Prende la riga del soggetto FOR NO KEY UPDATE prima di contare, cosi'' due cancellazioni concorrenti degli ultimi contatti si mettono in fila. La nascita del soggetto la giudica anagrafiche.trgfn_soggetti_guard_soggetto_contatti.';
+IS 'Un soggetto ha sempre almeno un contatto, di qualunque contesto: al COMMIT, il soggetto che un contatto lascia (cancellato, o passato a un altro soggetto) deve averne ancora uno, altrimenti E_SOGGETTO_NO_CONTATTI, col bersaglio SOGGETTO (script.fn_bersaglio_di_riga): l''operatore apre il soggetto e ne corregge i contatti. L''ultimo contatto si sostituisce nella stessa transazione; la cascata della cancellazione del soggetto non si giudica. Prende la riga del soggetto FOR NO KEY UPDATE prima di contare, cosi'' due cancellazioni concorrenti degli ultimi contatti si mettono in fila. La nascita del soggetto la giudica anagrafiche.trgfn_soggetti_guard_soggetto_contatti. SECURITY DEFINER: anagrafiche.contatti ha la row security, e il contatto rimasto puo'' essere del ruolo cliente di un''altra azienda.';
 ```
 
 </div>

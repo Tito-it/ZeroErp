@@ -63,7 +63,10 @@ CREATE TEMP TABLE tmp_regola_ruolo_required AS
 SELECT m.tipo_ruolo_id,
   m.tipo_indirizzo_id
 FROM config.tipi_ruolo_tipi_indirizzo m
-WHERE m.obbligatorio = TRUE
+-- Rev 2026-12-26 (20261226-17): il fornitore. Il guard e' lo stesso per ogni ruolo; un ruolo
+--   cliente senza conto e' di nessuna azienda, e un operatore non ne scrive gli indirizzi.
+WHERE m.tipo_ruolo_id = (SELECT tr.id FROM config.tipi_ruoli tr WHERE tr.codice_interno = 'FO')
+  AND m.obbligatorio = TRUE
   AND m.attivo = TRUE
   AND (
     m.valido_dal IS NULL

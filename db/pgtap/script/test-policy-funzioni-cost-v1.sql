@@ -95,6 +95,9 @@ SELECT ok(
 --   legge tabelle sotto RLS non e' economica.
 CREATE TEMP TABLE _economiche (sch text, nome text, misura text);
 INSERT INTO _economiche VALUES
+  -- ⭐ Pura: due elenchi di aziende, quello del ruolo cliente e il perimetro che la
+  --   policy le passa gia' calcolato (20261226-03). Non legge tabelle.
+  ('script', 'fn_scope_ruolo_perimetro',        '~0,0002 ms/chiamata, 20.000 in 3,6-4,6 ms (filtro vuoto 2,1 ms), clone dello scratch come superuser, 2026-12-26 (non legge tabelle)'),
   -- ⭐ Dal 20261220-05 giudica la veste con fn_veste_utilizzabile: costa sette
   --   volte di piu', e resta economica perche' le policy delle email la chiamano
   --   in una sottoquery non correlata, una volta per istruzione, non per riga.

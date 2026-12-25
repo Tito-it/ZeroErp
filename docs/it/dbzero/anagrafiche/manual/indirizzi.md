@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.indirizzi`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -83,6 +83,20 @@ per la creazione, e i verbi della copia per portare qui un indirizzo del soggett
 
 ---
 
+### Chi li vede
+
+Chi vede il ruolo cliente lo dice un suo billing account: l'operatore ne vede e ne scrive gli indirizzi se almeno un conto del ruolo è di
+un'azienda del suo perimetro, anche prima che il cliente nasca. Gli indirizzi degli altri ruoli si vedono da ogni azienda. La veste `CLIENTE` vede quelli del suo ruolo e non
+li scrive. Un ruolo cliente senza conti lo vede solo chi non ha restrizioni.
+
+⚠️ Un ruolo nascosto non è un ruolo senza indirizzi: `script.fn_trova_indirizzo` rifiuta il ruolo che chi chiama non
+vede, e non ripiega sull'indirizzo del soggetto.
+
+La storia di un indirizzo la legge solo chi non ha restrizioni: un ruolo cliente può essere di più aziende, e una versione
+ne congela una sola.
+
+---
+
 ### Lo storico è continuo
 
 La tabella è nel registro dello storico `config.storico_set_storicizza`, classe `C` (continuo): ogni modifica lascia in `storico.indirizzi` la versione nuova (la prima
@@ -135,6 +149,7 @@ lo salva.
 * 2026-11-24 — le FK verso comune, CAP e stato perdono `ON DELETE SET NULL`; si ritira la copia della posizione
   del civico nella riga (le righe col dettaglio la perdono una volta); il guard degli obbligatori giudica solo
   ciò che l'indirizzo che esce dava.
+* 2026-12-26 — la row security: gli indirizzi del ruolo cliente seguono il ruolo (`20261226-17`; `brief-be-fe-db-verifica-sicurezza-2026-12` §6.13).
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_conto_bancario_predefinito`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -55,8 +55,9 @@ con quale uso è stato trovato: `GENERICO` quando è scattato il ripiego. Un uso
 
 ### Legge come chi la chiama
 
-È `STABLE` e gira coi permessi del chiamante: le candidate sono quelle che la vista mostra a chi chiede. Non solleva
-errori.
+È `STABLE` e gira coi permessi del chiamante: le candidate sono quelle che la vista mostra a chi chiede. Un solo rifiuto,
+`E_SOGGETTO_RUOLO_NON_TROVATO`: il ruolo è di un cliente che chi chiama non vede (`script.fn_ruolo_in_perimetro`), e il
+ripiego sul conto del soggetto lo nasconderebbe.
 
 ---
 
@@ -82,6 +83,7 @@ decidere il conto da solo.
 ### Note di migrazione
 
 * 2026-11-29 — le candidate escludono anche il conto ritirato, attraverso la vista.
+* 2026-12-26 — il ruolo fuori perimetro è un errore (`brief-be-fe-db-verifica-sicurezza-2026-12` §6.13).
 
 ---
 

@@ -5,12 +5,15 @@
 >
 > Le candidate di ogni ruolo e uso: i legami del ruolo (fonte RUOLO, con istanza_utility_id) e quelli del suo soggetto (fonte SOGGETTO, ripetuti per ogni ruolo del soggetto). Una candidata e' un legame valido nel giorno operativo, non bloccato, su un conto attivo e non ritirato (anagrafiche.conti_bancari.obsoleto_dal, script.fn_e_obsoleto). Ordinate per gradino (ruolo con istanza, ruolo, soggetto), poi predefinito, poi recenza; la scelta di una sola la fa script.fn_get_conto_bancario_predefinito.
 
-> 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
+> 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
+
+> 🔓 **Sicurezza**: `security_invoker` — le tabelle sotto si leggono con i privilegi e la RLS di chi interroga; owner `zeroerp_owner`.
 
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE VIEW anagrafiche.vw_conti_bancari_per_ruolo AS
+CREATE OR REPLACE VIEW anagrafiche.vw_conti_bancari_per_ruolo
+WITH (security_invoker=true) AS
 WITH role_cand AS (
          SELECT sr.id AS soggetto_ruolo_id,
             r.uso,

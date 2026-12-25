@@ -5,12 +5,15 @@
 >
 > Vista generale ruolo+soggetto: espone riferimenti fiscali/anagrafici del soggetto a partire da soggetto_ruolo_id, con decodifica tipo ruolo e titolo cortesia.
 
-> 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
+> 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
+
+> 🔓 **Sicurezza**: `security_invoker` — le tabelle sotto si leggono con i privilegi e la RLS di chi interroga; owner `zeroerp_owner`.
 
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE VIEW anagrafiche.vw_soggetti_ruoli_dettaglio AS
+CREATE OR REPLACE VIEW anagrafiche.vw_soggetti_ruoli_dettaglio
+WITH (security_invoker=true) AS
 SELECT sr.id AS soggetto_ruolo_id,
     sr.soggetto_id AS soggetto_ruolo_soggetto_id,
     sr.tipo_ruolo_id AS soggetto_ruolo_tipo_ruolo_id,

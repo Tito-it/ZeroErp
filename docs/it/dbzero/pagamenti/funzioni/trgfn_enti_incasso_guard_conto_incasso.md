@@ -5,7 +5,7 @@
 CREATE FUNCTION trgfn_enti_incasso_guard_conto_incasso()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION trgfn_enti_incasso_guard_conto_incasso()
 CREATE OR REPLACE FUNCTION pagamenti.trgfn_enti_incasso_guard_conto_incasso()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_uso anagrafiche.soggetti_ruoli_conti_bancari.uso%TYPE;
@@ -32,11 +34,9 @@ BEGIN
     --   garanzia, e il perimetro «un conto -> un solo emittente»
     --   tornerebbe a essere un'assunzione.
     --
-    -- ⚠️ Lettura sotto RLS: anagrafiche.soggetti_ruoli_conti_bancari
-    --   ha la row security SPENTA, quindi SECURITY INVOKER va
-    --   bene. Se un giorno entra sotto RLS, questa funzione va
-    --   portata su una SECURITY DEFINER: altrimenti confonderebbe
-    --   «non e' di incasso» con «non lo vedo».
+    -- ⚠️ SECURITY DEFINER: anagrafiche.soggetti_ruoli_conti_bancari ha la
+    --   row security, e da INVOKER il guard confonderebbe «non e' di
+    --   incasso» con «non lo vedo».
     -- =========================================================
 
     -- Su UPDATE si guarda solo se la colonna cambia: altrimenti
@@ -77,7 +77,7 @@ END
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_enti_incasso_guard_conto_incasso()
-IS 'Guard del conto di un canale d''incasso: il legame agganciato deve avere uso = ''INCASSO'', altrimenti E_ENTE_INCASSO_CONTO_NON_DI_INCASSO. Serve perche'' l''unicita'' che regge il perimetro, un conto d''incasso un solo soggetto (ex_src_bancari_conto_incasso_un_solo_soggetto), vale solo sulle righe INCASSO. In modifica guarda solo se il conto cambia. Non giudica se il conto e'' bloccato o scaduto: cambiano per ragioni che non riguardano il canale; il conto ritirato lo ferma trg_enti_incasso_a10_conto_non_ritirato_ins_upd. Un legame inesistente lo rifiuta la FK. INVOKER: anagrafiche.soggetti_ruoli_conti_bancari non ha la row security; con la row security il guard confonderebbe «non e'' di incasso» con «non lo vedo».';
+IS 'Guard del conto di un canale d''incasso: il legame agganciato deve avere uso = ''INCASSO'', altrimenti E_ENTE_INCASSO_CONTO_NON_DI_INCASSO. Serve perche'' l''unicita'' che regge il perimetro, un conto d''incasso un solo soggetto (ex_src_bancari_conto_incasso_un_solo_soggetto), vale solo sulle righe INCASSO. In modifica guarda solo se il conto cambia. Non giudica se il conto e'' bloccato o scaduto: cambiano per ragioni che non riguardano il canale; il conto ritirato lo ferma trg_enti_incasso_a10_conto_non_ritirato_ins_upd. Un legame inesistente lo rifiuta la FK. SECURITY DEFINER: anagrafiche.soggetti_ruoli_conti_bancari ha la row security, e il guard confonderebbe «non e'' di incasso» con «non lo vedo».';
 ```
 
 </div>

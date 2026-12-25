@@ -101,8 +101,6 @@ BEGIN
     IF p_soggetto_ruolo_id IS NULL THEN
         v_soggetto_id := dbops.fn_pgtap_crea_soggetto_pg(
                              'Cliente ' || p_etichetta || ' ' || v_codice);
-        v_sr_id       := dbops.fn_pgtap_crea_soggetto_ruolo(
-                             v_soggetto_id, 'CL'::character varying);
     ELSE
         v_sr_id := p_soggetto_ruolo_id;
     END IF;
@@ -113,6 +111,16 @@ BEGIN
     --   mette il preambolo dei pgTAP, scatterebbe sull'INSERT
     --   dell'istanza, prima che il BA esista.
     SET CONSTRAINTS ALL DEFERRED;
+
+    -- Il ruolo cliente nasce qui, nudo: i suoi indirizzi vengono DOPO il
+    --   conto, come in anagrafiche.fn_crea_cliente. Prima del conto il ruolo
+    --   non e' di nessuna azienda, e la policy degli indirizzi li rifiuta a
+    --   un operatore.
+    IF p_soggetto_ruolo_id IS NULL THEN
+        v_sr_id := script.fn_get_or_create_soggetto_ruolo(
+                       p_soggetto_id  := v_soggetto_id,
+                       p_cd_int_ruolo := 'CL');
+    END IF;
 
     -- ⚠️ `valuta_id` VALORIZZATA: la risoluzione della valuta di un
     --   documento e' la catena «BA -> emittente -> gestore», e su un
@@ -131,6 +139,11 @@ BEGIN
                    'valuta_id',            dbops.fn_pgtap_valuta()),
                p_istanza                     := jsonb_build_object('codice', v_codice),
                p_emittente_soggetto_ruolo_id := p_emittente_soggetto_ruolo_id) b;
+
+    -- Gli indirizzi obbligatori del ruolo, se gli mancano: il builder riusa
+    --   il ruolo che c'e' e salta i tipi che ha gia'.
+    PERFORM dbops.fn_pgtap_crea_soggetto_ruolo(
+                v_soggetto_id, 'CL'::character varying);
 
     -- Saga completa: i guard differiti scattano QUI, su un mondo
     -- finito. ⚠️ Senza la richiusura il ROLLBACK del test se li

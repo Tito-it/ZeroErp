@@ -66,6 +66,8 @@
 --   le 22 policy del cliente stavano fuori dai test 1, 3 e 4 senza che niente lo
 --   dicesse. fn_scope_note_shop_perimetro e' ritirata (20261203-34): esce
 --   dalla regex; il test 6 continua a rifiutarne il nome.
+--   Rev 2026-12-26 (20261226-03, -17): e fn_scope_ruolo_perimetro, la riga che puo'
+--   essere di piu' aziende (i figli del ruolo cliente).
 --
 -- Elenco test (plan 9):
 --  1) la derivazione non e' cieca: ci sono policy che chiamano una funzione
@@ -126,7 +128,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SELECT plan(9);
 
 -- La funzione di scope col perimetro, in tutte le sue forme (vedi testata).
-CREATE TEMP TABLE _re AS SELECT 'fn_scope_((note_|note_magazzino_)?ef|sr|ba|note_cliente|email_ambito|coda_lavori)_perimetro\('::text AS perimetro;
+CREATE TEMP TABLE _re AS SELECT 'fn_scope_((note_|note_magazzino_)?ef|sr|ba|ruolo|note_cliente|email_ambito|coda_lavori)_perimetro\('::text AS perimetro;
 
 -- ⚠️ Il DEBITO di controparte (test 6): le funzioni di scope che calcolano
 --   ancora il perimetro dell'identita' per riga, curate dai giri successivi

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,6 +49,9 @@ fermano prima.
 * Guarda ogni ruolo del soggetto, in ordine di id, con `anagrafiche.fn_guard_indirizzi_obbligatori_ruolo`, la
   sede unica del controllo del ruolo: al primo indirizzo mancante del primo ruolo incompleto rifiuta.
 * Un ruolo cancellato nella stessa transazione non si guarda.
+* È `SECURITY DEFINER`: `anagrafiche.indirizzi` ha la row security, e il soggetto può essere anche cliente di
+  un'azienda che chi scrive non vede. Letto da chi scrive, quel ruolo sembrerebbe senza indirizzi, e il cambio
+  sarebbe rifiutato per un indirizzo che c'è.
 
 ---
 
@@ -78,6 +81,8 @@ fermano prima.
   il privato che non ha niente da dare, il passaggio a ditta senza la consegna sul ruolo rifiutato con la
   frase che nomina ruolo e indirizzo, e lo stesso passaggio con la consegna scritta nella stessa transazione,
   che passa.
+* `db/pgtap/rls/test-rls-figli-del-ruolo-v1.sql`, caso 22: il cambio passa anche quando un ruolo del soggetto è il
+  cliente di un'altra azienda.
 
 ---
 
@@ -86,6 +91,8 @@ fermano prima.
 * 2026-11-17 — nasce nel giro che porta il requisito del ruolo sulla natura del soggetto («vale il
   ripiego») in una sede sola, insieme ai controlli alla cancellazione di un indirizzo e al cambio del suo tipo
   (`brief-db-fornitore-privato-indirizzi`).
+* 2026-12-26 — diventa `SECURITY DEFINER`, con la row security sugli indirizzi
+  (`brief-be-fe-db-verifica-sicurezza-2026-12` §6.13).
 
 ---
 

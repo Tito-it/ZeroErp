@@ -443,6 +443,7 @@ search:
 - [trgfn_ddt_gen_numero_emesso](funzioni/trgfn_ddt_gen_numero_emesso.md) — (rev 2026-08-31, sera)
 - [trgfn_ddt_guard_causale_emissione](funzioni/trgfn_ddt_guard_causale_emissione.md) — (rev 2026-08-28)
 - [trgfn_ddt_guard_cliente_sorgente](funzioni/trgfn_ddt_guard_cliente_sorgente.md) — **Una bolla ha il cliente del documento da cui nasce.**
+- [trgfn_ddt_guard_destinatario](funzioni/trgfn_ddt_guard_destinatario.md) — Una bolla **senza cliente** ha il destinatario libero: il deposito, il terzista. Questo guard impedisce che sia il cliente di un'azienda che chi scrive non vede.
 - [trgfn_ddt_guard_indirizzi_obbligatori](funzioni/trgfn_ddt_guard_indirizzi_obbligatori.md) — (rev 2026-07-11)
 - [trgfn_ddt_guard_magazzino](funzioni/trgfn_ddt_guard_magazzino.md)
 - [trgfn_ddt_guard_transizione](funzioni/trgfn_ddt_guard_transizione.md) — (rev 2026-07-09)

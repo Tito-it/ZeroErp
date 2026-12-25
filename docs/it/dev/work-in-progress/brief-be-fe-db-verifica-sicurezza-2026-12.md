@@ -1,21 +1,23 @@
 # Brief BE/FE/DB — Verifica di sicurezza del 2026-12-25: i rilievi e chi li chiude
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-25
+## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte il BE/FE**: per primi i quattro test di §6.12, poi S-2 (§6.8), B-29 (§6.10) e L-2 (§6.11). La metà DB di S-2, S-10 e B-29 è applicata su dbdev, con i
+**Riparte il BE/FE**: per primi i quattro test di §6.12 e il censimento di §6.13, poi S-2 (§6.8), B-29 (§6.10) e L-2 (§6.11). La metà DB di S-2, S-10 e B-29 è applicata su dbdev, con i
 pgTAP verdi e la doc rigenerata (Tid, 2026-12-25). Le tre letture del §6 sono fatte (§6.11). L-1 (D-VS-9, §6.12)
 è applicata, coi pgTAP verdi e la doc rigenerata (Tid, 2026-12-25), e committata su `dev/db-tid`: **la CI del backend è rossa
-sui quattro test finché il BE non li adegua**. I rilievi
+sui quattro test finché il BE non li adegua**. S-5 in RLS (§6.13) è applicata su dbdev e sullo scratch, coi pgTAP verdi (Tid, 2026-12-26). I rilievi
 bassi sono chiusi nel codice BE/FE (§4.1). Medi e bassi sono verificati (`/verifica`) e committati
 su `dev/backend-tid` il 2026-12-25.
-Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25.
+Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 e D-VS-12 il 2026-12-26.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | il commit di S-1, S-1b, S-3 … S-11, B-16 e B-26, dopo la revisione (2026-12-25; ciò che non è provato è detto nei singoli rilievi) | §3 | — |
 | 2 | Tid | ricaricare il backend di sviluppo | — | — |
 | 3a | ✅ | la metà DB di S-2, S-10 e B-29: `20261224-84 … -92` e `20261225-10` applicati, pgTAP verdi, `/verifica-db` fatta, doc rigenerata (2026-12-25) | §6.8 … §6.10 | — |
-| 3b | DB | se S-5 va anche in RLS; §6.6 | §6 | — |
+| 3b | ✅ | S-5 in RLS: `/verifica-db` fatta, `20261226-01 … -20` e i due CSV applicati, pgTAP verdi, doc rigenerata, commit (2026-12-26) | §6.13 | — |
+| 3f | BE/FE | S-5 in RLS: censire i lettori dei figli del ruolo, e i test sul database vero | §6.13 | — |
+| 3e | DB | il nome dei file dei template (§6, punto 6) | §6 | — |
 | 3c | ✅ | L-1: `20261225-11 … -13` applicati, `/verifica-db` fatta, pgTAP verdi, doc rigenerata, commit (2026-12-25) | §6.12 | — |
 | 3d | BE | L-1: quattro test sul database vero scrivono registri che l'app non scrive più; entrano in `Tito-dev` insieme al lavoro DB | §6.12 | — |
 | 4 | BE/FE | S-2, B-29 e L-2 (D-VS-10) | §6.8, §6.10, §6.11 | — |
@@ -103,7 +105,7 @@ Detto una volta, perché chi corregge non lo rimetta in discussione.
 | S-2 | alta | sì | Un operatore si alza da solo la soglia di sconto | DB + BE |
 | S-3 | medio-alta | sì | La revoca non è atomica rispetto al rinnovo del refresh | BE ✅ |
 | S-4 | media | sì | Il documento generato non è legato alla sorgente del path | BE ✅ |
-| S-5 | media | no | I figli del ruolo non hanno perimetro | BE ✅; RLS al DB (§6) |
+| S-5 | media | no | I figli del ruolo non hanno perimetro | BE ✅; RLS ✅ (§6.13) |
 | S-6 | media | sì | Formule nelle celle degli export | BE ✅ |
 | S-7 | media | sì | Il logout fallito si presenta come riuscito | FE ✅ |
 | S-8 | media | no | La conferma dell'assistente AI non è legata alla proposta | BE + FE ✅ |
@@ -381,7 +383,7 @@ L'esito di ogni altro rilievo è nel §4.1.
 
 ---
 
-## 5. Decisioni di Tid (tutte prese il 2026-12-25)
+## 5. Decisioni di Tid (2026-12-25; D-VS-11 e D-VS-12 il 2026-12-26)
 
 | # | Decisione | Rilievo |
 | --- | --- | --- |
@@ -395,6 +397,8 @@ L'esito di ogni altro rilievo è nel §4.1.
 | D-VS-8 | La soglia personale di un altro utente la scrive chi amministra, **scegliendo l'utente nel drawer** delle impostazioni (§6.8, punto 4) | S-2 |
 | D-VS-9 | I registri di `dbops` sono in **sola lettura** per l'app, tranne le tabelle che scrive per mestiere; il `CHECK` di `dll_command` ammette un comando solo (§6.11) | L-1 |
 | D-VS-10 | Le rotte `job-runs` e `audit-log` sono riservate al **SUPER_ADMIN**. Rivede la scelta del 2026-07-21, che le apriva all'area `core` (§6.11) | L-2 |
+| D-VS-11 | La bolla **senza cliente** non può avere per destinatario il ruolo cliente di un'azienda che chi scrive non vede: il database la rifiuta (§6.13) | S-5 |
+| D-VS-12 | La storia degli indirizzi e dei conti di un ruolo la legge **solo chi non ha restrizioni**: la riga può essere di più aziende, e una versione ne congela una sola (§6.13) | S-5 |
 
 ---
 
@@ -408,7 +412,7 @@ Le decisioni sono prese (§5): la sessione DB può partire.
    l'override personale scritto da chi non amministra, in inserimento, modifica e cancellazione.
    **Cambia per primo il DB**; il BE poi legge il flag nella view e nella lista delle impostazioni.
 2. **S-5** (D-VS-3): il BE ha chiuso le rotte (2026-12-25): il ruolo cliente si vede se è visibile un
-   suo billing account. Al DB si chiede se la stessa regola va
+   suo billing account. ✅ applicata (§6.13). Al DB si chiedeva se la stessa regola va
    anche in RLS su `soggetti_ruoli_conti_bancari` e sui contatti e indirizzi del ruolo, come
    seconda difesa.
 3. ✅ fatte (§6.11). **Tre letture che la verifica non ha fatto**, perché sono del DB:
@@ -686,6 +690,102 @@ SELECT dbops.fn_pgtap_scrivi_registro('dbops.processi',
 Rende la riga scritta, `NULL` se non ne trova: prende il posto del controllo su `rowcount`. **Cambia per primo il DB**, perché
 la fixture nasce con lui. ⚠️ Fra il push del DB e quello del BE la CI del backend è rossa su questi quattro file, e solo
 su questi: i due lavori entrano insieme in `Tito-dev`.
+
+### 6.13 S-5 in RLS (2026-12-26): applicato, resta il censimento del BE
+
+- [x] storia, lettori DB, viste, guard, storico (2026-12-26)
+- [x] D-VS-11 e D-VS-12 (Tid, 2026-12-26)
+- [x] i venti changeSet, i due CSV, i pgTAP, la doc (2026-12-26)
+- [x] prova come app su un clone dello scratch (2026-12-26)
+- [x] revisione, `/verifica-db` (2026-12-26): due lettori sfuggiti, corretti nella `-08`
+- [x] apply su dbdev e sullo scratch, pgTAP verdi (Tid, 2026-12-26)
+- [x] doc rigenerata (Tid, 2026-12-26)
+- [ ] il BE censisce i suoi lettori
+
+**La regola** è quella del BE (`ruolo_in_perimetro`): la riga di un ruolo cliente si vede e si scrive se è visibile un suo
+billing account; gli altri ruoli, e i contatti del solo soggetto, da ogni azienda. Vale per `anagrafiche.contatti`,
+`anagrafiche.indirizzi` e `anagrafiche.soggetti_ruoli_conti_bancari`. La veste `CLIENTE` legge i figli del suo ruolo.
+
+**Non revoca una decisione.** «La row security è spenta di proposito» su `soggetti_ruoli_conti_bancari` (agosto 2026) era un
+fatto annotato nel guard dei canali d'incasso, che diceva anche che cosa fare quando si accende: diventare `SECURITY DEFINER`.
+
+| ChangeSet | Che cosa fa |
+| --- | --- |
+| `20_code/…-01 … -04` | le quattro funzioni della regola; `script.fn_ruolo_in_perimetro` la dice per un ruolo solo |
+| `…-05`, `-10 … -12` | indirizzo, contatto e conto di un ruolo nascosto sono un **errore** (`E_SOGGETTO_RUOLO_NON_TROVATO`), non quelli del soggetto |
+| `…-06`, `-07` | il cambio di natura conta gli indirizzi dei ruoli di ogni azienda |
+| `…-08`, `-09` | sei guard e un predicato che confonderebbero «non c'è» con «non lo vedo» diventano `SECURITY DEFINER` |
+| `…-13` | la mail non si propone a una parte che chi scrive non vede |
+| `…-14`, `-15` | il modo `RISERVATO` dello storico (D-VS-12); le due madri ci passano dal CSV |
+| `…-16` | sette viste prendono `security_invoker`: da proprietario leggevano oltre la policy |
+| `…-17` | le nove policy, e la row security accesa |
+| `…-18` | il guard del destinatario della bolla (D-VS-11): `E_PADRE_INESISTENTE`, sul campo |
+| `…-19`, `-20` | due fixture: il ruolo cliente ha il suo conto prima degli indirizzi, come in produzione |
+
+Nessun codice d'errore nuovo. In `rls_perimetro_debito.csv` entrano `acquisti.ordini` e `acquisti.ddt_indirizzi`, figlie di
+`anagrafiche.indirizzi` senza perimetro: si armano col cantiere acquisti.
+
+**Il debito dello storico.** Le versioni scritte prima restano senza azienda, come quelle nuove: le legge solo chi non ha
+restrizioni. Il super admin che ha scelto un'azienda di lavoro non le vede.
+
+**Limite dichiarato:** `anagrafiche.conti_bancari` (l'IBAN) e i dati del soggetto restano senza perimetro: la policy
+nasconde **di chi** è il conto, non che l'IBAN esista. `istanze_utilities` resta fuori, come prima.
+
+**Garanzie ritirate**
+
+| Proprietà che i lettori davano per scontata | Lettori DB |
+| --- | --- |
+| chi legge i figli di un ruolo li vede tutti | adeguati qui sopra; non ne dipendono i blocchi «ha figli» e «padre esistente» (cercano fuori dalla RLS), `fn_crea_cliente` (scrive il conto prima dei figli), le iscrizioni (entrano da funzioni `DEFINER`), la ricerca universale (chiede prima se il cliente si vede) |
+| la storia di un indirizzo o di un legame di conto la legge ogni operatore | nessun lettore DB |
+
+**Guide verificate**: [soggetti e ruoli](../../guide/soggetti-e-ruoli-anagrafici.md), [DDT](../../guide/gestione-ddt.md) §7.1,
+[indirizzi](../../guide/gestione-degli-indirizzi.md), [storicizzazione](../../guide/storicizzazione-tabelle.md) e linee guida SQL
+§10.3, indietro, **aggiornate**; [contatti](../../guide/gestione-dei-contatti.md),
+[conti bancari](../../guide/gestione-conti-bancari.md), [pagamenti](../../guide/gestione-dei-pagamenti.md) e
+[mail](../../guide/gestione-mail.md), coerenti.
+
+**Prove.** Tutto su un clone dello scratch in un cluster temporaneo, coi CSV simulati; sullo scratch e su dbdev niente. Col
+login vero `zeroerp_app`: 876 pgTAP, quelli che nominano indirizzi, contatti, conti, policy o le fixture dei documenti,
+nessuna regressione. Cinque non sono verdi, con lo stesso esito senza questo giro: `dbops/test-conta-presidio-per-variante-v1` e
+`dbops/test-riferimenti-morti-v1` (limiti del clone), `vendite/test-fn-contratto-righe-preview-nuovi-campi-v1`,
+`vendite/test-numero-prefisso-registro-v1`, `vendite/test-progressivo-liste-miste-v1` (dell'altro cantiere, non ancora
+applicato). Il rollback riporta lo schema identico, privilegi compresi. Cinque mutazioni (una vista senza
+`security_invoker`, la policy spenta, un guard e il conteggio tornati `INVOKER`, il trigger della bolla spento) fanno tutte
+rosso il test nuovo. **Costo** (4000 ruoli cliente costruiti, operatore): una pagina da 50 righe di
+`vw_soggetti_ruoli_dettaglio` da 0,44 a 0,64 ms, la vista intera da 4,5 a 20 ms. **Non provati**: la costruzione da zero, i
+test Django, il caricamento vero dei CSV.
+
+**Revisione** (`/verifica-db`, 2026-12-26). Due lettori sfuggiti al censimento, tutti e due provati con un caso costruito e
+corretti nella `-08` prima dell'apply:
+
+* `anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli` guarda ogni ruolo del soggetto quando ne cambia la natura. Il ruolo
+  cliente di un'altra azienda sembrava senza indirizzi, e il cambio era rifiutato con `E_INDIRIZZO_OBBLIGATORIO_MANCANTE`
+  (caso 22).
+* `script.fn_indirizzo_documento_fuori_cliente` legge il ruolo dell'indirizzo d'origine. L'indirizzo nascosto di un altro
+  cliente dava «nessun motivo», e il guard dei documenti lo lasciava legare (caso 23).
+
+Rilanciati come applicazione, su un clone nuovo con la `-08` corretta: il test nuovo 23 su 23 (22 e 23 rossi senza la
+correzione) e gli altri 875 pgTAP dell'elenco, quattro non verdi e con lo stesso esito senza questo giro:
+`vendite/test-fn-contratto-righe-preview-nuovi-campi-v1`, `vendite/test-numero-prefisso-registro-v1`, e due dell'altro
+cantiere non ancora applicato, `vendite/test-progressivo-liste-miste-v1` e `vendite/test-srf-una-riga-rows-v1`. Il rollback
+riporta lo schema identico.
+
+**pgTAP del giro**, verdi dopo l'apply (Tid, 2026-12-26): `rls/test-rls-figli-del-ruolo-v1` (nuovo, 23 casi) e i nove adeguati, cioè i
+file di `db/pgtap/` cambiati in questo giro; poi `rls/test-rls-viste-security-invoker`, `rls/test-rls-perimetro-scoperto`,
+`dbops/test-storico-scope-policy-v1`, `storico/test-storico-scope-congelato-v1` e `dbops/test-trigger-definer-non-montabili-v1`.
+
+#### Richiesta al BE
+
+1. **Censire i lettori** di `anagrafiche.contatti`, `anagrafiche.indirizzi`, `anagrafiche.soggetti_ruoli_conti_bancari` e delle
+   loro viste che contano su «li vedo tutti». Letto dalla sessione DB il 2026-12-26, senza trovarne uno che si rompa:
+   `soggetti_repository.py`, `conti_bancari_repository.py`, `views_indirizzi_ruolo.py`, `pagamenti_repository.py` (i conti
+   delle nostre aziende si vedono sempre), `portale_repository.py`, `_indirizzi_repo_mixin.py`.
+2. **I test sul database vero** che costruiscono un ruolo cliente senza conto: un operatore non ne scrive più i figli.
+   `dbops.fn_pgtap_crea_soggetto_ruolo` gli dà il conto da sé; un `INSERT` diretto no.
+3. **Due commenti indietro**: `pagamenti_repository.py` ed `enti_incasso_service.py` dicono che
+   `soggetti_ruoli_conti_bancari` ha la row security spenta. Il loro cancello resta necessario: i conti delle aziende si
+   vedono da tutte.
+4. **Facoltativo**: `ruolo_in_perimetro` può chiedere a `script.fn_ruolo_in_perimetro` invece di riscrivere la regola.
 
 ---
 

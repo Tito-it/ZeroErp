@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti_ruoli_conti_bancari`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -102,6 +102,17 @@ con l'istanza chiesta, poi quello senza istanza, poi il legame del soggetto, e r
 
 ---
 
+### Chi li vede
+
+Chi vede il ruolo cliente lo dice un suo billing account: l'operatore ne vede e ne scrive i legami se almeno un conto del ruolo è di
+un'azienda del suo perimetro, anche prima che il cliente nasca. I legami degli altri ruoli, quindi anche i conti d'incasso delle nostre aziende, si vedono da ogni azienda. La veste `CLIENTE` vede quelli del suo ruolo e non
+li scrive. Un ruolo cliente senza conti lo vede solo chi non ha restrizioni.
+
+⚠️ La policy nasconde **di chi è** il conto, non il conto: `anagrafiche.conti_bancari`, con l'IBAN, non ha row security.
+La storia di un legame la legge solo chi non ha restrizioni.
+
+---
+
 ### ⚠️ Che cosa oggi non copre
 
 * **Il soggetto del ruolo non deve essere attivo.** Il legame controlla il conto, non il soggetto: il gemello sul
@@ -146,6 +157,7 @@ con l'istanza chiesta, poi quello senza istanza, poi il legame del soggetto, e r
 * 2026-11-27 — il predefinito diventa uno per periodo (due EXCLUDE al posto dei due indici unici), mai bloccato;
   ruolo, istanza, conto e uso prendono il lucchetto; il guard immediato «conto attivo» si ritira, e resta il
   controllo al COMMIT.
+* 2026-12-26 — la row security: i legami del ruolo cliente seguono il ruolo (`20261226-17`; `brief-be-fe-db-verifica-sicurezza-2026-12` §6.13).
 
 ---
 

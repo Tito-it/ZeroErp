@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `config.fn_email_destinatari_proposti`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,6 +51,8 @@ gestionale non è una PEC.
 
 La funzione legge e non scrive. I destinatari restano liberi: l'operatore può scrivere a chi vuole, e la mail resta
 della controparte del documento.
+
+Una parte che è il cliente di un'azienda fuori dal perimetro di chi chiama non si propone: le altre parti sì.
 
 Un documento che non esiste, che chi chiama non vede, o senza parti con un indirizzo: nessuna riga, nessun errore.
 

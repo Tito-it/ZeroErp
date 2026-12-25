@@ -53,11 +53,14 @@ BEGIN
           FROM script.fn_get_sorgente_altre_parti(v_tipo, v_id, v_uid) a
          WHERE a.soggetto_ruolo_id IS NOT NULL
     ),
-    risolte AS (
+    risolte AS MATERIALIZED (
         SELECT p.parte, p.ordine, p.soggetto_ruolo_id, sr.soggetto_id, ba.istanza_utility_id
           FROM parti p
           JOIN anagrafiche.soggetti_ruoli sr ON sr.id = p.soggetto_ruolo_id
           LEFT JOIN anagrafiche.billing_account ba ON ba.id = p.billing_account_id
+         -- La parte che chi chiama non vede non si propone. MATERIALIZED: si
+         --   scarta prima di chiederne i contatti, che altrimenti rifiutano.
+         WHERE script.fn_ruolo_in_perimetro(p.soggetto_ruolo_id)
     )
     SELECT r.parte,
            r.soggetto_ruolo_id,
@@ -79,7 +82,7 @@ END
 $function$
 
 COMMENT ON FUNCTION config.fn_email_destinatari_proposti(p_documento_generato_id bigint)
-IS 'Lettura: a chi si propone di scrivere la mail di un documento stampato. Una riga per contatto con un indirizzo di posta ordinaria: parte (CONTROPARTE, oppure il nome della colonna che config.sorgenti dichiara fra le altre parti del documento, come il vettore di una bolla), soggetto_ruolo_id della parte, contatto_id, nominativo, email, predefinito. La controparte e il suo conto vengono da script.fn_get_sorgente_controparte_sr_id, le altre parti da script.fn_get_sorgente_altre_parti: nessun elenco di documenti scritto qui. I contatti sono quelli di script.fn_get_contatti per la parte (il migliore per ogni tipo di contatto), con l''istanza del conto per la controparte e il reparto di chi chiama; predefinito e'' vero sul contatto di script.fn_get_contatto_default. La PEC non si propone. Prima la controparte, col predefinito in testa. Il documento che non esiste o che chi chiama non vede: nessuna riga; un documento senza controparte ne'' altre parti: nessuna riga. INVOKER.';
+IS 'Lettura: a chi si propone di scrivere la mail di un documento stampato. Una riga per contatto con un indirizzo di posta ordinaria: parte (CONTROPARTE, oppure il nome della colonna che config.sorgenti dichiara fra le altre parti del documento, come il vettore di una bolla), soggetto_ruolo_id della parte, contatto_id, nominativo, email, predefinito. La controparte e il suo conto vengono da script.fn_get_sorgente_controparte_sr_id, le altre parti da script.fn_get_sorgente_altre_parti: nessun elenco di documenti scritto qui. I contatti sono quelli di script.fn_get_contatti per la parte (il migliore per ogni tipo di contatto), con l''istanza del conto per la controparte e il reparto di chi chiama; predefinito e'' vero sul contatto di script.fn_get_contatto_default. La PEC non si propone. Prima la controparte, col predefinito in testa. Il documento che non esiste o che chi chiama non vede: nessuna riga; un documento senza controparte ne'' altre parti: nessuna riga. La parte che e'' il ruolo cliente di un''azienda fuori dal perimetro non si propone (script.fn_ruolo_in_perimetro). INVOKER.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -1961,6 +1961,12 @@ sessione, altrimenti il default): lì il perimetro va in convenzione soggetto_ru
 Una riga che nomina il BA con una **coppia** di colonne (istanza, utility) lo
 trova con `script.fn_get_ba_id_da_coppia`, `SECURITY DEFINER` come il risolutore,
 e poi segue la forma del BA (rev 2026-10-21, `20261021-24…-26`).
+Una riga che può essere di **più** aziende (i figli del ruolo cliente: contatti, indirizzi, legami
+col conto) confronta due elenchi: `fn_scope_ruolo_perimetro((SELECT script.fn_get_emittenti_scope_sr_ids(…)),
+script.fn_get_ruolo_emittenti_sr_ids(soggetto_ruolo_id))` (rev 2026-12-26, `20261226-01…-19`). ⛔ Chi legge una
+tabella così e poi **ripiega** su un altro livello chiede prima se il ruolo si vede
+(`script.fn_guard_ruolo_in_perimetro`): sotto policy «nascosto» e «assente» sono la stessa risposta vuota, e il
+ripiego darebbe un dato sbagliato senza un errore.
 Il padre partizionato delle note, che non eredita le policy delle partizioni,
 smista su `target_tipo` con una funzione di scope che riceve lo stesso perimetro
 come primo argomento: [`fn_scope_note_ef_perimetro`](/dbzero/script/funzioni/fn_scope_note_ef_perimetro)

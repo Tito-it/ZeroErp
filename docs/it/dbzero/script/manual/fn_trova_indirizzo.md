@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_trova_indirizzo`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -74,6 +74,9 @@ Una riga, o nessuna se nessun tipo ha un indirizzo. Che un indirizzo mancante si
 * `E_VALIDAZIONE` — ruolo assente o non positivo, istanza non positiva, elenco vuoto o con un codice vuoto.
 * `E_CONFIG_MANCANTE` — un codice dell'elenco non è fra i tipi d'indirizzo, anche se un altro avrebbe risposto.
 
+* `E_SOGGETTO_RUOLO_NON_TROVATO` — il ruolo è di un cliente che chi chiama non vede (`script.fn_ruolo_in_perimetro`). Un
+  ruolo nascosto sembrerebbe un ruolo senza indirizzi, e il ripiego darebbe quello del soggetto senza dirlo.
+
 Un ruolo che non esiste dà zero righe.
 
 ---
@@ -83,6 +86,7 @@ Un ruolo che non esiste dà zero righe.
 * `db/pgtap/script/test-catena-indirizzo-unica-v1.sql` — l'ordine fra tipi e livelli, le due colonne degli id, gli
   errori.
 * `db/pgtap/anagrafiche/test-indirizzi-istanza-cascata.sql` — l'istanza e il generico.
+* `db/pgtap/rls/test-rls-figli-del-ruolo-v1.sql` — il ruolo nascosto è un errore, non il ripiego.
 
 ---
 

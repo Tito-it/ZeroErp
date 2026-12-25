@@ -62,6 +62,9 @@ BEGIN
             NULL::uuid, concat('tipo indirizzo non configurato: ', v_sconosciuti));
     END IF;
 
+    -- Un ruolo nascosto non e' un ruolo senza indirizzi: niente ripiego.
+    PERFORM script.fn_guard_ruolo_in_perimetro(p_soggetto_ruolo_id, 'script.fn_trova_indirizzo');
+
     -- I candidati di un tipo sono al massimo tre, uno per livello: lo
     -- garantiscono le due unique parziali di anagrafiche.indirizzi e quella
     -- di anagrafiche.indirizzi_soggetti. Il LIMIT 1 e' deterministico.
@@ -92,7 +95,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_trova_indirizzo(p_soggetto_ruolo_id bigint, p_istanza_utility_id bigint, p_tipi_codici character varying[])
-IS 'Building block: quale indirizzo d''anagrafica risponde a un elenco ORDINATO di tipi (codice_interno) per un soggetto-ruolo. Prima il tipo, poi il livello: ogni tipo si cerca sull''istanza utility (se data), sul ruolo generico e sul soggetto, e solo se manca ovunque si passa al tipo dopo. Rende una riga, o nessuna se nessun tipo ha un indirizzo: se fosse obbligatorio lo sa chi chiama. livello dice ISTANZA, RUOLO o SOGGETTO; l''id sta in indirizzo_id (anagrafiche.indirizzi) per i primi due, in indirizzo_soggetto_id (anagrafiche.indirizzi_soggetti) per il terzo: due colonne perche'' sono id di due tabelle. Quali tipi provare lo dichiara chi chiama. Errori: ruolo o istanza non validi, elenco vuoto o con un codice vuoto E_VALIDAZIONE; codice sconosciuto E_CONFIG_MANCANTE. Lettori: script.fn_resolve_indirizzo_documento, script.fn_get_search_detail. STABLE, SECURITY INVOKER.';
+IS 'Building block: quale indirizzo d''anagrafica risponde a un elenco ORDINATO di tipi (codice_interno) per un soggetto-ruolo. Prima il tipo, poi il livello: ogni tipo si cerca sull''istanza utility (se data), sul ruolo generico e sul soggetto, e solo se manca ovunque si passa al tipo dopo. Rende una riga, o nessuna se nessun tipo ha un indirizzo: se fosse obbligatorio lo sa chi chiama. livello dice ISTANZA, RUOLO o SOGGETTO; l''id sta in indirizzo_id (anagrafiche.indirizzi) per i primi due, in indirizzo_soggetto_id (anagrafiche.indirizzi_soggetti) per il terzo: due colonne perche'' sono id di due tabelle. Quali tipi provare lo dichiara chi chiama. Errori: ruolo o istanza non validi, elenco vuoto o con un codice vuoto E_VALIDAZIONE; codice sconosciuto E_CONFIG_MANCANTE. Un ruolo che chi chiama non vede: E_SOGGETTO_RUOLO_NON_TROVATO (script.fn_guard_ruolo_in_perimetro), mai il ripiego sul soggetto. Lettori: script.fn_resolve_indirizzo_documento, script.fn_get_search_detail. STABLE, SECURITY INVOKER.';
 ```
 
 </div>

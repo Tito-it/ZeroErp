@@ -53,6 +53,12 @@
 BEGIN;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
+-- Rev 2026-12-26 (20261226-17): da SUPER_ADMIN. La storia degli indirizzi e' RISERVATA (D-VS-12): un
+--   indirizzo di ruolo puo' essere di piu' aziende, e la legge solo chi non ha restrizioni.
+DO $sa$ BEGIN
+    PERFORM dbops.fn_pgtap_entra_come_super_admin('storico-indirizzi');
+    PERFORM set_config('app.current_emittente_id', '', true);
+END $sa$;
 -- I builder del soggetto e del ruolo aprono e richiudono da se' la finestra
 -- dei differiti.
 SET CONSTRAINTS ALL IMMEDIATE;

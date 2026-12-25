@@ -5,7 +5,7 @@
 CREATE FUNCTION trgfn_sepa_mandati_guard()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION trgfn_sepa_mandati_guard()
 CREATE OR REPLACE FUNCTION anagrafiche.trgfn_sepa_mandati_guard()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 BEGIN
     -- =========================================================
@@ -56,7 +58,7 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_sepa_mandati_guard()
-IS 'BEFORE INSERT OR UPDATE su pagamenti.sepa_mandati. Un mandato ATTIVO ha la data di attivazione (E_DATA_ERRATA, campo data_attivazione); l''UMR si salva senza spazi; iban_snapshot e'' l''IBAN del conto addebitato (soggetto_ruolo_conto_id), scritto qui a ogni scrittura: un valore mandato da fuori si sovrascrive. L''IBAN di un conto e il conto di un legame non cambiano, ma il mandato puo'' passare a un altro legame con lo stesso UMR, e lo snapshot lo segue: non e'' l''IBAN della firma. intestatario_snapshot resta il dato scritto da chi crea il mandato.';
+IS 'BEFORE INSERT OR UPDATE su pagamenti.sepa_mandati. Un mandato ATTIVO ha la data di attivazione (E_DATA_ERRATA, campo data_attivazione); l''UMR si salva senza spazi; iban_snapshot e'' l''IBAN del conto addebitato (soggetto_ruolo_conto_id), scritto qui a ogni scrittura: un valore mandato da fuori si sovrascrive. L''IBAN di un conto e il conto di un legame non cambiano, ma il mandato puo'' passare a un altro legame con lo stesso UMR, e lo snapshot lo segue: non e'' l''IBAN della firma. intestatario_snapshot resta il dato scritto da chi crea il mandato. SECURITY DEFINER: il legame del conto ha la row security, e un legame nascosto scriverebbe uno snapshot vuoto.';
 ```
 
 </div>
