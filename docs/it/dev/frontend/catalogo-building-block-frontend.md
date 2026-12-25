@@ -15,7 +15,7 @@
 >
 > Documento vivo — aggiornare ogni volta che si aggiunge un building block.
 >
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 ---
 

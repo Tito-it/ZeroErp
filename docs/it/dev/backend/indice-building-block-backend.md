@@ -1,5 +1,7 @@
 # Indice — Catalogo Building Block — Backend
 
+> **Ultimo aggiornamento**: 26 dicembre 2026
+>
 > ⛔ **File generato: non si modifica a mano.** Si corregge
 > [catalogo-building-block-backend.md](catalogo-building-block-backend.md) e si rigenera con
 > `python3 scripts/gen_indice_bb.py`.
