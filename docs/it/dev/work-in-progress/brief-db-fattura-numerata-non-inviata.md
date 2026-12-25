@@ -1,28 +1,28 @@
 # Brief DB — La fattura numerata e non ancora inviata
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo l'apply del giro DB
+## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo il giro BE/FE e la sua verifica
 
-**Riparte: il team BE/FE.** `20261224-64 … -83` e il CSV degli eventi sono applicati su dbdev, la doc è rigenerata e gli
-utenti di prova sono tolti. Il racconto dei giri chiusi è nell'archivio
+**Riparte: Tid**, con la prova a video e i pgTAP come applicazione. Il giro DB (`20261224-64 … -83`) è applicato, e il
+BE/FE lo legge (§13.11). Il racconto dei giri chiusi è nell'archivio
 [brief-db-fattura-numerata-non-inviata-storia](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md),
 con la stessa numerazione dei paragrafi.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | team BE/FE | ⛔ **per prima, la chiave nuova nei locales** (`amministrazione.registri_fatturazione.recupero_blocco.non_di_fatture`): finché manca, `check_i18n_keys` è rosso. Poi leggere `script.fn_check_registro_recuperabile` nel dettaglio e nella scelta del registro, e accendere il pulsante da lì | §13.7 A | — |
-| 2 | team BE/FE | togliere l'aggiunta alla frase `legami_fermano` e l'avviso nelle due pagine API; dire all'operatore che la fattura è uscita o rimasta vuota, non eliminata | §13.8 «Lato BE/FE» | — |
-| 3 | team BE/FE | il `cleanup` dello smoke dei preventivi, che ne lascia due a ogni giro e nasconde l'errore; senza fretta | §13.7 B | — |
-| 4 | Tid | lanciare i pgTAP come applicazione | §13.10 | — |
-| 5 | sessione DB | dopo il giro delle 03:03, controllare che non siano nati utenti `pgtap_…` | §13.7 B | la notte |
+| 1 | Tid | la prova a video: il pulsante «Recupera numeri» solo sui registri di fatture, e «Annulla lotto» sul lotto 18204 | §13.11 | — |
+| 2 | Tid | lanciare i pgTAP come applicazione | §13.10 | — |
+| 3 | Tid | che fine fanno i preventivi che lo smoke emette e non può cancellare; poi il team BE/FE sistema il `cleanup`. Senza fretta | §13.7 B, §13.11 | — |
+| 4 | sessione DB | dopo il giro delle 03:03, controllare che non siano nati utenti `pgtap_…` | §13.7 B | la notte |
+| 5 | sessione DB | `fn_escludi_documento_da_giro`: nel consuntivo, quante fatture sono uscite vuote invece di cancellarsi. Non bloccante; poi il BE/FE lo mostra | §13.11 «Richiesta al DB» | — |
 | 6 | Tid | la domanda 5: il gesto anche dalle righe dei lotti? | §13.2 | — |
 | 7 | Tid | il via al secondo giro, la strada A (S-7) | §2.1, §6 | — |
 
-**Decisioni aperte di Tid:** la riga 6. Senza fretta: la guida dello SDI (T-4) e la guida dei legami
+**Decisioni aperte di Tid:** le righe 3 e 6. Senza fretta: la guida dello SDI (T-4) e la guida dei legami
 della fattura (§5.1).
+**Da committare:** niente. Il giro BE/FE del §13.11 è committato su `dev/backend-tid`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-22. **A chi:** Tid e team DB.
-> **Ultima revisione: 2026-12-25** (il giro DB sulle richieste dei §13.7, §13.8, §13.9 e sull'indice del §13.2:
-> applicato su dbdev; §13.10).
+> **Ultima revisione: 2026-12-25** (il giro BE/FE che legge il giro DB dello stesso giorno: §13.11).
 > **Origine:** la chiusura di
 > [brief-db-contatori-non-arretrano](../work-done/2026/brief-db-contatori-non-arretrano.md) (§3.4 e §4.1). Lì Tid ha
 > deciso che il contatore di un registro va solo avanti, e che le due strade per una fattura numerata per errore e
@@ -587,3 +587,37 @@ condizioni di numerazione, il ritorno in bozza di una fattura);
 le tre vie d'uscita su una fattura recuperata e già stampata);
 [modello-documento-di-vendita](../../guide/modello-documento-di-vendita.md) e
 [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) coerenti. Nessuna contraddetta.
+
+### 13.11 Il giro BE/FE sulle richieste del DB (2026-12-25)
+
+**Il registro recuperabile (§13.7 A).** Lista e dettaglio dei registri portano `can_recuperare_numeri`, da
+`script.fn_check_registro_recuperabile`; la lista ha il filtro `recuperabile`. Il drawer mostra «Recupera numeri» solo
+col valore vero, e la scelta del registro in Tool fatturazione filtra su quello, non più sulla famiglia. La chiave
+`recupero_blocco.non_di_fatture` è nei due locales.
+
+**Le fatture che il reset non elimina (§13.8).** I tre endpoint (annulla, riporta in lavorazione, togli la fattura)
+rendono in più **`fatture_conservate`**. I verbi non lo dicono, quindi il backend lo chiede a
+`vendite.fn_fatture_da_conservare` subito prima, sullo stesso gruppo che il verbo disfa. Se ce ne sono, il messaggio
+d'esito dice quante e dove sono finite: fuori dal lotto, oppure nel lotto, vuote. Anche le tre conferme lo dicono
+prima. Tolti l'aggiunta a `legami_fermano` e l'avviso nelle due pagine API.
+
+**Provato**: test di service, API e spec dei file toccati; sul database vero, in transazione annullata, il verdetto e
+il filtro del registro, e i tre reset dopo un recupero su una fattura stampata. **Non provato** a video; il
+messaggio di «togli la fattura» nel drawer del lotto non ha nemmeno uno spec.
+
+**Rivisto** con `/verifica` (2026-12-25): nessun difetto nel codice; corretti la guida della fatturazione, le pagine API e
+i commenti rimasti indietro. Il conto di `fatture_conservate` gira coi permessi dell'operatore e il verbo da
+proprietario: le policy delle tabelle lette seguono la stessa azienda che il verbo pretende, quindi non divergono.
+
+**Lo smoke dei preventivi (§13.7 B) non è toccato.** Il preventivo emesso non si cancella, quindi un `cleanup` che non
+nasconde l'errore fallirebbe a ogni giro finché non si decide che fine fanno quei documenti. Proposta: il `cleanup`
+toglie le sole pratiche, che si cancellano, e dichiara che i due preventivi restano.
+
+**Richiesta al DB, non bloccante.** `vendite.fn_escludi_documento_da_giro` compone «togli la fattura»: se la bozza del
+documento tolto era recuperata e stampata, `fatture_cancellate` è 0 e il messaggio dice «0 bozze cancellate», senza
+dire che la fattura è uscita vuota. Per dirlo serve un conto in più nel consuntivo della funzione.
+
+**Guide verificate** (2026-12-25): [fatturazione](../../guide/fatturazione.md) era indietro sul pulsante, che dava
+«accanto a ogni contatore»: aggiornata dalla verifica. Coerenti
+[cruscotti-fatturazione](../../guide/cruscotti-fatturazione.md) §7.6 e
+[numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §6.

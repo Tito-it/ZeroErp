@@ -33,6 +33,10 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    la riga della vista come la legge il repository, ogni ordinamento della
    whitelist, e la ricerca colonna per colonna
 8) RecuperoNumeriDbTests.test_la_lista_senza_utente_rifiuta — E_SCOPE_SENZA_UTENTE
+9) RecuperoNumeriDbTests.test_il_registro_dice_se_e_recuperabile — §13.7 A: il
+   verdetto in dettaglio e in lista, e il filtro `recuperabile` nei due versi
+10) RecuperoNumeriDbTests.test_dopo_il_recupero_il_reset_dice_le_conservate —
+   §13.8: la fattura gia' stampata si conta fra le conservate, dai tre verbi
 """
 from __future__ import annotations
 
@@ -50,7 +54,9 @@ from apps.core.tests.db_e2e import (
     richiedi_db_provvisto,
     verifica_ricerca_colonna_per_colonna,
 )
+from apps.vendite.db.pipeline_repository import VenditePipelineRepository
 from apps.vendite.db.recupero_numeri_repository import RECUPERI_ORDER_COLS
+from apps.vendite.db.registri_repository import RegistriRepository
 from apps.vendite.services.recupero_numeri_service import (
     AZIONE_RECUPERA_NUMERI,
     RecuperoNumeriService,
@@ -85,10 +91,11 @@ class RecuperoNumeriDbTests(unittest.TestCase):
         self.service = RecuperoNumeriService()
         with connection.cursor() as cur:
             cur.execute(
-                "SELECT auth_user_id, billing_account_id, emittente_soggetto_ruolo_id"
+                "SELECT auth_user_id, billing_account_id, emittente_soggetto_ruolo_id,"
+                "       emittente_fiscale_id"
                 "  FROM dbops.fn_pgtap_crea_mondo_cliente('BE recupero numeri')"
             )
-            self.utente, cliente, self.emittente_sr = cur.fetchone()
+            self.utente, cliente, self.emittente_sr, self.emittente = cur.fetchone()
             apri_contesto_su(cur, self.utente)
             cur.execute(
                 "SELECT fattura_id, registro_id, tipo_doc_fiscale_id"
@@ -307,3 +314,65 @@ class RecuperoNumeriDbTests(unittest.TestCase):
         with self.assertRaises(ServiceError) as cm:
             self.service.lista_recuperi(None, limit=1, offset=0)
         self.assertEqual(cm.exception.code, "E_SCOPE_SENZA_UTENTE")
+
+    # ── Il registro recuperabile (§13.7 A) ──
+
+    def test_il_registro_dice_se_e_recuperabile(self) -> None:
+        repo, scope = RegistriRepository(), [self.emittente_sr]
+
+        def registri(**filtri: Any) -> dict[int, dict[str, Any]]:
+            return {r["id"]: r for r in repo.list_registri(scope, limit=200, **filtri)[0]}
+
+        tutti = registri()
+        self.assertIs(tutti[self.registro]["can_recuperare_numeri"], True)
+        altri = {i for i, r in tutti.items() if r["famiglia_documento"] != "FATTURA"}
+        self.assertTrue(altri, "l'azienda nasce con un registro per famiglia")
+        self.assertTrue(all(tutti[i]["can_recuperare_numeri"] is False for i in altri))
+
+        si, no = registri(recuperabile=True), registri(recuperabile=False)
+        self.assertEqual(set(no), altri)
+        self.assertEqual(set(si), set(tutti) - altri)
+
+        dettaglio = repo.get_registro(min(altri), scope)
+        assert dettaglio is not None
+        self.assertIs(dettaglio["can_recuperare_numeri"], False)
+
+    # ── Le fatture che il reset non cancella (§13.8) ──
+
+    def test_dopo_il_recupero_il_reset_dice_le_conservate(self) -> None:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dbops.fn_pgtap_crea_stampa('FATTURA', %s, NULL, %s)",
+                [self.fattura, self.emittente],
+            )
+        self._concedi_azione()
+        self._recupera(self._corpo())
+        with connection.cursor() as cur:
+            for azione in ("numera_fatture_lotti", "reset_lotto_fattura_draft"):
+                cur.execute("SELECT dbops.fn_pgtap_concedi_azione(%s, %s)", [self.utente, azione])
+            cur.execute(
+                "SELECT dbops.fn_pgtap_concedi_livello_area(%s, 'vendite', 'TUTTO')", [self.utente],
+            )
+            apri_contesto_su(cur, self.utente)
+
+        repo = VenditePipelineRepository()
+        for nome, chiama, nel_lotto in (
+            ("annulla", lambda: repo.annulla_lotto_da_draft(self.lotto), 0),
+            ("riporta", lambda: repo.riporta_lotto_a_draft(self.lotto), 1),
+            ("togli", lambda: repo.elimina_fattura_da_lotto(self.lotto, self.fattura), 0),
+        ):
+            with self.subTest(nome):
+                punto = transaction.savepoint()
+                try:
+                    with connection.cursor() as cur:
+                        with self._nella_unita_di_lavoro(cur):
+                            esito = chiama()
+                        self.assertEqual(esito["fatture_conservate"], 1)
+                        self.assertEqual(esito["deleted_fatture"], 0)
+                        cur.execute(
+                            "SELECT count(*) FROM vendite.fatturazione_lotti_fatture"
+                            " WHERE lotto_id = %s", [self.lotto],
+                        )
+                        self.assertEqual(cur.fetchone()[0], nel_lotto)
+                finally:
+                    transaction.savepoint_rollback(punto)

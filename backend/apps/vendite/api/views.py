@@ -636,6 +636,7 @@ class ApiResetLottoDraft(DomainAPIView):
                             "updated_attivita": serializers.IntegerField(),
                             "deleted_fatture": serializers.IntegerField(),
                             "deleted_righe": serializers.IntegerField(),
+                            "fatture_conservate": serializers.IntegerField(),
                         },
                     ),
                     "meta": serializers.DictField(required=False),
@@ -697,6 +698,7 @@ class ApiRiportaLottoADraft(DomainAPIView):
                             "updated_attivita": serializers.IntegerField(),
                             "deleted_fatture": serializers.IntegerField(),
                             "deleted_righe": serializers.IntegerField(),
+                            "fatture_conservate": serializers.IntegerField(),
                             "riemesse_attivita": serializers.IntegerField(),
                             "annullati_task_run": serializers.IntegerField(),
                         },
@@ -751,6 +753,7 @@ class ApiResetLottoFatturaDraft(DomainAPIView):
                             "updated_attivita": serializers.IntegerField(),
                             "deleted_fatture": serializers.IntegerField(),
                             "deleted_righe": serializers.IntegerField(),
+                            "fatture_conservate": serializers.IntegerField(),
                             # Quarto contatore dal 2026-08-04 (slice 6-B):
                             # attivita' di commessa tornate NON_EMESSA.
                             "riemesse_attivita": serializers.IntegerField(),

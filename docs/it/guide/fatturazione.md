@@ -37,6 +37,7 @@
 > * [vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura) · [vendite.fn_fatture_legami](/dbzero/vendite/funzioni/fn_fatture_legami) — che cosa sta attaccato a una fattura, chi lo disfa e come
 > * [script.fn_check_fatture_legami_fermano_pulizia](/dbzero/script/funzioni/fn_check_fatture_legami_fermano_pulizia) — i legami che fermano un'uscita dal lotto
 > * [vendite.fn_recupero_fatture_punti_di_partenza](/dbzero/vendite/funzioni/fn_recupero_fatture_punti_di_partenza) · [vendite.fn_recupero_fatture_insieme](/dbzero/vendite/funzioni/fn_recupero_fatture_insieme) — recupero dei numeri: da dove si può ripartire e che cosa si libera
+> * [script.fn_check_registro_recuperabile](/dbzero/script/funzioni/fn_check_registro_recuperabile) — per quali registri vale il recupero
 > * [script.fn_check_fatture_recuperabili](/dbzero/script/funzioni/fn_check_fatture_recuperabili) · [script.fn_check_fatture_recupero_avvisi](/dbzero/script/funzioni/fn_check_fatture_recupero_avvisi) — che cosa ferma il recupero, e che cosa avvisa soltanto
 > * [vendite.recuperi_numeri](/dbzero/vendite/tabelle/recuperi_numeri) · [vendite.recuperi_numeri_fatture](/dbzero/vendite/tabelle/recuperi_numeri_fatture) — la traccia dei recuperi: quali numeri sono stati liberati, da chi e perché; l'elenco è [vendite.vw_recuperi_numeri](/dbzero/vendite/views/vw_recuperi_numeri)
 > * [vendite.fatture_sdi](/dbzero/vendite/tabelle/fatture_sdi) · [config.stati_sdi](/dbzero/config/tabelle/stati_sdi) — i tentativi di invio allo SDI e i loro stati
@@ -864,7 +865,8 @@ Il recupero ha due momenti: la **domanda** (che cosa si può liberare, e perché
 davvero (`vendite.fn_recupera_numeri_fatture`).
 
 Si parte dalla scheda del registro di numerazione: nella tabella dei contatori, chi ha il permesso trova «Recupera
-numeri» accanto a ogni contatore.
+numeri» accanto a ogni contatore. Il pulsante c'è solo sui registri di fatture, gli unici per cui la procedura vale: lo
+dice `script.fn_check_registro_recuperabile`, la stessa regola con cui la procedura rifiuta gli altri.
 
 La domanda si fa su un contatore (registro, anno, serie) e segue tre regole.
 

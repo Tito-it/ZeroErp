@@ -121,6 +121,15 @@ export function useLottoAzioni({ onDone } = {}) {
   //    reinvio identico e' lo stesso gesto, e li' il limite resta la durata.
   const gesto = useChiaveGesto()
 
+  // Scopo: aggiunge all'esito di un reset le fatture che NON sono state
+  //   eliminate, perche' gia' stampate prima di un recupero dei numeri
+  //   (`fatture_conservate`). Senza, il conto delle eliminate e' piu' basso e
+  //   l'operatore non sa dove sono finite le altre: dove, lo dice la chiave.
+  function conConservate(esito, res, chiave) {
+    const n = res?.fatture_conservate ?? 0
+    return n > 0 ? `${esito} ${t(chiave, { n })}` : esito
+  }
+
   // Un verbo = chiamata + testi di conferma + esito. `danger` porta con sé la
   // conferma forte (rosso + label esplicita) sui due distruttivi.
   const VERBI = {
@@ -172,10 +181,10 @@ export function useLottoAzioni({ onDone } = {}) {
       avviso: 'vendite.lotti.reset_avviso_accrediti',
       danger: true,
       acceptLabel: 'vendite.lotti.reset_accept',
-      esito: (res) => t('vendite.lotti.reset_esito', {
+      esito: (res) => conConservate(t('vendite.lotti.reset_esito', {
         fatture: res?.deleted_fatture ?? 0,
         attivita: res?.updated_attivita ?? 0,
-      }),
+      }), res, 'vendite.lotti.reset_esito_conservate'),
     },
     riporta_a_draft: {
       api: (id, _opzioni, config) => riportaLottoADraft(id, config),
@@ -184,10 +193,10 @@ export function useLottoAzioni({ onDone } = {}) {
       avviso: 'vendite.lotti.reset_avviso_accrediti',
       danger: true,
       acceptLabel: 'vendite.lotti.riporta_draft_accept',
-      esito: (res) => t('vendite.lotti.riporta_draft_esito', {
+      esito: (res) => conConservate(t('vendite.lotti.riporta_draft_esito', {
         fatture: res?.deleted_fatture ?? 0,
         attivita: res?.riemesse_attivita ?? 0,
-      }),
+      }), res, 'vendite.lotti.riporta_draft_esito_conservate'),
     },
   }
 
