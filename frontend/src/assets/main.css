@@ -1729,6 +1729,31 @@ a {
   color: var(--app-text-muted);
 }
 
+/* Tabellina di sola lettura dentro un drawer o un dialog: poche colonne,
+ * poche righe, nessun paginator. ⛔ Non e' una lista: una lista e'
+ * `ListaConfigurabile`. Nata scoped nel drawer del registro di numerazione
+ * (i contatori); qui dal 2026-12-25, quando il dialog del recupero dei numeri
+ * ha chiesto la stessa forma (regola del 2).
+ * `--scelta`: la riga che l'operatore ha scelto. */
+.app-mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.app-mini-table th,
+.app-mini-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--app-border-color);
+  text-align: left;
+  vertical-align: top;
+}
+.app-mini-table th {
+  font-weight: 600;
+}
+.app-mini-table tr.app-mini-table--scelta > td {
+  background: var(--app-table-hover-bg);
+}
+
 /* ===== Modalita' sola lettura (pattern protect) =====
  * Overlay CSS ispirato ai formati protect AS/400.
  * Blocca ogni interazione, permette copia testo, feedback visivo.

@@ -508,18 +508,14 @@ _VERSIONI_FROM = """
 """
 
 
-# Scopo: Il DOCUMENTO di una stampa, in SQL: tipo, la chiave nella colonna del
-#        `key_selector` del tipo (l'altra è NULL per CHECK, e non si guarda) e
-#        la riga (`IS NULL` = la testata). Ritorna `(condizioni, params)`.
-#        Un frammento, due usi: il progressivo e la lista delle stampe di un
-#        documento devono contare lo STESSO insieme di righe.
+# Scopo: la SORGENTE di una stampa, per tipo e chiave (id o uid): la parte del
+#        filtro che vale per ogni documento suo, di testata o di riga.
 # ⛔ Una sola delle due chiavi: la coppia viene da `chiave_sorgente`, e due
 #    chiavi o nessuna sono un errore del chiamante, non un filtro vuoto.
-def _filtro_documento_sorgente(
+def _filtro_sorgente(
     sorgente_tipo_id: int,
     sorgente_id: int | None,
     sorgente_uid: str | None,
-    sorgente_riga: int | None,
     *,
     alias: str = "",
 ) -> tuple[list[str], list[Any]]:
@@ -536,6 +532,25 @@ def _filtro_documento_sorgente(
     else:
         conditions.append(f"{alias}sorgente_uid = %s::uuid")
         params.append(str(sorgente_uid))
+    return conditions, params
+
+
+# Scopo: Il DOCUMENTO di una stampa, in SQL: tipo, la chiave nella colonna del
+#        `key_selector` del tipo (l'altra è NULL per CHECK, e non si guarda) e
+#        la riga (`IS NULL` = la testata). Ritorna `(condizioni, params)`.
+#        Un frammento, due usi: il progressivo e la lista delle stampe di un
+#        documento devono contare lo STESSO insieme di righe.
+def _filtro_documento_sorgente(
+    sorgente_tipo_id: int,
+    sorgente_id: int | None,
+    sorgente_uid: str | None,
+    sorgente_riga: int | None,
+    *,
+    alias: str = "",
+) -> tuple[list[str], list[Any]]:
+    conditions, params = _filtro_sorgente(
+        sorgente_tipo_id, sorgente_id, sorgente_uid, alias=alias,
+    )
     if sorgente_riga is None:
         conditions.append(f"{alias}sorgente_riga IS NULL")
     else:
@@ -1531,14 +1546,25 @@ class DocumentiRepository:
     # Scopo: Dettaglio documento generato per id, con scope emittente.
     #        Ritorna None se inesistente o fuori scope (il service traduce
     #        in 404 unificato, no leak). Proiezione completa per audit.
+    # ⛔ La SORGENTE (tipo e chiave) e' obbligatoria, qui e nello snapshot
+    #    (2026-12-25, S-4 di brief-be-fe-db-verifica-sicurezza-2026-12): il
+    #    permesso della rotta e' quello della sorgente nel path, e col solo id
+    #    chi legge un preventivo scaricava il PDF di una fattura che gli e'
+    #    bloccata. Il documento di un'altra sorgente e' un 404 come gli altri.
     def get_documento_generato(
         self,
         documento_id: int,
         *,
+        sorgente_tipo_id: int,
+        sorgente_id: int | None,
+        sorgente_uid: str | None,
         emittente_ids_scope: list[int] | None,
     ) -> dict[str, Any] | None:
-        conditions = ["d.id = %s"]
-        params: list[Any] = [int(documento_id)]
+        conditions, params = _filtro_sorgente(
+            sorgente_tipo_id, sorgente_id, sorgente_uid, alias="d.",
+        )
+        conditions.append("d.id = %s")
+        params.append(int(documento_id))
         if emittente_ids_scope is not None:
             conditions.append("d.emittente_fiscale_id = ANY(%s)")
             params.append(list(emittente_ids_scope))
@@ -1587,10 +1613,16 @@ class DocumentiRepository:
         self,
         documento_id: int,
         *,
+        sorgente_tipo_id: int,
+        sorgente_id: int | None,
+        sorgente_uid: str | None,
         emittente_ids_scope: list[int] | None,
     ) -> dict[str, Any] | None:
-        conditions = ["d.id = %s"]
-        params: list[Any] = [int(documento_id)]
+        conditions, params = _filtro_sorgente(
+            sorgente_tipo_id, sorgente_id, sorgente_uid, alias="d.",
+        )
+        conditions.append("d.id = %s")
+        params.append(int(documento_id))
         if emittente_ids_scope is not None:
             conditions.append("d.emittente_fiscale_id = ANY(%s)")
             params.append(list(emittente_ids_scope))

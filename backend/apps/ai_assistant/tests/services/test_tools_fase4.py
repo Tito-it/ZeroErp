@@ -160,8 +160,10 @@ class TestConfirmationFlow(unittest.TestCase):
             "conversation_id": conv_id,
             "owner_user_id": owner_user_id,
             "owner_identita_id": owner_identita_id,
+            "confirmation_id": confirm_actions[0]["confirmation_id"],
         }
-        self.assertIsNotNone(ai_assistant_service._get_pending_confirmation(**scope))
+        chiave = ai_assistant_service._pending_confirm_key(**scope)
+        self.assertIsNotNone(ai_assistant_service.cache.get(chiave))
 
         # Step 2: conferma — deve eseguire (mockiamo il service pratiche)
         with patch("apps.pratiche.services.pratiche_service.crea_pratica", return_value=42):
@@ -169,9 +171,10 @@ class TestConfirmationFlow(unittest.TestCase):
                 user=self.user, request=self.request,
                 message="__confirm__",
                 conversation_id=conv_id,
+                confirmation_id=confirm_actions[0]["confirmation_id"],
             )
 
             self.assertIn("42", result2["response"])
 
         # La conferma pendente deve essere stata rimossa dalla cache.
-        self.assertIsNone(ai_assistant_service._get_pending_confirmation(**scope))
+        self.assertIsNone(ai_assistant_service.cache.get(chiave))

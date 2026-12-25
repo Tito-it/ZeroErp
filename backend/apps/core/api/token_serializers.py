@@ -11,10 +11,16 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timedelta
 
-from rest_framework_simplejwt.serializers import PasswordField, TokenObtainPairSerializer
+from rest_framework_simplejwt.serializers import (
+    PasswordField,
+    TokenObtainPairSerializer,
+    TokenRefreshSerializer,
+)
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.services.auth_constants import JWT_CLAIM_SID
 
@@ -49,3 +55,26 @@ class SidTokenObtainPairSerializer(TokenObtainPairSerializer):
         jti = token[api_settings.JTI_CLAIM]
         OutstandingToken.objects.filter(jti=jti).update(token=str(token))
         return token
+
+
+# Scopo: Il refresh di una sessione che ha una FINE: `REFRESH_TOKEN_LIFETIME`
+#        dal login (D-VS-2, Tid, 2026-12-25).
+# ⛔ La rotazione di SimpleJWT richiama `set_exp()` e rifa' la scadenza ogni
+#    volta: una sessione rinnovata di continuo — anche da chi avesse rubato il
+#    refresh — non finiva mai. Qui una scadenza gia' scritta resta: il
+#    successore eredita quella del login.
+class RefreshDiSessione(RefreshToken):
+    def set_exp(
+        self,
+        claim: str = "exp",
+        from_time: datetime | None = None,
+        lifetime: timedelta | None = None,
+    ) -> None:
+        if claim not in self.payload:
+            super().set_exp(claim=claim, from_time=from_time, lifetime=lifetime)
+
+
+class RefreshDiSessioneSerializer(TokenRefreshSerializer):
+    """Il rinnovo che non allunga la sessione (`RefreshDiSessione`)."""
+
+    token_class = RefreshDiSessione

@@ -19,12 +19,16 @@
 #   9. xlsx_foglio_filtri_vuoto_quando_no_filtri
 #  10. xlsx_filename_safe_replace_punto_due_punti
 #  11. xlsx_zero_righe_genera_file_valido
+#  12. csv_testo_che_sembra_formula_resta_testo (S-6)
+#  13. csv_filtri_non_aprono_una_cella_formula (S-6)
+#  14. xlsx_testo_che_sembra_formula_resta_testo (S-6)
 # ------------------------------------------------------------
 
 from __future__ import annotations
 
 import csv
 import io
+import json
 
 from django.test import SimpleTestCase
 from openpyxl import load_workbook
@@ -242,6 +246,35 @@ class ExportCsvTests(SimpleTestCase):
 # XLSX
 # ============================================================
 
+    # 12. Un testo che il foglio leggerebbe come formula prende un apice; gli
+    #     importi negativi e i telefoni restano com'erano.
+    def test_csv_testo_che_sembra_formula_resta_testo(self) -> None:
+        casi = {
+            '=HYPERLINK("http://x","y")': '\'=HYPERLINK("http://x","y")',
+            "+SUM(A1)": "'+SUM(A1)",
+            "-A1": "'-A1",
+            "@SUM(A1)": "'@SUM(A1)",
+            "\t=1+1": "'\t'=1+1",
+            "Acme;=1+1": "Acme;'=1+1",
+            "+39 02 1234567": "+39 02 1234567",
+            "-1.234,50": "-1.234,50",
+            "Acme = Beta": "Acme = Beta",
+        }
+        for valore, atteso in casi.items():
+            with self.subTest(valore=valore):
+                _, reader = self._render_and_parse([{"ragione_sociale_completa": valore}])
+                self.assertEqual(list(reader)[2][0], atteso)
+
+    # 13. La riga dei filtri non apre celle, e il suo JSON si rilegge uguale.
+    def test_csv_filtri_non_aprono_una_cella_formula(self) -> None:
+        filtri = {"q": "a,=1+1;=2+2"}
+        text, _ = self._render_and_parse([], filtri=filtri)
+        riga = text.split("\n")[0]
+        self.assertNotIn(",=", riga)
+        self.assertNotIn(";=", riga)
+        self.assertEqual(json.loads(riga.removeprefix("# Filtri applicati: ")), filtri)
+
+
 class ExportXlsxTests(SimpleTestCase):
     def _render_and_load(self, righe, filtri=None):
         body, ct, fn = ListaExportService().render(
@@ -300,6 +333,18 @@ class ExportXlsxTests(SimpleTestCase):
         # Solo header.
         self.assertEqual(ws.max_row, 1)
         self.assertEqual(ws.cell(row=1, column=1).value, "Ragione sociale")
+
+    # 14. Il testo arriva intatto e la cella e' una stringa, non una formula,
+    #     nei dati e nel foglio dei filtri.
+    def test_xlsx_testo_che_sembra_formula_resta_testo(self) -> None:
+        wb, _ = self._render_and_load(
+            [{"ragione_sociale_completa": "=1+1"}], filtri={"q": "=2+2"},
+        )
+        for foglio, colonna, atteso in (("Dati", 1, "=1+1"), ("Filtri applicati", 2, "=2+2")):
+            with self.subTest(foglio=foglio):
+                cella = wb[foglio].cell(row=2, column=colonna)
+                self.assertEqual(cella.value, atteso)
+                self.assertEqual(cella.data_type, "s")
 
 
 # ============================================================

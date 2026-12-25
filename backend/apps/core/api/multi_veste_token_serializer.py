@@ -22,13 +22,17 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 from django.contrib.auth.models import User
 from rest_framework import serializers, status
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainSerializer
+from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.utils import datetime_from_epoch, datetime_to_epoch
 
 from apps.core.api.token_serializers import SidTokenObtainPairSerializer
 from apps.core.db.auth_repository import AuthRepository
@@ -89,7 +93,17 @@ class VesteNonAttivaError(AuthenticationFailed):
 #        dopo rifiutava con 401 `E_JWT_SENZA_IDENTITA` (M-2 dell'analisi
 #        difetti). Chi apre una sessione passa di qui.
 #        `identita` e' la riga della veste: servono `id` e `ruolo_applicativo`.
-def emetti_refresh_veste(user: Any, identita: Mapping[str, Any]) -> RefreshToken:
+#        `fine`: quando la sessione finisce. Di norma non si passa (login e
+#        cambio password: `REFRESH_TOKEN_LIFETIME` da adesso); il cambio di
+#        veste passa la fine della sessione che sostituisce, perche' non chiede
+#        di nuovo la password e non deve allungarla (D-VS-2, 2026-12-25).
+#        ⭐ L'`OutstandingToken` si riscrive alla fine, col token completo: la
+#        revoca di UNA veste lo legge (`blocca_token_sessioni`, claim
+#        `identita_id`), e fino al 2026-12-25 vi trovava il token senza veste,
+#        cioe' una sessione mai rinnovata restava fuori dalla revoca.
+def emetti_refresh_veste(
+    user: Any, identita: Mapping[str, Any], *, fine: datetime | None = None,
+) -> RefreshToken:
     refresh = SidTokenObtainPairSerializer.get_token(user)
     refresh[JWT_CLAIM_IDENTITA_ID] = int(identita["id"])
     refresh[JWT_CLAIM_RUOLO_APPLICATIVO] = identita["ruolo_applicativo"]
@@ -97,6 +111,11 @@ def emetti_refresh_veste(user: Any, identita: Mapping[str, Any]) -> RefreshToken
         attivo = EmittenteAttivoService().risolvi_per_login(user.id)
         if attivo is not None:
             refresh[JWT_CLAIM_EMITTENTE_ATTIVO_ID] = int(attivo)
+    if fine is not None:
+        refresh["exp"] = datetime_to_epoch(fine)
+    OutstandingToken.objects.filter(jti=refresh[api_settings.JTI_CLAIM]).update(
+        token=str(refresh), expires_at=datetime_from_epoch(refresh["exp"]),
+    )
     return refresh
 
 

@@ -14,7 +14,8 @@ rigenerata, committato su richiesta di Tid (§5.5, «Esito», «Esito della veri
 veste e l'identità di sessione hanno ciascuna la sua sede, `script.fn_ruolo_applicativo_di_sessione` e
 `script.fn_identita_di_sessione`, e nessuna funzione, vista o policy le legge più da sé; una veste o
 un'identità **fuori dominio** è `E_SCRIPT_CHIAMATA_NON_VALIDA` per tutti (§5.5, «Garanzie ritirate»). I
-segnaposto `-43 … -45` sono tolti. Al team BE/FE restano tre richieste, non bloccanti: quella di Q-S-2, quella di Q-S-11 e lo smoke di Q-S-6 (§7). Lo stesso giorno
+segnaposto `-43 … -45` sono tolti. La richiesta al team BE di Q-S-2 è **fatta il 2026-12-25** (`f149a66db`). Al team BE/FE restano due richieste,
+non bloccanti: quella di Q-S-11 e lo smoke di Q-S-6 (§7). Lo stesso giorno
 **Q-S-13 è chiusa senza codice** (Tid, 2026-12-25; §7): nessun gesto imposta la password di un altro, quindi
 l'obbligo di cambio resta spento e pronto; corrette le guide e le pagine che dicevano il contrario. **Decisioni
 aperte di Tid:** due, nate da Q-S-11 (§5.6, «Trovato e non toccato»): la riga che cambia kit a parità di quantità, e la
@@ -26,7 +27,7 @@ dopo quelli del 2026-12-22.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5-quinquies | team BE/FE | `PermissionsResolver.get_ruolo_applicativo` legge la veste dalla sede | §7 | — (il lato DB è applicato dal 2026-12-25) |
+| 5-quinquies | team BE/FE | ✅ `PermissionsResolver.get_ruolo_applicativo` legge la veste dalla sede, fatto il 2026-12-25 | §7 | — |
 | 5-sexies | team BE/FE | Il codice nuovo dei componenti (policy generata e ripiego) e il censimento dei lettori | §7, Q-S-11 | — (il lato DB è applicato dal 2026-12-25) |
 | 5-septies | team BE/FE | Lo smoke della fattura si adegua al ripiego sul domicilio fiscale | §7, Q-S-6 | — (il lato DB è applicato dal 2026-12-25) |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11, chiusa il 2026-12-25), indirizzi (Q-S-6, chiusa il 2026-12-25), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | per Q-S-17 il via |
@@ -1057,7 +1058,12 @@ Restano:
 
   Da sapere: un test o uno script che scrive in `app.ruolo_applicativo` un valore che non è una veste ora riceve
   `E_SCRIPT_CHIAMATA_NON_VALIDA` alla prima lettura sotto RLS, dove prima vedeva zero righe. Il censimento dei
-  valori scritti in `backend/` trova solo vesti vere e la stringa vuota;
+  valori scritti in `backend/` trova solo vesti vere e la stringa vuota.
+
+  ✅ **Fatta dal team BE il 2026-12-25** (`f149a66db`): i punti 1 e 2. Provata con una
+  chiamata vera su dbdev, in una transazione annullata: `OPERATORE` e `CLIENTE` tornano come sono, la GUC vuota
+  dà `None`, un valore fuori dominio solleva `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome del chiamante. Il test del
+  modulo finge il cursore e guarda solo che la domanda vada alla sede: il binding lo dice la chiamata vera;
 * **Q-S-6, una richiesta al team BE, non bloccante: lo smoke della fattura.** Nel codice applicativo non cambia
   niente: il backend non chiama le funzioni ritirate, e quelle che chiama tengono firma, risposta e codici. Dopo l'apply `backend/scripts/tests/smoke-fattura-indirizzi-snapshot.py` diventa rosso ai
   controlli 1 e 2, e il 2b non prova più gli indirizzi mancanti. Per avere un cliente senza `FATT` sposta quelle righe

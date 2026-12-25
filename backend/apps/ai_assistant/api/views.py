@@ -114,6 +114,10 @@ class AIQueryView(DomainAPIView):
                 "conversation_id": serializers.CharField(
                     required=False, help_text="UUID conversazione esistente (opzionale)"
                 ),
+                "confirmation_id": serializers.CharField(
+                    required=False,
+                    help_text="La proposta da confermare o annullare (solo con __confirm__/__cancel__)",
+                ),
             },
         ),
         responses={
@@ -149,12 +153,14 @@ class AIQueryView(DomainAPIView):
 
             message = payload.get("message", "")
             conversation_id = payload.get("conversation_id")
+            confirmation_id = payload.get("confirmation_id")
 
             result = ai_assistant_service.query(
                 user=request.user,
                 request=request,
                 message=str(message).strip(),
                 conversation_id=conversation_id,
+                confirmation_id=confirmation_id,
             )
 
             return dict(result)

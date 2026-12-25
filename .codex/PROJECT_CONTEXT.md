@@ -9,7 +9,8 @@
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
 > Ultima revisione: 2026-12-25, alla chiusura di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: `20261224-55 … -63` e due CSV applicati da Tid, scratch ricostruito da zero, pgTAP verdi, doc rigenerata, committato su richiesta di Tid; `script.fn_trova_indirizzo` cerca prima il tipo e poi il livello, `script.fn_resolve_indirizzo_slot` applica il ripiego dello slot, la fattura accetta il domicilio fiscale, il dettaglio della ricerca mostra la sede delle società, ritirate `fn_get_indirizzo`, `fn_get_indirizzo_by_soggetto` e `fn_get_indirizzi_by_ruolo`; al BE uno smoke da adeguare, non bloccante; riparte Tid col via a Q-S-17 e le due domande di Q-S-11: `brief-db-revisione-script` §5.6 e §5.7).
-> Ultima revisione: 2026-12-25, dopo l'apply della lista dei recuperi (la fattura numerata e non inviata: `20261224-46` e i quattro CSV `ui/lista_*` applicati da Tid, pgTAP verdi dal runner, doc rigenerata, committato su richiesta di Tid insieme alla pulizia del brief, all'archivio e al passo 5; esistono la vista `vendite.vw_recuperi_numeri` e la lista configurabile `vendite.recuperi_numeri`; il lato DB del passo 5 è chiuso, riparte il team BE/FE con K-9 … K-20: `brief-db-fattura-numerata-non-inviata` §13.2 e §13.6 «Esito dell'apply»; `check_i18n_keys` rosso finché mancano le 19 chiavi nei locales).
+> Ultima revisione: 2026-12-25, dopo K-12, K-13 e K-14 del recupero dei numeri (committato su `dev/backend-tid`: tre rotte sotto `/vendite/registri/<id>/recupero-numeri/`, la domanda in due letture col perimetro sul registro e il gesto con chiave di idempotenza e `post_permission = recupera_numeri_fatture`; la schermata è il dialog `RecuperoNumeriDialog` aperto dalla riga del contatore nel drawer del registro; test backend, anche sul database provvisto, spec e guard frontend verdi, provata a video da Tid; restano K-20, K-3, K-15 … K-17, la risposta a K-19 e due domande per Tid; tre richieste alla sessione DB, il predicato del registro recuperabile e gli utenti `pgtap_…` rimasti su dbdev, §13.7, e l'annullo del lotto dopo un recupero, che sgancia la fattura col PDF superato, §13.8; estratto il BB `PayloadValidator.interi_positivi`, cinque copie ritirate: `brief-db-fattura-numerata-non-inviata` §13.2 B, «Esito di K-12, K-13, K-14» e «Domande aperte»).
+> Ultima revisione: 2026-12-25 (verifica di sicurezza BE/FE in sola lettura, contro le guide: un rilievo critico corretto, il motore dei template dei documenti ora gira in sandbox, `render_service.py` coi test 29-31; gli altri rilievi, uno alto e nove medi, nel brief nuovo `brief-be-fe-db-verifica-sicurezza-2026-12`; decisioni prese, i medi scritti, provati, rivisti con `/verifica` e committati lo stesso giorno su richiesta di Tid, coi manuali API allineati; riparte la sessione DB col §6).
 
 ## Identità del Progetto
 
@@ -208,12 +209,17 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Revisione dello schema `script`** (`work-in-progress/brief-db-revisione-script.md`; i rapporti delle nove aree in
   `brief-db-revisione-script-censimento.md`, i giri chiusi in `work-done/2026/brief-db-revisione-script-storia.md`): la
   doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Restano: Q-S-17, il registro
-  errori, che aspetta il via; il giro dei metadati (fase 6); tre richieste non bloccanti al BE (§7); due domande a Tid nate da Q-S-11 (§5.6).
+  errori, che aspetta il via; il giro dei metadati (fase 6); due richieste non bloccanti al BE (§7);
+  due domande a Tid nate da Q-S-11 (§5.6).
 - 📝 **La fattura numerata e non ancora inviata** (`work-in-progress/brief-db-fattura-numerata-non-inviata.md`; i giri
   chiusi in `work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md`): il recupero dei numeri è costruito e
-  applicato sul DB. Restano: il giro del team BE/FE (§13.2: la domanda, il gesto, la schermata, il pannello dei
-  legami); la conferma del commercialista sulle risposte fiscali; il secondo giro, la strada A (correggere tenendo
+  applicato sul DB. Il team BE/FE ha fatto la domanda, il gesto e la schermata (K-12 … K-14). Restano: il resto del
+  giro BE/FE (§13.2: la lista dei recuperi, il pannello dei legami, i lettori); tre richieste alla sessione DB (§13.7,
+  §13.8); la conferma del commercialista sulle risposte fiscali; il secondo giro, la strada A (correggere tenendo
   numero e data: D-1, S-7). ⚠️ Nessuna stampa di fattura si spedisce per mail finché l'invio SDI non scrive `INVIATA`.
+- 📝 **Verifica di sicurezza del 2026-12-25** (`work-in-progress/brief-be-fe-db-verifica-sicurezza-2026-12.md`): il
+  rilievo critico S-1 e i nove medi sono chiusi. Restano S-2 (la soglia di sconto che l'operatore si alza da solo:
+  cambia per primo il DB, poi il BE), l'esenzione di D-VS-5 a DB (§6) e i rilievi bassi. Riparte la sessione DB (§6).
 - 📝 **Il progressivo di un documento è un numero** (`work-in-progress/brief-db-progressivo-numerico-sui-documenti.md`):
   D-PN-1 … D-PN-4 decise (Tid, 2026-12-24), nessun changeSet scritto; aspetta il via.
 

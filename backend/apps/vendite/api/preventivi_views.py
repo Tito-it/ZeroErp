@@ -67,16 +67,14 @@ def _parse_righe_ids(payload: dict[str, Any]) -> list[int] | None:
     righe_ids = payload.get("righe_ids")
     if righe_ids is None:
         return None
-    ErrorManager.require(
-        isinstance(righe_ids, list) and len(righe_ids) > 0,
-        code="E_PREV_VALIDAZIONE",
-        message="righe_ids non valido: lista non vuota di id riga, "
-                "oppure omettere il campo per smistare tutte le righe.",
-        detail=f"righe_ids={righe_ids!r}",
+    frase = (
+        "righe_ids non valido: lista non vuota di id riga, "
+        "oppure omettere il campo per smistare tutte le righe."
+    )
+    return _V.interi_positivi(
+        righe_ids, campo="righe_ids", vuota=frase, non_valida=frase,
         function_name="apps.vendite.api.preventivi_views._parse_righe_ids",
     )
-    assert isinstance(righe_ids, list)
-    return [int(r) for r in righe_ids]
 
 
 # Il corpo che `_parse_righe_ids` legge — push in commessa e genera ordine: una

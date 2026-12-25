@@ -45,7 +45,8 @@ TokenRefreshView  (SimpleJWT)
   (`get_client_ip`). Se non si ricava, il login si rifiuta con
   `E_AUTH_CHIAMATA_NON_VALIDA` (500) **prima** di cercare lo username: la
   risposta non dice se l'utente esiste, e il DB non riceve mai una provenienza
-  `NULL`.
+  `NULL`. Un IPv6 arriva al freno ridotto alla sua rete /64 (`chiave_di_provenienza`,
+  2026-12-25; vedi [api_throttling](api_throttling.md)); l'audit tiene l'indirizzo intero.
 - **Nome tentato**: lo username si legge **dal campo del serializer**
   (`_nome_tentato`), cioè già normalizzato come lo vedrà `authenticate`
   (spazi tolti, numeri convertiti). Con quel valore si cerca la credenziale
@@ -136,6 +137,16 @@ Se l'elenco e' vuoto → `VesteNonAttivaError` (403).
   refresh illeggibile o non emesso da questo backend → 401; un refresh nostro
   senza claim `ruolo_applicativo` o di un altro canale → 403
   `E_VESTE_NON_ATTIVA`.
+- **Sotto il lucchetto delle sessioni** (2026-12-25): controllo della veste, riuso e
+  `_rinnova` girano dentro `lucchetto_sessioni(user_id)` (`revoca_token.py`), la
+  transazione che tiene la riga `auth_user` della credenziale. Ci passano anche la
+  revoca e la scelta della veste: una revoca concorrente blocca il successore, o fa
+  trovare al rinnovo il refresh in blacklist.
+- **Riuso di un refresh gia' ruotato**: `refresh_riusato` → la sessione si chiude
+  (riga `LOGOUT` con `dettaglio.motivo = RIUSO_REFRESH`, warning
+  `security.refresh_riusato`) e la risposta e' 401. Entro 10 secondi dalla rotazione
+  (`TOLLERANZA_RIUSO_REFRESH`) e' un 401 e basta. ⛔ Il rifiuto si solleva **fuori**
+  dal lucchetto: dentro annullerebbe la chiusura appena scritta.
 - **Audit refresh**: dopo refresh OK, legge `user_id` e `sid` dal refresh in
   entrata con decode non verificato (`_extract_claims`: il refresh e' gia'
   blacklistato dalla rotation, `RefreshToken(...)` fallirebbe), risolve lo
@@ -143,7 +154,8 @@ Se l'elenco e' vuoto → `VesteNonAttivaError` (403).
   `identita_id` **e** `emittente_attivo_id` presi dallo stesso refresh, poi
   chiama `session_audit_service.record_refresh`.
 - **Claim preservation**: SimpleJWT con `ROTATE_REFRESH_TOKENS=True` ruota
-  solo `jti/exp/iat`; i claim custom (`identita_id`, `ruolo_applicativo`,
+  il refresh; `RefreshDiSessioneSerializer` ne conserva l'`exp`, quindi cambiano solo
+  `jti` e `iat` e la sessione finisce 12 ore dopo il login. I claim custom (`identita_id`, `ruolo_applicativo`,
   `sid`, `emittente_attivo_id` se presente) sono preservati nel nuovo refresh.
 
 ### Subclass refresh (Admin/Portale/Shop)

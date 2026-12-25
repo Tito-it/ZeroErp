@@ -66,7 +66,7 @@ Errori:
 
 | Codice | HTTP | Quando |
 | --- | --- | --- |
-| `E_DOCUMENTI_NOT_FOUND` | 404 | Documento inesistente o fuori scope emittente (404 unificato, no leak); oppure versione pinnata sparita |
+| `E_DOCUMENTI_NOT_FOUND` | 404 | Documento inesistente, fuori scope emittente o di un'altra sorgente (404 unificato, no leak); oppure versione pinnata sparita |
 | `E_DOCUMENTI_VALIDATION` | 400 | Documento senza `template_versione_id` o con `context_json` vuoto: non è ristampabile fedelmente, e va detto |
 | `E_DOCUMENTI_RENDER_FAILED` | 500 | Il render della versione storica fallisce |
 
@@ -91,7 +91,7 @@ Errori:
    Best-effort come il `SCARICATO` del download: se l'INSERT fallisce il PDF
    esce comunque — negarlo per un log mancante sarebbe peggio del log mancante.
 5. **Scope**: lo stesso degli altri endpoint documentali (whitelist emittenti
-   sul documento). L'`id` della versione arriva da una riga già passata per lo
+   sul documento, che dev'essere della sorgente del path: dal 2026-12-25). L'`id` della versione arriva da una riga già passata per lo
    scope, quindi la lettura della versione non ne ha bisogno.
 
 ### Fedeltà — cosa si promette davvero

@@ -33,6 +33,7 @@ Indice test eseguiti:
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import User
@@ -209,14 +210,15 @@ class VesteDiSessioneTests(SimpleTestCase):
         self.repo.list_vesti_della_porta.return_value = [_ALFA, _BETA, _GAMMA]
         self.addCleanup(repo.stop)
         for nome in (
-            "emetti_refresh_veste", "chiudi_sessione", "session_audit_service", "transaction",
+            "emetti_refresh_veste", "chiudi_sessione", "session_audit_service", "lucchetto_sessioni",
             "sessione_aperta",
         ):
             p = patch(f"{_MOD}.{nome}")
             setattr(self, nome, p.start())
             self.addCleanup(p.stop)
         self.emetti_refresh_veste.return_value = _refresh_finto()
-        self.sessione_aperta.return_value = True
+        self.fine_sessione = datetime(2026, 12, 25, 20, 0, tzinfo=UTC)
+        self.sessione_aperta.return_value = self.fine_sessione
 
     def test_opzioni_tolgono_la_veste_di_sessione(self):
         resp = VesteDiSessioneView().get(_request())
@@ -248,6 +250,9 @@ class VesteDiSessioneTests(SimpleTestCase):
         self.assertEqual(_corpo(resp)["data"], {"access": "access.nuovo"})
         self.assertEqual(resp.cookies[REFRESH_COOKIE_NAME].value, "refresh.nuovo")
         self.assertEqual(self.emetti_refresh_veste.call_args.args[1]["id"], 9)
+        # D-VS-2: il cambio non chiede la password, e non allunga la sessione.
+        self.assertEqual(self.emetti_refresh_veste.call_args.kwargs, {"fine": self.fine_sessione})
+        self.lucchetto_sessioni.assert_called_once_with(42)
         # La sessione di prima si chiude (token del sid in blacklist e riga
         # LOGOUT, il BB `chiudi_sessione`), col motivo del cambio.
         self.assertEqual(self.chiudi_sessione.call_args.args, (42, "sid-vecchio"))
@@ -258,7 +263,7 @@ class VesteDiSessioneTests(SimpleTestCase):
     # Scopo: L'access di una sessione gia' chiusa (logout, un cambio gia'
     #        fatto) non apre una sessione nuova: niente refresh, niente audit.
     def test_cambio_da_una_sessione_chiusa_404(self):
-        self.sessione_aperta.return_value = False
+        self.sessione_aperta.return_value = None
         resp = VesteDiSessioneView().post(_request({"identita_id": 9}))
         self.assertEqual(resp.status_code, 404, resp.content)
         self.assertEqual(_corpo(resp)["error"]["code"], "E_SESSIONE_NOT_FOUND")

@@ -1,0 +1,250 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+# Doc: Python
+# Scopo: La procedura di recupero dei numeri DAL SERVICE sul DATABASE PROVVISTO
+#        (brief-db-fattura-numerata-non-inviata §13.2 K-12 e K-13). Qui si
+#        prova la giuntura che i test con il mock non vedono: le firme vere
+#        delle due funzioni della domanda e del verbo, la forma delle loro
+#        righe come le legge il repository, e i rifiuti del verbo che
+#        arrivano col loro codice.
+# Note: ⚠️ CHE COSA e' liberabile NON si prova qui: lo provano i pgTAP
+#       `vendite/test-recupero-fatture-domanda-v1` e
+#       `vendite/test-recupera-numeri-fatture-v1`. Il mondo e' il minimo di
+#       quei file: un'azienda col suo operatore e un cliente, un lotto con una
+#       fattura portato a DEFINITIVA e numerato dal motore.
+#       ⚠️ I VINCOLI DIFFERITI: le fixture pgTAP escono con `SET CONSTRAINTS
+#       ALL IMMEDIATE`, e la coerenza fra lo stato del lotto e quello delle
+#       sue fatture e' un controllo differito, che dentro il verbo scatterebbe
+#       a meta'. Il gesto si chiama nella finestra differita, come al COMMIT
+#       (`_nella_unita_di_lavoro`), e i vincoli si fanno scattare subito dopo.
+#       Transazione SEMPRE annullata; ogni rifiuto atteso in un SAVEPOINT.
+#       Opt-in `ZEROERP_TEST_DB_E2E=1` (acceso in CI).
+# ------------------------------------------------------------
+"""
+Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
+1) RecuperoNumeriDbTests.test_la_domanda_ha_la_forma_del_contratto
+2) RecuperoNumeriDbTests.test_il_registro_fuori_perimetro_e_404
+3) RecuperoNumeriDbTests.test_il_gesto_libera_e_il_punto_sparisce
+4) RecuperoNumeriDbTests.test_senza_motivo_rifiuta_il_verbo — E_RECUPERO_MOTIVO_OBBLIGATORIO
+5) RecuperoNumeriDbTests.test_elenco_diverso_dall_insieme — E_RECUPERO_INSIEME_CAMBIATO
+6) RecuperoNumeriDbTests.test_senza_l_azione_rifiuta_il_verbo — E_PERMESSO_NEGATO
+"""
+from __future__ import annotations
+
+import unittest
+from contextlib import contextmanager
+from typing import Any, Iterator
+
+from django.db import Error as DbError
+from django.db import connection, transaction
+
+from apps.core.services.service_errors import ServiceError
+from apps.core.tests.db_e2e import (
+    apri_contesto_su,
+    apri_transazione_annullata,
+    richiedi_db_provvisto,
+)
+from apps.vendite.services.recupero_numeri_service import (
+    AZIONE_RECUPERA_NUMERI,
+    RecuperoNumeriService,
+)
+
+_VERBO = (
+    "vendite.fn_recupera_numeri_fatture"
+    "(bigint, smallint, character varying, bigint, text, bigint[])"
+)
+_ID_INESISTENTE = 9_000_000_000_000
+
+
+# Scopo: il codice di dominio di un rifiuto del database (il nome del vincolo
+#        del `RAISE`), risalendo la catena delle cause.
+def _codice(exc: BaseException | None) -> str | None:
+    while exc is not None:
+        diag = getattr(exc, "diag", None)
+        if diag is not None and diag.constraint_name:
+            return str(diag.constraint_name)
+        exc = exc.__cause__
+    return None
+
+
+class RecuperoNumeriDbTests(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        richiedi_db_provvisto(_VERBO)
+
+    def setUp(self) -> None:
+        apri_transazione_annullata(self)
+        self.service = RecuperoNumeriService()
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT auth_user_id, billing_account_id, emittente_soggetto_ruolo_id"
+                "  FROM dbops.fn_pgtap_crea_mondo_cliente('BE recupero numeri')"
+            )
+            self.utente, cliente, self.emittente_sr = cur.fetchone()
+            apri_contesto_su(cur, self.utente)
+            cur.execute(
+                "SELECT fattura_id, registro_id, tipo_doc_fiscale_id"
+                "  FROM dbops.fn_pgtap_crea_fattura('BE recupero F1', 'DRAFT', %s)",
+                [cliente],
+            )
+            self.fattura, self.registro, tipo_doc = cur.fetchone()
+            cur.execute(
+                "SELECT lotto_id FROM dbops.fn_pgtap_crea_lotto("
+                " 'BE recupero L1', 'DRAFT', %s, %s, p_del_cliente => true)",
+                [cliente, tipo_doc],
+            )
+            self.lotto = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO vendite.fatturazione_lotti_fatture"
+                " (lotto_id, fattura_id, stato_doc_fiscale_id)"
+                " SELECT %s, f.id, f.stato_doc_fiscale_id FROM vendite.fatture f WHERE f.id = %s",
+                [self.lotto, self.fattura],
+            )
+            # Indirizzi e intestazione dai building block, come la pipeline:
+            # senza, una fattura non esce dalla bozza.
+            cur.execute(
+                "SELECT vendite.fn_snapshot_indirizzi_fattura(%s),"
+                "       vendite.fn_snapshot_intestazione_fattura(%s)",
+                [self.fattura, self.fattura],
+            )
+            self._porta_lotto(cur, "EMESSA")
+            # Il numero dal MOTORE, che muove il contatore, poi sulla fattura.
+            cur.execute(
+                "UPDATE vendite.fatture f"
+                "   SET anno = EXTRACT(YEAR FROM f.data)::smallint,"
+                "       numero = vendite.fn_get_next_progressivo("
+                "           f.registro_id, f.data, NULL, '', NULL, 'FATTURA')"
+                " WHERE f.id = %s RETURNING anno, serie, numero",
+                [self.fattura],
+            )
+            self.anno, serie, self.numero = cur.fetchone()
+            self.serie = serie or ""
+            self._porta_lotto(cur, "DEFINITIVA")
+
+    # Il lotto avanza come nel giro: lotto e fatture nella stessa unita' di
+    # lavoro, il controllo di coerenza a fine passo.
+    def _porta_lotto(self, cur: Any, codice: str) -> None:
+        with self._nella_unita_di_lavoro(cur):
+            cur.execute(
+                "SELECT vendite.fn_lotto_proietta_stato_step(%s, s.id),"
+                "       vendite.fn_sync_lotto_fatture_stato(%s, s.id)"
+                "  FROM config.stati_doc_fiscale s WHERE s.codice_interno = %s",
+                [self.lotto, self.lotto, codice],
+            )
+
+    # Scopo: la finestra differita di un'unita' di lavoro. All'uscita i
+    #        vincoli scattano, come al COMMIT.
+    @contextmanager
+    def _nella_unita_di_lavoro(self, cur: Any) -> Iterator[None]:
+        cur.execute("SET CONSTRAINTS ALL DEFERRED")
+        yield
+        cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+    def _concedi_azione(self) -> None:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dbops.fn_pgtap_concedi_azione(%s, %s)",
+                [self.utente, AZIONE_RECUPERA_NUMERI],
+            )
+            # Il builder entra come SUPER_ADMIN di fixture: il contesto torna
+            # sull'operatore del test.
+            apri_contesto_su(cur, self.utente)
+
+    def _corpo(self, **modifiche: Any) -> dict[str, Any]:
+        corpo: dict[str, Any] = {
+            "anno": self.anno, "serie": self.serie, "numero_da": self.numero,
+            "motivo": "Prova dal backend", "fatture_attese": [self.fattura],
+        }
+        corpo.update(modifiche)
+        return corpo
+
+    def _recupera(self, corpo: dict[str, Any]) -> dict[str, Any]:
+        with connection.cursor() as cur, self._nella_unita_di_lavoro(cur):
+            return self.service.recupera(self.registro, corpo)
+
+    # Il rifiuto del verbo: il suo codice, e niente di scritto.
+    def _rifiutato(self, corpo: dict[str, Any], codice: str) -> None:
+        with self.assertRaises((DbError, ServiceError)) as cm, transaction.atomic():
+            self.service.recupera(self.registro, corpo)
+        trovato = getattr(cm.exception, "code", None) or _codice(cm.exception)
+        self.assertEqual(trovato, codice, str(cm.exception)[:400])
+        with connection.cursor() as cur:
+            cur.execute("SELECT numero FROM vendite.fatture WHERE id = %s", [self.fattura])
+            self.assertEqual(cur.fetchone()[0], self.numero, "la fattura ha ancora il suo numero")
+
+    def _punti(self) -> list[dict[str, Any]]:
+        risposta = self.service.punti_di_partenza(
+            self.registro, [self.emittente_sr], anno=self.anno, serie=self.serie,
+        )
+        return risposta["punti"]
+
+    # -----------------------------------------------------------------
+
+    def test_la_domanda_ha_la_forma_del_contratto(self) -> None:
+        punti = self._punti()
+        self.assertTrue(punti, "il contatore ha almeno il punto della fattura costruita")
+        primo = punti[0]
+        self.assertEqual(
+            set(primo),
+            {"numero_da", "liberabile", "lotti_ids", "fatture_ids", "contatori", "motivi", "avvisi"},
+        )
+        self.assertEqual(primo["numero_da"], self.numero)
+        self.assertIs(primo["liberabile"], True, primo["motivi"])
+        self.assertEqual(primo["lotti_ids"], [self.lotto])
+        self.assertEqual(primo["fatture_ids"], [self.fattura])
+        self.assertIsInstance(primo["contatori"], list)
+
+        insieme = self.service.insieme(
+            self.registro, [self.emittente_sr],
+            anno=self.anno, serie=self.serie, numero_da=self.numero,
+        )
+        self.assertEqual(insieme["fatture_ids"], [self.fattura])
+        self.assertEqual([f["id"] for f in insieme["fatture"]], [self.fattura])
+        self.assertEqual(insieme["fatture"][0]["numero"], self.numero)
+        self.assertEqual(insieme["fatture"][0]["lotto_id"], self.lotto)
+        self.assertEqual([l["id"] for l in insieme["lotti"]], [self.lotto])
+        self.assertEqual(insieme["registro"]["id"], self.registro)
+
+    def test_il_registro_fuori_perimetro_e_404(self) -> None:
+        for chiama in (
+            lambda: self.service.punti_di_partenza(
+                self.registro, [_ID_INESISTENTE], anno=self.anno, serie=self.serie),
+            lambda: self.service.insieme(
+                self.registro, [_ID_INESISTENTE],
+                anno=self.anno, serie=self.serie, numero_da=self.numero),
+        ):
+            with self.assertRaises(ServiceError) as cm:
+                chiama()
+            self.assertEqual(cm.exception.code, "E_VENDITE_NOT_FOUND")
+
+    def test_il_gesto_libera_e_il_punto_sparisce(self) -> None:
+        self._concedi_azione()
+        esito = self._recupera(self._corpo())
+        self.assertEqual(
+            set(esito),
+            {"recupero_id", "numero_da", "lotti_ids", "fatture_ids", "contatori", "avvisi"},
+        )
+        self.assertEqual(esito["numero_da"], self.numero)
+        self.assertEqual(esito["fatture_ids"], [self.fattura])
+        self.assertEqual(esito["lotti_ids"], [self.lotto])
+        with connection.cursor() as cur:
+            cur.execute("SELECT numero FROM vendite.fatture WHERE id = %s", [self.fattura])
+            self.assertIsNone(cur.fetchone()[0], "la fattura non ha più il numero")
+        self.assertNotIn(self.numero, [p["numero_da"] for p in self._punti()])
+
+    def test_senza_motivo_rifiuta_il_verbo(self) -> None:
+        self._concedi_azione()
+        self._rifiutato(self._corpo(motivo="  "), "E_RECUPERO_MOTIVO_OBBLIGATORIO")
+        self._rifiutato(self._corpo(motivo=None), "E_RECUPERO_MOTIVO_OBBLIGATORIO")
+
+    def test_elenco_diverso_dall_insieme(self) -> None:
+        self._concedi_azione()
+        self._rifiutato(
+            self._corpo(fatture_attese=[self.fattura, _ID_INESISTENTE]),
+            "E_RECUPERO_INSIEME_CAMBIATO",
+        )
+
+    def test_senza_l_azione_rifiuta_il_verbo(self) -> None:
+        self._rifiutato(self._corpo(), "E_PERMESSO_NEGATO")

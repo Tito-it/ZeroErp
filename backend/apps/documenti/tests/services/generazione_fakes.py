@@ -33,6 +33,9 @@ from apps.documenti.services.document_generation_service import (
     DocumentGenerationService,
 )
 
+# La sorgente dentro cui si leggono i documenti generati nei test del service.
+SORGENTE: dict[str, int] = {"sorgente_tipo_id": 10, "sorgente_id": 100}
+
 _SERVICE = "apps.documenti.services.document_generation_service"
 
 

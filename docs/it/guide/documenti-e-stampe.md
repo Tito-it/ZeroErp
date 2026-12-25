@@ -1,6 +1,6 @@
 # Guida — Documenti e Stampe
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, operatori configuratori.
 >
@@ -252,6 +252,11 @@ preparato dal backend, e usa le variabili con la sintassi dei template (Jinja2).
 
 Il modello **non interroga mai il database**: riceve solo i dati già preparati. Niente logica
 nascosta nel layout, e la generazione è riproducibile.
+
+Il modello **legge i dati e non fa altro**: il motore lo esegue in un ambiente chiuso (sandbox).
+Un'espressione che prova a raggiungere il server, cioè gli oggetti interni del linguaggio, o a
+modificare i dati ricevuti, ferma la stampa con un errore di rendering. Restano disponibili
+variabili, condizioni, cicli, filtri e la lettura dei campi (`.get()` compreso).
 
 ⚠️ **Un campo vuoto non sempre tace in stampa.** Un blocco condizionale omette il campo vuoto; un
 valore di ripiego (`campo or "…"`) stampa invece un'**affermazione** al suo posto, come «Mezzo

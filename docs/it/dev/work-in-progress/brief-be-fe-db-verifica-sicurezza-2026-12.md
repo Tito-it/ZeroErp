@@ -1,0 +1,411 @@
+# Brief BE/FE/DB — Verifica di sicurezza del 2026-12-25: i rilievi e chi li chiude
+
+## ⏭️ Chi riparte — aggiornato al 2026-12-25
+
+**Riparte: la sessione DB**, con la metà DB di S-2 e S-10 e le tre letture del §6. In parallelo il
+**BE/FE** coi rilievi bassi, in un giro solo. I rilievi medi sono verificati (`/verifica`) e committati
+su `dev/backend-tid` il 2026-12-25.
+Decisioni D-VS-1 … D-VS-6 prese da Tid il 2026-12-25.
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | ✅ | il commit di S-1, S-1b, S-3 … S-11, B-16 e B-26, dopo la revisione (2026-12-25; ciò che non è provato è detto nei singoli rilievi) | §3 | — |
+| 2 | Tid | ricaricare il backend di sviluppo | — | — |
+| 3 | DB | la metà DB di S-2 e di S-10; se S-5 va anche in RLS; le tre letture | §6 | — |
+| 4 | BE | S-2 | §3 | riga 3 |
+| 5 | BE/FE | i rilievi bassi, in un giro solo, rileggendoli prima | §4 | — |
+| 6 | BE/FE | le due guide ancora indietro (B-8, B-11) e il vhost di produzione | §7 | riga 5 |
+| 7 | Tid | archiviazione, dopo la suite intera | — | righe 2-6 |
+
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente.
+
+> **Brief vicini verificati (2026-12-25):** nessuno aperto sul tema. In `work-done/2026/` stanno
+> [brief-be-fe-sicurezza-header-token-mfa](../work-done/2026/brief-be-fe-sicurezza-header-token-mfa.md)
+> (chiuso il 2026-10-02: header, token, secondo fattore; questo brief non ne riapre le decisioni) e
+> [analisi-sicurezza-aggiornata](../work-done/2026/analisi-sicurezza-aggiornata.md) (assistente AI,
+> chiusa: S-8 è un punto che quell'analisi non aveva visto).
+> [brief-be-documenti-risorse-esterne-render-pdf](../work-done/2026/brief-be-documenti-risorse-esterne-render-pdf.md)
+> ha chiuso le risorse esterne del render; S-1 è sul sorgente del template, che lì non era in perimetro.
+>
+> **Guide verificate (2026-12-25):** [sicurezza](../../guide/sicurezza.md), **guida indietro** in
+> tre punti (§7); [sicurezza e qualità statica](../sicurezza-e-qualita-statica.md), coerente;
+> [architettura multi face auth](../../guide/architettura-multi-face-auth.md) §3.2, **guida
+> indietro** (§7); [documenti e stampe](../../guide/documenti-e-stampe.md), guida indietro,
+> **aggiornata** con S-1; [configurazione liste](../../guide/configurazione-liste.md) §2.4,
+> **aggiornata** con S-9; [soggetti e ruoli](../../guide/soggetti-e-ruoli-anagrafici.md), non diceva dei figli del ruolo, **aggiornata** con S-5; [integrazione AI](../../guide/integrazione-ai.md), **aggiornata** con S-8;
+> [configurazione Django](../backend/configurazione-django.md) sezione Nginx, **guida indietro** (§7).
+
+---
+
+## 1. Che cosa è stato fatto, e i suoi limiti
+
+Verifica in **sola lettura** del backend e del frontend contro ciò che le guide dichiarano, più una
+ricerca delle classi di difetto che le guide non coprono. Quattro revisioni per area (login e
+sessione; permessi e perimetro; injection, file e template; frontend), più gli strumenti statici e
+la configurazione.
+
+* **Nessuno scenario è stato eseguito contro l'applicazione.** «Confermato» vuol dire percorso
+  letto per intero nel codice e nella doc del DB. Fa eccezione S-1, provato su un motore
+  configurato come quello del progetto.
+* La colonna «Riletto» dice se il rilievo è stato ricontrollato sul codice da chi ha scritto
+  questo brief, oltre che dalla revisione che l'ha trovato. Un rilievo non riletto si rilegge
+  prima di correggerlo.
+* **Fatti datati, 2026-12-25** (non sono motivi): 798 rotte nell'URLconf, di cui 33 fuori dai due
+  permessi di default; 264 `# noqa: S608` fuori dai test, tutti classificati; 86 versioni di
+  template nel DB di sviluppo.
+
+### Strumenti statici (2026-12-25)
+
+| Strumento | Esito |
+| --- | --- |
+| `ruff check .` (regole `S` comprese) | zero rilievi |
+| `npm audit --audit-level=high` | zero vulnerabilità |
+| `pip-audit` sui due lock | la sola CVE-2026-137940 su `pillow`, già esclusa in CI il 2026-12-22 (nessuna versione la chiude; `ImageMath` non è usato) |
+| `manage.py check --deploy` | il solo `W004`, HSTS a `0` su `backend-dev` per scelta |
+
+---
+
+## 2. Che cosa regge
+
+Detto una volta, perché chi corregge non lo rimetta in discussione.
+
+* **SQL injection: nessuna.** Ordinamento, filtri, nomi di tabella e di funzione vengono da
+  whitelist chiuse nel codice o dal catalogo in sola lettura per l'app; i valori sono parametri.
+  La configurazione delle liste non viene mai interpolata.
+* **Permessi fail-closed**: una view senza area è negata; un metodo non previsto passa prima dai
+  permessi. Nessuna via per darsi profili o permessi, nessun mass assignment.
+* **Fra aziende**: nessun accesso sulle tabelle sotto RLS; la connessione è `zeroerp_app`, senza
+  bypass; i GUC si azzerano a ogni richiesta.
+* **Login**: nessun modo di avere una sessione senza password, di saltare il secondo fattore o di
+  assumere una veste non propria. Veste e ruolo si rileggono dal DB a ogni richiesta.
+* **Cookie del refresh**: `HttpOnly`, `SameSite=Strict`, e il rinnovo pretende `X-Requested-With`.
+* **Token monouso**: `secrets`, hash a DB, consumo sotto lucchetto; i link non partono dall'`Host`.
+* **Render PDF**: il fetcher ammette solo `asset:` e `data:`.
+* **Frontend**: access solo in memoria, zero `v-html` con regola in errore, corpo delle email
+  mostrato come testo, anteprime in `iframe sandbox`, store azzerati al logout, build senza
+  sourcemap né segreti.
+* **Configurazione**: `settings.py` corrisponde alla guida (segreti obbligatori, DEBUG spento di
+  default, niente admin, IP dal solo proxy fidato).
+
+---
+
+## 3. I rilievi da critico a medio
+
+| # | Gravità | Riletto | Rilievo | Chi |
+| --- | --- | --- | --- | --- |
+| S-1 | critica | sì | Il sorgente del template esegue codice sul server | BE ✅ |
+| S-2 | alta | sì | Un operatore si alza da solo la soglia di sconto | DB + BE |
+| S-3 | medio-alta | sì | La revoca non è atomica rispetto al rinnovo del refresh | BE ✅ |
+| S-4 | media | sì | Il documento generato non è legato alla sorgente del path | BE ✅ |
+| S-5 | media | no | I figli del ruolo non hanno perimetro | BE ✅; RLS al DB (§6) |
+| S-6 | media | sì | Formule nelle celle degli export | BE ✅ |
+| S-7 | media | sì | Il logout fallito si presenta come riuscito | FE ✅ |
+| S-8 | media | no | La conferma dell'assistente AI non è legata alla proposta | BE + FE ✅ |
+| S-9 | media | no | La colonna `BLOCCATO` arriva nel JSON della lista | BE ✅ |
+| S-10 | media | no | Il freno del login ha come chiave l'IP esatto | BE ✅, poi DB |
+| S-11 | media | sì | `.dockerignore` non esclude i segreti di oggi | BE ✅ |
+
+### S-1 — Il sorgente del template esegue codice sul server ✅
+
+`render_service._render_html_with_jinja` compilava il sorgente con l'`Environment` normale di
+Jinja2. Il sorgente lo scrive chi ha l'azione `documenti_template_manage`: un'espressione che
+risale dagli oggetti del motore agli interni di Python (`cycler.__init__.__globals__.os`) esegue
+comandi con l'utente del backend, e l'output torna nel PDF. Da lì si leggono `.env.systemd` e, con
+la connessione dell'app, i dati di ogni azienda.
+
+**Fatto il 2026-12-25**: `ImmutableSandboxedEnvironment`. La `SecurityError` è una `TemplateError`
+ed esce come `E_DOCUMENTI_RENDER_FAILED`. Test 29-31 di `test_render_service.py`: cinque strade di
+risalita rifiutate (viste rosse prima della correzione), il context non modificabile, i costrutti
+dei template standard ammessi. I template a seed e le versioni del DB di sviluppo chiamano il solo
+metodo `.get()` e non toccano attributi con l'underscore (letto il 2026-12-25: è un controesempio
+che non c'è, non la prova che nessuna installazione ne abbia).
+
+**S-1b, il nome del file ✅ (2026-12-25).** `document_generation_service.py:1218` espandeva
+`file_name_pattern` con `str.format(pattern, **context)`: un pattern attraversa gli attributi degli
+oggetti del context (`{documento.__class__}`), e `AttributeError` non è fra le eccezioni
+catturate. Stesso permesso di S-1. Ora si
+sostituiscono i soli segnaposto semplici `{nome}`. La sandbox non mette tetti a tempo e memoria: un
+ciclo enorme nel template resta un costo per il processo, accettato (D-VS-6).
+
+### S-2 — Un operatore si alza da solo la soglia di sconto
+
+`ParameterOverrideView` (`core/api/views_parameters.py:293-413`) ha `skip_area_check`, e il ramo
+`scope=user` non chiede né amministratore né azione. Il gate dei prezzi
+(`vendite/services/_pricing_gate_helpers.py:151-167`) risolve `VENDITE_MAX_SCONTO_PCT` e
+`VENDITE_MAX_MAGGIORAZIONE_PCT` partendo dall'override personale. Un operatore con
+`prezzo_override_manuale` scrive il proprio override a 100 e da lì non incontra più
+`E_PRICING_SCONTO_ECCESSIVO` né la pratica di approvazione.
+
+Il trigger `guard_ammette_override` non lo ferma: i due parametri hanno `ammette_override = true`,
+perché l'override per utente è previsto. Manca **chi** lo può scrivere: un parametro che è una
+soglia di autorizzazione non lo scrive l'interessato. La forma è D-VS-1; la regola va
+nel DB oltre che nella view, come ogni permesso dei domini nuovi.
+
+### S-3 — La revoca non è atomica rispetto al rinnovo del refresh ✅
+
+`blocca_token_sessioni` (`core/services/revoca_token.py:77-110`) legge gli `OutstandingToken` e poi
+scrive la blacklist, senza lucchetto; il rinnovo (`core/api/auth_views.py:607-724`) ruota senza
+lucchetto e senza transazione. `sessione_aperta` il lucchetto ce l'ha, ma il rinnovo non passa di lì.
+
+* Un refresh rubato, rinnovato nell'istante di un cambio password o di un «revoca tutte», lascia
+  un successore fuori dalla blacklist.
+* Da lì il rinnovo guarda firma, blacklist, `is_active` e veste: non `bloccata_at`, non il cambio
+  password.
+* Ogni rotazione rifà la scadenza: la sessione non ha una fine assoluta dal login.
+* Un refresh già ruotato e ripresentato dà 401, ma la famiglia `sid` resta viva: il riuso non si
+  rileva.
+
+Correzione: rinnovo e revoca sullo stesso lucchetto (la riga dell'utente), il rinnovo che rilegge
+lo stato della sessione a DB, una scadenza assoluta, la chiusura del `sid` al riuso (D-VS-2 per le
+ultime due). Spegnere la veste o l'utente funziona già sempre.
+
+**Fatto il 2026-12-25.** Rinnovo, revoca e scelta della veste prendono lo stesso lucchetto sulla
+riga dell'utente (`lucchetto_sessioni`); la sessione finisce 12 ore dopo il login, rinnovi compresi;
+un refresh già ruotato che torna dopo più di 10 secondi chiude la sessione (`RIUSO_REFRESH`).
+Trovato nel farlo: la revoca per veste non vedeva una sessione mai rinnovata, perché il registro dei
+token teneva la forma senza veste; corretto. Test sul DB vero in `test_sessione_fine_e_riuso_db`.
+**Non provato**: la fila fra due connessioni reali, solo la presenza del lucchetto. **Resta** B-29.
+
+**Revisione del 2026-12-25 (`/verifica`).** La riga di audit (`session_audit_service._log_event`) inghiotte
+i suoi errori, e ora gira dentro il lucchetto: un INSERT fallito lasciava la transazione guasta e si
+portava via la blacklist appena scritta (500 al posto del 401, sessione ancora aperta). L'INSERT ha il
+suo savepoint; lo prova `test_l_audit_che_fallisce_non_annulla_la_chiusura`, visto rosso prima.
+**Lettore adeguato (ok Tid, 2026-12-25)**: il pannello delle sessioni attive teneva la finestra di un
+giorno cablata nella query, e una sessione finita alle 12 ore vi restava «attiva». Ora la finestra è
+`REFRESH_TOKEN_LIFETIME`, letta dalle impostazioni (`_parametri_sessioni_attive`); provato sul DB vero
+in `test_oltre_la_durata_della_sessione_non_e_attiva`, visto rosso prima. Resta una stima per eccesso
+(la fine vera è a 12 ore dal login, e dopo un cambio di veste è quella ereditata): accettata.
+
+### S-4 — Il documento generato non è legato alla sorgente del path ✅
+
+`documenti/api/sorgente_documenti_views.py` (`:382`, `:409`, `:428`, `:457`, `:507`) risolve la
+sorgente del path con `_resolve_contesto(sorgente_id)` e poi passa al service il solo
+`documento_id`; `get_documento_generato` (`documenti_repository.py:1534`) filtra per id ed
+emittente. Il commento a `:419-422` promette «documento di altra sorgente → 404».
+
+Chi ha `vendite.preventivo` in lettura e `vendite.fattura` bloccato scarica il PDF di una fattura
+dal path di un suo preventivo; lo stesso per ristampa, allegati (lettura e aggiunta) e file. Resta
+dentro l'emittente: il perimetro regge due volte. Correzione: tipo e chiave della sorgente, già
+risolti, entrano nel `WHERE`.
+
+**Fatto il 2026-12-25**: tipo e chiave della sorgente sono obbligatori nel service e nel `WHERE`, per
+i cinque usi. La chiave è l'id o l'uid secondo la sorgente (il preventivo è a uid). Provato sul DB vero.
+
+### S-5 — I figli del ruolo non hanno perimetro ✅
+
+Le rotte `anagrafiche/ruoli/<sr_id>/conti-bancari/`, `…/contatti/`, `…/indirizzi/` accettano
+qualunque `soggetto_ruolo_id`: i service non ricevono l'utente e le tabelle non hanno RLS. Altrove
+il backend nasconde il ruolo cliente fuori perimetro (`_RUOLO_CL_SCOPE_SQL`,
+`soggetti_repository.py:96-107`). Un operatore del solo emittente A legge IBAN e intestazione dei
+clienti del solo emittente B, e con livello TUTTO modifica il legame del conto.
+
+È un difetto solo se i figli del ruolo cliente sono dato dell'azienda: la guida
+`soggetti-e-ruoli-anagrafici.md` dichiara soggetto e ruolo senza emittente e non diceva dei figli.
+La risposta è D-VS-3: lo sono.
+
+**Fatto il 2026-12-25** (D-VS-3: i figli seguono il ruolo). Le dieci view nascono da
+`FigliDelRuoloAPIView`, che risponde 404 `E_ANAG_NOT_FOUND` prima di toccare il figlio; un
+test-registro lo pretende da ogni rotta sotto `ruoli/<soggetto_ruolo_id>/`.
+La regola **non** è `_RUOLO_CL_SCOPE_SQL`: quella chiede la riga `clienti`, che nella fase del
+preventivo non c'è ancora, e chi scrive il preventivo avrebbe perso gli indirizzi. Il ruolo cliente
+si vede se è visibile un suo **billing account**, come le istanze. Un ruolo cliente senza nessun
+conto lo vede solo chi non ha restrizioni. Provato sul DB vero.
+
+### S-6 — Formule nelle celle degli export ✅
+
+`ui/services/lista_export_service.py:254-260` (CSV) e `:277-290` (XLSX) scrivono i valori come
+sono. Un testo che inizia per `=`, `+`, `-`, `@` diventa una formula per chi apre il file; con
+openpyxl la cella nasce di tipo formula. La sorgente è chiunque scriva un campo di testo mostrato
+in una lista; se lo sia anche la domanda d'iscrizione anonima non è stato seguito fino in fondo.
+Correzione nel solo punto d'uscita: apice davanti nel CSV, tipo stringa forzato nell'XLSX.
+
+**Fatto il 2026-12-25** nel punto d'uscita, coi test 12-14 di `test_lista_export_service`.
+
+### S-7 — Il logout fallito si presenta come riuscito ✅
+
+`frontend/src/stores/auth.js:329-340` ingoia l'errore di `POST /auth/logout/` e pulisce la sola
+memoria della pagina. Il cookie del refresh lo cancella solo il backend: resta valido, e il guard
+su `/login` ripristina la sessione dal cookie (`router/index.js:768-774`). Su una macchina
+condivisa chi apre l'applicazione entro la vita del refresh entra come l'utente precedente.
+Correzione: dire all'operatore che l'uscita non è completata, e non mostrargli il login come
+sessione chiusa.
+
+**Fatto il 2026-12-25**: se il server non conferma, la pagina resta dov'è e l'operatore legge che
+l'uscita non è completata. Un 401 vuol dire sessione già chiusa. Test 18 di `auth.spec.js`.
+
+### S-8 — La conferma dell'assistente AI non è legata alla proposta ✅
+
+`ai_assistant_service.py:78-93` tiene una sola conferma pendente, e l'ultima sovrascrive;
+`_execute_confirmation` (`:443-506`) non confronta il `confirmation_id` generato a `:344-367`, e
+il frontend non lo manda (`stores/ai.js:90`). Con due proposte nella stessa conversazione il server
+esegue l'ultima, qualunque «Conferma» si prema; due conferme concorrenti eseguono due volte.
+Permessi e RLS dell'utente restano. Correzione: la conferma porta l'identificativo, confrontato e
+consumato in modo atomico.
+
+**Fatto il 2026-12-25**: una voce in cache per proposta, con l'identificativo nella chiave; si consuma
+prima di eseguire, e la seconda conferma non trova niente. Il pannello mostra ogni proposta col suo
+riepilogo e i suoi pulsanti. Test 14-16 di `test_ai_assistant_service`, `ai.spec.js`.
+
+### S-9 — La colonna `BLOCCATO` arriva nel JSON della lista ✅
+
+`ui.fn_lista_colonne_livello` è letta dalla configurazione della lista e dall'export; niente in
+`base_views.py` toglie il campo dalla risposta. La guida `configurazione-liste.md` §2.4 dice che la
+colonna bloccata «non arriva alla lista». Il campo va tolto dal payload in un punto solo (D-VS-4).
+
+**Fatto il 2026-12-25** (D-VS-4: il campo non parte). La base view registra la lettura, e
+`success_response` toglie i campi dalle righe: ogni view con `lista_codice` è coperta. Resta `id`, la
+chiave tecnica, e resta il campo che alimenta anche una colonna permessa. Provato sul DB vero con un
+permesso di profilo. Nello stesso giro ritirato l'alias `task_runs` dei task run del lotto, che
+ripeteva le righe fuori da `results`. **Resta** B-30.
+
+### S-10 — Il freno del login ha come chiave l'IP esatto ✅ (BE)
+
+Freno per provenienza e throttle (`request_context.py:185-195`, `throttling.py:43-44`,
+`fn_check_blocco_login`) usano l'indirizzo intero. Chi cambia indirizzo sorgente non li fa mai
+scattare: resta l'attesa crescente sulla credenziale, che si può usare contro il titolare fallendo
+apposta a ogni riapertura della finestra. Da una sola macchina serve IPv6 sul vhost (un prefisso
+/64 dà 2^64 indirizzi). Correzione: provenienza IPv6 normalizzata al /64; l'esenzione dall'attesa
+per le provenienze già entrate con successo è **D-VS-5**.
+
+**Fatto il 2026-12-25, lato BE**: freno e throttle contano un IPv6 per la sua rete /64
+(`chiave_di_provenienza`); registri e audit tengono l'indirizzo intero. **Resta al DB** l'esenzione
+di D-VS-5 (§6): il BE non cambia, la firma delle due funzioni basta.
+
+### S-11 — `.dockerignore` non esclude i segreti di oggi ✅
+
+Esclude `.env`, ritirato il 2026-11-28, e solo alla radice. Un `docker build` da una macchina di
+lavoro copia nell'immagine `backend/.env.systemd`, `backend/var/backup-env/`,
+`backend/var/documenti/`, `backend/logs/` e `backend/.venv`. L'immagine della CI è pulita perché
+nasce da un checkout senza quei file. Nello stesso giro: il `Dockerfile` non ha `USER`, e gunicorn
+gira come root nel container.
+
+**Scritto il 2026-12-25, non provato**: `.dockerignore` riscritto e container con l'utente `zeroerp`
+(uid 10001). Sulla macchina di sviluppo Docker non c'è: lo prova lo smoke test della CI. ⚠️ Un volume
+montato su `/app/logs` o `/app/var/documenti` va reso scrivibile a quell'uid.
+
+---
+
+## 4. I rilievi bassi
+
+Nessuno è stato riletto, salvo dove indicato. B-16 e B-26 sono chiusi (2026-12-25).
+Gli altri si chiudono quando si tocca il file, o in un giro solo dopo i medi.
+
+| # | Rilievo | Dove | Correzione |
+| --- | --- | --- | --- |
+| B-1 | `SIMPLE_JWT` senza `SIGNING_KEY`: JWT, sfide del login e HMAC del nome tentato dipendono tutti da `SECRET_KEY` (riletto) | `settings.py:294-307` | una chiave dei JWT ruotabile da sola |
+| B-2 | Corsa fra controllo del freno e registrazione del tentativo: in una raffica parallela passano più tentativi del tetto | `auth_views.py:370-411`, `password_con_freno.py:451-469` | registrare prima di verificare, stornare al successo |
+| B-3 | La sfida della scelta veste vale 5 minuti anche dopo un cambio o reset password | `sfida_secondo_fattore.py:126-150` | un'impronta dell'hash della password nella sfida |
+| B-4 | Cambio emittente: il refresh del cookie è confrontato per `user_id`, non per `sid` e `identita_id`; il `jti` resta lo stesso (plausibile: manca l'effetto sotto veste CLIENTE) | `emittente_attivo_views.py:128-183` | confrontare `sid`, e ruotare |
+| B-5 | La conferma del secondo fattore non conta i codici sbagliati. È una scelta scritta (`secondo_fattore_service.py:211-214`, riletto) che dà la sessione per del titolare | idem | contare, e dopo N errori azzerare la configurazione |
+| B-6 | Reset password: l'invio SMTP è sincrono, il tempo di risposta dice se la credenziale esiste | `password_reset_views.py:153-197` | spedire fuori dalla richiesta |
+| B-7 | Login: una credenziale senza password utilizzabile risponde prima (plausibile) | `credenziale_ingresso.py:91` | un hash a vuoto anche in quel ramo |
+| B-8 | L'access vale fino a 10 minuti dopo logout, revoca e blocco dell'admin; dichiarato solo per il reset | `jwt_audit_authentication.py:293-362` | rileggere `bloccata_at`, o dichiararlo in guida |
+| B-9 | I token di iscrizione e di attivazione stanno nel path e finiscono in chiaro in `dbops.request_log` e nell'access log di nginx | `urls.py:197-199`, `request_log_middleware.py:77` | mascherare il segmento, o portarlo nel corpo |
+| B-10 | Un `TypeError` interno esce come 400 col testo dell'eccezione; alcuni `IntegrityError` portano nomi di vincolo e colonna nel `detail` | `error_translator.py:111-118` e i sette punti elencati dalla revisione | `TypeError` come `E_GENERICO`; niente `str(IntegrityError)` nel `detail` pubblico |
+| B-11 | `sanitize_email_html` ha un solo chiamante, l'anteprima del template; il corpo di bozze e registro torna non ripulito (oggi il FE lo mostra come testo) | `amm_software/api/email_views.py:513` | ripulire alla lettura |
+| B-12 | Upload letti per intero in memoria prima del controllo di dimensione | `documenti/api/multipart_helpers.py`, `core/api/email_views.py:415` | `uploaded.size` prima della `read()` |
+| B-13 | Asset SVG serviti inline col MIME dichiarato dal client | `template_service.py:299-300`, `documenti/api/views.py:935` | `Content-Disposition: attachment`, o rasterizzare |
+| B-14 | Un a-capo nell'oggetto della mail non inietta header, ma l'eccezione sfugge all'`except` e la riga non passa a FAILED | `email_service.py:487-511` | rifiutare CR/LF alla bozza, catturare `email.errors.MessageError` |
+| B-15 | Una bozza di ambito OPERATORE parte dalla casella di un altro reparto: `unita_organizzativa_id` arriva dal payload | `core/api/email_views.py:209-222` | ricavarlo da `script.fn_get_uo_id_for_user`, come `EmailBozzaDaDocumentoView` |
+| B-16 | I tool AI `cerca_soggetti` e `dettaglio_soggetto` non passano `emittente_ids`, che di default è «nessuna restrizione» | `ai_assistant/tools/anagrafiche_tools.py`, `soggetti_repository.py:284, 1140` | ✅ fatto: il perimetro della rotta gemella, e nessun default |
+| B-17 | `ui_preset_manage` e `ui_permesso_manage` scrivono preset e livelli di colonna di qualunque emittente e profilo | `ui/api/views_admin.py:123-279` | check di perimetro, o dichiarare le azioni globali |
+| B-18 | La rotta d'invito dà `auth_user_id`, username e vesti di un'email a chi ha `add` su cliente | `anagrafiche/api/views_invito_portale.py:126-154` | al non-admin solo ciò che serve al consenso |
+| B-19 | Quattro rotte `skip_area_check` di pagamenti danno saldo e rate a chi ha `pagamenti` bloccato (decisione dichiarata) | `pagamenti/api/views.py:1107, 1134, 1262, 1303` | `oggetto_concede(("vendite","fattura"),"view")` |
+| B-20 | Il registro degli skip guarda solo le view sotto `ZeroERPPermission`: una view nuova con `AllowAny` non entra in nessun presidio | `core/tests/test_skip_area_check_registro.py:197-198` | registro chiuso delle view fuori dai due permessi di default |
+| B-21 | Le POST con `post_accesso="view"` non girano in sola lettura | `sola_lettura_middleware.py:37` | aprire la sola lettura quando la chiamata non è in scrittura |
+| B-22 | Approva e rifiuta iscrizione distinguono «non esiste» da «di un'altra azienda» | `anagrafiche.fn_rifiuta_iscrizione`, `fn_approva_iscrizione` | una sola risposta |
+| B-23 | Il `percorso` dell'allegato di pratica arriva dal corpo e si salva com'è (oggi nessuno lo apre) | `pratiche/api/views.py:1049-1060` | lo genera il server |
+| B-24 | Le schede aperte restano in `sessionStorage` quando la sessione muore dal guard | `router/index.js:785-789`, `stores/tabs.js:412-481` | `clearTokens()` nel ramo «sessione assente» |
+| B-25 | Il ritento dopo 401 non confronta l'identità dell'access rinnovato (plausibile: serve un browser senza `BroadcastChannel`) | `core/api.js:161-165`, `core/sessione.js:170-186` | confrontare l'identità, e ripartire dal boot se cambia |
+| B-26 | Il commento sulla regola `vue/no-v-html` dice che i token stanno in `localStorage` (riletto) | `eslint.config.js:141-142` | ✅ fatto |
+| B-27 | «Mai `localStorage` diretto» non ha un presidio meccanico | `eslint.config.js` | `no-restricted-globals` fuori da `core/storage.js` |
+| B-28 | Con il listener dei permessi fermo, una revoca resta servita dalla cache fino a 300 s | `permissions_cache.py` | proprietà da dichiarare |
+| B-29 | Corsa fra login e revoca (o blocco dell'admin): un login con la password vecchia, verificata un istante prima, apre una sessione che la revoca non vede; il rinnovo non rilegge `bloccata_at` | `auth_views.py`, `revoca_token.py` | al DB una lettura del solo blocco, da rileggere sotto il lucchetto (§6) |
+| B-30 | Il campo di una colonna `BLOCCATO` non parte, ma chi chiama l'API a mano può ancora ordinare o filtrare per quel campo, e dedurne il valore | repository delle liste, `colonna_ordinamento` | rifiutare la chiave nella sede unica dell'ordinamento; censire i filtri |
+
+---
+
+## 5. Decisioni di Tid (tutte prese il 2026-12-25)
+
+| # | Decisione | Rilievo |
+| --- | --- | --- |
+| D-VS-1 | L'override personale di un parametro che è una **soglia di autorizzazione** lo scrive solo chi amministra. Le soglie si marcano con un flag sul parametro, controllato anche dal DB. Gli altri parametri con `ammette_override` restano liberi | S-2 |
+| D-VS-2 | La sessione dura **al massimo 12 ore dal login**, rinnovi compresi. Il riuso di un refresh già ruotato **chiude la sessione**, con qualche secondo di tolleranza per due schede che rinnovano insieme | S-3 |
+| D-VS-3 | Conti bancari, contatti e indirizzi **seguono il ruolo cliente**: chi non vede quel cliente non vede nemmeno i suoi figli | S-5 |
+| D-VS-4 | `BLOCCATO` è un permesso **sul dato**: il campo non parte dal server. La guida resta com'è | S-9 |
+| D-VS-5 | Una provenienza da cui la credenziale è **già entrata con successo** è esente dall'attesa crescente; lì resta il freno per provenienza | S-10 |
+| D-VS-6 | Nessun tetto al costo di un render, per ora | S-1 |
+
+---
+
+## 6. Richieste al team DB
+
+Le decisioni sono prese (§5): la sessione DB può partire.
+
+1. **S-2** (D-VS-1): un flag su `config.parameters` che marca le soglie di autorizzazione, acceso
+   almeno su `VENDITE_MAX_SCONTO_PCT` e `VENDITE_MAX_MAGGIORAZIONE_PCT` (la sessione DB censisce le
+   altre), e il trigger di `config.parameter_overrides` che, su un parametro così marcato, rifiuta
+   l'override personale scritto da chi non amministra, in inserimento, modifica e cancellazione.
+   **Cambia per primo il DB**; il BE poi legge il flag nella view e nella lista delle impostazioni.
+2. **S-5** (D-VS-3): il BE ha chiuso le rotte (2026-12-25): il ruolo cliente si vede se è visibile un
+   suo billing account. Al DB si chiede se la stessa regola va
+   anche in RLS su `soggetti_ruoli_conti_bancari` e sui contatti e indirizzi del ruolo, come
+   seconda difesa.
+3. **Tre letture che la verifica non ha fatto**, perché sono del DB:
+   * l'SQL dinamico dentro le funzioni PL/pgSQL (`EXECUTE`), in particolare
+     `dbops.fn_conta_presidio*`, `dbops.fn_get_lookup_codici`, `ui.fn_lista_colonne_ricerca_full`;
+   * `dbops.audit_log` non ha RLS, e lo leggono le rotte `ApiAuditLog`, `ApiJobRuns`,
+     `ApiTaskRegistry`: contiene dati di più emittenti?
+   * le funzioni `dbops.fn_pgtap_*` (fixture che creano super admin e concedono azioni) sono
+     eseguibili da `zeroerp_app` sul DB di sviluppo: il guard che le chiude «dall'ambiente» non è
+     stato letto.
+4. **S-10** (D-VS-5): `script.fn_check_blocco_login`, passo 3: l'attesa crescente non si applica quando
+   la credenziale è **già entrata con successo da quella provenienza**; lì resta il freno sulla coppia.
+   Oggi il successo cancella la riga della coppia, quindi serve una memoria del successo, con una
+   durata. Per un nome che non esiste l'esenzione non c'è mai. Dal 2026-12-25 il BE passa un IPv6
+   già ridotto alla rete /64: nessuna firma cambia.
+5. **B-29**: una lettura del solo blocco dell'amministratore per una credenziale, che il BE chiami al
+   rinnovo sotto il lucchetto.
+6. **Dato di seed da guardare**: i `file_name_pattern` dei template non hanno il segnaposto del numero
+   (`fattura-.pdf`, `ordine-.pdf`), quindi il file scaricato non porta il numero del documento.
+7. **Censimento dei lettori**, quando S-2 e S-5 cambiano una garanzia: l'elenco dei lettori lato
+   BE lo fa il team BE all'arrivo del giro.
+
+---
+
+## 7. Le guide che dicono più del codice
+
+Si allineano nello stesso giro del rilievo che le tocca: o si corregge il codice, o la guida.
+
+| Guida | Dice | Il codice fa | Rilievo |
+| --- | --- | --- | --- |
+| `guide/sicurezza.md`, cancello 2 | «All'uscita il biglietto viene annullato» | solo se la chiamata di logout riesce | S-7 ✅ |
+| idem | «Il titolare, dalla sua macchina, può entrare lo stesso» | vale per il freno, non per l'attesa crescente | S-10 ✅ la guida lo dice; si riscrive quando arriva D-VS-5 |
+| idem, in coda ai cancelli | «il testo delle email che arriva da fuori viene ripulito» | `bleach` solo sull'anteprima del template | B-11 |
+| `guide/architettura-multi-face-auth.md` §3.2 | il blocco dell'admin colpisce «la credenziale su tutte le porte» | l'access già emesso vale fino a scadenza | B-8 |
+| `guide/configurazione-liste.md` §2.4 | la colonna bloccata «non arriva alla lista» | arrivava nel JSON | S-9 ✅ |
+| `dev/backend/configurazione-django.md`, Nginx (`:295-297`) | la CSP attiva nel blocco è quella di sviluppo, quella di produzione è commentata | l'unico vhost versionato è il demo, con la CSP stretta | — |
+| manuali API: export, documenti per sorgente, ristampa, template, throttling, logout, cambio password, login e refresh, envelope | il comportamento di prima di S-1 … S-10 | quello nuovo | ✅ allineati il 2026-12-25 |
+| `backend/.env.example` | non nomina `DJANGO_API_EXPOSE_TECHNICAL_DETAILS` né i throttle del login | i default sono sicuri; `backend-dev` li ha allargati | ✅ |
+
+Per la CSP: versionare il vhost di produzione accanto a quello demo, con la politica stretta come
+riga attiva.
+
+---
+
+## 8. Non coperto
+
+* L'esecuzione degli scenari contro l'applicazione.
+* L'iscrizione da sé e l'emissione dell'invito oltre le classi delle view; le funzioni DB dei
+  token (`fn_accetta_invito_veste`, `fn_emetti_reset_password`, `fn_consuma_token`, …).
+* Le circa 250 rotte di sola lettura di `vendite`, verificate per classi (RLS, DEFINER, viste) e
+  non una per una; il corpo dei 113 handler di amministrazione.
+* `views_pricing.py:162, 266` (`ba_id` ed emittente dal payload); `EmailPrepareView` sui template
+  di sistema.
+* La configurazione reale di Nginx in produzione, fuori dal repo.
+* L'assistente AI oltre a permessi e conferma: prompt injection, e i dati che escono verso il
+  provider (nome dell'operatore, domanda, risultati dei tool).
+* I controlli di permesso visti solo nel frontend e non incrociati col backend: prezzo forzato a
+  mano nel payload di righe e listini, correzione della struttura di un articolo bloccato, libera
+  blocco merce, genera e numera fatture a lotti, revoca di una sessione per `jti`.

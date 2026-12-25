@@ -950,6 +950,7 @@
     "password": "Password",
     "login": "Accedi",
     "logout": "Esci",
+    "logout_non_completato": "Uscita non completata: il server non risponde e la sessione è ancora aperta su questo computer. Riprova fra poco.",
     "super_admin_badge": "Super Admin",
     "veste_non_attiva": "L'utente non ha accesso a questo canale.",
     "ruolo_applicativo": {
@@ -1244,7 +1245,36 @@
       "limite_giorno_mese": "Limite emissione (giorno del mese)",
       "col_anno": "Anno",
       "col_ultimo_numero": "Ultimo numero",
-      "col_ultima_data": "Ultima data"
+      "col_ultima_data": "Ultima data",
+      "recupero": {
+        "azione": "Recupera numeri",
+        "titolo": "Recupero numeri — {registro} {contatore}",
+        "anno_continuo": "continua",
+        "intro": "Libera gli ultimi numeri di un contatore riportando in bozza i lotti che li hanno usati. Si può fare solo per fatture mai uscite verso lo SDI: che cosa è liberabile lo stabilisce il sistema.",
+        "sezione_punti": "Da dove si può ripartire",
+        "nessun_punto": "Su questo contatore non ci sono numeri da liberare.",
+        "col_numero_da": "Dal numero",
+        "col_fatture": "Fatture",
+        "col_lotti": "Lotti",
+        "col_esito": "Esito",
+        "col_contatore": "Contatore",
+        "col_fattura": "Fattura",
+        "col_data": "Data",
+        "col_cliente": "Cliente",
+        "col_totale": "Totale",
+        "liberabile": "Liberabile",
+        "non_liberabile": "Non liberabile",
+        "scegli": "Scegli",
+        "sezione_insieme": "Che cosa si libera ripartendo dal numero {numero}",
+        "sezione_lotti": "Lotti riportati in bozza ({n})",
+        "sezione_fatture": "Fatture che perdono il numero ({n})",
+        "libera": "Libera i numeri",
+        "motivo": "Motivo del recupero",
+        "motivo_aiuto": "Resta nella traccia del recupero, insieme a chi lo ha fatto e ai numeri liberati.",
+        "conferma": "Stai per togliere il numero a {fatture} fattura/e e riportare in bozza {lotti} lotto/i: il contatore riparte dal numero {numero}. L'operazione non si annulla.",
+        "fatto": "Numeri liberati: {fatture} fattura/e, il contatore riparte dal numero {numero}.",
+        "riletto": "Il recupero non risulta riuscito e la situazione è stata riletta: controlla che cosa si libera adesso, prima di confermare di nuovo."
+      }
     },
     "famiglie_documento": {
       "new": "Nuova famiglia",
@@ -3897,7 +3927,7 @@
         "fattura_numerata": "La fattura è già numerata: eliminarla aprirebbe un buco nella numerazione fiscale.",
         "fattura_plafond_consumato": "Il documento ha già mosso il plafond di una dichiarazione d'intento (una fattura lo consuma, una nota di credito lo restituisce): non si può eliminare. Porta avanti il lotto: il passaggio a definitiva non muove il plafond due volte.",
         "righe_rettificate": "Su alcune righe del lotto è già stato registrato un accredito: va annullato prima quello, e non si disfa da qui.",
-        "legami_fermano": "Il lotto contiene fatture con legami che ne impediscono la pulizia: vanno disfatti prima quelli.",
+        "legami_fermano": "Il lotto contiene fatture con legami che ne impediscono la pulizia: vanno disfatti prima quelli. Se è rimasto solo il PDF dopo un recupero dei numeri, il lotto per ora non si può annullare.",
         "fattura_legami_fermano": "La fattura ha legami che ne impediscono la pulizia: vanno disfatti prima quelli."
       },
       "azione_non_piu_disponibile": "Azione non più disponibile su questo lotto: la lista è stata aggiornata.",
@@ -4898,6 +4928,23 @@
       "cancella_titolo": "Cancella l'atto di fondo",
       "cancella_messaggio": "L'atto da {importo} sulla fattura {numero} verrà cancellato. Non è reversibile: quell'atto non resta a registro, perché non ha mai mosso denaro. Il giro automatico potrà riproporne uno nuovo leggendo il residuo di allora.",
       "cancellato": "Atto di fondo cancellato."
+    },
+    "recuperi_numeri": {
+      "col_recupero": "Recupero",
+      "col_data_recupero": "Quando",
+      "col_registro": "Registro",
+      "col_contatore_anno": "Anno",
+      "col_serie": "Serie",
+      "col_numero_da": "Dal numero",
+      "col_numero_a": "Al numero",
+      "col_fatture_liberate": "Fatture",
+      "col_lotti_riaperti": "Lotti",
+      "col_motivo": "Motivo",
+      "col_utente": "Fatto da",
+      "col_emittente_fiscale": "Azienda",
+      "col_avvisi_accettati": "Avvisi",
+      "col_plafond_movimenti_cancellati": "Movimenti plafond",
+      "col_registro_descrizione": "Descrizione registro"
     },
     "tool_fatturazione": {
       "page_title": "Tool fatturazione",
@@ -6327,7 +6374,9 @@
     "generati": {
       "invia_email_reason": {
         "azienda_non_scelta": "Scegli un'azienda: la mail di un documento parte dall'azienda che lo ha emesso.",
-        "senza_file": "La stampa non ha il file: genera un documento nuovo per spedirlo."
+        "fattura_non_inviata_sdi": "La fattura non è ancora stata inviata allo SDI: la stampa si spedisce dopo l'invio.",
+        "senza_file": "La stampa non ha il file: genera un documento nuovo per spedirlo.",
+        "superato": "La stampa è superata: il documento è cambiato dopo. Stampalo di nuovo per spedirlo."
       }
     }
   },
@@ -6574,6 +6623,8 @@
     },
     "eventi_dominio": {
       "emittibilita_fallita": "Controllo di emittibilità non superato",
+      "lotto_numeri_recuperati": "Lotto riportato in bozza dal recupero dei numeri: fatture senza numero e svuotate",
+      "lotto_testate_sganciate": "Fatture rimaste vuote dopo un recupero dei numeri: uscite dal lotto",
       "lotto_riaperto": "Lotto riportato in lavorazione: documenti cancellati",
       "pipeline_completed": "Giro di fatturazione concluso",
       "pipeline_error": "Giro di fatturazione interrotto per errore",

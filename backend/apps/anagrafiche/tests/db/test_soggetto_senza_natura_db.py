@@ -88,7 +88,7 @@ class SoggettoSenzaNaturaDbTests(unittest.TestCase):
         assert cur.rowcount == 1, "nessun tipo di ruolo con natura_richiesta = false"
 
     def _in_lista(self, **params) -> dict[str, dict]:
-        righe, _ = self.svc.list_soggetti(search=_NOME, limit=200, **params)
+        righe, _ = self.svc.list_soggetti(emittente_ids=None, search=_NOME, limit=200, **params)
         return {str(r["id"]): r for r in righe}
 
     def test_lista_mostra_il_soggetto_senza_natura(self) -> None:
@@ -109,7 +109,7 @@ class SoggettoSenzaNaturaDbTests(unittest.TestCase):
     def test_soggetto_di_processo_fuori_da_lista_e_dettaglio(self) -> None:
         self.assertNotIn(self.processo, self._in_lista())
         with self.assertRaises(ServiceError) as ctx:
-            self.svc.get_soggetto(self.processo, figli_bloccati=frozenset())
+            self.svc.get_soggetto(self.processo, None, figli_bloccati=frozenset())
         self.assertEqual("E_ANAG_NOT_FOUND", ctx.exception.code)
 
     def test_con_la_natura_si_vede_anche_col_ruolo_di_processo(self) -> None:
@@ -118,11 +118,11 @@ class SoggettoSenzaNaturaDbTests(unittest.TestCase):
             con_natura = cur.fetchone()[0]
             self._ruolo_di_processo(cur, con_natura)
         self.assertIn(con_natura, self._in_lista())
-        dettaglio = self.svc.get_soggetto(con_natura, figli_bloccati=frozenset())
+        dettaglio = self.svc.get_soggetto(con_natura, None, figli_bloccati=frozenset())
         self.assertIsNotNone(dettaglio["tipo_soggetto_dettaglio_id"])
 
     def test_dettaglio_si_apre_e_la_natura_si_completa(self) -> None:
-        dettaglio = self.svc.get_soggetto(self.senza, figli_bloccati=frozenset())
+        dettaglio = self.svc.get_soggetto(self.senza, None, figli_bloccati=frozenset())
         self.assertIsNone(dettaglio["tipo_soggetto_dettaglio_id"])
         self.assertIsNone(dettaglio["natura_soggetto"])
         with connection.cursor() as cur:
@@ -156,7 +156,7 @@ class SoggettoSenzaNaturaDbTests(unittest.TestCase):
         })
         with connection.cursor() as cur:
             cur.execute("SET CONSTRAINTS ALL IMMEDIATE")  # il commit simulato
-        dopo = self.svc.get_soggetto(self.senza, figli_bloccati=frozenset())
+        dopo = self.svc.get_soggetto(self.senza, None, figli_bloccati=frozenset())
         self.assertEqual(privato, dopo["tipo_soggetto_dettaglio_id"])
         self.assertEqual("PF", dopo["natura_soggetto"])
         self.assertEqual("Senzanatura Prova", dopo["ragione_sociale_completa"])

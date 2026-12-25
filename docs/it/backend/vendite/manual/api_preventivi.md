@@ -318,7 +318,8 @@ Smista a un **ordine di vendita DRAFT** **solo le righe MERCE** del preventivo
   volta delega alla **primitiva DB** `vendite.fn_push_preventivo_a_ordine`.
 - **Body JSON** (opzionale): `{ "righe_ids": [int, ...] }` — sottoinsieme di
   righe da smistare (smistamento selettivo). **Assente/null** = tutte le righe
-  MERCE residue; **lista vuota** = `E_PREV_VALIDAZIONE` (non degrada a "tutte").
+  MERCE residue; **lista vuota**, o con un elemento che non è un intero positivo =
+  `400 E_PREV_VALIDAZIONE` (non degrada a "tutte"). Un numero scritto come testo è rifiutato.
 - **Cosa fa la fn DB** (non più orchestrazione Python):
   - copia **solo** le righe natura `ORDINE_VENDITA` (i **servizi una-tantum** vanno a
     commessa via push commessa; il **ricorrente** è bloccato a monte, D9);
@@ -583,9 +584,9 @@ inesistente o fuori perimetro → 404 `E_PREV_NOT_FOUND`. Usato dal pannello
 - Body JSON (opzionale): `{ "righe_ids": [int, ...] }` — sottoinsieme di righe
   **servizio** da pushare (smistamento selettivo dal Pannello Smistamento,
   [brief-db-smistamento-preventivi.md](../../../dev/work-done/2026/brief-db-smistamento-preventivi.md) C).
-  **Assente/null** = tutte le righe servizio eleggibili; **lista vuota** =
-  `E_PREV_VALIDAZIONE` (non degrada a "tutte" — stessa regola su
-  `/genera-ordine/`, helper `_parse_righe_ids`). Il filtro arriva alla fn DB
+  **Assente/null** = tutte le righe servizio eleggibili; **lista vuota**, o con un
+  elemento che non è un intero positivo = `400 E_PREV_VALIDAZIONE` (non degrada a
+  "tutte" — stessa regola su `/genera-ordine/`, helper `_parse_righe_ids`). Il filtro arriva alla fn DB
   `fn_list_preventivi_da_pushare(p_righe_ids)` attraverso la catena
   `push_a_commessa → pr_run_commesse_push_one → CommessaPushOrchestrator →
   handler → CommesseRepository.fetch_pushable_rows` (5° parametro, supportato
