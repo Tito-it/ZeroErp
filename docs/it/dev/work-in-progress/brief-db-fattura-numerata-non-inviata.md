@@ -16,18 +16,19 @@ con la stessa numerazione dei paragrafi.
 | 2 | Tid | ✅ apply di `20261224-46` coi quattro CSV `ui/lista_*`, pgTAP dal runner, doc auto-generata rigenerata, il 2026-12-25 | §13.6 «Esito dell'apply» | — |
 | 3 | team BE/FE | ✅ blocco A, fatto il 2026-12-25: il file generato degli errori coi sei ripieghi, le quattro chiavi nei locales e le quindici chiavi delle colonne della lista (K-20). `check_i18n_keys` è verde | §13.2 A, «Esito» | — |
 | 4 | team BE/FE | ✅ K-12, K-13 e K-14, fatti il 2026-12-25: la domanda, il gesto, la schermata dalla riga del contatore | §13.2 B, «Esito di K-12, K-13, K-14» | — |
-| 4-bis | team BE/FE | il resto dei blocchi B e C: la lista dei recuperi (K-20), il pannello dei legami (K-3), i lettori che il recupero cambia (K-15 … K-17); la risposta a K-19 | §13.2, §7 | — |
+| 4-bis | team BE/FE | ✅ La lista dei recuperi (K-20), fatta e committata il 2026-12-25 (§13.6, «Esito di K-20»). ✅ Il pannello dei legami (K-3), i lettori che il recupero cambia (K-15 … K-17) e il ricalcolo dopo il consumo del plafond (K-19) sono fatti e committati il 2026-12-25 | §13.2, «Esito di K-3, K-15 … K-17, K-19» | — |
 | 4-ter | sessione DB | **il registro recuperabile**: un predicato in lettura, che il drawer legge per mostrare il pulsante solo dove il recupero esiste | §13.7 A | — |
 | 4-quater | team BE/FE | leggere il predicato nel dettaglio del registro e accendere il pulsante da lì | §13.7 A | 4-ter |
 | 4-quinquies | sessione DB | gli utenti `pgtap_…` super admin rimasti su dbdev: trovare chi li lascia, poi la pulizia con l'ok di Tid | §13.7 B | — |
 | 4-septies | sessione DB | **l'annullo del lotto dopo un recupero**: la fattura col PDF superato esce dal lotto (deciso da Tid, 2026-12-25) | §13.8 | — |
-| 4-sexies | Tid | le domande 1 e 5 aperte da K-12 … K-14 | §13.2 B, «Domande aperte» | — |
-| 5 | sessione DB | il ricalcolo dopo la spezzatura, se K-19 dice che manca | §13.2 E | 4 |
+| 4-sexies | Tid | la domanda 5 aperta da K-12 … K-14 | §13.2 B, «Domande aperte» | — |
+| 5 | sessione DB | **un controllo nella numerazione: il riepilogo IVA contro le righe**. Il ricalcolo che mancava dopo il consumo del plafond (K-19) è ✅ risolto nel backend il 2026-12-25; la numerazione però non si accorgerebbe di un altro caso simile | §13.9 | — |
+| 5-bis | sessione DB | un indice su `vendite.recuperi_numeri_fatture (fattura_id)` | §13.2, «Verifica critica» | — |
 | 6 | Tid | il via al secondo giro, la strada A (S-7) | §2.1, §6 | 4 |
 
 **Decisioni aperte di Tid:** nessuna. Senza fretta: la guida dello SDI (T-4) e la guida dei legami della fattura
 (§5.1).
-**Da committare:** niente. Il blocco A e K-12, K-13, K-14 sono committati il 2026-12-25 su `dev/backend-tid`, su
+**Da committare:** niente. K-3, K-15 … K-17 (§13.2 C, «Esito»), il rimedio di K-19 (§13.9) e K-20 (§13.6, «Esito di K-20») sono committati il 2026-12-25 su `dev/backend-tid`. Il blocco A e K-12, K-13, K-14 sono committati il 2026-12-25 su `dev/backend-tid`, su
 richiesta di Tid dopo la verifica critica, con le pagine API allineate (§13.2 B, «Esito»). La pulizia del brief, l'archivio, il passo 5 (§13) e la lista dei recuperi (§13.6) sono
 in un commit solo, del 2026-12-25.
 
@@ -430,7 +431,7 @@ etichette del seed: `scripts/check_i18n_keys.py` è verde. Della lista di K-20 r
 | K-12 | **La domanda, in lettura.** Due letture sotto la RLS di chi chiama: i punti di partenza di un contatore (`vendite.fn_recupero_fatture_punti_di_partenza`) e l'insieme di un punto (`vendite.fn_recupero_fatture_insieme`). Contratto nel §9. La rotta sta sotto il registro, accanto alla lettura dei contatori che c'è già | `backend/apps/vendite/api/views_registri.py`, `urls_registri.py`, `db/registri_repository.py` (o un modulo vicino, a scelta del team) |
 | K-13 | **Il gesto** (K-9d). `POST` con chiave di idempotenza, sul modello di `ApiRiportaLottoADraft`. La view dichiara `post_permission = "recupera_numeri_fatture"`: il permesso lo chiede comunque il verbo, ma senza la dichiarazione il pulsante non si spegne. Corpo: registro, anno del contatore, serie, numero di partenza, motivo, e `fatture_attese` = i `fatture_ids` della riga che l'operatore ha confermato. Contratto nel §13.3 | `backend/apps/vendite/api/views.py` o `views_registri.py`, rotte, `services/`, `db/pipeline_repository.py` |
 | K-14 | **La schermata.** Si parte dalla riga di un contatore di un registro di fatture. Mostra i punti di partenza così come arrivano; per quello scelto, i lotti trascinati, le fatture, ogni contatore con `last_numero` → `last_numero_nuovo` e `ultima_data` → `ultima_data_nuova`, i `motivi` del punto che ferma e gli `avvisi`. Conferma forte, col motivo scritto obbligatorio. Su `E_RECUPERO_INSIEME_CAMBIATO` rilegge la domanda e chiede di confermare di nuovo. Motivi e avvisi con `labelOrCode` e `valori` (non `dettaglio`, §9). Il codename va in `vendite/constants.js:162-167`, e la voce si filtra con `useActionPermission` | `frontend/src/vendite/…` (scheda del registro o `ToolFatturazioneView.vue`, a scelta del team), `vendite/api/`, `vendite/constants.js`, i locales per i testi della schermata |
-| K-20 | **La lista dei recuperi fatti** (D-P5-1, §13.6). Una lista configurabile di sola lettura, `lista_codice` `vendite.recuperi_numeri`, sulla vista `vendite.vw_recuperi_numeri`, sul modello di `vendite.fondi_fattura_da_decidere` (`views_fondi_fattura.py:46`, `FondiFatturaDaDecidereTab.vue`): view di lista ed export con lo stesso `lista_codice`, repository, tab accanto alla schermata del recupero. Quindici chiavi nei locales, `vendite.recuperi_numeri.col_*` (i codici sono nel §13.6): `check_i18n_keys` legge il CSV delle colonne, e le chiede da subito. La whitelist di ordinamento del repository porta le colonne che il seed dà per ordinabili: tutte tranne `motivo` e `registro_descrizione` (`scripts/gen_seed_lista.py --verifica-ordinamento vendite.recuperi_numeri`). La lista ha il perimetro dell'azienda e non il bollino multi-emittente: chi vede più aziende ne sceglie una. Nessuna azione di riga nel seed: se il team vuole il dettaglio delle fatture liberate (`vendite.recuperi_numeri_fatture`, in sola lettura sotto RLS), la colonna delle azioni è una riga di CSV da chiedere al DB | `backend/apps/vendite/api/`, `db/`, `urls`; `frontend/src/vendite/components/`, `api/`, `stores/`; `frontend/src/locales/it.json`, `en.json` |
+| K-20 | ✅ 2026-12-25 (§13.6, «Esito di K-20»). **La lista dei recuperi fatti** (D-P5-1, §13.6). Una lista configurabile di sola lettura, `lista_codice` `vendite.recuperi_numeri`, sulla vista `vendite.vw_recuperi_numeri`, sul modello di `vendite.fondi_fattura_da_decidere` (`views_fondi_fattura.py:46`, `FondiFatturaDaDecidereTab.vue`): view di lista ed export con lo stesso `lista_codice`, repository, tab accanto alla schermata del recupero. Quindici chiavi nei locales, `vendite.recuperi_numeri.col_*` (i codici sono nel §13.6): `check_i18n_keys` legge il CSV delle colonne, e le chiede da subito. La whitelist di ordinamento del repository porta le colonne che il seed dà per ordinabili: tutte tranne `motivo` e `registro_descrizione` (`scripts/gen_seed_lista.py --verifica-ordinamento vendite.recuperi_numeri`). La lista ha il perimetro dell'azienda e non il bollino multi-emittente: chi vede più aziende ne sceglie una. Nessuna azione di riga nel seed: se il team vuole il dettaglio delle fatture liberate (`vendite.recuperi_numeri_fatture`, in sola lettura sotto RLS), la colonna delle azioni è una riga di CSV da chiedere al DB | `backend/apps/vendite/api/`, `db/`, `urls`; `frontend/src/vendite/components/`, `api/`, `stores/`; `frontend/src/locales/it.json`, `en.json` |
 | K-3 | **Il pannello dei legami della fattura**, per l'assistenza. Contratto nel §7. Una view in più da `build_legami_view` non basta: quella fabbrica legge `vendite.fn_documento_legami`, la fattura legge `vendite.fn_fatture_legami` con un gruppo di una fattura, e ha colonne sue (`chi_disfa`, `come_si_disfa`, `ferma_pulizia`, `ferma_recupero`) | `backend/apps/vendite/api/fatture_views.py`, `urls_fatture.py`, `db/vendite_repository.py`; `frontend/src/vendite/components/FatturaDrawer.vue` |
 
 **✅ Esito di K-12, K-13, K-14 (team BE/FE, 2026-12-25, committato)**
@@ -498,8 +499,8 @@ col §13.8), `api_preventivi` (`righe_ids` con un elemento non valido è un 400)
 
 **Domande aperte (per Tid)**
 
-1. **La sede della schermata**: va bene la riga del contatore nel drawer del registro? K-20 (la lista dei recuperi)
-   resta pensata come tab di «Tool fatturazione», quindi domanda e traccia starebbero in due posti.
+1. ✅ **La sede della schermata** (Tid, 2026-12-25): tutte e due. Resta la riga del contatore nel drawer del registro,
+   e in «Tool fatturazione» la lista dei recuperi ha il pulsante che fa scegliere il registro (§13.6, «Esito di K-20»).
 2. ✅ **«Registro di fatture»** (Tid, 2026-12-25): il pulsante si mostra solo dove il recupero esiste, e a dirlo è il
    DB. Richiesta nel §13.7 A.
 3. ✅ **Regola del 2, CSS** (Tid, 2026-12-25): `.app-mini-table` resta in `main.css`.
@@ -523,11 +524,51 @@ col §13.8), `api_preventivi` (`righe_ids` con un elemento non valido è un 400)
 | --- | --- |
 | K-18 | Chi invia scrive `IN_INVIO` e lo conferma (commit) **prima** della chiamata allo SDI. Un `UPDATE` del tentativo che non trova righe vuol dire «la fattura è stata recuperata»: il file non si spedisce. Dopo uno scarto si apre un tentativo **nuovo** (`fn_prepare_sdi_payload(…, true)`), lo stato non torna indietro (`E_SDI_TENTATIVO_PARTITO_NON_TORNA`). `fattura_id` e `tentativo_num` non si scrivono in modifica (`E_COLONNA_NON_MODIFICABILE`). Un tentativo in uno stato diverso da `DA_INVIARE` su una fattura senza numero è rifiutato (`E_SDI_TENTATIVO_FATTURA_SENZA_NUMERO`), anche dentro `fn_prepare_sdi_payload`. Un tentativo partito non si cancella. Le regole sono nella guida della fatturazione, «I tentativi di invio allo SDI: partita, inviata» |
 
+**✅ Esito di K-3, K-15 … K-17, K-19 (team BE/FE, 2026-12-25, committato)**
+
+* **K-3.** `GET /vendite/fatture/<id>/legami/` (`ApiFatturaLegami`, `get_fattura_legami`,
+  `VenditeRepository.list_fattura_legami`): le righe di `vendite.fn_fatture_legami` come arrivano, più il numero della
+  controparte dalla sede unica del formato. Nel drawer della fattura c'è la scheda «Legami» (`FatturaLegamiTab.vue`):
+  prima ciò che ferma, poi il resto, un gruppo per tipo e risposta col conto. ⛔ Nessuna regola nel backend né nel
+  frontend. La `famiglia` arriva nella risposta e a video non si mostra.
+* **K-15.** Il dettaglio porta `uscita_dal_lotto`: valorizzato se la fattura è senza numero, senza righe, fuori da ogni
+  lotto e nella traccia dei recuperi. La scheda lo dice in testa, col numero e la data che portava e il giorno del
+  recupero. Provato in lettura su dbdev: la 45105 risponde (109 - VX2), la 81407 no, perché è ancora nel lotto. La
+  **lista** delle fatture non ha un segno: vorrebbe un campo in `vendite.vw_fatture_lista`, e si lega alla domanda del
+  §13.8 su chi vede e chi chiude queste testate.
+* **K-16.** Ogni riga della lista delle stampe porta `superata`, da `documenti.fn_documento_generato_superato`, e
+  mostra il segno «Superata» accanto allo stato.
+* **K-17.** Le tre porte rispondevano già col rifiuto del DB. Mancava che il motivo restasse a video: il composer lo
+  tiene sopra gli allegati, finché l'operatore ne toglie uno o ritenta. `EmailDopoEmissione` non è montato sulla
+  fattura, che non ha un'emissione dal drawer: lì non c'è niente da cambiare.
+* **K-19.** Mancava un ricalcolo: provato e risolto nel backend, §13.9.
+
+*Prove.* I test del blocco coi test sul DB vero accesi (`ZEROERP_TEST_DB_E2E=1`), le spec del pannello e di
+`src/documenti`, eslint e mypy sui file toccati: verdi. La suite intera non è stata lanciata, e le schermate non sono
+state provate a video.
+*Guide.* `fatturazione` e `documenti-e-stampe` erano indietro, aggiornate nel giro; `gestione-mail`,
+`audit-e-tracciabilita`, `automazione-db` e `modello-documento-di-vendita` coerenti. Coerenti anche
+`termini-di-pagamento` (§5, «Quando il piano si rifà») e `gestione-dei-pagamenti`: dicono che il piano si rifà finché
+la fattura è modificabile, e che una rata già citata da un incasso ferma l'operazione.
+
+**Verifica critica di K-3, K-15 … K-17, K-19 e K-20 (2026-12-25, `/verifica` in una sessione nuova).** Corretti, coi
+test rossi sul codice di prima:
+
+* la scheda «Legami» non si rileggeva quando il drawer rileggeva la fattura: ora passa dal BB `useLetturaDocumento`;
+* nella scelta del contatore l'errore di lettura restava a video alla riapertura e nascondeva il menu;
+* nella procedura di recupero, chiusa e riaperta mentre rileggeva dopo un rifiuto, l'avviso «è stata riletta» passava
+  all'apertura nuova.
+
+*Che cosa si chiede alla sessione DB*: un indice su `vendite.recuperi_numeri_fatture (fattura_id)`. Il dettaglio di
+una fattura senza numero cerca lì la sua uscita dal lotto (`get_fattura_uscita_dal_lotto`), e l'unico indice che porta
+la colonna è `(recupero_id, fattura_id)`, che comincia dall'altra. La colonna non ha una FK, quindi la politica degli
+indici FK non la vede. Non blocca nessuno.
+
 **E. Una domanda, non un lavoro**
 
 | # | Che cosa | File |
 | --- | --- | --- |
-| K-19 | Dopo la spezzatura delle righe coperte in parte dal plafond, nessuno ricalcola riepiloghi IVA, totali e rate: si rifanno solo nello step EMESSA, che gira prima. La numerazione non ricalcola: verifica che i totali tornino. È voluto, cioè la spezzatura non cambia mai i totali per aliquota e le rate, o manca un ricalcolo? Il lotto rigenerato dopo un recupero ripassa da lì. Se manca, è una richiesta che torna al DB tutta insieme | `backend/apps/vendite/services/plafond_fattura_service.py:355-421` |
+| K-19 | Dopo la spezzatura delle righe coperte in parte dal plafond, nessuno ricalcola riepiloghi IVA, totali e rate: si rifanno solo nello step EMESSA, che gira prima. La numerazione non ricalcola: verifica che i totali tornino. È voluto, cioè la spezzatura non cambia mai i totali per aliquota e le rate, o manca un ricalcolo? Il lotto rigenerato dopo un recupero ripassa da lì. Se manca, è una richiesta che torna al DB tutta insieme. **✅ Risposta (2026-12-25): mancava, risolto nel backend, §13.9** | `backend/apps/vendite/services/plafond_fattura_service.py:355-421` |
 
 Fuori da questo elenco, perché è il secondo giro: la rigenerazione delle righe sul posto della strada A (S-7).
 
@@ -682,8 +723,46 @@ confronta il `campo_sorgente` delle colonne attive che leggono dalla vista (un'a
 colonna `LINEAGE` restano fuori dal confronto, contate a parte). Rilanciato sulle 39 liste attive con una vista su
 dbdev: nessuna segnalazione.
 
-`--verifica-ordinamento vendite.recuperi_numeri` dice «non mappata»: il repository del backend non esiste ancora, e
-la riga in `WHITELIST_BE` nasce con K-20.
+`--verifica-ordinamento vendite.recuperi_numeri` diceva «non mappata» finché il repository del backend non esisteva:
+la riga in `WHITELIST_BE` è nata con K-20, e ora il comando dà la whitelist allineata nelle tre direzioni (15 colonne,
+13 ordinabili).
+
+**✅ Esito di K-20 (team BE/FE, 2026-12-25, committato).** La lista è a video e si esporta.
+
+| Pezzo | Dove |
+| --- | --- |
+| Rotte | `GET /api/v1/vendite/registri/recuperi-numeri/` e `…/export/`, in `urls_registri.py`: `ApiRecuperiNumeriList` e `ApiRecuperiNumeriExport` (`views_recupero_numeri.py`), tutte e due con `lista_codice = vendite.recuperi_numeri` |
+| Lettura | `RecuperoNumeriRepository.list_recuperi` (`recupero_numeri_repository.py`): `RECUPERI_ORDER_COLS`, `RICERCA_RECUPERI`, scope sull'emittente, ordine di partenza `data_recupero` discendente poi `recupero_id`. Il service la passa com'è |
+| Schermata | Tab «Recuperi di numeri» di Tool fatturazione: `RecuperiNumeriTab.vue`, store `stores/recuperiNumeri.js` (`createListaStore` per scheda), client `api/recuperiNumeri.js`. Ricerca, ordinamento, personalizzazione delle colonne, export |
+| Presìdi | `_RICERCHE` (`test_ricerca_full_seed`), la whitelist in `test_liste_configurabili_seed` e in `scripts/gen_seed_lista.py` |
+| Test | `test_recupero_numeri_api.py` (sei casi nuovi), `test_recupero_numeri_db.py` (due: la riga dopo un recupero vero, ogni ordinamento nei due versi e la ricerca colonna per colonna; il rifiuto senza utente), `stores/recuperiNumeri.spec.js` |
+| Doc | [api_registri_numerazione](../../backend/vendite/manual/api_registri_numerazione.md), «La lista dei recuperi fatti»; guida della fatturazione, «Che cosa resta scritto» |
+
+Scostamenti dalla richiesta, e scelte:
+
+- **Le rotte stanno sotto `registri/`**, accanto a quelle del gesto, e non in un ramo nuovo: view, service e
+  repository sono quelli del recupero.
+- **Il tab è in Tool fatturazione**, come la richiesta lo pensava, e ha anche il gesto (Tid, 2026-12-25: risposta
+  alla domanda 1 di §13.2 B). Il pulsante «Recupera numeri» apre `RecuperoNumeriSceltaDialog.vue`: registro, poi
+  contatore, poi la procedura di sempre (`RecuperoNumeriDialog`). Dalla riga del contatore resta com'era.
+  `vendite -> amministrazione` non è un arco ammesso: il gesto arriva dal punto di estensione
+  `RECUPERI_NUMERI_AZIONI`, iscritto in `amministrazione/iscrizioni.js`.
+- ⚠️ **L'elenco dei registri filtra per famiglia `FATTURA`** (`listRegistriRecuperabili`). Restringe la scelta e non
+  decide: a rifiutare resta il DB. Col predicato di §13.7 A il filtro si legge da lì.
+- **Nessun filtro oltre la ricerca**: la colonna `filtrabile` del seed non è letta dalle liste, e la richiesta non
+  ne chiede.
+- **Una colonna d'ordinamento fuori whitelist dà l'ordine di partenza**, non un 400 (`sql_order_clause`).
+- **Nessun guard sul canale di sistema nel repository**: la vista passa dalla RLS di chi chiama e lo scope
+  applicativo si aggiunge sempre; senza utente la lettura rifiuta (`E_SCOPE_SENZA_UTENTE`, provato).
+- **Nessuna azione di riga**: il dettaglio delle fatture liberate non è stato chiesto al DB.
+
+Guide (`scripts/guide_coinvolte.py --oggetti vendite.vw_recuperi_numeri vendite.recuperi_numeri`):
+[fatturazione](../../guide/fatturazione.md) era **indietro** (non diceva dove si legge l'elenco) ed è aggiornata
+nello stesso giro; [audit-e-tracciabilita](../../guide/audit-e-tracciabilita.md) e
+[automazione-db](../../guide/automazione-db.md) sono coerenti: nominano la traccia, non la schermata.
+
+Verdi: i test del blocco coi test sul DB vero accesi, `check_mypy_baseline.py` (0 rilievi), lint e guard del
+frontend, `check_i18n_keys`. Non fatto: la suite intera e la prova della schermata nel browser.
 
 ### 13.7 Richieste del team BE/FE alla sessione DB (2026-12-25)
 
@@ -716,6 +795,9 @@ domanda.
 che ci sono, e il dettaglio porta `can_recuperare_numeri`. `RegistroNumerazioneDrawer.vue` mostra il pulsante solo col
 valore vero: su un'altra famiglia il gesto non esiste, quindi si nasconde e non si spegne. Se la `reason_key` è nuova,
 la chiave nei locales la scrive il team BE/FE.
+
+*Un secondo lettore (2026-12-25).* La scelta del registro in Tool fatturazione filtra per famiglia `FATTURA`
+(`listRegistriRecuperabili`): col predicato passa a un filtro della lista su quello.
 
 *Ordine.* Prima il DB. Fino ad allora il pulsante resta com'è: non fa danni, il rifiuto arriva dalla domanda.
 
@@ -806,3 +888,41 @@ l'avviso in `api_reset_lotto_draft` e `api_registri_numerazione`.
 `script.fn_check_lotto_annullabile(18204)`, `vendite.fn_fatture_legami(ARRAY[45105, 81407]::bigint[])`,
 `vendite.recuperi_numeri` 21 e 22. Nessun pgTAP di `vendite/` chiama insieme il recupero e
 l'annullo del lotto.
+
+### 13.9 Il ricalcolo dopo il consumo del plafond (K-19): risolto nel backend, resta un controllo da chiedere al DB (2026-12-25)
+
+**Mancava un ricalcolo, provato sul DB vero.** Fattura `EMESSA` da 1000 sotto un titolo con 400 di capienza: dopo il
+consumo le righe dicevano 400 al titolo e 600 al 22%, il riepilogo ancora 1000 a zero. `fn_assign_numero_fattura` le
+dava il numero con imposta **0,00** invece di **132,00**. Lo stesso con la capienza finita prima: 0,00 invece di 220,00.
+
+*Perché.* Riepilogo, totali e rate nascono nello step EMESSA, quando la riga ha ancora l'IVA del titolo. Il consumo gira
+nello step DEFINITIVA e porta all'ordinaria ciò che il plafond non copre. La numerazione confronta riepilogo, testata e
+rate **fra loro**, mai con le righe; dopo, il ricalcolo è vietato (`congela_fiscale`).
+
+**✅ Il rimedio (team BE/FE, 2026-12-25, committato).** Il ricalcolo sta nel consumo, non in due task in più nella pipeline:
+`PlafondFatturaService.consuma_lotto` chiama `vendite.fn_ricalcola_fattura` e poi `vendite.fn_genera_scadenze_fattura`
+sulle fatture in cui una riga ha cambiato codice IVA.
+
+* **Nella stessa transazione del consumo**: se il ricalcolo è rifiutato (per esempio `E_SCADENZE_RATE_IMPEGNATE`) non
+  resta né plafond consumato né riga spezzata. Con task separati resterebbero righe nuove e totali vecchi.
+* **Solo sulle fatture cambiate**: le altre tengono le loro rate, con gli stessi id.
+* Nessuna migrazione e nessuna modifica al seed: ⛔ i due task **non** vanno aggiunti allo step DEFINITIVA.
+
+*Prove.* `vendite/tests/db/test_plafond_ricalcolo_db.py`, cinque casi sul DB vero in transazione annullata: copertura
+parziale, capienza finita, copertura piena, numerazione dopo il ricalcolo, rifiuto che annulla il consumo. Rossi i tre
+casi del difetto prima della modifica, tutti verdi dopo. Con i test unitari del servizio e il blocco della pipeline: 240
+verdi. Verde anche lo smoke `smoke-consuma-plafond-lotto.py`. Non provati sul DB vero: un kit, un lotto con fondi e
+arrotondamenti, una rata davvero impegnata, un giro di pipeline intero.
+
+*Che cosa si chiede alla sessione DB*
+
+1. Un controllo in `vendite.fn_assign_numero_fattura` che confronti il riepilogo IVA con le **righe**, per codice IVA. È
+   la difesa che avrebbe fermato il caso, e vale per chiunque cambi una riga dopo il ricalcolo. Non blocca nessuno.
+2. Il suo pgTAP: una riga che cambia IVA dopo il ricalcolo, e la numerazione che rifiuta.
+
+*Fatto datato (dbdev, 2026-12-25, in lettura dal contesto di un operatore: 27 fatture visibili).* Nessuna riga viene da
+un titolo IVA, quindi il difetto di K-19 qui non ha lasciato documenti sbagliati. Tre fatture definitive di giugno e
+luglio (210, 244, 329) hanno il riepilogo a zero con righe per 200, 2000 e 500: è un caso noto e chiuso. Sono nate
+prima del 2026-07-28, quando l'importo di riga non lo scriveva nessuno, e Tid ha deciso di non toccare quei dati
+([brief-fix-importi-riga-fattura-zero](../work-done/2026/brief-fix-importi-riga-fattura-zero.md) §7). Il controllo
+chiesto qui sopra non le riguarda: gira quando si assegna il numero, e loro ce l'hanno già.

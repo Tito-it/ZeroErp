@@ -3,8 +3,9 @@
   Copyright (C) 2026 Tid (Michele Carlo Titini)
 -->
 <script setup>
-// Scopo: LA PROCEDURA DI RECUPERO DEI NUMERI DI FATTURA, dalla riga di un
-//        contatore del registro (brief-db-fattura-numerata-non-inviata §13.2
+// Scopo: LA PROCEDURA DI RECUPERO DEI NUMERI DI FATTURA, su un contatore già
+//        scelto: dalla sua riga nel drawer del registro, o dalla scelta di
+//        `RecuperoNumeriSceltaDialog` (brief-db-fattura-numerata-non-inviata §13.2
 //        K-14). Tre tempi: i punti da cui si può ripartire, che cosa libera il
 //        punto scelto, la conferma col motivo scritto.
 //
@@ -36,12 +37,14 @@ import MotivoDialog from '../../core/components/MotivoDialog.vue'
 import { useActionPermission } from '../../core/composables/useActionPermission'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useChiaveGesto } from '../../core/composables/useChiaveGesto'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { displayDate } from '../../core/utils/date'
 import { formatCurrency, formatFatturaNumero } from '../../core/utils/format'
 import { labelOrCode } from '../../core/utils/i18nLabel'
 import { getRecuperoInsieme, getRecuperoPunti, recuperaNumeri } from '../api/recuperoNumeri'
 import { AZIONE_RECUPERA_NUMERI_FATTURE } from '../constants'
+import { etichettaContatore as nomeContatore } from '../etichettaContatore'
 
 const props = defineProps({
   visible: { type: Boolean, required: true },
@@ -88,11 +91,7 @@ const titolo = computed(() =>
   }),
 )
 
-// Scopo: il contatore a parole: «2026/A», «2026», oppure «continua» per l'anno 0.
-function etichettaContatore(c) {
-  const anno = c.anno ? String(c.anno) : t('amministrazione.registri_numerazione.recupero.anno_continuo')
-  return c.serie ? `${anno}/${c.serie}` : anno
-}
+const etichettaContatore = (c) => nomeContatore(t, c)
 
 // Scopo: la frase di un motivo o di un avviso, fail-visible: senza la chiave
 //        si vede il codice macchina, mai il path della chiave.
@@ -109,29 +108,33 @@ function numeroFattura(f) {
   })
 }
 
-// Quale apertura ha fatto la domanda: una risposta arrivata dopo che il dialog
-// si e' riaperto su un altro contatore non e' la sua, e si scarta.
-let apertura = 0
+// Una risposta arrivata dopo che il dialog si e' riaperto su un altro contatore
+// non e' la sua, e si scarta.
+const fvPunti = useFetchVersion()
+const fvInsieme = useFetchVersion()
 
+// Scopo: legge i punti; `false` se nel frattempo il dialog si e' chiuso o
+//        riaperto, e chi aspettava la risposta si ferma.
 async function caricaPunti() {
-  const mia = apertura
+  const mia = fvPunti.tag()
   const res = await leggiPunti(
     () => getRecuperoPunti(props.registroId, contatore.value),
     { silent: true },
   )
-  if (mia !== apertura) return
+  if (!fvPunti.isCurrent(mia)) return false
   punti.value = res?.punti ?? []
   if (res?.registro) testata.value = res.registro
+  return true
 }
 
 async function scegli(numeroDa) {
-  const mia = apertura
+  const mia = fvInsieme.tag()
   insieme.value = null
   const res = await leggiInsieme(
     () => getRecuperoInsieme(props.registroId, { ...contatore.value, numero_da: numeroDa }),
     { silent: true },
   )
-  if (mia !== apertura) return
+  if (!fvInsieme.isCurrent(mia)) return
   insieme.value = res ?? null
 }
 
@@ -142,7 +145,7 @@ async function scegli(numeroDa) {
 async function rileggi() {
   const scelto = insieme.value?.numero_da ?? null
   insieme.value = null
-  await caricaPunti()
+  if (!await caricaPunti()) return
   // La rilettura è fallita: parla il suo errore, non «è stata riletta».
   if (erroreDeiPunti.value) return
   riletto.value = true
@@ -181,7 +184,8 @@ async function conferma(motivo) {
 watch(
   () => props.visible,
   (aperto) => {
-    apertura += 1
+    fvPunti.invalidate()
+    fvInsieme.invalidate()
     if (!aperto) return
     testata.value = null
     punti.value = []

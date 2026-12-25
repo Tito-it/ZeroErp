@@ -31,6 +31,8 @@ con quale verbo e perché** — non l'intero CRUD, che sta in
 | `GET` | `/api/v1/vendite/registri/<id>/recupero-numeri/punti/` | ⭐ Dal 2026-12-25. I punti da cui si può ripartire su un contatore (`anno` obbligatorio, 0 = numerazione continua; `serie`) |
 | `GET` | `/api/v1/vendite/registri/<id>/recupero-numeri/insieme/` | Che cosa libera un punto (`numero_da`): lotti, fatture, contatori prima e dopo, motivi, avvisi |
 | `POST` | `/api/v1/vendite/registri/<id>/recupero-numeri/` | Il gesto del recupero dei numeri di fattura: `Idempotency-Key` obbligatoria, azione `recupera_numeri_fatture` |
+| `GET` | `/api/v1/vendite/registri/recuperi-numeri/` | ⭐ Dal 2026-12-25. La lista dei recuperi fatti (`vendite.recuperi_numeri`): ricerca, ordinamento, finestra |
+| `GET` | `/api/v1/vendite/registri/recuperi-numeri/export/` | La stessa lista in CSV o XLSX (`formato`) |
 
 Sede della verità: `_CAMPI_CREATE` / `_CAMPI_UPDATE` in
 `apps/vendite/db/registri_repository.py`. ⛔ Le due tuple **sono** il presidio:
@@ -86,6 +88,29 @@ La **forma della domanda**: `numero_da`, `liberabile`, `lotti_ids`, `fatture_ids
 **Dopo il recupero** le fatture sono bozze vuote e senza numero, e i loro PDF sono superati. ⚠️ Il lotto torna in
 bozza, ma se una sua fattura era stampata per ora non si annulla: vedi
 [api_reset_lotto_draft](api_reset_lotto_draft.md).
+
+### La lista dei recuperi fatti (K-20, 2026-12-25)
+
+`GET /api/v1/vendite/registri/recuperi-numeri/` e `…/export/` leggono `vendite.vw_recuperi_numeri`: una riga per
+recupero, col registro e il contatore, la coda liberata (`numero_da` … `numero_a`), i conti dell'insieme, il motivo
+e chi lo ha confermato. È la lista configurabile `vendite.recuperi_numeri`, di sola lettura: a video è il tab
+«Recuperi di numeri» di Tool fatturazione (`RecuperiNumeriTab.vue`). Il pulsante «Recupera numeri» del tab apre il
+gesto facendo scegliere il registro (`GET /registri/?famiglia_documento=FATTURA`) e il contatore (il dettaglio).
+
+- **Parametri**: `search` (le colonne cercate le dichiara il catalogo: registro, descrizione del registro, motivo,
+  utente), `order_by` / `order_dir`, `limit` / `offset`. L'export prende gli stessi, senza finestra, più `formato`
+  (`csv` di default, `xlsx`; un altro valore è 400 `E_UI_EXPORT_FORMAT_INVALID`). Non ci sono altri filtri.
+- **Ordinamento**: whitelist `RECUPERI_ORDER_COLS` del repository, cioè le colonne che il seed dà per ordinabili
+  (tutte tranne `motivo` e `registro_descrizione`). Senza `order_by`, o con una colonna fuori whitelist, l'ordine è
+  quello di partenza: dal recupero più recente (`data_recupero` discendente, poi `recupero_id`).
+- **Perimetro**: quello dell'azienda emittente, due volte. La vista è `security_invoker` e passa dalla RLS di
+  `vendite.recuperi_numeri`; il repository aggiunge lo scope applicativo su `emittente_soggetto_ruolo_id`.
+  ⚠️ La lista non è multi-emittente: chi vede più aziende senza averne scelta una riceve il 422 del cancello di
+  perimetro (`lista_codice` sulla view, lo stesso per lista ed export).
+- **Permesso**: il livello di lettura sull'area `vendite`. L'azione `recupera_numeri_fatture` serve al gesto, non
+  a leggerne la traccia.
+- **Risposta**: l'envelope delle liste (`data.count`, `data.results`, `meta.ordinamento`); le righe portano le
+  colonne della vista coi nomi della vista.
 
 ## I campi, per verbo
 
@@ -148,9 +173,9 @@ lista delle attive c'è eccome.
 | File | Cosa presidia |
 | --- | --- |
 | `apps/vendite/tests/services/test_registri_service.py` | Le due tuple per verbo, la normalizzazione del payload, i neutri fiscali, `reset_policy` (crea/non modifica, vuoto → default) |
-| `apps/vendite/tests/api/test_recupero_numeri_api.py` | Le tre rotte del recupero: parametri, idempotenza, JWT, l'azione dichiarata, 403 senza azione, le letture col solo livello di lettura |
+| `apps/vendite/tests/api/test_recupero_numeri_api.py` | Le tre rotte del recupero: parametri, idempotenza, JWT, l'azione dichiarata, 403 senza azione, le letture col solo livello di lettura. La lista dei recuperi e il suo export: parametri inoltrati, formato non valido, stesso `lista_codice` |
 | `apps/vendite/tests/services/test_recupero_numeri_service.py` | La forma del corpo del gesto: che cosa si rifiuta col campo, che cosa viaggia com'è |
-| `apps/vendite/tests/db/test_recupero_numeri_db.py` | Sul database provvisto: le firme vere, la forma della domanda, il gesto riuscito, tre rifiuti del verbo, il registro fuori perimetro |
+| `apps/vendite/tests/db/test_recupero_numeri_db.py` | Sul database provvisto: le firme vere, la forma della domanda, il gesto riuscito, tre rifiuti del verbo, il registro fuori perimetro. La lista dopo un recupero: la riga, ogni ordinamento nei due versi, la ricerca colonna per colonna, il rifiuto senza utente |
 
 ⚠️ **BUCO DICHIARATO (verificato il 2026-09-08): non esiste un
 `test_registri_api.py`.** Le rotte dei registri non hanno copertura a livello

@@ -22,7 +22,9 @@
 //            tooltip? (chiave i18n), action? (permesso di processo),
 //            severity?, allowWhenInactive?, drawer: () => import(...),
 //            props(riga, { t }) }`. La costruisce e la apre
-//            `useAzioniEstese` + `<EstensioneDrawerHost>`.
+//            `useAzioniEstese` + `<EstensioneDrawerHost>`. Vale anche per la
+//            barra di una PAGINA: `voci(contesto)`, col contesto al posto
+//            della riga (lo dichiara il punto, qui sotto).
 //
 // ⛔ I NOMI dei punti stanno qui e non si scrivono come literal: un refuso
 //    nel nome e' un contributo che non compare, senza nessun errore.
@@ -40,6 +42,9 @@ export const PUNTI_ESTENSIONE = Object.freeze({
   SOGGETTO_ANTEPRIMA_BADGE: 'soggetto.anteprima.badge',
   // Drawer della fattura (vendite): sezioni in testa alla scheda «Documento».
   FATTURA_DRAWER_SEZIONI: 'fattura.drawer.sezioni',
+  // Lista dei recuperi di numeri (vendite): azioni della barra di PAGINA, non
+  // di una riga — al posto della riga arriva `{ ricarica }`.
+  RECUPERI_NUMERI_AZIONI: 'recuperi-numeri.azioni',
   // Login dalla PORTA di un'azienda (core): link sotto il form, per chi entra
   // come cliente o fornitore. Non si monta sull'accesso degli operatori.
   LOGIN_PORTA_LINK: 'login.porta.link',

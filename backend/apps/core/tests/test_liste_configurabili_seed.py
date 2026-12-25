@@ -598,6 +598,10 @@ _LISTE: tuple[tuple[str, object], ...] = (
     # test 6 e quindi fuori da tutti i presidi di questo modulo.
     ("vendite.registri_numerazione",
      _da_costante("apps.vendite.db.registri_repository", "_ORDER_COLS")),
+    # I recuperi di numeri fatti (2026-12-25, K-20 di
+    # brief-db-fattura-numerata-non-inviata): la traccia in sola lettura.
+    ("vendite.recuperi_numeri",
+     _da_costante("apps.vendite.db.recupero_numeri_repository", "RECUPERI_ORDER_COLS")),
     # Famiglie di documento (2026-09-02): il CRUD della REGOLA che il registro
     # applica. ⭐ E' la prima lista del gruppo con `vista_sql` VALORIZZATA — il
     # trigger DB le valida i `campo_sorgente` contro la vista — ma la whitelist

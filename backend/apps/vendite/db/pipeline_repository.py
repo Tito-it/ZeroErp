@@ -2176,6 +2176,27 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 [qta, iva_id, kit_qta, self._to_jsonb_param(meta), riga_id],
             )
 
+    # Scopo: Riepilogo IVA e totali di UNA fattura, dalle sue righe
+    #        (`vendite.fn_ricalcola_fattura`). Il gemello per lotto e'
+    #        `run_ricalcola_iva_lotto_task`: questo serve a chi ha cambiato
+    #        l'IVA di alcune fatture sole (il consumo del plafond, K-19).
+    # ⛔ Solo prima del congelamento: dopo, la funzione rifiuta.
+    def ricalcola_fattura(self, fattura_id: int) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT vendite.fn_ricalcola_fattura(%s)", [fattura_id])
+
+    # Scopo: Il piano rate di UNA fattura, da `totale_a_pagare`
+    #        (`vendite.fn_genera_scadenze_fattura`, DELETE + INSERT).
+    # ⚠️ A differenza di `run_genera_scadenze_lotto_task` il rifiuto SOLLEVA:
+    #    qui non c'e' un esito parziale da raccontare, decide chi chiama.
+    def genera_scadenze_fattura(self, fattura_id: int) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT deleted_rows, inserted_rows"
+                "  FROM vendite.fn_genera_scadenze_fattura(%s)",
+                [fattura_id],
+            )
+
     # Scopo: Wrapper su `anagrafiche.fn_consuma_plafond_titolo_iva_righe`: il
     #        consumo per un GRUPPO di righe che si spezzano insieme (i
     #        componenti di un kit, D-5; una riga sciolta e' un gruppo di uno).

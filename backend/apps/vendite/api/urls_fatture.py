@@ -22,6 +22,7 @@ from apps.vendite.api.fatture_documenti_views import (
 from apps.vendite.api.fatture_views import (
     ApiFatturaDetail,
     ApiFatturaGiornale,
+    ApiFatturaLegami,
     ApiFattureExportView,
     ApiFattureList,
     ApiFatturaRigheListaExportView,
@@ -83,6 +84,11 @@ urlpatterns = [
     # la fattura e' legata, questo cosa le e' successo.
     path("<int:fattura_id>/giornale/", ApiFatturaGiornale.as_view(),
          name="vendite-fattura-giornale"),
+    # Legami (che cosa le sta attaccato e chi lo disfa, per l'assistenza):
+    # come `passaggi/` e `giornale/`, PRIMA del dettaglio. ⛔ Terza domanda,
+    # terza sorgente: `vendite.fn_fatture_legami`.
+    path("<int:fattura_id>/legami/", ApiFatturaLegami.as_view(),
+         name="vendite-fattura-legami"),
     # Dettaglio di consultazione (drawer fattura): testata + righe + riepilogo
     # IVA + scadenze in un round-trip. ULTIMA della lista: `<int:fattura_id>/`
     # è il pattern più generico e deve cedere il passo a `note/` e `documenti/`.

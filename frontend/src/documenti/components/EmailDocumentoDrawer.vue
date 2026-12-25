@@ -92,7 +92,7 @@ provide(READONLY_KEY, ref(false))
 
 const { t } = useI18n()
 const notify = useNotify()
-const { execute } = useApiHandler()
+const { execute, messaggioErrore } = useApiHandler()
 const { confirmAction } = useConfirmAction()
 const { download } = useFileDownload()
 const auth = useAuthStore()
@@ -112,6 +112,14 @@ const caricamento = ref(false)
 const lavoro = ref(false)
 const pickerVisibile = ref(false)
 const fileInput = ref(null)
+// ⭐ IL MOTIVO DELL'ULTIMO RIFIUTO RESTA A VIDEO, sopra gli allegati (K-17 di
+//    brief-db-fattura-numerata-non-inviata). Una stampa superata, o di una
+//    fattura non ancora inviata allo SDI, si rifiuta anche su una bozza aperta
+//    prima: il rimedio e' togliere l'allegato, e il toast sparisce prima.
+//    La frase e' del backend. Se ne va quando l'operatore toglie un
+//    allegato, sceglie un'altra stampa o ritenta; un file caricato dal computer
+//    non lo toglie, perche' la stampa rifiutata e' ancora li'. ⚠️ Prima del `watch` immediato, che passa da `azzera`.
+const rifiuto = ref(null)
 // L'allegato da vedere (`AnteprimaFileDialog`); `null` = dialog chiuso.
 // ⚠️ Prima del `watch` immediato, che passa da `azzera`.
 const fileDaVedere = ref(null)
@@ -244,6 +252,7 @@ function azzera() {
   ccNuovo.value = ''
   pickerVisibile.value = false
   fileDaVedere.value = null
+  rifiuto.value = null
 }
 
 watch(
@@ -329,10 +338,12 @@ async function onFileScelti(event) {
 async function onFileStampaScelto(file) {
   if (!bozza.value) return
   pickerVisibile.value = false
+  rifiuto.value = null
   lavoro.value = true
   try {
     const ok = await execute(() => allegaDocumentoBozza(bozza.value.id, file.id))
-    if (ok !== null) await ricaricaBozza()
+    if (ok === null) rifiuto.value = messaggioErrore.value
+    else await ricaricaBozza()
   } finally {
     lavoro.value = false
   }
@@ -342,7 +353,10 @@ async function togliAllegato(allegato) {
   lavoro.value = true
   try {
     const ok = await execute(() => togliAllegatoBozza(allegato.id))
-    if (ok !== null) await ricaricaBozza()
+    if (ok !== null) {
+      rifiuto.value = null
+      await ricaricaBozza()
+    }
   } finally {
     lavoro.value = false
   }
@@ -374,6 +388,7 @@ const STATO_INVIO_FALLITO = 'DRAFT'
 //        rifiuto lascia il drawer aperto sulla bozza, riletta.
 async function onInvia() {
   if (!inviabile.value) return
+  rifiuto.value = null
   lavoro.value = true
   try {
     const id = bozza.value.id
@@ -384,6 +399,8 @@ async function onInvia() {
     }
     const esito = await execute(() => inviaBozza(id))
     if (!esito) {
+      // Prima della rilettura: `execute` azzera il messaggio a ogni chiamata.
+      rifiuto.value = messaggioErrore.value
       await ricaricaBozza()
       return
     }
@@ -577,6 +594,7 @@ function confermaUscita(chiudi) {
           />
           <input ref="fileInput" type="file" multiple style="display: none" @change="onFileScelti" />
         </div>
+        <Message v-if="rifiuto" severity="error" :closable="false" data-rifiuto>{{ rifiuto }}</Message>
         <ul v-if="allegati.length" class="app-elenco-voci">
           <li v-for="a in allegati" :key="a.id" class="app-elenco-voce">
             <Tag

@@ -3,9 +3,10 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: API della PROCEDURA DI RECUPERO DEI NUMERI di fattura, sotto il
-#        registro di numerazione: due letture (la domanda) e un verbo (il
-#        gesto). Brief: brief-db-fattura-numerata-non-inviata §13.2 K-12 e
-#        K-13, contratti ai §9 e §13.3.
+#        registro di numerazione: due letture (la domanda), un verbo (il
+#        gesto) e la lista dei recuperi fatti, con l'export. Brief:
+#        brief-db-fattura-numerata-non-inviata §13.2 K-12, K-13 e K-20,
+#        contratti ai §9, §13.3 e §13.6.
 # ------------------------------------------------------------
 #
 # ⛔ QUESTE VIEW NON DECIDONO CHE COSA E' LIBERABILE. La domanda la fa il
@@ -21,17 +22,26 @@
 
 from typing import Any
 
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
 
 from apps.core.api.base_views import DomainAPIView
-from apps.core.api.endpoint_helpers import handle_post_json
-from apps.core.api.payload_validators import qp_int_optional
+from apps.core.api.endpoint_helpers import get_scope_user_id, handle_post_json
+from apps.core.api.openapi_params import (
+    param_ricerca_full,
+    parametri_finestra,
+    parametri_ordinamento,
+)
+from apps.core.api.payload_validators import parse_list_params, qp_int_optional, qp_str
 from apps.core.api.success_responses import success_response
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.list_helpers import pagina_con_totale
 from apps.core.services.permissions_resolver import PermissionResolver
+from apps.ui.api.export_helpers import build_export_response, parse_export_format
+from apps.ui.services.lista_export_service import EXPORT_MAX_ROWS
+from apps.vendite.db.recupero_numeri_repository import RECUPERI_ORDER_COLS
 from apps.vendite.services.recupero_numeri_service import (
     ANNO_CONTATORE_MAX,
     AZIONE_RECUPERA_NUMERI,
@@ -202,3 +212,122 @@ class ApiRecuperoNumeri(DomainAPIView):
             return RecuperoNumeriService().recupera(registro_id, payload)
 
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)
+
+
+# ── La lista dei recuperi fatti (K-20, §13.6) ──
+#
+# ⚠️ La vista è `security_invoker`: il perimetro lo applicano le policy della
+#    traccia con l'identità della richiesta, e lo scope applicativo si somma.
+# ⚠️ La lista ha il perimetro dell'azienda e non è certificata multi-emittente
+#    (`lista_codice` accende il cancello): chi vede più aziende ne sceglie una.
+# ⛔ Sola lettura, e nessuna azione di riga: la traccia non si corregge.
+
+_LISTA_RECUPERI = "vendite.recuperi_numeri"
+
+
+class ApiRecuperiNumeriList(DomainAPIView):
+    """GET /api/v1/vendite/registri/recuperi-numeri/ — i recuperi fatti, uno per riga."""
+
+    area_funzionale = "vendite"
+    is_search_endpoint = True
+    lista_codice = _LISTA_RECUPERI
+
+    @extend_schema(
+        operation_id="vendite_recuperi_numeri_list",
+        parameters=[
+            param_ricerca_full(),
+            *parametri_ordinamento(
+                RECUPERI_ORDER_COLS,
+                senza="data_recupero",
+                verso="desc (i recuperi più recenti prima)",
+                nota="Una colonna fuori whitelist dà l'ordine di partenza, non un 400.",
+            ),
+            *parametri_finestra(),
+        ],
+        responses={200: inline_serializer(
+            name="VenditeRecuperiNumeriListResp",
+            fields={
+                "data": inline_serializer(
+                    name="VenditeRecuperiNumeriListData",
+                    fields={
+                        "count": serializers.IntegerField(),
+                        "results": serializers.ListField(child=serializers.DictField()),
+                    },
+                ),
+                "meta": serializers.DictField(required=False),
+            },
+        )},
+    )
+    # Scopo: La pagina dei recuperi fatti: una riga per atto, con il registro,
+    #        il contatore, la coda liberata, i conti dell'insieme, il motivo e
+    #        chi lo ha confermato.
+    def get(self, request: Request) -> JsonResponse:
+        qp = request.query_params
+        p = parse_list_params(qp, default_order="")
+        results, total = RecuperoNumeriService().lista_recuperi(
+            get_scope_user_id(request),
+            search=p["search"],
+            order_by=qp_str(qp.get("order_by")),
+            order_dir=qp_str(qp.get("order_dir")),
+            limit=p["limit"],
+            offset=p["offset"],
+        )
+        return success_response(pagina_con_totale(results, total))
+
+
+class ApiRecuperiNumeriExport(DomainAPIView):
+    """GET /api/v1/vendite/registri/recuperi-numeri/export/?formato=csv|xlsx
+
+    La STESSA lista, con la stessa ricerca e lo stesso ordinamento. Colonne,
+    ordine e visibilità vengono dalla configurazione dell'operatore sul
+    catalogo `vendite.recuperi_numeri`.
+
+    ⚠️ Il parametro è `formato` e non `format`, che è della content-negotiation
+    di DRF e intercetterebbe la chiamata prima della view.
+    """
+
+    area_funzionale = "vendite"
+    is_search_endpoint = True
+    lista_codice = _LISTA_RECUPERI
+
+    @extend_schema(
+        operation_id="vendite_recuperi_numeri_export",
+        parameters=[
+            OpenApiParameter(
+                name="formato", type=str, location=OpenApiParameter.QUERY,
+                required=False, description="csv (default) | xlsx",
+            ),
+            param_ricerca_full(),
+            *parametri_ordinamento(
+                "Stessa whitelist del GET di lista.", senza="data_recupero", verso="desc",
+            ),
+        ],
+        responses={
+            (200, "text/csv"): bytes,
+            (200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"): bytes,
+        },
+    )
+    # Scopo: Il file (CSV/XLSX) dei recuperi fatti.
+    # ⚠️ `EXPORT_MAX_ROWS + 1`: distingue «ci stanno tutti» da «sono più del
+    #    limite» prima di serializzare, invece di troncare in silenzio.
+    def get(self, request: Request) -> HttpResponse:
+        # Formato PRIMA della query: su formato invalido non si paga il fetch.
+        fmt = parse_export_format(request)
+        qp = request.query_params
+        results, total = RecuperoNumeriService().lista_recuperi(
+            get_scope_user_id(request),
+            search=qp_str(qp.get("search")),
+            order_by=qp_str(qp.get("order_by")),
+            order_dir=qp_str(qp.get("order_dir")),
+            limit=EXPORT_MAX_ROWS + 1,
+            offset=0,
+        )
+        return build_export_response(
+            request,
+            lista_codice=_LISTA_RECUPERI,
+            results=results,
+            total=total,
+            # La ricerca libera la dichiara il BB dell'export.
+            filtri_applicati={},
+            fmt=fmt,
+        )

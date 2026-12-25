@@ -330,7 +330,8 @@ regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
   fattura ([Fatturazione](/guide/fatturazione)), il PDF che lo porta non si cancella: prende un
   evento `SUPERATO`, col numero che portava. La stampa resta nella storia del documento, si
   apre e si scarica, ma **non si spedisce più**: quando la fattura ha di nuovo un numero si
-  stampa di nuovo, ed è la stampa nuova quella che parte.
+  stampa di nuovo, ed è la stampa nuova quella che parte. Nell'elenco delle stampe porta il segno
+  «Superata» accanto allo stato.
 * **La stampa di una fattura parte dopo lo SDI.** Finché la fattura non è inviata allo SDI il suo
   numero si può ancora liberare, e il PDF che lo porta non esce dall'azienda. Dopo uno scarto la
   stampa aspetta l'invio riuscito.
