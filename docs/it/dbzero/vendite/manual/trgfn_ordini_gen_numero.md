@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_ordini_gen_numero`
 
+> **Ultimo aggiornamento**: 25 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > • [vendite.ordini](/dbzero/vendite/tabelle/ordini)
@@ -44,9 +46,10 @@ cui i due documenti numerano in momenti diversi.
 3. chiama
    [`vendite.fn_assegna_numero_documento`](/dbzero/vendite/manual/fn_assegna_numero_documento),
    che fa i sei passi;
-4. scrive **insieme** `numero`, `anno`, `serie` e `registro_id`.
+4. scrive **insieme** `numero`, `progressivo` (il numero nudo del contatore), `anno`, `serie` e `registro_id`.
+   Se il numero arriva da fuori, il progressivo resta vuoto.
 
-⚠️ Il punto 4 non è pignoleria: quelle quattro colonne sono la chiave del
+⚠️ Il punto 4 non è pignoleria: quelle colonne insieme sono la chiave del
 documento. Scriverne una senza le altre lascia la riga a dichiarare un sezionale
 diverso da quello su cui ha davvero contato.
 

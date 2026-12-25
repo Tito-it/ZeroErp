@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_or_create_commessa`
 
+> **Ultimo aggiornamento**: 25 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -71,4 +73,6 @@ documento a non tenerli.
 ⚠️ Chi riscrivesse questa funzione dimenticandoli farebbe nascere commesse senza
 quei due campi **senza che nessun vincolo lo dica** — per questo un controllo
 automatico verifica che l'inserimento li nomini ancora.
+
+Dal 2026-12-25 scrive anche `progressivo`, il numero nudo del contatore.
 

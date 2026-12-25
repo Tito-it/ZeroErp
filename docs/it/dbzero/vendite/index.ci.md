@@ -450,8 +450,6 @@ search:
 - [trgfn_resi_righe_guard_quantita](manual/trgfn_resi_righe_guard_quantita.md) — (rev 2026-07-13)
 - [trgfn_resi_rinunce_guard](manual/trgfn_resi_rinunce_guard.md) — (rev 2026-07-26)
 - [trgfn_tipi_indirizzi_only_allowed](manual/trgfn_tipi_indirizzi_only_allowed.md) — (rev 2026-07-11)
-- [trgfn_v_ddt_protect_num](manual/trgfn_v_ddt_protect_num.md) — (rev 2026-07-09)
-- [trgfn_v_resi_protect_num](manual/trgfn_v_resi_protect_num.md) — (rev 2026-07-13)
 
 ## 🔍 Views (manuale)
 - [vw_af_merce_per_riga](manual/vw_af_merce_per_riga.md) — (latest review 2026-09-21)

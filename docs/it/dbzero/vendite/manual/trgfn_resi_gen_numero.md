@@ -1,9 +1,11 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_resi_gen_numero`
 
+> **Ultimo aggiornamento**: 25 dicembre 2026
+
 > 👀 [vendite.resi](/dbzero/vendite/tabelle/resi) ·
 > [vendite.registri_fatturazione](/dbzero/vendite/manual/registri_fatturazione) ·
 > [vendite.fn_assegna_numero_documento](/dbzero/vendite/manual/fn_assegna_numero_documento) (i sei passi) ·
-> [vendite.trgfn_v_resi_protect_num](/dbzero/vendite/funzioni/trgfn_v_resi_protect_num) (immutabilità) ·
+> [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) (immutabilità) ·
 > [vendite.trgfn_ddt_gen_numero_emesso](/dbzero/vendite/manual/trgfn_ddt_gen_numero_emesso) (stesso schema)
 
 ---
@@ -45,8 +47,11 @@ valori con cui un registro nasce stanno in
 
 ---
 
-L'immutabilità dopo l'assegnazione è garantita da
-[`vendite.trgfn_v_resi_protect_num`](/dbzero/vendite/funzioni/trgfn_v_resi_protect_num).
+Insieme al numero scrive `progressivo`, il numero nudo del contatore: vuoto in bozza, e vuoto se il numero
+arriva da chi crea il reso.
+
+Numero e progressivo non si cambiano con un `UPDATE`, nemmeno in bozza: li ferma il lucchetto di colonna
+([script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns)), che gira prima di questo trigger.
 
 ---
 

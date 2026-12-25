@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ordini`
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -114,7 +114,7 @@ creazione**:
   `dbops.automation_lock_columns` → trigger generato
   `trg_ordini_a03_lock_columns_upd` (`script.trgfn_lock_columns`), codice errore
   **`E_ORD_CLIENTE_IMMUTABILE`** (id 469). Lo stesso trigger continua a lockare
-  `numero` (`CODICE_NON_MODIFICABILE`). L'`INSERT` resta libero.
+  `numero`, `progressivo`, `registro_id`, `anno` e `serie` (`E_CODICE_NON_MODIFICABILE`), anche in bozza. L'`INSERT` resta libero.
 * Si lockano **entrambe** le colonne: il solo BA non basterebbe perché gli ordini
   con `billing_account_id` NULL sono identificati dal solo `soggetto_ruolo_id`.
 * **Via di manutenzione**: override straordinario
