@@ -12,7 +12,7 @@ numero. Sola lettura, per l'assistenza: alimenta la scheda «Legami» del `Fattu
 ## Contesto
 
 Nasce con K-3 di
-[brief-db-fattura-numerata-non-inviata](../../../dev/work-in-progress/brief-db-fattura-numerata-non-inviata.md) §7.
+[brief-db-fattura-numerata-non-inviata-storia](../../../dev/work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md) §7.
 
 View: `ApiFatturaLegami` (`apps.vendite.api.fatture_views`) → service `get_fattura_legami`
 (`apps.vendite.services.vendite_service`) → `VenditeRepository.list_fattura_legami`.
