@@ -8,8 +8,9 @@ rigenerata, committato su richiesta di Tid (§5.5, «Esito», «Esito della veri
 veste e l'identità di sessione hanno ciascuna la sua sede, `script.fn_ruolo_applicativo_di_sessione` e
 `script.fn_identita_di_sessione`, e nessuna funzione, vista o policy le legge più da sé; una veste o
 un'identità **fuori dominio** è `E_SCRIPT_CHIAMATA_NON_VALIDA` per tutti (§5.5, «Garanzie ritirate»). I
-segnaposto `-43 … -45` sono tolti. Al team BE/FE resta una richiesta, non bloccante (§7). **Decisioni aperte di
-Tid:** Q-S-13 (§7: il censimento non trova chi accende l'interruttore). **Da committare:** niente.
+segnaposto `-43 … -45` sono tolti. La richiesta non bloccante al team BE (§7) è **fatta il 2026-12-25**, non
+committata. **Decisioni aperte di Tid:** Q-S-13 (§7: il censimento non trova chi accende l'interruttore). **Da
+committare:** la metà BE di Q-S-2 (`dev/backend-tid`: `permissions_resolver.py`, il suo test, la pagina di doc).
 
 Il 2026-12-24, su richiesta di Tid, i giri chiusi sono passati all'archivio: il racconto e le righe chiuse di
 questa testata, le spunte, il §4.4, i §5.1 … §5.3 e le richieste al BE fatte stanno in [§«Spostato dal documento vivo il 2026-12-24»](../work-done/2026/brief-db-revisione-script-storia.md),
@@ -17,7 +18,7 @@ dopo quelli del 2026-12-22.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5-quinquies | team BE/FE | `PermissionsResolver.get_ruolo_applicativo` legge la veste dalla sede | §7 | — (il lato DB è applicato dal 2026-12-25) |
+| 5-quinquies | team BE/FE | ✅ `PermissionsResolver.get_ruolo_applicativo` legge la veste dalla sede, fatto il 2026-12-25 | §7 | — |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
@@ -805,7 +806,12 @@ Restano:
 
   Da sapere: un test o uno script che scrive in `app.ruolo_applicativo` un valore che non è una veste ora riceve
   `E_SCRIPT_CHIAMATA_NON_VALIDA` alla prima lettura sotto RLS, dove prima vedeva zero righe. Il censimento dei
-  valori scritti in `backend/` trova solo vesti vere e la stringa vuota;
+  valori scritti in `backend/` trova solo vesti vere e la stringa vuota.
+
+  ✅ **Fatta dal team BE il 2026-12-25** (`dev/backend-tid`, non committata): i punti 1 e 2. Provata con una
+  chiamata vera su dbdev, in una transazione annullata: `OPERATORE` e `CLIENTE` tornano come sono, la GUC vuota
+  dà `None`, un valore fuori dominio solleva `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome del chiamante. Il test del
+  modulo finge il cursore e guarda solo che la domanda vada alla sede: il binding lo dice la chiamata vera;
 * **I numeri di lunghezze diverse dopo un aumento delle cifre** hanno un brief loro,
   [brief-db-progressivo-numerico-sui-documenti](brief-db-progressivo-numerico-sui-documenti.md);
 * **Q-S-13, il censimento non trova chi accende l'interruttore.** Nel backend nessuno sceglie la password di un
