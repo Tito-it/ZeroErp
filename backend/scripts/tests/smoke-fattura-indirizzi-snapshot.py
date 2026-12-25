@@ -16,7 +16,7 @@
 # indirizzi di prova non persistono. Rieseguibile all'infinito.
 #
 # Indice test (1..8):
-#   1  D-Q parte «errore»: cliente SENZA indirizzo FATT -> failed_rows = n
+#   1  D-Q parte «errore»: cliente SENZA FATT ne' il suo ripiego -> failed_rows = n
 #      fatture, log 'C' su fatture_log, stato_esecuzione ERRORE sulla ponte
 #   2  il giro NON è morto: la funzione ha risposto, nessuna eccezione
 #   2b guard uscita DRAFT (I.4): la fattura incompleta NON esce dalla bozza
@@ -81,6 +81,16 @@ with transaction.atomic():
         sr_id = cur.fetchone()[0]
         cur.execute("SELECT id FROM config.tipi_indirizzi WHERE codice_interno='FATT'")
         tipo_fatt = cur.fetchone()[0]
+        # Dal 2026-12-25 (Q-S-6) lo slot FATT della fattura ha un ripiego: un
+        # cliente senza FATT ma col ripiego si fattura. Il ripiego si legge
+        # dalla matrice, la stessa sede di `script.fn_resolve_indirizzo_slot`.
+        cur.execute(
+            "SELECT ripiego_tipo_indirizzo_id FROM config.tipi_indirizzi_allowed"
+            " WHERE ambito = 'FATTURA' AND tipo_indirizzo_id = %s AND attivo",
+            [tipo_fatt],
+        )
+        ripiego = cur.fetchone()[0]
+        tipi_dello_slot = [tipo_fatt] + ([ripiego] if ripiego is not None else [])
 
         # --- lotto + 2 AF semplici (niente kit: qui contano gli indirizzi) ---
         lock_batch_id = str(uuid.uuid4())
@@ -107,15 +117,15 @@ with transaction.atomic():
         n_fatture = len(fattura_ids)
         print(f"lotto {lotto_id}: {n_fatture} fatture DRAFT\n")
 
-        # --- FASE ERRORE: il cliente NON deve avere FATT risolvibile ----------
-        # Layer RUOLO. ⚠️ Le righe FATT NON si cancellano: possono essere
+        # --- FASE ERRORE: lo slot FATT non deve risolversi, ripiego compreso --
+        # Layer RUOLO. ⚠️ Le righe NON si cancellano: possono essere
         # referenziate come origine dagli snapshot congelati di ALTRI documenti
         # (`ddt_indirizzi.origine_indirizzo_id` e gemelli), e la FK farebbe
         # morire lo smoke nella fixture invece che in un'asserzione — successo
         # davvero il 2026-07-31, appena un DDT ha congelato quell'indirizzo.
         # Si ri-puntano a un tipo «di parcheggio»: ammesso al ruolo, ma fuori
-        # dall'ambito FATTURA. La riga sopravvive (FK salva) e la catena non
-        # trova piu' FATT. Effimero come tutto il resto: rollback finale.
+        # dall'ambito FATTURA e dal ripiego. La riga sopravvive (FK salva) e la
+        # catena non la trova piu'. Effimero come tutto il resto: rollback finale.
         # I filtri attivo/valido_dal/valido_al DEVONO rispecchiare il guard
         # trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo per intero: una riga
         # di matrice scaduta passerebbe una selezione solo-attivo e verrebbe
@@ -132,33 +142,34 @@ with transaction.atomic():
                AND m.tipo_indirizzo_id NOT IN (
                      SELECT a.tipo_indirizzo_id FROM config.tipi_indirizzi_allowed a
                       WHERE a.ambito = 'FATTURA' AND a.attivo IS TRUE)
+               AND m.tipo_indirizzo_id <> ALL(%s)
                AND m.tipo_indirizzo_id NOT IN (
                      SELECT i.tipo_indirizzo_id FROM anagrafiche.indirizzi i
                       WHERE i.soggetto_ruolo_id = %s)
              ORDER BY m.tipo_indirizzo_id
-            """, [sr_id, sr_id],
+            """, [sr_id, tipi_dello_slot, sr_id],
         )
         parcheggio = [r[0] for r in cur.fetchall()]
-        # UN tipo di parcheggio basta per TUTTE le righe FATT: le unique di
+        # UN parcheggio per ogni tipo da togliere: le unique di
         # anagrafiche.indirizzi sono parziali — (sr, tipo) solo con istanza
-        # NULL, (sr, istanza, tipo) altrimenti — quindi la riga generica e'
-        # al piu' una e le altre hanno istanze tutte diverse: ri-tipate allo
-        # stesso parcheggio non collidono mai fra loro.
-        if parcheggio:
-            cur.execute(
-                "UPDATE anagrafiche.indirizzi SET tipo_indirizzo_id = %s"
-                "  WHERE soggetto_ruolo_id = %s AND tipo_indirizzo_id = %s",
-                [parcheggio[0], sr_id, tipo_fatt],
-            )
-        else:
-            # Nessun tipo libero in matrice: la DELETE e' l'ultima risorsa e
-            # regge finche' la riga non e' origine di qualche snapshot.
-            cur.execute(
-                "DELETE FROM anagrafiche.indirizzi"
-                "  WHERE soggetto_ruolo_id = %s AND tipo_indirizzo_id = %s",
-                [sr_id, tipo_fatt],
-            )
-        # Layer SOGGETTO: anche il FATT proprio del soggetto va tolto (tabella
+        # NULL, (sr, istanza, tipo) altrimenti — quindi le righe di uno stesso
+        # tipo non collidono fra loro, quelle di due tipi diversi si'.
+        for posizione, tipo in enumerate(tipi_dello_slot):
+            if posizione < len(parcheggio):
+                cur.execute(
+                    "UPDATE anagrafiche.indirizzi SET tipo_indirizzo_id = %s"
+                    "  WHERE soggetto_ruolo_id = %s AND tipo_indirizzo_id = %s",
+                    [parcheggio[posizione], sr_id, tipo],
+                )
+            else:
+                # Nessun tipo libero in matrice: la DELETE e' l'ultima risorsa e
+                # regge finche' la riga non e' origine di qualche snapshot.
+                cur.execute(
+                    "DELETE FROM anagrafiche.indirizzi"
+                    "  WHERE soggetto_ruolo_id = %s AND tipo_indirizzo_id = %s",
+                    [sr_id, tipo],
+                )
+        # Layer SOGGETTO: anche FATT e ripiego propri del soggetto vanno tolti (tabella
         # `anagrafiche.indirizzi_soggetti`, sorgente del ramo SOGGETTO della
         # vista risolta), altrimenti la catena risolve comunque — e la fase
         # errore, che e' la meta' di D-Q che conta, non si eserciterebbe mai.
@@ -168,12 +179,12 @@ with transaction.atomic():
             DELETE FROM anagrafiche.indirizzi_soggetti isg
              USING anagrafiche.soggetti_ruoli sr
              WHERE sr.id = %s AND isg.soggetto_id = sr.soggetto_id
-               AND isg.tipo_indirizzo_id = %s
-            """, [sr_id, tipo_fatt],
+               AND isg.tipo_indirizzo_id = ANY(%s)
+            """, [sr_id, tipi_dello_slot],
         )
 
     esito_err = repo.run_snapshot_indirizzi_lotto_task(lotto_id=lotto_id)
-    check("1) cliente senza FATT -> failed_rows = n fatture",
+    check("1) cliente senza FATT ne' ripiego -> failed_rows = n fatture",
           esito_err["failed_rows"] == n_fatture,
           f"esito={esito_err}")
     with connection.cursor() as cur:
@@ -196,7 +207,7 @@ with transaction.atomic():
           f"log_C={con_log_c} ponte_errore={in_errore}")
 
     # 2b) Guard uscita DRAFT (I.4, brief intestazione §10.9): la fattura e'
-    #     incompleta PER COSTRUZIONE proprio adesso (niente FATT, niente
+    #     incompleta PER COSTRUZIONE proprio adesso (niente FATT ne' ripiego, niente
     #     intestazione) — il passaggio verso EMESSA deve essere respinto con
     #     E_FATTURA_NON_EMETTIBILE_INCOMPLETA. Savepoint dedicato: il RAISE del
     #     trigger non deve avvelenare la transazione dello smoke.

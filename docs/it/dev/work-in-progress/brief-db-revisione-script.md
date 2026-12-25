@@ -14,8 +14,8 @@ rigenerata, committato su richiesta di Tid (§5.5, «Esito», «Esito della veri
 veste e l'identità di sessione hanno ciascuna la sua sede, `script.fn_ruolo_applicativo_di_sessione` e
 `script.fn_identita_di_sessione`, e nessuna funzione, vista o policy le legge più da sé; una veste o
 un'identità **fuori dominio** è `E_SCRIPT_CHIAMATA_NON_VALIDA` per tutti (§5.5, «Garanzie ritirate»). I
-segnaposto `-43 … -45` sono tolti. La richiesta al team BE di Q-S-2 è **fatta il 2026-12-25** (`f149a66db`). Al team BE/FE restano due richieste,
-non bloccanti: quella di Q-S-11 e lo smoke di Q-S-6 (§7). Lo stesso giorno
+segnaposto `-43 … -45` sono tolti. La richiesta al team BE di Q-S-2 è **fatta il 2026-12-25** (`f149a66db`). Al team BE/FE resta una richiesta,
+non bloccante: quella di Q-S-11. Lo smoke di Q-S-6 è fatto il 2026-12-26 (§7). Lo stesso giorno
 **Q-S-13 è chiusa senza codice** (Tid, 2026-12-25; §7): nessun gesto imposta la password di un altro, quindi
 l'obbligo di cambio resta spento e pronto; corrette le guide e le pagine che dicevano il contrario. **Decisioni
 aperte di Tid:** due, nate da Q-S-11 (§5.6, «Trovato e non toccato»): la riga che cambia kit a parità di quantità, e la
@@ -29,7 +29,7 @@ dopo quelli del 2026-12-22.
 | --- | --- | --- | --- | --- |
 | 5-quinquies | team BE/FE | ✅ `PermissionsResolver.get_ruolo_applicativo` legge la veste dalla sede, fatto il 2026-12-25 | §7 | — |
 | 5-sexies | team BE/FE | Il codice nuovo dei componenti (policy generata e ripiego) e il censimento dei lettori | §7, Q-S-11 | — (il lato DB è applicato dal 2026-12-25) |
-| 5-septies | team BE/FE | Lo smoke della fattura si adegua al ripiego sul domicilio fiscale | §7, Q-S-6 | — (il lato DB è applicato dal 2026-12-25) |
+| 5-septies | team BE/FE | ✅ Lo smoke della fattura si adegua al ripiego sul domicilio fiscale, fatto il 2026-12-26 | §7, Q-S-6 | — |
 | 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11, chiusa il 2026-12-25), indirizzi (Q-S-6, chiusa il 2026-12-25), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | per Q-S-17 il via |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
@@ -1071,7 +1071,11 @@ Restano:
   fattura si risolve comunque. Da cambiare nella «FASE ERRORE»: escludere `DOMFISC` dai tipi di parcheggio, e togliere
   `DOMFISC` oltre a `FATT` su tutti e due i layer, ruolo e soggetto. Se le righe del ruolo da spostare sono due, servono
   due tipi di parcheggio diversi: l'unicità è per ruolo e tipo. Poi rilanciare anche `smoke-indirizzi-documento-catena.py`.
-  La pagina `api_search_universale` è già corretta;
+  La pagina `api_search_universale` è già corretta.
+
+  ✅ **Fatta dal team BE il 2026-12-26**: la fase d'errore toglie `FATT` e il suo ripiego sui due layer, un parcheggio
+  per tipo. Il ripiego lo legge da `config.tipi_indirizzi_allowed`, non è scritto nello smoke. Rilanciati su dbdev,
+  verdi tutti e due: `smoke-fattura-indirizzi-snapshot.py` e `smoke-indirizzi-documento-catena.py`;
 * **Q-S-11, una richiesta al team BE, non bloccante.** Il lato DB cambia per primo, e il backend di oggi continua a
   funzionare: gli init rendono 0 come prima, e il BE non cambia l'articolo di una riga già creata. Il lato DB è applicato dal 2026-12-25:
   1. rigenerare `backend/apps/core/services/error_policies_generated.py` e aggiungere il ripiego di
