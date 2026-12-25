@@ -38,6 +38,13 @@ export function listFatturaGiornale(fatturaId, params = {}) {
   return api.get(`${BASE}/${fatturaId}/giornale/`, { params })
 }
 
+// I LEGAMI della fattura: che cosa le sta attaccato, chi lo disfa, se ferma la
+// pulizia o il recupero (`vendite.fn_fatture_legami`). Per l'assistenza.
+// ⛔ Terza domanda, diversa da `passaggi/` e da `giornale/`. 404 unificato.
+export function getFatturaLegami(fatturaId) {
+  return api.get(`${BASE}/${fatturaId}/legami/`)
+}
+
 // ⭐ LA LISTA DEI DOCUMENTI FISCALI — la settima del ciclo attivo. Sorgente
 //    `vendite.vw_fatture_lista`, sullo stampo delle sei sorelle.
 // ⚠️ `data_da`/`data_a` filtrano la DATA DEL DOCUMENTO, non la competenza della

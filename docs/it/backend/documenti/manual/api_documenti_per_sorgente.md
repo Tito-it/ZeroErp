@@ -138,6 +138,10 @@ passava — la lista troncava in silenzio).
 Risposta: envelope di lista `{count, results}` (`pagina_con_totale`, [api.md §Paginazione](../../../dev/api.md)). `422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` con più
 emittenti nello scope e nessun `emittente_fiscale_id`.
 
+⭐ **La stampa superata** (dal 2026-12-25): ogni riga porta `superata`, vero quando la stampa porta un dato che il
+documento non ha più, come il numero tolto da un recupero. La regola è di `documenti.fn_documento_generato_superato`,
+chiamata per le sole righe mostrate; il frontend mostra il segno accanto allo stato e non legge la cronologia.
+
 ⭐ **La capability «Invia per email»** (dal 2026-12-20,
 [brief-db-email-documenti-stampati](../../../dev/work-done/2026/brief-db-email-documenti-stampati.md)):
 ogni riga porta `invia_email_blocco_reason` e `invia_email_blocco_reason_key`, NULL quando la

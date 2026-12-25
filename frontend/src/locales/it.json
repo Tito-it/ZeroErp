@@ -1248,6 +1248,19 @@
       "col_ultima_data": "Ultima data",
       "recupero": {
         "azione": "Recupera numeri",
+        "scelta": {
+          "titolo": "Scegli registro e contatore",
+          "intro": "La procedura vale solo per i registri di fatture.",
+          "registro": "Registro",
+          "registro_placeholder": "Scegli un registro",
+          "contatore": "Contatore",
+          "contatore_placeholder": "Scegli un contatore",
+          "contatore_opzione": "{contatore} — ultimo numero {numero}",
+          "registro_spento": "{registro} (disattivato)",
+          "avanti": "Avanti",
+          "nessun_registro": "Nessun registro di fatture trovato.",
+          "nessun_contatore": "Questo registro non ha ancora numerato: non c'è niente da recuperare."
+        },
         "titolo": "Recupero numeri — {registro} {contatore}",
         "anno_continuo": "continua",
         "intro": "Libera gli ultimi numeri di un contatore riportando in bozza i lotti che li hanno usati. Si può fare solo per fatture mai uscite verso lo SDI: che cosa è liberabile lo stabilisce il sistema.",
@@ -3426,6 +3439,19 @@
       "sez_righe": "Righe",
       "tab_documento": "Documento",
       "tab_storia": "Storia",
+      "tab_legami": "Legami",
+      "legami": {
+        "sez_ferma": "Che cosa la trattiene",
+        "sez_libero": "Che cosa non la trattiene",
+        "ferma_pulizia": "Ferma l'uscita dal lotto",
+        "ferma_recupero": "Ferma il recupero del numero",
+        "dove": "{tabella}, id {ids}",
+        "dove_altri": "{tabella}, id {ids} e altri {n}",
+        "controparte_id": "Fattura con id {id}",
+        "nessuno": "Niente è legato a questa fattura.",
+        "non_caricati": "I legami della fattura non si sono potuti leggere. Riapri la scheda per riprovare."
+      },
+      "uscita_dal_lotto": "Questa fattura è vuota ed è fuori da ogni lotto. Era la {numero} del {data}: il suo numero è stato recuperato il {recupero}.",
       "giornale_vai": "Vedi la storia del documento",
       "cliente": "Ragione sociale",
       "id_fiscale": "CF / P.IVA",
@@ -4944,12 +4970,14 @@
       "col_emittente_fiscale": "Azienda",
       "col_avvisi_accettati": "Avvisi",
       "col_plafond_movimenti_cancellati": "Movimenti plafond",
-      "col_registro_descrizione": "Descrizione registro"
+      "col_registro_descrizione": "Descrizione registro",
+      "nessuna_riga": "Nessun recupero di numeri trovato."
     },
     "tool_fatturazione": {
       "page_title": "Tool fatturazione",
       "page_description": "Gli elenchi che il giro automatico produce e non puo' chiudere da solo: qui li decide una persona.",
-      "tab_fondi_da_decidere": "Fondi da decidere"
+      "tab_fondi_da_decidere": "Fondi da decidere",
+      "tab_recuperi_numeri": "Recuperi di numeri"
     },
     "attivita": {
       "azione_reason": {
@@ -6256,6 +6284,8 @@
       "search_placeholder": "Cerca per titolo o nome file",
       "originale_presente": "Disponibile",
       "originale_assente": "Non salvato",
+      "superata": "Superata",
+      "superata_hint": "Il documento è cambiato dopo questa stampa: il file resta in archivio, ma non si spedisce per email.",
       "download_non_disponibile": "Il file originale non e' stato conservato per questo documento: usa la ristampa fedele.",
       "action_ristampa_fedele": "Ristampa fedele",
       "ristampa_fedele_hint": "Riproduce il documento com'era: modello e dati di allora.",

@@ -645,9 +645,13 @@ for row in rows:
 orchestrata in Python da `LottoPipelineRunner`):
 
 ```
-pull_attivita_da_commessa --> select_attivita --> generate_fatture_righe
-  --> ricalcola_iva_lotto --> genera_fondi/applica_fondi
-  --> prepare_sdi_payload_lotto --> numera_fatture --> close_lotto
+DRAFT       pull_attivita_da_commessa --> select_attivita
+              --> generate_fatture_righe --> snapshot_indirizzi_lotto
+EMESSA      genera_fondi_source_lotto --> applica_fondi_lotto
+              --> ricalcola_iva_lotto --> genera_scadenze_lotto
+DEFINITIVA  consuma_plafond_lotto --> numera_fatture
+              --> popola_fatture_rettifiche --> stampa_documenti_lotto
+INVIATA     prepare_sdi_payload_lotto
 ```
 
 ---

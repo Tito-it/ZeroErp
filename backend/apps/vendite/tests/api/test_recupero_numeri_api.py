@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Le tre rotte della procedura di recupero dei numeri di fattura
-#        (brief-db-fattura-numerata-non-inviata §13.2 K-12 e K-13): la forma
-#        dei parametri, il passaggio al service, l'idempotenza e il permesso
-#        dichiarato dal gesto.
+# Scopo: Le rotte della procedura di recupero dei numeri di fattura
+#        (brief-db-fattura-numerata-non-inviata §13.2 K-12, K-13 e K-20): la
+#        forma dei parametri, il passaggio al service, l'idempotenza, il
+#        permesso dichiarato dal gesto, la lista dei recuperi fatti e il suo
+#        export.
 # Note: ⚠️ Il service e' un mock: qui non si prova che cosa e' liberabile, che
 #       e' del database (pgTAP `vendite/test-recupero-fatture-domanda-v1` e
 #       `test-recupera-numeri-fatture-v1`). La chiamata vera del verbo dal
@@ -27,19 +28,33 @@ Indice test eseguiti:
 11) RecuperoNumeriJwtApiTests.test_recupera_vuole_il_jwt
 12) RecuperoNumeriPermessoApiTests.test_recupera_senza_azione_403 — il service non parte
 13) RecuperoNumeriPermessoApiTests.test_letture_col_solo_livello_di_lettura
+14) RecuperoNumeriApiTests.test_lista_ok — ricerca, ordinamento e finestra al service, envelope di pagina
+15) RecuperoNumeriApiTests.test_lista_senza_parametri — nessun ordinamento inventato dalla view
+16) RecuperoNumeriApiTests.test_export_legge_la_stessa_lista — stesso service, senza paginazione
+17) RecuperoNumeriApiTests.test_export_formato_non_valido_400 — prima della query
+18) RecuperoNumeriApiTests.test_lista_ed_export_dichiarano_la_stessa_lista
+19) RecuperoNumeriPermessoApiTests.test_lista_col_solo_livello_di_lettura
 """
 
 import json
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
+from django.http import HttpResponse
 from django.test import Client
 
 from apps.core.tests._helpers.jwt_mock import JwtMockedApiTest
 from apps.core.tests._helpers.operatore_di_prova import operatore_di_prova
-from apps.vendite.api.views_recupero_numeri import ApiRecuperoNumeri
+from apps.ui.services.lista_export_service import EXPORT_MAX_ROWS
+from apps.vendite.api.views_recupero_numeri import (
+    ApiRecuperiNumeriExport,
+    ApiRecuperiNumeriList,
+    ApiRecuperoNumeri,
+)
 from apps.vendite.services.recupero_numeri_service import AZIONE_RECUPERA_NUMERI
 
 _BASE = "/api/v1/vendite/registri/7/recupero-numeri/"
+_LISTA = "/api/v1/vendite/registri/recuperi-numeri/"
+_EXPORT = "apps.vendite.api.views_recupero_numeri.build_export_response"
 _SERVICE = "apps.vendite.api.views_recupero_numeri.RecuperoNumeriService"
 _AUTH = "rest_framework_simplejwt.authentication.JWTAuthentication.authenticate"
 _SCOPE = "apps.vendite.api.views_recupero_numeri.PermissionResolver.get_emittenti_sr_ids"
@@ -140,6 +155,64 @@ class RecuperoNumeriApiTests(JwtMockedApiTest):
         self.assertEqual(ApiRecuperoNumeri.post_permission, AZIONE_RECUPERA_NUMERI)
         self.assertEqual(AZIONE_RECUPERA_NUMERI, "recupera_numeri_fatture")
 
+    # ── La lista dei recuperi fatti (K-20) ──
+
+    def test_lista_ok(self) -> None:
+        riga = {"recupero_id": 21, "numero_da": 109, "motivo": "Lotto da rifare"}
+        self.service.lista_recuperi.return_value = ([riga], 31)
+        response = self.client.get(_LISTA, {
+            "search": "rifare", "order_by": "numero_da", "order_dir": "asc",
+            "limit": "10", "offset": "20",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"], {"count": 31, "results": [riga]})
+        self.service.lista_recuperi.assert_called_once_with(
+            ANY, search="rifare", order_by="numero_da", order_dir="asc", limit=10, offset=20,
+        )
+
+    # L'ordine di partenza e' del repository (e del preset): la view non ne
+    # inventa uno suo.
+    def test_lista_senza_parametri(self) -> None:
+        self.service.lista_recuperi.return_value = ([], 0)
+        response = self.client.get(_LISTA)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"], {"count": 0, "results": []})
+        kwargs = self.service.lista_recuperi.call_args.kwargs
+        self.assertIsNone(kwargs["search"])
+        self.assertIsNone(kwargs["order_by"])
+        self.assertIsNone(kwargs["order_dir"])
+        self.assertEqual(kwargs["offset"], 0)
+
+    def test_export_legge_la_stessa_lista(self) -> None:
+        riga = {"recupero_id": 21}
+        self.service.lista_recuperi.return_value = ([riga], 1)
+        with patch(_EXPORT, return_value=HttpResponse(b"x", content_type="text/csv")) as coda:
+            response = self.client.get(_LISTA + "export/", {
+                "formato": "csv", "search": "rifare", "order_by": "utente", "order_dir": "desc",
+            })
+        self.assertEqual(response.status_code, 200)
+        self.service.lista_recuperi.assert_called_once_with(
+            ANY, search="rifare", order_by="utente", order_dir="desc",
+            limit=EXPORT_MAX_ROWS + 1, offset=0,
+        )
+        kwargs = coda.call_args.kwargs
+        self.assertEqual(kwargs["lista_codice"], "vendite.recuperi_numeri")
+        self.assertEqual(kwargs["results"], [riga])
+        self.assertEqual(kwargs["total"], 1)
+        self.assertEqual(kwargs["fmt"], "csv")
+
+    def test_export_formato_non_valido_400(self) -> None:
+        response = self.client.get(_LISTA + "export/", {"formato": "pdf"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"]["code"], "E_UI_EXPORT_FORMAT_INVALID")
+        self.service.lista_recuperi.assert_not_called()
+
+    # Il cancello di perimetro si accende dal `lista_codice`: lista ed export
+    # devono nominare la stessa lista a catalogo.
+    def test_lista_ed_export_dichiarano_la_stessa_lista(self) -> None:
+        self.assertEqual(ApiRecuperiNumeriList.lista_codice, "vendite.recuperi_numeri")
+        self.assertEqual(ApiRecuperiNumeriExport.lista_codice, ApiRecuperiNumeriList.lista_codice)
+
 
 class RecuperoNumeriJwtApiTests(JwtMockedApiTest):
 
@@ -201,3 +274,10 @@ class RecuperoNumeriPermessoApiTests(JwtMockedApiTest):
         response = self.client.get(_BASE + "punti/", {"anno": "2026"})
         self.assertEqual(response.status_code, 200)
         self.resolver.check_azione.assert_not_called()
+
+    # Scopo: la traccia e' una lettura: basta il livello di lettura sull'area.
+    def test_lista_col_solo_livello_di_lettura(self) -> None:
+        self.resolver.get_livello_area.return_value = "LETTURA"
+        self.service.lista_recuperi.return_value = ([], 0)
+        response = self.client.get(_LISTA)
+        self.assertEqual(response.status_code, 200)

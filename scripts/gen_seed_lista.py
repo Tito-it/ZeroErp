@@ -168,6 +168,9 @@ WHITELIST_BE: dict[str, tuple] = {
     # 7° lotto: una whitelist annidata nella classe si svuota quando un test
     # mocka il repository.
     "vendite.registri_numerazione": ("apps/vendite/db/registri_repository.py", "_ORDER_COLS"),
+    # I recuperi di numeri fatti (2026-12-25, K-20 di brief-db-fattura-numerata-non-inviata).
+    "vendite.recuperi_numeri": ("apps/vendite/db/recupero_numeri_repository.py",
+                                "RECUPERI_ORDER_COLS"),
     # Magazzino, Lotto 2 (2026-09-18): otto liste, sei whitelist — le due
     # famiglie del documento interno condividono la proiezione di TESTATA;
     # le righe hanno la loro (la quantita' ha un nome fisico diverso).

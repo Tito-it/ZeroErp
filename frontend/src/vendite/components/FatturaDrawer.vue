@@ -80,6 +80,7 @@ import { exportRigheLista, getFatturaDettaglio } from '../api/fatture'
 import { useFatturaRigheStore } from '../stores/fatturaRighe'
 import GiornaleEntitaTab from '../_shared/giornale/GiornaleEntitaTab.vue'
 import { useFatturaGiornaleStore } from '../stores/giornaleEntita'
+import FatturaLegamiTab from './FatturaLegamiTab.vue'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -200,6 +201,12 @@ const giornaleStore = useFatturaGiornaleStore()
 // (`quando desc`) o l'operatore, e il banner avrebbe taciuto appena l'errore
 // fosse scivolato a pagina 2 — un documento in errore che a video sembra sano.
 const erroreVivo = computed(() => dettaglio.value?.errore_vivo ?? null)
+
+// ⭐ LA BOZZA VUOTA USCITA DAL LOTTO (K-15 di brief-db-fattura-numerata-non-
+// inviata): dopo un recupero di numeri il lotto si rigenera, e una fattura che
+// non si ritrova resta senza numero, senza righe e senza lotto. Lo dice il
+// backend (`uscita_dal_lotto`); senza questo avviso la scheda sembra rotta.
+const uscitaDalLotto = computed(() => dettaglio.value?.uscita_dal_lotto ?? null)
 
 // Scopo: il link del banner — porta sulla scheda dove l'errore è raccontato per
 //        intero, invece di lasciare l'operatore a cercarlo.
@@ -545,7 +552,15 @@ const drawerActions = computed(() => [
           />
         </Message>
 
-        <!-- ⭐ DUE SCHEDE e non una pagina sola da scorrere (decisione di Tid,
+        <Message v-if="uscitaDalLotto" severity="info" :closable="false" class="app-mb-1">
+          {{ t('vendite.fatture.uscita_dal_lotto', {
+            numero: uscitaDalLotto.numero_documento,
+            data: displayDate(uscitaDalLotto.data_documento),
+            recupero: displayDate(uscitaDalLotto.data_recupero),
+          }) }}
+        </Message>
+
+        <!-- ⭐ PIU' SCHEDE e non una pagina sola da scorrere (decisione di Tid,
              2026-08-24): il documento e la sua storia rispondono a due
              domande diverse, e chi cerca la seconda non deve attraversare la
              prima. Stessa forma del `LottoDrawer`. -->
@@ -558,6 +573,7 @@ const drawerActions = computed(() => [
               {{ t('vendite.fatture.tab_storia') }}
               <template v-if="giornaleStore.totalRecords"> ({{ giornaleStore.totalRecords }})</template>
             </Tab>
+            <Tab value="legami">{{ t('vendite.fatture.tab_legami') }}</Tab>
           </TabList>
           <TabPanels>
             <TabPanel value="documento">
@@ -733,6 +749,15 @@ const drawerActions = computed(() => [
           :entita-id="fatturaId"
           :emittente-soggetto-ruolo-id="fattura.emittente_soggetto_ruolo_id"
         />
+            </TabPanel>
+            <TabPanel value="legami">
+              <!-- ⚠️ `v-if`: i pannelli di `Tabs` si montano tutti, e questa
+                   lettura serve solo a chi entra nella scheda. -->
+              <FatturaLegamiTab
+                v-if="tabAttiva === 'legami'"
+                :fattura-id="fatturaId"
+                :versione="dettaglio"
+              />
             </TabPanel>
           </TabPanels>
         </Tabs>

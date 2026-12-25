@@ -4842,6 +4842,70 @@ class VenditeRepository:
             cursor.execute(sql, [documento, int(documento_id)])
             return rows_to_list(cursor)
 
+    # Scopo: Il recupero che ha lasciato questa fattura VUOTA e FUORI DA OGNI
+    #        LOTTO, o `None` se non e' il suo caso (brief-db-fattura-numerata-
+    #        non-inviata, K-15): la testata che la rigenerazione del lotto non
+    #        ha ritrovato. Risponde l'ULTIMO recupero, col numero e la data che
+    #        la fattura portava.
+    # ⭐ Tutte le condizioni insieme: senza numero, senza righe, senza lotto, e
+    #    nella traccia dei recuperi. Una fattura recuperata e ancora nel suo
+    #    lotto si rigenera da se', e qui non risponde.
+    # ⚠️ La traccia nomina la fattura per id, senza chiave esterna: si legge
+    #    DOPO il cancello della testata, come gli altri satelliti.
+    def get_fattura_uscita_dal_lotto(self, fattura_id: int) -> dict[str, Any] | None:
+        sql = """
+            SELECT rf.recupero_id,
+                   rf.data_insert           AS data_recupero,
+                   vendite.fn_numero_documento_fattura(rf.numero, rf.serie)
+                                            AS numero_documento,
+                   rf.data                  AS data_documento
+              FROM vendite.fatture f
+              JOIN vendite.recuperi_numeri_fatture rf ON rf.fattura_id = f.id
+             WHERE f.id = %s
+               AND f.numero IS NULL
+               AND NOT EXISTS (SELECT 1 FROM vendite.fatturazione_lotti_fatture lf
+                                WHERE lf.fattura_id = f.id)
+               AND NOT EXISTS (SELECT 1 FROM vendite.fatture_righe r
+                                WHERE r.fattura_id = f.id)
+             ORDER BY rf.id DESC
+             LIMIT 1
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [int(fattura_id)])
+            return row_to_dict(cursor)
+
+    # Scopo: I legami di UNA fattura, per il pannello dell'assistenza
+    #        (`vendite.fn_fatture_legami` con un gruppo di una fattura;
+    #        brief-db-fattura-numerata-non-inviata §7, K-3): una riga per
+    #        legame, nell'ordine del vocabolario (`ordine`), poi per record.
+    #        Con una fattura sola `nel_gruppo` e' sempre falso: ogni
+    #        controparte risulta fuori.
+    # ⭐ `controparte_numero_documento` e' il solo campo aggiunto qui: il nome
+    #    della fattura dall'altra parte, dalla sede unica del formato. La
+    #    testata della controparte passa dalla RLS: fuori perimetro resta NULL
+    #    e il pannello mostra il solo id.
+    # ⛔ Nessuna regola: `ferma_pulizia` e `ferma_recupero` arrivano dalla
+    #    funzione, che le legge da `vendite.tipi_legami_fattura`. Qui non si
+    #    filtra per tipo e non si ricalcola da `chi_disfa`.
+    # ⚠️ La funzione e' SECURITY INVOKER: legge sotto la RLS di chi chiama. Il
+    #    chiamante legge comunque PRIMA la testata, per dare 404 e non «nessun
+    #    legame» su una fattura che non vede.
+    def list_fattura_legami(self, fattura_id: int) -> list[dict[str, Any]]:
+        sql = """
+            SELECT l.tipo, l.famiglia, l.descrizione, l.tabella, l.record_id,
+                   l.tramite_id, l.stato, l.controparte_fattura_id,
+                   vendite.fn_numero_documento_fattura(c.numero, c.serie)
+                                            AS controparte_numero_documento,
+                   l.controparte_stato, l.nel_gruppo, l.chi_disfa,
+                   l.come_si_disfa, l.ferma_pulizia, l.ferma_recupero
+              FROM vendite.fn_fatture_legami(ARRAY[%s]::bigint[]) AS l
+              LEFT JOIN vendite.fatture c ON c.id = l.controparte_fattura_id
+             ORDER BY l.ordine, l.record_id, l.tramite_id
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [int(fattura_id)])
+            return rows_to_list(cursor)
+
     # Scopo: Catena dei passaggi di un documento via
     #        fn_documento_lineage(tipo, uid, direzione), decodificando i
     #        tipi degli estremi in codice_interno (JOIN config.sorgenti).

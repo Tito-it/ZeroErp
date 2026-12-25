@@ -24,6 +24,8 @@
 //   8) senza l'azione, o in sola lettura: solo «Chiudi»
 //   9) la risposta di un contatore chiuso non finisce su quello riaperto
 //  10) rilettura fallita dopo un rifiuto: parla l'errore, non «è stata riletta»
+//  11) riaperto mentre rilegge dopo un rifiuto: «è stata riletta» non passa
+//      all'apertura nuova
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -240,5 +242,20 @@ describe('RecuperoNumeriDialog', () => {
     await scegliEConferma(w)
     expect(w.find('[data-test="riletto"]').exists()).toBe(false)
     expect(w.find('[data-test="errore-punti"]').text()).toContain('Rilettura fallita.')
+  })
+
+  it('11) la rilettura di un\'apertura chiusa non segna quella nuova', async () => {
+    recuperaNumeri.mockImplementation(() => rifiuto('E_RECUPERO_INSIEME_CAMBIATO', 'cambiato'))
+    const w = await apri()
+    let lenta
+    getRecuperoPunti.mockImplementationOnce(() => new Promise((r) => { lenta = r }))
+    await scegliEConferma(w)
+    await w.setProps({ visible: false })
+    await w.setProps({ visible: true })
+    await flushPromises()
+    lenta({ data: { data: { registro: REGISTRO, punti: PUNTI } } })
+    await flushPromises()
+    expect(w.find('[data-test="riletto"]').exists()).toBe(false)
+    expect(guscio(w).props('saveDisabled')).toBe(true)
   })
 })

@@ -104,6 +104,7 @@ più spesso.
 | --- | --- | --- |
 | **Esito parziale** | nessuno consuma l'uscita del task **nello stesso step**: la fattura rotta è una riga da rilavorare | `snapshot_indirizzi_lotto`, `genera_scadenze_lotto` |
 | **Fail-fast** per fattura | un task successivo **consuma** ciò che questo produce: proseguire non lascerebbe una riga da rilavorare, produrrebbe un documento incompleto | `numera_fatture`, `popola_fatture_rettifiche` (la stampa legge il legame per il blocco `DatiFattureCollegate` di una TD04) |
+| **Tutto il lotto o niente** | il lavoro di una fattura dipende da quello delle altre, e a metà lascerebbe un registro che contraddice i documenti | `consuma_plafond_lotto` (una transazione sola: consumo, righe spezzate e ricalcolo di tutte le fatture) |
 
 Il fail-fast per-fattura si scrive con `_run_per_fattura_task`, che logga
 l'errore con scope FATTURA e poi rilancia.
@@ -157,6 +158,12 @@ rifiutata). Il seed mette `consuma_plafond_lotto` in testa allo step DEFINITIVA
 di entrambe le pipeline (massiva e giornaliera), quindi la terza è attiva. ⚠️ Una
 pipeline senza il passo resta valida (predecessore assente = configurazione
 valida): la dipendenza scatta solo quando il passo c'è, nello stesso step.
+
+⭐ **`consuma_plafond_lotto` ricalcola da sé (2026-12-25).** Se il consumo cambia il
+codice IVA di una riga, lo stesso task rifà riepilogo IVA, totali e rate di quella
+fattura, nella stessa transazione. ⛔ Non servono `ricalcola_iva_lotto` e
+`genera_scadenze_lotto` nello step DEFINITIVA. Un rifiuto del ricalcolo (per esempio
+`E_SCADENZE_RATE_IMPEGNATE`) ferma il task e annulla anche il consumo.
 
 ### E dentro un task, l'ordine delle FATTURE (2026-08-21)
 
@@ -233,14 +240,14 @@ ottiene.
 
 ## Catalogo dei task (misurato il 2026-08-19)
 
-Registro: 21 task. In pipeline: **12**. Dal 2026-11-24 il registro ha **20** task e il rollback non ne usa
+Registro: 21 task. In pipeline: **12**, **13** con `consuma_plafond_lotto` (riletto dal seed il 2026-12-25). Dal 2026-11-24 il registro ha **20** task e il rollback non ne usa
 nessuno (sotto).
 
 | Step (pipeline) | Task, in ordine |
 | --- | --- |
 | **DRAFT** (1 massivo, 8 giornaliero) | `pull_attivita_da_commessa` · `select_attivita` · `generate_fatture_righe` · `snapshot_indirizzi_lotto` |
 | **EMESSA** (3, 2) | `genera_fondi_source_lotto` · `applica_fondi_lotto` · `ricalcola_iva_lotto` · `genera_scadenze_lotto` |
-| **DEFINITIVA** (4, 6) | `numera_fatture` · `popola_fatture_rettifiche` · `stampa_documenti_lotto` |
+| **DEFINITIVA** (4, 6) | `consuma_plafond_lotto` · `numera_fatture` · `popola_fatture_rettifiche` · `stampa_documenti_lotto` |
 | **INVIATA** (5, 7) | `prepare_sdi_payload_lotto` |
 | **rollback** | nessuno |
 

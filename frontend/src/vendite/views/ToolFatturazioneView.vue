@@ -13,6 +13,11 @@
 // perché ne arriveranno altre — aggiungerne una è un `<Tab>` più un
 // componente, senza toccare menu, rotte né permessi.
 //
+// ⭐ La seconda lista (2026-12-25, K-20 di brief-db-fattura-numerata-non-inviata)
+// è «Recuperi di numeri»: la traccia dei numeri di fattura liberati. Non è una
+// coda — nessuno deve decidere niente — ma è l'esito di un gesto fatto perché
+// il giro si era fermato, e si viene a leggerlo qui.
+//
 // 📌 PERCHÉ DENTRO VENDITE E NON NEL DOMINIO «STRUMENTI» (decisione di Tid,
 // 2026-08-22): i dati sono di area `vendite` — RLS, perimetro emittente e
 // permessi vivono lì. Una pagina nel dominio Strumenti avrebbe portato la
@@ -35,7 +40,9 @@ import ReadonlyBadge from '../../core/components/ReadonlyBadge.vue'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { READONLY_DOMAINS, MANAGE_ICONS } from '../../core/constants'
 import FondiFatturaDaDecidereTab from '../components/FondiFatturaDaDecidereTab.vue'
+import RecuperiNumeriTab from '../components/RecuperiNumeriTab.vue'
 import { useFondiFatturaDaDecidereStore } from '../stores/fondiFatturaDaDecidere'
+import { useRecuperiNumeriStore } from '../stores/recuperiNumeri'
 
 const { t } = useI18n()
 useReadonlyMode(READONLY_DOMAINS.VENDITE)
@@ -44,6 +51,7 @@ useReadonlyMode(READONLY_DOMAINS.VENDITE)
 // dichiara la vista, prima dei figli. Il pannello della lista lo chiama senza
 // opzioni e riceve lo stesso. Una lista nuova aggiunge qui il suo.
 useFondiFatturaDaDecidereStore({ diCasa: true })
+useRecuperiNumeriStore({ diCasa: true })
 </script>
 
 <template>
@@ -70,10 +78,17 @@ useFondiFatturaDaDecidereStore({ diCasa: true })
           <i :class="MANAGE_ICONS.FONDI" />
           {{ t('vendite.tool_fatturazione.tab_fondi_da_decidere') }}
         </Tab>
+        <Tab value="recuperi-numeri">
+          <i :class="MANAGE_ICONS.NUMERAZIONE" />
+          {{ t('vendite.tool_fatturazione.tab_recuperi_numeri') }}
+        </Tab>
       </TabList>
       <TabPanels>
         <TabPanel value="fondi-da-decidere">
           <FondiFatturaDaDecidereTab />
+        </TabPanel>
+        <TabPanel value="recuperi-numeri">
+          <RecuperiNumeriTab />
         </TabPanel>
       </TabPanels>
     </Tabs>

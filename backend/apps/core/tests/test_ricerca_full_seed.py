@@ -140,6 +140,8 @@ _RICERCHE: tuple[tuple[str, object], ...] = (
     # Le porte dell'azienda (116, 2026-12-04): `url` e `indirizzo`.
     ("anagrafiche.emittenti_fiscali_porte", _da_costante("apps.anagrafiche.db.emittenti_fiscali_repository", "_RICERCA_PORTE")),
     ("vendite.registri_numerazione", _da_costante(_V + "registri_repository", "_RICERCA")),
+    # I recuperi di numeri fatti (129, 2026-12-25): K-20 di brief-db-fattura-numerata-non-inviata.
+    ("vendite.recuperi_numeri", _da_costante(_V + "recupero_numeri_repository", "RICERCA_RECUPERI")),
     ("amm.processi", _da_costante("apps.core.db.processi_repository", "_RICERCA_PROCESSI")),
     ("catalogo.uom_tipi", _da_costante("apps.catalogo.db.catalogo_repository", "_RICERCA_UOM_TIPI")),
     ("catalogo.unita_misura", _da_costante("apps.catalogo.db.catalogo_repository", "_RICERCA_UNITA_MISURA")),

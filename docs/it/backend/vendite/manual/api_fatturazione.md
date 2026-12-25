@@ -102,18 +102,27 @@ oneri di una commessa. Un solo verbo, due perimetri: il processo è identico
   EMESSA si applica comunque: un lotto selezionato ma non emesso non viene
   numerato. Il digest della selezione entra nella chiave di business.
 
-⭐ **Lo step DEFINITIVA ha tre task, dal 2026-08-18** (prima due):
+⭐ **Lo step DEFINITIVA ha quattro task**:
 
 ```text
-numera_fatture  →  popola_fatture_rettifiche  →  stampa_documenti_lotto
+consuma_plafond_lotto  →  numera_fatture  →  popola_fatture_rettifiche  →  stampa_documenti_lotto
 ```
+
+`consuma_plafond_lotto` consuma il plafond dei titoli IVA. ⚠️ **Gli importi di una
+fattura possono quindi cambiare in questo step**: se il plafond non basta, una
+riga (o una sua parte) passa all'aliquota ordinaria, e dal 2026-12-25 lo stesso
+task rifà riepilogo IVA, totali e rate di quella fattura prima che prenda il
+numero. Consumo e ricalcolo valgono per tutto il lotto insieme: un rifiuto, per
+esempio `E_SCADENZE_RATE_IMPEGNATE` (una rata è già citata da un incasso), ferma lo
+step senza plafond consumato e senza fatture numerate. Il contratto del task è in
+[api_pipeline_task](api_pipeline_task.md).
 
 `popola_fatture_rettifiche` proietta il legame documento-a-documento delle
 **note di credito** (`vendite.fatture_rettifiche`) da ciò che le righe già
 dicono (`fatture_righe.riga_rettificata_id`). Idempotente
 (`ON CONFLICT DO NOTHING`), non cancella mai.
 
-⚠️ **Sta in mezzo, e le due ragioni non sono intercambiabili**: *dopo* la
+⚠️ **Sta fra la numerazione e la stampa, e le due ragioni non sono intercambiabili**: *dopo* la
 numerazione perché prima un reset di lotto può ancora passare e
 `fn_cleanup_fatture_by_ids` **non** cancella `fatture_rettifiche` (la FK non è
 `ON DELETE CASCADE`); *prima* della stampa perché una TD04 porta
