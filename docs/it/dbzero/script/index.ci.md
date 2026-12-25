@@ -98,6 +98,7 @@ search:
 - [fn_check_registro_chiuso](manual/fn_check_registro_chiuso.md) — Dice se un articolo, in un magazzino, accetta ancora un movimento di un certo giorno; se no, risponde con un motivo solo, che nomina l'inventario che ha chiuso quel giorno.
 - [fn_check_registro_disattivabile](manual/fn_check_registro_disattivabile.md) — Dice perché un registro di numerazione non si può spegnere; se si può, risponde con un elenco vuoto.
 - [fn_check_registro_forma_modificabile](manual/fn_check_registro_forma_modificabile.md) — Dice perché la forma del numero di un registro non si può più cambiare; se si può, risponde con un elenco vuoto.
+- [fn_check_registro_recuperabile](manual/fn_check_registro_recuperabile.md) — Risponde a una domanda sola: **la procedura di recupero dei numeri vale per questo registro?** Un elenco vuoto vuol dire sì; altrimenti c'è un motivo.
 - [fn_check_registro_serie_ammessa](manual/fn_check_registro_serie_ammessa.md) — Dice se un registro di una famiglia di documento può portare una serie; se può, o se la serie non è valorizzata, risponde con un elenco vuoto.
 - [fn_check_reso_annullabile](manual/fn_check_reso_annullabile.md) — Elenca, in ordine, i motivi che impediscono di annullare un reso; se si può, risponde con un elenco vuoto.
 - [fn_check_reso_merce](manual/fn_check_reso_merce.md) — Dice perché un reso che fa rientrare merce non si può confermare; se si può, o se il reso non muove merce, risponde con un elenco vuoto.

@@ -46,7 +46,8 @@
 --    2) le sette funzioni: STABLE, SECURITY INVOKER, eseguibili dall'app
 --    3) il contatore: ultimo numero e seme
 --    4) ⛔ contatore che non esiste: E_RECUPERO_CONTATORE_NON_TROVATO
---    5) ⛔ contatore di un registro che non e' di fatture: E_RECUPERO_REGISTRO_NON_DI_FATTURE
+--    5) ⛔ contatore di un registro che non e' di fatture: E_RECUPERO_REGISTRO_NON_DI_FATTURE,
+--       e la check del registro (script.fn_check_registro_recuperabile)
 --    6) ⭐ P-1: l'ultimo numero trascina il suo lotto e, dall'altro contatore, il lotto sopra
 --    7) i contatori: dove sono, dove scenderebbero, e la data che resta
 --    8) lotti interi: entra anche la fattura del lotto rimasta senza numero
@@ -240,8 +241,9 @@ SELECT is(
     (SELECT count(*)
        FROM pg_proc p
       WHERE p.oid IN (to_regprocedure('vendite.fn_fattura_partita_sdi(bigint)'),
-                      to_regprocedure('script.fn_motivo_fatture_legami_fermano(bigint[],text,text[],text)'),
+                      to_regprocedure('script.fn_motivo_fatture_legami_fermano(bigint[],text,text[],text,bigint[])'),
                       to_regprocedure('script.fn_check_fatture_recuperabili(bigint[])'),
+                      to_regprocedure('script.fn_check_registro_recuperabile(bigint)'),
                       to_regprocedure('script.fn_check_fatture_recupero_avvisi(bigint[])'),
                       to_regprocedure('vendite.fn_recupero_fatture_contatore(bigint,smallint,character varying)'),
                       to_regprocedure('vendite.fn_recupero_fatture_insieme(bigint,smallint,character varying,bigint)'),
@@ -249,8 +251,8 @@ SELECT is(
         AND p.provolatile = 's'
         AND NOT p.prosecdef
         AND has_function_privilege('zeroerp_app', p.oid, 'EXECUTE')),
-    7::bigint,
-    '2) le sette funzioni della domanda: STABLE, SECURITY INVOKER, eseguibili dall''app');
+    8::bigint,
+    '2) le otto funzioni della domanda: STABLE, SECURITY INVOKER, eseguibili dall''app');
 
 -- ============================================================
 -- 3-5) Il contatore
@@ -285,9 +287,16 @@ SELECT vendite.fn_get_next_progressivo(
 SELECT is(
     pg_temp.esito(format(
         'SELECT * FROM vendite.fn_recupero_fatture_contatore(%s, %s::smallint, %L)',
-        (SELECT registro_id FROM t_ddt), (SELECT anno FROM t_r), '')),
-    'E_RECUPERO_REGISTRO_NON_DI_FATTURE',
-    '5) il contatore di un registro che non e'' di fatture: E_RECUPERO_REGISTRO_NON_DI_FATTURE');
+        (SELECT registro_id FROM t_ddt), (SELECT anno FROM t_r), ''))
+        || ' | fatture=' || pg_temp.codici(script.fn_check_registro_recuperabile((SELECT registro_id FROM t_r)))
+        || ' ddt=' || (SELECT string_agg((m ->> 'codice') || '/' || (m ->> 'reason_key') || '/' || (m -> 'valori' ->> 0), ',')
+                         FROM jsonb_array_elements(script.fn_check_registro_recuperabile((SELECT registro_id FROM t_ddt))) m)
+        || ' inesistente=' || pg_temp.esito('SELECT script.fn_check_registro_recuperabile(-1)'),
+    'E_RECUPERO_REGISTRO_NON_DI_FATTURE | fatture=- ddt=E_RECUPERO_REGISTRO_NON_DI_FATTURE'
+        || '/amministrazione.registri_fatturazione.recupero_blocco.non_di_fatture/'
+        || (SELECT r.codice FROM vendite.registri_fatturazione r WHERE r.id = (SELECT registro_id FROM t_ddt))
+        || ' inesistente=E_VENDITE_CHIAMATA_NON_VALIDA',
+    '5) un registro che non e'' di fatture: il contatore rifiuta col motivo della check del registro, che su un registro di fatture tace');
 
 -- ============================================================
 -- 6-13) L'insieme di un punto di partenza

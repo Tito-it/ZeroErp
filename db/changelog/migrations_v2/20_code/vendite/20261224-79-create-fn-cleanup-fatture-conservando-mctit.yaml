@@ -1,0 +1,102 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_cleanup_fatture_conservando: la pulizia di un gruppo in cui qualche fattura resta
+#   Brief: brief-db-fattura-numerata-non-inviata, §13.8 (Tid, 2026-12-25).
+#
+#   Le tre porte del reset cancellano le fatture, tranne quelle di
+#   vendite.fn_fatture_da_conservare, che si svuotano e restano. Il lavoro e' uguale per
+#   tutte e tre e sta qui. La pulizia vendite.fn_cleanup_fatture_by_ids non cambia firma:
+#   la nomina con la firma di oggi un changeSet di 90_end, che su un database ricostruito
+#   da zero gira dopo questo.
+#   Riservata al proprietario: 90_end, in questo stesso giro.
+#   Per tornare indietro: DROP, dopo aver riportato i tre verbi al corpo di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261224-79-create-fn-cleanup-fatture-conservando-mctit.yaml
+
+  - changeSet:
+      id: 20261224-79-create-fn-cleanup-fatture-conservando
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_cleanup_fatture_conservando: svuota tutto il gruppo e cancella solo le fatture
+        da non conservare. Brief: brief-db-fattura-numerata-non-inviata.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_cleanup_fatture_conservando(
+                  -- Array esplicito: `colonna%TYPE[]` in firma e' un errore di sintassi; gli
+                  -- elementi sono vendite.fatture.id
+                  p_fatture_ids   bigint[],
+                  p_lock_batch_id vendite.fatturazione_lotti.lock_batch_id%TYPE,
+                  -- Array esplicito: gli elementi sono vendite.fatture.id
+                  p_da_conservare bigint[])
+               RETURNS TABLE(
+                  -- contatori calcolati: nessuna colonna dietro
+                  deleted_fatture   integer,
+                  deleted_righe     integer,
+                  updated_attivita  integer,
+                  riemesse_attivita integer)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: la pulizia di un gruppo di fatture in cui alcune si conservano.
+              --   Le conservate tornano bozze vuote, nel loro lotto; le altre si
+              --   cancellano. Con un elenco vuoto e' la pulizia di sempre.
+              -- ⛔ Si svuota il gruppo INTERO prima di cancellare: una nota di credito e la
+              --   sua fattura possono stare una fra le conservate e una fra le altre.
+              -- ⚠️ Che cosa fare della conservata (tenerla nel lotto o farla uscire) lo
+              --   decide chi chiama, dopo.
+              -- ⚠️ Non chiede permessi e non controlla il perimetro: e' una primitiva
+              --   riservata, dentro verbi DEFINER che l'hanno gia' fatto.
+              DECLARE
+                  v_righe    integer := 0;
+                  v_attivita integer := 0;
+                  v_riemesse integer := 0;
+              BEGIN
+                  IF cardinality(p_da_conservare) > 0 THEN
+                      -- Il marchio NULL lo toglie il nucleo: nessun giro da liberare.
+                      SELECT b.deleted_righe, b.updated_attivita, b.riemesse_attivita
+                        INTO v_righe, v_attivita, v_riemesse
+                        FROM vendite.fn_riporta_fatture_in_bozza(p_fatture_ids, ARRAY[p_lock_batch_id]) AS b;
+
+                      p_fatture_ids := ARRAY(SELECT u.id
+                                               FROM unnest(p_fatture_ids) AS u(id)
+                                              WHERE u.id <> ALL (p_da_conservare));
+
+                      -- ⛔ Il giro e' gia' liberato: emit_batch_id resta sull'attivita'
+                      --   libera, e un secondo passaggio col marchio la conterebbe due volte.
+                      p_lock_batch_id := NULL;
+                  END IF;
+
+                  -- Le altre: se il gruppo e' gia' vuoto restano solo le testate da
+                  -- cancellare, e i contatori si sommano.
+                  RETURN QUERY
+                  SELECT c.deleted_fatture,
+                         v_righe    + c.deleted_righe,
+                         v_attivita + c.updated_attivita,
+                         v_riemesse + c.riemesse_attivita
+                    FROM vendite.fn_cleanup_fatture_by_ids(p_fatture_ids, p_lock_batch_id) AS c;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_cleanup_fatture_conservando(bigint[], vendite.fatturazione_lotti.lock_batch_id%TYPE, bigint[]) IS
+                  'La pulizia di un gruppo di fatture in cui alcune si conservano. Se il terzo parametro ne nomina, svuota il gruppo intero con vendite.fn_riporta_fatture_in_bozza e poi cancella le sole altre con vendite.fn_cleanup_fatture_by_ids; con un elenco nullo o vuoto e'' la sola pulizia. Quali conservare lo dice vendite.fn_fatture_da_conservare, chiesta da chi chiama; se la conservata resta nel lotto o ne esce lo decide chi chiama, dopo. p_lock_batch_id e'' il marchio del giro da liberare per intero, NULL nel reset di una fattura sola. Ritorna fatture cancellate (le conservate non contano), righe cancellate, attivita'' liberate, attivita'' di commessa rimesse in coda. Riservata al proprietario: la chiamano vendite.fn_annulla_lotto_da_draft, vendite.fn_riporta_lotto_a_draft e vendite.fn_elimina_fattura_da_lotto, che rimettono perimetro e permesso.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_cleanup_fatture_conservando(bigint[], vendite.fatturazione_lotti.lock_batch_id%TYPE, bigint[]);

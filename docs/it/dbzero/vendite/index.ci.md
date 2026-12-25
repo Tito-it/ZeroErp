@@ -142,6 +142,7 @@ search:
 - [fn_chiudi_riconsegna_reso](manual/fn_chiudi_riconsegna_reso.md) — (rev 2026-07-26)
 - [fn_classe_emittibilita_per_giro](manual/fn_classe_emittibilita_per_giro.md) — (latest review 12-09-2026)
 - [fn_cleanup_fatture_by_ids](manual/fn_cleanup_fatture_by_ids.md) — La funzione **`vendite.fn_cleanup_fatture_by_ids()`** è il **proprietario unico** del ripristino: cancella le fatture indicate e riporta indietro **tutto** ciò che avevano consumato.
+- [fn_cleanup_fatture_conservando](manual/fn_cleanup_fatture_conservando.md) — È la pulizia di un gruppo di fatture in cui qualcuna si conserva. È il lavoro in comune delle tre porte del reset.
 - [fn_clona_versione_listino](manual/fn_clona_versione_listino.md)
 - [fn_close_commessa_push_run](manual/fn_close_commessa_push_run.md) — `vendite.fn_close_commessa_push_run` **chiude** il giro aperto in testa alla corsa: gli scrive sopra l'esito, il risultato per handler e la durata.
 - [fn_close_giornaliero_lotto](manual/fn_close_giornaliero_lotto.md) — (latest review 03-02-2026) La funzione **`vendite.fn_close_giornaliero_lotto()`** chiude operativamente un lotto di tipo **GIORNALIERO** e allinea lo stato documentale delle fatture collegate al valore passato (tipicamente stato `INVIATA`).
@@ -190,6 +191,7 @@ search:
 - [fn_fattura_origini](manual/fn_fattura_origini.md) — **I documenti a monte che una fattura cita**: la bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito anche la fattura che corregge e il reso. Sono tutte sorgenti, di tipo diverso: una regola sola per ogni documento. Non la commessa, che per il cliente è un contenitore interno. La stampa e il dettaglio della fattura leggono la stessa risposta.
 - [fn_fattura_partita_sdi](manual/fn_fattura_partita_sdi.md) — Dice se una fattura è partita verso il Sistema di Interscambio. È la sede unica di questa regola: chi deve sapere se una fattura è ancora «solo nostra» lo chiede qui.
 - [fn_fattura_proietta_stato](manual/fn_fattura_proietta_stato.md)
+- [fn_fatture_da_conservare](manual/fn_fatture_da_conservare.md) — Fra le fatture che si stanno per disfare, dice quali vanno **svuotate e conservate** invece che cancellate. Risponde con gli id, o con un elenco vuoto.
 - [fn_fatture_legami](manual/fn_fatture_legami.md) — Dato un gruppo di fatture, elenca tutto ciò che ci sta attaccato: una riga per ogni legame, col suo tipo, dove sta, in che stato è, chi lo disfa e se ferma.
 - [fn_fondo_fattura_proponibile](manual/fn_fondo_fattura_proponibile.md) — **Che cosa farebbe l'automatismo, adesso.**
 - [fn_genera_ddt_da_ordine](manual/fn_genera_ddt_da_ordine.md) — **`vendite.fn_genera_ddt_da_ordine`** è la **funzione madre** dell'evasione: da un ordine di vendita crea un **DDT** (testata `DRAFT` + righe + componenti) e il **fulfillment** riga↔riga. È DB-first e **atomica** (una `SELECT`, `SECURITY INVOKER`), sullo stile di `fn_push_preventivo_a_ordine`.
@@ -253,6 +255,7 @@ search:
 - [fn_lotto_natura_dal_segno](manual/fn_lotto_natura_dal_segno.md)
 - [fn_lotto_proietta_stato_step](manual/fn_lotto_proietta_stato_step.md)
 - [fn_lotto_riapri_in_bozza](manual/fn_lotto_riapri_in_bozza.md) — Riapre un lotto in bozza: è l'ultimo pezzo di ogni ritorno indietro, uguale per tutti.
+- [fn_lotto_sgancia_fatture](manual/fn_lotto_sgancia_fatture.md) — Toglie delle fatture da un lotto e lo scrive nel giornale del lotto, con l'evento `LOTTO_TESTATE_SGANCIATE`: quali fatture e quante. La fattura non si cancella: resta una bozza vuota fuori da ogni lotto, coi suoi PDF superati.
 - [fn_note_da_stampare](manual/fn_note_da_stampare.md)
 - [fn_numera_fattura_opz_emessa](manual/fn_numera_fattura_opz_emessa.md) — (latest review 09-02-2026) La funzione **`vendite.fn_numera_fattura_opz_emessa()`** assegna il numero fattura in modo **idempotente** e, opzionalmente, imposta lo stato documento **EMESSA** usando `codice_interno`.
 - [fn_numero_documento_fattura](manual/fn_numero_documento_fattura.md) — **È la sede unica che dice come si scrive il numero di una fattura.**
@@ -318,6 +321,7 @@ search:
 - [fn_ricalcola_totali_preventivo](manual/fn_ricalcola_totali_preventivo.md) — (latest review 02-05-2026)
 - [fn_riferimento_gruppo_fatturabile](manual/fn_riferimento_gruppo_fatturabile.md) — (latest review 2026-09-08)
 - [fn_riporta_attivita_da_emettere](manual/fn_riporta_attivita_da_emettere.md) — (latest review 26-08-2026)
+- [fn_riporta_fatture_in_bozza](manual/fn_riporta_fatture_in_bozza.md) — Riporta un gruppo di fatture a **bozze vuote**, tenendo la testata e il suo posto nel lotto:
 - [fn_riporta_lotto_a_draft](manual/fn_riporta_lotto_a_draft.md) — La funzione **`vendite.fn_riporta_lotto_a_draft()`** riporta **in bozza** un lotto già lavorato, perché l'operatore possa correggere qualcosa a monte e **rifare il giro**. È il pezzo mancante del disegno *«EMESSA = documento non modificabile; per correggere si riporta a DRAFT e si ricalcola»*: fino al 03-08-2026 la matrice degli stati ammetteva il ritorno, ma **nessuna funzione lo eseguiva**.
 - [fn_ritira_commessa_attivita_da_sorgente](manual/fn_ritira_commessa_attivita_da_sorgente.md) — **Il ritiro: il documento riprende ciò che aveva spinto.** Porta ad `ANNULLATA` le sole righe di commessa in **`NON_EMESSA`** della sorgente indicata, e lascia una riga di registro **per ciascuna**. Restituisce **quante** ne ha ritirate.
 - [fn_saldo_sorgente_fondo](manual/fn_saldo_sorgente_fondo.md) — Risponde a una domanda sola: **«quanto regge ancora questa fattura sorgente, tolto ciò che questo fondo le ha già dato?»**

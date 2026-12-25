@@ -26,6 +26,13 @@ backend avanza il lotto (bozza → emessa → definitiva → inviata). Prima lo 
 * Matrice e fermo del lotto li giudica il guard di transizione del lotto.
 * Le fatture del lotto le allinea poi [`vendite.fn_sync_lotto_fatture_stato`](/dbzero/vendite/funzioni/fn_sync_lotto_fatture_stato).
 
+### Le testate rimaste vuote dopo un recupero
+
+Quando un lotto passato da un recupero dei numeri lascia la bozza, le fatture che la rigenerazione non ha riempito
+escono dal lotto: una fattura senza righe fermerebbe la numerazione. Lo sgancio e l'evento nel giornale sono di
+[`vendite.fn_lotto_sgancia_fatture`](/dbzero/vendite/funzioni/fn_lotto_sgancia_fatture), la stessa sede che usa
+l'annullo del lotto. In un lotto mai passato da un recupero una testata vuota resta dov'è, ed è un difetto.
+
 ### Chi la chiama
 
 Il runner della pipeline del backend (al posto di `update_lotto_stato_doc`);

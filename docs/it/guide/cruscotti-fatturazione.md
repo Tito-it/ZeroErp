@@ -1,6 +1,6 @@
 # Guida — Cruscotti fatturazione (le tre lenti)
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori vendite/amministrazione,
 > sviluppatori backend/frontend.
@@ -570,6 +570,11 @@ Tre avvertenze, tutte pagate sul campo:
   dopo non è più possibile sapere cosa dicevano. Resta la traccia storica del
   loro passaggio nel lotto, non il loro contenuto. È voluto: un documento che
   qualcuno ha deciso di rifare non serve a nessuno come reperto.
+- **Una fattura già stampata, dopo un recupero dei numeri, non si cancella.** La
+  stampa può essere già uscita. *Annulla lotto* ed *Elimina dal lotto* la svuotano
+  e la **tolgono dal lotto**: resta in bozza, senza numero, con la stampa segnata
+  come superata. *Riporta in lavorazione* la svuota e la **lascia nel lotto**, e il
+  giro successivo la riempie ([Fatturazione](/guide/fatturazione)).
 - **Un numero fiscale ferma tutto.** Se anche una sola fattura del lotto è già
   stata resa definitiva, nessuno dei tre verbi è disponibile: cancellarla
   aprirebbe un buco nella numerazione. Da lì in poi la strada è la nota di

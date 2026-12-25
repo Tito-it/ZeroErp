@@ -49,6 +49,8 @@ DECLARE
     v_lock_batch_id        vendite.fatturazione_lotti.lock_batch_id%TYPE;
     v_motivi               jsonb;
     v_fatture_ids          BIGINT[];
+    -- id di vendite.fatture: quelle da svuotare e tenere nel lotto
+    v_da_conservare        BIGINT[];
     v_updated_lotti        INTEGER := 0;
     v_updated_attivita     INTEGER := 0;
     v_deleted_fatture      INTEGER := 0;
@@ -148,12 +150,19 @@ BEGIN
         hashtext(p_lotto_id::text)
     );
 
+    -- ⭐ Le fatture recuperate con soli PDF superati non si cancellano. Il
+    --   lotto resta vivo, quindi restano dove sono, vuote, come dopo il
+    --   recupero: la rigenerazione le ritrova e le riempie, e quella che non
+    --   ritrova esce quando il lotto lascia la bozza
+    --   (vendite.fn_lotto_proietta_stato_step).
+    v_da_conservare := vendite.fn_fatture_da_conservare(v_fatture_ids);
+
     -- Pulizia: tutta della primitiva (RD-4). Il lock_batch_id SI passa,
     -- perche' e' un reset GLOBALE del lotto — e' il per-fattura che deve
     -- passare NULL (C-22).
     SELECT c.deleted_fatture, c.deleted_righe, c.updated_attivita, c.riemesse_attivita
       INTO v_deleted_fatture, v_deleted_righe, v_updated_attivita, v_riemesse_attivita
-      FROM vendite.fn_cleanup_fatture_by_ids(v_fatture_ids, v_lock_batch_id) AS c;
+      FROM vendite.fn_cleanup_fatture_conservando(v_fatture_ids, v_lock_batch_id, v_da_conservare) AS c;
 
     -- Lo stato del LOTTO: corse dei task ad ANNULLATO (RD-6), stato fiscale
     -- iniziale, stato operativo APERTO, riaperto_il e l'atto nel giornale
@@ -174,7 +183,8 @@ BEGIN
                    'deleted_fatture',   v_deleted_fatture,
                    'deleted_righe',     v_deleted_righe,
                    'updated_attivita',  v_updated_attivita,
-                   'riemesse_attivita', v_riemesse_attivita)) AS r;
+                   'riemesse_attivita', v_riemesse_attivita,
+                   'fatture_svuotate',  cardinality(v_da_conservare))) AS r;
 
     RETURN QUERY SELECT v_updated_lotti, v_updated_attivita, v_deleted_fatture,
                         v_deleted_righe, v_riemesse_attivita, v_annullati_task_run;
@@ -182,7 +192,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_riporta_lotto_a_draft(p_lotto_id bigint)
-IS 'Verbo SECURITY DEFINER: riporta in bozza un lotto PRE-FISCALE (DRAFT o EMESSA), MASSIVO o GIORNALIERO, per qualsiasi motivo. Legge il lotto nel perimetro, e con lui tutte le sue fatture (fuori: E_LOTTO_NON_TROVATO, come un lotto che non esiste), poi chiede il permesso del passaggio verso lo stato iniziale con vendite.fn_guard_passaggio_lotto (l''azione della riga della matrice, o il livello TUTTO sull''area vendite: lo stesso controllo dell''endpoint). Sul lotto gia'' in bozza non c''e'' passaggio: conta il livello sull''area e si fa la sola pulizia. Spegne all''ingresso le GUC delle porte (reset del lotto, righe contabili del fondo, procedura di recupero dei numeri). Le precondizioni arrivano da script.fn_check_lotto_riportabile_a_draft, la stessa che alimenta enabled e reasons di script.fn_available_actions_lotto: pulsante e funzione non possono divergere. Rifiuta se una sola fattura e'' gia'' numerata (E_LOTTO_FATTURE_NUMERATE): i numeri li libera solo vendite.fn_recupera_numeri_fatture. Delega la pulizia delle tabelle a vendite.fn_cleanup_fatture_by_ids, col marchio del giro, e lo stato del lotto al nucleo comune vendite.fn_lotto_riapri_in_bozza: corse dei task chiuse ad ANNULLATO, stato fiscale iniziale, stato_operativo APERTO, riaperto_il, e l''atto LOTTO_RIAPERTO in vendite.event_log (severity WARN) con lo stato di partenza e i contatori della pulizia. Il pg_advisory_xact_lock resta dopo le validazioni: una chiamata invalida non serializza gli altri. Ritorna lotti aggiornati, attivita'' liberate, fatture e righe cancellate, attivita'' di commessa rimesse in coda, corse annullate. Sorella di vendite.fn_annulla_lotto_da_draft, che invece chiude il lotto portandolo ad ANNULLATA.';
+IS 'Verbo SECURITY DEFINER: riporta in bozza un lotto PRE-FISCALE (DRAFT o EMESSA), MASSIVO o GIORNALIERO, per qualsiasi motivo. Legge il lotto nel perimetro, e con lui tutte le sue fatture (fuori: E_LOTTO_NON_TROVATO, come un lotto che non esiste), poi chiede il permesso del passaggio verso lo stato iniziale con vendite.fn_guard_passaggio_lotto (l''azione della riga della matrice, o il livello TUTTO sull''area vendite: lo stesso controllo dell''endpoint). Sul lotto gia'' in bozza non c''e'' passaggio: conta il livello sull''area e si fa la sola pulizia. Spegne all''ingresso le GUC delle porte (reset del lotto, righe contabili del fondo, procedura di recupero dei numeri). Le precondizioni arrivano da script.fn_check_lotto_riportabile_a_draft, la stessa che alimenta enabled e reasons di script.fn_available_actions_lotto: pulsante e funzione non possono divergere. Rifiuta se una sola fattura e'' gia'' numerata (E_LOTTO_FATTURE_NUMERATE): i numeri li libera solo vendite.fn_recupera_numeri_fatture. Delega la pulizia delle tabelle a vendite.fn_cleanup_fatture_conservando, col marchio del giro: le fatture si cancellano, tranne quelle di vendite.fn_fatture_da_conservare (liberate da un recupero dei numeri, con soli PDF superati), che restano nel lotto, vuote, e la rigenerazione le riempie; e lo stato del lotto al nucleo comune vendite.fn_lotto_riapri_in_bozza: corse dei task chiuse ad ANNULLATO, stato fiscale iniziale, stato_operativo APERTO, riaperto_il, e l''atto LOTTO_RIAPERTO in vendite.event_log (severity WARN) con lo stato di partenza e i contatori della pulizia. Il pg_advisory_xact_lock resta dopo le validazioni: una chiamata invalida non serializza gli altri. Ritorna lotti aggiornati, attivita'' liberate, fatture cancellate (le svuotate non contano; il loro numero e'' nel giornale, fatture_svuotate) e righe cancellate, attivita'' di commessa rimesse in coda, corse annullate. Sorella di vendite.fn_annulla_lotto_da_draft, che invece chiude il lotto portandolo ad ANNULLATA.';
 ```
 
 </div>

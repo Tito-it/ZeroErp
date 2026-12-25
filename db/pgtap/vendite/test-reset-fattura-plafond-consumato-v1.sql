@@ -126,7 +126,7 @@ SELECT (SELECT id FROM tmp_rpc_titolo), 'FATTURA', 100.00, DATE '2050-06-15',
 -- 1..4 — la check
 -- ============================================================
 SELECT ok(
-    to_regprocedure('script.fn_check_fatture_legami_fermano_pulizia(bigint[])') IS NOT NULL
+    to_regprocedure('script.fn_check_fatture_legami_fermano_pulizia(bigint[],bigint[])') IS NOT NULL
     AND to_regprocedure('script.fn_check_fatture_con_plafond_consumato(bigint[])') IS NULL,
     '1) script.fn_check_fatture_legami_fermano_pulizia esiste, e la check di prima e'' ritirata');
 
