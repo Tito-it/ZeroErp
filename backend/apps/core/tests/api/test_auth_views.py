@@ -55,8 +55,10 @@ Indice test eseguiti:
 33) RefreshVesteSpentaTests.test_veste_assente_401
 34) RefreshVesteSpentaTests.test_claim_identita_assente_401_senza_db
 35) RefreshVesteSpentaTests.test_guasto_lettura_veste_propaga
+36) RefreshRiusatoTests.test_refresh_riusato_chiude_la_sessione_e_401 (S-3, D-VS-2)
 """
 
+from contextlib import nullcontext
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -95,6 +97,7 @@ from apps.core.services.auth_constants import (
 from apps.core.services.nome_tentato import digest_nome_tentato
 from apps.core.services.service_errors import ServiceError
 
+_VIEWS = "apps.core.api.auth_views"
 _SERVICE = "apps.core.api.auth_views.session_audit_service"
 _SET_GUCS = "apps.core.api.auth_views.set_jwt_gucs"
 _GET_IP = "apps.core.services.request_context.get_client_ip"
@@ -136,11 +139,24 @@ def _senza_secondo_fattore(test: TestCase) -> MagicMock:
     return repo
 
 
+# Scopo: Spegne il lucchetto delle sessioni (una transazione sul DB) e la
+#        ricerca del riuso: i test qui non hanno un DB. Quelli veri li prova
+#        `test_sessione_fine_e_riuso_db`. Ritorna il mock del riuso.
+def _senza_lucchetto(test: TestCase) -> MagicMock:
+    lucchetto = patch(f"{_VIEWS}.lucchetto_sessioni", side_effect=lambda _u: nullcontext())
+    lucchetto.start()
+    test.addCleanup(lucchetto.stop)
+    riuso = patch(f"{_VIEWS}.refresh_riusato", return_value=False)
+    test.addCleanup(riuso.stop)
+    return riuso.start()
+
+
 # Scopo: Tiene utilizzabile la veste del refresh (`_veste_utilizzabile`, D-5):
 #        i test del rinnovo che non parlano di veste spenta non devono leggere
 #        il DB.
 #        Il controllo vero lo prova `RefreshVesteSpentaTests`.
 def _veste_utilizzabile(test: TestCase) -> MagicMock:
+    _senza_lucchetto(test)
     patcher = patch(_VESTE_UTILIZZABILE, return_value=True)
     mock = patcher.start()
     test.addCleanup(patcher.stop)
@@ -1014,6 +1030,9 @@ class RefreshVesteSpentaTests(TestCase):
         "user_id": "42", "identita_id": 7, "sid": "sid-x",
     }
 
+    def setUp(self):
+        _senza_lucchetto(self)
+
     # Scopo: Veste utilizzabile → si rinnova, e la veste si cerca sulla credenziale
     #        del token (id della veste + user_id, mai la sola veste).
     @patch(f"{_SERVICE}.record_refresh")
@@ -1100,3 +1119,29 @@ class RefreshVesteSpentaTests(TestCase):
             AdminTokenRefreshView().post(_richiesta_refresh())
         mock_rinnova.assert_not_called()
         mock_blocca.assert_not_called()
+
+
+class RefreshRiusatoTests(TestCase):
+    """D-VS-2 (Tid, 2026-12-25): un refresh gia' ruotato che torna indietro
+    chiude la sessione. Quando e' un riuso lo decide `refresh_riusato`
+    (`test_revoca_token`); qui, che cosa ne fa il rinnovo."""
+
+    @patch(f"{_VIEWS}.chiudi_sessione")
+    @patch(_RINNOVA)
+    @patch(_CLAIMS)
+    def test_refresh_riusato_chiude_la_sessione_e_401(self, mock_claims, mock_rinnova, mock_chiudi):
+        _veste_utilizzabile(self)
+        riuso = _senza_lucchetto(self)
+        riuso.return_value = True
+        mock_claims.return_value = {
+            "ruolo_applicativo": RUOLO_APPLICATIVO_OPERATORE,
+            "user_id": "42", "identita_id": 7, "sid": "sid-x", "jti": "jti-1",
+        }
+        request = _richiesta_refresh()
+        with self.assertRaises(InvalidToken):
+            AdminTokenRefreshView().post(request)
+        riuso.assert_called_once_with(42, "sid-x", "jti-1")
+        mock_chiudi.assert_called_once_with(
+            42, "sid-x", request=request, dettaglio={"motivo": "RIUSO_REFRESH"},
+        )
+        mock_rinnova.assert_not_called()

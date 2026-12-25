@@ -48,13 +48,19 @@ from apps.core.api.multi_veste_token_serializer import (
     emetti_refresh_veste,
 )
 from apps.core.api.throttling import LoginRateThrottle
+from apps.core.api.token_serializers import RefreshDiSessioneSerializer
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.db.secondo_fattore_repository import STATO_DEVICE_ATTIVO, SecondoFattoreRepository
 from apps.core.services import session_audit_service
 from apps.core.services.db_error_fields import structured_db_error_code
 from apps.core.services.nome_tentato import digest_nome_tentato, etichetta_log
 from apps.core.services.request_context import provenienza_obbligatoria, richiesta_django
-from apps.core.services.revoca_token import blocca_token_sessioni
+from apps.core.services.revoca_token import (
+    blocca_token_sessioni,
+    chiudi_sessione,
+    lucchetto_sessioni,
+    refresh_riusato,
+)
 from apps.core.services.service_errors import ServiceError
 from apps.core.services.sfida_secondo_fattore import (
     DURATA_SFIDA_SECONDI,
@@ -90,6 +96,9 @@ def _int_claim(claims: dict, nome: str) -> int | None:
 
 
 logger = logging.getLogger("security")
+# Il motivo nella riga LOGOUT di una sessione chiusa perche' un refresh gia'
+# ruotato e' tornato indietro.
+MOTIVO_RIUSO_REFRESH = "RIUSO_REFRESH"
 _auth_repo = AuthRepository()
 _secondo_fattore_repo = SecondoFattoreRepository()
 
@@ -587,7 +596,7 @@ class AuditTokenRefreshView(TokenRefreshView):
     `AuditTokenObtainPairView` (§8.3.3 A1).
 
     Claim preservation: SimpleJWT con `ROTATE_REFRESH_TOKENS=True` ruota
-    solo `jti/exp/iat`, mantenendo i claim custom (`identita_id`,
+    `jti` e `iat` (l'`exp` resta quello del login: `RefreshDiSessione`), mantenendo i claim custom (`identita_id`,
     `ruolo_applicativo`, `sid`) nel nuovo refresh emesso. Verificato
     manualmente; se in futuro SIMPLE_JWT cambia, aggiornare qui.
     """
@@ -600,6 +609,9 @@ class AuditTokenRefreshView(TokenRefreshView):
     #    ogni veste fuori porta, non 500 (fino al 2026-12-04 la guardia era
     #    «nessun ruolo atteso»).
     porta: str = ""
+    # Il rinnovo non allunga la sessione: finisce `REFRESH_TOKEN_LIFETIME` dopo
+    # il login (`RefreshDiSessione`).
+    serializer_class = RefreshDiSessioneSerializer
 
     @extend_schema(summary="Refresh JWT con audit sessione", request=None, responses={200: dict})
     # Scopo: Esegue il refresh JWT, valida la veste tramite il guard
@@ -659,17 +671,33 @@ class AuditTokenRefreshView(TokenRefreshView):
         #    refresh rifiutato.
         user_id, sid = self._extract_claims(claims)
         identita_id = _int_claim(claims, JWT_CLAIM_IDENTITA_ID)
-        if not _veste_utilizzabile(identita_id, user_id):
-            if user_id and sid:
-                blocca_token_sessioni(user_id, lambda s: s == sid)
-            logger.warning(
-                "security.refresh_veste_spenta user_id=%s identita_id=%s",
-                user_id, identita_id,
-            )
-            raise InvalidToken("Sessione chiusa: la veste non e' piu' utilizzabile.")
-
-        # `_rinnova` risponde 200 o solleva: da qui in poi il rinnovo e' riuscito.
-        response = self._rinnova(refresh_str)
+        # ⛔ Tutto sotto il lucchetto delle sessioni (S-3, 2026-12-25): una
+        #    revoca concorrente aspetta il rinnovo e ne blocca il successore, o
+        #    lo precede e il rinnovo trova il refresh in blacklist.
+        # ⚠️ Il rifiuto si solleva FUORI dal blocco: dentro, l'eccezione
+        #    annullerebbe la chiusura appena scritta.
+        rifiuto: str | None = None
+        with lucchetto_sessioni(user_id):
+            if not _veste_utilizzabile(identita_id, user_id):
+                if user_id and sid:
+                    blocca_token_sessioni(user_id, lambda s: s == sid)
+                logger.warning(
+                    "security.refresh_veste_spenta user_id=%s identita_id=%s",
+                    user_id, identita_id,
+                )
+                rifiuto = "Sessione chiusa: la veste non e' piu' utilizzabile."
+            elif sid and refresh_riusato(user_id, sid, str(claims.get(simplejwt_settings.JTI_CLAIM))):
+                chiudi_sessione(
+                    user_id, sid, request=request, dettaglio={"motivo": MOTIVO_RIUSO_REFRESH},
+                )
+                # Il sid accorciato: basta per correlare con la riga LOGOUT.
+                logger.warning("security.refresh_riusato user_id=%s sid=%s", user_id, sid[:8])
+                rifiuto = "Sessione chiusa: il refresh presentato era gia' stato usato."
+            else:
+                # `_rinnova` risponde 200 o solleva: oltre il blocco il rinnovo e' riuscito.
+                response = self._rinnova(refresh_str)
+        if rifiuto is not None:
+            raise InvalidToken(rifiuto)
         # Il refresh ruotato torna nel cookie, e dal corpo esce.
         sposta_refresh_nel_cookie(response, response.data)
         django_request = richiesta_django(request)

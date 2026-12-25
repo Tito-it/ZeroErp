@@ -101,6 +101,7 @@ Indice test eseguiti:
 83) test_missing_conserva_identita_*             — 2026-11-29: `copy`, `deepcopy` e `pickle` restituiscono lo STESSO `MISSING` (la classe a mano ne faceva uno nuovo, e `is MISSING` mentiva)
 84) TestCampiNelPayload                         — 2026-12-03 (D-BE-2): `campi_payload` porta la colonna che il DB nomina sulla chiave del corpo, nel P0001 (`translate_db_errors`) e nel ripiego di `map_integrity_error`; senza mappa, e per una colonna che la mappa non nomina, il campo passa com'e'
 85) TestCampiDbSulCorpo                         — 2026-12-09 (V-1 di brief-db-accessi-area-clienti): `campi_db_sul_corpo` rinomina il campo di un errore di dominio e tiene il resto come il middleware (codice, frase, soluzione, bersaglio); un errore senza codice (anche ritentabile), o con un campo che la mappa non nomina, risale INTATTO
+86) TestInteriPositivi                           — 2026-12-25: elenco di id non vuoto; vuoto, None, stringhe, bool, zero, oltre bigint e oltre il tetto rifiutati col campo; doppi tolti solo a richiesta; le frasi del dominio
 """
 
 import copy
@@ -319,6 +320,37 @@ class TestRequirePositiveInt(_Base):
         for grezzo in ("٣", "٣٤", "+3", "1_000"):
             with self.subTest(grezzo=grezzo), self.assertRaisesValidation():
                 self.v.require_positive_int({"id": grezzo}, "id")
+
+
+class TestInteriPositivi(_Base):
+    def test_ordine_e_doppi_come_ricevuti(self):
+        ricevuti = [5, 2, 5, BIGINT_MAX]
+        letti = self.v.interi_positivi(ricevuti, campo="ids")
+        self.assertEqual(letti, ricevuti)
+        self.assertIsNot(letti, ricevuti)
+
+    def test_senza_doppi_tiene_l_ordine(self):
+        self.assertEqual(self.v.interi_positivi([5, 2, 5], campo="ids", senza_doppi=True), [5, 2])
+
+    def test_rifiutati_col_campo(self):
+        for valori in (None, [], "1,2", (1, 2), {"1": 1}, [1, "2"], [True], [0], [-1], [1.0],
+                       [None], [BIGINT_MAX + 1]):
+            with self.subTest(valori=valori), self.assertRaisesValidation() as cm:
+                self.v.interi_positivi(valori, campo="ids")
+            self.assertEqual(cm.exception.code, _CODE)
+            self.assertEqual(cm.exception.context["field"], "ids")
+
+    def test_tetto(self):
+        self.assertEqual(self.v.interi_positivi([1, 2], campo="ids", massimo=2), [1, 2])
+        with self.assertRaisesValidation():
+            self.v.interi_positivi([1, 2, 3], campo="ids", massimo=2)
+
+    def test_frasi_del_dominio(self):
+        frasi = {"vuota": "V", "non_valida": "N", "troppi": "T"}
+        for valori, attesa in (([], "V"), (["x"], "N"), ([1, 2], "T")):
+            with self.subTest(attesa=attesa), self.assertRaisesValidation() as cm:
+                self.v.interi_positivi(valori, campo="ids", massimo=1, **frasi)
+            self.assertEqual(cm.exception.message, attesa)
 
 
 class TestOptionalPositiveInt(_Base):

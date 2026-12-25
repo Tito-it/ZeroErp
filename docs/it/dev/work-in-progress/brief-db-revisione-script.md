@@ -11,6 +11,9 @@ rigenerata, committato su richiesta di Tid (§5.5, «Esito», «Esito della veri
 veste e l'identità di sessione hanno ciascuna la sua sede, `script.fn_ruolo_applicativo_di_sessione` e
 `script.fn_identita_di_sessione`, e nessuna funzione, vista o policy le legge più da sé; una veste o
 un'identità **fuori dominio** è `E_SCRIPT_CHIAMATA_NON_VALIDA` per tutti (§5.5, «Garanzie ritirate»). I
+segnaposto `-43 … -45` sono tolti. La richiesta non bloccante al team BE (§7) è **fatta il 2026-12-25**, non
+committata. **Decisioni aperte di Tid:** Q-S-13 (§7: il censimento non trova chi accende l'interruttore). **Da
+committare:** la metà BE di Q-S-2 (`dev/backend-tid`: `permissions_resolver.py`, il suo test, la pagina di doc).
 segnaposto `-43 … -45` sono tolti. Al team BE/FE restano due richieste, non bloccanti: quella di Q-S-2 e quella di Q-S-11 (§7). Lo stesso giorno
 **Q-S-13 è chiusa senza codice** (Tid, 2026-12-25; §7): nessun gesto imposta la password di un altro, quindi
 l'obbligo di cambio resta spento e pronto; corrette le guide e le pagine che dicevano il contrario. **Decisioni
@@ -23,9 +26,8 @@ dopo quelli del 2026-12-22.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 5-quinquies | team BE/FE | `PermissionsResolver.get_ruolo_applicativo` legge la veste dalla sede | §7 | — (il lato DB è applicato dal 2026-12-25) |
-| 5-sexies | team BE/FE | Il codice nuovo dei componenti (policy generata e ripiego) e il censimento dei lettori | §7, Q-S-11 | — (il lato DB è applicato dal 2026-12-25) |
-| 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11, chiusa il 2026-12-25), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
+| 5-quinquies | team BE/FE | ✅ `PermissionsResolver.get_ruolo_applicativo` legge la veste dalla sede, fatto il 2026-12-25 | §7 | — |
+| 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
 
@@ -910,6 +912,12 @@ Restano:
 
   Da sapere: un test o uno script che scrive in `app.ruolo_applicativo` un valore che non è una veste ora riceve
   `E_SCRIPT_CHIAMATA_NON_VALIDA` alla prima lettura sotto RLS, dove prima vedeva zero righe. Il censimento dei
+  valori scritti in `backend/` trova solo vesti vere e la stringa vuota.
+
+  ✅ **Fatta dal team BE il 2026-12-25** (`dev/backend-tid`, non committata): i punti 1 e 2. Provata con una
+  chiamata vera su dbdev, in una transazione annullata: `OPERATORE` e `CLIENTE` tornano come sono, la GUC vuota
+  dà `None`, un valore fuori dominio solleva `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome del chiamante. Il test del
+  modulo finge il cursore e guarda solo che la domanda vada alla sede: il binding lo dice la chiamata vera;
   valori scritti in `backend/` trova solo vesti vere e la stringa vuota;
 * **Q-S-11, una richiesta al team BE, non bloccante.** Il lato DB cambia per primo, e il backend di oggi continua a
   funzionare: gli init rendono 0 come prima, e il BE non cambia l'articolo di una riga già creata. Il lato DB è applicato dal 2026-12-25:

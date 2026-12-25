@@ -15,10 +15,10 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import serializers
 from rest_framework.request import Request
 
-from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.success_responses import success_response
 from apps.core.api.payload_validators import corpo_oggetto
+from apps.anagrafiche.api.figli_ruolo import FigliDelRuoloAPIView
 from apps.anagrafiche.api.schema_indirizzo import campi_indirizzo_madre
 from apps.anagrafiche.db._helpers import (
     COLONNE_INDIRIZZO_RESOLVED,
@@ -39,7 +39,7 @@ _RESOLVE_UTILITY = """(SELECT u.codice FROM config.utilities u
 # Indirizzi ruolo — lista + crea
 # =================================================================
 
-class RuoloIndirizziView(DomainAPIView):
+class RuoloIndirizziView(FigliDelRuoloAPIView):
     """GET lista indirizzi del ruolo con cascata, POST crea indirizzo per il ruolo."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "indirizzo")
@@ -161,7 +161,7 @@ class RuoloIndirizziView(DomainAPIView):
 # Indirizzo ruolo — dettaglio (PUT, PATCH, DELETE)
 # =================================================================
 
-class RuoloIndirizziTipiView(DomainAPIView):
+class RuoloIndirizziTipiView(FigliDelRuoloAPIView):
     """GET i tipi di indirizzo proponibili per il ruolo, o una sua istanza (picker)."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "indirizzo")
@@ -204,7 +204,7 @@ def _campi_copia_su_ruolo() -> dict[str, serializers.Field]:
     }
 
 
-class RuoloIndirizziCopiaView(DomainAPIView):
+class RuoloIndirizziCopiaView(FigliDelRuoloAPIView):
     """POST copia un indirizzo del ruolo in altri tipi («Copia come…»)."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "indirizzo")
@@ -226,7 +226,7 @@ class RuoloIndirizziCopiaView(DomainAPIView):
         )
 
 
-class RuoloIndirizziSoggettoCopiaView(DomainAPIView):
+class RuoloIndirizziSoggettoCopiaView(FigliDelRuoloAPIView):
     """POST copia un indirizzo del soggetto del ruolo sul ruolo («Copia come…»)."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "indirizzo")
@@ -250,7 +250,7 @@ class RuoloIndirizziSoggettoCopiaView(DomainAPIView):
         )
 
 
-class RuoloIndirizziDetailView(DomainAPIView):
+class RuoloIndirizziDetailView(FigliDelRuoloAPIView):
     """PUT sostituisce, PATCH aggiorna, DELETE elimina indirizzo del ruolo."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "indirizzo")

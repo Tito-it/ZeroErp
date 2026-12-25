@@ -61,13 +61,18 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
      sola.
    * **Chi prova le password a ripetizione** viene frenato: dopo alcuni errori dalla stessa
      macchina l'accesso da lì si sospende per qualche minuto, e oltre una soglia ogni nuovo tentativo
-     deve aspettare un po' di più. Il titolare, dalla sua macchina, può entrare lo stesso. Un nome
+     deve aspettare un po' di più. La sospensione vale solo per quella provenienza: il titolare,
+     dalla sua macchina, non ne è toccato. L'attesa crescente vale invece per tutti, titolare
+     compreso, fino a un tetto deciso in configurazione. Un nome
      utente che non esiste riceve le stesse risposte di uno che esiste: chi prova non scopre quali
      nomi sono veri. Il blocco vero e proprio di un account lo decide solo un amministratore, con un
      motivo.
-   * **La sessione** dura poco e si rinnova da sola finché si lavora; il «biglietto» che la rinnova
+   * **La sessione** si rinnova da sola finché si lavora, ma finisce comunque **12 ore dopo il
+     login**: poi si rientra con la password. Se un biglietto già usato torna indietro, vuol dire
+     che ne esiste una copia, e il programma chiude la sessione. Il «biglietto» che la rinnova
      sta in un cookie che il codice della pagina non può leggere. All'uscita il biglietto viene
-     annullato.
+     annullato. Se in quel momento il server non risponde, l'uscita non è avvenuta: il programma lo
+     dice e resta aperto, invece di mostrare il login come se la sessione fosse chiusa.
    * **Togliere l'accesso a qualcuno** ha effetto subito. Quando un amministratore spegne l'accesso
      di una persona a una porta, le sessioni aperte da quella porta si chiudono nello stesso
      momento, e gli inviti ancora in sospeso non valgono più. L'accesso tolto così **resta

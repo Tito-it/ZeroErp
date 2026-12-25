@@ -22,16 +22,38 @@ Indice test eseguiti:
 7) SessioneApertaTests.test_aperta_con_un_refresh_del_sid_non_bloccato
 8) SessioneApertaTests.test_chiusa_quando_i_refresh_del_sid_sono_bloccati
 9) SessioneApertaTests.test_sid_vuoto_non_e_una_sessione
+10) RefreshRiusatoTests.test_riuso_solo_oltre_la_tolleranza_e_a_sessione_aperta (S-3)
 """
 
 from __future__ import annotations
 
+from contextlib import nullcontext
+from datetime import UTC, datetime, timedelta
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
-from apps.core.services.revoca_token import blocca_token_sessioni, chiudi_sessione, sessione_aperta
+from django.utils import timezone
+
+from apps.core.services.revoca_token import (
+    TOLLERANZA_RIUSO_REFRESH,
+    blocca_token_sessioni,
+    chiudi_sessione,
+    refresh_riusato,
+    sessione_aperta,
+)
 
 _MOD = "apps.core.services.revoca_token"
+
+
+_FINE = datetime(2026, 12, 25, 20, 0, tzinfo=UTC)
+
+
+# Scopo: Spegne il lucchetto (una transazione sul DB): questi test non ne hanno
+#        uno. Il lucchetto vero lo prova `test_sessione_fine_e_riuso_db`.
+def _senza_lucchetto(test: TestCase) -> MagicMock:
+    patcher = patch(f"{_MOD}.lucchetto_sessioni", side_effect=lambda _u: nullcontext())
+    test.addCleanup(patcher.stop)
+    return patcher.start()
 
 
 def _ot(token_id: int, token: str) -> MagicMock:
@@ -42,6 +64,9 @@ def _ot(token_id: int, token: str) -> MagicMock:
 
 
 class BloccaTuttiTests(TestCase):
+
+    def setUp(self) -> None:
+        self.lucchetto = _senza_lucchetto(self)
 
     # 1) Con `vale_sid=None` non si decodifica: anche il token illeggibile
     #    viene bloccato, e quello gia' in blacklist conta ma non si riscrive.
@@ -62,6 +87,8 @@ class BloccaTuttiTests(TestCase):
         MockOutstanding.objects.filter.assert_called_once_with(user_id=42)
         scritti = MockBlacklisted.objects.bulk_create.call_args.args[0]
         self.assertEqual(len(scritti), 2)
+        # S-3: la revoca legge i token sotto il lucchetto della credenziale.
+        self.lucchetto.assert_called_once_with(42)
 
     # 2) ⛔ Una revoca fallita non e' «best-effort»: la copia della
     #    disattivazione operatore la ingoiava, e l'operatore disattivato
@@ -86,6 +113,9 @@ def _jwt(**claims) -> str:
 
 
 class BloccaVesteTests(TestCase):
+
+    def setUp(self) -> None:
+        _senza_lucchetto(self)
 
     # 3) D-5: spegnere una veste chiude le SUE sessioni. Il token di un'altra
     #    veste della stessa credenziale, quello senza claim e quello
@@ -158,19 +188,19 @@ class ChiudiSessioneTests(TestCase):
 class SessioneApertaTests(TestCase):
 
     def _token_vivi(self, MockOutstanding, vivi: list[tuple[int, str]]) -> None:
-        catena = MockOutstanding.objects.select_for_update.return_value.filter.return_value
-        catena.values_list.return_value = vivi
+        MockOutstanding.objects.filter.return_value.values_list.return_value = [
+            (i, t, _FINE) for i, t in vivi
+        ]
 
     # 7) Un refresh del sid, non scaduto e non bloccato: la sessione e' aperta.
-    #    I token si leggono FOR UPDATE.
+    #    La risposta e' quando finisce.
     @patch(f"{_MOD}.BlacklistedToken")
     @patch(f"{_MOD}.OutstandingToken")
     def test_aperta_con_un_refresh_del_sid_non_bloccato(self, MockOutstanding, MockBlacklisted):
         self._token_vivi(MockOutstanding, [(1, _jwt(sid="a")), (2, _jwt(sid="b"))])
         MockBlacklisted.objects.filter.return_value.values_list.return_value = [1]
 
-        self.assertTrue(sessione_aperta(42, "b"))
-        MockOutstanding.objects.select_for_update.assert_called_once_with()
+        self.assertEqual(sessione_aperta(42, "b"), _FINE)
 
     # 8) I refresh del sid sono tutti in blacklist (logout, cambio di veste gia'
     #    fatto): la sessione e' chiusa, anche se quella di un altro sid e' viva.
@@ -180,10 +210,34 @@ class SessioneApertaTests(TestCase):
         self._token_vivi(MockOutstanding, [(1, _jwt(sid="a")), (2, _jwt(sid="a")), (3, _jwt(sid="b"))])
         MockBlacklisted.objects.filter.return_value.values_list.return_value = [1, 2]
 
-        self.assertFalse(sessione_aperta(42, "a"))
+        self.assertIsNone(sessione_aperta(42, "a"))
 
     # 9) Senza sid non c'e' una sessione da cercare: niente query.
     @patch(f"{_MOD}.OutstandingToken")
     def test_sid_vuoto_non_e_una_sessione(self, MockOutstanding):
-        self.assertFalse(sessione_aperta(42, ""))
-        MockOutstanding.objects.select_for_update.assert_not_called()
+        self.assertIsNone(sessione_aperta(42, ""))
+        MockOutstanding.objects.filter.assert_not_called()
+
+
+class RefreshRiusatoTests(TestCase):
+
+    # 10) D-VS-2: un refresh ruotato da piu' della tolleranza, a sessione
+    #     aperta, e' un riuso. Entro la tolleranza (due schede insieme), a
+    #     sessione chiusa (logout, revoca) o mai ruotato, no.
+    @patch(f"{_MOD}.sessione_aperta")
+    @patch(f"{_MOD}.BlacklistedToken")
+    def test_riuso_solo_oltre_la_tolleranza_e_a_sessione_aperta(self, MockBlacklisted, aperta):
+        vecchio = TOLLERANZA_RIUSO_REFRESH + timedelta(seconds=5)
+        casi = (
+            ("ruotato da tempo, sessione aperta", vecchio, _FINE, True),
+            ("due schede insieme", timedelta(seconds=1), _FINE, False),
+            ("sessione chiusa", vecchio, None, False),
+            ("mai ruotato", None, _FINE, False),
+        )
+        primo = MockBlacklisted.objects.filter.return_value.values_list.return_value.first
+        for nome, eta, fine, atteso in casi:
+            with self.subTest(nome):
+                primo.return_value = None if eta is None else timezone.now() - eta
+                aperta.return_value = fine
+                self.assertIs(refresh_riusato(42, "a", "jti-1"), atteso)
+        MockBlacklisted.objects.filter.assert_called_with(token__jti="jti-1", token__user_id=42)

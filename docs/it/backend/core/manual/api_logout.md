@@ -65,6 +65,10 @@ Set-Cookie: zeroerp_refresh=""; expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0
 - Il cookie si cancella con lo stesso `Path` e `SameSite` con cui e' stato scritto (`cancella_refresh_cookie`), in ogni risposta 204: dopo il logout il browser non deve piu' portarlo
 - L'evento LOGOUT chiude logicamente la sessione: la CTE `list_sessioni_attive` filtra sessioni il cui ultimo evento e' LOGIN o REFRESH
 
+- ⭐ **Solo un 204 chiude la sessione** (2026-12-25): se la chiamata non riesce il cookie resta valido, e il
+  client non deve mostrare l'uscita come fatta. Nel frontend (`stores/auth.js`) la pagina resta dov'e' e
+  l'operatore legge che l'uscita non e' completata; un 401 vale come sessione gia' chiusa
+
 ## Dipendenze DB
 
 | Funzione/Tabella | Schema | Ruolo |

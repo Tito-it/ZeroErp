@@ -9,7 +9,9 @@
 #        di partenza (`fetch_ordinamento_lista`, BE25 (2) di brief-db-revisione-ui), la misura
 #        di partenza (`fetch_misura_lista`, BE10) e le colonne il cui vuoto si
 #        ordina come il massimo (`fetch_colonne_vuoto_massimo`,
-#        brief-db-lista-colonna-vuoto-in-ordine).
+#        brief-db-lista-colonna-vuoto-in-ordine) e i campi che la risposta non
+#        deve portare (`fetch_campi_bloccati`, S-9 di
+#        brief-be-fe-db-verifica-sicurezza-2026-12).
 #
 # ⚠️ Perche' sta in `apps/core/db/` e non in `apps/ui/db/`, dove il catalogo
 #        delle liste ha la sua sede naturale: il consumatore e'
@@ -148,6 +150,34 @@ def fetch_colonne_vuoto_massimo(lista_codice: str) -> frozenset[str]:
             " WHERE ld.codice = %s "
             "   AND lc.vuoto_ordinato_come_massimo "
             "   AND lc.campo_sorgente IS NOT NULL",
+            [lista_codice],
+        )
+        return frozenset(str(r[0]) for r in cursor.fetchall())
+
+
+# Scopo: i `campo_sorgente` delle colonne di una lista che l'utente CORRENTE ha
+#        a livello `BLOCCATO`: il permesso di colonna vale sul DATO, e il campo
+#        non parte dal server (D-VS-4, Tid 2026-12-25). Il livello lo dice
+#        `ui.fn_lista_colonne_livello`, la sola sede; utente e veste vengono
+#        dalla sessione, come in `ui.fn_lista_colonne_ricerca_full`.
+# ⚠️ Un campo che alimenta anche una colonna PERMESSA della stessa lista resta:
+#    l'utente quel dato lo vede comunque.
+# ⛔ `id` non esce mai da qui: e' la chiave tecnica con cui la riga si apre, non
+#    un'informazione. Nasconderla romperebbe la lista senza nascondere niente.
+def fetch_campi_bloccati(lista_codice: str) -> frozenset[str]:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT lc.campo_sorgente "
+            "  FROM ui.fn_lista_da_codice(%s) ld "
+            " CROSS JOIN LATERAL ui.fn_lista_colonne_livello( "
+            "         ld.id, "
+            "         script.fn_utente_di_sessione('lista_catalogo.fetch_campi_bloccati'), "
+            "         ui.fn_veste_corrente()) lv "
+            "  JOIN ui.lista_colonna lc ON lc.id = lv.colonna_id "
+            " WHERE lc.campo_sorgente IS NOT NULL "
+            "   AND lc.campo_sorgente <> 'id' "
+            " GROUP BY lc.campo_sorgente "
+            "HAVING bool_and(lv.livello_accesso = 'BLOCCATO')",
             [lista_codice],
         )
         return frozenset(str(r[0]) for r in cursor.fetchall())

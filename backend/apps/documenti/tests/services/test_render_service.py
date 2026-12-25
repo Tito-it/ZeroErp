@@ -52,6 +52,11 @@
 #  26. campo_di_pagina_mancante_ferma_il_render
 #  27. valore_di_pagina_non_identificatore_rifiutato
 #  28. [libreria vera] a3_orizzontale_vince_sull_at_page_del_template (R-BE-V2b)
+#  Il sorgente del template non esce dalla sandbox (verifica di sicurezza
+#  BE/FE, 2026-12-25):
+#  29. sorgente_che_risale_agli_interni_di_python_rifiutato (un caso per strada)
+#  30. sorgente_che_modifica_il_context_rifiutato
+#  31. costrutti_dei_template_standard_restano_ammessi
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -223,7 +228,7 @@ class RenderPdfGuardTests(TestCase):
 
 
 class RenderPdfJinjaTests(TestCase):
-    """Render Jinja: StrictUndefined + sintassi malformata + cicli."""
+    """Render Jinja: StrictUndefined + sintassi malformata + cicli + sandbox."""
 
     # 5. variabile mancante -> StrictUndefined solleva -> errore mappato.
     @patch("apps.documenti.services.render_service._render_with_weasyprint")
@@ -289,6 +294,66 @@ class RenderPdfJinjaTests(TestCase):
         self.assertNotIn("<link", html_arg)
         self.assertIn("&lt;link rel=&#34;attachment&#34;", html_arg)
         self.assertTrue(html_arg.startswith("<p>"))
+
+    # 29. Il SORGENTE del template lo scrive un utente (azione
+    #     `documenti_template_manage`): non deve poter risalire dagli oggetti
+    #     del motore o del context agli interni di Python, cioe' a `os` e
+    #     all'ambiente del processo. Un caso per ogni strada nota; ognuno
+    #     passava col motore non in sandbox (visto rosso prima della correzione).
+    @patch("apps.documenti.services.render_service._render_with_weasyprint")
+    def test_sorgente_che_risale_agli_interni_di_python_rifiutato(
+        self, mock_weasy
+    ) -> None:
+        strade = {
+            "globale del motore": "{{ cycler.__init__.__globals__ }}",
+            "globale del motore, per indice": "{{ lipsum['__globals__'] }}",
+            "classe di un valore": "{{ nome.__class__.__mro__ }}",
+            "classe via filtro attr": "{{ nome|attr('__class__') }}",
+            "metodo format": "{{ '{0.__class__}'.format(nome) }}",
+        }
+        for strada, sorgente in strade.items():
+            with self.subTest(strada=strada):
+                with self.assertRaises(ServiceError) as ctx:
+                    render_service.render_pdf(
+                        template_versione=_versione(html=sorgente),
+                        context={"nome": "x"},
+                        risolvi_asset=_nessun_asset,
+                    )
+                self.assertEqual(ctx.exception.code, "E_DOCUMENTI_RENDER_FAILED")
+        mock_weasy.assert_not_called()
+
+    # 30. Il template legge il context e non lo cambia: una lista o un
+    #     dizionario del builder restano quelli anche dopo il render.
+    @patch("apps.documenti.services.render_service._render_with_weasyprint")
+    def test_sorgente_che_modifica_il_context_rifiutato(self, mock_weasy) -> None:
+        righe = ["a"]
+        with self.assertRaises(ServiceError) as ctx:
+            render_service.render_pdf(
+                template_versione=_versione(html="{{ righe.append('b') }}"),
+                context={"righe": righe},
+                risolvi_asset=_nessun_asset,
+            )
+        self.assertEqual(ctx.exception.code, "E_DOCUMENTI_RENDER_FAILED")
+        self.assertEqual(righe, ["a"])
+        mock_weasy.assert_not_called()
+
+    # 31. La sandbox non toglie niente a cio' che i template standard usano:
+    #     attributi e chiavi dei dizionari, `.get()` (l'unico metodo chiamato
+    #     nei seed), condizioni, cicli con `loop`, filtri.
+    @patch("apps.documenti.services.render_service._render_with_weasyprint")
+    def test_costrutti_dei_template_standard_restano_ammessi(self, mock_weasy) -> None:
+        mock_weasy.return_value = b"PDF"
+        render_service.render_pdf(
+            template_versione=_versione(html=(
+                "{% if doc.get('numero') %}<h1>{{ doc.numero }}</h1>{% endif %}"
+                "{% for r in doc['righe'] %}<p>{{ loop.index }} "
+                "{{ r.descrizione|upper }} {{ r.get('nota', '-') }}</p>{% endfor %}"
+            )),
+            context={"doc": {"numero": "F-1", "righe": [{"descrizione": "vite"}]}},
+            risolvi_asset=_nessun_asset,
+        )
+        html_arg, _ = mock_weasy.call_args.args
+        self.assertEqual(html_arg, "<h1>F-1</h1><p>1 VITE -</p>")
 
 
 class RenderPdfWeasyPrintTests(TestCase):

@@ -29,7 +29,7 @@ from apps.config.sorgenti import (
 from apps.core.db._helpers import richiedi_codice_a_vocabolario
 from apps.core.services.fuso_aziendale import oggi_aziendale
 from apps.core.api.constants import DEFAULT_LIMIT, MAX_LIMIT
-from apps.core.services.payload_helpers import translate_db_errors
+from apps.core.services.payload_helpers import PayloadValidator, translate_db_errors
 from apps.core.services.capability_blob import capabilities_o_vuoto
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.list_helpers import (
@@ -1335,36 +1335,19 @@ def fn_riporta_attivita_da_emettere(
 #    elenco vuoto che passasse darebbe «zero attivita' riportate», cioe' un
 #    messaggio identico a quello di un'operazione riuscita che non aveva niente
 #    da fare — la stessa forma di silenzio che questo cantiere sta chiudendo.
+# Dedup: due volte lo stesso id e' la stessa riga, e la madre lo tratterebbe una
+# volta sola, ma il conteggio a video direbbe un numero diverso da quello che si
+# e' spuntato.
 def _valida_ids_riporto(ids: object, *, function_name: str) -> list[int]:
-    ErrorManager.require(
-        isinstance(ids, list) and len(ids) > 0,
-        code="E_VENDITE_VALIDATION",
-        message="Selezionare almeno un'attivita' da riportare.",
-        detail="attivita_fatturabili_ids deve essere una lista non vuota.",
-        context={"field": "attivita_fatturabili_ids"},
+    return PayloadValidator(validation_code="E_VENDITE_VALIDATION").interi_positivi(
+        ids, campo="attivita_fatturabili_ids",
+        vuota="Selezionare almeno un'attivita' da riportare.",
+        non_valida="Elenco di attivita' non valido.",
+        massimo=MAX_ATTIVITA_RIPORTO,
+        troppi=f"Troppe attivita' selezionate (massimo {MAX_ATTIVITA_RIPORTO}).",
+        senza_doppi=True,
         function_name=function_name,
     )
-    assert isinstance(ids, list)
-    ErrorManager.require(
-        all(isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in ids),
-        code="E_VENDITE_VALIDATION",
-        message="Elenco di attivita' non valido.",
-        detail="Ogni elemento di attivita_fatturabili_ids deve essere un intero positivo.",
-        context={"field": "attivita_fatturabili_ids"},
-        function_name=function_name,
-    )
-    ErrorManager.require(
-        len(ids) <= MAX_ATTIVITA_RIPORTO,
-        code="E_VENDITE_VALIDATION",
-        message=f"Troppe attivita' selezionate (massimo {MAX_ATTIVITA_RIPORTO}).",
-        detail=f"Ricevute {len(ids)} attivita'.",
-        context={"field": "attivita_fatturabili_ids"},
-        function_name=function_name,
-    )
-    # Dedup con ordine preservato: due volte lo stesso id e' la stessa riga, e
-    # la madre lo tratterebbe una volta sola — ma il conteggio a video direbbe
-    # un numero diverso da quello che si e' spuntato.
-    return list(dict.fromkeys(ids))
 
 
 # Scopo: Elenco dei RESIDUI di un mese di competenza — le attivita' fatturabili

@@ -557,7 +557,7 @@ class ApiLottoTaskRuns(DomainAPIView):
                             "lotto_id": serializers.IntegerField(),
                             "count": serializers.IntegerField(),
                             "esclusi_count": serializers.IntegerField(),
-                            "task_runs": serializers.ListField(child=serializers.DictField()),
+                            "results": serializers.ListField(child=serializers.DictField()),
                         },
                     ),
                     "meta": serializers.DictField(required=False),

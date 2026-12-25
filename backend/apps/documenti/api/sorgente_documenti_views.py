@@ -379,9 +379,10 @@ def build_documenti_sorgente_views(
         def get(
             self, request: Request, sorgente_id: int, documento_id: int,
         ) -> JsonResponse:
-            _resolve_contesto(sorgente_id)
+            entity, sorgente_tipo_id = _resolve_contesto(sorgente_id)
             result = doc_service().list_documento_files(
                 request.user, int(documento_id),
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=int(entity["id"]),
             )
             return success_response(result)
 
@@ -406,10 +407,11 @@ def build_documenti_sorgente_views(
         def post(
             self, request: Request, sorgente_id: int, documento_id: int,
         ) -> JsonResponse:
-            _resolve_contesto(sorgente_id)
+            entity, sorgente_tipo_id = _resolve_contesto(sorgente_id)
             allegati = extract_allegati(request)
             result = doc_service().aggiungi_allegati(
                 request.user, int(documento_id), allegati,
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=int(entity["id"]),
             )
             return success_response(result)
 
@@ -418,17 +420,18 @@ def build_documenti_sorgente_views(
     class DocumentoFile(DomainAPIView):
         @extend_schema(responses={200: bytes})
         # Scopo: Download PDF persistito + emit evento `SCARICATO`. La path
-        #        nidifica l'id sorgente per coerenza URL ma il service applica
-        #        scope sul `documento_id`: defense-in-depth contro tampering
-        #        URL (documento di altra sorgente -> 404 unificato no leak).
+        #        nidifica l'id sorgente e il documento si legge DENTRO quella
+        #        sorgente (tipo e id nel WHERE del repository, S-4 della
+        #        verifica di sicurezza 2026-12-25): il permesso della rotta e'
+        #        quello della sorgente, e un documento di un'altra e' un 404.
         def get(
             self, request: Request, sorgente_id: int, documento_id: int,
         ) -> HttpResponse:
-            # Defense-in-depth: verifica che la sorgente esista e sia visibile.
-            _resolve_contesto(sorgente_id)
+            entity, sorgente_tipo_id = _resolve_contesto(sorgente_id)
 
             result = doc_service().download_documento(
                 request.user, int(documento_id),
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=int(entity["id"]),
             )
             response = HttpResponse(
                 result["pdf_bytes"], content_type=result["mime_type"],
@@ -454,9 +457,10 @@ def build_documenti_sorgente_views(
             documento_id: int,
             file_id: int,
         ) -> HttpResponse:
-            _resolve_contesto(sorgente_id)
+            entity, sorgente_tipo_id = _resolve_contesto(sorgente_id)
             result = doc_service().download_documento_file(
                 request.user, int(documento_id), int(file_id),
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=int(entity["id"]),
             )
             response = HttpResponse(
                 result["pdf_bytes"], content_type=result["mime_type"],
@@ -502,12 +506,13 @@ def build_documenti_sorgente_views(
         def get(
             self, request: Request, sorgente_id: int, documento_id: int,
         ) -> HttpResponse:
-            # Defense-in-depth come gli altri endpoint nested: la sorgente
-            # deve esistere ed essere visibile; lo scope vero e' sul documento.
-            _resolve_contesto(sorgente_id)
+            # Come gli altri endpoint nested: la sorgente deve esistere ed
+            # essere visibile, e il documento deve essere suo.
+            entity, sorgente_tipo_id = _resolve_contesto(sorgente_id)
 
             result = doc_service().ristampa_fedele(
                 request.user, int(documento_id),
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=int(entity["id"]),
             )
             response = HttpResponse(
                 result["pdf_bytes"], content_type=result["mime_type"],

@@ -668,20 +668,10 @@ def get_legami(commessa_id: int) -> dict[str, Any]:
 def _parse_ids_list(raw: object, *, field: str, function_name: str) -> list[int] | None:
     if raw is None:
         return None
-    valid = isinstance(raw, list) and len(raw) > 0 and all(
-        isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in raw
+    frase = f"{field} non valido."
+    return _V_TESTATA.interi_positivi(
+        raw, campo=field, vuota=frase, non_valida=frase, function_name=function_name,
     )
-    ErrorManager.require(
-        valid,
-        code="E_COMMESSA_VALIDATION",
-        message=f"{field} non valido.",
-        detail=f"{field}: lista non vuota di interi positivi, oppure omesso",
-        context={field: raw},
-        function_name=function_name,
-        log_to_db=True,
-    )
-    assert isinstance(raw, list)
-    return [int(v) for v in raw]
 
 
 # Scopo: Azione APPROVA sulle attivita' di una commessa (cockpit Fase A, A-1):

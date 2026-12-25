@@ -259,7 +259,7 @@ class SoggettiService:
     #        vuota. ⛔ Senza default: chi serve la scheda (la view, il tool
     #        dell'AI) deve dire per chi la legge, o i figli escono a tutti.
     def get_soggetto(
-        self, soggetto_id: str, emittente_ids: list[int] | None = None,
+        self, soggetto_id: str, emittente_ids: list[int] | None,
         *, figli_bloccati: Collection[Oggetto],
     ) -> dict[str, Any]:
         soggetto = require_found(self._repo.get_soggetto(soggetto_id), "Soggetto non trovato.")
@@ -1009,9 +1009,23 @@ class SoggettiService:
     # Ruoli
     # =================================================================
 
+    # Scopo: Il cancello dei FIGLI di un ruolo (contatti, indirizzi, conti):
+    #        `E_ANAG_NOT_FOUND` se il ruolo non esiste o non e' visibile dagli
+    #        emittenti dati (None = tutti). Una risposta sola per i due casi:
+    #        distinguerli direbbe che il ruolo esiste altrove.
+    def richiedi_ruolo_in_perimetro(
+        self, soggetto_ruolo_id: int, emittente_ids: list[int] | None,
+    ) -> None:
+        ErrorManager.require(
+            self._repo.ruolo_in_perimetro(soggetto_ruolo_id, emittente_ids),
+            code=E_ANAG_NOT_FOUND,
+            message="Ruolo non trovato.",
+            context={"soggetto_ruolo_id": soggetto_ruolo_id},
+        )
+
     # Scopo: Lista ruoli di un soggetto con filtro scope emittente su CL.
     def get_soggetto_ruoli(
-        self, soggetto_id: str, emittente_ids: list[int] | None = None,
+        self, soggetto_id: str, emittente_ids: list[int] | None,
     ) -> list[dict[str, Any]]:
         self._require_soggetto_exists(soggetto_id)
         return self._repo.get_soggetto_ruoli(soggetto_id, emittente_ids)

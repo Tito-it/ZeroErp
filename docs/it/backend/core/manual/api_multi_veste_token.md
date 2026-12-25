@@ -123,7 +123,7 @@ Senza cookie (o con cookie vuoto) → 401 `E_AUTHENTICATION_FAILED`
 
 ```http
 HTTP/1.1 200 OK
-Set-Cookie: zeroerp_refresh=eyJhbGciOi...; HttpOnly; Max-Age=86400; Path=/api/v1/; SameSite=Strict; Secure
+Set-Cookie: zeroerp_refresh=eyJhbGciOi...; HttpOnly; Max-Age=43200; Path=/api/v1/; SameSite=Strict; Secure
 ```
 
 ```json
@@ -274,7 +274,8 @@ Autenticati col Bearer, su qualunque porta. La porta è quella della veste del t
   ⛔ Il cambio parte solo da una sessione **aperta** (`sessione_aperta`, sotto lock
   nella stessa transazione): l'access di una sessione chiusa (logout, un cambio già
   fatto) vale fino alla scadenza, ma qui risponde 404 `E_SESSIONE_NOT_FOUND` e non
-  apre niente. Un secondo invio dello stesso cambio, quindi, non lascia aperta una
+  apre niente. La sessione nuova **finisce quando finiva quella di prima**: il cambio
+  non chiede la password, e non la allunga. Un secondo invio dello stesso cambio, quindi, non lascia aperta una
   sessione in più; la `Idempotency-Key` da sola non lo garantisce (la base ne
   controlla la presenza, il client ne genera una per chiamata).
 
@@ -282,7 +283,7 @@ Autenticati col Bearer, su qualunque porta. La porta è quella della veste del t
 
 ```http
 HTTP/1.1 200 OK
-Set-Cookie: zeroerp_refresh=eyJhbGciOi...; HttpOnly; Max-Age=86400; Path=/api/v1/; SameSite=Strict; Secure
+Set-Cookie: zeroerp_refresh=eyJhbGciOi...; HttpOnly; Max-Age=43200; Path=/api/v1/; SameSite=Strict; Secure
 ```
 
 ```json
@@ -295,7 +296,19 @@ Il nuovo refresh e' rotato (`SIMPLE_JWT.ROTATE_REFRESH_TOKENS=True`), il
 vecchio blacklistato (`BLACKLIST_AFTER_ROTATION=True`), e torna nel
 `Set-Cookie` al posto del precedente. I claim custom (`identita_id`,
 `ruolo_applicativo`, `sid`, `emittente_attivo_id`) sono **preservati** nel
-nuovo refresh (SimpleJWT ruota solo `jti/exp/iat`). La validazione (firma,
+nuovo refresh.
+
+- ⭐ **La sessione finisce 12 ore dopo il login** (D-VS-2, 2026-12-25): il successore
+  eredita l'`exp` del refresh presentato (`RefreshDiSessione`), cambiano solo `jti` e
+  `iat`. L'ultimo access può superarla di 10 minuti.
+- ⛔ **Rinnovo e revoca si mettono in fila** (`lucchetto_sessioni`, la riga `auth_user`
+  della credenziale): una revoca concorrente blocca anche il successore.
+- ⛔ **Un refresh già ruotato che torna indietro** è 401. Oltre 10 secondi dalla rotazione
+  (`TOLLERANZA_RIUSO_REFRESH`, due schede che rinnovano insieme) e a sessione ancora aperta
+  **chiude la sessione**: riga `LOGOUT` con `dettaglio.motivo = RIUSO_REFRESH` e warning
+  `security.refresh_riusato`.
+
+La validazione (firma,
 scadenza, blacklist, rotazione) e' quella di `TokenViewBase.post`, col refresh
 preso dal cookie (`AuditTokenRefreshView._rinnova`).
 
@@ -313,7 +326,7 @@ building block `apps/core/api/refresh_cookie.py`.
 | `SameSite` | `Strict`                                                                                        |
 | `Path`     | `/api/v1/` — il refresh serve anche a logout, cambio password e cambio emittente attivo, che stanno fuori da `/token/` |
 | `Secure`   | setting `REFRESH_COOKIE_SECURE` (segue `SESSION_COOKIE_SECURE`: attivo fuori da `DEBUG`)       |
-| `Max-Age`  | `SIMPLE_JWT.REFRESH_TOKEN_LIFETIME` (1 giorno): il cookie non sopravvive al token che porta    |
+| `Max-Age`  | `SIMPLE_JWT.REFRESH_TOKEN_LIFETIME` (12 ore) contate dal rinnovo; il token dentro scade con la sessione |
 
 Lo scrivono login e refresh dei tre canali, il cambio password e il cambio
 emittente attivo; lo legge il logout, che lo cancella

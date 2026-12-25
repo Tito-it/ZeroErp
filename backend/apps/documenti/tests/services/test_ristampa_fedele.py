@@ -45,6 +45,7 @@ from apps.documenti.services.document_generation_service import (
     DocumentGenerationService,
 )
 from apps.documenti.tests.services.generazione_fakes import (
+    SORGENTE,
     make_user,
     patch_render,
     patch_scope,
@@ -127,7 +128,7 @@ class RistampaFedeleTests(SimpleTestCase):
         })
         with patch_scope(), _patch_atomic(), patch_render(_PDF) as mock_render, \
                 patch.object(DocumentGenerationService, "_risolutore_asset") as mock_ris:
-            result = svc.ristampa_fedele(make_user(), 99)
+            result = svc.ristampa_fedele(make_user(), 99, **SORGENTE)
 
         # Gli asset: quelli dell'emittente del DOCUMENTO, anche se oggi scaduti
         # o disattivati (sono immutabili: il codice_interno indica il file di
@@ -163,7 +164,7 @@ class RistampaFedeleTests(SimpleTestCase):
             with patch(
                 "apps.documenti.services.document_generation_service.get_builder_del_template",
             ) as mock_builder:
-                svc.ristampa_fedele(make_user(), 99)
+                svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         mock_builder.assert_not_called()
 
     # 2. Non e' un'emissione: nessuna riga nuova, nessun file, nessun
@@ -174,7 +175,7 @@ class RistampaFedeleTests(SimpleTestCase):
             "get_versione_by_id": _versione_pinnata(),
         })
         with patch_scope(), _patch_atomic(), patch_render(_PDF):
-            svc.ristampa_fedele(make_user(), 99)
+            svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         repo.create_documento_generato.assert_not_called()
         repo.create_documento_generato_file.assert_not_called()
         repo.next_progressivo_sorgente.assert_not_called()
@@ -186,7 +187,7 @@ class RistampaFedeleTests(SimpleTestCase):
             "get_versione_by_id": _versione_pinnata(),
         })
         with patch_scope(), _patch_atomic(), patch_render(_PDF):
-            result = svc.ristampa_fedele(make_user(), 99)
+            result = svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         self.assertTrue(result["pdf_hash_match"])
         self.assertEqual(result["pdf_hash_ristampa"], _PDF_HASH)
         evento = repo.emit_evento_documento.call_args.args[0]
@@ -201,7 +202,7 @@ class RistampaFedeleTests(SimpleTestCase):
             "get_versione_by_id": _versione_pinnata(),
         })
         with patch_scope(), _patch_atomic(), patch_render(_PDF):
-            result = svc.ristampa_fedele(make_user(), 99)
+            result = svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         self.assertFalse(result["pdf_hash_match"])
         self.assertEqual(result["pdf_hash_atteso"], "f" * 64)
         self.assertEqual(result["pdf_hash_ristampa"], _PDF_HASH)
@@ -221,7 +222,7 @@ class RistampaFedeleTests(SimpleTestCase):
             "get_versione_by_id": _versione_pinnata(),
         })
         with patch_scope(), _patch_atomic(), patch_render(_PDF):
-            result = svc.ristampa_fedele(make_user(), 99)
+            result = svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         self.assertFalse(result["template_hash_match"])
         self.assertTrue(result["pdf_hash_match"])
 
@@ -233,7 +234,7 @@ class RistampaFedeleTests(SimpleTestCase):
         })
         with patch_scope([11]), patch_render(_PDF) as mock_render:
             with self.assertRaises(ServiceError) as ctx:
-                svc.ristampa_fedele(make_user(), 999)
+                svc.ristampa_fedele(make_user(), 999, **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")
         mock_render.assert_not_called()
         repo.emit_evento_documento.assert_not_called()
@@ -246,7 +247,7 @@ class RistampaFedeleTests(SimpleTestCase):
         })
         with patch_scope(), patch_render(_PDF) as mock_render:
             with self.assertRaises(ServiceError) as ctx:
-                svc.ristampa_fedele(make_user(), 99)
+                svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_VALIDATION")
         mock_render.assert_not_called()
         repo.get_versione_by_id.assert_not_called()
@@ -260,7 +261,7 @@ class RistampaFedeleTests(SimpleTestCase):
         })
         with patch_scope(), patch_render(_PDF) as mock_render:
             with self.assertRaises(ServiceError) as ctx:
-                svc.ristampa_fedele(make_user(), 99)
+                svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")
         mock_render.assert_not_called()
 
@@ -274,7 +275,7 @@ class RistampaFedeleTests(SimpleTestCase):
         })
         with patch_scope(), patch_render(_PDF) as mock_render:
             with self.assertRaises(ServiceError) as ctx:
-                svc.ristampa_fedele(make_user(), 99)
+                svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_VALIDATION")
         mock_render.assert_not_called()
 
@@ -286,7 +287,7 @@ class RistampaFedeleTests(SimpleTestCase):
             "get_versione_by_id": _versione_pinnata(),
         })
         with patch_scope(), _patch_atomic(), patch_render(_PDF):
-            svc.ristampa_fedele(make_user(user_id=42), 99)
+            svc.ristampa_fedele(make_user(user_id=42), 99, **SORGENTE)
         repo.emit_evento_documento.assert_called_once()
         evento = repo.emit_evento_documento.call_args.args[0]
         self.assertEqual(evento["evento_tipo"], "RISTAMPA_FEDELE")
@@ -307,21 +308,21 @@ class RistampaFedeleTests(SimpleTestCase):
         })
         repo.emit_evento_documento.side_effect = RuntimeError("check violation")
         with patch_scope(), _patch_atomic(), patch_render(_PDF):
-            result = svc.ristampa_fedele(make_user(), 99)
+            result = svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         self.assertEqual(result["pdf_bytes"], _PDF)
 
     # 12. Utente non autenticato -> validazione, niente lettura.
     def test_ristampa_anon_user_raises_validation(self) -> None:
         svc, repo, _, _ = service_with_mocks()
         with self.assertRaises(ServiceError):
-            svc.ristampa_fedele(make_user(is_authenticated=False), 99)
+            svc.ristampa_fedele(make_user(is_authenticated=False), 99, **SORGENTE)
         repo.get_documento_generato_snapshot.assert_not_called()
 
     # 13. Guard input: id non positivo -> errore prima di qualunque round-trip.
     def test_ristampa_input_guard_id_non_positivo(self) -> None:
         svc, repo, _, _ = service_with_mocks()
         with self.assertRaises(ServiceError):
-            svc.ristampa_fedele(make_user(), 0)
+            svc.ristampa_fedele(make_user(), 0, **SORGENTE)
         repo.get_documento_generato_snapshot.assert_not_called()
 
     # 14. Una versione OBSOLETA e' AMMESSA: e' il caso normale della ristampa
@@ -337,7 +338,7 @@ class RistampaFedeleTests(SimpleTestCase):
             "get_versione_by_id": versione,
         })
         with patch_scope(), _patch_atomic(), patch_render(_PDF):
-            result = svc.ristampa_fedele(make_user(), 99)
+            result = svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         self.assertEqual(result["versione_stato"], "OBSOLETA")
         self.assertTrue(result["template_hash_match"])
 
@@ -367,7 +368,7 @@ class RistampaFedeleTests(SimpleTestCase):
             "get_versione_by_id": oggi,
         })
         with patch_scope(), _patch_atomic(), patch_render(_PDF):
-            result = svc.ristampa_fedele(make_user(), 99)
+            result = svc.ristampa_fedele(make_user(), 99, **SORGENTE)
         self.assertFalse(result["template_hash_match"])
 
 

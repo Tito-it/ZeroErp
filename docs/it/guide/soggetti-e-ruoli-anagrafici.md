@@ -647,6 +647,11 @@ nominano un emittente parlano dell'emittente stesso, non del soggetto:
 `categorie_clienti_listini` (il listino di una categoria presso un emittente) e `resellers` (il
 reseller di un'azienda: lo stesso soggetto ha una riga per ogni azienda con cui lavora).
 
+⭐ **Contatti, indirizzi e conti bancari di un ruolo seguono il ruolo.** Chi non vede il cliente non
+ne vede né ne scrive i figli: la risposta è «Ruolo non trovato.», la stessa di un ruolo che non
+esiste. Il ruolo cliente si vede quando è visibile **un suo billing account**, anche prima che il
+cliente nasca (la fase del preventivo); gli altri ruoli si vedono da ogni emittente.
+
 Come nasce un emittente (il ruolo `EF` di un soggetto con partita IVA, la sigla, il regime
 fiscale) e come gli si assegnano gli operatori lo spiega [Gli emittenti fiscali](/guide/emittenti-fiscali).
 

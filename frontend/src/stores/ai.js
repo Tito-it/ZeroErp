@@ -8,11 +8,10 @@
 //        sopravviveva al logout causando leak cross-user sullo stesso
 //        browser.
 //
-//        API esposta identica al vecchio composable (messages, loading,
-//        pendingConfirmation, sendMessage, confirmOperation, cancelOperation,
-//        executeAction, clearConversation): i consumer (AiAssistantDrawer.vue)
-//        devono solo sostituire l'import + usare storeToRefs per gli state
-//        reattivi.
+//        ⛔ Una proposta di scrittura sta nel MESSAGGIO che la mostra
+//        (`msg.conferme`), e «Conferma» manda il suo identificativo: con due
+//        proposte aperte si esegue quella che l'utente ha davanti (S-8 di
+//        brief-be-fe-db-verifica-sicurezza-2026-12).
 
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
@@ -33,7 +32,6 @@ function cleanResponse(text) {
 export const useAiStore = defineStore('ai', () => {
   const conversationId = ref(null)
   const messages = ref([])
-  const pendingConfirmation = ref(null)
 
   // useApiHandler espone un ref `loading` locale: lo proxiamo come
   // ref dello store cosi' i consumer hanno un loading coerente con
@@ -49,22 +47,26 @@ export const useAiStore = defineStore('ai', () => {
 
     conversationId.value = data.conversation_id
 
-    const confirmAction = (data.actions || []).find(a => a.type === 'confirm')
-    if (confirmAction) {
-      pendingConfirmation.value = {
-        confirmationId: confirmAction.confirmation_id,
-        summary: confirmAction.label,
-      }
-    }
-
     messages.value.push({
       role: 'assistant',
       content: cleanResponse(data.response),
       actions: (data.actions || []).filter(a => a.type !== 'confirm'),
       toolsUsed: data.tools_used || [],
       hasMore: data.has_more || false,
-      pendingConfirmation: confirmAction ? pendingConfirmation.value : null,
+      conferme: (data.actions || [])
+        .filter(a => a.type === 'confirm')
+        .map(a => ({ confirmationId: a.confirmation_id, summary: a.label })),
     })
+  }
+
+  // Scopo: toglie dalla chat una proposta a cui si e' risposto. Si toglie
+  //        PRIMA della chiamata: il server la consuma una volta sola.
+  function _togliProposta(confirmationId) {
+    for (const msg of messages.value) {
+      if (msg.conferme) {
+        msg.conferme = msg.conferme.filter(c => c.confirmationId !== confirmationId)
+      }
+    }
   }
 
   // Scopo: invia un messaggio all'assistente AI e aggiorna la conversazione.
@@ -80,29 +82,29 @@ export const useAiStore = defineStore('ai', () => {
     _handleResponse(data)
   }
 
-  // Scopo: conferma un'operazione in scrittura pendente.
-  async function confirmOperation() {
-    if (!pendingConfirmation.value || !conversationId.value) return
+  // Scopo: conferma UNA proposta di scrittura, quella col suo identificativo.
+  async function confirmOperation(confirmationId) {
+    if (!confirmationId || !conversationId.value) return
 
+    _togliProposta(confirmationId)
     messages.value.push({ role: 'user', content: 'Confermo l\'operazione.' })
 
     const data = await execute(
-      () => queryAI('__confirm__', conversationId.value),
+      () => queryAI('__confirm__', conversationId.value, confirmationId),
       { silent: true }
     )
-    pendingConfirmation.value = null
     _handleResponse(data)
   }
 
-  // Scopo: annulla un'operazione in scrittura pendente (pulisce anche il backend).
-  async function cancelOperation() {
-    if (conversationId.value) {
-      await execute(
-        () => queryAI('__cancel__', conversationId.value),
-        { silent: true }
-      )
-    }
-    pendingConfirmation.value = null
+  // Scopo: annulla UNA proposta di scrittura (pulisce anche il backend).
+  async function cancelOperation(confirmationId) {
+    if (!confirmationId || !conversationId.value) return
+
+    _togliProposta(confirmationId)
+    await execute(
+      () => queryAI('__cancel__', conversationId.value, confirmationId),
+      { silent: true }
+    )
     messages.value.push({
       role: 'assistant',
       content: 'Operazione annullata.',
@@ -120,7 +122,6 @@ export const useAiStore = defineStore('ai', () => {
   function clearConversation() {
     conversationId.value = null
     messages.value = []
-    pendingConfirmation.value = null
   }
 
   return {
@@ -128,7 +129,6 @@ export const useAiStore = defineStore('ai', () => {
     conversationId,
     messages,
     loading,
-    pendingConfirmation,
     // actions
     sendMessage,
     confirmOperation,

@@ -9,6 +9,8 @@
 #        credenziale, il refresh di una veste spenta e lo spegnimento di una
 #        veste (operatore, portale, shop). Accanto, `sessione_aperta`: la
 #        stessa lettura dei token, per sapere se una sessione e' ancora viva;
+#        `lucchetto_sessioni`, che mette in fila rinnovi e revoche;
+#        `refresh_riusato`, il refresh gia' ruotato che torna indietro;
 #        e `chiudi_sessione`: la revoca di UNA sessione con la sua riga LOGOUT.
 #
 # ⭐ Portato qui da `core/api/sessioni_view.py` il 2026-09-26: il giro esisteva
@@ -23,10 +25,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import datetime, timedelta
 from typing import Any
 
 import jwt
+from django.contrib.auth.models import User
+from django.db import transaction
 from django.utils import timezone
 from rest_framework_simplejwt.token_blacklist.models import (
     BlacklistedToken,
@@ -36,6 +42,29 @@ from rest_framework_simplejwt.token_blacklist.models import (
 from apps.core.services import session_audit_service
 from apps.core.services.auth_constants import JWT_CLAIM_IDENTITA_ID, JWT_CLAIM_SID
 from apps.core.services.request_context import richiesta_django
+
+
+# Un refresh gia' ruotato, ripresentato entro questi secondi, non e' un riuso:
+# sono due schede che rinnovano insieme (D-VS-2, Tid, 2026-12-25).
+TOLLERANZA_RIUSO_REFRESH = timedelta(seconds=10)
+
+
+# Scopo: ⭐ Il lucchetto delle sessioni di una credenziale: una transazione che
+#        tiene la sua riga `auth_user`. Chi RINNOVA e chi REVOCA passano di qui,
+#        e si mettono in fila (2026-12-25, S-3 di
+#        brief-be-fe-db-verifica-sicurezza-2026-12): fino a quel giorno un
+#        rinnovo nell'istante di una revoca emetteva un successore che la
+#        revoca non aveva letto, e la sessione restava viva.
+# ⚠️ La riga dell'utente e non i suoi token: il successore di una rotazione e'
+#    una riga NUOVA, e un lucchetto sulle righe lette non la vede nascere.
+# ⚠️ `no_key`: un INSERT che riferisce l'utente (audit, eventi) non deve
+#    aspettare un rinnovo.
+# ⛔ Lo stato si legge DOPO il lucchetto, dentro il blocco.
+@contextmanager
+def lucchetto_sessioni(user_id: int) -> Iterator[None]:
+    with transaction.atomic():
+        list(User.objects.select_for_update(no_key=True).filter(pk=user_id).values_list("pk"))
+        yield
 
 
 # Scopo: blocca i token JWT delle sessioni scelte da `vale_sid` (con `None`:
@@ -80,6 +109,16 @@ def blocca_token_sessioni(
     *,
     identita_id: int | None = None,
 ) -> int:
+    with lucchetto_sessioni(user_id):
+        return _blocca_token(user_id, vale_sid, identita_id)
+
+
+# Scopo: Il corpo di `blocca_token_sessioni`, sotto il lucchetto.
+def _blocca_token(
+    user_id: int,
+    vale_sid: Callable[[str], bool] | None,
+    identita_id: int | None,
+) -> int:
     gia_bloccati = set(
         BlacklistedToken.objects.filter(token__user_id=user_id).values_list(
             "token_id", flat=True
@@ -117,28 +156,27 @@ def blocca_token_sessioni(
 #        (logout, cambio di veste gia' fatto) vale fino alla sua scadenza, e
 #        senza questa domanda potrebbe aprire una sessione nuova, cioe' un
 #        refresh lungo da un access breve.
-# ⛔ Va chiamata DENTRO la transazione che poi chiude la sessione: i refresh
-#    dell'utente si leggono `FOR UPDATE`, cosi' due richieste concorrenti sulla
-#    stessa sessione si mettono in fila e la seconda la trova gia' chiusa. Per
-#    questo i bloccati si leggono DOPO il lock, in una query loro: una
-#    sottoquery nella stessa SELECT guarderebbe la fotografia di prima
-#    dell'attesa.
-def sessione_aperta(user_id: int, sid: str) -> bool:
+#        Risponde con la FINE della sessione (la scadenza dei suoi refresh, che
+#        la rotazione non sposta: `RefreshDiSessione`), o None se e' chiusa.
+# ⛔ Va chiamata dentro `lucchetto_sessioni`, nella transazione che poi chiude
+#    la sessione: due richieste concorrenti sulla stessa sessione si mettono in
+#    fila, e la seconda la trova gia' chiusa.
+def sessione_aperta(user_id: int, sid: str) -> datetime | None:
     if not sid:
-        return False
+        return None
     vivi = list(
-        OutstandingToken.objects.select_for_update()
+        OutstandingToken.objects
         .filter(user_id=user_id, expires_at__gt=timezone.now())
-        .values_list("id", "token")
+        .values_list("id", "token", "expires_at")
     )
     if not vivi:
-        return False
+        return None
     bloccati = set(
-        BlacklistedToken.objects.filter(token_id__in=[i for i, _ in vivi]).values_list(
+        BlacklistedToken.objects.filter(token_id__in=[i for i, _, _ in vivi]).values_list(
             "token_id", flat=True
         )
     )
-    for token_id, token in vivi:
+    for token_id, token, fine in vivi:
         if token_id in bloccati:
             continue
         try:
@@ -146,8 +184,27 @@ def sessione_aperta(user_id: int, sid: str) -> bool:
         except jwt.PyJWTError:
             continue
         if str(payload.get(JWT_CLAIM_SID, "") or "") == sid:
-            return True
-    return False
+            return fine
+    return None
+
+
+# Scopo: Il refresh `jti` e' gia' stato ruotato, e la sua sessione e' ancora
+#        aperta? Allora lo stesso refresh e' in due mani, e una delle due non e'
+#        il titolare: chi chiama chiude la sessione (D-VS-2, Tid, 2026-12-25).
+# ⚠️ Entro `TOLLERANZA_RIUSO_REFRESH` dalla rotazione la risposta e' no: il
+#    refresh viene comunque rifiutato (e' in blacklist), la sessione resta.
+# ⚠️ Un refresh in blacklist perche' la sessione e' stata CHIUSA (logout,
+#    revoca) non e' un riuso: la sessione non e' aperta.
+# ⛔ Va chiamata dentro `lucchetto_sessioni`.
+def refresh_riusato(user_id: int, sid: str, jti: str) -> bool:
+    ruotato_at = (
+        BlacklistedToken.objects.filter(token__jti=jti, token__user_id=user_id)
+        .values_list("blacklisted_at", flat=True)
+        .first()
+    )
+    if ruotato_at is None or timezone.now() - ruotato_at <= TOLLERANZA_RIUSO_REFRESH:
+        return False
+    return sessione_aperta(user_id, sid) is not None
 
 
 # Scopo: Chiude UNA sessione dell'utente: i refresh del `sid` in blacklist

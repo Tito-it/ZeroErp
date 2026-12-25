@@ -177,7 +177,9 @@ accesso** specifico per profilo accesso:
 * `TUTTO` → la colonna è visibile, personalizzabile ed esportabile
 * `LETTURA` → la colonna è visibile a video ma **non esce nell'export**
 * `BLOCCATO` → la colonna è completamente nascosta: non arriva alla lista, non appare
-  nella modale di personalizzazione, non esce nell'export e la ricerca libera non ci cerca
+  nella modale di personalizzazione, non esce nell'export e la ricerca libera non ci cerca.
+  Il valore **non parte dal server**: non è solo nascosto a video. Vale per le righe della lista;
+  la scheda dell'entità segue i permessi di area e di oggetto
 
 Senza permessi la colonna vale `TUTTO`, tranne le colonne `sensibile`, che senza un
 permesso valgono `BLOCCATO`: per loro il permesso è un **lasciapassare** (si concede

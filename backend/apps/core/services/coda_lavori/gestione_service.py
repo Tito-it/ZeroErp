@@ -41,7 +41,7 @@ from apps.core.services.coda_lavori.repository import (
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.fan_out import run_fan_out
 from apps.core.services.list_helpers import validate_order_params, pagina_con_totale
-from apps.core.services.payload_helpers import translate_db_errors
+from apps.core.services.payload_helpers import PayloadValidator, translate_db_errors
 from apps.core.services.permissions_resolver import PermissionResolver
 from apps.core.services.processi import (
     PROCESSO_DRAINA_CODA_LAVORI,
@@ -548,33 +548,15 @@ def _guard_archiviazione(user: Any) -> None:
 #    come una riga sola, ma il conteggio che torna a video direbbe un numero
 #    diverso da quello che l'operatore ha spuntato.
 def _valida_ids_archiviazione(ids: object, *, function_name: str) -> list[int]:
-    ErrorManager.require(
-        isinstance(ids, list) and len(ids) > 0,
-        code=E_VALIDATION_INPUT,
-        message="Selezionare almeno una riga.",
-        detail="`ids` deve essere una lista non vuota.",
-        context={"field": "ids"},
+    return PayloadValidator(validation_code=E_VALIDATION_INPUT).interi_positivi(
+        ids, campo="ids",
+        vuota="Selezionare almeno una riga.",
+        non_valida="Elenco di righe non valido.",
+        massimo=MAX_RIGHE_ARCHIVIAZIONE,
+        troppi=f"Troppe righe selezionate (massimo {MAX_RIGHE_ARCHIVIAZIONE}).",
+        senza_doppi=True,
         function_name=function_name,
     )
-    assert isinstance(ids, list)
-    ErrorManager.require(
-        all(isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in ids),
-        code=E_VALIDATION_INPUT,
-        message="Elenco di righe non valido.",
-        detail="Ogni elemento di `ids` deve essere un intero positivo.",
-        context={"field": "ids"},
-        function_name=function_name,
-    )
-    ErrorManager.require(
-        len(ids) <= MAX_RIGHE_ARCHIVIAZIONE,
-        code=E_VALIDATION_INPUT,
-        message=f"Troppe righe selezionate (massimo {MAX_RIGHE_ARCHIVIAZIONE}).",
-        detail=f"Ricevute {len(ids)} righe.",
-        context={"field": "ids"},
-        function_name=function_name,
-    )
-    # Dedup con ordine preservato: le chiavi di un dict tengono l'ordine.
-    return list(dict.fromkeys(ids))
 
 
 # Scopo: il giro di archiviazione su N righe, comune alle due code — l'unica

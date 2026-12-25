@@ -15,10 +15,10 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import serializers
 from rest_framework.request import Request
 
-from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.success_responses import success_response
 from apps.core.api.payload_validators import corpo_oggetto, qp_int_optional
+from apps.anagrafiche.api.figli_ruolo import FigliDelRuoloAPIView
 from apps.anagrafiche.services.soggetti_service import SoggettiService
 
 
@@ -26,7 +26,7 @@ from apps.anagrafiche.services.soggetti_service import SoggettiService
 # Contatti ruolo — lista + crea
 # =================================================================
 
-class RuoloContattiView(DomainAPIView):
+class RuoloContattiView(FigliDelRuoloAPIView):
     """GET lista contatti del ruolo, POST crea contatto per il ruolo."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "contatto")
@@ -77,7 +77,7 @@ class RuoloContattiView(DomainAPIView):
 # Contatto ruolo — dettaglio (PATCH, DELETE)
 # =================================================================
 
-class RuoloContattiDetailView(DomainAPIView):
+class RuoloContattiDetailView(FigliDelRuoloAPIView):
     """PATCH aggiorna, DELETE elimina contatto del ruolo."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "contatto")
@@ -111,7 +111,7 @@ class RuoloContattiDetailView(DomainAPIView):
 # Contatto ruolo — predefinito (POST, azione)
 # =================================================================
 
-class RuoloContattoPredefinitoView(DomainAPIView):
+class RuoloContattoPredefinitoView(FigliDelRuoloAPIView):
     """POST rende il contatto del ruolo il predefinito del suo contesto."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "contatto")

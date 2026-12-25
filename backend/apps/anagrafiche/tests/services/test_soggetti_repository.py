@@ -51,7 +51,7 @@ class SoggettiRepositoryListRuoliTests(TestCase):
         ruoli_str = '[{"soggetto_ruolo_id": 1, "codice": "CL", "descrizione": "Cliente"}]'
         _mock_cursor_with_row(mocked_factory, ruoli_str)
 
-        results, total = SoggettiRepository().list_soggetti()
+        results, total = SoggettiRepository().list_soggetti(emittente_ids=None)
 
         self.assertEqual(total, 1)
         self.assertIsInstance(results[0]["ruoli"], list)
@@ -64,7 +64,7 @@ class SoggettiRepositoryListRuoliTests(TestCase):
         ruoli_list = [{"soggetto_ruolo_id": 2, "codice": "FO", "descrizione": "Fornitore"}]
         _mock_cursor_with_row(mocked_factory, ruoli_list)
 
-        results, _ = SoggettiRepository().list_soggetti()
+        results, _ = SoggettiRepository().list_soggetti(emittente_ids=None)
 
         self.assertIsInstance(results[0]["ruoli"], list)
         self.assertEqual(results[0]["ruoli"], ruoli_list)
@@ -74,6 +74,6 @@ class SoggettiRepositoryListRuoliTests(TestCase):
         """ruoli None (caso degenere) → lista vuota."""
         _mock_cursor_with_row(mocked_factory, None)
 
-        results, _ = SoggettiRepository().list_soggetti()
+        results, _ = SoggettiRepository().list_soggetti(emittente_ids=None)
 
         self.assertEqual(results[0]["ruoli"], [])
