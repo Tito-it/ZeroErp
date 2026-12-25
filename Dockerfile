@@ -76,4 +76,14 @@ RUN python -m pip install --no-cache-dir -U pip wheel \
 # Ora copia il codice
 COPY backend/ .
 
+# Gunicorn non gira come root (2026-12-25): chi trovasse un modo di eseguire
+# codice nel processo non avrebbe l'intero container. Il codice resta di root, in
+# sola lettura; scrivibili sono le due directory che il backend usa, i log
+# (`LOG_DIR`) e le stampe (`DOCUMENTI_STORAGE_ROOT`).
+# ⚠️ Un volume montato su una delle due deve essere scrivibile dall'uid 10001.
+RUN useradd --system --uid 10001 --home-dir /nonexistent --shell /usr/sbin/nologin zeroerp \
+  && mkdir -p /app/logs /app/var/documenti \
+  && chown -R zeroerp:zeroerp /app/logs /app/var
+USER zeroerp
+
 CMD ["gunicorn","zeroerp_backend.wsgi:application","--bind","0.0.0.0:8000","--workers","2","--timeout","60"]

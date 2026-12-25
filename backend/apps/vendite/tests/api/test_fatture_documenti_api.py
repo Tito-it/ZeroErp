@@ -173,6 +173,11 @@ class TestFattureDocumentiApi(JwtMockedApiTest):
         # Il documento_id arriva al service dal path.
         args = doc_svc_cls.return_value.ristampa_fedele.call_args.args
         self.assertEqual(args[1], 100)
+        # E si legge dentro la fattura del path: il permesso e' il suo.
+        self.assertEqual(
+            doc_svc_cls.return_value.ristampa_fedele.call_args.kwargs,
+            {"sorgente_tipo_id": 10, "sorgente_id": 42},
+        )
 
     # 6. Byte diversi dall'originale (renderer non deterministico): NON è un
     #    errore — decisione §8.2 «fedele nel contenuto, non nei byte». Il PDF

@@ -28,11 +28,64 @@ con quale verbo e perché** — non l'intero CRUD, che sta in
 | `POST` | `/api/v1/vendite/registri/` | Creazione (emittente nel payload, **verificato** contro lo scope) |
 | `PATCH` | `/api/v1/vendite/registri/<id>/` | Modifica delle sole colonne ammesse |
 | `POST` | `/api/v1/vendite/registri/<id>/attivo/` | Accende / spegne — verbo suo, è la **riattivazione** |
+| `GET` | `/api/v1/vendite/registri/<id>/recupero-numeri/punti/` | ⭐ Dal 2026-12-25. I punti da cui si può ripartire su un contatore (`anno` obbligatorio, 0 = numerazione continua; `serie`) |
+| `GET` | `/api/v1/vendite/registri/<id>/recupero-numeri/insieme/` | Che cosa libera un punto (`numero_da`): lotti, fatture, contatori prima e dopo, motivi, avvisi |
+| `POST` | `/api/v1/vendite/registri/<id>/recupero-numeri/` | Il gesto del recupero dei numeri di fattura: `Idempotency-Key` obbligatoria, azione `recupera_numeri_fatture` |
 
 Sede della verità: `_CAMPI_CREATE` / `_CAMPI_UPDATE` in
 `apps/vendite/db/registri_repository.py`. ⛔ Le due tuple **sono** il presidio:
 per i campi qui sotto marcati «nessun guard» non c'è nessun trigger che
 rifiuti, quindi allargarle non produce un errore — produce un contatore rotto.
+
+## ⭐ Il recupero dei numeri di fattura (2026-12-25)
+
+Le tre rotte `recupero-numeri/` stanno in `apps/vendite/api/views_recupero_numeri.py`
+(service `recupero_numeri_service.py`, repository `recupero_numeri_repository.py`), e
+sono l'unica via per cui un contatore scende. Contratto: `brief-db-fattura-numerata-non-inviata`
+§9 e §13.3; guida: [fatturazione](../../../guide/fatturazione.md), «Recuperare i numeri di fatture non inviate».
+
+- ⛔ **L'applicazione non decide che cosa è liberabile.** La domanda la fanno
+  `vendite.fn_recupero_fatture_punti_di_partenza` e `vendite.fn_recupero_fatture_insieme`, e la
+  risposta esce com'è; `insieme` aggiunge solo `fatture` e `lotti`, cioè i nomi a video degli id
+  di `fatture_ids` e `lotti_ids`.
+- ⚠️ **Il perimetro delle due letture è sul registro**, a carico del service (la tabella non ha
+  la RLS): fuori scope → 404 `E_VENDITE_NOT_FOUND`. Il gesto non ripete perimetro né permesso:
+  `vendite.fn_recupera_numeri_fatture` li controlla su registro, lotti e fatture.
+- Il corpo del gesto: `anno`, `serie`, `numero_da`, `motivo`, `fatture_attese` (i `fatture_ids`
+  dell'insieme che l'operatore ha confermato, senza riordino). Il service rifiuta la sola forma
+  (400 `E_VENDITE_VALIDATION`); il motivo vuoto lo rifiuta il verbo.
+- La `serie` è un pezzo della chiave del contatore: letture e gesto la passano com'è, spazi
+  compresi; assente o vuota è il contatore senza serie.
+- Rifiuti del verbo: `E_PERMESSO_NEGATO`, `E_RECUPERO_MOTIVO_OBBLIGATORIO`,
+  `E_RECUPERO_CONTATORE_NON_TROVATO`, `E_RECUPERO_REGISTRO_NON_DI_FATTURE`,
+  `E_RECUPERO_SEQUENZA_NON_INTERA` (chi chiama non vede tutte le fatture della coda),
+  `E_RECUPERO_INSIEME_CAMBIATO` (si rilegge la domanda e si conferma di nuovo), e il primo
+  motivo della domanda.
+- Le due letture sollevano `E_RECUPERO_CONTATORE_NON_TROVATO` e
+  `E_RECUPERO_REGISTRO_NON_DI_FATTURE`. Gli altri impedimenti non sono errori: escono con
+  `200`, `liberabile: false` e la ragione in `motivi`.
+
+**Le risposte** (sotto `data`)
+
+| Rotta | Campi |
+| --- | --- |
+| `punti/` | `registro` (`id`, `codice`, `descrizione`), `anno`, `serie`, `punti`: dall'ultimo numero all'indietro, ognuno nella forma della domanda. Elenco vuoto = niente da liberare; l'ultimo può essere il punto che ferma, coi suoi motivi |
+| `insieme/` | La forma della domanda, più `registro`, `anno`, `serie`, `fatture` (`id`, `anno`, `serie`, `numero`, `data`, `totale_doc`, `registro_id`, `registro_codice`, `cliente`, `lotto_id`) e `lotti` (`id`, `codice`, `tipo_lotto`, `competenza_mese`) |
+| `POST` | `recupero_id`, `numero_da`, `lotti_ids`, `fatture_ids`, `contatori`, `avvisi` |
+
+La **forma della domanda**: `numero_da`, `liberabile`, `lotti_ids`, `fatture_ids`, `contatori`, `motivi`, `avvisi`.
+
+- ⚠️ `numero_da` è il numero da cui si parte **davvero**: chiesto a metà di un lotto, scende al primo numero di quel
+  lotto. Al gesto si manda questo, coi `fatture_ids` della stessa risposta.
+- `contatori`, per ogni contatore coinvolto: `progressivo_id`, `registro_id`, `registro_codice`, `anno`, `serie`,
+  `last_numero` → `last_numero_nuovo`, `ultima_data` → `ultima_data_nuova` (vuota se non resta nessuna fattura
+  numerata).
+- `motivi` hanno la forma delle `fn_check_*`; `avvisi` portano `avviso`, `avviso_key`, `dettaglio`, `valori`. A
+  `t()` si passano i `valori`, non il `dettaglio`.
+
+**Dopo il recupero** le fatture sono bozze vuote e senza numero, e i loro PDF sono superati. ⚠️ Il lotto torna in
+bozza, ma se una sua fattura era stampata per ora non si annulla: vedi
+[api_reset_lotto_draft](api_reset_lotto_draft.md).
 
 ## I campi, per verbo
 
@@ -95,6 +148,9 @@ lista delle attive c'è eccome.
 | File | Cosa presidia |
 | --- | --- |
 | `apps/vendite/tests/services/test_registri_service.py` | Le due tuple per verbo, la normalizzazione del payload, i neutri fiscali, `reset_policy` (crea/non modifica, vuoto → default) |
+| `apps/vendite/tests/api/test_recupero_numeri_api.py` | Le tre rotte del recupero: parametri, idempotenza, JWT, l'azione dichiarata, 403 senza azione, le letture col solo livello di lettura |
+| `apps/vendite/tests/services/test_recupero_numeri_service.py` | La forma del corpo del gesto: che cosa si rifiuta col campo, che cosa viaggia com'è |
+| `apps/vendite/tests/db/test_recupero_numeri_db.py` | Sul database provvisto: le firme vere, la forma della domanda, il gesto riuscito, tre rifiuti del verbo, il registro fuori perimetro |
 
 ⚠️ **BUCO DICHIARATO (verificato il 2026-09-08): non esiste un
 `test_registri_api.py`.** Le rotte dei registri non hanno copertura a livello

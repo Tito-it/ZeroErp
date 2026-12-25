@@ -950,6 +950,7 @@
     "password": "Password",
     "login": "Login",
     "logout": "Logout",
+    "logout_non_completato": "You are not logged out: the server is not responding and the session is still open on this computer. Try again shortly.",
     "super_admin_badge": "Super Admin",
     "veste_non_attiva": "This user has no access to this channel.",
     "ruolo_applicativo": {
@@ -1244,7 +1245,36 @@
       "limite_giorno_mese": "Issuing limit (day of month)",
       "col_anno": "Year",
       "col_ultimo_numero": "Last number",
-      "col_ultima_data": "Last date"
+      "col_ultima_data": "Last date",
+      "recupero": {
+        "azione": "Recover numbers",
+        "titolo": "Number recovery — {registro} {contatore}",
+        "anno_continuo": "continuous",
+        "intro": "Frees the last numbers of a counter by taking the batches that used them back to draft. Only invoices never sent to SDI can be recovered: what can be freed is decided by the system.",
+        "sezione_punti": "Where numbering can restart from",
+        "nessun_punto": "This counter has no numbers to free.",
+        "col_numero_da": "From number",
+        "col_fatture": "Invoices",
+        "col_lotti": "Batches",
+        "col_esito": "Outcome",
+        "col_contatore": "Counter",
+        "col_fattura": "Invoice",
+        "col_data": "Date",
+        "col_cliente": "Customer",
+        "col_totale": "Total",
+        "liberabile": "Can be freed",
+        "non_liberabile": "Cannot be freed",
+        "scegli": "Choose",
+        "sezione_insieme": "What is freed restarting from number {numero}",
+        "sezione_lotti": "Batches taken back to draft ({n})",
+        "sezione_fatture": "Invoices losing their number ({n})",
+        "libera": "Free the numbers",
+        "motivo": "Reason for the recovery",
+        "motivo_aiuto": "It is kept in the recovery trail, with who did it and the numbers freed.",
+        "conferma": "You are about to remove the number from {fatture} invoice(s) and take {lotti} batch(es) back to draft: the counter restarts from number {numero}. This cannot be undone.",
+        "fatto": "Numbers freed: {fatture} invoice(s), the counter restarts from number {numero}.",
+        "riletto": "The recovery was not confirmed as successful and the situation has been read again: check what is freed now before confirming again."
+      }
     },
     "famiglie_documento": {
       "new": "New family",
@@ -3897,7 +3927,7 @@
         "fattura_numerata": "The invoice is already numbered: deleting it would leave a gap in the fiscal numbering.",
         "fattura_plafond_consumato": "The document has already moved the allowance of a declaration of intent (an invoice uses it, a credit note gives it back): it cannot be deleted. Move the batch forward: finalising it does not move the allowance twice.",
         "righe_rettificate": "A credit has already been recorded on some rows of this batch: undo that credit first, which cannot be done from here.",
-        "legami_fermano": "The batch contains invoices with links that prevent the clean-up: undo those links first.",
+        "legami_fermano": "The batch contains invoices with links that prevent the clean-up: undo those links first. If only the PDF is left after a number recovery, the batch cannot be cancelled for now.",
         "fattura_legami_fermano": "The invoice has links that prevent the clean-up: undo those links first."
       },
       "azione_non_piu_disponibile": "This action is no longer available on this batch: the list has been refreshed.",
@@ -4898,6 +4928,23 @@
       "cancella_titolo": "Delete the invoice-fund entry",
       "cancella_messaggio": "The {importo} entry on invoice {numero} will be deleted. This cannot be undone: the entry leaves no audit trail, because it never moved any money. The automatic run may propose a new one from the balance at that time.",
       "cancellato": "Invoice-fund entry deleted."
+    },
+    "recuperi_numeri": {
+      "col_recupero": "Recovery",
+      "col_data_recupero": "When",
+      "col_registro": "Register",
+      "col_contatore_anno": "Year",
+      "col_serie": "Series",
+      "col_numero_da": "From number",
+      "col_numero_a": "To number",
+      "col_fatture_liberate": "Invoices",
+      "col_lotti_riaperti": "Batches",
+      "col_motivo": "Reason",
+      "col_utente": "Done by",
+      "col_emittente_fiscale": "Company",
+      "col_avvisi_accettati": "Warnings",
+      "col_plafond_movimenti_cancellati": "Plafond movements",
+      "col_registro_descrizione": "Register description"
     },
     "tool_fatturazione": {
       "page_title": "Invoicing tools",
@@ -6327,7 +6374,9 @@
     "generati": {
       "invia_email_reason": {
         "azienda_non_scelta": "Choose a company: a document's email is sent from the company that issued it.",
-        "senza_file": "The print has no file: generate a new document to send it."
+        "fattura_non_inviata_sdi": "The invoice has not been sent to SDI yet: the print can be emailed after it is sent.",
+        "senza_file": "The print has no file: generate a new document to send it.",
+        "superato": "The print is superseded: the document changed afterwards. Print it again to send it."
       }
     }
   },
@@ -6574,6 +6623,8 @@
     },
     "eventi_dominio": {
       "emittibilita_fallita": "Issuability check not passed",
+      "lotto_numeri_recuperati": "Batch moved back to draft by a number recovery: invoices unnumbered and emptied",
+      "lotto_testate_sganciate": "Invoices left empty after a number recovery: removed from the batch",
       "lotto_riaperto": "Batch reopened for rework: documents deleted",
       "pipeline_completed": "Invoicing run finished",
       "pipeline_error": "Invoicing run stopped by an error",

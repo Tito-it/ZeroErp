@@ -112,11 +112,17 @@ class PermissionResolver:
             dei permessi. Serviva solo ai test che saltano la auth class.
         Chi ha bisogno della veste di un ALTRO utente fa al DB la domanda
         precisa (`script.fn_has_identita_attiva`).
+
+        La GUC non si legge qui: la legge la sua sede nel DB,
+        `script.fn_ruolo_applicativo_di_sessione` (brief-db-revisione-script
+        §7, Q-S-2). Stesse risposte; un valore che non e' una veste e'
+        `E_SCRIPT_CHIAMATA_NON_VALIDA`, non piu' un testo qualunque.
         """
         def _query() -> str | None:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "SELECT NULLIF(current_setting('app.ruolo_applicativo', true), '')"
+                    "SELECT script.fn_ruolo_applicativo_di_sessione(%s)::text",
+                    ["core.PermissionsResolver.get_ruolo_applicativo"],
                 )
                 row = cursor.fetchone()
             return str(row[0]) if row and row[0] else None

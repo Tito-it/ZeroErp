@@ -417,7 +417,7 @@ class VenditePipelineApiTests(JwtMockedApiTest):
         mocked_task_runs.return_value = {
             "lotto_id": 80,
             "count": 1,
-            "task_runs": [
+            "results": [
                 {
                     "id": 1001,
                     "lotto_id": 80,
@@ -440,7 +440,7 @@ class VenditePipelineApiTests(JwtMockedApiTest):
         data = response.json()["data"]
         self.assertEqual(data["lotto_id"], 80)
         self.assertEqual(data["count"], 1)
-        self.assertEqual(data["task_runs"][0]["task_code"], "numera_fatture")
+        self.assertEqual(data["results"][0]["task_code"], "numera_fatture")
         # ⭐ La finestra arriva come `limit`/`offset`, i nomi di ogni lista.
         # ⭐ E i due filtri del `20260824-11` arrivano SPENTI quando non si
         #    chiedono: nessun default nasconde righe: chi chiama senza vede
@@ -460,7 +460,7 @@ class VenditePipelineApiTests(JwtMockedApiTest):
     @patch("apps.vendite.api.views.fn_get_lotto_task_runs")
     def test_get_lotto_task_runs_filtri(self, mocked_task_runs, _mock_auth):
         mocked_task_runs.return_value = {
-            "lotto_id": 80, "count": 0, "esclusi_count": 90, "task_runs": [], "results": [],
+            "lotto_id": 80, "count": 0, "esclusi_count": 90, "results": [],
         }
 
         self.client.get(
@@ -486,7 +486,7 @@ class VenditePipelineApiTests(JwtMockedApiTest):
     @patch("apps.vendite.api.views.fn_get_lotto_task_runs")
     def test_get_lotto_task_runs_stato_vuoto_non_filtra(self, mocked_task_runs, _mock_auth):
         mocked_task_runs.return_value = {
-            "lotto_id": 80, "count": 0, "esclusi_count": 0, "task_runs": [], "results": [],
+            "lotto_id": 80, "count": 0, "esclusi_count": 0, "results": [],
         }
 
         self.client.get("/api/v1/vendite/lotti/80/task-runs/?task_stato=%20,")

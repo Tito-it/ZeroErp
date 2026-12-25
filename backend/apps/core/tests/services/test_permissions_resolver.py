@@ -130,7 +130,8 @@ class PermissionResolverIsSuperAdminTests(TestCase):
 
 
 class PermissionResolverRuoloApplicativoTests(TestCase):
-    """Test per get_ruolo_applicativo — la sola GUC della sessione."""
+    """Test per get_ruolo_applicativo — la veste della sessione, letta dalla
+    sede del DB (`script.fn_ruolo_applicativo_di_sessione`)."""
 
     # Scopo: GUC popolato ritorna il valore senza query identita.
     @patch(_CONN)
@@ -138,9 +139,12 @@ class PermissionResolverRuoloApplicativoTests(TestCase):
         cursor = _setup_cursor(mock_conn, ("OPERATORE",))
         result = PermissionResolver.get_ruolo_applicativo(_mock_user())
         self.assertEqual(result, "OPERATORE")
-        # Prima esecuzione: SELECT NULLIF(current_setting(...)); ritorna
-        # il valore gia' popolato, fallback non eseguito.
+        # Una domanda sola, alla sede della veste: il backend non legge la
+        # GUC da se' (brief-db-revisione-script §7, Q-S-2).
         self.assertEqual(cursor.execute.call_count, 1)
+        sql = cursor.execute.call_args_list[0][0][0]
+        self.assertIn("script.fn_ruolo_applicativo_di_sessione", sql)
+        self.assertNotIn("current_setting", sql)
 
     # Scopo: GUC vuota -> None, e nessuna seconda domanda al DB: il ripiego
     #        sulla tabella delle vesti e' ritirato (2026-12-04). Senza sessione

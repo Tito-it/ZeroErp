@@ -185,11 +185,11 @@ class SessioniRevocaTutteView(DomainAPIView):
     #
     # ⚠️ La BLACKLIST invece resta larga (tutti i token non correnti): il
     #    diario dice cosa e' successo, la blacklist e' un presidio, e i due non
-    #    devono avere lo stesso perimetro. La finestra della lista (1 giorno) e
-    #    `REFRESH_TOKEN_LIFETIME` (1 giorno) oggi coincidono — quindi fuori
-    #    elenco i token sono gia' scaduti — ma sono due costanti in due file
-    #    diversi: restringere anche la blacklist legherebbe un presidio a una
-    #    coincidenza non presidiata.
+    #    devono avere lo stesso perimetro. La finestra della lista e' la durata
+    #    della sessione (`REFRESH_TOKEN_LIFETIME`, dal 2026-12-25) — quindi
+    #    fuori elenco i token sono gia' scaduti — ma la lista stima la fine
+    #    dall'ultimo evento, non dai token: restringere anche la blacklist
+    #    legherebbe un presidio a una stima.
     def post(self, request: Request) -> JsonResponse:
         current_sid = sid_corrente(request)
 

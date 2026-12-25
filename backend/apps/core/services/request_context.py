@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 
 # Contesto richiesta API (request_id/idempotency_key) accessibile nei layer core.
@@ -49,6 +49,13 @@ _misura_di_partenza_var: ContextVar[Callable[[], int] | None] = ContextVar(
 _vuoti_come_massimo_var: ContextVar[Callable[[], frozenset[str]] | None] = ContextVar(
     "vuoti_come_massimo", default=None,
 )
+# I campi della lista della richiesta che l'utente ha a livello `BLOCCATO`
+# (D-VS-4 di brief-be-fe-db-verifica-sicurezza-2026-12): la base view ci mette
+# la LETTURA (`applica_campi_bloccati`), e `success_response` la chiama solo se
+# la risposta porta davvero delle righe.
+_campi_bloccati_var: ContextVar[Callable[[], frozenset[str]] | None] = ContextVar(
+    "campi_bloccati", default=None,
+)
 
 
 # Scopo: il rifiuto della chiave PROPOSTA dalla base view (non chiesta dal
@@ -73,6 +80,7 @@ def set_request_context(*, request_id: str | None, idempotency_key: str | None) 
     _ordinamento_applicato_var.set(None)
     _misura_di_partenza_var.set(None)
     _vuoti_come_massimo_var.set(None)
+    _campi_bloccati_var.set(None)
 
 
 # Scopo: Gestisce `clear_request_context` nel flusso applicativo del modulo.
@@ -147,6 +155,30 @@ def vuoto_come_massimo(campo_sorgente: str) -> bool:
     return campo_sorgente in colonne
 
 
+# Scopo: registra la LETTURA dei campi bloccati della lista della richiesta
+#        corrente (`None` la toglie).
+def imposta_campi_bloccati(lettura: Callable[[], frozenset[str]] | None) -> None:
+    _campi_bloccati_var.set(lettura)
+
+
+# Scopo: le righe senza i campi che l'utente ha `BLOCCATO` nella lista della
+#        richiesta corrente. Fuori da una lista di catalogo, tali e quali.
+# ⚠️ Righe NUOVE, non modificate: quelle ricevute possono servire ancora a chi
+#    ha composto la risposta (una cache, un riepilogo).
+def senza_campi_bloccati(righe: list[Any]) -> list[Any]:
+    lettura = _campi_bloccati_var.get()
+    if lettura is None or not righe:
+        return righe
+    bloccati = lettura()
+    if not bloccati:
+        return righe
+    return [
+        {k: v for k, v in riga.items() if k not in bloccati}
+        if isinstance(riga, Mapping) else riga
+        for riga in righe
+    ]
+
+
 # Scopo: Recupera `request_id` dal contesto applicativo o dal database.
 def get_request_id() -> str | None:
     return _request_id_var.get()
@@ -193,6 +225,29 @@ def get_client_ip(request: HttpRequest) -> str | None:
     if len(valori) < proxy_fidati:
         return None
     return _normalizza_ip(valori[-proxy_fidati])
+
+
+# La parte di un indirizzo IPv6 che identifica una RETE: gli ultimi 64 bit li
+# sceglie la macchina, e li cambia quando vuole.
+_PREFISSO_IPV6 = 64
+
+
+# Scopo: l'indirizzo come CHIAVE di un freno (throttle, freno del login): un IPv4
+#        com'e', un IPv6 ridotto alla sua rete /64 (S-10 di
+#        brief-be-fe-db-verifica-sicurezza-2026-12). Con l'indirizzo intero una
+#        macchina sola ha 2^64 provenienze, e nessun freno scatta mai.
+# ⚠️ Un IPv4 scritto in forma IPv6 (`::ffff:1.2.3.4`) torna IPv4: ridotto al /64
+#    metterebbe TUTTI gli IPv4 sotto la stessa chiave.
+# ⛔ Solo per le chiavi. Registri e audit tengono l'indirizzo intero
+#    (`get_client_ip`): li' serve sapere quale macchina.
+def chiave_di_provenienza(ip: str) -> str:
+    indirizzo = ipaddress.ip_address(ip)
+    if isinstance(indirizzo, ipaddress.IPv4Address):
+        return str(indirizzo)
+    if indirizzo.ipv4_mapped is not None:
+        return str(indirizzo.ipv4_mapped)
+    rete = ipaddress.ip_network((int(indirizzo), _PREFISSO_IPV6), strict=False)
+    return str(rete.network_address)
 
 
 # Scopo: La `HttpRequest` di Django sotto la `Request` di DRF (o la richiesta
@@ -270,7 +325,7 @@ def provenienza_obbligatoria(request: Any) -> str:
     provenienza = get_client_ip(django_request)
     if provenienza is None:
         raise _errore_provenienza_assente(django_request)
-    return provenienza
+    return chiave_di_provenienza(provenienza)
 
 
 # Scopo: Il rifiuto senza provenienza; il log di sicurezza lo scrive qui.

@@ -281,7 +281,7 @@ class SoggettiRepository:
         self, *, search: str | None = None,
         tipo_soggetto_dettaglio_id: int | None = None,
         da_verificare: bool | None = None,
-        emittente_ids: list[int] | None = None,
+        emittente_ids: list[int] | None,
         limit: int = DEFAULT_LIMIT, offset: int = 0,
         order_by: str = "ragione_sociale_completa", order_dir: str = "asc",
     ) -> tuple[list[dict[str, Any]], int]:
@@ -1137,7 +1137,7 @@ class SoggettiRepository:
     # Scopo: Lista ruoli assegnati a un soggetto, con filtro scope emittente
     #        sul ruolo CL (stessa logica a 3 livelli di list_soggetti).
     def get_soggetto_ruoli(
-        self, soggetto_id: str, emittente_ids: list[int] | None = None,
+        self, soggetto_id: str, emittente_ids: list[int] | None,
     ) -> list[dict[str, Any]]:
         sql = f"""
             SELECT sr.id, sr.tipo_ruolo_id,
@@ -1152,6 +1152,39 @@ class SoggettiRepository:
         with connection.cursor() as cursor:
             cursor.execute(sql, [soggetto_id, emittente_ids, emittente_ids])
             return rows_to_list(cursor)
+
+    # Scopo: Il ruolo esiste, e chi vede gli emittenti dati puo' vederne i figli
+    #        (contatti, indirizzi, conti)? Conta per il ruolo CL, visibile se lo
+    #        e' un suo BILLING ACCOUNT; gli altri ruoli si vedono da ogni azienda.
+    # ⛔ Non `_RUOLO_CL_SCOPE_SQL`, che chiede la riga `clienti`: nella fase del
+    #    preventivo il ruolo ha il conto e il cliente non c'e' ancora, e chi
+    #    scrive il preventivo ne legge gli indirizzi. E' la regola delle istanze
+    #    (`istanze_utility_repository._SCOPE_EMITTENTE_SQL`), sul ruolo.
+    # ⚠️ Il ramo `IS NULL` dice che chi non ha restrizioni vede anche il ruolo CL
+    #    senza conto, che la EXISTS da sola escluderebbe.
+    def ruolo_in_perimetro(
+        self, soggetto_ruolo_id: int, emittente_ids: list[int] | None,
+    ) -> bool:
+        sql = """
+            SELECT 1
+              FROM anagrafiche.soggetti_ruoli sr
+              JOIN config.tipi_ruoli tr ON tr.id = sr.tipo_ruolo_id
+             WHERE sr.id = %s
+               AND (
+                    %s::bigint[] IS NULL
+                 OR tr.codice_interno != 'CL'
+                 OR EXISTS (
+                      SELECT 1
+                        FROM anagrafiche.billing_account ba
+                       WHERE ba.soggetto_ruolo_id = sr.id
+                         AND script.fn_scope_ef_perimetro(
+                               %s::bigint[], script.fn_get_ba_emittente_sr_id(ba.id))
+                    )
+               )
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [soggetto_ruolo_id, emittente_ids, emittente_ids])
+            return cursor.fetchone() is not None
 
     # Scopo: Lookup ricco per la selezione contesto pratica — una riga per
     #        soggetto_ruolo + una riga "senza ruolo" per i soggetti privi di

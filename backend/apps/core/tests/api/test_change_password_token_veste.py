@@ -64,11 +64,12 @@ def _utente() -> MagicMock:
     return user
 
 
+@patch(f"{_BB}.OutstandingToken")
 @patch(f"{_BB}.SidTokenObtainPairSerializer.get_token", side_effect=_token_base)
 class EmettiRefreshVesteTests(SimpleTestCase):
     # Scopo: operatore → sid, identita_id, ruolo_applicativo ed emittente.
     @patch(f"{_BB}.EmittenteAttivoService")
-    def test_bb_operatore_porta_veste_sid_ed_emittente(self, mock_svc, _get):
+    def test_bb_operatore_porta_veste_sid_ed_emittente(self, mock_svc, _get, outstanding):
         mock_svc.return_value.risolvi_per_login.return_value = 3
         refresh = emetti_refresh_veste(_utente(), _OPERATORE)
         self.assertEqual(refresh["identita_id"], 7)
@@ -77,10 +78,15 @@ class EmettiRefreshVesteTests(SimpleTestCase):
         self.assertTrue(refresh["sid"])
         # I claim arrivano anche sull'access token.
         self.assertEqual(refresh.access_token["identita_id"], 7)
+        # E sull'OutstandingToken: la revoca di una veste legge da li'.
+        outstanding.objects.filter.assert_called_once_with(jti=refresh["jti"])
+        self.assertEqual(
+            outstanding.objects.filter.return_value.update.call_args.kwargs["token"], str(refresh),
+        )
 
     # Scopo: portale → niente emittente, e il resolver non si interroga.
     @patch(f"{_BB}.EmittenteAttivoService")
-    def test_bb_portale_senza_emittente(self, mock_svc, _get):
+    def test_bb_portale_senza_emittente(self, mock_svc, _get, _outstanding):
         refresh = emetti_refresh_veste(_utente(), _PORTALE)
         self.assertEqual(refresh["ruolo_applicativo"], "CLIENTE")
         self.assertNotIn("emittente_attivo_id", refresh.payload)
@@ -99,6 +105,9 @@ class ChangePasswordTokenVesteTests(SimpleTestCase):
     # Il savepoint del freno vuole una connessione: il suo motivo lo prova il
     # DB vero (`test_la_password_sbagliata_conta_e_frena_la_configurazione`).
     def setUp(self) -> None:
+        outstanding = patch(f"{_BB}.OutstandingToken")
+        outstanding.start()
+        self.addCleanup(outstanding.stop)
         savepoint = patch(f"{_FRENO}.transaction")
         savepoint.start()
         self.addCleanup(savepoint.stop)

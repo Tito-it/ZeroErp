@@ -224,6 +224,15 @@ class JwtMockedApiTest(SimpleTestCase):
         )
         self.mock_vuoti_come_massimo = vuoti_patcher.start()
         self.addCleanup(vuoti_patcher.stop)
+        # I campi `BLOCCATO` della lista (D-VS-4): stessa ragione. Lo scenario
+        # neutro e' «nessun campo bloccato». Il BB attivo ha i suoi test in
+        # `apps/core/tests/api/test_campi_bloccati.py`.
+        bloccati_patcher = patch(
+            "apps.core.services.ordinamento_di_partenza.campi_bloccati_risolti",
+            return_value=frozenset(),
+        )
+        self.mock_campi_bloccati = bloccati_patcher.start()
+        self.addCleanup(bloccati_patcher.stop)
 
         scope_patcher = patch(
             "apps.core.services.perimetro_emittente.PermissionResolver"

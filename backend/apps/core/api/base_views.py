@@ -24,6 +24,7 @@ from apps.core.api.permissions import (
 from apps.core.services import perimetro_emittente
 from apps.core.services.error_messages_fallback import USER_MESSAGE_FALLBACK
 from apps.core.services.ordinamento_di_partenza import (
+    applica_campi_bloccati,
     applica_misura_di_partenza,
     applica_ordinamento_di_partenza,
     applica_vuoti_come_massimo,
@@ -99,6 +100,9 @@ class _ApiViewBase(APIView):
             # E la misura di partenza, quando la richiesta non porta `limit`
             # (BE10): la legge `pagina_da_query` solo se pagina davvero.
             applica_misura_di_partenza(request, lista_codice=self.lista_codice)
+            # E i campi che le righe non devono portare a questo utente
+            # (permesso di colonna `BLOCCATO`, D-VS-4).
+            applica_campi_bloccati(request, lista_codice=self.lista_codice)
         if self.lista_codice:
             # Dove va il vuoto quando la lista ordina, dichiarato nel catalogo
             # (brief-db-lista-colonna-vuoto-in-ordine): la legge il BB

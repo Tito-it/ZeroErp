@@ -45,6 +45,7 @@
 #  10. genera_documento_render_pdf_solleva_propaga_no_db
 #  11. genera_documento_render_pdf_empty_raises
 #  12. genera_documento_file_name_pattern_var_mancante_raises
+#  12b. genera_documento_file_name_pattern_solo_segnaposti_di_lettura (S-1b)
 #  13. genera_documento_tipo_file_pdf_finale_mancante_raises
 #  14. (ritirato il 2026-11-16: il tipo file non ha piu' `attivo`)
 #  15. genera_documento_integrity_error_progressivo_mapped
@@ -80,6 +81,7 @@ from apps.documenti.services.document_generation_service import (
     DocumentGenerationService,
 )
 from apps.documenti.tests.services.generazione_fakes import (
+    SORGENTE,
     make_user,
     patch_get_builder,
     patch_render,
@@ -596,6 +598,27 @@ class GeneraDocumentoBuilderRenderTests(SimpleTestCase):
         self.assertIn("file_name", ctx.exception.message.lower())
         repo.create_documento_generato.assert_not_called()
 
+    # 12b. S-1b: il pattern lo scrive un utente. Si leggono chiavi, anche
+    #      annidate; attributi, conversioni, formati e graffe spaiate no.
+    def test_genera_documento_file_name_pattern_solo_segnaposti_di_lettura(self) -> None:
+        svc, _, _, _ = service_with_mocks()
+        context = {"numero": 7, "doc": {"numero": "2026-1"}, "oggetto": make_user()}
+
+        def _nome(pattern: str) -> str:
+            return svc._format_nome_file(template_row(file_name_pattern=pattern), context)
+
+        self.assertEqual(_nome("p-{numero}.pdf"), "p-7.pdf")
+        self.assertEqual(_nome("p-{doc[numero]}.pdf"), "p-2026-1.pdf")
+        self.assertEqual(_nome("p.pdf"), "p.pdf")
+        for pattern in (
+            "{oggetto.__class__}.pdf", "{oggetto[id]}.pdf", "{doc}.pdf",
+            "{numero!r}.pdf", "{numero:>9999999}.pdf", "{numero.pdf", "{}.pdf",
+        ):
+            with self.subTest(pattern=pattern):
+                with self.assertRaises(ServiceError) as ctx:
+                    _nome(pattern)
+                self.assertEqual(ctx.exception.code, "E_DOCUMENTI_RENDER_FAILED")
+
 
 # =====================================================================
 # Tipo file lookup
@@ -946,7 +969,7 @@ class AggiungiAllegatiTests(SimpleTestCase):
         }]
         with patch_scope(None):
             with _patch_transaction_atomic_noop():
-                result = svc.aggiungi_allegati(make_user(), 99, allegati)
+                result = svc.aggiungi_allegati(make_user(), 99, allegati, **SORGENTE)
 
         self.assertEqual(result["documento_id"], 99)
         self.assertEqual(len(result["allegati"]), 1)
@@ -976,7 +999,7 @@ class AggiungiAllegatiTests(SimpleTestCase):
         }]
         with patch_scope(None):
             with self.assertRaises(ServiceError) as ctx:
-                svc.aggiungi_allegati(make_user(), 999, allegati)
+                svc.aggiungi_allegati(make_user(), 999, allegati, **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")
         repo.create_documento_generato_file.assert_not_called()
         storage.write.assert_not_called()
@@ -993,7 +1016,7 @@ class AggiungiAllegatiTests(SimpleTestCase):
         _mock_params(svc)
         with patch_scope(None):
             with self.assertRaises(ServiceError) as ctx:
-                svc.aggiungi_allegati(make_user(), 99, [])
+                svc.aggiungi_allegati(make_user(), 99, [], **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_VALIDATION")
         repo.create_documento_generato_file.assert_not_called()
         storage.write.assert_not_called()

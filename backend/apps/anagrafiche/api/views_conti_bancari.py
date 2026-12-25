@@ -19,6 +19,7 @@ from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.success_responses import success_response
 from apps.core.api.payload_validators import corpo_oggetto, parse_list_params, qp_int_optional
 from apps.core.api.schema_da_contratto import data as campo_data, schema_da_contratto
+from apps.anagrafiche.api.figli_ruolo import FigliDelRuoloAPIView
 from apps.anagrafiche.services.conti_bancari_service import (
     UPDATE_CONTO_KEYS,
     ContiBancariService,
@@ -204,7 +205,7 @@ class SoggettoContiBancariDetailView(DomainAPIView):
 # Conti bancari ruolo — lista + crea
 # =================================================================
 
-class RuoloContiBancariView(DomainAPIView):
+class RuoloContiBancariView(FigliDelRuoloAPIView):
     """GET lista conti ruolo (+ ereditati), POST crea legame ruolo ↔ conto."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "conto_bancario")
@@ -257,7 +258,7 @@ class RuoloContiBancariView(DomainAPIView):
 # Conti bancari ruolo — dettaglio (PATCH, DELETE)
 # =================================================================
 
-class RuoloContiBancariDetailView(DomainAPIView):
+class RuoloContiBancariDetailView(FigliDelRuoloAPIView):
     """PATCH aggiorna, DELETE elimina legame ruolo ↔ conto."""
     area_funzionale = "anagrafiche"
     model_permission = ("anagrafiche", "conto_bancario")

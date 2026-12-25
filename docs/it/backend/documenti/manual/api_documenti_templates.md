@@ -348,7 +348,7 @@ personalizzata, l'id della versione standard da cui è partita; `null` altrove.
   - `codice_interno`* (string non vuota, max 120 char)
   - `descrizione`* (string non vuota, max 500 char)
   - `context_builder_code`* (string non vuota, max 160 char — la create non lo confronta col registry: vedi Regole)
-  - `file_name_pattern` (string nullable, max 200 char)
+  - `file_name_pattern` (string nullable, max 200 char; solo segnaposti semplici, vedi [Asset documentali](#asset-documentali-loghi-firme-immagini))
   - `is_default` (bool, default `false`)
   - `attivo` (bool, default `true`)
   - `meta` (jsonb object)
@@ -820,7 +820,7 @@ Vedi Decisione 75 in `sviluppo-documenti.md` §10.
 | `E_DOCUMENTI_ASSET_FILE_IMMUTABILE` | 409 | modifica del file di un asset (storage, hash, dimensione, MIME, nome): trigger A4. Il PATCH non espone quei campi |
 | `E_DOCUMENTI_ASSET_EMITTENTE_IMMUTABILE` | 409 | cambio d'azienda di un asset (lucchetto di colonna). Il PATCH non espone il campo |
 | `E_DOCUMENTI_ASSET_DELETE_BLOCKED` | 409 | cancellazione fisica di un asset: trigger A3. Nessuna rotta DELETE |
-| `E_DOCUMENTI_RENDER_FAILED` | 500 | render fallito: anche asset non risolto, schema di risorsa non ammesso, dato di pagina assente, miniatura illeggibile |
+| `E_DOCUMENTI_RENDER_FAILED` | 500 | render fallito: anche costrutto rifiutato dalla sandbox, segnaposto del nome del file non ammesso o senza valore, asset non risolto, schema di risorsa non ammesso, dato di pagina assente, miniatura illeggibile |
 | `E_DOCUMENTI_STORAGE_FAILED` | 500 | storage non disponibile, o file che non corrisponde allo `sha256` registrato |
 
 L'elenco completo dei codici `E_DOCUMENTI_*` (con classe e frase) è il catalogo
@@ -965,6 +965,17 @@ se stesso. Se il file sullo storage non corrisponde allo `sha256` registrato, il
 render si ferma con `E_DOCUMENTI_STORAGE_FAILED`.
 
 Decisioni e motivi: `work-done/2026/brief-be-documenti-risorse-esterne-render-pdf.md`.
+
+⛔ **Il sorgente del template gira in una sandbox** (Jinja2 `ImmutableSandboxedEnvironment`,
+2026-12-25): il template legge il contesto e usa filtri e costrutti di Jinja, ma non risale agli
+interni di Python (attributi con l'underscore, come `__class__` e `__globals__`) e non modifica le
+liste e i dizionari del contesto. Un tentativo ferma il render con `E_DOCUMENTI_RENDER_FAILED`.
+Vale per generazione, anteprima e ristampa. Non c'è un tetto a tempo e memoria.
+
+**Il nome del file** (`file_name_pattern`) ammette solo segnaposti di lettura: `{numero}` o
+`{fattura[numero]}`, che camminano sui dizionari del contesto fino a un valore semplice. Ogni altra
+graffa (attributi con il punto, formati come `{numero:05d}`) e ogni segnaposto senza valore danno
+`E_DOCUMENTI_RENDER_FAILED` alla generazione: il salvataggio del template non li controlla.
 
 **La pagina la decidono le colonne della versione** (dal 2026-10-04, D-1 strada A e R-BE-V2a di
 `brief-db-vocabolari-versione-template`): formato (`page_format`), orientamento

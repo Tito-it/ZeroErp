@@ -16,6 +16,7 @@ from unittest.mock import Mock, patch
 
 from django.test import Client
 
+from apps.anagrafiche.tests.api._ruolo_visibile import ruolo_del_path
 from apps.core.tests._helpers.jwt_mock import JwtMockedApiTest
 
 _AUTH = "rest_framework_simplejwt.authentication.JWTAuthentication.authenticate"
@@ -27,6 +28,7 @@ class TestContattiRuoloApi(JwtMockedApiTest):
 
     def setUp(self) -> None:
         super().setUp()
+        ruolo_del_path(self)
         self.client = Client()
 
     # 1. Fino al 2026-10-09 il valore passava per un `int()` grezzo: un

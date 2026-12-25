@@ -27,7 +27,6 @@ import logging
 from typing import Any
 
 from django.contrib.auth.models import User
-from django.db import transaction
 from django.http import HttpResponseBase, JsonResponse
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
@@ -62,7 +61,7 @@ from apps.core.services.request_context import (
     richiesta_django,
     sid_corrente,
 )
-from apps.core.services.revoca_token import chiudi_sessione, sessione_aperta
+from apps.core.services.revoca_token import chiudi_sessione, lucchetto_sessioni, sessione_aperta
 from apps.core.services.service_errors import E_VALIDATION_INPUT, ServiceError
 from apps.core.services.sfida_secondo_fattore import (
     SPECIE_SCELTA,
@@ -282,14 +281,15 @@ class VesteDiSessioneView(DomainAPIView):
                     message="L'accesso indicato non esiste.",
                     detail=f"identita_id={identita_id} non fra le altre vesti della porta",
                 )
-            with transaction.atomic():
-                if not sessione_aperta(user.id, sid_vecchio):
+            with lucchetto_sessioni(user.id):
+                fine = sessione_aperta(user.id, sid_vecchio)
+                if fine is None:
                     raise ServiceError(
                         code=E_SESSIONE_NOT_FOUND,
                         message="Sessione non trovata o gia' revocata.",
                         detail="cambio di veste da una sessione gia' chiusa",
                     )
-                refresh = emetti_refresh_veste(user, veste)
+                refresh = emetti_refresh_veste(user, veste, fine=fine)
                 chiudi_sessione(
                     user.id, sid_vecchio, request=request, dettaglio={"cambio_veste_a": identita_id},
                 )

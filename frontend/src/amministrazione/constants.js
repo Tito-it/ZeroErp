@@ -133,6 +133,13 @@ export const REGISTRO_RESET_POLICY_DEFAULT = 'ANNUALE'
 export const REGISTRO_CIFRE_MIN = 1
 export const REGISTRO_CIFRE_MAX = 18
 
+// L'azione di processo che il verbo del recupero dei numeri di fattura chiede
+// (`config.azioni_processo.permission_codename`): accende il pulsante sulla
+// riga del contatore. Il permesso lo applica comunque il database.
+// ⚠️ Sta qui e non in `vendite/constants.js`: la schermata vive nel drawer del
+//    registro, e `amministrazione -> vendite` non e' un arco ammesso.
+export const AZIONE_RECUPERA_NUMERI_FATTURE = 'recupera_numeri_fatture'
+
 // Le tre schede dell'area «Accessi» (brief-db-be-fe-area-accessi, A-1/A-2):
 // una PARTIZIONE delle credenziali — ognuna sta in una scheda sola, decisa dal
 // DB (`script.fn_categoria_accesso`). Il valore e' quello del `?tab=` del

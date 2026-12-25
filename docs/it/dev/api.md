@@ -474,6 +474,14 @@ Gli endpoint di lettura restituiscono dati senza modificare lo stato (esempio A3
 si legge con `pagina_da_query`, l'utente del perimetro con `get_scope_user_id`, e la risposta
 è `success_response(...)`.
 
+### Permesso di colonna (`BLOCCATO`)
+
+Una view con `lista_codice` risponde **senza** i campi delle colonne che l'utente ha a livello
+`BLOCCATO` (D-VS-4 di `brief-be-fe-db-verifica-sicurezza-2026-12`): la base view registra la lettura
+(`applica_campi_bloccati`), `success_response` li toglie dalle righe. Non c'è niente da chiamare,
+ma le righe devono uscire da `success_response`, sotto `results` o come lista nuda. Resta sempre `id`,
+e resta il campo che alimenta anche una colonna permessa.
+
 ### Query params (filtri lista)
 
 I filtri da query string si normalizzano con gli helper di `apps.core.api.payload_validators`,
@@ -1225,7 +1233,8 @@ Tre regole trasversali che stanno qui perché valgono per molti domini:
 | Protocollo | JWT Bearer su tutti gli endpoint `/api/v1/*` |
 | Login e refresh | Tre porte (`admin`, `portale`, `shop`), ciascuna con le sue vesti (sotto) |
 | Dove sta il refresh | ⛔ **Mai nel corpo**: cookie `HttpOnly` (sotto) |
-| Durata | access 10 minuti, tenuto dal frontend solo in memoria; refresh un giorno (`SIMPLE_JWT` in `settings.py`) |
+| Durata | access 10 minuti, tenuto dal frontend solo in memoria; refresh **12 ore dal login**, che i rinnovi non spostano: è la durata della sessione (`SIMPLE_JWT` in `settings.py`, `RefreshDiSessione`) |
+| Refresh già ruotato | 401; oltre 10 secondi dalla rotazione **chiude la sessione** (`refresh_riusato`): lo stesso refresh è in due mani |
 | Claim JWT propri | `identita_id`, `ruolo_applicativo`, `sid` (id di sessione stabile) |
 | Permission class | `ZeroERPPermission`, risoluzione centralizzata |
 | Superuser Django | Nessun privilegio: l'amministratore è il `SUPER_ADMIN` |

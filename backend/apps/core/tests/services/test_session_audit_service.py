@@ -20,6 +20,7 @@ L'estrazione dell'IP (hop fidato di X-Forwarded-For) si prova in
 test_request_context.py.
 """
 
+from contextlib import nullcontext
 from unittest.mock import MagicMock, patch
 
 from django.test import SimpleTestCase, override_settings
@@ -29,6 +30,7 @@ from apps.core.services.request_context import get_user_agent
 
 _REPO = "apps.core.services.session_audit_service.SessionAuditRepository"
 _GET_REQ_ID = "apps.core.services.session_audit_service.get_request_id"
+_ATOMIC = "apps.core.services.session_audit_service.transaction.atomic"
 
 
 def _mock_request(
@@ -48,6 +50,14 @@ def _mock_request(
 # Nessun proxy: l'IP atteso e' REMOTE_ADDR, qualunque sia l'env della macchina.
 @override_settings(TRUSTED_PROXY_COUNT=0)
 class SessionAuditServiceTests(SimpleTestCase):
+
+    # Il savepoint dell'INSERT e' una transazione sul DB, che qui non c'e': lo
+    # prova `test_sessione_fine_e_riuso_db` (l'audit che fallisce non annulla
+    # la chiusura).
+    def setUp(self) -> None:
+        atomic = patch(_ATOMIC, side_effect=lambda: nullcontext())
+        atomic.start()
+        self.addCleanup(atomic.stop)
 
     # Scopo: Verifica che record_login chiami il repository con i parametri corretti.
     @patch(_GET_REQ_ID, return_value="abc-123")
