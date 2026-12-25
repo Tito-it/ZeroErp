@@ -581,12 +581,15 @@ dal runner (verdi) e rigenerato la doc auto-generata, dopo la `/verifica-db` del
 visto, ha caricato le righe.
 
 `scripts/gen_seed_lista.py --verifica vendite.recuperi_numeri`, lanciato dalla sessione DB su dbdev il 2026-12-25:
-quindici colonne configurate, diciotto esposte dalla vista, dodici in comune. Segnala tre colonne «configurate ma
-non nella vista», `recupero`, `registro` ed `emittente_fiscale`. Non è un difetto del seed: il comando confronta il
-**codice** della colonna col nome nella vista, e quelle tre hanno un codice diverso dal campo che leggono
-(`recupero_id`, `registro_codice`, `emittente_ragione_sociale`). Che ogni campo sorgente stia nella vista lo
-asserisce il caso 20 del pgTAP della traccia. Le sei «nella vista ma non configurate» sono quei tre campi e i tre
-identificatori che la lista non mostra (`auth_user_id`, `emittente_soggetto_ruolo_id`, `registro_id`).
+quindici colonne attive, quindici campi letti dalla vista, tutti esposti; la vista ne espone altri tre che la lista
+non mostra (`auth_user_id`, `emittente_soggetto_ruolo_id`, `registro_id`).
+
+Al primo lancio il comando segnalava tre colonne «configurate ma non nella vista», `recupero`, `registro` ed
+`emittente_fiscale`: confrontava il **codice** della colonna col nome nella vista, e quelle tre hanno un codice
+diverso dal campo che leggono. Il seed era giusto, il comando no: corretto lo stesso giorno, col via di Tid, ora
+confronta il `campo_sorgente` delle colonne attive che leggono dalla vista (un'azione, una colonna calcolata e una
+colonna `LINEAGE` restano fuori dal confronto, contate a parte). Rilanciato sulle 39 liste attive con una vista su
+dbdev: nessuna segnalazione.
 
 `--verifica-ordinamento vendite.recuperi_numeri` dice «non mappata»: il repository del backend non esiste ancora, e
 la riga in `WHITELIST_BE` nasce con K-20.
