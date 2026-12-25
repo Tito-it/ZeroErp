@@ -55,6 +55,19 @@ un bersaglio che si muove, e non si toccano i file dell'altra sessione.
 Valgono le regole di `.codex/AGENTS.md`, a partire dalla regola zero: un
 difetto si giudica sul modello, non su quante righe oggi lo attraversano.
 
+## Il peso di ciò che trovi
+
+Ogni scoperta ha la sua classe, A, B, C o D: la tabella è in `.codex/AGENTS.md`,
+§«Un difetto si pesa sul danno, e un errore non è già una regola».
+
+- **A e B**: si correggono o si portano a Tid, secondo la sezione qui sotto.
+- **C**: si corregge su ciò che il perimetro tocca. Fuori dal perimetro non si
+  corregge e non si propone un giro: una riga nel riepilogo.
+- **D**: si scarta, con una riga di motivo.
+
+Una guida del dominio indietro sugli oggetti del perimetro si corregge sempre, di
+qualunque classe sia.
+
 ## Cosa correggi senza chiedere, e cosa no
 
 **Correggi subito**, con il suo test quando il difetto è di comportamento:
@@ -89,10 +102,11 @@ come richiesta al team DB; nessun ripiego lato BE/FE nell'attesa.
 ## Chiusura
 
 - **Niente commit**: lo chiede Tid.
-- Riepilogo in tre parti: **corretto** (file, difetto, test), **da decidere**
-  (ciò che aspetta l'ok di Tid o del team DB), **non verificato** (ciò che non
-  hai potuto provare). Se non hai trovato niente, dillo in una riga e di' cosa
-  hai guardato.
+- Riepilogo in quattro parti: **corretto** (classe, file, difetto, test), **da
+  decidere** (solo A e B: ciò che aspetta l'ok di Tid o del team DB), **non
+  verificato** (ciò che non hai potuto provare), **non vale la pena** (i C fuori
+  dal perimetro e i D, una riga l'uno, col motivo). Se non hai trovato niente,
+  dillo in una riga e di' cosa hai guardato.
 - La frase sulla sessione nuova si scrive **solo** se Tid chiede, nella stessa
   chat, lavoro nuovo che poi andrà rivisto (un altro push del DB, un altro
   brief): chi l'ha scritto non lo rivede a mente fredda. Per seguiti della
