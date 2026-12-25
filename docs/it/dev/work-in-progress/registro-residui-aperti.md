@@ -506,8 +506,9 @@
     lucchetto. Si corregge al prossimo giro che ricrea la funzione.
 
 - **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`** [DB] (ereditati il 2026-12-22 dalla chiusura,
-  §3.4). La fattura numerata e non inviata non è qui: ha il suo brief,
-  `work-in-progress/brief-db-fattura-numerata-non-inviata.md`, aperto e non iniziato. Restano due decisioni di Tid:
+  §3.4). La fattura numerata e non inviata non è qui: il recupero dei numeri è
+  chiuso (`work-done/2026/brief-db-fattura-numerata-non-inviata.md`), e la strada A sta in
+  `work-in-progress/brief-db-be-correzione-fattura-numerata.md`. Restano due decisioni di Tid:
   - **le sequenze dei codici automatici** (`config.sistema_codici`, `script.fn_generate_codice`): un `setval` le
     abbassa come un `UPDATE` abbassava un contatore, ma non sono righe e un trigger non le vede. Da decidere se
     vanno presidiate, e come;

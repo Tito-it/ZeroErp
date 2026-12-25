@@ -1,9 +1,9 @@
 # Brief DB — La fattura numerata e non ancora inviata: archivio dei giri chiusi
 
 > **Ultima revisione: 2026-12-25.** Archivio dei giri chiusi del brief «La fattura numerata e non ancora inviata»,
-> aperto il 2026-12-22. Il documento vivo, con chi riparte, il piano a spunta, le richieste ancora aperte alla
+> aperto il 2026-12-22. Il brief è chiuso dal 2026-12-25 ed è in questa cartella: dove qui si legge «documento vivo» è lui. Il documento vivo, con chi riparte, il piano a spunta, le richieste ancora aperte alla
 > sessione DB, il secondo giro (la strada A) e ciò che resta dichiarato, è
-> [brief-db-fattura-numerata-non-inviata.md](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md).
+> [brief-db-fattura-numerata-non-inviata.md](brief-db-fattura-numerata-non-inviata.md).
 > Spostato dal documento vivo il 2026-12-24 (Tid), prima del passo 5, **senza riscrivere il contenuto**: i numeri
 > dentro sono fatti datati, e una riga marcata «superato» resta com'era. Il 2026-12-25 (Tid) si è aggiunto, con la
 > stessa regola, il passo 5: la richiesta al team BE/FE e il suo esito (§13).
@@ -423,7 +423,7 @@ SDI e se scrivere la guida della lineage (passo 3 e testata). **Da committare.**
 
 ## 2. Le due strade
 
-> ↪ **Resta nel [documento vivo](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), §2.1**: la strada A, che è il secondo giro.
+> ↪ **Resta nel [documento vivo](brief-db-fattura-numerata-non-inviata.md), §2.1**: la strada A, che è il secondo giro.
 
 ### 2.2 La procedura di recupero — liberare la coda
 
@@ -469,7 +469,7 @@ liberata non lascia buchi, e il contatore scende a `N − 1`.
 
 ## 3. Le decisioni per Tid
 
-* ↪ **D-1** (la strada A corregge rigenerando dalle sorgenti): resta nel [documento vivo](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), §3.
+* ↪ **D-1** (la strada A corregge rigenerando dalle sorgenti): resta nel [documento vivo](brief-db-fattura-numerata-non-inviata.md), §3.
 * ✅ **D-2 — «Inviata» vuol dire: un tentativo SDI partito** (Tid, 2026-12-22, dopo l'analisi critica).
   * ⚠️ Superata la prima formulazione («INVIATA e ogni stato dopo»): lo step INVIATA **non spedisce**, il suo task
     `prepare_sdi_payload_lotto` apre il tentativo in `vendite.fatture_sdi` con stato `DA_INVIARE`. L'invio vero sta
@@ -510,7 +510,7 @@ liberata non lascia buchi, e il contatore scende a `N − 1`.
     **data nuova**. Scartata la strada B: il secchio non numera altri lotti finché ce n'è uno liberato.
   * Per il commercialista, oltre allo scarto: una fattura che parte allo SDI molto dopo la sua data può superare il
     termine di trasmissione.
-  * ↪ **Le risposte fiscali** (Tid, 2026-12-23): restano nel [documento vivo](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), §3.
+  * ↪ **Le risposte fiscali** (Tid, 2026-12-23): restano nel [documento vivo](brief-db-fattura-numerata-non-inviata.md), §3.
 * ✅ **D-5 — La procedura è solo delle fatture, note di credito comprese** (Tid, 2026-12-22).
   * Il contatore è condiviso: lo stesso motore (`vendite.fn_assegna_numero_documento` → `fn_get_next_progressivo`)
     numera fatture, DDT, ordini, resi, commesse e documenti contabili. DDT, ordini e resi non vanno allo SDI, e il
@@ -1222,7 +1222,7 @@ nessuna (S-3 e S-8 decise il 2026-12-23).
       stato SDI si scrive a mano.
     * **Il PDF scaricato è un avviso, non un blocco.** Lo scarico lascia già l'evento SCARICATO sul documento
       generato: la domanda della procedura lo riporta come avviso sulla fattura, e non la ferma.
-* ↪ **S-7** (la strada A è il secondo giro): resta nel [documento vivo](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), §6.2.
+* ↪ **S-7** (la strada A è il secondo giro): resta nel [documento vivo](brief-db-fattura-numerata-non-inviata.md), §6.2.
 * ✅ **S-8 — Chi può lanciare la procedura.** Il brief non lo dice. Per la guida del modello (§6) l'azione sta sulla
   riga della matrice, e una riga senza azione chiede solo il permesso sul documento. Per la regola «chi può farlo
   può anche disfarlo» sarebbe `numera_fatture_lotti`; per una procedura eccezionale che abbassa un contatore
@@ -1235,7 +1235,7 @@ nessuna (S-3 e S-8 decise il 2026-12-23).
 
 ### 6.3 Fatti a lato
 
-> ↪ **Resta nel [documento vivo](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), §6.3**: i fatti a lato, per intero.
+> ↪ **Resta nel [documento vivo](brief-db-fattura-numerata-non-inviata.md), §6.3**: i fatti a lato, per intero.
 
 ## 7. Richiesta al team BE/FE — primo pezzo, i legami della fattura (2026-12-23)
 
@@ -2535,7 +2535,7 @@ col §13.8), `api_preventivi` (`righe_ids` con un elemento non valido è un 400)
 4. ✅ **Regola del 2, backend** (Tid, 2026-12-25): estratto `PayloadValidator.interi_positivi`. Le copie erano
    cinque, non tre: anche `commesse_service._parse_ids_list` e `preventivi_views._parse_righe_ids`, che con un
    elemento non numerico dava un 500. Tutte passano dal BB.
-> ↪ **Resta nel [documento vivo](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), §13.2**: la domanda 5, il gesto dalle righe dei lotti, ancora aperta.
+> ↪ **Resta nel [documento vivo](brief-db-fattura-numerata-non-inviata.md), §13.2**: la domanda 5, il gesto dalle righe dei lotti, ancora aperta.
 
 **C. Ciò che il recupero cambia per chi legge già**
 
@@ -2545,7 +2545,7 @@ col §13.8), `api_preventivi` (`righe_ids` con un elemento non valido è un 400)
 | K-16 | **La stampa superata si deve vedere.** Oggi lo dice solo il motivo che spegne «invia per email». La lista delle stampe legge per ogni riga `documenti.fn_documento_generato_superato(id)`, eseguibile dall'applicazione, e mostra il segno. Il frontend non ricalcola dagli eventi | `backend/apps/documenti/db/documenti_repository.py:1425` (`list_documenti_per_sorgente`), `frontend/src/documenti/components/DocumentiGeneratiSorgenteList.vue` |
 | K-17 | **I due motivi della mail arrivano da tre porte**: la bozza dal documento, l'allegato di stampa, la conferma di una bozza aperta prima del recupero. Il composer mostra il rifiuto e lascia togliere l'allegato. ⚠️ Da quando il passo 4 è applicato **nessuna stampa di fattura si spedisce per mail** finché l'invio SDI non scrive `INVIATA`: `EmailDopoEmissione.vue` sulla fattura trova sempre il motivo. In sviluppo lo stato del tentativo si scrive a mano, su una fattura numerata | `backend/apps/core/api/email_views.py` (235, 363, 421), `frontend/src/documenti/components/EmailDocumentoDrawer.vue`, `EmailDopoEmissione.vue` |
 
-> ↪ **Resta nel [documento vivo](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), §13.2 D**: K-18, le regole per il cantiere dell'invio allo SDI.
+> ↪ **Resta nel [documento vivo](brief-db-fattura-numerata-non-inviata.md), §13.2 D**: K-18, le regole per il cantiere dell'invio allo SDI.
 
 **✅ Esito di K-3, K-15 … K-17, K-19 (team BE/FE, 2026-12-25, committato)**
 
@@ -2582,7 +2582,7 @@ test rossi sul codice di prima:
 * nella procedura di recupero, chiusa e riaperta mentre rileggeva dopo un rifiuto, l'avviso «è stata riletta» passava
   all'apertura nuova.
 
-> ↪ **Resta nel [documento vivo](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), §13.2**: la richiesta dell'indice su `vendite.recuperi_numeri_fatture (fattura_id)`.
+> ↪ **Resta nel [documento vivo](brief-db-fattura-numerata-non-inviata.md), §13.2**: la richiesta dell'indice su `vendite.recuperi_numeri_fatture (fattura_id)`.
 
 **E. Una domanda, non un lavoro**
 
@@ -2784,7 +2784,7 @@ nello stesso giro; [audit-e-tracciabilita](../../../guide/audit-e-tracciabilita.
 Verdi: i test del blocco coi test sul DB vero accesi, `check_mypy_baseline.py` (0 rilievi), lint e guard del
 frontend, `check_i18n_keys`. Non fatto: la suite intera e la prova della schermata nel browser.
 
-> ↪ **Resta nel [documento vivo](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), §13.7 e §13.8**: le richieste alla sessione DB (il registro recuperabile, gli utenti di prova, l'annullo del lotto).
+> ↪ **Resta nel [documento vivo](brief-db-fattura-numerata-non-inviata.md), §13.7 e §13.8**: le richieste alla sessione DB (il registro recuperabile, gli utenti di prova, l'annullo del lotto).
 
 ### 13.9 Il ricalcolo dopo il consumo del plafond (K-19): risolto nel backend (2026-12-25)
 
@@ -2811,7 +2811,7 @@ casi del difetto prima della modifica, tutti verdi dopo. Con i test unitari del 
 verdi. Verde anche lo smoke `smoke-consuma-plafond-lotto.py`. Non provati sul DB vero: un kit, un lotto con fondi e
 arrotondamenti, una rata davvero impegnata, un giro di pipeline intero.
 
-> ↪ **Resta nel [documento vivo](../../work-in-progress/brief-db-fattura-numerata-non-inviata.md), §13.9**: il controllo da aggiungere alla numerazione, col suo pgTAP e col fatto datato sulle tre fatture a zero.
+> ↪ **Resta nel [documento vivo](brief-db-fattura-numerata-non-inviata.md), §13.9**: il controllo da aggiungere alla numerazione, col suo pgTAP e col fatto datato sulle tre fatture a zero.
 
 ### Le voci del piano (§5) e del §5.1 chiuse col passo 5
 
