@@ -978,7 +978,7 @@ _ESERCIZI: dict[str, Esercizio] = {
         dove="ui/db/ui_admin_repository.py::list_preset_by_lista",
         chiama=lambda ob, od: _r(
             "apps.ui.db.ui_admin_repository", "UiAdminRepository"
-        ).list_preset_by_lista(_ID_FINTO),
+        ).list_preset_by_lista(_ID_FINTO, emittente_ids=[_ID_FINTO]),
     ),
     "ui.lista_colonna_permesso": Esercizio(
         dove="ui/db/ui_admin_repository.py::list_permessi_by_lista",

@@ -16,7 +16,7 @@
 # Indice test (0..N):
 #   0. get_ritorna_le_opzioni
 #   1. post_senza_refresh_rifiuta
-#   2. post_con_refresh_di_un_altro_utente_rifiuta
+#   2. post_con_refresh_di_un_altro_utente_rifiuta (o di un'altra sessione o veste)
 #   3. post_imposta_emittente_e_riemette_il_claim
 #   4. post_globale_rimuove_il_claim
 #   5. post_emittente_non_numerico_rifiuta_400
@@ -24,6 +24,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from unittest.mock import MagicMock, patch
 
 import json
@@ -33,11 +34,17 @@ from rest_framework.request import Request
 
 from apps.core.api.emittente_attivo_views import EmittenteAttivoView
 from apps.core.api.refresh_cookie import REFRESH_COOKIE_NAME
-from apps.core.services.auth_constants import JWT_CLAIM_EMITTENTE_ATTIVO_ID
+from apps.core.services.auth_constants import (
+    JWT_CLAIM_EMITTENTE_ATTIVO_ID,
+    JWT_CLAIM_IDENTITA_ID,
+    JWT_CLAIM_SID,
+)
 
 _SERVICE = "apps.core.api.emittente_attivo_views.EmittenteAttivoService"
-_REFRESH = "apps.core.api.emittente_attivo_views.RefreshToken"
+_REFRESH = "apps.core.api.emittente_attivo_views.RefreshDiSessione"
 _UTENTE = 7
+_SID = "sessione-1"
+_VESTE = 70
 
 
 # Scopo: envelope della risposta. `success_response` produce una JsonResponse
@@ -62,6 +69,7 @@ def _request(payload: dict | None = None, *, refresh: str | None = None) -> Magi
     request = MagicMock(spec=Request)
     request.user = MagicMock()
     request.user.id = _UTENTE
+    request.auth = {JWT_CLAIM_SID: _SID, JWT_CLAIM_IDENTITA_ID: _VESTE}
     request.data = payload if payload is not None else {}
     request.COOKIES = {REFRESH_COOKIE_NAME: refresh} if refresh else {}
     return request
@@ -69,9 +77,12 @@ def _request(payload: dict | None = None, *, refresh: str | None = None) -> Magi
 
 # Scopo: finto RefreshToken che si comporta come quello di SimpleJWT per le
 #        due cose che ci servono: `get('user_id')` e il payload mutabile.
-def _refresh_token(user_id: int = _UTENTE) -> MagicMock:
+def _refresh_token(user_id: int = _UTENTE, *, sid: str = _SID, veste: int = _VESTE) -> MagicMock:
     token = MagicMock()
-    token.payload = {"user_id": user_id, JWT_CLAIM_EMITTENTE_ATTIVO_ID: 99}
+    token.payload = {
+        "user_id": user_id, JWT_CLAIM_SID: sid, JWT_CLAIM_IDENTITA_ID: veste,
+        JWT_CLAIM_EMITTENTE_ATTIVO_ID: 99,
+    }
     token.get = MagicMock(side_effect=lambda k, d=None: token.payload.get(k, d))
     token.__setitem__ = MagicMock(
         side_effect=lambda k, v: token.payload.__setitem__(k, v)
@@ -80,6 +91,15 @@ def _refresh_token(user_id: int = _UTENTE) -> MagicMock:
 
 
 class EmittenteAttivoViewTests(SimpleTestCase):
+
+    # Il lucchetto è una transazione vera: qui non c'è un database.
+    def setUp(self) -> None:
+        lucchetto = patch(
+            "apps.core.api.emittente_attivo_views.lucchetto_sessioni",
+            side_effect=lambda _u: nullcontext(),
+        )
+        self.lucchetto = lucchetto.start()
+        self.addCleanup(lucchetto.stop)
 
     # 0. GET: le opzioni arrivano dentro l'envelope, sotto `opzioni`. È
     #    esattamente la forma che la combo legge.
@@ -116,12 +136,21 @@ class EmittenteAttivoViewTests(SimpleTestCase):
         self, MockService, MockRefresh,
     ) -> None:
         MockService.return_value.imposta.return_value = 32
-        MockRefresh.return_value = _refresh_token(user_id=_UTENTE + 1)
-        response = EmittenteAttivoView().post(
-            _request({"emittente_fiscale_id": 32}, refresh="tok")
-        )
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(_errore(response)["code"], "E_EMITTENTE_ATTIVO_TOKEN")
+        casi = {
+            "utente": {"user_id": _UTENTE + 1},
+            "sessione": {"sid": "sessione-2"},
+            "veste": {"veste": _VESTE + 1},
+        }
+        for nome, claim in casi.items():
+            with self.subTest(nome):
+                token = _refresh_token(**claim)
+                MockRefresh.return_value = token
+                response = EmittenteAttivoView().post(
+                    _request({"emittente_fiscale_id": 32}, refresh="tok")
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(_errore(response)["code"], "E_EMITTENTE_ATTIVO_TOKEN")
+                token.ruota.assert_not_called()
 
     # 3. Percorso felice: claim aggiornato sul refresh, access nuovo nel
     #    corpo e refresh nuovo nel COOKIE (mai nel corpo). Senza i token la
@@ -142,6 +171,8 @@ class EmittenteAttivoViewTests(SimpleTestCase):
 
         MockService.return_value.imposta.assert_called_once_with(_UTENTE, 32)
         self.assertEqual(token.payload[JWT_CLAIM_EMITTENTE_ATTIVO_ID], 32)
+        self.lucchetto.assert_called_once_with(_UTENTE)
+        token.ruota.assert_called_once_with()
         corpo = _corpo(response)
         self.assertIn("access", corpo)
         self.assertNotIn("refresh", corpo)

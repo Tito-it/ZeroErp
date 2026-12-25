@@ -173,10 +173,13 @@ no — cioe' il difetto peggiore di tutti, **l'interfaccia che mente**.
 La scelta viene salvata **prima** della riemissione dei token: se il token fallisce,
 la preferenza resta comunque salvata.
 
+Il refresh si **ruota** (dal 2026-12-25): quello presentato non vale più, il nuovo tiene la stessa
+sessione (`sid`) e la stessa scadenza.
+
 Errori specifici:
 
 - `E_EMITTENTE_ATTIVO_NON_VALIDO` (403) — emittente inesistente, disattivato o fuori dal perimetro dell'utente
-- `E_EMITTENTE_ATTIVO_TOKEN` (400) — cookie `zeroerp_refresh` assente, refresh non valido/scaduto, o di un utente diverso da quello autenticato
+- `E_EMITTENTE_ATTIVO_TOKEN` (400) — cookie `zeroerp_refresh` assente, refresh non valido/scaduto, già ruotato, o di un utente, una sessione o una veste diversi da quelli autenticati
 
 Il refresh viaggia nel cookie, mai nel corpo, in entrata e in uscita (dal
 2026-09-28; attributi del cookie in

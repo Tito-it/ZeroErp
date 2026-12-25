@@ -102,10 +102,6 @@ _PREPARE_REQUEST = inline_serializer(
         "codice_template": serializers.CharField(),
         "destinatario": serializers.CharField(),
         "ambito": serializers.ChoiceField(choices=sorted(AMBITI_OUTBOX)),
-        "unita_organizzativa_id": serializers.IntegerField(
-            required=False, allow_null=True,
-            help_text="Obbligatoria con ambito REPARTO.",
-        ),
         "lingua": serializers.CharField(required=False, allow_null=True),
         "variabili": serializers.DictField(required=False, allow_null=True),
         "destinatari_cc": serializers.ListField(
@@ -200,18 +196,22 @@ class EmailPrepareView(DomainAPIView):
                 )
             )
 
-            # ⛔ `REPARTO` senza unita' organizzativa lo rifiuta il database
-            #    (`chk_email_outbox_reparto_uo`). Prima non capitava — nessuno
-            #    mandava `REPARTO`, perche' il default copriva tutto; da quando
-            #    l'ambito si dichiara, quel ramo e' raggiungibile e va chiuso
-            #    QUI, con una frase, invece di far arrivare l'operatore a una
-            #    violazione di vincolo.
-            unita_organizzativa_id = optional_int(payload, "unita_organizzativa_id")
+            # ⛔ Il reparto e' quello di chi scrive, come nella bozza di una
+            #    stampa, e il corpo non lo nomina: decide l'account mittente e
+            #    chi vede la mail, e preso dal corpo faceva scrivere a nome di un
+            #    altro reparto (B-15 di
+            #    brief-be-fe-db-verifica-sicurezza-2026-12). La mail di sistema
+            #    non e' di un reparto. `REPARTO` senza reparto lo rifiuterebbe il
+            #    CHECK del database: qui lo dice una frase.
+            unita_organizzativa_id = (
+                None if ambito == "SISTEMA"
+                else PermissionResolver.get_unita_organizzativa_id(utente_autenticato(request))
+            )
             ErrorManager.require(
                 ambito != "REPARTO" or unita_organizzativa_id is not None,
                 code=E_EMAIL_OP,
-                message="Una bozza di reparto deve indicare l'unita' organizzativa.",
-                context={"field": "unita_organizzativa_id"},
+                message="Non hai un reparto: la bozza non puo' essere di reparto.",
+                context={"field": "ambito"},
             )
 
             service = EmailOutboxService()

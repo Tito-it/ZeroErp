@@ -722,6 +722,9 @@ il resolver deve sapere per conto di **quale veste** si sta risolvendo.
   svuota comunque la cache di tutti: un avviso partito mentre il processo era
   fermo (per esempio un migrate fatto col backend spento) è perso, perché il
   database non lo conserva.
+  ⚠️ Con `listen_permessi` fermo, ciò che avvisa il database (ultime due righe
+  della tabella) arriva solo alla scadenza della cache: una revoca può restare
+  servita fino a `PERMISSIONS_CACHE_TTL` secondi (300 di default).
   ⚠️ Una correzione a mano su una tabella **per utente** (per esempio
   l'identità digitale) non avvisa nessuno: dopo, si chiama
   `script.fn_notify_permessi_catalogo('manuale')`, che svuota la cache di

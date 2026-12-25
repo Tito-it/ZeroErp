@@ -194,7 +194,7 @@ class ConfermaTokenRateThrottle(_CustomRateAnonThrottle):
 class VerificaTokenRateThrottle(_CustomRateAnonThrottle):
     """Limita l'APERTURA di un link di reset per IP: 10 ogni 15 minuti.
 
-    `GET password-reset-validate`: la lettura passa dal verbo del DB
+    `POST password-reset-validate`: la lettura passa dal verbo del DB
     (`fn_reset_del_token`), che per un link non valido scrive una riga nel
     giornale degli errori. Anonima e senza limite, la pagina lasciava riempire
     il giornale a chiunque (2026-12-10, decisione di Tid). Lo stesso ritmo della

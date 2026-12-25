@@ -222,8 +222,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   §13.8); la conferma del commercialista sulle risposte fiscali; il secondo giro, la strada A (correggere tenendo
   numero e data: D-1, S-7). ⚠️ Nessuna stampa di fattura si spedisce per mail finché l'invio SDI non scrive `INVIATA`.
 - 📝 **Verifica di sicurezza del 2026-12-25** (`work-in-progress/brief-be-fe-db-verifica-sicurezza-2026-12.md`): il
-  rilievo critico S-1 e i nove medi sono chiusi. Restano S-2 (la soglia di sconto che l'operatore si alza da solo:
-  cambia per primo il DB, poi il BE), l'esenzione di D-VS-5 a DB (§6) e i rilievi bassi. Riparte la sessione DB (§6).
+  rilievo critico S-1, i nove medi e i bassi sono chiusi. Restano S-2 (la soglia di sconto che l'operatore si alza da
+  solo: cambia per primo il DB, poi il BE), l'esenzione di D-VS-5 e B-29 a DB (§6), e sulle macchine il log di nginx
+  che maschera i token (§7). Riparte la sessione DB (§6).
 - 📝 **Il progressivo di un documento è un numero** (`work-in-progress/brief-db-progressivo-numerico-sui-documenti.md`):
   D-PN-1 … D-PN-4 decise (Tid, 2026-12-24), nessun changeSet scritto; aspetta il via.
 

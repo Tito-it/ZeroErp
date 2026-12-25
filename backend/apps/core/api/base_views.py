@@ -93,6 +93,10 @@ class _ApiViewBase(APIView):
             # Prima il cancello della porta (solo `DomainAPIView` ne ha uno),
             # poi la partenza: una lista che non si puo' leggere non si ordina.
             self._cancello_di_lista(request, lista_codice=self.lista_codice)
+            # I campi che le righe non devono portare a questo utente, e su cui
+            # non puo' ordinare (permesso di colonna `BLOCCATO`, D-VS-4).
+            # Prima della partenza: guarda l'`order_by` del client.
+            applica_campi_bloccati(request, lista_codice=self.lista_codice)
             # ⭐ L'ordinamento di partenza della lista, quando la richiesta non
             #    ne porta uno (BE25 (2) di brief-db-revisione-ui). Il perche'
             #    della sede sta nel BB.
@@ -100,9 +104,6 @@ class _ApiViewBase(APIView):
             # E la misura di partenza, quando la richiesta non porta `limit`
             # (BE10): la legge `pagina_da_query` solo se pagina davvero.
             applica_misura_di_partenza(request, lista_codice=self.lista_codice)
-            # E i campi che le righe non devono portare a questo utente
-            # (permesso di colonna `BLOCCATO`, D-VS-4).
-            applica_campi_bloccati(request, lista_codice=self.lista_codice)
         if self.lista_codice:
             # Dove va il vuoto quando la lista ordina, dichiarato nel catalogo
             # (brief-db-lista-colonna-vuoto-in-ordine): la legge il BB

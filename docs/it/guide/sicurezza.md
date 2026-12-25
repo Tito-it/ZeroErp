@@ -107,8 +107,14 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
 6. **La traccia.** Il sistema registra chi ha fatto cosa, quando e da quale sessione. Gli accessi
    bloccati e i permessi negati finiscono in un registro dedicato alla sicurezza.
 
-E due attenzioni che stanno nella pagina, non nel server: il testo delle email che arriva da fuori
-viene ripulito prima di essere mostrato, e all'uscita i dati dell'utente vengono cancellati dalla
+**Quanto dura un accesso già aperto.** La pagina lavora con un gettone che vale dieci minuti e si
+rinnova da solo. Uscire, revocare una sessione o bloccare una credenziale ferma subito il rinnovo, ma il
+gettone già in mano vale fino alla sua scadenza: al massimo dieci minuti. Spegnere la **veste** di una
+persona, invece, la ferma alla richiesta successiva: è il gesto da fare quando non si può aspettare.
+
+E due attenzioni che stanno nella pagina, non nel server: il corpo di un'email si mostra come testo,
+mai come pagina, e l'anteprima di un modello di email viene ripulita prima di essere mostrata; e
+all'uscita i dati dell'utente vengono cancellati dalla
 memoria del browser, così chi entra dopo sullo stesso computer non li vede.
 
 ---

@@ -261,28 +261,48 @@ class Command(ComandoAziendale):
         sent = 0
         failed = 0
         for row in rows:
-            # Recupera corpo e reparto dal log
-            log_detail = repo.get_log(row["id"])
-            if not log_detail:
-                failed += 1
-                continue
-
-            account = _account_del_rilancio(repo, row, log_detail)
-            if not account:
-                repo.update_log_stato(
-                    row["id"], "FAILED", ambito=row["ambito"],
-                    errore="Nessun account SMTP configurato",
-                )
-                failed += 1
-                continue
-
-            # Invio via metodo pubblico spedisci_riga_registro: l'esito scrive sul log
-            # anche l'account con cui la mail e' ripartita.
-            success = dispatch.spedisci_riga_registro(row["id"], account, log_detail)
-            if success:
+            if self._spedisci_riga(repo, dispatch, row):
                 sent += 1
             else:
                 failed += 1
 
         self.stdout.write(self.style.SUCCESS(f"Completato: {sent} inviate, {failed} fallite."))
         return {"processate": count, "inviate": sent, "fallite": failed}
+
+    # Scopo: Una mail della coda, isolata dalle altre: qualunque errore la
+    #        chiude `FAILED` e il giro prosegue. True se e' partita.
+    # ⛔ La coda si legge dalla piu' vecchia: una mail che solleva, senza
+    #    l'isolamento, fermava a ogni giro tutte quelle dopo di lei (B-14 di
+    #    brief-be-fe-db-verifica-sicurezza-2026-12). `FAILED` consuma un
+    #    tentativo, cosi' la riga esce dalla coda quando li ha finiti.
+    def _spedisci_riga(
+        self, repo: EmailRepository, dispatch: EmailDispatchService, row: dict[str, Any],
+    ) -> bool:
+        try:
+            log_detail = repo.get_log(row["id"])
+            if not log_detail:
+                return False
+            account = _account_del_rilancio(repo, row, log_detail)
+            if not account:
+                repo.update_log_stato(
+                    row["id"], "FAILED", ambito=row["ambito"],
+                    errore="Nessun account SMTP configurato",
+                )
+                return False
+            # L'esito scrive sul log anche l'account con cui la mail e' ripartita.
+            return dispatch.spedisci_riga_registro(row["id"], account, log_detail)
+        except Exception as exc:
+            logger.exception("Mail in coda non spedita: log_id=%s", row["id"])
+            self._chiudi_fallita(repo, row, exc)
+            return False
+
+    # Scopo: Scrive `FAILED` sulla mail che ha sollevato. Se nemmeno l'esito si
+    #        scrive, resta nel log applicativo e la riga resta in coda.
+    def _chiudi_fallita(self, repo: EmailRepository, row: dict[str, Any], exc: Exception) -> None:
+        try:
+            repo.update_log_stato(
+                row["id"], "FAILED", ambito=row["ambito"],
+                errore=f"{type(exc).__name__}: {exc}"[:500],
+            )
+        except Exception:
+            logger.exception("Esito non scritto: log_id=%s", row["id"])

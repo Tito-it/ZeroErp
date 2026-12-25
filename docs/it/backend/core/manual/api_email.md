@@ -400,7 +400,6 @@ Risolve template e account, renderizza variabili, fa nascere la bozza `DRAFT` co
 | `destinatario` | string | Si | Email destinatario |
 | `variabili` | object | No | Coppie chiave/valore per rendering |
 | `destinatari_cc` | array | No | Indirizzi CC |
-| `unita_organizzativa_id` | int | No | Per risoluzione account/template |
 | `tipo_prestazione_id` | int | No | Per specializzazione template |
 | `lingua` | string | No | Default `it` |
 | `ambito` | string | **Si** | `SISTEMA`/`REPARTO`/`OPERATORE` — **nessun default** |
@@ -414,7 +413,11 @@ Regole sull'`ambito` (`E_EMAIL_OP`, 400):
   l'emittente **attivo** di chi la crea (per `SISTEMA` resta vuoto). Senza
   (modalita' «Tutti gli emittenti», di sola lettura) il rifiuto e'
   `E_EMITTENTE_NON_RISOLTO` (400): il rimedio e' scegliere l'azienda in alto;
-- `REPARTO` → `unita_organizzativa_id` obbligatorio.
+- `REPARTO` → chi scrive deve avere un reparto.
+
+Il reparto non si manda: e' quello di chi scrive (`PermissionResolver.get_unita_organizzativa_id`), e decide
+l'account mittente, il template e chi vede la bozza. Per `SISTEMA` resta vuoto. Fino al 2026-12-25 lo diceva il
+corpo, e una bozza poteva nascere a nome di un altro reparto.
 
 Risposta: bozza completa con oggetto/corpo pre-compilati (editabili dal frontend).
 
@@ -802,6 +805,9 @@ Per ogni email in coda usa l'`email_account_id` della riga se e' acceso, altrime
 sul reparto; spedisce con `EmailDispatchService.spedisci_riga_registro`, la stessa sede
 della conferma, e l'esito di una mail d'azienda lo chiude `config.fn_email_chiudi_esito`,
 che a esito finale porta con se' la bozza (D-28).
+
+Ogni mail e' isolata dalle altre (dal 2026-12-25): un errore la chiude `FAILED`, consuma un
+tentativo, e il giro prosegue. Un a capo nell'oggetto diventa uno spazio.
 
 ## Sicurezza
 

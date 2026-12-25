@@ -22,6 +22,8 @@ Indice test eseguiti:
 5) test_le_permission_riservate_portano_il_codice_nell_envelope — admin, portale, shop → 403 col codice mirato
 6) test_bozza_senza_azienda_attiva_e_emittente_non_risolto — «Tutti gli emittenti» → 400 E_EMITTENTE_NON_RISOLTO, nessuna bozza
 7) test_bozza_sull_emittente_di_chi_scrive — la bozza prende l'emittente del BB `emittente_per_scrivere`
+7b) test_il_reparto_della_bozza_e_di_chi_scrive — quello del corpo non conta; SISTEMA senza (B-15)
+7c) test_bozza_di_reparto_senza_reparto_e_un_400
 8) test_bozza_con_un_campo_non_testo_e_un_400 — 400 E_EMAIL_OP col campo, non un 500 (2026-12-10)
 9) test_la_mail_della_stampa_nasce_di_reparto — senza ambito la bozza da-documento e' REPARTO (D-2); OPERATORE a scelta
 """
@@ -54,6 +56,7 @@ from apps.core.services.error_policies import ErrorPolicyRegistry
 _REPO_VIEW = "apps.core.api.email_views.EmailRepository"
 _REPO_SERVICE = "apps.core.services.email_outbox_service.EmailRepository"
 _SERVICE_VIEW = "apps.core.api.email_views.EmailOutboxService"
+_REPARTO_DI_CHI_AGISCE = "apps.core.api.email_views.PermissionResolver.get_unita_organizzativa_id"
 _EMITTENTE_DI_CHI_AGISCE = "apps.core.services.perimetro_emittente.PermissionResolver.get_emittente_for_user"
 
 
@@ -178,7 +181,8 @@ class EmailOperatoreNonTrovatoTests(SimpleTestCase):
     #        non dal claim del token (fino al 2026-11-25).
     @patch(_EMITTENTE_DI_CHI_AGISCE, return_value=32)
     @patch(_SERVICE_VIEW)
-    def test_bozza_sull_emittente_di_chi_scrive(self, mock_service, _resolver):
+    @patch(_REPARTO_DI_CHI_AGISCE, return_value=None)
+    def test_bozza_sull_emittente_di_chi_scrive(self, _reparto, mock_service, _resolver):
         mock_service.return_value.prepare_draft.return_value = {"id": 1}
         request = MagicMock()
         request.method = "POST"
@@ -193,9 +197,41 @@ class EmailOperatoreNonTrovatoTests(SimpleTestCase):
         kwargs = mock_service.return_value.prepare_draft.call_args.kwargs
         self.assertEqual(kwargs["emittente_fiscale_id"], 32)
 
+    # Scopo: Una richiesta di bozza, col corpo dato.
+    def _prepara(self, **corpo):
+        request = MagicMock()
+        request.method = "POST"
+        request.auth = None
+        request.user = MagicMock(id=5)
+        request.body = json.dumps({
+            "codice_template": "T", "destinatario": "a@b.it", **corpo,
+        }).encode("utf-8")
+        return _view(EmailPrepareView).post(request)
+
+    @patch(_REPARTO_DI_CHI_AGISCE, return_value=4)
     @patch(_EMITTENTE_DI_CHI_AGISCE, return_value=32)
     @patch(_SERVICE_VIEW)
-    def test_bozza_con_un_campo_non_testo_e_un_400(self, mock_service, _resolver):
+    def test_il_reparto_della_bozza_e_di_chi_scrive(self, mock_service, _emittente, _reparto):
+        prepara = mock_service.return_value.prepare_draft
+        prepara.return_value = {"id": 1}
+        for ambito, atteso in (("REPARTO", 4), ("OPERATORE", 4), ("SISTEMA", None)):
+            with self.subTest(ambito):
+                self.assertEqual(self._prepara(ambito=ambito, unita_organizzativa_id=99).status_code, 200)
+                self.assertEqual(prepara.call_args.kwargs["unita_organizzativa_id"], atteso)
+
+    @patch(_REPARTO_DI_CHI_AGISCE, return_value=None)
+    @patch(_EMITTENTE_DI_CHI_AGISCE, return_value=32)
+    @patch(_SERVICE_VIEW)
+    def test_bozza_di_reparto_senza_reparto_e_un_400(self, mock_service, _emittente, _reparto):
+        response = self._prepara(ambito="REPARTO", unita_organizzativa_id=99)
+        errore = json.loads(response.content)["error"]
+        self.assertEqual((response.status_code, errore["code"], errore["fields"]), (400, "E_EMAIL_OP", ["ambito"]))
+        mock_service.return_value.prepare_draft.assert_not_called()
+
+    @patch(_EMITTENTE_DI_CHI_AGISCE, return_value=32)
+    @patch(_SERVICE_VIEW)
+    @patch(_REPARTO_DI_CHI_AGISCE, return_value=None)
+    def test_bozza_con_un_campo_non_testo_e_un_400(self, _reparto, mock_service, _resolver):
         base = {"codice_template": "T", "destinatario": "a@b.it", "ambito": "OPERATORE"}
         for campo in ("codice_template", "destinatario", "ambito", "lingua"):
             with self.subTest(campo=campo):

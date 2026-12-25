@@ -129,7 +129,7 @@ const routes = [
   },
   // B1 §13.7: pagina attivazione account shop customer.
   // Branching INVITO (form password) vs CROSS (one-click) deciso
-  // dal BE via /shop/attivazione/validate/<token>/. Pubblica (no JWT)
+  // dal BE via /shop/attivazione/validate/. Pubblica (no JWT)
   // perche' il consumer del link email non e' ancora autenticato.
   // Path coerente con /attivazione-portale/:token (single pattern
   // delle pagine public di attivazione, link emesso dal BE con
@@ -765,12 +765,19 @@ async function guardiaNavigazione(to, from) {
     //    mai, e se la sessione è viva lo si sa solo chiedendolo al backend
     //    (rinnovo dal cookie HttpOnly). Si chiede solo per il login: le altre
     //    rotte pubbliche (reset, attivazione) non ne hanno bisogno.
-    if (
-      to.name === 'login' &&
-      !sessioneDichiarataMorta &&
-      (await auth.ripristinaSessione())
-    ) {
-      return { name: 'home' }
+    if (to.name === 'login') {
+      if (!sessioneDichiarataMorta && (await auth.ripristinaSessione())) {
+        return { name: 'home' }
+      }
+      // ⛔ Chi arriva al login non ha una sessione, e può entrare un'altra
+      //    persona: schede aperte e dati di chi c'era prima non sono i suoi
+      //    (B-24 di brief-be-fe-db-verifica-sicurezza-2026-12). Qui e non nei
+      //    rami che ci rimandano: ogni strada passa di qui.
+      // ⚠️ Lo store delle schede si fa nascere prima: dopo un ricaricamento non
+      //    c'è ancora, il reset non lo vedrebbe, e le schede salvate in
+      //    sessionStorage le ripristinerebbe chi entra dopo.
+      useTabsStore()
+      auth.clearTokens()
     }
     return
   }

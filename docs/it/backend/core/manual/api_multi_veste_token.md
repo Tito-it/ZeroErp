@@ -210,7 +210,7 @@ di specie `SCELTA`, `scade_in_secondi`, `vesti`), con `codici_recupero_rimasti` 
 
 | Codice | HTTP | Quando |
 | --- | --- | --- |
-| `E_TOTP_SFIDA_NON_VALIDA` | 401 | sfida scaduta, manomessa, di un'altra specie, porta o provenienza; veste, device o credenziale cambiati fra i due passi. Si riparte dalla password |
+| `E_TOTP_SFIDA_NON_VALIDA` | 401 | sfida scaduta, manomessa, di un'altra specie, porta o provenienza; veste, device o credenziale cambiati fra i due passi, password compresa (dal 2026-12-25 la sfida ne porta un'impronta). Si riparte dalla password |
 | `E_TOTP_CODICE_NON_VALIDO` | 400 | codice sbagliato — conta come una password sbagliata |
 | `E_TOTP_PASSO_GIA_USATO` | 400 | codice già usato — conta come una password sbagliata |
 | `E_TOTP_RECOVERY_NON_VALIDO` | 400 | codice di recupero sbagliato o già usato — conta |
@@ -233,7 +233,7 @@ della scelta lo porta con sé). Throttle proprio, `SecondoFattoreRateThrottle`
 | `POST /api/v1/shop/token/veste/` | `ShopSceltaVesteTokenView` |
 
 Corpo: `{"sfida", "identita_id"}`, la sfida della scelta e una veste dell'elenco.
-Ricontrolla la credenziale (attiva) e il blocco dell'amministratore, poi apre la
+Ricontrolla la credenziale (attiva, e con la password con cui è nata la sfida) e il blocco dell'amministratore, poi apre la
 sessione sulla veste se è ancora fra quelle utilizzabili della porta. Risposta
 nell'envelope, refresh nel `Set-Cookie` (solo su 200):
 
@@ -243,7 +243,7 @@ nell'envelope, refresh nel `Set-Cookie` (solo su 200):
 
 | Codice | HTTP | Quando |
 | --- | --- | --- |
-| `E_TOTP_SFIDA_NON_VALIDA` | 401 | sfida scaduta, manomessa, del codice e non della scelta, di un'altra porta o provenienza; credenziale disattivata; veste non fra quelle utilizzabili della porta. Si riparte dalla password |
+| `E_TOTP_SFIDA_NON_VALIDA` | 401 | sfida scaduta, manomessa, del codice e non della scelta, di un'altra porta o provenienza; credenziale disattivata, o password cambiata dopo la sfida; veste non fra quelle utilizzabili della porta. Si riparte dalla password |
 | `E_VALIDATION_INPUT` | 400 | `identita_id` assente o non un intero positivo |
 | `E_CREDENZIALE_BLOCCATA` / `E_UTENTE_BLOCCATO` / `E_LOGIN_ATTESA` | 403 | il freno, ricontrollato |
 

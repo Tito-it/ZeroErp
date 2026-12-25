@@ -54,14 +54,14 @@ export function inviaDomandaIscrizione(payload) {
 
 // Scopo: La porta del link dell'email (`/iscrizione/:token`) per il BB
 //        `AttivazioneVestePage`, col contratto di `core/api/attivazioneVeste.js`.
-//        Il token sta nel percorso; la conferma ha tre esiti, e solo
+//        Il token sta nel corpo, come nelle altre porte; la conferma ha tre esiti, e solo
 //        `CONFERMATA` porta al login (`RICHIESTA`: decide l'azienda;
 //        `RIFIUTATA`: niente accesso). La frase dell'esito e' del BE.
 export const ESITO_CONFERMATA = 'CONFERMATA'
 export const PORTA_ISCRIZIONE = Object.freeze({
   i18n: 'iscrizione',
-  valida: (token) => api.get(`${BASE}/${token}/`),
-  conferma: (token, password) => api.post(`${BASE}/${token}/`, corpoPassword(password)),
+  valida: (token) => api.post(`${BASE}/link/`, { token }),
+  conferma: (token, password) => api.post(`${BASE}/conferma/`, { token, ...corpoPassword(password) }),
   esito: (res) => {
     const data = res?.data?.data || {}
     return { messaggio: data.message, versoLogin: data.esito === ESITO_CONFERMATA }

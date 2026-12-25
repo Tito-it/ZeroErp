@@ -517,19 +517,15 @@ def crea_preventivo(payload: dict[str, Any]) -> dict[str, Any]:
     _V.validate_allowed_keys(payload, allowed=CREATE_KEYS_PREVENTIVO, function_name=f"{_FN}.crea_preventivo")
     repo = PreventiviRepository()
 
-    utility_id = payload.get("utility_id")
-    ErrorManager.require(
-        utility_id is not None,
-        code=E_PREV_VALIDAZIONE,
+    utility_id = _V.require_positive_int(
+        payload, "utility_id",
         message="utility_id obbligatorio.",
         function_name=f"{_FN}.crea_preventivo",
     )
-
-    assert utility_id is not None
     billing_account_id, istanza_utility_id = _risolvi_cliente_preventivo(
         billing_account_id=payload.get("billing_account_id"),
         istanza_utility_id=payload.get("istanza_utility_id"),
-        utility_id=int(utility_id),
+        utility_id=utility_id,
         function_name=f"{_FN}.crea_preventivo",
     )
 

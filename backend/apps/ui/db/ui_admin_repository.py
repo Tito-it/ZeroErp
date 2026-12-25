@@ -630,34 +630,48 @@ class UiAdminRepository:
     #        display fields (codice/descrizione) — pattern display-fields
     #        backend. Conteggio righe composizione per UX (badge
     #        "n colonne" nella DataTable).
+    # ⛔ `emittente_ids` non ha un default (B-17): un preset d'azienda fuori
+    #    dal perimetro non esce, quelli senza azienda escono sempre.
     def list_preset_by_lista(
-        self, lista_id: int
+        self, lista_id: int, *, emittente_ids: list[int] | None,
     ) -> list[dict[str, Any]]:
+        dove, params = self._dove_preset(lista_id, emittente_ids)
         sql = _PRESET_SELECT_SQL.format(
             superficie_seed=_sql_superficie_seed("ui.lista_preset", "p"),
             campi_bloccati=_sql_campi_bloccati("ui.lista_preset", "p"),
             extra_select=_PRESET_LIST_EXTRA_SELECT,
-            filter_clause="p.lista_id = %s",
+            filter_clause=dove,
         ) + " ORDER BY p.ambito, p.codice, p.id"
         with connection.cursor() as cursor:
-            cursor.execute(sql, [lista_id])
+            cursor.execute(sql, params)
             return rows_to_list(cursor)
 
     # Scopo: Conta i preset di una lista con lo STESSO perimetro di
-    #        `list_preset_by_lista` (`p.lista_id = %s`), senza passare dalle
+    #        `list_preset_by_lista` (`_dove_preset`), senza passare dalle
     #        righe. ⛔ Query separata, non `len()`: vedi `count_definizioni_admin`.
     # ⚠️ La lista passa da `_PRESET_SELECT_SQL`, che ha dei LEFT JOIN per i
     #    display field: sono LEFT apposta, quindi non tolgono righe e il
     #    `count` sulla sola tabella e' l'equivalente esatto. Se uno di quei
     #    JOIN diventasse INNER, questo conteggio andrebbe rifatto con lo
     #    stesso FROM — o direbbe piu' righe di quante la lista ne consegna.
-    def count_preset_by_lista(self, lista_id: int) -> int:
+    def count_preset_by_lista(self, lista_id: int, *, emittente_ids: list[int] | None) -> int:
+        dove, params = self._dove_preset(lista_id, emittente_ids)
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT count(*) FROM ui.lista_preset p WHERE p.lista_id = %s",
-                [lista_id],
+                f"SELECT count(*) FROM ui.lista_preset p WHERE {dove}",  # noqa: S608 — frammento fisso di `_dove_preset`
+                params,
             )
             return int(fetchone_scalar(cursor))
+
+    # Scopo: Il perimetro comune di elenco e conteggio dei preset.
+    @staticmethod
+    def _dove_preset(lista_id: int, emittente_ids: list[int] | None) -> tuple[str, list[Any]]:
+        if emittente_ids is None:
+            return "p.lista_id = %s", [lista_id]
+        return (
+            "p.lista_id = %s AND (p.emittente_fiscale_id IS NULL OR p.emittente_fiscale_id = ANY(%s))",
+            [lista_id, emittente_ids],
+        )
 
     # Scopo: Restituisce il preset per id (con display fields), None se
     #        inesistente. Usato dal service per get post-mutazione.

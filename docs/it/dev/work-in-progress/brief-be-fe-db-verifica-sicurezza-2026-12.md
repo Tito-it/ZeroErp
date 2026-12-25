@@ -2,10 +2,10 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-25
 
-**Riparte: la sessione DB**, con la metà DB di S-2 e S-10 e le tre letture del §6. In parallelo il
-**BE/FE** coi rilievi bassi, in un giro solo. I rilievi medi sono verificati (`/verifica`) e committati
+**Riparte: la sessione DB**, con la metà DB di S-2 e S-10 e le tre letture del §6. I rilievi
+bassi sono chiusi nel codice BE/FE (§4.1). Medi e bassi sono verificati (`/verifica`) e committati
 su `dev/backend-tid` il 2026-12-25.
-Decisioni D-VS-1 … D-VS-6 prese da Tid il 2026-12-25.
+Decisioni D-VS-1 … D-VS-7 prese da Tid il 2026-12-25.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -13,12 +13,12 @@ Decisioni D-VS-1 … D-VS-6 prese da Tid il 2026-12-25.
 | 2 | Tid | ricaricare il backend di sviluppo | — | — |
 | 3 | DB | la metà DB di S-2 e di S-10; se S-5 va anche in RLS; le tre letture | §6 | — |
 | 4 | BE | S-2 | §3 | riga 3 |
-| 5 | Tid, poi BE/FE | l'ok al giro dei bassi e la risposta su B-17; la rilettura è fatta (§4.1) | §4.1 | — |
-| 6 | BE/FE | le due guide ancora indietro (B-8, B-11) e il vhost di produzione | §7 | riga 5 |
+| 5 | ✅ | la revisione (`/verifica`) e il commit dei rilievi bassi (2026-12-25) | §4.1 | — |
+| 6 | Tid, poi BE/FE | sulle macchine: `zeroerp-log.conf` in nginx (B-9), provato con `nginx -t`; nel repo: il vhost di produzione | §7 | — |
 | 7 | Tid | archiviazione, dopo la suite intera | — | righe 2-6 |
 
-**Decisioni aperte di Tid:** l'ok all'elenco del §4.1 e B-17 (perimetro dei preset).
-**Da committare:** questo brief (la rilettura del §4.1).
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente.
 
 > **Brief vicini verificati (2026-12-25):** nessuno aperto sul tema. In `work-done/2026/` stanno
 > [brief-be-fe-sicurezza-header-token-mfa](../work-done/2026/brief-be-fe-sicurezza-header-token-mfa.md)
@@ -28,10 +28,9 @@ Decisioni D-VS-1 … D-VS-6 prese da Tid il 2026-12-25.
 > [brief-be-documenti-risorse-esterne-render-pdf](../work-done/2026/brief-be-documenti-risorse-esterne-render-pdf.md)
 > ha chiuso le risorse esterne del render; S-1 è sul sorgente del template, che lì non era in perimetro.
 >
-> **Guide verificate (2026-12-25):** [sicurezza](../../guide/sicurezza.md), **guida indietro** in
-> tre punti (§7); [sicurezza e qualità statica](../sicurezza-e-qualita-statica.md), coerente;
-> [architettura multi face auth](../../guide/architettura-multi-face-auth.md) §3.2, **guida
-> indietro** (§7); [documenti e stampe](../../guide/documenti-e-stampe.md), guida indietro,
+> **Guide verificate (2026-12-25):** [sicurezza](../../guide/sicurezza.md), **aggiornata** (§7); [sicurezza e qualità statica](../sicurezza-e-qualita-statica.md), coerente;
+> [architettura multi face auth](../../guide/architettura-multi-face-auth.md) §3.2 e §7,
+> **aggiornata**; [documenti e stampe](../../guide/documenti-e-stampe.md), guida indietro,
 > **aggiornata** con S-1; [configurazione liste](../../guide/configurazione-liste.md) §2.4,
 > **aggiornata** con S-9; [soggetti e ruoli](../../guide/soggetti-e-ruoli-anagrafici.md), non diceva dei figli del ruolo, **aggiornata** con S-5; [integrazione AI](../../guide/integrazione-ai.md), **aggiornata** con S-8;
 > [configurazione Django](../backend/configurazione-django.md) sezione Nginx, **guida indietro** (§7).
@@ -290,7 +289,7 @@ montato su `/app/logs` o `/app/var/documenti` va reso scrivibile a quell'uid.
 
 ⚠️ La rilettura sul codice è nel §4.1 e corregge questa tabella dove differisce (B-7, B-13, B-14).
 B-16 e B-26 sono chiusi (2026-12-25).
-Gli altri si chiudono quando si tocca il file, o in un giro solo dopo i medi.
+L'esito di ogni altro rilievo è nel §4.1.
 
 | # | Rilievo | Dove | Correzione |
 | --- | --- | --- | --- |
@@ -325,39 +324,51 @@ Gli altri si chiudono quando si tocca il file, o in un giro solo dopo i medi.
 | B-29 | Corsa fra login e revoca (o blocco dell'admin): un login con la password vecchia, verificata un istante prima, apre una sessione che la revoca non vede; il rinnovo non rilegge `bloccata_at` | `auth_views.py`, `revoca_token.py` | al DB una lettura del solo blocco, da rileggere sotto il lucchetto (§6) |
 | B-30 | Il campo di una colonna `BLOCCATO` non parte, ma chi chiama l'API a mano può ancora ordinare o filtrare per quel campo, e dedurne il valore | repository delle liste, `colonna_ordinamento` | rifiutare la chiave nella sede unica dell'ordinamento; censire i filtri |
 
-### 4.1 Rilettura sul codice e proposta (2026-12-25)
+### 4.1 Rilettura sul codice ed esito (2026-12-25)
 
-Letti i 28 aperti, niente corretto. **Proposta, da confermare da Tid.**
-
-| Esito proposto | Rilievi |
+| Esito | Rilievi |
 | --- | --- |
-| Correggere, in quest'ordine | B-14, B-9, B-4, B-3, B-24, B-30, B-10, B-15, B-20, B-27, B-6 |
-| Solo guida | B-8, B-11, B-28 |
-| Decide Tid | B-17 |
+| ✅ Corretti | B-14, B-9, B-4, B-3, B-24, B-30, B-10, B-15, B-20, B-27, B-6, B-17 |
+| ✅ Detti in guida | B-8, B-11, B-28 |
 | Aspetta il DB (§6.5) | B-29 |
-| Non correggere | B-1, B-2, B-5, B-7, B-12, B-13, B-18, B-19, B-21, B-22, B-23, B-25 |
+| Non si correggono | B-1, B-2, B-5, B-7, B-12, B-13, B-18, B-19, B-21, B-22, B-23, B-25 |
 
-* **B-14 è medio, non basso.** Provato su `_send_smtp` con lo SMTP simulato: un a-capo nell'oggetto
-  solleva `HeaderWriteError` (non è un `ValueError`), nessun esito scritto. Letto, non provato:
-  `send_pending_emails._esegui_giro` non isola la singola mail e legge la coda per `data_insert`,
-  quindi la riga resta in coda e a ogni giro ferma quelle dopo di lei, reset password compresi.
-  Correzione in tre punti: oggetto senza CR/LF, `MessageError` fra le eccezioni che scrivono
-  `FAILED`, ogni mail isolata nel ciclo.
-* **B-9**: il token è ancora valido quando finisce nel log (la validazione precede il consumo): reset
-  1 ora, invito 72. `request.path` va anche nei log applicativi, non solo in `request_log`: conviene
-  portarlo nel corpo. Resta l'indirizzo della pagina, che nginx registra.
-* **B-4**: dopo S-3 pesa di più. Il cambio emittente non prende `lucchetto_sessioni` e riscrive il
-  cookie con lo stesso `jti`: se un rinnovo ruota in mezzo, il cookie torna quello vecchio e il
-  rinnovo dopo lo legge come riuso, chiudendo una sessione buona (letto, non provato).
-* **B-30** completa D-VS-4; l'ordinamento ha una sede sola (`colonna_ordinamento`), i filtri vanno censiti.
+**Che cosa fa ora il codice**
+
+* **B-14** (medio, non basso: una mail che sollevava fermava a ogni giro tutte quelle dopo di lei).
+  L'oggetto va su una riga (`oggetto_su_una_riga`), `MessageError` scrive `FAILED`, e
+  `send_pending_emails` isola ogni mail.
+* **B-9**. I token di reset, attivazione e iscrizione viaggiano nel corpo di una POST; le rotte GET col
+  token nel percorso sono ritirate, e un test le vieta. L'indirizzo della **pagina** porta ancora il
+  token: lo maschera `backend/deploy/nginx/zeroerp-log.conf`. ⚠️ Il file non è stato provato con nginx.
+* **B-4**. Il cambio di emittente vuole il refresh della stessa sessione e della stessa veste, lo ruota,
+  e lavora sotto `lucchetto_sessioni`. ⚠️ Limite accettato: un'altra scheda che rinnova nello stesso
+  istante può ricevere un 401, come già nel cambio di veste.
+* **B-3**. La sfida porta un'impronta della password: cambiata quella, la sfida non vale più.
+* **B-24**. All'arrivo sul login senza sessione si svuotano le schede.
+* **B-30**. Ordinare per un campo bloccato è un 400 `order_by_invalid`. ⚠️ I filtri delle singole pagine
+  restano: è dichiarato in `configurazione-liste.md` §2.4.
+* **B-10**. Un `TypeError` è un 500 generico; il testo di un `IntegrityError` non esce nel `detail`.
+  **Revisione (`/verifica`)**: nove punti facevano `int(...)` sul valore grezzo del corpo, due lo cercavano in
+  un insieme, e contavano sul 400 di prima: una lista, un oggetto o un `null` erano diventati un 500. Ora
+  leggono il valore col building block (`test_interi_del_corpo_sbagliati`, visto rosso prima).
+* **B-15**. Il reparto di una bozza è quello di chi scrive, il corpo non lo nomina più; `REPARTO` senza
+  un reparto è un 400 sul campo `ambito`.
+* **B-20**. Registro chiuso delle view fuori dalle due catene di permessi, ognuna con la ragione: 33.
+* **B-27**. Una regola ESLint vieta `localStorage` e `sessionStorage` fuori da `core/storage.js`.
+* **B-6**. Ricerca, token e mail del reset partono dopo la risposta (BB `dopo_la_risposta`), quindi il
+  tempo è lo stesso per tutti. Non dal giro delle mail in coda: passa ogni cinque minuti, e la persona
+  aspetterebbe. ⚠️ Un guasto in quel punto va solo nel log, e la persona richiede il link. Il tempo non
+  è stato misurato contro un server vero.
+* **B-17** (D-VS-7). Il preset di un'azienda lo legge e lo scrive solo chi la vede.
+
+**Perché gli altri no**
+
 * **B-7 non esiste**: Django 6.1.4 calcola un hash a vuoto anche per una password non utilizzabile
   (`verify_password`).
 * **B-13 non è sfruttabile**: la miniatura vuole l'access nell'header, e il FE la mostra in un `<img>`.
 * **B-5, B-18, B-19** sono decisioni già scritte. **B-12** ha il tetto di 30 MB di nginx.
   **B-23** si chiude quando le pratiche avranno l'upload vero.
-* **B-17**: l'intestazione di `lista_preset_admin_service.py` dice che il perimetro lo applica la view;
-  la view non lo fa. Proposta: il preset di un'azienda lo scrive solo chi vede quell'azienda; preset di
-  sistema e di ruolo, e livelli di colonna, restano globali, dichiarati in guida.
 
 ---
 
@@ -371,6 +382,7 @@ Letti i 28 aperti, niente corretto. **Proposta, da confermare da Tid.**
 | D-VS-4 | `BLOCCATO` è un permesso **sul dato**: il campo non parte dal server. La guida resta com'è | S-9 |
 | D-VS-5 | Una provenienza da cui la credenziale è **già entrata con successo** è esente dall'attesa crescente; lì resta il freno per provenienza | S-10 |
 | D-VS-6 | Nessun tetto al costo di un render, per ora | S-1 |
+| D-VS-7 | Il preset di un'**azienda** lo legge e lo scrive solo chi vede quell'azienda. Preset di sistema e di ruolo, e livelli di colonna, restano globali, dichiarati in guida. Con la stessa risposta, l'ok al giro dei bassi | B-17 |
 
 ---
 
@@ -417,12 +429,15 @@ Si allineano nello stesso giro del rilievo che le tocca: o si corregge il codice
 | --- | --- | --- | --- |
 | `guide/sicurezza.md`, cancello 2 | «All'uscita il biglietto viene annullato» | solo se la chiamata di logout riesce | S-7 ✅ |
 | idem | «Il titolare, dalla sua macchina, può entrare lo stesso» | vale per il freno, non per l'attesa crescente | S-10 ✅ la guida lo dice; si riscrive quando arriva D-VS-5 |
-| idem, in coda ai cancelli | «il testo delle email che arriva da fuori viene ripulito» | `bleach` solo sull'anteprima del template | B-11 |
-| `guide/architettura-multi-face-auth.md` §3.2 | il blocco dell'admin colpisce «la credenziale su tutte le porte» | l'access già emesso vale fino a scadenza | B-8 |
+| idem, in coda ai cancelli | «il testo delle email che arriva da fuori viene ripulito» | `bleach` solo sull'anteprima del template; il corpo si mostra come testo | B-11 ✅ |
+| `guide/architettura-multi-face-auth.md` §3.2 | il blocco dell'admin colpisce «la credenziale su tutte le porte» | l'access già emesso vale fino a scadenza | B-8 ✅ |
 | `guide/configurazione-liste.md` §2.4 | la colonna bloccata «non arriva alla lista» | arrivava nel JSON | S-9 ✅ |
 | `dev/backend/configurazione-django.md`, Nginx (`:295-297`) | la CSP attiva nel blocco è quella di sviluppo, quella di produzione è commentata | l'unico vhost versionato è il demo, con la CSP stretta | — |
 | manuali API: export, documenti per sorgente, ristampa, template, throttling, logout, cambio password, login e refresh, envelope | il comportamento di prima di S-1 … S-10 | quello nuovo | ✅ allineati il 2026-12-25 |
 | `backend/.env.example` | non nomina `DJANGO_API_EXPOSE_TECHNICAL_DETAILS` né i throttle del login | i default sono sicuri; `backend-dev` li ha allargati | ✅ |
+
+Per i log (B-9): ogni vhost include `zeroerp-log.conf` e usa il suo `log_format`, come fa il demo; la
+sezione Nginx di `configurazione-django.md` dice come.
 
 Per la CSP: versionare il vhost di produzione accanto a quello demo, con la politica stretta come
 riga attiva.

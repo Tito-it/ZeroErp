@@ -173,6 +173,14 @@ def _richiesta_refresh(refresh: str | None = "r.x.y", *, header: bool = True) ->
     return request
 
 
+# Scopo: La credenziale che ha passato la password. L'impronta e' una stringa
+#        vera: finisce firmata nella sfida.
+def _utente_finto() -> MagicMock:
+    utente = MagicMock(id=42, username="tid")
+    utente.get_session_auth_hash.return_value = "impronta-della-password"
+    return utente
+
+
 class AuditAuthViewsTests(TestCase):
 
     # La provenienza la ricava il BB `get_client_ip` (provato in
@@ -391,7 +399,7 @@ class AuditAuthViewsTests(TestCase):
     def test_veste_non_attiva_non_registra_tentativo(
         self, mock_super_post, mock_find_user, mock_repo
     ):
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_repo.check_blocco_login.return_value = None
         mock_super_post.side_effect = VesteNonAttivaError()
         request = MagicMock()
@@ -437,7 +445,7 @@ class AuditAuthViewsTests(TestCase):
     def test_login_fallito_registra_con_la_provenienza(
         self, mock_super_post, mock_find_user, mock_repo
     ):
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_repo.registra_tentativo_login.return_value = {
             "bloccato": False, "attesa_secondi": 0,
         }
@@ -467,7 +475,7 @@ class AuditAuthViewsTests(TestCase):
         self, _mock_set_gucs, mock_super_post, mock_repo,
         mock_find_user, _mock_extract, _mock_record_login,
     ):
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_repo.get_deve_cambiare_password.return_value = True
         mock_super_post.return_value = Response(
             {"vesti": [_VESTE]}, status=200,
@@ -553,7 +561,7 @@ class AuditAuthViewsTests(TestCase):
     def test_nome_con_spazi_trova_la_credenziale_come_authenticate(
         self, mock_super_post, mock_find_user, mock_repo
     ):
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_repo.registra_tentativo_login.return_value = {"bloccato": False}
         mock_super_post.side_effect = AuthenticationFailed()
         request = MagicMock()
@@ -619,7 +627,7 @@ class AuditAuthViewsTests(TestCase):
     ):
         from apps.core.services.sfida_secondo_fattore import SPECIE_CODICE, leggi_sfida
 
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_super_post.return_value = Response(
             {"vesti": [_VESTE]}, status=200,
         )
@@ -656,7 +664,7 @@ class AuditAuthViewsTests(TestCase):
     ):
         from apps.core.services.sfida_secondo_fattore import SPECIE_CODICE, leggi_sfida
 
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_super_post.return_value = Response({"vesti": [_VESTE, _ALTRA_VESTE]}, status=200)
         with patch(_SECONDO_FATTORE) as device:
             device.get_device.return_value = {"stato": "ATTIVO"}
@@ -689,7 +697,7 @@ class AuditAuthViewsTests(TestCase):
     ):
         from apps.core.services.sfida_secondo_fattore import SPECIE_SCELTA, leggi_sfida
 
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_super_post.return_value = Response({"vesti": [_VESTE, _ALTRA_VESTE]}, status=200)
         request = MagicMock()
         request._request = MagicMock()

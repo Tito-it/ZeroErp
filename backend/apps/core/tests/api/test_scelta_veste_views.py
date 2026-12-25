@@ -20,7 +20,7 @@ Indice test eseguiti:
  4) test_veste_non_fra_quelle_della_porta_401 — niente sessione
  5) test_senza_identita_id_400
  6) test_blocco_dopo_la_password_ferma_la_scelta
- 7) test_credenziale_disattivata_401
+ 7) test_credenziale_disattivata_401, test_password_cambiata_dopo_la_sfida_401
  8) test_la_scelta_ha_un_contatore_suo
  9) test_opzioni_tolgono_la_veste_di_sessione — la porta dalla veste del token
 10) test_operatore_non_ha_altre_vesti — porta admin: l'elenco ha solo la sua
@@ -55,6 +55,7 @@ _AUTH = "apps.core.api.auth_views"
 _THROTTLE_DELLA_SCELTA = list(AuditSceltaVesteTokenView.throttle_classes)
 _URL = "/api/v1/portale/token/veste/"
 _IP = "203.0.113.7"
+_IMPRONTA = "impronta-della-password"
 _ALFA = {"id": 7, "soggetto_ruolo_id": 70, "ruolo_applicativo": "CLIENTE", "denominazione": "Alfa Srl"}
 _BETA = {"id": 8, "soggetto_ruolo_id": 80, "ruolo_applicativo": "CLIENTE", "denominazione": "Beta Spa"}
 _GAMMA = {"id": 9, "soggetto_ruolo_id": 90, "ruolo_applicativo": "FORNITORE_PORTALE", "denominazione": "Gamma"}
@@ -62,7 +63,8 @@ _GAMMA = {"id": 9, "soggetto_ruolo_id": 90, "ruolo_applicativo": "FORNITORE_PORT
 
 def _sfida(*, porta: str = "portale", specie: str = SPECIE_SCELTA, secondo_fattore: str | None = "TOTP") -> str:
     return emetti_sfida(
-        Sfida(auth_user_id=42, identita_id=None, porta=porta, provenienza=_IP, secondo_fattore=secondo_fattore),
+        Sfida(auth_user_id=42, identita_id=None, porta=porta, provenienza=_IP, impronta=_IMPRONTA,
+              secondo_fattore=secondo_fattore),
         specie=specie,
     )
 
@@ -88,7 +90,8 @@ class SceltaVesteTokenTests(JwtMockedApiTest):
 
         self.utente = MagicMock(id=42, is_active=True)
         self.utente.get_username.return_value = "mario@example.com"
-        user_cls = patch(f"{_MOD}.User")
+        self.utente.get_session_auth_hash.return_value = _IMPRONTA
+        user_cls = patch("apps.core.services.sfida_secondo_fattore.User")
         self.user_cls = user_cls.start()
         self.user_cls.objects.filter.return_value.first.return_value = self.utente
         self.addCleanup(user_cls.stop)
@@ -162,6 +165,11 @@ class SceltaVesteTokenTests(JwtMockedApiTest):
 
     def test_credenziale_disattivata_401(self):
         self.user_cls.objects.filter.return_value.first.return_value = None
+        self._assert_superata(self._post({"sfida": _sfida(), "identita_id": 8}))
+
+    # Scopo: Un reset fra la password e la scelta chiude il login a meta' (B-3).
+    def test_password_cambiata_dopo_la_sfida_401(self):
+        self.utente.get_session_auth_hash.return_value = "impronta-della-password-nuova"
         self._assert_superata(self._post({"sfida": _sfida(), "identita_id": 8}))
 
     # Scopo: Come il secondo passo, un secchio suo: col login condiviso chi

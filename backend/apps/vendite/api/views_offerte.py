@@ -31,6 +31,7 @@ from apps.core.api.endpoint_helpers import get_actor_user_id, get_scope_user_id,
 from apps.core.api.payload_validators import (
     corpo_oggetto,
     optional_bool,
+    optional_int,
     parse_list_params,
     qp_bool_optional,
     qp_int_optional,
@@ -788,8 +789,10 @@ class ApiOffertaEccezionePreviewComponenti(DomainAPIView):
 
         def _handler(payload: dict[str, Any]) -> list[dict[str, Any]]:
             articolo_id = str(payload.get("articolo_id") or "")
-            uom_raw = payload.get("uom_operativa_id")
-            uom_operativa_id = int(uom_raw) if uom_raw not in (None, "") else None
+            uom_operativa_id = (
+                None if payload.get("uom_operativa_id") == ""
+                else optional_int(payload, "uom_operativa_id")
+            )
             quantita = payload.get("quantita")
             return OfferteService().preview_componenti_eccezione(
                 offerta_id,

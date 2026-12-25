@@ -228,7 +228,7 @@ il 2026-09-11**.
 
 - [x] Portale: `InvitoPortaleService`, token `INVITO_PORTALE` /
       `ATTIVAZIONE_PORTALE_CROSS`, `clienti/<id>/invita-portale/`,
-      `fornitori/<id>/invita-portale/`, `attivazione/validate/<token>/` +
+      `fornitori/<id>/invita-portale/`, `attivazione/validate/` +
       `attivazione/conferma/`.
 - [x] Shop **admin-driven**: `clienti/<id>/invita-shop/` + attivazione shop
       (`/api/shop/attivazione/*`), post-merge PR-B.

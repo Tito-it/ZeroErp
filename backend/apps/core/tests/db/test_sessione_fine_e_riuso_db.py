@@ -6,7 +6,8 @@
 #        brief-be-fe-db-verifica-sicurezza-2026-12, D-VS-2): i rinnovi non ne
 #        spostano la fine, un refresh gia' ruotato che torna indietro la
 #        chiude, la revoca di una veste vede anche una sessione mai rinnovata,
-#        rinnovo e revoca prendono lo stesso lucchetto.
+#        rinnovo e revoca prendono lo stesso lucchetto, il cambio di emittente
+#        ruota il refresh come il rinnovo.
 # Note: transazione annullata, l'operatore si COSTRUISCE. ⚠️ La fila fra due
 #       connessioni non si prova qui: una transazione annullata non mostra
 #       l'operatore a un'altra connessione. Si prova che il lucchetto c'e'.
@@ -19,6 +20,7 @@
 3. test_due_schede_insieme_non_la_chiudono
 4. test_la_revoca_della_veste_chiude_una_sessione_mai_rinnovata
 5. test_rinnovo_e_revoca_prendono_la_riga_della_credenziale
+6. test_il_cambio_di_emittente_ruota_il_refresh (B-4)
 """
 
 from __future__ import annotations
@@ -146,3 +148,28 @@ class SessioneFineERiusoDbTests(unittest.TestCase):
                 gesto()
                 lucchetti = [q["sql"] for q in query.captured_queries if "FOR NO KEY UPDATE" in q["sql"]]
                 self.assertTrue(lucchetti and all('"auth_user"' in sql for sql in lucchetti), lucchetti)
+
+    # Il cambio di emittente riscrive un claim: il refresh di prima smette di
+    # valere, il nuovo e' registrato (la revoca lo vede) e la fine non si sposta.
+    def test_il_cambio_di_emittente_ruota_il_refresh(self) -> None:
+        client = APIClient(headers={
+            "Authorization": f"Bearer {self.refresh.access_token}",
+            "Idempotency-Key": "prova-cambio-emittente",
+        })
+        client.cookies[REFRESH_COOKIE_NAME] = str(self.refresh)
+        # L'operatore costruito non ha il secondo fattore: il suo cancello non
+        # e' cio' che si prova qui.
+        with patch("apps.core.api.cancello_obblighi.obblighi_in_vigore", return_value=()):
+            r = client.post(
+                "/api/v1/core/me/emittente-attivo/", {"emittente_fiscale_id": None},
+                format="json", REMOTE_ADDR="198.51.100.77",
+            )
+        self.assertEqual(r.status_code, 200, r.content)
+        nuovo = r.cookies[REFRESH_COOKIE_NAME].value
+        claims = token_backend.decode(nuovo, verify=False)
+        self.assertNotEqual(claims["jti"], self.refresh["jti"])
+        self.assertEqual(claims["exp"], self.refresh["exp"])
+        self.assertEqual(claims["sid"], self.sid)
+        self.assertEqual(self._rinnova(str(self.refresh)).status_code, 401)
+        self.assertEqual(blocca_token_sessioni(self.uid, lambda s: s == self.sid), 2)
+        self.assertEqual(self._rinnova(nuovo).status_code, 401)

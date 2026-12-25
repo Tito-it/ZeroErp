@@ -27,6 +27,9 @@
 #  17. create_preset_is_default_rifiutato (Q26: la chiave e' uscita)
 #  18. update_preset_secondo_acceso_nel_posto (BE23, Q30)
 #  19. create/update_preset_filtri_default_rifiutato (Q38: i filtri si ritirano)
+#  20. perimetro: il preset di un'azienda che non si vede non esiste (B-17)
+#  21. perimetro: non si crea un preset per un'azienda che non si vede
+#  22. perimetro: elenco e conteggio col filtro, e i preset globali restano
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -62,7 +65,7 @@ class ListaPresetAdminReadTests(SimpleTestCase):
     def test_list_preset_lista_inesistente_raises(self) -> None:
         repo = MagicMock()
         repo.get_definizione.return_value = None
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.list_preset(999)
         self.assertEqual(ctx.exception.code, E_LISTA_NOT_FOUND)
@@ -78,7 +81,7 @@ class ListaPresetAdminReadTests(SimpleTestCase):
             {"id": 7, "codice": "default", "ambito": "sistema"}
         ]
         repo.count_preset_by_lista.return_value = 1
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         result = svc.list_preset(1)
         self.assertEqual(len(result["results"]), 1)
         self.assertEqual(result["count"], 1)
@@ -91,7 +94,7 @@ class ListaPresetAdminReadTests(SimpleTestCase):
         repo.get_definizione.return_value = {"id": 1}
         repo.list_preset_by_lista.return_value = [{"id": 7, "codice": "default"}]
         repo.count_preset_by_lista.return_value = 5
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         result = svc.list_preset(1)
         self.assertEqual(len(result["results"]), 1)
         self.assertEqual(result["count"], 5)
@@ -99,7 +102,7 @@ class ListaPresetAdminReadTests(SimpleTestCase):
     def test_get_preset_inesistente_raises(self) -> None:
         repo = MagicMock()
         repo.get_preset.return_value = None
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.get_preset(999)
         self.assertEqual(ctx.exception.code, E_PRESET_NOT_FOUND)
@@ -109,8 +112,8 @@ class ListaPresetAdminCreateTests(SimpleTestCase):
     def test_create_preset_sistema_happy_path(self) -> None:
         repo = _repo_with_lista_attiva()
         repo.create_preset.return_value = 7
-        repo.get_preset.return_value = {"id": 7, "ambito": "sistema"}
-        svc = ListaPresetAdminService(repo=repo)
+        repo.get_preset.return_value = {"id": 7, "ambito": "sistema", "emittente_fiscale_id": None}
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
 
         result = svc.create_preset({
             "lista_id": 1,
@@ -136,7 +139,7 @@ class ListaPresetAdminCreateTests(SimpleTestCase):
     # sconosciuta, e la whitelist la rifiuta.
     def test_create_preset_is_default_rifiutato(self) -> None:
         repo = _repo_with_lista_attiva()
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.create_preset({
                 "lista_id": 1,
@@ -152,7 +155,7 @@ class ListaPresetAdminCreateTests(SimpleTestCase):
     # colonna la ritira il DB nel giro 2, la whitelist la rifiuta gia' ora.
     def test_create_update_preset_filtri_default_rifiutato(self) -> None:
         repo = _repo_with_lista_attiva()
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.create_preset({
                 "lista_id": 1,
@@ -164,7 +167,7 @@ class ListaPresetAdminCreateTests(SimpleTestCase):
         self.assertEqual(ctx.exception.code, E_PRESET_VALIDATION)
         repo.create_preset.assert_not_called()
 
-        repo.get_preset.return_value = {"id": 7, "ambito": "sistema"}
+        repo.get_preset.return_value = {"id": 7, "ambito": "sistema", "emittente_fiscale_id": None}
         with self.assertRaises(ServiceError) as ctx:
             svc.update_preset(7, {"filtri_default": None})
         self.assertEqual(ctx.exception.code, E_PRESET_VALIDATION)
@@ -172,7 +175,7 @@ class ListaPresetAdminCreateTests(SimpleTestCase):
 
     def test_create_preset_ruolo_richiede_profilo(self) -> None:
         repo = _repo_with_lista_attiva()
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.create_preset({
                 "lista_id": 1,
@@ -186,7 +189,7 @@ class ListaPresetAdminCreateTests(SimpleTestCase):
 
     def test_create_preset_emittente_richiede_emittente(self) -> None:
         repo = _repo_with_lista_attiva()
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.create_preset({
                 "lista_id": 1,
@@ -199,7 +202,7 @@ class ListaPresetAdminCreateTests(SimpleTestCase):
 
     def test_create_preset_chiavi_extra_raises(self) -> None:
         repo = _repo_with_lista_attiva()
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.create_preset({
                 "lista_id": 1,
@@ -212,7 +215,7 @@ class ListaPresetAdminCreateTests(SimpleTestCase):
 
     def test_create_preset_ambito_invalido_raises(self) -> None:
         repo = _repo_with_lista_attiva()
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.create_preset({
                 "lista_id": 1,
@@ -225,7 +228,7 @@ class ListaPresetAdminCreateTests(SimpleTestCase):
     def test_create_preset_lista_inesistente_raises(self) -> None:
         repo = MagicMock()
         repo.get_definizione.return_value = None
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.create_preset({
                 "lista_id": 999,
@@ -239,8 +242,8 @@ class ListaPresetAdminCreateTests(SimpleTestCase):
 class ListaPresetAdminUpdateTests(SimpleTestCase):
     def test_update_preset_immutabili_raises(self) -> None:
         repo = MagicMock()
-        repo.get_preset.return_value = {"id": 5, "ambito": "sistema"}
-        svc = ListaPresetAdminService(repo=repo)
+        repo.get_preset.return_value = {"id": 5, "ambito": "sistema", "emittente_fiscale_id": None}
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.update_preset(5, {
                 "lista_id": 99,  # immutabile
@@ -251,17 +254,17 @@ class ListaPresetAdminUpdateTests(SimpleTestCase):
 
     def test_update_preset_payload_vuoto_raises(self) -> None:
         repo = MagicMock()
-        repo.get_preset.return_value = {"id": 5, "ambito": "sistema"}
-        svc = ListaPresetAdminService(repo=repo)
+        repo.get_preset.return_value = {"id": 5, "ambito": "sistema", "emittente_fiscale_id": None}
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.update_preset(5, {})
         self.assertEqual(ctx.exception.code, E_PRESET_VALIDATION)
 
     def test_update_preset_happy_path(self) -> None:
         repo = MagicMock()
-        repo.get_preset.return_value = {"id": 5, "ambito": "sistema"}
+        repo.get_preset.return_value = {"id": 5, "ambito": "sistema", "emittente_fiscale_id": None}
         repo.update_preset.return_value = True
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
 
         svc.update_preset(5, {
             "descrizione": "Nuova",
@@ -281,11 +284,11 @@ class ListaPresetAdminUpdateTests(SimpleTestCase):
     # in un 400 sul campo `attivo`.
     def test_update_preset_secondo_acceso_nel_posto(self) -> None:
         repo = MagicMock()
-        repo.get_preset.return_value = {"id": 5, "ambito": "sistema"}
+        repo.get_preset.return_value = {"id": 5, "ambito": "sistema", "emittente_fiscale_id": None}
         repo.update_preset.side_effect = IntegrityError(
             'duplicate key value violates unique constraint "uq_ui_lista_preset_posto"'
         )
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
 
         with self.assertRaises(ServiceError) as ctx:
             svc.update_preset(5, {"attivo": True})
@@ -298,16 +301,17 @@ class ListaPresetAdminUpdateTests(SimpleTestCase):
 class ListaPresetAdminDeleteTests(SimpleTestCase):
     def test_delete_preset_inesistente_raises(self) -> None:
         repo = MagicMock()
-        repo.delete_preset.return_value = False
-        svc = ListaPresetAdminService(repo=repo)
+        repo.get_preset.return_value = None
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.delete_preset(404)
         self.assertEqual(ctx.exception.code, E_PRESET_NOT_FOUND)
 
     def test_delete_preset_happy_path(self) -> None:
         repo = MagicMock()
+        repo.get_preset.return_value = {"id": 7, "ambito": "sistema", "emittente_fiscale_id": None}
         repo.delete_preset.return_value = True
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         result = svc.delete_preset(7)
         self.assertEqual(result, {"deleted": True, "id": 7})
 
@@ -315,9 +319,9 @@ class ListaPresetAdminDeleteTests(SimpleTestCase):
 class ListaPresetAdminColonneTests(SimpleTestCase):
     def test_replace_preset_colonne_happy_path(self) -> None:
         repo = MagicMock()
-        repo.get_preset.return_value = {"id": 5, "ambito": "sistema"}
+        repo.get_preset.return_value = {"id": 5, "ambito": "sistema", "emittente_fiscale_id": None}
         repo.replace_preset_colonne.return_value = 2
-        svc = ListaPresetAdminService(repo=repo)
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
 
         result = svc.replace_preset_colonne(5, {
             "colonne": [
@@ -329,8 +333,8 @@ class ListaPresetAdminColonneTests(SimpleTestCase):
 
     def test_replace_preset_colonne_duplicato_raises(self) -> None:
         repo = MagicMock()
-        repo.get_preset.return_value = {"id": 5, "ambito": "sistema"}
-        svc = ListaPresetAdminService(repo=repo)
+        repo.get_preset.return_value = {"id": 5, "ambito": "sistema", "emittente_fiscale_id": None}
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.replace_preset_colonne(5, {
                 "colonne": [
@@ -343,16 +347,16 @@ class ListaPresetAdminColonneTests(SimpleTestCase):
 
     def test_replace_preset_colonne_payload_non_lista_raises(self) -> None:
         repo = MagicMock()
-        repo.get_preset.return_value = {"id": 5, "ambito": "sistema"}
-        svc = ListaPresetAdminService(repo=repo)
+        repo.get_preset.return_value = {"id": 5, "ambito": "sistema", "emittente_fiscale_id": None}
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.replace_preset_colonne(5, {"colonne": "non-una-lista"})
         self.assertEqual(ctx.exception.code, E_PRESET_VALIDATION)
 
     def test_replace_preset_colonne_chiavi_extra_riga_raises(self) -> None:
         repo = MagicMock()
-        repo.get_preset.return_value = {"id": 5, "ambito": "sistema"}
-        svc = ListaPresetAdminService(repo=repo)
+        repo.get_preset.return_value = {"id": 5, "ambito": "sistema", "emittente_fiscale_id": None}
+        svc = ListaPresetAdminService(repo=repo, emittenti_visibili=None)
         with self.assertRaises(ServiceError) as ctx:
             svc.replace_preset_colonne(5, {
                 "colonne": [
@@ -369,6 +373,52 @@ class ListaPresetAdminColonneTests(SimpleTestCase):
 #        `::jsonb` con json.dumps, None che azzera, chiavi fuori whitelist
 #        RIFIUTATE (RuntimeError, dal 2026-09-26: prima scartate in silenzio),
 #        payload vuoto senza query.
+# Scopo: B-17 — il preset di un'azienda e' di chi vede quell'azienda.
+class ListaPresetAdminPerimetroTests(SimpleTestCase):
+    def test_il_preset_di_un_altra_azienda_non_esiste(self) -> None:
+        repo = MagicMock()
+        repo.get_preset.return_value = {"id": 5, "ambito": "emittente_fiscale", "emittente_fiscale_id": 9}
+        for visibili in ([], [3]):
+            svc = ListaPresetAdminService(repo=repo, emittenti_visibili=visibili)
+            for nome, gesto in {
+                "dettaglio": lambda s: s.get_preset(5),
+                "modifica": lambda s: s.update_preset(5, {"codice": "x"}),
+                "cancella": lambda s: s.delete_preset(5),
+                "composizione": lambda s: s.list_preset_colonne(5),
+                "sostituisci": lambda s: s.replace_preset_colonne(5, {"colonne": []}),
+            }.items():
+                with self.subTest(gesto=nome, visibili=visibili), self.assertRaises(ServiceError) as ctx:
+                    gesto(svc)
+                self.assertEqual(ctx.exception.code, E_PRESET_NOT_FOUND)
+        repo.update_preset.assert_not_called()
+        repo.delete_preset.assert_not_called()
+        repo.replace_preset_colonne.assert_not_called()
+        for visibili in (None, [9]):
+            self.assertEqual(
+                ListaPresetAdminService(repo=repo, emittenti_visibili=visibili).get_preset(5)["id"], 5,
+            )
+
+    def test_non_si_crea_per_un_azienda_che_non_si_vede(self) -> None:
+        repo = _repo_with_lista_attiva()
+        with self.assertRaises(ServiceError) as ctx:
+            ListaPresetAdminService(repo=repo, emittenti_visibili=[3]).create_preset({
+                "lista_id": 1, "codice": "c", "descrizione": "d",
+                "ambito": "emittente_fiscale", "emittente_fiscale_id": 9,
+            })
+        self.assertEqual(ctx.exception.code, E_PRESET_VALIDATION)
+        repo.create_preset.assert_not_called()
+
+    def test_elenco_e_conteggio_col_perimetro(self) -> None:
+        repo = _repo_with_lista_attiva()
+        ListaPresetAdminService(repo=repo, emittenti_visibili=[3]).list_preset(1)
+        repo.list_preset_by_lista.assert_called_once_with(1, emittente_ids=[3])
+        repo.count_preset_by_lista.assert_called_once_with(1, emittente_ids=[3])
+        dove, params = UiAdminRepository._dove_preset(1, [])
+        self.assertIn("p.emittente_fiscale_id IS NULL OR", dove)
+        self.assertEqual(params, [1, []])
+        self.assertEqual(UiAdminRepository._dove_preset(1, None), ("p.lista_id = %s", [1]))
+
+
 class UiAdminRepositoryUpdateSqlTests(SimpleTestCase):
     def _esegui(self, azione):
         with patch("apps.core.db.sql_write_helpers.connection") as mock_conn:

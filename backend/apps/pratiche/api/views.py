@@ -447,7 +447,7 @@ class ApiPraticaFlussiList(DomainAPIView):
                 template_flusso_id=optional_int(payload, "template_flusso_id"),  # type: ignore[arg-type]
                 risorsa_umana_id=optional_int(payload, "risorsa_umana_id"),
                 unita_organizzativa_id=optional_int(payload, "unita_organizzativa_id"),
-                sequenza=int(payload.get("sequenza", 0)),
+                sequenza=optional_int(payload, "sequenza") or 0,
                 data_scadenza=payload.get("data_scadenza"),
                 meta=payload.get("meta"),
             )

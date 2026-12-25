@@ -5,9 +5,9 @@
 # Scopo: Le pagine ANONIME dell'iscrizione da se' (brief-db-accessi-area-
 #        clienti §5.15.16 A1-A5, guida `architettura-multi-face-auth` §8.2):
 #          1. POST /api/v1/auth/iscrizione/ — la domanda (manda l'email col link)
-#          2. GET  /api/v1/auth/iscrizione/<token>/ — la pagina del link: serve
+#          2. POST /api/v1/auth/iscrizione/link/ — la pagina del link: serve
 #             la password?
-#          3. POST /api/v1/auth/iscrizione/<token>/ — la conferma
+#          3. POST /api/v1/auth/iscrizione/conferma/ — la conferma
 #          4. GET  /api/v1/auth/iscrizione/modulo/ — il modulo della porta
 #             (utility aperte, nature del cliente, stati, province, e per
 #             natura tipi di indirizzo e forme giuridiche)
@@ -17,6 +17,8 @@
 #       autenticazione, un throttle per IP accanto al freno del DB. L'azienda la
 #       dice la porta dell'indirizzo della richiesta (BB
 #       `indirizzo_della_richiesta`), mai un campo del corpo.
+#       ⛔ Il token del link sta nel corpo, mai nel percorso, che finisce nei
+#       log (B-9 di brief-be-fe-db-verifica-sicurezza-2026-12).
 #       ⛔ Nessuna sessione aperta sulla richiesta: i verbi la rifiutano.
 # ------------------------------------------------------------
 from __future__ import annotations
@@ -52,12 +54,14 @@ from apps.core.api.throttling import (
     VerificaLinkIscrizioneRateThrottle,
 )
 from apps.core.services.list_helpers import pagina_con_totale
+from apps.core.services.payload_helpers import PayloadValidator
 from apps.core.services.request_context import (
     get_client_ip,
     provenienza_obbligatoria,
     indirizzo_della_richiesta,
     richiesta_django,
 )
+from apps.core.services.service_errors import E_VALIDATION_INPUT
 
 _DOMANDA_REQ = inline_serializer(
     name="IscrizioneDomandaReq",
@@ -81,9 +85,14 @@ _TOKEN_RESP = inline_serializer(
         "requires_password": serializers.BooleanField(),
     })},
 )
+_LINK_REQ = inline_serializer(
+    name="IscrizioneLinkReq",
+    fields={"token": serializers.CharField()},
+)
 _CONFERMA_REQ = inline_serializer(
     name="IscrizioneConfermaReq",
     fields={
+        "token": serializers.CharField(),
         "new_password": serializers.CharField(required=False),
         "new_password_confirm": serializers.CharField(required=False),
     },
@@ -117,32 +126,43 @@ class IscrizioneDomandaView(APIView):
         return handle_post_json(request, handler=_handler)
 
 
-class IscrizioneTokenView(APIView):
-    """GET: la pagina del link (serve la password?). POST: la conferma."""
+# Scopo: Il token del link, dal corpo. Un token che non e' testo e' un 400 col
+#        campo; assente vale vuoto, e lo rifiuta il DB come ogni link che non vale.
+def _token_del_link(payload: dict[str, Any]) -> str:
+    return PayloadValidator(validation_code=E_VALIDATION_INPUT).optional_string(payload, "token") or ""
+
+
+class IscrizioneLinkView(APIView):
+    """POST: la pagina del link (serve la password?), senza consumarlo."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    # ⛔ Un contatore suo, piu' largo di quello della conferma: la pagina
+    #    ri-verifica il link dopo ogni conferma fallita, e con uno solo ogni
+    #    conferma fallita contava doppio. Il limite c'e' perche' un link non
+    #    valido scrive nel giornale degli errori del DB (2026-12-10).
+    throttle_classes = [VerificaLinkIscrizioneRateThrottle]
 
-    # ⛔ Due contatori: la conferma ha il suo, e la verifica un altro, piu'
-    #    largo, perche' la pagina ri-verifica il link dopo ogni conferma
-    #    fallita. Con uno solo ogni conferma fallita contava doppio. La
-    #    verifica ha un limite perche' un link non valido scrive nel giornale
-    #    degli errori del DB (2026-12-10). Ogni metodo diverso dal POST sta
-    #    dalla parte della verifica: anche HEAD esegue il GET.
-    def get_throttles(self) -> list[Any]:
-        if self.request.method == "POST":
-            return [ConfermaTokenRateThrottle()]
-        return [VerificaLinkIscrizioneRateThrottle()]
+    @extend_schema(operation_id="auth_iscrizione_link", summary="Il link della domanda: serve la password?", request=_LINK_REQ, responses={200: _TOKEN_RESP})
+    def post(self, request: Request) -> JsonResponse:
+        def _handler(payload: dict[str, Any]) -> dict[str, Any]:
+            return IscrizioneService().richiede_password(_token_del_link(payload))
 
-    @extend_schema(operation_id="auth_iscrizione_link", summary="Il link della domanda: serve la password?", responses={200: _TOKEN_RESP})
-    def get(self, request: Request, token: str) -> JsonResponse:
-        return success_response(IscrizioneService().richiede_password(token))
+        return handle_post_json(request, handler=_handler)
+
+
+class IscrizioneConfermaView(APIView):
+    """POST: la conferma della domanda (consuma il link)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ConfermaTokenRateThrottle]
 
     @extend_schema(operation_id="auth_iscrizione_conferma", summary="Conferma della domanda d'iscrizione", request=_CONFERMA_REQ, responses={200: _CONFERMA_RESP})
-    def post(self, request: Request, token: str) -> JsonResponse:
+    def post(self, request: Request) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             return IscrizioneService().conferma(
-                token,
+                _token_del_link(payload),
                 password=password_digitata(payload, "new_password"),
                 password_confirm=password_digitata(payload, "new_password_confirm"),
                 ip=get_client_ip(richiesta_django(request)),

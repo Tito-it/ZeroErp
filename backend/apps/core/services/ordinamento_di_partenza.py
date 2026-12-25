@@ -61,6 +61,7 @@ from apps.core.db.lista_catalogo_repository import (
 )
 from apps.core.services.permissions_resolver import PermissionResolver
 from apps.core.services.request_context import (
+    campi_bloccati,
     imposta_campi_bloccati,
     imposta_misura_di_partenza,
     imposta_vuoti_come_massimo,
@@ -241,7 +242,17 @@ def campi_bloccati_risolti(lista_codice: str) -> frozenset[str]:
 #    `lista_codice` e' coperta senza ricordarsene.
 # ⚠️ Vale per le RIGHE di una lista: il dettaglio dell'entita' ha i suoi
 #    permessi, di area e di oggetto.
+# ⛔ E una colonna bloccata non si ORDINA (B-30 dello stesso brief): l'ordine
+#    delle righe direbbe chi ha il valore piu' alto. Un `order_by` chiesto dal
+#    client su un campo bloccato e' lo stesso 400 di una chiave fuori whitelist.
+# ⚠️ Si guarda la richiesta, non `colonna_ordinamento`: li' arriva anche il
+#    default della view, che il client non ha chiesto, e rifiutarlo chiuderebbe
+#    la lista. La proposta del preset la filtra gia' il DB (`ui.fn_ordinamento_lista`):
+#    per questo va chiamata PRIMA di `applica_ordinamento_di_partenza`.
 def applica_campi_bloccati(request: Any, *, lista_codice: str) -> None:
     if request.method not in _METODI_DI_LETTURA:
         return
     imposta_campi_bloccati(lambda: campi_bloccati_risolti(lista_codice))
+    chiesto = (request._request.GET.get("order_by") or "").strip()
+    if chiesto and chiesto in campi_bloccati():
+        raise ValueError("order_by_invalid")

@@ -23,7 +23,6 @@ from rest_framework.views import APIView
 
 from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.payload_validators import password_digitata
-from apps.core.api.success_responses import success_response
 from apps.core.api.throttling import ConfermaTokenRateThrottle
 from apps.core.services.invito_veste import (
     PortaInvito,
@@ -47,6 +46,10 @@ _VALIDATE_RESP = inline_serializer(
             },
         ),
     },
+)
+_VALIDATE_REQ = inline_serializer(
+    name="AttivazioneVesteValidateReq",
+    fields={"token": serializers.CharField()},
 )
 _ATTIVA_REQ = inline_serializer(
     name="AttivazioneVesteReq",
@@ -72,33 +75,39 @@ _ATTIVA_RESP = inline_serializer(
 
 
 class AttivazioneVesteValidateView(APIView):
-    """GET: il token della porta vale ancora? (senza consumarlo). Dice alla
+    """POST: il token della porta vale ancora? (senza consumarlo). Dice alla
     pagina quale forma mostrare: scelta della password o conferma con un clic.
+    ⛔ Il token sta nel corpo, mai nel percorso, che finisce nei log.
     Base astratta: le sottoclassi fissano `porta`."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
     porta: PortaInvito | None = None
 
-    @extend_schema(summary="Verifica il token di attivazione di una veste", responses={200: _VALIDATE_RESP})
+    @extend_schema(summary="Verifica il token di attivazione di una veste", request=_VALIDATE_REQ, responses={200: _VALIDATE_RESP})
     # Scopo: `requires_password` lo decide la credenziale ADESSO
     # (`richiede_password`), la stessa domanda che fara' la conferma.
-    def get(self, request: Request, token: str) -> JsonResponse:
+    def post(self, request: Request) -> JsonResponse:
         porta = self.porta
         if porta is None:
             raise RuntimeError("AttivazioneVesteValidateView e' astratta: fissare `porta`")
-        risolto = risolvi_token(porta, token)
-        if risolto is None:
-            return success_response({
-                "valid": False,
-                "message": "Token non valido, scaduto o gia' utilizzato.",
-            })
-        auth_user_id, _, token_type = risolto
-        return success_response({
-            "valid": True,
-            "token_type": token_type,
-            "requires_password": richiede_password(porta, token_type, auth_user_id),
-        })
+
+        def _handler(payload: dict[str, Any]) -> dict[str, Any]:
+            campi = PayloadValidator(validation_code=porta.codice_attivazione)
+            risolto = risolvi_token(porta, campi.optional_string(payload, "token") or "")
+            if risolto is None:
+                return {
+                    "valid": False,
+                    "message": "Token non valido, scaduto o gia' utilizzato.",
+                }
+            auth_user_id, _, token_type = risolto
+            return {
+                "valid": True,
+                "token_type": token_type,
+                "requires_password": richiede_password(porta, token_type, auth_user_id),
+            }
+
+        return handle_post_json(request, handler=_handler)
 
 
 class AttivazioneVesteView(APIView):

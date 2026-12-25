@@ -832,7 +832,7 @@ mostrare i prezzi pre-popolati. Per ogni componente vengono restituiti
 `prezzo_suggerito` ed `origine_prezzo`, oppure `null` con
 `resolver_error_reason` se il listino manca. Solleva
 `E_VENDITE_VALIDATION` se `valido_dal`/`utility_id` contratto NULL o
-emittente non risolvibile.
+emittente non risolvibile, `E_VALIDATION_INPUT` se `uom_operativa_id` non è un intero.
 
 #### Lista componenti `GET /api/v1/vendite/contratti/<id>/righe/<rid>/componenti/`
 

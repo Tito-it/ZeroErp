@@ -161,15 +161,26 @@ def imposta_campi_bloccati(lettura: Callable[[], frozenset[str]] | None) -> None
     _campi_bloccati_var.set(lettura)
 
 
+# Scopo: i campi bloccati della lista della richiesta corrente, letti (dal DB)
+#        alla prima domanda. Vuoto fuori da una lista di catalogo.
+def campi_bloccati() -> frozenset[str]:
+    lettura = _campi_bloccati_var.get()
+    if lettura is None:
+        return frozenset()
+    campi = lettura()
+    # Letti una volta: la seconda domanda della stessa richiesta non rilegge.
+    _campi_bloccati_var.set(lambda: campi)
+    return campi
+
+
 # Scopo: le righe senza i campi che l'utente ha `BLOCCATO` nella lista della
 #        richiesta corrente. Fuori da una lista di catalogo, tali e quali.
 # ⚠️ Righe NUOVE, non modificate: quelle ricevute possono servire ancora a chi
 #    ha composto la risposta (una cache, un riepilogo).
 def senza_campi_bloccati(righe: list[Any]) -> list[Any]:
-    lettura = _campi_bloccati_var.get()
-    if lettura is None or not righe:
+    if not righe:
         return righe
-    bloccati = lettura()
+    bloccati = campi_bloccati()
     if not bloccati:
         return righe
     return [

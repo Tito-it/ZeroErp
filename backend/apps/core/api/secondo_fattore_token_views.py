@@ -24,7 +24,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.contrib.auth.models import User
 from django.http import HttpResponseBase
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
@@ -48,6 +47,7 @@ from apps.core.services.secondo_fattore_service import SecondoFattoreService
 from apps.core.services.sfida_secondo_fattore import (
     SPECIE_CODICE,
     Sfida,
+    credenziale_della_sfida,
     leggi_sfida,
     sfida_superata,
 )
@@ -130,9 +130,7 @@ class AuditSecondoFattoreTokenView(APIView):
     def _chiudi(
         self, sfida: Sfida, payload: dict[str, Any], provenienza: str, django_request: Any,
     ) -> tuple[dict[str, Any], str | None]:
-        user = User.objects.filter(id=sfida.auth_user_id, is_active=True).first()
-        if user is None:
-            raise sfida_superata("credenziale assente o disattivata")
+        user = credenziale_della_sfida(sfida)
         digest = digest_nome_tentato(user.get_username())
 
         # La veste deve valere ANCHE al secondo passo: fra i due passi puo'

@@ -44,7 +44,7 @@ Senza ordinamento: `sequenza` ASC, spareggio su `id`.
     `E_FLUSSO_VALIDATION` (400).
   - `risorsa_umana_id` (int, opzionale) — risorsa umana assegnata
   - `unita_organizzativa_id` (int, opzionale) — unita' organizzativa
-  - `sequenza` (int, opzionale, default `0`) — ordine esecuzione nel workflow
+  - `sequenza` (int, opzionale, default `0`, anche con `null`; non intero → 400 `E_VALIDATION_INPUT`) — ordine esecuzione nel workflow
   - `data_scadenza` (date, opzionale) — scadenza
   - `meta` (dict, opzionale) — metadati JSON
 

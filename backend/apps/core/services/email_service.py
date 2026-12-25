@@ -16,6 +16,7 @@ import re
 import smtplib
 from datetime import datetime, timezone
 from email import encoders
+from email.errors import MessageError
 from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -185,6 +186,15 @@ def descrivi_errore_smtp(exc: BaseException, account: dict[str, Any]) -> str:
             return messaggio
         return f"Errore SMTP: {risposta}"
     return f"Errore SMTP: {exc}"
+
+
+# Scopo: L'oggetto come intestazione: una riga sola. Un a capo (nel template,
+#        nel valore di una variabile o scritto in una bozza) diventa uno spazio.
+# ⛔ Senza, `as_string` rifiuta il messaggio e la mail non parte. Si fa dove il
+#    messaggio si compone, che e' il passaggio di ogni mail, comprese quelle
+#    gia' nel registro (B-14 di brief-be-fe-db-verifica-sicurezza-2026-12).
+def oggetto_su_una_riga(oggetto: str) -> str:
+    return " ".join(r.strip() for r in oggetto.splitlines() if r.strip())
 
 
 class EmailDispatchService:
@@ -484,7 +494,7 @@ class EmailDispatchService:
             #    sotto): una mail che parte senza l'allegato promesso e'
             #    peggio di una che non parte e lo dice nel log.
             msg = self._componi_con_allegati(corpo, allegati) if allegati else corpo
-            msg["Subject"] = oggetto
+            msg["Subject"] = oggetto_su_una_riga(oggetto)
             msg["From"] = account["email_from"]
             msg["To"] = destinatario
             if destinatari_cc:
@@ -507,8 +517,10 @@ class EmailDispatchService:
 
         # ⚠️ `ServiceError` e' il path di un allegato fuori dalla radice
         #    (`percorso_allegato`): la mail non parte, e il log lo dice invece
-        #    di restare PENDING.
-        except (smtplib.SMTPException, OSError, ValueError, ServiceError) as exc:
+        #    di restare PENDING. `MessageError` e' un'intestazione che il modulo
+        #    `email` rifiuta di comporre (un a capo nel mittente o nel
+        #    destinatario): non e' un `ValueError`.
+        except (smtplib.SMTPException, MessageError, OSError, ValueError, ServiceError) as exc:
             errore = descrivi_errore_smtp(exc, account) if isinstance(exc, smtplib.SMTPException) else str(exc)
             self._repo.update_log_stato(
                 log_id, "FAILED", ambito=ambito, errore=errore[:500],

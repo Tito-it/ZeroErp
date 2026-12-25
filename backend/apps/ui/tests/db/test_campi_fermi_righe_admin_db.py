@@ -96,7 +96,7 @@ class CampiFermiRigheAdminDbTests(unittest.TestCase):
         ), "codice")
 
     def test_preset_lista_e_dettaglio(self) -> None:
-        service = ListaPresetAdminService()
+        service = ListaPresetAdminService(emittenti_visibili=None)
         self._assert_fermo((
             _riga(service.list_preset(self.lista_id)["results"], self.preset_id),
             service.get_preset(self.preset_id),

@@ -15,6 +15,8 @@ Indice test eseguiti:
 3) test_le_righe_di_chi_chiama_non_cambiano
 4) test_senza_righe_non_si_legge — un dettaglio non paga la query
 5) test_una_view_senza_lista_non_registra_niente
+6) test_non_si_ordina_per_un_campo_bloccato — l'ordine direbbe il valore (B-30)
+7) test_l_ordinamento_ammesso_legge_i_campi_una_volta
 """
 from __future__ import annotations
 
@@ -41,7 +43,9 @@ class CampiBloccatiTests(JwtMockedApiTest):
         self.addCleanup(set_request_context, request_id=None, idempotency_key=None)
         self.mock_campi_bloccati.return_value = frozenset({"iban"})
 
-    def _chiama(self, dati: Any, lista: str | None = "anagrafiche.prova") -> Any:
+    def _chiama(
+        self, dati: Any, lista: str | None = "anagrafiche.prova", *, query: str = "",
+    ) -> Any:
         class _Vista(AdminAPIView):
             authentication_classes: list[Any] = []
             permission_classes: list[Any] = []
@@ -50,7 +54,7 @@ class CampiBloccatiTests(JwtMockedApiTest):
             def get(self, request):
                 return success_response(dati)
 
-        richiesta = APIRequestFactory().get("/")
+        richiesta = APIRequestFactory().get(f"/{query}")
         force_authenticate(richiesta, user=operatore_di_prova())
         with patch(
             "apps.core.services.ordinamento_di_partenza.PermissionResolver.get_emittente_for_user",
@@ -79,3 +83,12 @@ class CampiBloccatiTests(JwtMockedApiTest):
 
     def test_una_view_senza_lista_non_registra_niente(self) -> None:
         self.assertEqual(self._chiama([_RIGA], lista=None), [_RIGA])
+
+    def test_non_si_ordina_per_un_campo_bloccato(self) -> None:
+        with self.assertRaises(ValueError) as ctx:
+            self._chiama([_RIGA], query="?order_by=iban&order_dir=desc")
+        self.assertEqual(str(ctx.exception), "order_by_invalid")
+
+    def test_l_ordinamento_ammesso_legge_i_campi_una_volta(self) -> None:
+        self.assertEqual(self._chiama([_RIGA], query="?order_by=nome"), [{"id": 1, "nome": "Rossi"}])
+        self.mock_campi_bloccati.assert_called_once_with("anagrafiche.prova")

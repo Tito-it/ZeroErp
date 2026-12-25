@@ -481,7 +481,7 @@ class TitoliIvaService:
             ambito = payload["ambito"]
             ambito = ambito.strip().upper() if isinstance(ambito, str) else ambito
             ErrorManager.require(
-                ambito in _AMBITI,
+                isinstance(ambito, str) and ambito in _AMBITI,
                 code=E_ANAG_VALIDAZIONE, message=_MESSAGE,
                 detail=f"ambito deve essere uno tra: {', '.join(sorted(_AMBITI))}.",
                 context={"field": "ambito"},
@@ -514,7 +514,7 @@ class TitoliIvaService:
         livello = payload.get("livello")
         livello = livello.strip().upper() if isinstance(livello, str) else livello
         ErrorManager.require(
-            livello in _LIVELLI_AMBITO,
+            isinstance(livello, str) and livello in _LIVELLI_AMBITO,
             code=E_ANAG_VALIDAZIONE,
             message="Livello di ambito non ammesso.",
             detail=f"Ammessi: {', '.join(sorted(_LIVELLI_AMBITO))}.",

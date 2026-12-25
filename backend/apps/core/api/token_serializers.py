@@ -73,6 +73,18 @@ class RefreshDiSessione(RefreshToken):
         if claim not in self.payload:
             super().set_exp(claim=claim, from_time=from_time, lifetime=lifetime)
 
+    # Scopo: Il successore di questo refresh: il presentato va in blacklist e il
+    #        token prende un `jti` nuovo, registrato fra gli `OutstandingToken`
+    #        coi claim che ha adesso. Sono i passi della rotazione di SimpleJWT
+    #        (`TokenRefreshSerializer.validate`), per chi riscrive un claim
+    #        fuori dal rinnovo (il cambio di emittente).
+    # ⛔ Va chiamata dentro `lucchetto_sessioni`, dopo aver scritto i claim.
+    def ruota(self) -> None:
+        self.blacklist()
+        self.set_jti()
+        self.set_iat()
+        self.outstand()
+
 
 class RefreshDiSessioneSerializer(TokenRefreshSerializer):
     """Il rinnovo che non allunga la sessione (`RefreshDiSessione`)."""

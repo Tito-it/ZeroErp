@@ -76,6 +76,23 @@ Nel vhost (blocco completo piu' sotto): le `location ~` di autenticazione con
 leggibile, non un timeout. Il `429` arriva da Nginx, quindi **senza** l'envelope
 di errore del BE: `useApiHandler` lo tratta come errore HTTP generico.
 
+### Log degli accessi senza token — file `http {}` (una tantum)
+
+Le pagine dei link delle email (`/reset-password/<token>`, `/attivazione…/<token>`,
+`/iscrizione/<token>`) portano il token nel percorso, e il formato di log di serie lo
+scriverebbe in chiaro, anche come Referer. Il formato `zeroerp` maschera il percorso e omette il
+Referer. Le API ricevono il token nel corpo e non hanno bisogno di niente.
+
+```bash
+sudo cp backend/deploy/nginx/zeroerp-log.conf /etc/nginx/conf.d/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Il vhost lo usa con `access_log … zeroerp;` (sotto). Prova: aprire
+`https://<host>/reset-password/prova` e leggere `/reset-password/***` nel log.
+⚠️ `error.log` non ha un formato: una richiesta fermata dal rate limiting ci scrive il percorso
+intero. Resta leggibile solo a root e ruota con gli altri.
+
 ---
 
 ## 📂 Layout del backend
@@ -275,6 +292,9 @@ server {
 
     ssl_certificate     /etc/ssl/certs/backend-dev.crt;
     ssl_certificate_key /etc/ssl/private/backend-dev.key;
+
+    # I token dei link non finiscono nel log (sopra, «Log degli accessi»).
+    access_log /var/log/nginx/zeroerp.access.log zeroerp;
 
     # Header di pagina. La CSP sta QUI e non in Django: la pagina HTML la
     # servono Vite (sviluppo) o la build statica (produzione), non Django.
