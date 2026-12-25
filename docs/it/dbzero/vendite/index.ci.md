@@ -168,6 +168,7 @@ search:
 - [fn_ddt_riga_componenti_preview](manual/fn_ddt_riga_componenti_preview.md)
 - [fn_ddt_vincoli_cliente](manual/fn_ddt_vincoli_cliente.md) — (nata il 2026-10-11, brief `brief-db-testata-dopo-emissione`, §11, R-DB-1)
 - [fn_diagnostica_gruppi_fatturabili](manual/fn_diagnostica_gruppi_fatturabili.md) — `vendite.fn_diagnostica_gruppi_fatturabili` è la fotografia di uno o più gruppi fatturabili: quante righe hanno, in che classe di emittibilità sono, in che stato è la testata della commessa che le contiene, in quale corsia ricade il lavoro ancora pronto e quale lotto trattiene quello che non lo è.
+- [fn_doc_indirizzo_default](manual/fn_doc_indirizzo_default.md) — Riempie da sé lo slot d'indirizzo principale di un documento di vendita dall'anagrafica del suo cliente, **solo se è vuoto**. Una copia dal documento padre e una scelta dell'operatore vincono sempre.
 - [fn_documento_legami](manual/fn_documento_legami.md) — `vendite.fn_documento_legami` risponde a una domanda sola: **«se annullo questo documento, che cosa torna disponibile, e dove?»**. Una riga per legame.
 - [fn_documento_lineage](manual/fn_documento_lineage.md) — `vendite.fn_documento_lineage` percorre la genealogia di un documento per il pannello «Passaggi» del dettaglio: ritorna la catena degli archi attraversati dal nodo di partenza, con lo stato di ogni tappa e il livello e l'ordine per renderla a timeline o ad albero.
 - [fn_documento_lineage_archi](manual/fn_documento_lineage_archi.md) — I **passaggi** fra documenti — preventivo → ordine → DDT → commessa → fattura, offerta → contratto, resi, note di credito: i 14 tipi di arco — **per i soli documenti che si chiedono**, non per tutti.
@@ -326,7 +327,7 @@ search:
 - [fn_set_runtime_task_run_esito](manual/fn_set_runtime_task_run_esito.md) — Helper condiviso per applicare l'esito runtime di un task-run nei domini `LOTTO` e `ATTIVITA_FATTURABILI`.
 - [fn_situazione_merce_ordine](manual/fn_situazione_merce_ordine.md) — (latest review 2026-11-03)
 - [fn_snapshot_fattura_lotto](manual/fn_snapshot_fattura_lotto.md) — (latest review 02-08-2026)
-- [fn_snapshot_indirizzi_fattura](manual/fn_snapshot_indirizzi_fattura.md) — (latest review 02-08-2026)
+- [fn_snapshot_indirizzi_fattura](manual/fn_snapshot_indirizzi_fattura.md) — `vendite.fn_snapshot_indirizzi_fattura(p_fattura_id)` **congela** sulla fattura gli indirizzi del cliente, così che il documento resti stampabile identico anche se l'anagrafica cambia dopo.
 - [fn_snapshot_intestazione_fattura](manual/fn_snapshot_intestazione_fattura.md) — (latest review 02-08-2026)
 - [fn_split_gruppo_fatturabile_key](manual/fn_split_gruppo_fatturabile_key.md) — Il **verso inverso** di `vendite.fn_build_gruppo_fatturabile_key`: da una chiave di gruppo fatturabile torna ciò da cui è stata costruita.
 - [fn_start_commessa_push_run](manual/fn_start_commessa_push_run.md) — `vendite.fn_start_commessa_push_run` **apre** un giro dell'orchestratore push: scrive la riga in `commesse_push_log` all'inizio della corsa, in stato `IN_ESECUZIONE`, e ne restituisce l'identificativo. Quell'identificativo è ciò che il chiamante conserva per chiudere il giro quando ha finito.

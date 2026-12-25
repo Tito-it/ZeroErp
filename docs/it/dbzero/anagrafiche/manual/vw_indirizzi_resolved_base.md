@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_indirizzi_resolved_base`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -19,8 +19,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_get_indirizzi_by_ruolo](/dbzero/script/funzioni/fn_get_indirizzi_by_ruolo) — gli indirizzi di un ruolo, letti da qui
-> * [script.fn_get_indirizzo](/dbzero/script/funzioni/fn_get_indirizzo) — il risolutore che sceglie l'indirizzo da usare
+> * [script.fn_trova_indirizzo](/dbzero/script/funzioni/fn_trova_indirizzo) — il risolutore che sceglie l'indirizzo da usare
 >
 > Guide:
 >
@@ -48,7 +47,7 @@ proiezioni.
 riconosce da `scope` più `indirizzo_id`. `source` ripete `scope`, per i lettori che la chiamano così.
 
 ⭐ La vista mostra ciò che è scritto, non sceglie: non applica la discesa istanza → ruolo → soggetto né i tipi di
-ripiego. Quella è di `script.fn_get_indirizzo`, che legge da qui attraverso le funzioni di lista.
+ripiego. Quella è di `script.fn_trova_indirizzo`, che dà l'id e lo strato con cui leggere qui la riga.
 
 ---
 

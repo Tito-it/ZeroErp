@@ -1,146 +1,83 @@
-## 🌱 Documentazione Concettuale – Tabella `config.tipi_indirizzi_allowed`
+## 📘 Documentazione Concettuale – Tabella `config.tipi_indirizzi_allowed`
 
+> **Ultimo aggiornamento**: 25 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-[`config.tipi_indirizzi`](/dbzero/config/tabelle/tipi_indirizzi)
+> * [config.tipi_indirizzi](/dbzero/config/tabelle/tipi_indirizzi) — i tipi d'indirizzo
+> * [config.sorgenti](/dbzero/config/tabelle/sorgenti) — i documenti: `ambito` è il loro codice interno
+> * [config.tipi_ruolo_tipi_indirizzo](/dbzero/config/tabelle/tipi_ruolo_tipi_indirizzo) e [config.tipi_soggetto_dettaglio_tipi_indirizzo](/dbzero/config/tabelle/tipi_soggetto_dettaglio_tipi_indirizzo) — le regole dell'**anagrafica**, da non confondere con queste
 >
-**Tabelle / ambiti operativi (documenti):**
+> Approfondimento funzioni:
 >
-`vendite.fatture` / righe documento (ambito **FATTURE**)
-> `vendite.ordini` (ambito **ORDINI**)
-> `vendite.ddt` (ambito **DDT**)
-> `vendite.preventivi` (ambito **PREVENTIVI**)
+> * [script.fn_resolve_indirizzo_slot](/dbzero/script/funzioni/fn_resolve_indirizzo_slot) — riempie uno slot dal suo tipo, poi dal ripiego
+> * [script.fn_indirizzi_obbligatori_mancanti](/dbzero/script/funzioni/fn_indirizzi_obbligatori_mancanti) — quali slot obbligatori mancano
+> * [vendite.fn_doc_indirizzo_default](/dbzero/vendite/funzioni/fn_doc_indirizzo_default) — riempie lo slot di default
+> * [vendite.fn_snapshot_indirizzi_fattura](/dbzero/vendite/funzioni/fn_snapshot_indirizzi_fattura) — riempie gli slot della fattura
 >
-**Da non confondere con:**
+> Guide:
 >
-[`config.tipi_soggetto_dettaglio_tipi_indirizzo`](/dbzero/config/tabelle/tipi_soggetto_dettaglio_tipi_indirizzo)
-> [`config.tipi_ruolo_tipi_indirizzo`](/dbzero/config/tabelle/tipi_ruolo_tipi_indirizzo)
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — gli indirizzi congelati sui documenti
 
 ---
+
 ### 🎯 Scopo Principale
-(Ultima review 19-12-25)
 
-La tabella **`config.tipi_indirizzi_allowed`** definisce **quali tipi di indirizzo sono ammessi (e/o obbligatori) all’interno dei documenti**.
+Dice quali **slot di indirizzo** ha ogni documento: quali tipi può portare, quali deve portare, quale si riempie da solo
+e da dove si prende se il cliente non ha proprio quello.
 
-✅ Qui l’oggetto non è “che indirizzi può avere un soggetto”, ma:
-
-> “Quando emetto/gestisco un documento (fattura, ordine, DDT, preventivo), quali *tipi di indirizzo* posso usare nei campi indirizzo del documento?”
-
-È quindi una matrice **indirizzo ↔ ambito documento**.
-
-Questa tabella serve soprattutto per:
-
-* **standardizzare** la compilazione degli indirizzi nei documenti,
-* prevenire l’uso di tipi indirizzo non previsti (es. RES su una fattura, se non ammesso),
-* gestire eventuali controlli di **obbligatorietà** per ambito (es. FATT richiede un indirizzo FATT o equivalente).
+Le matrici dell'anagrafica dicono quali indirizzi può avere un **soggetto** o un suo ruolo; questa dice quali ne porta un
+**documento**. Un cliente può avere molti indirizzi e un documento accettarne due.
 
 ---
 
-### Ruolo nel Modello Dati
+### Una riga per documento e tipo
 
-Nel modello Zero ERP esistono **almeno due famiglie di regole** sugli indirizzi:
+| Colonna | Che cosa dice |
+| --- | --- |
+| `ambito` | il documento, col codice interno della sua sorgente: `FATTURA`, `ORDINE_VENDITA`, `DDT_VENDITA`, `PREVENTIVO`, `OFFERTA_COMMERCIALE`, `CONTRATTO`, `DDT_ACQUISTO` |
+| `tipo_indirizzo_id` | il tipo dello slot |
+| `obbligatorio` | il documento non si emette senza |
+| `attivo` | lo slot è ammesso |
+| `slot_default` | lo slot che il database riempie da sé dal cliente; al più uno per documento |
+| `ripiego_tipo_indirizzo_id` | il tipo d'anagrafica da cui riempire lo slot se il cliente non ha il suo |
 
- **A) Regole “anagrafiche” (soggetti / ruoli)**
-
-Queste stabiliscono **quali tipi indirizzo sono ammessi per un soggetto** (o per il suo ruolo) e come recuperarli.
-
-* `config.tipi_soggetto_dettaglio_tipi_indirizzo`
-* `config.tipi_ruolo_tipi_indirizzo`
-
-➡️ Sono regole **sull’anagrafica**.
- 
- **B) Regole “documentali” (documenti)**
-
-Queste stabiliscono **quali tipi indirizzo sono ammessi nei documenti**, indipendentemente dal fatto che il soggetto abbia anche altri indirizzi.
-
-* **`config.tipi_indirizzi_allowed`**
-
-➡️ Sono regole **sui documenti**.
-
-> In pratica: un soggetto potrebbe avere molti indirizzi (RES, DOMFISC, SPED…), ma un certo documento potrebbe accettare solo alcuni tipi (es. FATT + SPED) per evitare errori di processo.
+Un documento nuovo con indirizzi è un gruppo di righe, non codice.
 
 ---
 
-### 🧾 Struttura – Attributi principali
+### Lo slot di default e il ripiego sono due cose
 
-| Colonna             | Tipo        | Obblig. | Descrizione sintetica                                                                                              |
-| ------------------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
-| `ambito`            | text        | Sì      | Ambito documento (FATTURE, ORDINI, DDT, PREVENTIVI).                                                               |
-| `tipo_indirizzo_id` | integer     | Sì      | FK → `config.tipi_indirizzi.id`. Tipo indirizzo ammesso nell’ambito.                                               |
-| `obbligatorio`      | boolean     | Sì      | Se `TRUE`, nell’ambito deve essere presente almeno un indirizzo di quel tipo (se il modello documento lo prevede). |
-| `attivo`            | boolean     | Sì      | Abilitazione logica della regola.                                                                                  |
-| `data_insert`       | timestamptz | Sì      | Audit temporale inserimento.                                                                                       |
-| `user_insert`       | text        | Sì      | Audit utente inserimento.                                                                                          |
-| `data_update`       | timestamptz | Sì      | Audit temporale modifica.                                                                                          |
-| `user_update`       | text        | Sì      | Audit utente modifica.                                                                                             |
+**Lo slot di default** è la consegna, su preventivo, offerta, ordine, DDT di vendita e contratto. La fattura non ne ha
+uno perché li riempie tutti; il DDT d'acquisto perché la sua consegna è il nostro magazzino.
 
-**Chiave primaria:**
+**Il ripiego** si può dichiarare su qualunque slot:
 
-* `PRIMARY KEY (ambito, tipo_indirizzo_id)`
-  → una combinazione ambito/tipo_indirizzo è definita una sola volta.
+* la consegna dei documenti di vendita ripiega sulla fatturazione;
+* la fatturazione della fattura ripiega sul domicilio fiscale, come fa l'anagrafica del cliente.
 
-**Vincoli principali:**
-
-* `CHECK (ambito IN [...])`
-  → garantisce che l’ambito sia uno dei valori previsti (FATTURE, ORDINI, DDT, PREVENTIVI).
-* FK su `tipo_indirizzo_id`
-  → assicura coerenza col dominio `config.tipi_indirizzi`.
+È un tipo d'anagrafica, non uno slot: non deve essere ammesso sul documento, e l'indirizzo trovato si scrive nello slot
+chiesto. Uno solo per slot, senza concatenarsi, e diverso dal tipo dello slot.
 
 ---
 
-### Regole di Funzionamento
+### Vincoli
 
- **1️⃣ Ammissibilità per ambito**
-
-Per ogni valore di `ambito`, la tabella elenca i `tipo_indirizzo_id` che:
-
-* possono essere usati nei documenti di quell’ambito,
-* solo se `attivo = TRUE`.
-
-Questo abilita controlli del tipo:
-
-* “in FATTURE posso usare solo FATT e SPED”
-* “in DDT posso usare solo SPED/FORNITURA”
+* Una riga per documento e tipo (chiave primaria).
+* Un solo slot di default per documento (`uq_tipi_indirizzi_allowed_slot_default`), anche se la riga è spenta: lo si
+  sposta togliendo il flag.
+* Il ripiego è diverso dal tipo dello slot (`chk_tipi_indirizzi_allowed_ripiego_diverso`).
+* Un tipo non ammesso su un documento lo rifiuta il trigger `vendite.trgfn_tipi_indirizzi_only_allowed`.
 
 ---
 
-  **2️⃣ Obbligatorietà per ambito**
+### Test
 
-Quando `obbligatorio = TRUE`, significa che:
-
-* in quell’ambito, un certo tipo indirizzo è considerato **necessario**.
-
-> ⚠️ Nota: l’effettiva applicazione dipende dal modello documento (se esiste una tabella `documento_indirizzi` con più righe, oppure colonne dedicate). In ogni caso, questa tabella è la **fonte configurativa** per decidere cosa validare.
+* `db/pgtap/vendite/test-indirizzi-documento-seguono-cliente-v1.sql` — gli slot di default e i ripieghi seminati.
+* `db/pgtap/vendite/test-snapshot-indirizzi-fattura-v1.sql` — gli slot della fattura.
 
 ---
-
-### Esempi d’Uso (concettuali)
-
- **✔ Ambito FATTURE**
-
-* Ammessi: FATT, SPED (eventualmente DOMFISC se previsto)
-* Obbligatori: FATT
-
-➡️ Riduce ambiguità: una fattura non dovrebbe “prendere” RES se non previsto.
-
- **✔ Ambito DDT**
-
-* Ammessi: SPED, FORNITURA
-* Obbligatori: SPED (se il tuo flusso lo richiede)
-
-➡️ Coerenza logistica: indirizzo consegna sempre valorizzato.
-
----
-
-### Vantaggi Operativi
-
-* **Chiarezza**: regole indirizzi sui documenti separate dalle regole sugli indirizzi del soggetto.
-* **Riduzione errori**: impedisce compilazioni incoerenti e “scelte libere” non controllate.
-* **Configurazione centrale**: cambi le regole senza toccare codice.
-* **Supporto multi-documento**: ogni ambito può avere set di tipi indirizzo differenti.
-
-> **"`config.tipi_indirizzi_allowed` è la regia dei tipi indirizzo utilizzabili nei documenti: non decide quali indirizzi può avere un soggetto, ma quali indirizzi sono accettati e richiesti nei flussi documentali (fatture, ordini, DDT, preventivi)."**
 
 {% include-markdown "signature-core.md" %}

@@ -19,7 +19,6 @@
 | Tipo | Nome | Colonne |
 |------|------|---------|
 | CHECK | chk_tipi_indirizzi_allowed_ripiego_diverso |  |
-| CHECK | chk_tipi_indirizzi_allowed_ripiego_solo_slot |  |
 | FOREIGN KEY | fk_config_tipi_indirizzi | tipo_indirizzo_id |
 | FOREIGN KEY | fk_tipi_indirizzi_allowed_ripiego | ripiego_tipo_indirizzo_id |
 | FOREIGN KEY | fk_tipi_indirizzi_allowed_sorgenti | ambito |

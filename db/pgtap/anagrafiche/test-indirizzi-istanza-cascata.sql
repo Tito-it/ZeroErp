@@ -4,8 +4,7 @@
 --
 -- Test cascata indirizzi con istanza_utility_id:
 --   - Partial unique index (istanza NULL e valorizzato)
---   - fn_get_indirizzi_by_ruolo con p_istanza_utility_id
---   - fn_get_indirizzo cascata 3 livelli: istanza -> generico -> soggetto
+--   - fn_trova_indirizzo: istanza, poi generico
 --   - Viste resolved espongono istanza_utility_id
 -- ------------------------------------------------------------
 
@@ -34,23 +33,21 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(14);
+SELECT plan(12);
 
--- Indice test (14):
+-- Indice test (12):
 --  1) Esiste almeno un cliente con istanza_utility_id
 --  2) Upsert indirizzo_dettaglio di test
 --  3) Pre-condizione: pulizia indirizzi DOMFISC/FATT per il ruolo test
 --  4) Inserimento DOMFISC generico (istanza NULL) riuscito
 --  5) Inserimento FATT per istanza specifica riuscito
 --  6) Partial unique: blocco duplicato DOMFISC generico
---  7) fn_get_indirizzi_by_ruolo senza istanza: restituisce tutti
---  8) fn_get_indirizzi_by_ruolo con istanza: restituisce istanza + generici
---  9) fn_get_indirizzo con istanza: priorita FATT istanza > DOMFISC generico
--- 10) fn_get_indirizzo senza istanza: restituisce DOMFISC generico
--- 11) fn_get_indirizzo fallback soggetto: se ruolo vuoto, usa soggetto
--- 12) vw_indirizzi_resolved_ruolo espone istanza_utility_id
--- 13) vw_indirizzi_resolved_all espone istanza_utility_id per riga istanza
--- 14) Pulizia post-test
+--  7) fn_trova_indirizzo con istanza: trova il FATT dell'istanza
+--  8) fn_trova_indirizzo senza istanza: trova il DOMFISC generico
+--  9) fn_trova_indirizzo senza istanza: il FATT dell'istanza non risponde
+-- 10) vw_indirizzi_resolved_ruolo espone istanza_utility_id
+-- 11) vw_indirizzi_resolved_all espone istanza_utility_id per riga istanza
+-- 12) Pulizia post-test
 
 -- =========================================================
 -- 0) Setup: stradario, cliente con istanza
@@ -209,87 +206,48 @@ SELECT throws_ok(
 );
 
 -- =========================================================
--- 7) fn_get_indirizzi_by_ruolo senza istanza: tutti gli indirizzi
+-- 7-9) script.fn_trova_indirizzo: istanza, ruolo generico, niente
 -- =========================================================
-SELECT ok(
-    (
-        SELECT count(*)::int
-        FROM script.fn_get_indirizzi_by_ruolo(
-            (SELECT soggetto_ruolo_id FROM tmp_ctx)
-        )
-    ) >= 2,
-    '7) fn_get_indirizzi_by_ruolo senza istanza: almeno 2 indirizzi (DOMFISC + FATT)'
-);
-
--- =========================================================
--- 8) fn_get_indirizzi_by_ruolo con istanza: istanza + generici
--- =========================================================
-SELECT ok(
-    (
-        SELECT count(*)::int
-        FROM script.fn_get_indirizzi_by_ruolo(
-            (SELECT soggetto_ruolo_id FROM tmp_ctx),
-            (SELECT istanza_utility_id FROM tmp_ctx)
-        )
-    ) >= 2,
-    '8) fn_get_indirizzi_by_ruolo con istanza: FATT istanza + DOMFISC generico'
-);
-
--- =========================================================
--- 9) fn_get_indirizzo con istanza: FATT istanza ha priorita
--- =========================================================
--- ⚠️ rev 2026-09-23 (20260923-49): si asserisce il TIPO per id, non il
---   testo. La colonna tipo_indirizzo porta il CODICE (display, mutabile:
---   'DOM-FISC'), il parametro e' il CODICE_INTERNO ('DOMFISC'): confrontare
---   il testo misurerebbe un'etichetta. Il 10 era rosso per il difetto vero
---   (fn_get_indirizzo confrontava codice con codice_interno e non trovava mai
---   il DOMFISC di ruolo), corretto da 20260923-49.
+-- Rev 2026-12-25 (brief-db-revisione-script, Q-S-6): erano su
+--   script.fn_get_indirizzo, ritirata. L'ultimo chiedeva «zero o piu' righe», ed
+--   era vero sempre. La catena intera, soggetto compreso, la prova
+--   script/test-catena-indirizzo-unica-v1. Escono i due casi di
+--   script.fn_get_indirizzi_by_ruolo, ritirata anche lei.
 SELECT results_eq(
     $$
-    SELECT f.tipo_indirizzo_id, f.istanza_utility_id
-    FROM script.fn_get_indirizzo(
+    SELECT f.livello, ti.codice_interno::text
+    FROM script.fn_trova_indirizzo(
         (SELECT soggetto_ruolo_id FROM tmp_ctx),
-        'FATT',
-        (SELECT istanza_utility_id FROM tmp_ctx)
-    ) f
+        (SELECT istanza_utility_id FROM tmp_ctx),
+        ARRAY['FATT']) f
+    JOIN config.tipi_indirizzi ti ON ti.id = f.tipo_indirizzo_id
     $$,
-    $$SELECT ti.id, (SELECT istanza_utility_id FROM tmp_ctx)
-        FROM config.tipi_indirizzi ti WHERE ti.codice_interno = 'FATT'$$,
-    '9) fn_get_indirizzo con istanza: trova FATT per istanza specifica'
+    $$VALUES ('ISTANZA'::text, 'FATT'::text)$$,
+    '7) con istanza: trova FATT per istanza specifica'
 );
 
--- =========================================================
--- 10) fn_get_indirizzo senza istanza: DOMFISC generico
--- =========================================================
 SELECT results_eq(
     $$
-    SELECT f.tipo_indirizzo_id, f.istanza_utility_id
-    FROM script.fn_get_indirizzo(
-        (SELECT soggetto_ruolo_id FROM tmp_ctx),
-        'DOMFISC'
-    ) f
+    SELECT f.livello, ti.codice_interno::text
+    FROM script.fn_trova_indirizzo(
+        (SELECT soggetto_ruolo_id FROM tmp_ctx), NULL, ARRAY['DOMFISC']) f
+    JOIN config.tipi_indirizzi ti ON ti.id = f.tipo_indirizzo_id
     $$,
-    $$SELECT ti.id, NULL::bigint
-        FROM config.tipi_indirizzi ti WHERE ti.codice_interno = 'DOMFISC'$$,
-    '10) fn_get_indirizzo senza istanza: trova il DOMFISC generico del RUOLO'
+    $$VALUES ('RUOLO'::text, 'DOMFISC'::text)$$,
+    '8) senza istanza: trova il DOMFISC generico del RUOLO'
+);
+
+SELECT is_empty(
+    $$
+    SELECT * FROM script.fn_trova_indirizzo(
+        (SELECT soggetto_ruolo_id FROM tmp_ctx), NULL, ARRAY['FATT'])
+    WHERE livello = 'ISTANZA'
+    $$,
+    '9) senza istanza, il FATT dell''istanza non risponde'
 );
 
 -- =========================================================
--- 11) fn_get_indirizzo fallback soggetto: tipo non presente su ruolo
--- =========================================================
-SELECT ok(
-    (
-        SELECT count(*)::int
-        FROM script.fn_get_indirizzo(
-            (SELECT soggetto_ruolo_id FROM tmp_ctx),
-            'RES'
-        ) f
-    ) >= 0,
-    '11) fn_get_indirizzo per RES: 0 o piu righe (fallback soggetto se esiste)'
-);
-
--- =========================================================
--- 12) vw_indirizzi_resolved_ruolo espone istanza_utility_id
+-- 10) vw_indirizzi_resolved_ruolo espone istanza_utility_id
 -- =========================================================
 SELECT ok(
     (
@@ -299,11 +257,11 @@ SELECT ok(
         WHERE r.tipo_indirizzo_codice_interno = 'FATT'  -- rev 2026-11-01: il codice interno, non il display
           AND r.istanza_utility_id = g.istanza_utility_id
     ) = 1,
-    '12) vw_indirizzi_resolved_ruolo: FATT con istanza_utility_id valorizzato'
+    '10) vw_indirizzi_resolved_ruolo: FATT con istanza_utility_id valorizzato'
 );
 
 -- =========================================================
--- 13) vw_indirizzi_resolved_all espone istanza_utility_id
+-- 11) vw_indirizzi_resolved_all espone istanza_utility_id
 -- =========================================================
 SELECT ok(
     (
@@ -313,11 +271,11 @@ SELECT ok(
         WHERE r.tipo_indirizzo_codice_interno = 'FATT'  -- rev 2026-11-01: il codice interno, non il display
           AND r.istanza_utility_id IS NOT NULL
     ) = 1,
-    '13) vw_indirizzi_resolved_all: FATT con istanza_utility_id valorizzato'
+    '11) vw_indirizzi_resolved_all: FATT con istanza_utility_id valorizzato'
 );
 
 -- =========================================================
--- 14) Pulizia post-test: rimuove indirizzi di test
+-- 12) Pulizia post-test: rimuove indirizzi di test
 -- =========================================================
 -- ⚠️ Rev 2026-11-17: la pulizia lascia il ruolo senza obbligatorio, e il guard
 --   lo rifiuterebbe. Si apre la finestra dei differiti e non si richiude: la
@@ -340,7 +298,7 @@ SELECT ok(
             WHERE ti.codice_interno IN ('DOMFISC', 'FATT')
         )
     ) = 0,
-    '14) Pulizia post-test: indirizzi DOMFISC/FATT rimossi'
+    '12) Pulizia post-test: indirizzi DOMFISC/FATT rimossi'
 );
 
 -- Fine test

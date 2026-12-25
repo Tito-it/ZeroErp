@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_indirizzi_resolved_all`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -32,7 +32,7 @@ dei soggetti. Non aggiunge join né regole: come si risolve una riga, che cosa d
 base oggi non copre stanno nella pagina della base, e valgono qui.
 
 Serve a chi vuole tutti gli indirizzi di un soggetto senza sapere dove sono scritti. Come la base, non sceglie
-fra i livelli: l'indirizzo da usare per un ruolo, con i suoi ripieghi, lo dice `script.fn_get_indirizzo`.
+fra i livelli: l'indirizzo da usare per un ruolo lo dice `script.fn_trova_indirizzo`.
 
 ---
 

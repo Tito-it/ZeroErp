@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -19,7 +19,8 @@
 >
 > **Vedi anche** — funzioni e trigger DB:
 >
-> * [script.fn_get_indirizzo](/dbzero/script/funzioni/fn_get_indirizzo) — la risoluzione master/fallback: ruolo → soggetto
+> * [script.fn_trova_indirizzo](/dbzero/script/funzioni/fn_trova_indirizzo) — la regola che sceglie l'indirizzo: prima il tipo, poi il livello
+> * [script.fn_resolve_indirizzo_slot](/dbzero/script/funzioni/fn_resolve_indirizzo_slot) — l'indirizzo di uno slot di un documento, col suo ripiego
 > * [anagrafiche.trgfn_indirizzi_dettaglio_normalize](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_dettaglio_normalize) — i campi normalizzati del civico
 > * [anagrafiche.fn_build_indirizzo_normalizzato](/dbzero/anagrafiche/funzioni/fn_build_indirizzo_normalizzato) — la regola di normalizzazione del civico, in un posto solo
 > * [anagrafiche.trgfn_indirizzi_base_normalize](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_base_normalize) — normalizzazione e default sui due layer
@@ -152,11 +153,13 @@ Le viste espongono anche la **provenienza** (`source`: `RUOLO` / `SOGGETTO`) com
 
 ## Policy di risoluzione (master/fallback)
 
-Quando un processo ha bisogno di un indirizzo — per fatturare, per spedire, per comunicare — il sistema non chiede al chiamante di sapere se l'indirizzo sta a livello istanza, ruolo o soggetto. La risoluzione avviene automaticamente con una **cascata a 3 livelli**:
+Quando un processo ha bisogno di un indirizzo — per fatturare, per spedire, per mostrarlo — il sistema non chiede al chiamante di sapere se sta a livello istanza, ruolo o soggetto. Chi chiama dice **quali tipi** gli vanno bene, in ordine di preferenza, e la regola è una sola: **prima il tipo, poi il livello**. Ogni tipo si cerca così:
 
-1. **Istanza** — cerco nel layer **ruolo** il tipo richiesto con l'istanza specifica (`istanza_utility_id = X`). Se il tipo esatto non esiste, la matrice `config.tipi_ruolo_tipi_indirizzo` definisce una catena di fallback tra tipi.
-2. **Ruolo generico** — se il livello istanza non risolve, cerco nello stesso layer ruolo con `istanza_utility_id IS NULL` (indirizzo generico, valido per tutte le istanze).
-3. **Soggetto** — se il layer ruolo non risolve, cerco nel layer **soggetto** (`anagrafiche.indirizzi_soggetti`) con la stessa logica di fallback tra tipi.
+1. **Istanza** — nel layer **ruolo**, l'indirizzo di quella istanza (`istanza_utility_id = X`).
+2. **Ruolo generico** — nello stesso layer, l'indirizzo senza istanza, valido per tutte.
+3. **Soggetto** — nel layer **soggetto** (`anagrafiche.indirizzi_soggetti`).
+
+Solo se il tipo manca su tutti e tre i livelli si passa al tipo successivo.
 
 | Priorità | istanza_utility_id | soggetto_ruolo_id | Significato                 | Editabile     |
 | -------- | ------------------ | ----------------- | --------------------------- | ------------- |
@@ -164,13 +167,19 @@ Quando un processo ha bisogno di un indirizzo — per fatturare, per spedire, pe
 | 2        | NULL               | valorizzato       | Indirizzo generico ruolo    | Si            |
 | 3        | —                  | —                 | Indirizzo soggetto          | No (readonly) |
 
-La funzione [`script.fn_get_indirizzo(p_soggetto_ruolo_id, p_tipo_codice, p_istanza_utility_id DEFAULT NULL)`](/dbzero/script/funzioni/fn_get_indirizzo) implementa questa catena e restituisce una riga ricca: indirizzo completo, `istanza_utility_id`, geolocalizzazione, gerarchia geografica (le colonne sono nella scheda). Il parametro `p_istanza_utility_id` è opzionale — senza di esso la cascata parte dal livello 2.
+**Esempio.** Un cliente ha l'indirizzo di fatturazione sul soggetto e il domicilio fiscale sul ruolo. Chi cerca la fatturazione, e in mancanza il domicilio fiscale, riceve la **fatturazione**: il ripiego sostituisce un indirizzo che non c'è, non uno scritto a un altro livello.
 
-Per letture dirette senza fallback:
+La regola sta in [`script.fn_trova_indirizzo`](/dbzero/script/funzioni/fn_trova_indirizzo), che dice quale indirizzo ha trovato e a quale livello. I tipi da provare li dichiara chi chiede:
 
-* [`script.fn_get_indirizzi_by_ruolo(p_soggetto_ruolo_id, p_istanza_utility_id DEFAULT NULL)`](/dbzero/script/funzioni/fn_get_indirizzi_by_ruolo) — solo layer ruolo, con filtro istanza opzionale
+* per lo slot di un documento, il tipo dello slot e il suo ripiego, scritti in `config.tipi_indirizzi_allowed`;
+* per il dettaglio della ricerca, residenza, sede legale e domicilio fiscale; per un fornitore, prima la sede operativa.
+
+⚠️ Il ripiego scritto nelle **matrici** dei tipi per ruolo e per natura è un'altra cosa: dice con quale tipo si soddisfa un indirizzo obbligatorio ([R9](#r9-gli-indirizzi-obbligatori)), non quale indirizzo usare.
+
+Per letture dirette, senza scegliere:
+
+* [`anagrafiche.vw_indirizzi_resolved_ruolo`](/dbzero/anagrafiche/views/vw_indirizzi_resolved_ruolo) — solo layer ruolo, generici e d'istanza: è una vista, si filtra per `soggetto_ruolo_id`
 * [`anagrafiche.vw_indirizzi_resolved_soggetto`](/dbzero/anagrafiche/views/vw_indirizzi_resolved_soggetto) — solo layer soggetto: è una vista, si filtra per `soggetto_id`
-* [`script.fn_get_indirizzo_by_soggetto(p_soggetto_id, p_tipo_codice)`](/dbzero/script/funzioni/fn_get_indirizzo_by_soggetto) — layer soggetto con fallback tra tipi
 
 ---
 
@@ -193,9 +202,9 @@ prima ristampa.
 
 | Documento                                        | Come ottiene i suoi indirizzi                                                              |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| Preventivo, offerta (la **radice** della catena) | **Risolve dall'anagrafica** con la cascata qui sopra                                       |
+| Preventivo, offerta (la **radice** della catena) | **Risolve dall'anagrafica** con la regola qui sopra; la consegna ripiega sulla fatturazione |
 | Ordine, DDT, contratto (documenti **derivati**)  | **Copiano 1:1** lo snapshot del documento padre, filtrato sui tipi ammessi nel loro ambito |
-| **Fattura**                                      | **Risolve dall'anagrafica**, come la radice                                                |
+| **Fattura**                                      | **Risolve dall'anagrafica**, come la radice; la fatturazione ripiega sul domicilio fiscale |
 
 La fattura è l'unica eccezione, e non è una svista: **aggrega N sorgenti**, e una
 parte di ciò che fattura non ha alcun documento padre da cui copiare (oneri di
@@ -216,8 +225,11 @@ legati al punto di fornitura si trovano solo passando dall'istanza.
 
 Due dettagli che sembrano anomalie e non lo sono:
 
-* **Solo `FATT` è obbligatorio** nell'ambito `FATTURE`. Gli altri tipi previsti
-  (`CON`, `FORNITURA`, `RES`) se mancano non generano né riga né errore.
+* **Solo `FATT` è obbligatorio** nell'ambito `FATTURA`. Se il cliente non ce l'ha a
+  nessun livello vale il suo **domicilio fiscale**, che l'anagrafica accetta al
+  posto della fatturazione; se mancano tutti e due la fattura si ferma
+  (`E_INDIRIZZO_FATTURA_MANCANTE`). Gli altri tipi previsti (`CON`, `FORNITURA`,
+  `RES`) se mancano non generano né riga né errore.
 * **Quando il billing account ha un padre, la fattura è del padre**, quindi porta
   gli indirizzi del padre. Su un BA padre l'indirizzo di fornitura quasi non
   esiste mai, perché la sua istanza è di servizio e non descrive un punto di
@@ -596,9 +608,9 @@ Le helper di lettura storica:
 
 | Funzione                                                                               | Cosa fa                                                            |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [`fn_get_indirizzo`](/dbzero/script/funzioni/fn_get_indirizzo)                         | Risoluzione master/fallback: ruolo → soggetto, con catena tra tipi |
-| [`fn_get_indirizzi_by_ruolo`](/dbzero/script/funzioni/fn_get_indirizzi_by_ruolo)       | Tutti gli indirizzi del layer ruolo                                |
-| [`fn_get_indirizzo_by_soggetto`](/dbzero/script/funzioni/fn_get_indirizzo_by_soggetto) | Indirizzo soggetto con fallback tra tipi                           |
+| [`fn_trova_indirizzo`](/dbzero/script/funzioni/fn_trova_indirizzo) | Quale indirizzo risponde a un elenco ordinato di tipi: istanza, ruolo, soggetto |
+| [`fn_resolve_indirizzo_documento`](/dbzero/script/funzioni/fn_resolve_indirizzo_documento) | L'indirizzo di un tipo, fotografato per un documento, con la sua origine |
+| [`fn_resolve_indirizzo_slot`](/dbzero/script/funzioni/fn_resolve_indirizzo_slot) | Lo slot di un documento: il suo tipo, poi il ripiego |
 
 ### Storicizzazione e audit
 
@@ -802,7 +814,7 @@ erDiagram
 ## Best practice
 
 * La modalità **normalizzata** è sempre preferibile. L'indirizzo libero è un'eccezione per migrazioni e casi non normalizzabili.
-* Per la lettura di indirizzi nei processi (fatturazione, spedizione), usa `fn_get_indirizzo` — gestisce automaticamente la catena master/fallback senza che il chiamante debba conoscere i due layer.
+* Per l'indirizzo da usare in un processo, usa `fn_resolve_indirizzo_slot` se è lo slot di un documento, `fn_trova_indirizzo` negli altri casi. Nessuno scende i livelli da sé.
 * Per letture dirette (es. visualizzazione profilo), usa le viste resolved (`vw_indirizzi_resolved_ruolo`, `vw_indirizzi_resolved_soggetto`).
 * Non creare civici duplicati: `indirizzi_dettaglio` ha il vincolo di unicità R7. Usa un pattern upsert o verifica l'esistenza prima dell'INSERT.
 * Non modificare `stradario_id` manualmente: una via rinominata si rinormalizza con `proc_bump_indirizzi_dettaglio`, due vie si fondono con `fn_admin_merge_stradario`.
@@ -813,11 +825,14 @@ erDiagram
 
 ## Validazione pgTAP
 
-Il modulo è coperto dal test `db/pgtap/anagrafiche/test-indirizzi-fallback.sql` (14 assert) che verifica:
+La policy di risoluzione la prova `db/pgtap/script/test-catena-indirizzo-unica-v1.sql`: prima il tipo e poi il livello, i
+due id distinti, gli errori, l'indirizzo mostrato dalla ricerca. Il domicilio fiscale al posto della fatturazione lo prova
+`db/pgtap/vendite/test-snapshot-indirizzi-fattura-v1.sql`.
 
-* Policy di risoluzione con fallback tra tipi
+Il test `db/pgtap/anagrafiche/test-indirizzi-fallback.sql` verifica:
+
 * Guard su tipi indirizzo (blocco RES su Gestore)
-* Coerenza tra funzioni di lettura e viste resolved
+* Coerenza fra le viste resolved
 * Correttezza del campo `source` (RUOLO/SOGGETTO) in `vw_indirizzi_resolved_all`
 * Cardinalita: `vw_indirizzi_resolved_all` = `vw_indirizzi_resolved_ruolo` + `vw_indirizzi_resolved_soggetto`
 

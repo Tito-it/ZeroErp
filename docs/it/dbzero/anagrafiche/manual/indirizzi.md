@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.indirizzi`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,7 +26,7 @@
 > * [anagrafiche.trgfn_guard_istanza_del_ruolo](/dbzero/anagrafiche/funzioni/trgfn_guard_istanza_del_ruolo) — l'istanza è dello stesso soggetto
 > * [anagrafiche.trgfn_indirizzi_guard_obbligatori_ruolo](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_guard_obbligatori_ruolo) — gli indirizzi obbligatori del ruolo
 > * [anagrafiche.fn_crea_indirizzo_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_indirizzo_ruolo) — il verbo che crea un indirizzo del ruolo
-> * [script.fn_get_indirizzo](/dbzero/script/funzioni/fn_get_indirizzo) — il risolutore che scende per i livelli
+> * [script.fn_trova_indirizzo](/dbzero/script/funzioni/fn_trova_indirizzo) — il risolutore che scende per i livelli
 > * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — lo storico
 >
 > Guide:
@@ -54,9 +54,9 @@ ciò che è proprio degli indirizzi del ruolo.
   Uno per tipo per ruolo (`uq_indirizzi_ruolo_tipo_no_istanza`).
 * **Del soggetto**, in `anagrafiche.indirizzi_soggetti`: vale per tutti i ruoli.
 
-Chi cerca l'indirizzo da usare scende i livelli in quest'ordine, e sui due livelli del ruolo prova anche il
-tipo di ripiego che la matrice dei ruoli prevede (per esempio la sede operativa che, se manca, è la sede legale). La
-discesa la fa `script.fn_get_indirizzo`, non la tabella: qui ogni riga è un indirizzo scritto davvero.
+Chi cerca l'indirizzo da usare scende i livelli in quest'ordine, e solo se un tipo manca su tutti passa al
+successivo fra quelli che ha chiesto. La discesa la fa `script.fn_trova_indirizzo`, non la tabella: qui ogni riga è un
+indirizzo scritto davvero.
 
 ---
 
