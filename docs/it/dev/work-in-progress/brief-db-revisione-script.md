@@ -1,8 +1,9 @@
 # Brief DB — Revisione dello schema `script`: la documentazione, il codice contro la doc, i duplicati e i building block
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-25, a Q-S-11 chiusa
+## ⏭️ Chi riparte — aggiornato al 2026-12-25, all'analisi di Q-S-6
 
-**Riparte: Tid**, col via al prossimo giro della fase 5 (Q-S-6 o Q-S-17). Il giro di Q-S-11 è **chiuso il 2026-12-25**
+**Riparte: Tid**, con le quattro scelte di Q-S-6, D-IN-1 … D-IN-4 (§5.7): la storia è riletta e il censimento è fatto,
+in sola lettura; niente è scritto nel database. Il giro di Q-S-11 è **chiuso il 2026-12-25**
 (D-6, D-2, D-4): `20261224-47 … -54` verificati (`/verifica-db`), applicati da Tid, pgTAP verdi, doc autogenerata
 rigenerata, committato su richiesta di Tid (§5.6, «Chiusura»). D-5 è decaduta senza codice (Tid, 2026-12-25): un kit si vende solo a
 quantità fissa, come dice la I-D6. Il giro di Q-S-2 è **chiuso il 2026-12-25**:
@@ -17,7 +18,7 @@ committare:** la metà BE di Q-S-2 (`dev/backend-tid`: `permissions_resolver.py`
 segnaposto `-43 … -45` sono tolti. Al team BE/FE restano due richieste, non bloccanti: quella di Q-S-2 e quella di Q-S-11 (§7). Lo stesso giorno
 **Q-S-13 è chiusa senza codice** (Tid, 2026-12-25; §7): nessun gesto imposta la password di un altro, quindi
 l'obbligo di cambio resta spento e pronto; corrette le guide e le pagine che dicevano il contrario. **Decisioni
-aperte di Tid:** due, nate da Q-S-11 (§5.6, «Trovato e non toccato»): la riga che cambia kit a parità di quantità, e la
+aperte di Tid:** le quattro di Q-S-6 (§5.7), e due nate da Q-S-11 (§5.6, «Trovato e non toccato»): la riga che cambia kit a parità di quantità, e la
 copia di un kit con un legame chiuso.
 
 Il 2026-12-24, su richiesta di Tid, i giri chiusi sono passati all'archivio: il racconto e le righe chiuse di
@@ -50,7 +51,8 @@ dopo quelli del 2026-12-22.
 > una decisione (§3.6). Le guide verificate dei giri chiusi (1a, 1b, D-3 e ritiri, D-21, Q-S-23, il super admin fuori
 > catalogo, il codice di invocazione dell'annullo) sono nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md),
 > §«Spostato dal documento vivo il 2026-12-22»; quelle dei giri chiusi dopo, nel §4.4 e nei §5.2 e §5.3 di quello del
-> 2026-12-24. Quelle del passo 3 di Q-S-1 stanno nel §5.4, quelle di Q-S-2 nel §5.5, quelle di Q-S-11 nel §5.6.
+> 2026-12-24. Quelle del passo 3 di Q-S-1 stanno nel §5.4, quelle di Q-S-2 nel §5.5, quelle di Q-S-11 nel §5.6,
+> quelle di Q-S-6 nel §5.7.
 
 ⚠️ Il DDL e il corpo di ogni oggetto si prendono dal catalogo o dalla doc auto-generata, non dagli YAML. Gli id delle
 scoperte (`A1-n`, `B-n`…) rimandano all'allegato
@@ -105,8 +107,11 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
     * [x] D-5 decaduta senza codice: un kit si vende solo a quantità fissa, vale la I-D6 (Tid, 2026-12-25)
     * [x] `/verifica-db` in una sessione nuova (2026-12-25)
     * [x] Apply e pgTAP verdi (Tid), doc autogenerata rigenerata, commit su richiesta di Tid (2026-12-25)
-  * [ ] Q-S-6, la catena unica dell'indirizzo, dopo la rilettura della storia; la guida `gestione-degli-indirizzi`
-    nello stesso giro
+  * [ ] Q-S-6, la catena unica dell'indirizzo; la guida `gestione-degli-indirizzi` nello stesso giro (§5.7)
+    * [x] Storia riletta, censimento dei lettori e due controesempi provati sullo scratch, in sola lettura (2026-12-25)
+    * [ ] Le scelte di Tid: D-IN-1 … D-IN-4
+    * [ ] Il via, la scrittura e la prova; pgTAP, pagine e guida
+    * [ ] `/verifica-db`, apply, doc autogenerata, commit
   * [ ] Q-S-17, il registro degli errori conserva i valori
   * [x] Q-S-13, l'accensione del cambio password obbligato: chiusa senza codice, con la documentazione
     corretta (Tid, 2026-12-25; §7)
@@ -882,6 +887,72 @@ rigenerata da dbdev dopo l'apply: nascono le schede di `vendite.fn_tipo_eccezion
 funzioni riscritte e delle tre tabelle coi trigger toccati. Committato su richiesta di Tid insieme ai documenti di
 Q-S-13. Restano aperte le due domande di «Trovato e non toccato» e la richiesta al team BE (§7), che non bloccano.
 
+
+### 5.7 Q-S-6: la storia riletta, il censimento e l'analisi (2026-12-25)
+
+Ripreso su richiesta di Tid. Sola lettura: nessun changeSet scritto.
+
+**Le due catene, com'erano al censimento.** Tutte e due guardano istanza, ruolo generico, soggetto. Divergono in tre
+punti; il primo era nel censimento (F-12), gli altri due no:
+
+| | `script.fn_get_indirizzo` | `script.fn_resolve_indirizzo_documento` |
+| --- | --- | --- |
+| Tipi di ripiego | le due matrici (ruolo, natura), a catena | nessuno: lo slot ne dichiara uno, e lo prova chi chiama |
+| Ordine | prima il **livello**: esaurisce i ripieghi sul ruolo, poi guarda il soggetto | prima il **tipo**: lo cerca su tutti i livelli, poi passa al ripiego |
+| Lettori | uno, `script.fn_get_search_detail` | `vendite.fn_doc_indirizzo_default`, `vendite.fn_snapshot_indirizzi_fattura`, `vendite.fn_snapshot_intestazione_fattura` |
+
+I lettori vengono dal catalogo (`prosrc` e `pg_depend`). Il backend non chiama nessuna delle due: le nomina in
+commenti, e uno smoke interroga la seconda (`backend/scripts/tests/smoke-indirizzi-documento-catena.py`).
+
+**I controesempi**, costruiti sullo scratch in una transazione annullata, su un cliente società:
+
+1. **Un cliente valido che non si fattura.** Col solo domicilio fiscale sul ruolo, i guard degli obbligatori passano:
+   la riga `CL` × `FATT` ammette il ripiego `DOMFISC` (R9 della guida). La catena dei documenti per `FATT` dà zero
+   righe, e in quel caso `fn_snapshot_indirizzi_fattura` solleva `E_INDIRIZZO_FATTURA_MANCANTE` (letto sul corpo, non
+   eseguito). L'anagrafica dice che il domicilio fiscale basta, la fattura dice di no.
+2. **Due indirizzi diversi per la stessa domanda.** Domicilio fiscale sul ruolo e fatturazione sul soggetto: per
+   `FATT` la catena dei documenti dà la fatturazione, quella delle matrici il domicilio fiscale.
+
+**Trovato nel lettore delle matrici.** Il dettaglio della ricerca chiede `RES` per il cliente (se la fornitura non ha
+un indirizzo) e per gli altri ruoli, `SEDEOP` per il fornitore. Nel seed `RES` non ha ripiego e una società non può
+averlo; `SEDEOP` non è fra i tipi del fornitore, e sulla natura non ha ripiego. Una società con la sola sede legale
+esce quindi senza indirizzo, come cliente e come fornitore. Letto sui corpi e sul seed.
+
+**La storia.** La catena fra tipi delle matrici nasce fra il 2025-11-30 e il 2026-02-15. Quella dei documenti nasce il
+2026-07-30 (C-14b di `piano-db-satelliti-fattura`) come estrazione della catena **Python** dei documenti: la prima non
+è citata. Il ripiego dello slot è del 2026-10-11 (§7.2 a di `brief-db-indirizzi-documento-seguono-il-cliente`), e
+lascia fuori la fattura «perché ha la sua funzione»; il `CHECK` `chk_tipi_indirizzi_allowed_ripiego_solo_slot` lo
+impone. Il 2026-11-16 `brief-db-fornitore-privato-indirizzi` (§8.2, punto 5) nota che il ripiego delle matrici ha due
+mestieri, requisito e risoluzione.
+
+**La forma proposta.** Un building block in `script` riceve ruolo, istanza e un **elenco ordinato di tipi**, e dice
+quale indirizzo ha trovato: il livello (istanza, ruolo, soggetto), il tipo, e l'id in **due colonne distinte**, una per
+tabella, così un id del soggetto non si scambia più con uno del ruolo. Quali tipi provare lo dichiara chi chiama.
+`fn_resolve_indirizzo_documento` tiene firma e risposta e ci sta sopra.
+
+**Le scelte per Tid.**
+
+| # | Domanda | Proposta | Rapporto con le decisioni prese |
+| --- | --- | --- | --- |
+| D-IN-1 | Prima il tipo o prima il livello? | **Prima il tipo**: un ripiego sostituisce un indirizzo che non c'è, non uno scritto sul soggetto | completa Q-S-6; contraddice la «Policy di risoluzione» della guida |
+| D-IN-2 | La fattura accetta il domicilio fiscale quando manca la fatturazione? | **Sì**, come ripiego dichiarato sulla riga `FATTURA` × `FATT`, togliendo il `CHECK`; se mancano tutti e due la fattura si ferma come oggi | completa la decisione del 2026-10-11, che lasciava fuori la fattura |
+| D-IN-3 | Che indirizzo mostra il dettaglio della ricerca? | Un elenco: residenza, sede legale, domicilio fiscale; per il fornitore la sede operativa davanti | nuova |
+| D-IN-4 | `fn_get_indirizzo` e `fn_get_indirizzo_by_soggetto` si ritirano? | **Sì**: con D-IN-3 non hanno più lettori. Il ripiego delle matrici resta per il requisito degli obbligatori | **revoca** la risoluzione per matrici (2025-11-30 … 2026-02-15) |
+
+**Il costo di D-IN-4, dichiarato.** Il ripiego su una riga **non obbligatoria** delle matrici (per esempio `CL` ×
+`SPED` → `RES`) non lo leggerebbe più nessuno, e la maschera di configurazione continuerebbe a offrirlo. L'alternativa
+è tenere `fn_get_indirizzo` sopra il building block, con la catena delle matrici scritta una volta sola.
+
+**Resta fuori.** Lo slot `CON` degli altri documenti ha il solo ripiego `FATT`: per il cliente del controesempio 1 resta
+vuoto, e l'operatore sceglie l'indirizzo a mano. Sulla fattura l'operatore non c'è.
+
+**Guide verificate.** `gestione-degli-indirizzi`: contraddetta («Policy di risoluzione», «Chi risolve e chi copia»,
+«Best practice»), e non nomina la catena dei documenti: si riscrive nel giro. `gestione-ddt`, riga 564: indietro, dice
+«best-effort» e dal 2026-10-12 un errore sale. `_indirizzi-obbligatori` e `_tipo-indirizzo-ammesso`: citano le matrici per
+il requisito e i tipi ammessi, che non cambiano; da rileggere per intero alla scrittura.
+
+**Prova da scrivere.** I due controesempi come pgTAP. L'asserzione 11 di `test-indirizzi-istanza-cascata` (`count >= 0`)
+è vera sempre: si sostituisce. `dbops/test-character-n-v1` elenca `fn_get_indirizzo`: si adegua se si ritira.
 
 ## 7. Ricadute su BE e FE
 
