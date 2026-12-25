@@ -448,7 +448,7 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 - Output `200`: `{ "data": { "prezzo_finale": "50.00", "prezzo_base_snapshot": "52.50", "origine": "CATEGORIA", "listino_id": 100, "contratto_id": null, "promo_id": null, "tipo_variazione_applicata": "PERCENTUALE", "valore_variazione_applicata": "-5.00" } }`
 - Contesto derivato: BA, utility, data dalla testata preventivo; emittente dal JWT operatore
 - Permesso: oggetto `("vendite", "preventivo")` livello **TUTTO** — è un `POST`, e i POST non di ricerca chiedono il livello pieno anche se non scrivono
-- Errori: `E_PREV_NOT_FOUND` (404), `E_PREV_VALIDAZIONE` (400 — testata senza BA/utility/data o utente senza emittenti autorizzati), errori applicativi del resolver (es. `E_CATEGORIA_LISTINO_NON_MAPPATA`)
+- Errori: `E_PREV_NOT_FOUND` (404), `E_PREV_VALIDAZIONE` (400 — testata senza BA/utility/data o utente senza emittenti autorizzati), `E_VALIDATION_INPUT` (400 — `uom_id` non intero), errori applicativi del resolver (es. `E_CATEGORIA_LISTINO_NON_MAPPATA`)
 
 ---
 

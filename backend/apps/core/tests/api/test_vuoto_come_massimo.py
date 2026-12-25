@@ -43,6 +43,7 @@ from apps.core.services.request_context import imposta_vuoti_come_massimo, set_r
 _LETTURA = "apps.core.services.ordinamento_di_partenza.vuoti_come_massimo_risolti"
 _ORDINAMENTO = "apps.core.services.ordinamento_di_partenza.ordinamento_risolto"
 _MISURA = "apps.core.services.ordinamento_di_partenza.misura_risolta"
+_BLOCCATI = "apps.core.services.ordinamento_di_partenza.campi_bloccati_risolti"
 _COLONNE = {"valido_al": "t.valido_al", "codice": "t.codice"}
 
 
@@ -162,7 +163,7 @@ class BaseViewTests(SimpleTestCase):
         set_request_context(request_id=None, idempotency_key=None)
         self.addCleanup(set_request_context, request_id=None, idempotency_key=None)
         self.partenza = {}
-        for bersaglio, valore in ((_ORDINAMENTO, []), (_MISURA, 25)):
+        for bersaglio, valore in ((_ORDINAMENTO, []), (_MISURA, 25), (_BLOCCATI, frozenset())):
             patcher = patch(bersaglio, return_value=valore)
             self.partenza[bersaglio] = patcher.start()
             self.addCleanup(patcher.stop)

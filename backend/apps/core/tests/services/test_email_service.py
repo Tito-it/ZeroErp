@@ -56,10 +56,16 @@ Indice test eseguiti:
 ⭐ RilancioAccountTests — l'account segue l'invio (R5 del brief del seed, §16.16).
 26) test_ogni_esito_del_rilancio_scrive_l_account
 27) test_il_log_dell_invio_porta_l_account_che_spedisce
+
+⭐ IntestazioniTests — l'a capo in un'intestazione (B-14 di
+   brief-be-fe-db-verifica-sicurezza-2026-12).
+28) test_l_oggetto_con_un_a_capo_parte_su_una_riga
+29) test_un_mittente_con_un_a_capo_e_failed_e_non_solleva
 """
 
 import socket
 import threading
+from email import message_from_string
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -673,3 +679,40 @@ class RilancioAccountTests(TestCase):
         )
         self.assertEqual(repo.insert_log.call_args.kwargs["email_account_id"], 7)
         self.assertEqual(repo.update_log_stato.call_args.kwargs["email_account_id"], 7)
+
+
+class IntestazioniTests(TestCase):
+
+    def _spedisci(self, *, oggetto: str = "o", email_from: str = "da@b.test"):
+        account = {**_account("smtp.azienda.test"), "id": 7, "email_from": email_from,
+                   "smtp_password_encrypted": "x"}
+        server = MagicMock()
+        with patch("apps.core.services.email_service.crypto_service.decrypt", return_value="pw"), \
+                patch("apps.core.services.email_service.apri_sessione_smtp", return_value=server):
+            esito = EmailDispatchService()._send_smtp(
+                account, "a@b.test", None, oggetto, "<p>x</p>", None, 5, "SISTEMA",
+            )
+        return esito, server
+
+    # 28. L'a capo diventa uno spazio: nessuna intestazione in piu'.
+    @patch(_REPO, autospec=True)
+    def test_l_oggetto_con_un_a_capo_parte_su_una_riga(self, MockRepo):
+        for oggetto, atteso in (
+            ("riga uno\nriga due", "riga uno riga due"),
+            ("a\r\nBcc: x@y.test", "a Bcc: x@y.test"),
+        ):
+            with self.subTest(oggetto):
+                esito, server = self._spedisci(oggetto=oggetto)
+                self.assertTrue(esito)
+                messaggio = message_from_string(server.sendmail.call_args.args[2])
+                self.assertEqual(messaggio["Subject"], atteso)
+                self.assertIsNone(messaggio["Bcc"])
+
+    # 29. Dove non si ripulisce (il mittente e' configurazione), l'errore di
+    #     composizione e' un esito, non un'eccezione che esce.
+    @patch(_REPO, autospec=True)
+    def test_un_mittente_con_un_a_capo_e_failed_e_non_solleva(self, MockRepo):
+        esito, server = self._spedisci(email_from="da@b.test\nx")
+        self.assertFalse(esito)
+        server.sendmail.assert_not_called()
+        self.assertEqual(MockRepo.return_value.update_log_stato.call_args.args[1], "FAILED")

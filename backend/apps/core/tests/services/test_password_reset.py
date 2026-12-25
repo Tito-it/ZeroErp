@@ -83,7 +83,21 @@ class RequestTests(TestCase):
         richiesta = APIRequestFactory().post(
             "/api/v1/auth/password-reset-request/", corpo, format="json",
         )
-        return PasswordResetRequestView.as_view()(richiesta)
+        risposta = PasswordResetRequestView.as_view()(richiesta)
+        # ⛔ Alla risposta pronta non e' ancora successo niente: ricerca, token
+        #    ed email vengono dopo, o il tempo direbbe chi esiste (B-6).
+        self.token.emetti_reset.assert_not_called()
+        self.email.send_email.assert_not_called()
+        risposta.close()  # lo fa il server, spedito il corpo
+        return risposta
+
+    # Scopo: B-6 — un guasto dopo la risposta resta nel log, e non torna a chi
+    # chiede.
+    @patch(_PER_EMAIL, side_effect=RuntimeError("giu'"))
+    def test_un_guasto_dopo_la_risposta_non_esce(self, _per_email):
+        with self.assertLogs("apps.core.api.dopo_la_risposta", "ERROR"):
+            risposta = self._post({"identificativo": "mario@test.com"})
+        self.assertEqual(risposta.status_code, 200)
 
     # Scopo: Con l'email (L-4) il link parte verso la credenziale di quell'email.
     @patch(_PER_EMAIL)
@@ -210,7 +224,9 @@ class ValidateTests(TestCase):
 
         with patch(_TOKEN_SVC) as mock_token:
             mock_token.reset_vale.return_value = vale
-            risposta = PasswordResetValidateView().get(MagicMock(), token="tok")
+            risposta = PasswordResetValidateView.as_view()(APIRequestFactory().post(
+                "/api/v1/auth/password-reset-validate/", {"token": "tok"}, format="json",
+            ))
             mock_token.reset_vale.assert_called_once_with("tok")
         self.assertEqual(risposta.status_code, 200)
         return json.loads(risposta.content)["data"]

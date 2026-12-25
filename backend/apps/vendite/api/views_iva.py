@@ -27,6 +27,7 @@ from rest_framework.request import Request
 
 from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json
+from apps.core.api.payload_validators import optional_int
 from apps.core.services.error_manager import ErrorManager
 from apps.vendite.api._serialize_helpers import serialize_value
 from apps.vendite.services._iva_contesto_documento import (
@@ -129,7 +130,7 @@ class IvaResolveView(DomainAPIView):
             #    cioe' la conoscenza destinata a invecchiare per prima.
             testata = carica_testata(
                 documento_tipo=str(payload.get("documento_tipo") or ""),
-                documento_id=int(payload.get("documento_id") or 0),
+                documento_id=optional_int(payload, "documento_id") or 0,
                 error_code=_E_VALIDATION,
                 function_name=_FN,
             )

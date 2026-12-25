@@ -68,6 +68,7 @@ from apps.core.services.sfida_secondo_fattore import (
     SPECIE_SCELTA,
     Sfida,
     emetti_sfida,
+    impronta_password,
 )
 from apps.core.services.auth_constants import (
     JWT_CLAIM_EMITTENTE_ATTIVO_ID,
@@ -293,6 +294,7 @@ def apri_sessione_o_scelta(
             identita_id=None,
             porta=porta,
             provenienza=provenienza,
+            impronta=impronta_password(user),
             secondo_fattore=secondo_fattore,
         ),
         specie=SPECIE_SCELTA,
@@ -470,6 +472,7 @@ class AuditTokenObtainPairView(TokenObtainPairView):
                         identita_id=int(vesti[0]["id"]) if len(vesti) == 1 else None,
                         porta=self.porta,
                         provenienza=provenienza,
+                        impronta=impronta_password(user),
                     ),
                     specie=SPECIE_CODICE,
                 )

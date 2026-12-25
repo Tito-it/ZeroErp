@@ -4,14 +4,18 @@
 # Doc: Python
 # Scopo: Endpoint pubblici per reset password dimenticata:
 #        1. POST /password-reset-request/ — richiesta reset (invia email)
-#        2. GET  /password-reset-validate/{token}/ — verifica token
+#        2. POST /password-reset-validate/ — verifica token
 #        3. POST /password-reset-confirm/ — conferma con nuova password
 #        Tutti non autenticati (AllowAny), con rate limiting.
+# Note: ⛔ Il token viaggia nel corpo, mai nel percorso: il percorso finisce
+#       in `dbops.request_log`, nei log applicativi e in quelli del server web
+#       (B-9 di brief-be-fe-db-verifica-sicurezza-2026-12).
 # ------------------------------------------------------------
 
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any
 
 from django.conf import settings
@@ -26,9 +30,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
+from apps.core.api.dopo_la_risposta import dopo_la_risposta
 from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.payload_validators import password_digitata
-from apps.core.api.success_responses import success_response
 from apps.core.api.throttling import (
     ConfermaTokenRateThrottle,
     PasswordResetRateThrottle,
@@ -65,6 +69,11 @@ _email_service = EmailDispatchService()
 _RESET_REQUEST_REQUEST = inline_serializer(
     name="CorePasswordResetRequestReq",
     fields={"identificativo": serializers.CharField(help_text="Nome utente o email")},
+)
+
+_RESET_VALIDATE_REQUEST = inline_serializer(
+    name="CorePasswordResetValidateReq",
+    fields={"token": serializers.CharField()},
 )
 
 _RESET_CONFIRM_REQUEST = inline_serializer(
@@ -124,6 +133,51 @@ def _azienda_della_porta(porta: dict[str, Any] | None) -> str:
     return nome_azienda_nelle_email(porta["emittente_soggetto_ruolo_id"] if porta else None)
 
 
+# La risposta della richiesta, uguale che la credenziale esista o no.
+_MESSAGGIO_RICHIESTA = (
+    "Se l'utente esiste e ha un'email configurata, ricevera' un link per reimpostare la password."
+)
+
+
+# Scopo: Il lavoro di una richiesta di reset: cerca la credenziale, emette il
+#        token e spedisce il link. Senza credenziale utilizzabile, o senza un
+#        link da darle, non fa niente. Gira dopo la risposta.
+def _spedisci_link_reset(identificativo: str, porta: dict[str, Any] | None) -> None:
+    user = _credenziale_del_reset(identificativo)
+    if user is None or not user.is_active or not user.email:
+        return
+    base_link = _base_del_link(porta, user.id)
+    if base_link is None:
+        # Nessun link, e quindi nessun token. Per id, mai il valore digitato:
+        # puo' essere un'email, o una password finita nel campo sbagliato.
+        logger.info("security.password_reset_senza_porta user_id=%s", user.id)
+        return
+    # Vale solo l'ultimo link chiesto: i precedenti li spegne il verbo. None =
+    # credenziale spenta nel frattempo (Q-P26-2): nessuna email.
+    token_plain = _token_service.emetti_reset(
+        user.id,
+        scadenza_ore=_RESET_SCADENZA_ORE,
+        meta={"richiesto_da": "self-service"},
+    )
+    if token_plain is None:
+        return
+    _email_service.send_email(
+        codice_template=_TEMPLATE_RESET,
+        destinatario=user.email,
+        variabili={
+            "nome": nome_visualizzato(user.id, _auth_repo),
+            "azienda": _azienda_della_porta(porta),
+            "link": f"{base_link}/reset-password/{token_plain}",
+            "scadenza_ore": str(_RESET_SCADENZA_ORE),
+        },
+        # Il reparto dell'operatore sceglie l'account mittente.
+        unita_organizzativa_id=_auth_repo.get_unita_organizzativa_id(user.id),
+        ambito="SISTEMA",
+        auth_user_id=user.id,
+    )
+    logger.info("security.password_reset_requested user_id=%s", user.id)
+
+
 class PasswordResetRequestView(APIView):
     """POST: richiesta reset password — invia email con link.
     Sempre 200, anche se email non esiste (sicurezza: non rivelare email registrate)."""
@@ -133,89 +187,51 @@ class PasswordResetRequestView(APIView):
     throttle_classes = [PasswordResetRateThrottle]
 
     @extend_schema(request=_RESET_REQUEST_REQUEST, summary="Richiesta reset password", responses={200: dict})
-    # Scopo: Riceve nome utente o email, cerca utente attivo con email configurata,
-    #        genera token e invia email con link reset.
-    #        Risponde sempre 200 per non rivelare se l'utente esiste.
+    # Scopo: Riceve nome utente o email e risponde sempre lo stesso messaggio;
+    #        la ricerca, il token e l'email vengono dopo la risposta.
+    # ⛔ Dopo, e non dentro la richiesta: con la credenziale trovata si apriva la
+    #    sessione SMTP, e il tempo di risposta diceva chi esiste (B-6 di
+    #    brief-be-fe-db-verifica-sicurezza-2026-12).
     def post(self, request: Request) -> JsonResponse:
+        da_cercare: list[tuple[str, dict[str, Any] | None]] = []
+
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
-            # ⛔ La porta PRIMA di cercare la credenziale, per tutti: un
-            #    percorso di pagina sbagliato e' un rifiuto che non deve dipendere
-            #    dall'esistenza di chi chiede (la risposta non rivela chi c'e').
+            # ⛔ La porta PRIMA di tutto, e per tutti: un percorso di pagina
+            #    sbagliato e' un rifiuto che non deve dipendere dall'esistenza
+            #    di chi chiede (la risposta non rivela chi c'e').
             porta = porta_della_richiesta(request)
             # Un valore che non e' testo (numero, lista) vale come assente: la
             # risposta resta la stessa, mai un 500 su un endpoint pubblico.
             grezzo = payload.get("identificativo")
             identificativo = grezzo.strip() if isinstance(grezzo, str) else ""
-            _MSG = "Se l'utente esiste e ha un'email configurata, ricevera' un link per reimpostare la password."
-            if not identificativo:
-                return {"message": _MSG}
+            if identificativo:
+                da_cercare.append((identificativo, porta))
+            return {"message": _MESSAGGIO_RICHIESTA}
 
-            user = _credenziale_del_reset(identificativo)
-            base_link = None
-            if user and user.is_active and user.email:
-                base_link = _base_del_link(porta, user.id)
-                if base_link is None:
-                    # Nessun link, e quindi nessun token: la risposta resta
-                    # la stessa. Per id, mai il valore digitato (B-11).
-                    logger.info("security.password_reset_senza_porta user_id=%s", user.id)
-            token_plain = None
-            if user and base_link is not None:
-                # Vale solo l'ultimo link chiesto: i precedenti li spegne il
-                # verbo. None = credenziale spenta nel frattempo (Q-P26-2):
-                # nessuna email, e la risposta di sempre.
-                token_plain = _token_service.emetti_reset(
-                    user.id,
-                    scadenza_ore=_RESET_SCADENZA_ORE,
-                    meta={"richiesto_da": "self-service"},
-                )
-            if user and token_plain is not None:
-                # Risolvi reparto dell'operatore per account email mittente
-                uo_id = _auth_repo.get_unita_organizzativa_id(user.id)
-
-                link = f"{base_link}/reset-password/{token_plain}"
-
-                # Invia email (console mode in DEBUG)
-                try:
-                    _email_service.send_email(
-                        codice_template=_TEMPLATE_RESET,
-                        destinatario=user.email,
-                        variabili={
-                            "nome": nome_visualizzato(user.id, _auth_repo),
-                            "azienda": _azienda_della_porta(porta),
-                            "link": link,
-                            "scadenza_ore": str(_RESET_SCADENZA_ORE),
-                        },
-                        unita_organizzativa_id=uo_id,
-                        ambito="SISTEMA",
-                        auth_user_id=user.id,
-                    )
-                except Exception:
-                    logger.exception("Errore invio email reset per user_id=%s", user.id)
-
-                # La credenziale per id, mai il valore digitato: puo' essere
-                # un'email, o una password finita nel campo sbagliato (B-11).
-                logger.info("security.password_reset_requested user_id=%s", user.id)
-
-            # Risposta identica sia che l'utente esista o no
-            return {"message": _MSG}
-
-        return handle_post_json(request, handler=_handler)
+        risposta = handle_post_json(request, handler=_handler)
+        for identificativo, porta in da_cercare:
+            dopo_la_risposta(risposta, partial(_spedisci_link_reset, identificativo, porta))
+        return risposta
 
 
 class PasswordResetValidateView(APIView):
-    """GET: verifica se un token reset e' ancora valido (senza consumarlo)."""
+    """POST: verifica se un token reset e' ancora valido (senza consumarlo)."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_classes = [VerificaTokenRateThrottle]
 
-    @extend_schema(summary="Verifica token reset password", responses={200: dict})
+    @extend_schema(request=_RESET_VALIDATE_REQUEST, summary="Verifica token reset password", responses={200: dict})
     # Scopo: Verifica validita' token senza consumarlo. Usato dal frontend
     #        per mostrare il form o un messaggio di errore/scadenza.
-    def get(self, request: Request, token: str) -> JsonResponse:
-        if _token_service.reset_vale(token):
-            return success_response({"valid": True})
-        return success_response({"valid": False, "message": "Token non valido, scaduto o gia' utilizzato."})
+    def post(self, request: Request) -> JsonResponse:
+        def _handler(payload: dict[str, Any]) -> dict[str, Any]:
+            token = PayloadValidator(validation_code=E_RESET).optional_string(payload, "token") or ""
+            if _token_service.reset_vale(token):
+                return {"valid": True}
+            return {"valid": False, "message": "Token non valido, scaduto o gia' utilizzato."}
+
+        return handle_post_json(request, handler=_handler)
 
 
 class PasswordResetConfirmView(APIView):

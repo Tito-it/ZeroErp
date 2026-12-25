@@ -20,7 +20,7 @@ from rest_framework.request import Request
 from apps.core.api.base_views import AdminAPIView
 from apps.core.api.endpoint_helpers import handle_post_json
 from apps.core.api.openapi_params import param_ricerca_full, parametri_ordinamento
-from apps.core.api.payload_validators import corpo_oggetto, parse_list_params, qp_int_optional
+from apps.core.api.payload_validators import corpo_oggetto, optional_int, parse_list_params, qp_int_optional
 from apps.core.api.success_responses import success_response
 from apps.core.services.list_helpers import pagina_con_totale
 from apps.pratiche.db.definizioni_repository import LISTE_FIGLIE
@@ -111,7 +111,7 @@ class ApiDefinizioneFork(AdminAPIView):
     def post(self, request: Request, definizione_id: int) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             return definizioni_service.fork_definizione(
-                definizione_id, int(payload.get("emittente_fiscale_id") or 0),
+                definizione_id, optional_int(payload, "emittente_fiscale_id") or 0,
             )
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)
 

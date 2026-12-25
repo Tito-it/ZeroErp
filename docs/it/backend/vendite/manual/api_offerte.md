@@ -1166,7 +1166,8 @@ Mirror dei componenti di riga del contratto. «Solo in bozza» lo dice il DB
 - `POST /<id>/eccezioni/preview-componenti/` — sola lettura, prima del save di
   un'eccezione composita: componenti BoM col prezzo suggerito dal resolver
   bundle-aware. Body `{articolo_id, quantita, uom_operativa_id?}`; risposta
-  `{"data": [ ... ]}`. Offerta inesistente → 404 `E_VENDITE_NOT_FOUND`.
+  `{"data": [ ... ]}`. Offerta inesistente → 404 `E_VENDITE_NOT_FOUND`;
+  `uom_operativa_id` non intero → 400 `E_VALIDATION_INPUT`.
 - `GET /<id>/eccezioni/<eid>/componenti/?solo_attivi=true|false` — componenti
   persistiti (default solo attivi; `false` include gli opzionali disattivati).
   Eccezione non dell'offerta dell'URL → 404 `E_VENDITE_NOT_FOUND`.

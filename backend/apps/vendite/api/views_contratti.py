@@ -24,6 +24,7 @@ from apps.core.api.permissions import PassaggioDocumento
 from apps.core.api.endpoint_helpers import get_actor_user_id, get_scope_user_id, handle_post_json
 from apps.core.api.payload_validators import (
     corpo_oggetto,
+    optional_int,
     parse_list_params,
     qp_int_optional,
     qp_iso_date_optional,
@@ -597,8 +598,10 @@ class ApiContrattoRigaPreviewComponenti(DomainAPIView):
 
         def _handler(payload: dict[str, Any]) -> list[dict[str, Any]]:
             articolo_id = str(payload.get("articolo_id") or "")
-            uom_raw = payload.get("uom_operativa_id")
-            uom_operativa_id = int(uom_raw) if uom_raw not in (None, "") else None
+            uom_operativa_id = (
+                None if payload.get("uom_operativa_id") == ""
+                else optional_int(payload, "uom_operativa_id")
+            )
             quantita = payload.get("quantita")
             return ContrattiService().preview_componenti_riga(
                 contratto_id,

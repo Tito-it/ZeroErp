@@ -24,10 +24,11 @@
 #          - `is_default` non esiste piu' (Q26, giro 1a): un preset vale se
 #            e' acceso, e la bozza nasce spenta
 #
-#        Niente filtro scope emittente lato service: il Blocco F e'
-#        ammesso solo a SUPER_ADMIN o azioni `ui_preset_manage` /
-#        `ui_permesso_manage`. Lo scope viene applicato a livello view
-#        tramite la base class (vedi views_admin.py).
+#        ⭐ Il perimetro (B-17 di brief-be-fe-db-verifica-sicurezza-2026-12,
+#        D-VS-7): il preset di un'azienda (ambito `emittente_fiscale`) lo
+#        legge e lo scrive solo chi vede quell'azienda; per gli altri non
+#        esiste. I preset di sistema e di ruolo sono globali: li governa
+#        l'azione `ui_preset_manage`, controllata dalla view.
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -146,7 +147,16 @@ _CHECK_CONSTRAINTS: dict[str, tuple[str, ...]] = {
 class ListaPresetAdminService:
     """Facade scrittura preset lista (Blocco F admin)."""
 
-    def __init__(self, repo: UiAdminRepository | None = None) -> None:
+    # ⛔ `emittenti_visibili` non ha un default: e' il perimetro di chi agisce
+    #    (`PermissionResolver.get_emittenti_pk_ids`). None = nessuna
+    #    restrizione, [] = nessuna azienda.
+    def __init__(
+        self,
+        repo: UiAdminRepository | None = None,
+        *,
+        emittenti_visibili: list[int] | None,
+    ) -> None:
+        self._emittenti = emittenti_visibili
         self._repo = repo or UiAdminRepository()
         self._v = PayloadValidator(validation_code=E_PRESET_VALIDATION)
 
@@ -161,19 +171,35 @@ class ListaPresetAdminService:
     def list_preset(self, lista_id: int) -> dict[str, Any]:
         self._guard_lista_exists(lista_id)
         return {
-            "results": self._repo.list_preset_by_lista(lista_id),
-            "count": self._repo.count_preset_by_lista(lista_id),
+            "results": self._repo.list_preset_by_lista(lista_id, emittente_ids=self._emittenti),
+            "count": self._repo.count_preset_by_lista(lista_id, emittente_ids=self._emittenti),
         }
 
     # Scopo: Dettaglio singolo preset. 404 (E_UI_PRESET_NON_TROVATO) se
-    #        l'id non esiste. Usato da get post-create / post-update.
+    #        l'id non esiste o e' di un'azienda fuori dal perimetro. Ogni
+    #        scrittura su un preset esistente passa di qui.
     def get_preset(self, preset_id: int) -> dict[str, Any]:
         result = testata_o_not_found(
             self._repo.get_preset, preset_id,
             code=E_PRESET_NOT_FOUND, message="Preset lista non trovato.",
             id_name="preset_id", function_name="lista_preset_admin_service.get_preset",
         )
+        ErrorManager.require(
+            self._azienda_visibile(result["emittente_fiscale_id"]),
+            code=E_PRESET_NOT_FOUND,
+            message="Preset lista non trovato.",
+            detail=f"preset_id={preset_id}",
+        )
         return result
+
+    # Scopo: Il preset di questa azienda e' nel perimetro di chi agisce?
+    #        Senza azienda (sistema, ruolo) lo e' sempre.
+    def _azienda_visibile(self, emittente_fiscale_id: int | None) -> bool:
+        return (
+            emittente_fiscale_id is None
+            or self._emittenti is None
+            or emittente_fiscale_id in self._emittenti
+        )
 
     # =================================================================
     # Create / Update / Delete - testata
@@ -192,6 +218,12 @@ class ListaPresetAdminService:
             message="Payload preset non valido.",
         )
         data = self._build_create_data(payload)
+        ErrorManager.require(
+            self._azienda_visibile(data["emittente_fiscale_id"]),
+            code=E_PRESET_VALIDATION,
+            message="L'azienda del preset non e' fra quelle che vedi.",
+            context={"field": "emittente_fiscale_id"},
+        )
         # Lista deve esistere e essere attiva (404 unificato).
         self._guard_lista_exists(data["lista_id"])
 
@@ -275,6 +307,7 @@ class ListaPresetAdminService:
     #        quando nessun preset vale (brief-db-revisione-ui, BE1).
     def delete_preset(self, preset_id: int) -> dict[str, Any]:
         self._v.guard_positive_int(preset_id, field="preset_id")
+        self.get_preset(preset_id)
         deleted = self._repo.delete_preset(preset_id)
         ErrorManager.require(
             deleted,

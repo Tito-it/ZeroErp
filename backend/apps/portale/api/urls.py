@@ -19,7 +19,7 @@ from apps.portale.api.views import (
 urlpatterns = [
     # Flussi auth portale (pubblici, no JWT richiesto).
     path(
-        "attivazione/validate/<str:token>/",
+        "attivazione/validate/",
         AttivazionePortaleValidateView.as_view(),
         name="portale-attivazione-validate",
     ),

@@ -482,6 +482,10 @@ Una view con `lista_codice` risponde **senza** i campi delle colonne che l'utent
 ma le righe devono uscire da `success_response`, sotto `results` o come lista nuda. Resta sempre `id`,
 e resta il campo che alimenta anche una colonna permessa.
 
+Per un campo bloccato non si **ordina**: un `order_by` chiesto dal client è lo stesso 400
+`order_by_invalid` di una chiave fuori whitelist, perché l'ordine delle righe direbbe il valore.
+I filtri della lista invece non guardano i permessi di colonna.
+
 ### Query params (filtri lista)
 
 I filtri da query string si normalizzano con gli helper di `apps.core.api.payload_validators`,
@@ -976,7 +980,7 @@ Lo genera `success_response()` di `apps.core.api.success_responses`. Il `data` d
 | --- | --- | --- |
 | `code` | sì | Codice strutturato (`E_PRATICA_NOT_FOUND`) |
 | `message` | sì | Messaggio per l'utente finale. Su un codice di classe `TECNICO` e sui ripieghi generici è la frase di ripiego del catalogo (sotto) |
-| `detail` | no | Dettaglio aggiuntivo. Su un `TECNICO` e sui ripieghi generici è il rimando al `request_id`: il dettaglio vero sta nel log |
+| `detail` | no | Dettaglio aggiuntivo. Su un `TECNICO` e sui ripieghi generici è il rimando al `request_id`: il dettaglio vero sta nel log. Su una violazione di vincolo il testo di PostgreSQL non esce (`_detail_di_dominio`): `message` e `fields` bastano |
 | `technical_message` | no | Solo con `DJANGO_API_EXPOSE_TECHNICAL_DETAILS=1` (mai in produzione) |
 | `retryable` | no | `true` se il client può riprovare la stessa richiesta |
 | `ui_action` | sì | Come dovrebbe reagire la pagina (§Cosa cambia davvero lo status, lato client) |

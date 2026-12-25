@@ -11,7 +11,8 @@
 #            ad autenticazione finita, a chi ha piu' vesti utilizzabili sulla
 #            stessa porta. Il passo dopo la presenta con la veste scelta.
 #        Portano la credenziale, la porta e la provenienza: una sfida portata
-#        altrove non vale. La specie sta nel SALE: una sfida del codice non
+#        altrove non vale, e nemmeno una sfida emessa per una password che nel
+#        frattempo e' cambiata (`credenziale_della_sfida`). La specie sta nel SALE: una sfida del codice non
 #        apre la scelta, e una della scelta non vale come codice.
 # Note: ⚠️ La sfida del codice non e' monouso da sola: la rende tale
 #       l'anti-replay sul passo del codice (`fn_totp_registra_uso`) e il
@@ -30,7 +31,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from django.contrib.auth.models import User
 from django.core import signing
+from django.utils.crypto import constant_time_compare
 
 from apps.core.services.service_errors import ServiceError
 
@@ -56,6 +59,7 @@ E_TOTP_SFIDA_NON_VALIDA = "E_TOTP_SFIDA_NON_VALIDA"
 #        sceglie DOPO il codice, perche' l'elenco dei soggetti non si mostra a
 #        chi ha solo la password (D-BE4-1). Nella sfida della scelta e' sempre
 #        None: e' la scelta.
+#        `impronta`: la password con cui la sfida e' nata (`impronta_password`).
 #        `secondo_fattore`: con quale prova si e' chiuso il codice (`TOTP`,
 #        `CODICE_RECUPERO`), nella sfida della scelta; finisce nella riga
 #        LOGIN della sessione che la scelta apre.
@@ -65,7 +69,17 @@ class Sfida:
     identita_id: int | None
     porta: str
     provenienza: str
+    impronta: str
     secondo_fattore: str | None = None
+
+
+# Scopo: L'impronta della password della credenziale, da mettere nella sfida:
+#        l'HMAC che Django usa per le sue sessioni, mai l'hash della password.
+# ⚠️ La password si rilegge: `authenticate` puo' averne appena riscritto l'hash
+#    (algoritmo aggiornato), e l'oggetto letto prima del login ha quello di prima.
+def impronta_password(user: User) -> str:
+    user.refresh_from_db(fields=["password"])
+    return user.get_session_auth_hash()
 
 
 def _sale(specie: str) -> str:
@@ -84,6 +98,7 @@ def emetti_sfida(sfida: Sfida, *, specie: str) -> str:
             "i": sfida.identita_id,
             "p": sfida.porta,
             "o": sfida.provenienza,
+            "h": sfida.impronta,
             "s": sfida.secondo_fattore,
         },
         salt=_sale(specie),
@@ -139,6 +154,7 @@ def leggi_sfida(token: object, *, porta: str, provenienza: str, specie: str) -> 
             identita_id=_intero_o_none(dati.get("i")),
             porta=str(dati["p"]),
             provenienza=str(dati["o"]),
+            impronta=str(dati["h"]),
             secondo_fattore=None if dati.get("s") is None else str(dati["s"]),
         )
     except (KeyError, TypeError, ValueError):
@@ -148,3 +164,17 @@ def leggi_sfida(token: object, *, porta: str, provenienza: str, specie: str) -> 
     if sfida.provenienza != provenienza:
         raise sfida_superata("sfida di un'altra provenienza")
     return sfida
+
+
+# Scopo: La credenziale di una sfida, al passo dopo: attiva, e con la password
+#        con cui la sfida e' nata. Una password cambiata fra i due passi
+#        (reset, blocco dopo un furto) chiude anche i login a meta': chi aveva
+#        quella vecchia non finisce di entrare (B-3 di
+#        brief-be-fe-db-verifica-sicurezza-2026-12).
+def credenziale_della_sfida(sfida: Sfida) -> User:
+    user = User.objects.filter(id=sfida.auth_user_id, is_active=True).first()
+    if user is None:
+        raise sfida_superata("credenziale assente o disattivata")
+    if not constant_time_compare(user.get_session_auth_hash(), sfida.impronta):
+        raise sfida_superata("password cambiata dopo la sfida")
+    return user

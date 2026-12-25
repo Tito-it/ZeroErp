@@ -997,12 +997,11 @@ class ApiPreventivoRigaSuggerisciPrezzo(DomainAPIView):
     def post(self, request: Request, preventivo_id: int) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             articolo_id = payload.get("articolo_id")
-            uom_id = payload.get("uom_id")
             auth_user_id = get_actor_user_id(request)
             return preventivi_service.suggerisci_prezzo_riga(
                 preventivo_id,
                 articolo_id=str(articolo_id) if articolo_id else None,
-                uom_id=int(uom_id) if uom_id is not None else None,
+                uom_id=optional_int(payload, "uom_id"),
                 auth_user_id=auth_user_id,
             )
         return handle_post_json(request, handler=_handler)

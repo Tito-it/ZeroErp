@@ -118,7 +118,7 @@ class OrdinamentoListaDbTests(unittest.TestCase):
             with transaction.atomic():
                 with self.assertRaises(Exception) as ctx:
                     with transaction.atomic():
-                        ListaPresetAdminService().update_preset(
+                        ListaPresetAdminService(emittenti_visibili=None).update_preset(
                             self.preset_id,
                             {"ordinamento_default": [{"col": "data_documento", "dir": "asc"}]},
                         )

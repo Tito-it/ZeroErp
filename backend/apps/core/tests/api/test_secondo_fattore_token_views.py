@@ -62,6 +62,7 @@ _AUTH = "apps.core.api.auth_views"
 _THROTTLE_DEL_SECONDO_PASSO = list(AuditSecondoFattoreTokenView.throttle_classes)
 _URL = "/api/v1/admin/token/secondo-fattore/"
 _IP = "203.0.113.7"
+_IMPRONTA = "impronta-della-password"
 # Il vettore dell'RFC 6238 (SHA1): al passo 1 il codice e' 287082.
 _SEGRETO = base64.b32encode(b"12345678901234567890").decode()
 _CODICE = "287082"
@@ -75,7 +76,8 @@ def _sfida(
     specie: str = SPECIE_CODICE,
 ) -> str:
     return emetti_sfida(
-        Sfida(auth_user_id=42, identita_id=identita_id, porta=porta, provenienza=provenienza),
+        Sfida(auth_user_id=42, identita_id=identita_id, porta=porta, provenienza=provenienza,
+              impronta=_IMPRONTA),
         specie=specie,
     )
 
@@ -128,7 +130,9 @@ class SecondoPassoTests(JwtMockedApiTest):
 
         utente = MagicMock(id=42, is_active=True)
         utente.get_username.return_value = "alice"
-        user_cls = patch(f"{_MOD}.User")
+        utente.get_session_auth_hash.return_value = _IMPRONTA
+        self.utente = utente
+        user_cls = patch("apps.core.services.sfida_secondo_fattore.User")
         user_cls.start().objects.filter.return_value.first.return_value = utente
         self.addCleanup(user_cls.stop)
 
@@ -335,6 +339,13 @@ class SecondoPassoTests(JwtMockedApiTest):
         self.assertEqual(resp.json()["data"], {"access": "access.nuovo"})
         self.assertEqual(self.mock_chiudi_accesso_riuscito.call_args.kwargs["identita_id"], 8)
         self.auth_repo.get_veste_utilizzabile.assert_not_called()
+
+    # Scopo: Un reset fra la password e il codice chiude il login a meta': il
+    #        codice giusto non basta, e non si consuma (B-3).
+    def test_password_cambiata_dopo_la_sfida_401(self):
+        self.utente.get_session_auth_hash.return_value = "impronta-della-password-nuova"
+        self._assert_sfida_rifiutata(self._post({"sfida": _sfida(), "codice": _CODICE}))
+        self.mock_emetti.assert_not_called()
 
     def test_senza_veste_e_nessuna_veste_401(self):
         self.auth_repo.list_vesti_della_porta.return_value = []

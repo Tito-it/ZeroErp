@@ -562,6 +562,13 @@ il logout è comune (`/api/v1/auth/logout/`).
 * **Il logout** revoca la sessione del refresh presentato nel cookie (tutti i token col suo `sid`, via
   `token_blacklist` di SimpleJWT) e cancella il cookie. Le altre vesti dello stesso `auth_user` restano
   collegate nelle loro sessioni.
+* **L'access già emesso vale fino alla sua scadenza** (10 minuti, `ACCESS_TOKEN_LIFETIME`): logout, revoca
+  di una sessione e blocco dell'amministratore fermano il rinnovo, non l'access in mano. La veste invece si
+  rilegge a ogni richiesta, quindi spegnerla ha effetto subito.
+* **La sfida del login** (secondo fattore, scelta della veste) è legata alla password con cui è nata: se la
+  password cambia nel frattempo, la sfida non vale più e si rifà il login.
+* **Il cambio di emittente attivo** vuole il refresh della stessa sessione e della stessa veste, e lo ruota:
+  quello di prima non vale più.
 
 ---
 
@@ -619,7 +626,7 @@ gestisce il cancello degli obblighi (`apps/core/api/cancello_obblighi.py`).
 
 Un cliente può chiedere l'accesso da solo, dalla porta di un'azienda. Nel database la strada è costruita.
 Le API della domanda, del link e della conferma ci sono (`POST /api/v1/auth/iscrizione/`,
-`GET`/`POST /api/v1/auth/iscrizione/<token>/`, anonime come il reset), e c'è il modulo della porta
+`…/link/` e `…/conferma/`, anonime come il reset, col token nel corpo), e c'è il modulo della porta
 (`GET /api/v1/auth/iscrizione/modulo/`: utility aperte, nature del ruolo cliente, stati, province, tipi di
 indirizzo e forme giuridiche per natura; più le ricerche di comuni, CAP e vie, sempre da una porta accesa).
 Il manuale è [api_iscrizione](../backend/anagrafiche/manual/api_iscrizione.md); la coda dell'operatore
@@ -700,7 +707,7 @@ stessa porta e dalla stessa veste `CLIENTE`.
 
 Il flusso di reset ([Risorse umane §Reset password dimenticata](/guide/risorse-umane-e-accessi#reset-password-dimenticata))
 è uno per tutte le vesti, perché la credenziale è una sola
-(`/api/v1/auth/password-reset-request/`, `…-validate/<token>/`, `…-confirm/`). Nel database sono tre verbi:
+(`/api/v1/auth/password-reset-request/`, `…-validate/`, `…-confirm/`). Nel database sono tre verbi:
 `anagrafiche.fn_emetti_reset_password`, `anagrafiche.fn_reset_del_token` e
 `anagrafiche.fn_conferma_reset_password`. Una credenziale spenta non riceve il link, e un link spedito prima
 dello spegnimento risponde `E_TOKEN`.

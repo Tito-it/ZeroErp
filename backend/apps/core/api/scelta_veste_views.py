@@ -26,7 +26,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from django.contrib.auth.models import User
 from django.http import HttpResponseBase, JsonResponse
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
@@ -65,6 +64,7 @@ from apps.core.services.revoca_token import chiudi_sessione, lucchetto_sessioni,
 from apps.core.services.service_errors import E_VALIDATION_INPUT, ServiceError
 from apps.core.services.sfida_secondo_fattore import (
     SPECIE_SCELTA,
+    credenziale_della_sfida,
     leggi_sfida,
     sfida_superata,
 )
@@ -147,9 +147,7 @@ class AuditSceltaVesteTokenView(APIView):
                 specie=SPECIE_SCELTA,
             )
             identita_id = _CORPO.require_positive_int(payload, "identita_id")
-            user = User.objects.filter(id=sfida.auth_user_id, is_active=True).first()
-            if user is None:
-                raise sfida_superata("credenziale assente o disattivata")
+            user = credenziale_della_sfida(sfida)
             digest = digest_nome_tentato(user.get_username())
             # Un blocco dell'amministratore arrivato dopo la password (o dopo
             # il codice) vale anche qui: si ricontrolla come al secondo passo.

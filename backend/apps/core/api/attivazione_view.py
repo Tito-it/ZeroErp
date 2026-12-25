@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: Endpoint attivazione della veste operatore invitata:
-#        1. GET  /attivazione-validate/{token}/ — verifica token invito
+#        1. POST /attivazione-validate/ — verifica token invito
 #        2. POST /attivazione/ — consuma il token e accende la veste
 #        Le view sono il building block `attivazione_veste_views` sulla porta
 #        OPERATORE: stessa regola di portale e shop (L-3). Dal 2026-09-25

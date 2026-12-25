@@ -350,8 +350,8 @@ stato ordine). Corpo opzionale:
 {"righe": [{"ordine_riga_id": 10, "qta_da_evadere": "2"}]}
 ```
 
-- `righe` omesso (o `null`) = tutto il residuo; lista vuota o voce senza
-  `ordine_riga_id` → 400 `E_DDT_VALIDAZIONE`. `qta_da_evadere` in unità
+- `righe` omesso (o `null`) = tutto il residuo; lista vuota o voce con
+  `ordine_riga_id` assente o non intero positivo → 400 `E_DDT_VALIDAZIONE`. `qta_da_evadere` in unità
   operativa.
 - Risposta: `{"ddt_id": <id>, "numero": null, "ordine_id": <id>}` (il numero
   arriva all'emissione del DDT).

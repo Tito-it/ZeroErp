@@ -40,7 +40,7 @@ La logica condivisa e` centralizzata in:
 ## Regole
 
 - Mapping centralizzato in `ErrorPolicyRegistry`: codice → classe (`CLASSE_PER_CODICE` in `error_policies_generated.py`), classe → HTTP status e `ui_action` (`error_policies.py`).
-- Traduzione delle eccezioni (`ErrorTranslator.to_api_error`): `ServiceError` → suo codice; `ValueError`/`TypeError` → `E_VALIDATION_INPUT`; `DatabaseError` → codice applicativo estratto dal DB, altrimenti `E_DATABASE` (`E_DATABASE_RETRYABLE` se ritentabile); altro → `E_GENERICO`.
+- Traduzione delle eccezioni (`ErrorTranslator.to_api_error`): `ServiceError` → suo codice; `ValueError` → `E_VALIDATION_INPUT`; `DatabaseError` → codice applicativo estratto dal DB, altrimenti `E_DATABASE` (`E_DATABASE_RETRYABLE` se ritentabile); altro → `E_GENERICO`, compreso un `TypeError` (dal 2026-12-25): è un errore del codice, non del client, quindi un valore del corpo non si converte con `int(...)` ma col suo building block (`optional_int`, `PayloadValidator`). Il testo di PostgreSQL di una violazione di vincolo non esce nel `detail`: resta nel log.
 - Nessuna eccezione per `handle_post_json` (dal 2026-10-07, E-6): un `ValueError` dell'handler passa dal translator come altrove, e un corpo illeggibile o non oggetto esce 400 `E_VALIDATION_INPUT` col `context.motivo` (BB `errore_corpo`).
 - I domini devono usare `ErrorManager.require(...)` / `ErrorManager.raise_error(...)`.
 - Le view API dominio **non devono** usare `try/except Exception` generici: il middleware globale gestisce il fallback.

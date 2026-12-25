@@ -45,6 +45,12 @@ Permessi (defense-in-depth):
 | CRUD preset (`/admin/liste/{id}/preset/`, `/admin/preset/{id}/`, `/admin/preset/{id}/colonne/`) | azione `ui_preset_manage` |
 | CRUD permessi colonna (`/admin/liste/{id}/permessi/`, `/admin/permessi/`, `/admin/permessi/{id}/`) | azione `ui_permesso_manage` |
 
+**Perimetro d'azienda** (dal 2026-12-25). Il preset di ambito `emittente_fiscale` lo legge e lo scrive
+solo chi vede quell'azienda (`PermissionResolver.get_emittenti_pk_ids`): per gli altri non esce
+dall'elenco né dal conteggio, l'id risponde `404 E_UI_PRESET_NON_TROVATO`, e crearne uno è
+`400 E_UI_PRESET_VALIDAZIONE` sul campo `emittente_fiscale_id`. I preset di sistema e di ruolo, e i
+permessi di colonna, sono globali: li governa la sola azione.
+
 Le 2 azioni di processo (`ui_preset_manage`, `ui_permesso_manage`) sono
 seedate in `config.azioni_processo` con area `config` (id `9`). Decisione
 operativa 2B (2026-05-07): nessun profilo riceve di default le 2 azioni —
