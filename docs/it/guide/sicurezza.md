@@ -1,6 +1,6 @@
 # Guida — Sicurezza di ZeroErp
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: chiunque voglia capire come ZeroErp protegge i dati e il codice, senza
 > bisogno di essere uno sviluppatore. Chi deve configurare o usare gli strumenti legge il
@@ -51,9 +51,10 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
    operatori, quella del portale clienti e fornitori, quella del negozio online. La persona è una
    sola, con una sola password, anche se ha più ruoli. Chi sulla stessa porta lavora per più
    soggetti (per esempio il referente di due clienti) sceglie al login per chi entrare.
-   * **Password robuste**: maiuscole, minuscole, cifre e simboli. Quando un amministratore lo
-     chiede, il cambio della password è obbligatorio al primo accesso utile. Chi viene invitato la
-     sceglie da sé: nessuno gli manda una password provvisoria.
+   * **Password robuste**: maiuscole, minuscole, cifre e simboli. La password la sceglie sempre la
+     persona, mai un altro per lei: chi viene invitato la sceglie dal link dell'invito, chi l'ha
+     dimenticata dal link che riceve per email. Nessuno manda una password provvisoria, e nemmeno
+     l'amministratore conosce o imposta quella di un utente.
    * **Secondo fattore**: oltre alla password, un codice generato da un'app sul telefono. È
      obbligatorio per gli amministratori del sistema, e lo si può rendere obbligatorio per una
      persona o per un profilo. Se si perde il telefono, ci sono codici di recupero da usare una volta

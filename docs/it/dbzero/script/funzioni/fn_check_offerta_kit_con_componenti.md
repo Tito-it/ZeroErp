@@ -21,7 +21,7 @@ BEGIN ATOMIC
     FROM ((vendite.offerte_commerciali o
       JOIN vendite.offerte_commerciali_eccezioni e ON ((e.offerta_id = o.id)))
       JOIN catalogo.articoli a ON ((a.id = e.articolo_id)))
-   WHERE ((o.id = fn_check_offerta_kit_con_componenti.p_offerta_id) AND e.attivo AND a.is_composito AND (e.tipo_eccezione = ANY (ARRAY['OVERRIDE'::vendite.tipo_eccezione_contratto, 'AGGIUNTA'::vendite.tipo_eccezione_contratto])) AND (e.quantita IS NOT NULL) AND (NOT (EXISTS ( SELECT 1
+   WHERE ((o.id = fn_check_offerta_kit_con_componenti.p_offerta_id) AND e.attivo AND a.is_composito AND vendite.fn_tipo_eccezione_porta_prezzo(e.tipo_eccezione) AND (e.quantita IS NOT NULL) AND (NOT (EXISTS ( SELECT 1
             FROM vendite.offerte_commerciali_eccezioni_componenti c
            WHERE ((c.eccezione_offerta_id = e.id) AND c.attivo)))));
 END

@@ -100,7 +100,7 @@ BEGIN
     -- Inizializzare i componenti scatenerebbe il ricalcolo del prezzo padre
     -- (trigger _z90_ricalcola_padre -> SUM figli) in violazione del CHECK.
     -- rev 2026-10-29 (20261029-43, G-0-ter): anche l'ADESIONE (senza prezzo suo).
-    IF v_tipo_eccezione IN ('ESCLUSIONE', 'ADESIONE') THEN
+    IF NOT vendite.fn_tipo_eccezione_porta_prezzo(v_tipo_eccezione) THEN
         RETURN 0;
     END IF;
 
@@ -308,7 +308,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_offerta_eccezione_componenti_init(p_eccezione_id bigint, p_emittente_sr_id bigint, p_data_riferimento date, p_componenti_overrides jsonb)
-IS 'Inizializza componenti BoM CASO A per un''eccezione offerta composita. rev 2026-08-07, due correzioni dal quarto lato (brief §19.4): eccezione inesistente -> E_OFFERTA_ECCEZIONE_NON_TROVATA (898) invece di E_PARAMETRO_INVALIDO (400 su un 404); componente obbligatorio con prezzo override zero -> E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO, codice che esisteva gia'' e che nessuno aveva collegato.';
+IS 'Crea i componenti di una riga di offerta il cui articolo e'' un kit, uno per ogni voce della distinta in vigore alla data di riferimento (catalogo.fn_distinta_alla_data), e rende quanti ne ha creati. Rende 0, senza creare niente, se l''articolo non e'' un kit, se la riga non porta un prezzo proprio (vendite.fn_tipo_eccezione_porta_prezzo: ADESIONE ed ESCLUSIONE), se la riga non ha quantita'' o se ha gia'' dei componenti. Il prezzo di un componente e'' quello di p_componenti_overrides (chiave: l''id dell''articolo componente; letto da vendite.fn_componente_override), altrimenti quello del listino col kit come contesto (vendite.fn_resolve_prezzo_listino_v2). Se il listino non da'' un prezzo, il componente nasce a prezzo zero con origine MANUALE, e se e'' obbligatorio lo rifiuta script.trgfn_componenti_check_prezzo_obbligatorio. Errori: E_PARAMETRO_INVALIDO (riga o emittente mancanti), E_OFFERTA_ECCEZIONE_NON_TROVATA, E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO (override a zero su un componente obbligatorio), E_DOC_COMPOSITO_BOM_VUOTA (nessuna voce in vigore alla data). Gemella: vendite.fn_contratto_riga_componenti_init. SECURITY INVOKER.';
 ```
 
 </div>

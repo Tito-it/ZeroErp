@@ -1,6 +1,6 @@
 # Guida — Le unità di misura
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori del catalogo, sviluppatori backend/frontend, DBA
 >
@@ -138,6 +138,9 @@ Su preventivi, ordini, DDT, resi, contratti e offerte l'operatore scrive la quan
   quantità base inventata è peggio di nessuna.
 * **Il fattore si fotografa sulla riga.** Da lì in poi la riga tiene il suo, e una conversione nuova non cambia
   le righe già scritte. Se cambia l'unità della riga, il fattore si rilegge per l'unità nuova.
+* **Se cambia l'articolo della riga**, la riga prende l'unità base dell'articolo nuovo e il suo fattore, e la
+  quantità base si ricalcola: 3 cartoni di viti che diventano dadi sono 3 dadi, finché non si sceglie un'altra
+  unità. Se con l'articolo si cambia anche l'unità, vale quella scelta.
 * **Le regole della quantità** sono quelle dell'unità dell'articolo a quella data: una quantità intera, un numero
   massimo di decimali, un multiplo di un passo. Un'unità convertita da una conversione generale non ha regole.
 * La quantità base si arrotonda a 6 decimali.

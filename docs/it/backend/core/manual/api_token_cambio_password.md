@@ -3,9 +3,9 @@
 ## Scopo
 
 Building block per token monouso (inviti, reset password, conferme) e meccanismo
-di cambio password obbligatorio al primo accesso. I due componenti lavorano insieme:
-il flag `deve_cambiare_password` forza il cambio, il `TokenService` genera token
-sicuri per i flussi che lo richiedono.
+di cambio password obbligatorio. Sono due componenti distinti: il `TokenService`
+genera i token sicuri con cui la persona sceglie la propria password (invito,
+reset), il flag `deve_cambiare_password` forza un cambio quando e' acceso.
 
 ## Contesto
 
@@ -199,8 +199,16 @@ memoria; il cookie lo aggiorna il browser.
 password e' una sola, quindi l'obbligo di cambiarla vale su ogni porta. Sede:
 `config.credenziali`, letta e scritta **solo** da
 `fn_get_deve_cambiare_password` / `fn_imposta_deve_cambiare_password` (riga
-assente = `false`). Lo accende l'invito operatore; lo spegne qualunque nuova
-password (cambio, reset, attivazione).
+assente = `false`). Lo spegne qualunque nuova password (cambio, reset,
+attivazione).
+
+⚠️ **Nessun punto del backend lo accende**: `set_deve_cambiare_password` e'
+chiamato solo con `False`. L'obbligo serve quando la password di una persona la
+sceglie qualcun altro, e quel gesto non esiste: l'operatore nuovo nasce senza
+una password utilizzabile e la sceglie dal link dell'invito, chi l'ha
+dimenticata la sceglie dal link del reset. L'invito **non** lo accende. Un
+endpoint che impostasse la password di un altro utente lo accende li', con
+`set_deve_cambiare_password(auth_user_id, True)`.
 
 ### 1. Login
 
