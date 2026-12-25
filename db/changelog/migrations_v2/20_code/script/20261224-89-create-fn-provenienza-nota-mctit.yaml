@@ -1,0 +1,67 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_provenienza_nota: LA CREDENZIALE E' GIA' ENTRATA DA QUI?
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.9 (S-10, D-VS-5)
+#
+#   Regola del 2: la chiedono il check del login (salta l'attesa) e la
+#   registrazione (attesa_secondi del prossimo tentativo). Due copie direbbero
+#   una «aspetta» e l'altra «passa» per lo stesso tentativo.
+#   ⭐ Fail-closed: conta solo una scadenza FUTURA. Senza scadenza (nessuna regola
+#   CLEANUP_AT che si applica) la provenienza non e' nota: un'esenzione senza
+#   termine non si concede per una configurazione mancante.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-89-create-fn-provenienza-nota-mctit.yaml
+
+  - changeSet:
+      id: 20261224-89-create-fn-provenienza-nota
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_provenienza_nota(credenziale, provenienza): vero se la credenziale e' gia' entrata da li' e
+        la memoria non e' scaduta. Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.9.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            { schemaName: config, tableName: credenziali_provenienze_note }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_provenienza_nota(
+                  p_credenziale_id config.credenziali_provenienze_note.credenziale_id%TYPE,
+                  p_provenienza    config.credenziali_provenienze_note.provenienza%TYPE
+              )
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+                  -- Scopo: la credenziale e' gia' entrata con successo da questa
+                  --   provenienza, e la memoria non e' scaduta. Scadenza NULL: no.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM config.credenziali_provenienze_note n
+                       WHERE n.credenziale_id = p_credenziale_id
+                         AND n.provenienza    = p_provenienza
+                         AND n.cleanup_at     > now());
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_provenienza_nota(bigint, inet) IS
+                  'Vero se la credenziale (config.credenziali.id) è già entrata con successo da quella provenienza e la memoria (config.credenziali_provenienze_note) non è scaduta: da lì il login non applica l''attesa crescente. Conta solo una scadenza futura: scaduta, NULL o riga assente danno falso. La usano script.fn_check_blocco_login e script.fn_registra_tentativo_login. Non solleva. INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_provenienza_nota(bigint, inet);

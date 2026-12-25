@@ -45,7 +45,8 @@ accesa prima della scadenza, il link vale ancora.
 * consuma il link;
 * scrive la password della credenziale;
 * spegne l'obbligo di cambiarla (`script.fn_imposta_deve_cambiare_password`);
-* azzera i tentativi falliti e i freni di tutte le provenienze (`script.fn_azzera_tentativi_credenziale`).
+* azzera i tentativi falliti e i freni di tutte le provenienze (`script.fn_azzera_tentativi_credenziale`); le
+  provenienze da cui la credenziale è già entrata (`config.credenziali_provenienze_note`) restano note.
 
 Il **blocco messo dall'amministratore resta**: il reset sblocca chi ha sbagliato la password, non chi è stato
 fermato. Se la conferma viene rifiutata, si annulla anche il consumo. Prende il lucchetto sulla credenziale prima

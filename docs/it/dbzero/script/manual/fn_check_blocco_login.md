@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_blocco_login`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,7 @@
 > * [script.fn_registra_tentativo_login](/dbzero/script/funzioni/fn_registra_tentativo_login) — la gemella, dopo la password
 > * [script.fn_login_parametri](/dbzero/script/funzioni/fn_login_parametri) — tetto e attese
 > * [script.fn_login_attesa_secondi](/dbzero/script/funzioni/fn_login_attesa_secondi) — quanto aspettare dopo N errori di fila
+> * [script.fn_provenienza_nota](/dbzero/script/funzioni/fn_provenienza_nota) — la credenziale è già entrata da questa macchina?
 >
 > Guide:
 >
@@ -48,7 +49,7 @@ Il primo che scatta vince:
 | --- | --- | --- |
 | 1 | la credenziale è **bloccata dall'amministratore** | `E_CREDENZIALE_BLOCCATA`; il blocco non scade |
 | 2 | **questa macchina** è frenata per troppi errori | `E_UTENTE_BLOCCATO`, con i minuti che restano nel messaggio. Se il freno è già scaduto, la macchina riparte da zero e il controllo passa |
-| 3 | troppi errori di fila e l'**attesa** non è finita, da qualunque macchina | `E_LOGIN_ATTESA`, con i secondi che restano |
+| 3 | troppi errori di fila e l'**attesa** non è finita, da qualunque macchina | `E_LOGIN_ATTESA`, con i secondi che restano. Non si applica da una macchina da cui la credenziale è già entrata di recente |
 
 Un nome che non ha mai sbagliato non ha una riga: passa subito.
 
@@ -65,6 +66,7 @@ Un nome che non ha mai sbagliato non ha una riga: passa subito.
 ### Test
 
 * `test-credenziale-login-v1.sql` — freno sulla coppia, attesa crescente, azzeramento.
+* `test-login-provenienza-nota-v1.sql` — sotto attacco il titolare non aspetta da dove è già entrato.
 * `test-credenziale-login-tempo-v1.sql` — freno scaduto e attesa trascorsa.
 * `test-login-nome-inesistente-v1.sql` — la risposta non dice se il nome esiste.
 * `test-credenziale-blocco-admin-v1.sql` — il blocco dell'amministratore.
@@ -78,6 +80,7 @@ Un nome che non ha mai sbagliato non ha una riga: passa subito.
 * 2026-09-25 — il messaggio del freno porta i minuti che restano: prima diceva «Account temporaneamente bloccato», ma il
   freno riguarda la sola postazione.
 * 2026-09-25 — vale anche per un nome che non esiste, per impronta.
+* 2026-12-25 — l'attesa non si applica da una macchina già nota: prima chi sbagliava apposta faceva aspettare il titolare.
 
 ---
 

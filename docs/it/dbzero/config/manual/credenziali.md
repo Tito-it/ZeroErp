@@ -4,11 +4,11 @@
 >
 > 👀 **Vedi anche**
 >
-> **La figlia:** [config.credenziali_provenienze](/dbzero/config/tabelle/credenziali_provenienze) — il freno sulla provenienza
+> **La figlia:** [config.credenziali_provenienze](/dbzero/config/tabelle/credenziali_provenienze) — il freno sulla provenienza · [config.credenziali_provenienze_note](/dbzero/config/tabelle/credenziali_provenienze_note) — da dove è già entrata
 >
 > **Le funzioni del login:** [fn_check_blocco_login](/dbzero/script/funzioni/fn_check_blocco_login) · [fn_registra_tentativo_login](/dbzero/script/funzioni/fn_registra_tentativo_login) · [fn_azzera_tentativi_credenziale](/dbzero/script/funzioni/fn_azzera_tentativi_credenziale)
 >
-> **Il blocco dell'amministratore:** [fn_blocca_credenziale](/dbzero/script/funzioni/fn_blocca_credenziale) · [fn_sblocca_credenziale](/dbzero/script/funzioni/fn_sblocca_credenziale)
+> **Il blocco dell'amministratore:** [fn_blocca_credenziale](/dbzero/script/funzioni/fn_blocca_credenziale) · [fn_sblocca_credenziale](/dbzero/script/funzioni/fn_sblocca_credenziale) · la lettura: [fn_credenziale_bloccata](/dbzero/script/funzioni/fn_credenziale_bloccata)
 >
 > **Il cambio password obbligatorio:** [fn_get_deve_cambiare_password](/dbzero/script/funzioni/fn_get_deve_cambiare_password) · [fn_imposta_deve_cambiare_password](/dbzero/script/funzioni/fn_imposta_deve_cambiare_password)
 >
@@ -46,7 +46,7 @@ shop non veniva mai frenato.
 | Regola | Chi la fa scattare | Cosa succede |
 | --- | --- | --- |
 | **Freno sulla provenienza** | le password sbagliate da **una stessa macchina** | quella macchina, per quella credenziale, viene fermata per qualche minuto. Il titolare entra dalla sua. Sta nella figlia, [credenziali_provenienze](/dbzero/config/tabelle/credenziali_provenienze) |
-| **Attesa crescente** | tante password sbagliate di fila, **da qualunque macchina** | ogni tentativo deve aspettare qualche secondo, sempre di più fino a un massimo. **Rallenta, non chiude mai** |
+| **Attesa crescente** | tante password sbagliate di fila, **da qualunque macchina** | ogni tentativo deve aspettare qualche secondo, sempre di più fino a un massimo. **Rallenta, non chiude mai**. Non vale dalle macchine da cui la credenziale è già entrata negli ultimi 30 giorni |
 | **Blocco dell'amministratore** | un **SUPER_ADMIN**, con un gesto esplicito e un motivo | la credenziale non entra più da nessuna porta finché qualcuno non la sblocca |
 
 ⭐ **Perché così.** Un blocco che scatta per le password sbagliate di *chiunque*
@@ -90,8 +90,8 @@ liberasse, l'attaccante ripartirebbe da capo a ogni login riuscito.
 ### Quando la riga esiste
 
 La riga **nasce la prima volta che serve**: al primo errore, al primo blocco, al
-primo «deve cambiare la password». Una credenziale che non ha mai sbagliato non
-ha una riga, e **l'assenza vale** «nessun errore, non bloccata, nessun obbligo».
+primo «deve cambiare la password», al primo accesso riuscito (la macchina nota ne
+è figlia). Una credenziale mai usata non ha una riga, e **l'assenza vale** «nessun errore, non bloccata, nessun obbligo».
 
 Per questo nessuno, fuori dal database, legge o scrive direttamente la tabella:
 chi ha bisogno di sapere qualcosa chiede alle funzioni elencate sopra, che
@@ -102,9 +102,10 @@ conoscono il significato dell'assenza. L'applicazione può leggere la tabella, m
 
 ### Limiti da conoscere
 
-* **Sotto un attacco continuo da molte macchine** il titolare può trovare il
-  turno già preso da un tentativo altrui e dover aspettare più di una volta. Il
-  rimedio è il reset della password.
+* **Sotto un attacco continuo da molte macchine** il titolare che prova da una
+  macchina **mai usata** può trovare il turno già preso da un tentativo altrui e
+  dover aspettare più di una volta. Dalle macchine da cui è già entrato non
+  aspetta; altrimenti il rimedio è il reset della password.
 * **Nessuno storico riga per riga.** La riga cambia a ogni password sbagliata:
   tenerne la storia vorrebbe dire registrare ogni tentativo. Del blocco
   dell'amministratore resta l'ultimo stato (chi, quando, perché).
@@ -125,5 +126,7 @@ conoscono il significato dell'assenza. L'applicazione può leggere la tabella, m
   era uscito da `identita_digitali` il 25-09 senza una sede nuova. Lo scrive un
   SUPER_ADMIN con [fn_imposta_totp_obbligatorio](/dbzero/script/funzioni/fn_imposta_totp_obbligatorio).
   Brief: brief-db-secondo-fattore-totp.
+* 2026-12-25 — l'attesa non vale più da una macchina già nota
+  (`config.credenziali_provenienze_note`).
 
 {% include-markdown "signature-core.md" %}

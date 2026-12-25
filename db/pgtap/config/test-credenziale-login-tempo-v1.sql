@@ -10,18 +10,23 @@
 --   ChangeSet: 20260925-10 (check), -11 (registrazione).
 --   Il resto del login gira come l'app in test-credenziale-login-v1.sql.
 --
--- Elenco test (plan 5):
+-- Elenco test (plan 9):
 --    1) freno scaduto, passando dal check: il check passa e la coppia riparte (riga via)
 --    2) freno scaduto, SENZA passare dal check: la registrazione riparte da 1, non somma
 --    3) attesa NON ancora trascorsa (manca un secondo): il check chiede ancora l'attesa
 --    4) attesa trascorsa: il check passa
 --    5) al rinnovo di una coppia la scadenza (cleanup_at) si ricalcola da now()
+--   La provenienza nota (20261224-87 … -91)
+--    6) memoria valida: oltre il tetto il check passa
+--    7) ⭐ memoria scaduta, riga ancora presente: il check chiede l'attesa
+--    8) scadenza NULL: non e' nota (fail-closed)
+--    9) un nuovo accesso riuscito rinnova la scadenza da now()
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(5);
+SELECT plan(9);
 
 -- ============================================================
 -- Fixture
@@ -130,6 +135,51 @@ SELECT is(
       WHERE c.auth_user_id = (SELECT rinnovo FROM _c)),
     now() + make_interval(days => (SELECT r.ttl_days FROM dbops.fn_cleanup_at_regola('config', 'credenziali_provenienze') r WHERE r.motivo_salto IS NULL)),
     '5) al rinnovo di una coppia la scadenza si ricalcola: now() + ttl della regola CLEANUP_AT');
+
+-- ============================================================
+-- 6-9 La provenienza nota: la memoria dura finche' la scadenza e' futura
+-- ============================================================
+CREATE TEMP TABLE _n AS SELECT pg_temp.mk_cred('nota') AS uid;
+SELECT script.fn_registra_tentativo_login((SELECT uid FROM _n), sha256('pgtap-nome'::bytea), '192.0.2.60'::inet, true);
+DO $$
+BEGIN
+    FOR i IN 1 .. (SELECT tetto_credenziale FROM _par) LOOP
+        PERFORM script.fn_registra_tentativo_login((SELECT uid FROM _n), sha256('pgtap-nome'::bytea), ('198.51.100.' || i)::inet, false);
+    END LOOP;
+END $$;
+
+SELECT lives_ok(
+    $$ SELECT script.fn_check_blocco_login((SELECT uid FROM _n), sha256('pgtap-nome'::bytea), '192.0.2.60'::inet) $$,
+    '6) memoria valida: dalla provenienza nota il check passa, oltre il tetto');
+
+UPDATE config.credenziali_provenienze_note n
+   SET cleanup_at = now() - interval '1 second'
+  FROM config.credenziali c
+ WHERE c.id = n.credenziale_id AND c.auth_user_id = (SELECT uid FROM _n);
+
+SELECT throws_like(
+    $$ SELECT script.fn_check_blocco_login((SELECT uid FROM _n), sha256('pgtap-nome'::bytea), '192.0.2.60'::inet) $$,
+    '%riprovare fra %secondi%',
+    '7) memoria scaduta, riga non ancora cancellata: di nuovo l''attesa');
+
+UPDATE config.credenziali_provenienze_note n
+   SET cleanup_at = NULL
+  FROM config.credenziali c
+ WHERE c.id = n.credenziale_id AND c.auth_user_id = (SELECT uid FROM _n);
+
+SELECT throws_like(
+    $$ SELECT script.fn_check_blocco_login((SELECT uid FROM _n), sha256('pgtap-nome'::bytea), '192.0.2.60'::inet) $$,
+    '%riprovare fra %secondi%',
+    '8) scadenza NULL: un''esenzione senza termine non vale');
+
+SELECT script.fn_registra_tentativo_login((SELECT uid FROM _n), sha256('pgtap-nome'::bytea), '192.0.2.60'::inet, true);
+
+SELECT is(
+    (SELECT n.cleanup_at FROM config.credenziali_provenienze_note n
+       JOIN config.credenziali c ON c.id = n.credenziale_id
+      WHERE c.auth_user_id = (SELECT uid FROM _n)),
+    now() + make_interval(days => (SELECT r.ttl_days FROM dbops.fn_cleanup_at_regola('config', 'credenziali_provenienze_note') r WHERE r.motivo_salto IS NULL)),
+    '9) un nuovo accesso riuscito rinnova la scadenza da now()');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.credenziali_provenienze`
 
+> **Ultimo aggiornamento**: 25 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 > **La madre, e il modello completo:** [config.credenziali](/dbzero/config/tabelle/credenziali)
@@ -33,6 +35,9 @@ regole, è nella pagina di [config.credenziali](/dbzero/config/tabelle/credenzia
 | accesso riuscito **da quella macchina** | la riga si cancella |
 | reset della password | si cancellano **tutte** le righe della credenziale |
 | la macchina non riprova più | la riga scade da sola (`cleanup_at`, un giorno dopo l'ultimo errore) |
+
+La memoria opposta, le macchine da cui la credenziale è **entrata**, sta in
+[credenziali_provenienze_note](/dbzero/config/tabelle/credenziali_provenienze_note).
 
 ⚠️ La provenienza è **obbligatoria**: un tentativo senza indirizzo non si può
 registrare. Ricavare l'indirizzo vero di chi chiama, anche dietro un proxy, è

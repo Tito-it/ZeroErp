@@ -1,6 +1,6 @@
 ## Documentazione Concettuale — Tabella `config.parameter_overrides`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 
 > **Vedi anche**
 >
@@ -101,6 +101,7 @@ per Mario sempre, anche fuori da PREMIUM (`brief-db-codici-sfilati-e-lista-param
 |---|---|---|---|
 | `trg_parameter_overrides_a10_guard_ammette_override_ins_upd` | BEFORE | INSERT, UPDATE OF `parameter_id` | Rifiuta un override, anche spento, su un parametro che vale per tutti (`config.parameters.ammette_override = false`): `E_PARAMETER_OVERRIDE_NON_AMMESSO`. Primo dei guard di valore: se il parametro non si personalizza, la frase giusta è questa ([la funzione](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_ammette_override)) |
 | `trg_parameter_overrides_a10_guard_emittente_scope_ins_upd_dlt` | BEFORE | INSERT, UPDATE, DELETE | Il perimetro emittente: un override per emittente lo scrive, lo modifica e lo cancella solo chi ha quell'azienda nel perimetro (`E_SCOPE_EMITTENTE`); senza utente in sessione `E_SCOPE_SENZA_UTENTE`. Guarda la riga prima e dopo, perché la tabella non ha la RLS ([la funzione](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_emittente_scope)) |
+| `trg_parameter_overrides_a10_guard_soglia_ins_upd_dlt` | BEFORE | INSERT, UPDATE, DELETE | Gli override di una soglia di autorizzazione (`config.parameters.soglia_autorizzazione`), di qualunque ambito, li scrive solo un super admin: `E_PERMESSO_NEGATO` ([la funzione](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_soglia)) |
 | `trg_parameter_overrides_a10_guard_tipo_valore_ins_upd` | BEFORE | INSERT, UPDATE OF `parameter_id, overridden_value` | Il valore ha la forma del tipo del parametro: `E_PARAMETER_VALORE_NON_CONFORME`. Parla prima dell'esistenza del valore ([la funzione](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_tipo_valore)) |
 | `trg_parameter_overrides_a10_guard_valore_esiste_ins_upd` | BEFORE | INSERT, UPDATE OF `parameter_id, overridden_value` | Valida `overridden_value` contro le FK-surrogate registrate in `config.parameter_fk_surrogate` ([la funzione](/dbzero/config/funzioni/trgfn_parameter_overrides_fk_surrogate_dispatch)) |
 | `trg_parameter_overrides_a10_emittenti_fiscali_require_at_...` | AFTER | INSERT, UPDATE | Blocca override su emittente disattivato |
@@ -145,7 +146,8 @@ SELECT p.id, '5', cc.id
 
 #### Override a livello utente (eccezione individuale)
 
-Maria.DirettoreVendite può applicare sconti fino al 20% su qualsiasi cliente:
+Maria.DirettoreVendite può applicare sconti fino al 20% su qualsiasi cliente. Lo sconto massimo è una
+soglia di autorizzazione: la riga la scrive un super admin, non Maria.
 
 ```sql
 INSERT INTO config.parameter_overrides (parameter_id, overridden_value, django_user_id)

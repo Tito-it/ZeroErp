@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -1064,6 +1064,13 @@ cancellazione. La regola e' la stessa (`fn_check_user_emittente_scope`): chi ha
 scelto un'azienda non modifica ne' cancella l'override di un'altra. Senza un
 utente in sessione passa solo il proprietario della tabella quando lavora in
 prima persona, come sopra.
+
+Sulla stessa tabella un secondo guard,
+[trgfn_parameter_overrides_guard_soglia](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_soglia),
+protegge i parametri che sono **soglie di autorizzazione** (lo sconto massimo senza
+approvazione): i loro override, anche quello personale, li scrive solo un super admin.
+Nessuno si alza la soglia da solo
+([le soglie di autorizzazione](/guide/configurazione-e-gestione-parametri)).
 
 ### 7.3 Funzioni di risoluzione permessi lato DB
 

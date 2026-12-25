@@ -85,6 +85,8 @@
 #   `db/pgtap/config/test-credenziali-porta-v1.sql`.
 #   ⭐ Dal 2026-09-25 anche le gemelle del NOME TENTATO (R-7, sezione 13):
 #   `config.nomi_tentati` e `config.nomi_tentati_provenienze`, stessa porta.
+#   ⭐ Dal 2026-12-25 anche `config.credenziali_provenienze_note`, le provenienze
+#   esenti dall'attesa del login (forward `90_end/20261224-92`).
 #
 # ── ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25) ─────────────
 #   Brief: brief-db-pannello-config-verbo-generico, sezione 3.5
@@ -671,6 +673,7 @@ databaseChangeLog:
                   'magazzino.valore_giacenza',
                   'config.credenziali',
                   'config.credenziali_provenienze',
+                  'config.credenziali_provenienze_note',
                   'config.nomi_tentati',
                   'config.nomi_tentati_provenienze',
                   -- ⭐ Dal 2026-09-25 il PANNELLO: le causali di magazzino le scrive

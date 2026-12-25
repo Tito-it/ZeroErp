@@ -536,9 +536,13 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   DELLE CREDENZIALI ELIMINATE, `config.credenziali_eliminate`
 --   (brief-db-elimina-credenziale-senza-veste §4.2): la scrive solo
 --   script.fn_elimina_credenziale; forward 90_end/20261006-15, pgTAP
---   `db/pgtap/config/test-elimina-credenziale-v1.sql`.
+--   `db/pgtap/config/test-elimina-credenziale-v1.sql`. Dal 2026-12-25 anche le
+--   PROVENIENZE NOTE, `config.credenziali_provenienze_note`, esenti dall'attesa del
+--   login: le scrive solo script.fn_registra_tentativo_login; forward
+--   90_end/20261224-92, pgTAP `db/pgtap/config/test-credenziali-porta-v1.sql`.
 SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
 FROM (VALUES ('config.credenziali'), ('config.credenziali_provenienze'),
+             ('config.credenziali_provenienze_note'),
              ('config.nomi_tentati'), ('config.nomi_tentati_provenienze'),
              ('config.auth_totp_device'), ('config.credenziali_eliminate')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL

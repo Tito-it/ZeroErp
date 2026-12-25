@@ -62,8 +62,9 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
    * **Chi prova le password a ripetizione** viene frenato: dopo alcuni errori dalla stessa
      macchina l'accesso da lì si sospende per qualche minuto, e oltre una soglia ogni nuovo tentativo
      deve aspettare un po' di più. La sospensione vale solo per quella provenienza: il titolare,
-     dalla sua macchina, non ne è toccato. L'attesa crescente vale invece per tutti, titolare
-     compreso, fino a un tetto deciso in configurazione. Un nome
+     dalla sua macchina, non ne è toccato. L'attesa crescente vale invece da ogni macchina,
+     fino a un tetto deciso in configurazione, tranne quelle da cui il titolare è già entrato di
+     recente: chi tenta da fuori non fa aspettare lui. Un nome
      utente che non esiste riceve le stesse risposte di uno che esiste: chi prova non scopre quali
      nomi sono veri. Il blocco vero e proprio di un account lo decide solo un amministratore, con un
      motivo.
