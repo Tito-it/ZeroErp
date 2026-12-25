@@ -99,11 +99,16 @@ const dettaglio = ref(null)
 const salvando = ref(false)
 
 // ── Il recupero dei numeri di fattura, dalla riga del contatore ──
-// ⭐ La voce c'e' per chi ha l'azione e non e' in sola lettura (permesso ⇒
-//    nascondi). ⛔ Non si guarda qui se il registro e' di fatture ne' se c'e'
-//    qualcosa da liberare: lo dice la domanda, che il dialog fa all'apertura
-//    e di cui mostra la risposta, rifiuto compreso.
+// ⭐ La voce c'e' per chi ha l'azione, non e' in sola lettura e guarda un
+//    registro per cui la procedura vale: lo dice il database
+//    (`can_recuperare_numeri`), e altrove il gesto non esiste, quindi si
+//    nasconde e non si spegne. ⛔ Non si guarda qui se c'e' qualcosa da
+//    liberare: lo dice la domanda, che il dialog fa all'apertura e di cui
+//    mostra la risposta, rifiuto compreso.
 const { isAllowed: puoRecuperareNumeri } = useActionPermission(AZIONE_RECUPERA_NUMERI_FATTURE)
+const mostraRecupero = computed(() => (
+  puoRecuperareNumeri.value && !isReadonly.value && dettaglio.value?.can_recuperare_numeri === true
+))
 const recuperoVisibile = ref(false)
 const recuperoContatore = ref(null)
 
@@ -685,7 +690,7 @@ const titolo = computed(() => {
             <th>{{ t('vendite.registri_numerazione.col_serie_default') }}</th>
             <th>{{ t('amministrazione.registri_numerazione.col_ultimo_numero') }}</th>
             <th>{{ t('amministrazione.registri_numerazione.col_ultima_data') }}</th>
-            <th v-if="puoRecuperareNumeri && !isReadonly" />
+            <th v-if="mostraRecupero" />
           </tr>
         </thead>
         <tbody>
@@ -696,7 +701,7 @@ const titolo = computed(() => {
             <td>{{ p.serie || '—' }}</td>
             <td>{{ p.last_numero }}</td>
             <td>{{ displayDate(p.ultima_data) }}</td>
-            <td v-if="puoRecuperareNumeri && !isReadonly">
+            <td v-if="mostraRecupero">
               <Button
                 size="small"
                 text

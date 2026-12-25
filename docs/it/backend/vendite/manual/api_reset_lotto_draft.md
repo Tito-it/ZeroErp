@@ -30,7 +30,7 @@ View `ApiResetLottoDraft` → `fn_annulla_lotto_da_draft`
 - Body JSON: vuoto
 
 ## Output
-- `200`: `{ "data": { "updated_lotti": <int>, "updated_attivita": <int>, "deleted_fatture": <int>, "deleted_righe": <int> }, "meta": { ... } }`
+- `200`: `{ "data": { "updated_lotti": <int>, "updated_attivita": <int>, "deleted_fatture": <int>, "deleted_righe": <int>, "fatture_conservate": <int> }, "meta": { ... } }`
 - `400 E_RESET_LOTTO_VALIDATION`: `lotto_id` ≤ 0
 - `404 E_LOTTO_NON_TROVATO`; rifiuti di dominio col codice del **primo** motivo di
   `script.fn_check_lotto_annullabile` (sede unica della regola, letta anche da
@@ -38,14 +38,16 @@ View `ApiResetLottoDraft` → `fn_annulla_lotto_da_draft`
   in DRAFT), `E_LOTTO_FATTURE_NON_PRE_FISCALI`, `E_LOTTO_FATTURE_NUMERATE`,
   `E_FATTURE_RIGHE_RETTIFICATE`, `E_FATTURE_PLAFOND_CONSUMATO`,
   `E_FATTURE_LEGAMI_FERMANO` (una fattura ha un legame che ferma la pulizia)
-- ⚠️ Un PDF ferma anche quando è **superato**: un lotto riportato in bozza dal recupero dei
-  numeri ([api_registri_numerazione](api_registri_numerazione.md)) è rifiutato con
-  `E_FATTURE_LEGAMI_FERMANO` se una sua fattura era stampata.
+- `fatture_conservate`: le fatture **non** cancellate, perché passate da un recupero dei numeri
+  ([api_registri_numerazione](api_registri_numerazione.md)) e già stampate. Si svuotano ed escono dal lotto, in
+  bozza e senza numero. `deleted_fatture` non le conta. Le conta il backend prima del verbo, con la stessa regola
+  che il verbo applica (`vendite.fn_fatture_da_conservare`).
+- ⚠️ Vale solo se la ferma soltanto un PDF **superato**: una stampa nuova, o un altro legame, rifiuta come sempre.
 
 ## Regole
 - Ammesso per lotti `MASSIVO` **e** `GIORNALIERO` in DRAFT; le precondizioni sono del
   DB e non si ricopiano nel backend.
-- Cancella le fatture pre-fiscali, rimette le attività «da emettere», chiude i task
+- Cancella le fatture pre-fiscali (salvo le `fatture_conservate`), rimette le attività «da emettere», chiude i task
   run e lascia un guscio col fiscale `ANNULLATA` (fuori dal registro lotti di
   default, vedi [api_lotti_list.md](api_lotti_list.md)).
 - Pattern core `handle_post_json(..., require_idempotency_key=True)`.
@@ -72,13 +74,15 @@ View `ApiResetLottoDraft` → `fn_annulla_lotto_da_draft`
   lavorazione e il giro successivo rifà lo step (`riaperto`). Precondizioni (tipo
   lotto, stato, nessuna fattura numerata) nella funzione DB.
 - `200`: `{ "data": { "updated_lotti", "updated_attivita", "deleted_fatture",
-  "deleted_righe", "riemesse_attivita", "annullati_task_run" } }` —
+  "deleted_righe", "riemesse_attivita", "annullati_task_run", "fatture_conservate" } }` —
   `riemesse_attivita` = attività di commessa tornate `NON_EMESSA`;
   `annullati_task_run` = task run chiusi ad `ANNULLATO` su tutti gli step (senza,
-  il lotto riaperto rilancerebbe a vuoto).
+  il lotto riaperto rilancerebbe a vuoto); `fatture_conservate` come sopra, ma qui le
+  fatture svuotate **restano nel lotto** e la rigenerazione le riempie.
 - `400 E_RESET_LOTTO_VALIDATION` su `lotto_id` ≤ 0; rifiuti di dominio dalla
   funzione DB.
 
 ## Dipendenze DB
+- `vendite.fn_fatture_da_conservare`
 - `vendite.fn_annulla_lotto_da_draft`, `script.fn_check_lotto_annullabile`
 - `vendite.fn_riporta_lotto_a_draft`

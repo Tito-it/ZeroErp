@@ -85,6 +85,9 @@ class AnnullaLottoDaDraftResult(TypedDict):
     updated_attivita: int
     deleted_fatture: int
     deleted_righe: int
+    # Fatture passate da un recupero dei numeri e gia' stampate: svuotate e
+    # uscite dal lotto, non cancellate (fuori da `deleted_fatture`).
+    fatture_conservate: int
 
 
 class RiportaLottoADraftResult(TypedDict):
@@ -103,6 +106,9 @@ class RiportaLottoADraftResult(TypedDict):
     # lotto riaperto rilanciava a vuoto. Su TUTTI gli step, non solo DRAFT —
     # annullare la sola bozza avrebbe spostato lo SKIP un passo piu' avanti.
     annullati_task_run: int
+    # Come in `AnnullaLottoDaDraftResult`, ma qui RESTANO nel lotto, vuote: la
+    # rigenerazione le riempie.
+    fatture_conservate: int
 
 
 class EliminaFatturaDaLottoResult(TypedDict):
@@ -114,6 +120,9 @@ class EliminaFatturaDaLottoResult(TypedDict):
     # NON_EMESSA» sono fatti diversi per il cockpit, un totale unico li
     # confonderebbe. Stessa forma delle due sorelle sul lotto intero.
     riemesse_attivita: int
+    # 1 = la fattura non e' stata cancellata: svuotata e uscita dal lotto.
+    # ⚠️ Allora `deleted_fatture` e' 0 su un'operazione riuscita.
+    fatture_conservate: int
 
 
 class LottoSegnalazioniSummary(TypedDict):
@@ -500,7 +509,8 @@ class EsclusioneDocumentoDaGiroResult(TypedDict):
     lotto_id: int
     gruppo_escluso: str
     # Bozze pre-fiscali cancellate. Puo' essere 0: un documento caduto al pull
-    # una fattura non l'ha mai avuta.
+    # una fattura non l'ha mai avuta, e una fattura recuperata e gia' stampata
+    # esce dal lotto vuota invece di cancellarsi (il consuntivo non la conta).
     fatture_cancellate: int
     # Attivita' di commessa tornate NON_EMESSA e quindi rifatturabili.
     attivita_riemesse: int

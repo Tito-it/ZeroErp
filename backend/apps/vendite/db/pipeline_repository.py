@@ -3302,6 +3302,31 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             assert row is not None
         return row[0]
 
+    # Scopo: quante fatture del gruppo che sta per disfarsi verranno SVUOTATE e
+    #        conservate invece che cancellate: sono passate da un recupero dei
+    #        numeri e hanno gia' una stampa. I verbi del reset non lo rendono
+    #        (`deleted_fatture` conta le sole cancellate), e senza l'operatore
+    #        non sa dove e' finita la fattura che manca al conto.
+    # ⛔ La regola e' di `vendite.fn_fatture_da_conservare`, la stessa che i verbi
+    #    leggono: qui si conta e basta.
+    # ⚠️ Si chiede PRIMA del verbo, che poi le svuota e le sgancia dal lotto.
+    #    `fattura_id=None` = il lotto intero. ⚠️ Il gruppo dev'essere quello che
+    #    si disfa insieme: per «togli la fattura» e' lei sola, non il lotto.
+    def _conta_fatture_da_conservare(
+        self, lotto_id: int, fattura_id: int | None = None,
+    ) -> int:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT cardinality(vendite.fn_fatture_da_conservare(ARRAY("
+                "  SELECT lf.fattura_id FROM vendite.fatturazione_lotti_fatture lf"
+                "   WHERE lf.lotto_id = %s"
+                "     AND (%s::bigint IS NULL OR lf.fattura_id = %s))))",
+                [lotto_id, fattura_id, fattura_id],
+            )
+            row = cursor.fetchone()
+            assert row is not None
+        return int(row[0])
+
     # Scopo: ANNULLA un lotto che si trova in DRAFT: porta il lotto ad
     #        ANNULLATA/CHIUSO, elimina le sue fatture pre-fiscali (non
     #        numerate) e libera le attivita'. Non «riporta a bozza»: il nome
@@ -3310,6 +3335,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     #        ritirato (D-I, 2026-11-24): questo metodo lo chiama solo
     #        l'endpoint `reset-draft`, verbo dell'operatore.
     def annulla_lotto_da_draft(self, lotto_id: int) -> AnnullaLottoDaDraftResult:
+        conservate = self._conta_fatture_da_conservare(lotto_id)
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT updated_lotti, updated_attivita, deleted_fatture, deleted_righe "
@@ -3323,6 +3349,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "updated_attivita": int(row[1]),
             "deleted_fatture": int(row[2]),
             "deleted_righe": int(row[3]),
+            "fatture_conservate": conservate,
         }
 
     # Scopo: RIPORTA A BOZZA un lotto gia' lavorato perche' si possa correggere
@@ -3338,6 +3365,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     #        (la selezione scarta le gia' emesse) e il cruscotto competenza
     #        continuerebbe a contarle come fatturate.
     def riporta_lotto_a_draft(self, lotto_id: int) -> RiportaLottoADraftResult:
+        conservate = self._conta_fatture_da_conservare(lotto_id)
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT updated_lotti, updated_attivita, deleted_fatture, "
@@ -3354,6 +3382,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "deleted_righe": int(row[3]),
             "riemesse_attivita": int(row[4]),
             "annullati_task_run": int(row[5]),
+            "fatture_conservate": conservate,
         }
 
     # Scopo: Il lotto e' stato riportato a bozza e non ha ancora rifatto il giro?
@@ -3399,6 +3428,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         lotto_id: int,
         fattura_id: int,
     ) -> EliminaFatturaDaLottoResult:
+        conservate = self._conta_fatture_da_conservare(lotto_id, fattura_id)
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT updated_attivita, deleted_fatture, deleted_righe, riemesse_attivita "
@@ -3412,6 +3442,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "deleted_fatture": int(row[1]),
             "deleted_righe": int(row[2]),
             "riemesse_attivita": int(row[3]),
+            "fatture_conservate": conservate,
         }
 
     # Scopo: toglie UN documento dal giro di fatturazione — una SELECT sola

@@ -157,9 +157,9 @@ _CAMPI_UPDATE: tuple[str, ...] = (
 #    (codice, descrizione, serie...) si strippano come ovunque.
 _CAMPI_LETTERALI: tuple[str, ...] = ("prefisso", "suffisso")
 
-# ⭐ I DUE VERBI, LETTI IN UNA QUERY SOLA (brief §9.2, misurato: 9,161 ms
-#    sull'intera tabella). Non serve nessuna vista nuova e non si chiamano le
-#    check riga per riga dal service.
+# ⭐ LE CHECK DEL REGISTRO, LETTE IN UNA QUERY SOLA (brief §9.2; misurato
+#    il 2026-12-25 con tre check: 11 ms su 30 registri). Non serve nessuna
+#    vista nuova e non si chiamano le check riga per riga dal service.
 # ⛔ DUE COLONNE, DUE NOMI: `rimozione_blocco_*` risponde a «posso spegnerlo?»,
 #    `forma_blocco_*` a «posso cambiargli la forma del numero?». Su un registro
 #    che ha numerato sono spenti ENTRAMBI, per motivi diversi — riusare una
@@ -171,6 +171,10 @@ _CAMPI_LETTERALI: tuple[str, ...] = ("prefisso", "suffisso")
 _LATERAL_BLOCCHI = (
     sql_lateral_primo_motivo("script.fn_check_registro_disattivabile(r.id)", "rimozione")
     + sql_lateral_primo_motivo("script.fn_check_registro_forma_modificabile(r.id)", "forma")
+    # «La procedura di recupero dei numeri vale per questo registro?». Se ne
+    # legge il solo verdetto: dove non vale il gesto non esiste, quindi il
+    # client lo nasconde e il motivo non si mostra.
+    + sql_lateral_primo_motivo("script.fn_check_registro_recuperabile(r.id)", "recupero")
 )
 
 _PROIEZIONE = """
@@ -209,7 +213,8 @@ _PROIEZIONE = """
                    forma.reason                   AS forma_blocco_reason,
                    forma.reason_key               AS forma_blocco_reason_key,
                    forma.dettaglio                AS forma_blocco_dettaglio,
-                   (forma.reason IS NULL)         AS can_cambiare_forma
+                   (forma.reason IS NULL)         AS can_cambiare_forma,
+                   (recupero.reason IS NULL)      AS can_recuperare_numeri
 """
 
 # ⭐ Display field via JOIN, non lookup client-side (`feedback_display_fields_backend`).
@@ -246,6 +251,7 @@ class RegistriRepository:
         emittente_soggetto_ruolo_id: int | None = None,
         famiglia_documento: str | None = None,
         attivo: bool | None = None,
+        recuperabile: bool | None = None,
         search: str | None = None,
         limit: int = DEFAULT_LIMIT,
         offset: int = 0,
@@ -265,12 +271,14 @@ class RegistriRepository:
             "(%s::bigint IS NULL OR r.emittente_soggetto_ruolo_id = %s)",
             "(%s::text IS NULL OR r.famiglia_documento = %s)",
             "(%s::boolean IS NULL OR r.attivo = %s)",
+            "(%s::boolean IS NULL OR (recupero.reason IS NULL) = %s)",
         ]
         params: list[Any] = [
             emittenti_sr_ids, emittenti_sr_ids,
             emittente_soggetto_ruolo_id, emittente_soggetto_ruolo_id,
             famiglia_documento, famiglia_documento,
             attivo, attivo,
+            recuperabile, recuperabile,
         ]
         # Soglia della ricerca: la dichiara il catalogo della lista
         # (`ricerca_min_caratteri`), non questo modulo.

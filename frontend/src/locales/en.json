@@ -1345,6 +1345,9 @@
       "forma_blocco": {
         "ha_numerato": "Register {codice} has already issued numbers (last: {ultimo_numero}): prefix and suffix can no longer be changed, and the digits can only be increased. The counter does not restart when the format changes, it carries on — so the same register would hold two formats with consecutive numbers."
       },
+      "recupero_blocco": {
+        "non_di_fatture": "Register {codice} does not number invoices: number recovery applies to invoices only. For other documents the counter only moves forward."
+      },
       "serie_blocco": {
         "non_gestita": "Documents in the {famiglia_documento} family do not record the series anywhere: giving this register series {serie} would open a new counter, restarting from 1 over numbers already issued — and the document would no longer get a number. A series can only be used where the document carries it in a column."
       }
@@ -3901,16 +3904,19 @@
       "ristampa_conferma": "Queue the reprint of all the batch invoice documents? PDFs will be regenerated in the background; no numbering.",
       "ristampa_esito": "{n} documents queued for printing",
       "reset_header": "Cancel the batch",
-      "reset_conferma": "Warning: this action DESTROYS the batch's pre-fiscal invoices (unnumbered). Activities become free again for a new batch. The batch is set to CANCELLED and closed: it cannot be reopened. Proceed?",
+      "reset_conferma": "Warning: this action DESTROYS the batch's pre-fiscal invoices (unnumbered). Activities become free again for a new batch. The batch is set to CANCELLED and closed: it cannot be reopened. An invoice already printed and taken through a number recovery is not deleted: it is emptied and leaves the batch. Proceed?",
       "reset_accept": "Cancel the batch",
-      "reset_esito": "Batch cancelled: {fatture} invoices deleted, {attivita} activities freed",
+      "reset_esito": "Batch cancelled: {fatture} invoices deleted, {attivita} activities freed.",
+      "reset_esito_conservate": "Invoices already printed before a number recovery: {n}. They were not deleted: they left the batch and remain as drafts, empty and without a number.",
       "riporta_draft_header": "Reopen this batch for processing?",
-      "riporta_draft_conferma": "The invoices in this batch will be DELETED and the job-order lines will go back to «to be issued». The batch stays open: the next run regenerates the invoices, so you can fix the upstream data and redo them. This cannot be undone, and is not possible once an invoice has been numbered.",
+      "riporta_draft_conferma": "The invoices in this batch will be DELETED and the job-order lines will go back to «to be issued». The batch stays open: the next run regenerates the invoices, so you can fix the upstream data and redo them. This cannot be undone, and is not possible once an invoice has been numbered. An invoice already printed and taken through a number recovery is not deleted: it is emptied and stays in the batch.",
       "riporta_draft_accept": "Reopen for processing",
       "riporta_draft_esito": "Batch reopened: {fatture} invoices deleted, {attivita} job-order lines back to be issued.",
+      "riporta_draft_esito_conservate": "Invoices already printed before a number recovery: {n}. They were not deleted: they stay in the batch, empty, and the next run fills them again.",
       "reset_fattura_header": "Send the document back to processing?",
-      "reset_fattura_conferma": "The document is DELETED — lines, summaries, notes and logs go with it — and its work goes back to «to be issued»: it will be picked up by the NEXT invoicing run, not by this batch. The batch stays where it is. Allowed only while the document is not numbered. Proceed?",
+      "reset_fattura_conferma": "The document is DELETED — lines, summaries, notes and logs go with it — and its work goes back to «to be issued»: it will be picked up by the NEXT invoicing run, not by this batch. The batch stays where it is. Allowed only while the document is not numbered. If it was already printed and taken through a number recovery it is not deleted: it is emptied and leaves the batch. Proceed?",
       "reset_fattura_esito": "Document sent back to processing: {attivita} activities released, {riemesse} job lines to be issued again",
+      "reset_fattura_esito_conservata": "The document had already been printed before a number recovery: it was not deleted. It left the batch and remains a draft, empty and without a number. {attivita} activities released, {riemesse} job lines to be issued again",
       "azione_reset_fattura": "Send back to processing",
       "azione_anteprima_fattura": "PDF preview",
       "azione_documenti_fattura": "Documents",
@@ -3953,7 +3959,7 @@
         "fattura_numerata": "The invoice is already numbered: deleting it would leave a gap in the fiscal numbering.",
         "fattura_plafond_consumato": "The document has already moved the allowance of a declaration of intent (an invoice uses it, a credit note gives it back): it cannot be deleted. Move the batch forward: finalising it does not move the allowance twice.",
         "righe_rettificate": "A credit has already been recorded on some rows of this batch: undo that credit first, which cannot be done from here.",
-        "legami_fermano": "The batch contains invoices with links that prevent the clean-up: undo those links first. If only the PDF is left after a number recovery, the batch cannot be cancelled for now.",
+        "legami_fermano": "The batch contains invoices with links that prevent the clean-up: undo those links first.",
         "fattura_legami_fermano": "The invoice has links that prevent the clean-up: undo those links first."
       },
       "azione_non_piu_disponibile": "This action is no longer available on this batch: the list has been refreshed.",

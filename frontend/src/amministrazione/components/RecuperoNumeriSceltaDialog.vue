@@ -9,8 +9,8 @@
 //        della lista dei recuperi, in Tool fatturazione (Tid, 2026-12-25).
 //
 // ⛔ Qui si sceglie e basta: che cosa è liberabile, motivi e conferma stanno
-//    nella procedura. L'elenco porta i registri di fatture
-//    (`listRegistriRecuperabili`), spenti compresi.
+//    nella procedura. L'elenco porta i registri per cui la
+//    procedura vale (`listRegistriRecuperabili`), spenti compresi.
 // ⭐ Una scelta sola non si chiede: con un registro, o un contatore, si
 //    seleziona da sé.
 import { computed, ref, watch } from 'vue'

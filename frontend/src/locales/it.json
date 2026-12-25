@@ -1345,6 +1345,9 @@
       "forma_blocco": {
         "ha_numerato": "Il registro {codice} ha gia' consegnato dei numeri (ultimo: {ultimo_numero}): prefisso e suffisso non si possono piu' cambiare, e le cifre si possono solo aumentare. Il contatore non riparte quando cambia la forma, prosegue — quindi sullo stesso sezionale convivrebbero due forme con numeri consecutivi."
       },
+      "recupero_blocco": {
+        "non_di_fatture": "Il registro {codice} non numera fatture: il recupero dei numeri vale solo per le fatture. Sugli altri documenti il contatore va solo avanti."
+      },
       "serie_blocco": {
         "non_gestita": "I documenti della famiglia {famiglia_documento} non registrano la serie da nessuna parte: dare a questo registro la serie {serie} aprirebbe un contatore nuovo, che ripartirebbe da 1 su numeri gia' emessi — e il documento non si numererebbe piu'. La serie si usa solo dove il documento la porta in colonna."
       }
@@ -3901,16 +3904,19 @@
       "ristampa_conferma": "Accodare la ristampa dei documenti di tutte le fatture del lotto? I PDF verranno rigenerati in background; nessuna numerazione.",
       "ristampa_esito": "{n} documenti accodati per la stampa",
       "reset_header": "Annulla il lotto",
-      "reset_conferma": "Attenzione: questa azione DEMOLISCE le fatture pre-fiscali del lotto (non numerate). Le attività tornano libere per un lotto nuovo. Il lotto passa ad ANNULLATA e viene chiuso: non si riapre. Procedere?",
+      "reset_conferma": "Attenzione: questa azione DEMOLISCE le fatture pre-fiscali del lotto (non numerate). Le attività tornano libere per un lotto nuovo. Il lotto passa ad ANNULLATA e viene chiuso: non si riapre. Una fattura già stampata e passata da un recupero dei numeri non si elimina: si svuota ed esce dal lotto. Procedere?",
       "reset_accept": "Annulla il lotto",
-      "reset_esito": "Lotto annullato: {fatture} fatture eliminate, {attivita} attività liberate",
+      "reset_esito": "Lotto annullato: {fatture} fatture eliminate, {attivita} attività liberate.",
+      "reset_esito_conservate": "Fatture già stampate prima di un recupero dei numeri: {n}. Non sono state eliminate: sono uscite dal lotto e restano in bozza, vuote e senza numero.",
       "riporta_draft_header": "Riportare il lotto in lavorazione?",
-      "riporta_draft_conferma": "Le fatture di questo lotto verranno ELIMINATE e le righe di commessa torneranno «da emettere». Il lotto resta aperto: al prossimo giro le fatture vengono rigenerate, così puoi correggere i dati a monte e rifarle. Operazione non annullabile; non è possibile se una fattura è già stata numerata.",
+      "riporta_draft_conferma": "Le fatture di questo lotto verranno ELIMINATE e le righe di commessa torneranno «da emettere». Il lotto resta aperto: al prossimo giro le fatture vengono rigenerate, così puoi correggere i dati a monte e rifarle. Operazione non annullabile; non è possibile se una fattura è già stata numerata. Una fattura già stampata e passata da un recupero dei numeri non si elimina: si svuota e resta nel lotto.",
       "riporta_draft_accept": "Riporta in lavorazione",
       "riporta_draft_esito": "Lotto riportato in lavorazione: {fatture} fatture eliminate, {attivita} righe di commessa di nuovo da emettere.",
+      "riporta_draft_esito_conservate": "Fatture già stampate prima di un recupero dei numeri: {n}. Non sono state eliminate: restano nel lotto, vuote, e il prossimo giro le riempie.",
       "reset_fattura_header": "Riportare il documento in lavorazione?",
-      "reset_fattura_conferma": "Il documento viene ELIMINATO — righe, riepiloghi, note e log spariscono con lui — e il suo lavoro torna «da emettere»: rientra nel PROSSIMO giro di fatturazione, non in questo lotto. Il lotto resta dov'è. Ammesso solo finché il documento non è numerato. Procedere?",
+      "reset_fattura_conferma": "Il documento viene ELIMINATO — righe, riepiloghi, note e log spariscono con lui — e il suo lavoro torna «da emettere»: rientra nel PROSSIMO giro di fatturazione, non in questo lotto. Il lotto resta dov'è. Ammesso solo finché il documento non è numerato. Se è già stampato e passato da un recupero dei numeri non si elimina: si svuota ed esce dal lotto. Procedere?",
       "reset_fattura_esito": "Documento riportato in lavorazione: {attivita} attività liberate, {riemesse} righe di commessa di nuovo da emettere",
+      "reset_fattura_esito_conservata": "Il documento era già stampato prima di un recupero dei numeri: non è stato eliminato. È uscito dal lotto e resta in bozza, vuoto e senza numero. {attivita} attività liberate, {riemesse} righe di commessa di nuovo da emettere",
       "azione_reset_fattura": "Riporta in lavorazione",
       "azione_anteprima_fattura": "Anteprima PDF",
       "azione_documenti_fattura": "Documenti",
@@ -3953,7 +3959,7 @@
         "fattura_numerata": "La fattura è già numerata: eliminarla aprirebbe un buco nella numerazione fiscale.",
         "fattura_plafond_consumato": "Il documento ha già mosso il plafond di una dichiarazione d'intento (una fattura lo consuma, una nota di credito lo restituisce): non si può eliminare. Porta avanti il lotto: il passaggio a definitiva non muove il plafond due volte.",
         "righe_rettificate": "Su alcune righe del lotto è già stato registrato un accredito: va annullato prima quello, e non si disfa da qui.",
-        "legami_fermano": "Il lotto contiene fatture con legami che ne impediscono la pulizia: vanno disfatti prima quelli. Se è rimasto solo il PDF dopo un recupero dei numeri, il lotto per ora non si può annullare.",
+        "legami_fermano": "Il lotto contiene fatture con legami che ne impediscono la pulizia: vanno disfatti prima quelli.",
         "fattura_legami_fermano": "La fattura ha legami che ne impediscono la pulizia: vanno disfatti prima quelli."
       },
       "azione_non_piu_disponibile": "Azione non più disponibile su questo lotto: la lista è stata aggiornata.",

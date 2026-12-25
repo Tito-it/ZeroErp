@@ -23,7 +23,7 @@ con quale verbo e perché** — non l'intero CRUD, che sta in
 
 | Metodo | Path | Cosa fa |
 | --- | --- | --- |
-| `GET` | `/api/v1/vendite/registri/` | Lista (ricerca, ordinamento, paginazione) |
+| `GET` | `/api/v1/vendite/registri/` | Lista (ricerca, ordinamento, paginazione; filtri `emittente_soggetto_ruolo_id`, `famiglia_documento`, `attivo`, `recuperabile`) |
 | `GET` | `/api/v1/vendite/registri/<id>/` | Dettaglio + contatori + motivi di blocco |
 | `POST` | `/api/v1/vendite/registri/` | Creazione (emittente nel payload, **verificato** contro lo scope) |
 | `PATCH` | `/api/v1/vendite/registri/<id>/` | Modifica delle sole colonne ammesse |
@@ -85,9 +85,13 @@ La **forma della domanda**: `numero_da`, `liberabile`, `lotti_ids`, `fatture_ids
 - `motivi` hanno la forma delle `fn_check_*`; `avvisi` portano `avviso`, `avviso_key`, `dettaglio`, `valori`. A
   `t()` si passano i `valori`, non il `dettaglio`.
 
-**Dopo il recupero** le fatture sono bozze vuote e senza numero, e i loro PDF sono superati. ⚠️ Il lotto torna in
-bozza, ma se una sua fattura era stampata per ora non si annulla: vedi
-[api_reset_lotto_draft](api_reset_lotto_draft.md).
+**Dopo il recupero** le fatture sono bozze vuote e senza numero, e i loro PDF sono superati. Il lotto torna in
+bozza e si può annullare: una fattura già stampata non si cancella, esce dal lotto vuota
+(`fatture_conservate` in [api_reset_lotto_draft](api_reset_lotto_draft.md)).
+
+**Per quali registri vale** lo dice `script.fn_check_registro_recuperabile`, letta in lista e in dettaglio come
+`can_recuperare_numeri`. Il drawer mostra «Recupera numeri» solo col valore vero, e la scelta del registro in Tool
+fatturazione chiede la lista con `recuperabile=true`. Non dice se c'è qualcosa da liberare: quello è `punti/`.
 
 ### La lista dei recuperi fatti (K-20, 2026-12-25)
 

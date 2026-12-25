@@ -17,17 +17,13 @@
 import api from '../../core/api'
 import { listRegistri } from './registriNumerazione'
 
-// GET /vendite/registri/?famiglia_documento=FATTURA — i registri fra cui
-// scegliere, quando non si parte dalla riga di un contatore.
-// ⚠️ La famiglia qui RESTRINGE L'ELENCO e non decide niente: che la procedura
-//    valga per i soli registri di fatture lo stabilisce il database
-//    (`vendite.fn_recupero_fatture_contatore`), che su un altro rifiuta
-//    comunque. Quando esistera' il predicato sul registro
-//    (brief-db-fattura-numerata-non-inviata §13.7 A) il filtro si legge da li'.
+// GET /vendite/registri/?recuperabile=true — i registri fra cui scegliere,
+// quando non si parte dalla riga di un contatore. Per quali la procedura vale
+// lo dice il database (`script.fn_check_registro_recuperabile`).
 // ⚠️ Niente filtro `attivo`: un registro spento puo' avere numeri da liberare.
 //    `limit` 200 e' il massimo della rotta.
 export function listRegistriRecuperabili() {
-  return listRegistri({ famiglia_documento: 'FATTURA', limit: 200, offset: 0 })
+  return listRegistri({ recuperabile: true, limit: 200, offset: 0 })
 }
 
 const base = (registroId) => `/vendite/registri/${registroId}/recupero-numeri`

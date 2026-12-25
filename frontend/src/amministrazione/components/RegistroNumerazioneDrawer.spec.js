@@ -19,6 +19,9 @@
 //   3) forma bloccata, cifre aumentate: partono le sole cifre
 //   4) forma bloccata, cifre gia' al massimo: il campo si spegne
 //   5) forma libera: prefisso, suffisso e cifre partono insieme
+//   6) «Recupera numeri» sui contatori: solo se il database dice che la
+//      procedura vale per il registro (`can_recuperare_numeri`)
+//   7) … e solo per chi ha l'azione
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -60,6 +63,11 @@ vi.mock('../stores/registriNumerazione', () => ({
     aggiorna: (...a) => aggiorna(...a),
     crea: vi.fn(),
   }),
+}))
+
+const azioneConcessa = { value: true }
+vi.mock('../../core/composables/useActionPermission', () => ({
+  useActionPermission: () => ({ isAllowed: azioneConcessa }),
 }))
 
 const { monta } = await import('../../../test/montaggio')
@@ -134,5 +142,26 @@ describe('RegistroNumerazioneDrawer — la forma del numero a registro che ha nu
     expect(campoCifre(w).props('min')).toBe(REGISTRO_CIFRE_MIN)
     const payload = await salva(w)
     expect(payload).toMatchObject({ prefisso: 'FT', suffisso: '', lunghezza_numero: 4 })
+  })
+})
+
+describe('RegistroNumerazioneDrawer — il pulsante del recupero dei numeri', () => {
+  const CONTATORI = { progressivi: [{ anno: 2026, serie: '', last_numero: 109, ultima_data: null }] }
+  const pulsante = (w) => w.find('[data-test="recupera-2026-"]')
+  beforeEach(() => { azioneConcessa.value = true })
+
+  it('6) c\'e\' solo se la procedura vale per il registro', async () => {
+    const vale = await apri({ ...REGISTRO, ...CONTATORI, can_recuperare_numeri: true })
+    expect(pulsante(vale).exists()).toBe(true)
+    // ⛔ La famiglia non decide: qui e' FATTURA e il verdetto dice no.
+    const nonVale = await apri({ ...REGISTRO, ...CONTATORI, can_recuperare_numeri: false })
+    expect(nonVale.text()).toContain('109')
+    expect(pulsante(nonVale).exists()).toBe(false)
+  })
+
+  it('7) senza l\'azione non c\'e\'', async () => {
+    azioneConcessa.value = false
+    const w = await apri({ ...REGISTRO, ...CONTATORI, can_recuperare_numeri: true })
+    expect(pulsante(w).exists()).toBe(false)
   })
 })
