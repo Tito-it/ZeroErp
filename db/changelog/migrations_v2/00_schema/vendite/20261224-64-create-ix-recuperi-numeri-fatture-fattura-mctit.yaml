@@ -1,0 +1,44 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.recuperi_numeri_fatture: l'indice sulla fattura
+#   Brief: brief-db-fattura-numerata-non-inviata, §13.2.
+#
+#   La tabella ha la chiave primaria e la UNIQUE (recupero_id, fattura_id): chi parte
+#   dalla fattura («questa fattura e' stata liberata da un recupero?») non ha un indice.
+#   La domanda la fa il dettaglio della fattura uscita dal lotto, e da questo giro
+#   vendite.fn_fatture_da_conservare.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261224-64-create-ix-recuperi-numeri-fatture-fattura-mctit.yaml
+
+  - changeSet:
+      id: 20261224-64-create-ix-recuperi-numeri-fatture-fattura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.recuperi_numeri_fatture: indice su fattura_id. Brief: brief-db-fattura-numerata-
+        non-inviata.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE INDEX ix_recuperi_numeri_fatture_fattura ON vendite.recuperi_numeri_fatture USING btree (fattura_id);
+              COMMENT ON INDEX vendite.ix_recuperi_numeri_fatture_fattura IS
+                'I recuperi di una fattura: la chiave univoca della tabella parte dal recupero, questo dalla fattura. Lo usano il dettaglio della fattura, che dice quale numero portava e quando e'' stata liberata, e vendite.fn_fatture_da_conservare. Non unico: una fattura rinumerata puo'' essere liberata di nuovo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP INDEX vendite.ix_recuperi_numeri_fatture_fattura;

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_lotto_riportabile_a_draft`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -83,6 +83,15 @@ porta del reset, l'eliminazione di una fattura dal lotto.
 
 ---
 
+### ⭐ Il PDF superato non ferma il ritorno in bozza
+
+Una fattura passata da un recupero dei numeri e già stampata non si cancella, ma nemmeno ferma il lotto: il verbo la
+svuota e la lascia dov'è, pronta per la rigenerazione. La regola sta in `script.fn_check_lotto_fatture_demolibili`, la
+stessa dell'annullo. Un altro legame che ferma, o una stampa non superata, blocca come prima
+(`E_FATTURE_LEGAMI_FERMANO`).
+
+---
+
 ### Codici errore
 
 * `E_PARAMETRO_INVALIDO` — lotto assente o non positivo.
@@ -113,6 +122,7 @@ porta del reset, l'eliminazione di una fattura dal lotto.
 * 2026-10-04 — entra il motivo del plafond consumato.
 * 2026-12-22 — i motivi 2-5 si leggono da `script.fn_check_lotto_fatture_demolibili`, invece di essere ripetuti qui e
   nella gemella; ogni motivo porta i suoi `valori`, e il verbo solleva il primo con l'helper.
+* 2026-12-25 — la fattura recuperata con soli PDF superati non ferma più il ritorno in bozza (deciso da Tid).
 
 ---
 

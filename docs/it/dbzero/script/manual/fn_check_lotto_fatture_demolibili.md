@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_lotto_fatture_demolibili`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,6 +14,7 @@
 > * [script.fn_check_lotto_annullabile](/dbzero/script/funzioni/fn_check_lotto_annullabile) — la chiama dopo il suo motivo sullo stato del lotto
 > * [script.fn_check_lotto_riportabile_a_draft](/dbzero/script/funzioni/fn_check_lotto_riportabile_a_draft) — la chiama dopo il suo motivo sullo stato del lotto
 > * [script.fn_check_fatture_legami_fermano_pulizia](/dbzero/script/funzioni/fn_check_fatture_legami_fermano_pulizia) — il terzo e il quarto motivo, letti dai legami della fattura
+> * [vendite.fn_fatture_da_conservare](/dbzero/vendite/funzioni/fn_fatture_da_conservare) — le fatture che i verbi svuotano invece di cancellare
 > * [vendite.fn_fatture_legami](/dbzero/vendite/funzioni/fn_fatture_legami) — i legami che quella check legge
 > * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — chi solleva il primo motivo, coi suoi `valori`
 >
@@ -60,6 +61,17 @@ messaggio quando il verbo solleva il primo motivo.
 
 ---
 
+### ⭐ Il PDF superato non ferma
+
+Una fattura liberata da un recupero dei numeri tiene i PDF già stampati, segnati come superati. I due verbi del lotto non
+la cancellano: la svuotano. Quindi, se quei PDF sono **l'unica** cosa che la ferma, i suoi legami qui non contano.
+
+Quali fatture sono lo dice `vendite.fn_fatture_da_conservare`, la stessa funzione che leggono i verbi. Restano però nel
+gruppo: una nota di credito verso una di loro è ancora un legame interno al lotto. Lo stato e il numero si guardano
+comunque su tutte.
+
+---
+
 ### ⚠️ Una fattura di cui non si trova lo stato conta come congelata
 
 Si contano le fatture del lotto per cui non esiste uno stato non congelato. Così una fattura con lo stato non
@@ -92,6 +104,8 @@ fatture risponde con un elenco vuoto.
 * `vendite/test-available-actions-lotto-v1.sql` — i motivi visti dalle azioni del lotto.
 * `vendite/test-riporta-lotto-a-draft-v1.sql` — il lotto con una riga rettificata, costruito.
 * `vendite/test-reset-fattura-plafond-consumato-v1.sql` — il lotto con una fattura che ha consumato plafond.
+* `vendite/test-annulla-lotto-dopo-recupero-v1.sql` — il PDF superato non ferma; una stampa valida o un consumo di
+  plafond sì.
 
 ---
 
@@ -105,6 +119,7 @@ fatture risponde con un elenco vuoto.
 * 2026-12-23 — il terzo e il quarto motivo vengono da una check sola, che legge i legami della fattura; le due check
   di prima, una per motivo, sono ritirate. Codici, frasi e ordine restano quelli.
 * 2026-12-23 — dalla stessa check arriva un quinto motivo, generico, per gli altri legami che fermano.
+* 2026-12-25 — la fattura recuperata con soli PDF superati non ferma più (deciso da Tid).
 
 ---
 

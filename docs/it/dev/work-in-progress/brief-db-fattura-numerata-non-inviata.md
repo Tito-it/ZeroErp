@@ -1,32 +1,28 @@
 # Brief DB — La fattura numerata e non ancora inviata
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo il giro BE/FE sul passo 5
+## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo l'apply del giro DB
 
-**Riparte: la sessione DB**, con le richieste dei §13.7, §13.8 e §13.9 e con l'indice del §13.2. La procedura di
-recupero è costruita e committata, sul DB (passi 1 … 5) e nell'applicazione (K-3, K-9 … K-17, K-19, K-20). Il
-racconto dei giri chiusi è nell'archivio
+**Riparte: il team BE/FE.** `20261224-64 … -83` e il CSV degli eventi sono applicati su dbdev, la doc è rigenerata e gli
+utenti di prova sono tolti. Il racconto dei giri chiusi è nell'archivio
 [brief-db-fattura-numerata-non-inviata-storia](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md),
 con la stessa numerazione dei paragrafi.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | sessione DB | **l'annullo del lotto dopo un recupero**: la fattura col PDF superato esce dal lotto (deciso da Tid, 2026-12-25) | §13.8 | — |
-| 2 | sessione DB | **il registro recuperabile**: un predicato in lettura, che il drawer legge per mostrare il pulsante solo dove il recupero esiste | §13.7 A | — |
-| 3 | sessione DB | **un controllo nella numerazione**: il riepilogo IVA contro le righe | §13.9 | — |
-| 4 | sessione DB | un indice su `vendite.recuperi_numeri_fatture (fattura_id)` | §13.2 | — |
-| 5 | sessione DB | gli utenti `pgtap_…` super admin rimasti su dbdev: trovare chi li lascia, poi la pulizia con l'ok di Tid | §13.7 B | — |
-| 6 | team BE/FE | leggere il predicato nel dettaglio del registro e nella scelta del registro, e accendere il pulsante da lì | §13.7 A | 2 |
-| 7 | team BE/FE | togliere l'aggiunta alla frase `legami_fermano` e l'avviso nelle due pagine API | §13.8 «Lato BE/FE» | 1 |
-| 8 | Tid | la domanda 5: il gesto anche dalle righe dei lotti? | §13.2 | — |
-| 9 | Tid | il via al secondo giro, la strada A (S-7) | §2.1, §6 | — |
+| 1 | team BE/FE | ⛔ **per prima, la chiave nuova nei locales** (`amministrazione.registri_fatturazione.recupero_blocco.non_di_fatture`): finché manca, `check_i18n_keys` è rosso. Poi leggere `script.fn_check_registro_recuperabile` nel dettaglio e nella scelta del registro, e accendere il pulsante da lì | §13.7 A | — |
+| 2 | team BE/FE | togliere l'aggiunta alla frase `legami_fermano` e l'avviso nelle due pagine API; dire all'operatore che la fattura è uscita o rimasta vuota, non eliminata | §13.8 «Lato BE/FE» | — |
+| 3 | team BE/FE | il `cleanup` dello smoke dei preventivi, che ne lascia due a ogni giro e nasconde l'errore; senza fretta | §13.7 B | — |
+| 4 | Tid | lanciare i pgTAP come applicazione | §13.10 | — |
+| 5 | sessione DB | dopo il giro delle 03:03, controllare che non siano nati utenti `pgtap_…` | §13.7 B | la notte |
+| 6 | Tid | la domanda 5: il gesto anche dalle righe dei lotti? | §13.2 | — |
+| 7 | Tid | il via al secondo giro, la strada A (S-7) | §2.1, §6 | — |
 
-**Decisioni aperte di Tid:** la domanda 5 (riga 8). Senza fretta: la guida dello SDI (T-4) e la guida dei legami
+**Decisioni aperte di Tid:** la riga 6. Senza fretta: la guida dello SDI (T-4) e la guida dei legami
 della fattura (§5.1).
-**Da committare:** lo spostamento nell'archivio del 2026-12-25 (solo documenti). Il lavoro è tutto committato.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-22. **A chi:** Tid e team DB.
-> **Ultima revisione: 2026-12-25** (il passo 5 è chiuso e passa nell'archivio, dove dal 2026-12-24 sono già i
-> passi 1 … 4).
+> **Ultima revisione: 2026-12-25** (il giro DB sulle richieste dei §13.7, §13.8, §13.9 e sull'indice del §13.2:
+> applicato su dbdev; §13.10).
 > **Origine:** la chiusura di
 > [brief-db-contatori-non-arretrano](../work-done/2026/brief-db-contatori-non-arretrano.md) (§3.4 e §4.1). Lì Tid ha
 > deciso che il contatore di un registro va solo avanti, e che le due strade per una fattura numerata per errore e
@@ -143,7 +139,17 @@ nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.m
   * [x] passo 5, la richiesta al team BE/FE (2026-12-24) e la lista dei recuperi fatti, D-P5-1: `20261224-46`,
     applicato il 2026-12-25 ([archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md), §13)
   * [x] il giro del team BE/FE sulla richiesta: K-3, K-9 … K-17, K-19, K-20 (2026-12-25)
-  * [ ] le richieste nate dal giro BE/FE e dal collaudo: §13.7, §13.8, §13.9, l'indice del §13.2
+  * [ ] le richieste nate dal giro BE/FE e dal collaudo:
+    * [x] scritte e provate sullo scratch, `20261224-64 … -82`: §13.7 A, §13.8 (tutte e tre le porte), §13.9, l'indice del
+      §13.2 (2026-12-25)
+    * [x] trovato chi lascia gli utenti `pgtap_…`: §13.7 B (2026-12-25)
+    * [x] applicate su dbdev, doc rigenerata: §13.10 (2026-12-25)
+    * [ ] i pgTAP lanciati come applicazione: §13.10
+    * [ ] il lato BE/FE: §13.7 A e B, §13.8
+    * [x] l'elenco dei dati di prova da pulire, chiesto da Tid: §13.7 B (2026-12-25)
+    * [x] la causa fermata nella fixture, `20261224-83`, e lo script di pulizia provato su dbdev: §13.7 B (2026-12-25)
+    * [x] la pulizia lanciata da Tid: §13.7 B (2026-12-25)
+    * [ ] il controllo dopo un giro notturno: §13.7 B
 * [x] Le righe del ponte che violano l'unicità su `fattura_id` (D-8): il vincolo `20261223-73` si ferma se trova
   doppioni, ed è applicato su dbdev (2026-12-23)
 * [ ] Le risposte fiscali (§3, D-4) confermate dal commercialista: non ferma il giro
@@ -276,7 +282,7 @@ nell'[archivio](../work-done/2026/brief-db-fattura-numerata-non-inviata-storia.m
 
 ### 13.2 Che cosa resta dell'elenco
 
-**Una richiesta alla sessione DB**
+**Una richiesta alla sessione DB** — ✅ scritta il 2026-12-25: `ix_recuperi_numeri_fatture_fattura` (`20261224-64`)
 
 Un indice su `vendite.recuperi_numeri_fatture (fattura_id)`. Il dettaglio di
 una fattura senza numero cerca lì la sua uscita dal lotto (`get_fattura_uscita_dal_lotto`), e l'unico indice che porta
@@ -334,6 +340,17 @@ la chiave nei locales la scrive il team BE/FE.
 
 *Ordine.* Prima il DB. Fino ad allora il pulsante resta com'è: non fa danni, il rifiuto arriva dalla domanda.
 
+*✅ Esito DB (2026-12-25, applicato).* `script.fn_check_registro_recuperabile(p_registro_id)` nella forma proposta
+(`20261224-73`): `[]` se vale, altrimenti un motivo. `vendite.fn_recupero_fatture_contatore` rifiuta leggendola
+(`-74`), con lo stesso codice e la stessa frase.
+
+* La `reason_key` è nuova: **`amministrazione.registri_fatturazione.recupero_blocco.non_di_fatture`**, con un valore, il
+  codice del registro. ⚠️ `check_i18n_keys` diventa rosso quando la doc del DB è rigenerata e la chiave non è ancora nei
+  locales: le due cose vanno nello stesso push, o la chiave prima.
+* Un registro assente o inesistente solleva `E_VENDITE_CHIAMATA_NON_VALIDA`, come le due sorelle: nel `LATERAL` si passa
+  l'id di una riga che c'è.
+* Il `dettaglio` porta `registro_id`, `codice` e `famiglia`.
+
 **B. Segnalazione: utenti di prova super admin rimasti su dbdev**
 
 Fatti letti il 2026-12-25 sul database `zeroerp`:
@@ -349,6 +366,51 @@ Fatti letti il 2026-12-25 sul database `zeroerp`:
 *Che cosa si chiede.* Trovare chi li lascia e fargli annullare la fixture; poi togliere i 136 utenti, che si portano
 dietro soggetti, ruoli e profili. ⛔ La pulizia si fa con l'ok di Tid, dopo averne guardato il contenuto: qui non è
 stato toccato niente.
+
+*✅ Trovato (2026-12-25, in sola lettura).* È **`backend/scripts/tests/smoke-test-guida-inversione-preventivi.sh`**, nella
+funzione `seed()`. La prova: gli utenti ora sono 140, e per **140 su 140** un preventivo `SMOKE_GUIDA-…` nasce meno di un
+secondo prima dell'utente. Nascono a coppie perché lo smoke chiama `seed` due volte.
+
+* *Il meccanismo.* `seed` chiama `dbops.fn_pgtap_crea_preventivo_con_righe(…, 'EMESSO', …)` in autocommit. Per portare il
+  preventivo a emesso la fixture concede l'azione `emetti_preventivo` a chi agisce, e la concessione la scrive un super
+  admin costruito apposta. In un pgTAP sparisce col `ROLLBACK`; qui resta.
+* *Resta anche altro.* L'eccezione `emetti_preventivo` su `dev.smoke`, col motivo «Fixture pgTAP»; e i preventivi
+  stessi: su dbdev ce ne sono **222**, dal 2026-11-08. Il `cleanup` dello smoke prova a cancellarli, ma un preventivo
+  emesso non si cancella (`trg_preventivi_a10_guard_delete_solo_bozza_dlt`), e l'errore finisce in `/dev/null`.
+* *Che cosa si chiede al team BE/FE.* Che `seed` non passi dalla fixture per emettere: il preventivo si costruisce in bozza
+  con la sua riga, e lo emette il verbo vero (`vendite.fn_cambia_stato_preventivo`) con un permesso che `dev.smoke` ha
+  dal provisioning. E un `cleanup` che non nasconda i propri errori. ⚠️ I preventivi emessi non si cancellano comunque:
+  lo smoke parla con l'API su dati confermati, quindi va deciso che fine fanno (per esempio annullarli).
+
+*L'elenco (dbdev, 2026-12-25, in sola lettura; chiesto da Tid, che dà un secondo ok prima di ogni cancellazione).*
+
+| Che cosa | Quanti | Come si riconosce |
+| --- | --- | --- |
+| utenti | 140 | `django.auth_user.username LIKE 'pgtap%'`: tutti «pgTAP Operatore override», attivi, nessuno è mai entrato |
+| ciò che ogni utente si porta dietro | 140 identità, 140 legami al profilo `SUPER_ADMIN`, 140 risorse umane, 140 ruoli, 140 soggetti, 140 contatti, 280 indirizzi | dalle chiavi esterne, a partire dall'utente |
+| preventivi | 222: 111 accettati, 111 rifiutati, con una riga e un riepilogo IVA ciascuno | `vendite.preventivi.numero LIKE 'SMOKE_GUIDA%'`: un cliente e un'azienda soli |
+| eccezione di permesso | 1 | `emetti_preventivo` su `dev.smoke`, motivo «Fixture pgTAP» |
+
+Nient'altro punta a loro: nessuna pratica, commessa, mail, stampa o atto li nomina con una chiave esterna, e nessun
+documento nomina quei preventivi come sorgente. Lo storico e i diari, che non hanno chiavi, non sono stati guardati.
+
+✅ **Deciso da Tid (2026-12-25): si tolgono gli utenti e l'eccezione di `dev.smoke`; i preventivi restano.** L'utente
+`dev.smoke` non si tocca: è quello con cui girano gli smoke.
+
+* *La causa si ferma dal DB*, senza aspettare il BE: `dbops.fn_pgtap_porta_a_stato` (`20261224-83`) concede l'azione del
+  passaggio **solo a chi non ce l'ha**. `dev.smoke` è super admin e ce l'ha già, quindi lo smoke non lascia più niente.
+  pgTAP: test 5 e 6 di `dbops/test-fn-pgtap-porta-a-stato-v1`.
+* *La pulizia* è `scripts/sql/una-tantum/2026/sql-una-tantum-utenti-pgtap-rimasti-su-dbdev.sql`. Di suo **prova e annulla**;
+  cancella solo con `-v esegui=1`, e allora pretende `20261224-83` applicato. Si ferma se trova un utente di un'altra forma o
+  una tabella non prevista che punta a loro.
+* *Provata su dbdev* (2026-12-25, transazione annullata): 140 utenti con 140 identità, profili, risorse umane, ruoli, soggetti
+  e contatti, 280 indirizzi, e 1 eccezione. Dopo, `dev.smoke` può ancora emettere un preventivo.
+* *Che cosa resta al BE/FE, senza fretta*: il `cleanup` dello smoke non riesce a cancellare i suoi preventivi e nasconde
+  l'errore. Ogni giro ne lascia due.
+
+✅ **Fatto (2026-12-25, 18:07).** Applicato `20261224-83`, Tid ha lanciato lo script con `esegui=1`. Riletto dopo: zero utenti
+`pgtap_…`, nessuna eccezione su `dev.smoke`. Lo script è archiviato in `scripts/sql/una-tantum/2026/`. Resta il controllo
+dopo il giro delle 03:03: se nascono utenti nuovi, li crea anche qualcos'altro.
 
 ### 13.8 Richiesta alla sessione DB: dopo un recupero il lotto si annulla, e la fattura ne esce (collaudo e decisione di Tid, 2026-12-25)
 
@@ -417,10 +479,44 @@ l'avviso in `api_reset_lotto_draft` e `api_registri_numerazione`.
 
 *Resta aperto.* Le testate sganciate si accumulano (45105 è la prima): chi le vede e chi le chiude. Si lega a K-15.
 
-**Per rifare la prova.** Il lotto 18204 è ancora nello stato che blocca: ⚠️ una rigenerazione lo cambia. Letture:
+**✅ Esito DB (2026-12-25, applicato: §13.10).**
+
+✅ **Deciso da Tid (2026-12-25, sera): si aprono anche le altre due porte.** «Riporta in lavorazione» svuota la fattura e la
+lascia nel lotto; «togli la fattura» la svuota e la fa uscire.
+
+| Porta | La fattura con soli PDF superati | Le altre |
+| --- | --- | --- |
+| annulla il lotto | si svuota ed esce dal lotto | si cancellano |
+| riporta in lavorazione | si svuota e resta nel lotto | si cancellano |
+| togli la fattura | si svuota ed esce dal lotto | non toccate |
+
+* *Quali fatture si conservano* lo dice una funzione sola, `vendite.fn_fatture_da_conservare` (`20261224-65`), letta dalle
+  check e dai verbi. Prende il **gruppo che si disfa insieme**: il lotto, o la fattura sola. Così «togli la fattura» si
+  ferma se nel lotto c'è la sua nota di credito, e l'annullo no.
+* *Le check* (`-67 … -70`): le due funzioni dei motivi prendono in coda un parametro facoltativo, le fatture che chi chiama
+  non cancella. Lo passano la sede dei motivi del lotto, che serve annullo e ritorno in bozza, e la check della fattura.
+  Il guard della pulizia non lo passa: lì si cancella davvero.
+* *Il lavoro comune* sta in `vendite.fn_cleanup_fatture_conservando` (`-79`): svuota **tutto il gruppo insieme**, poi
+  cancella le altre. Insieme perché la nota di credito e la sua fattura possono stare una fra le conservate e una fra le
+  altre. Lo svuotamento è `vendite.fn_riporta_fatture_in_bozza` (`-78`), uscito dai passi 5 e 6 del recupero (`-80`).
+* *Lo sgancio* ha una sede, `vendite.fn_lotto_sgancia_fatture` (`-66`): la chiamano annullo, «togli la fattura» e
+  `vendite.fn_lotto_proietta_stato_step` (`-71`). Le tre primitive sono riservate al proprietario (`-77`).
+* *I risultati* hanno le colonne di prima. `deleted_fatture` conta le sole cancellate: «togli la fattura» può rendere 0. Il
+  giornale di «riporta in lavorazione» dice quante si sono svuotate (`fatture_svuotate`).
+* *La pulizia non cambia firma.* `90_end/20261125-22` nomina `vendite.fn_cleanup_fatture_by_ids` con la firma di oggi, e su un
+  database ricostruito da zero gira dopo `20_code`: un parametro in più lo avrebbe fermato.
+* *Corretto dalla verifica (2026-12-25).* Il marchio del giro passava due volte, allo svuotamento e alla pulizia.
+  `emit_batch_id` resta sull'attività libera, quindi le attività emesse dal giro e non ancora in fattura si contavano
+  due volte in `updated_attivita`, che la schermata del lotto mostra all'operatore. Ora dopo lo svuotamento la
+  pulizia non riceve il marchio. Il caso è nel test 9 di `test-annulla-lotto-dopo-recupero-v1`.
+
+*In più per il BE/FE.* Il messaggio dopo «annulla» e «riporta in lavorazione» dice «{fatture} fatture eliminate»: con una
+fattura conservata il conto è più basso, ed è giusto, ma l'operatore non sa dove è finita. Con «togli la fattura» il conto
+può essere 0 su un'operazione riuscita: non va letto come «niente fatto».
+
+**Per rifare la prova.** Il lotto 18204 è ancora nello stato del collaudo, e ora si può annullare: ⚠️ una rigenerazione lo cambia. Letture:
 `script.fn_check_lotto_annullabile(18204)`, `vendite.fn_fatture_legami(ARRAY[45105, 81407]::bigint[])`,
-`vendite.recuperi_numeri` 21 e 22. Nessun pgTAP di `vendite/` chiama insieme il recupero e
-l'annullo del lotto.
+`vendite.recuperi_numeri` 21 e 22.
 
 ### 13.9 Il ricalcolo dopo il consumo del plafond (K-19): risolto nel backend, resta un controllo da chiedere al DB (2026-12-25)
 
@@ -434,9 +530,60 @@ lo lasciava passare: la numerazione confronta riepilogo, testata e rate **fra lo
    la difesa che avrebbe fermato il caso, e vale per chiunque cambi una riga dopo il ricalcolo. Non blocca nessuno.
 2. Il suo pgTAP: una riga che cambia IVA dopo il ricalcolo, e la numerazione che rifiuta.
 
+*✅ Esito DB (2026-12-25, applicato).* L'ottava condizione di `vendite.fn_assign_numero_fattura` (`20261224-75`): per
+ogni codice IVA la somma degli imponibili delle righe deve essere imponibile più arrotondamento del riepilogo. Il motivo
+entra nell'errore di sempre (`E_FATTURA_NON_NUMERABILE_INCOERENTE`) e nomina il codice e i due importi. pgTAP: test 10
+(la riga cambia IVA: rifiutata per quel solo motivo, e il ricalcolo la ripara) e 11 (tre righe su due codici: passa).
+
 *Fatto datato (dbdev, 2026-12-25, in lettura dal contesto di un operatore: 27 fatture visibili).* Nessuna riga viene da
 un titolo IVA, quindi il difetto di K-19 qui non ha lasciato documenti sbagliati. Tre fatture definitive di giugno e
 luglio (210, 244, 329) hanno il riepilogo a zero con righe per 200, 2000 e 500: è un caso noto e chiuso. Sono nate
 prima del 2026-07-28, quando l'importo di riga non lo scriveva nessuno, e Tid ha deciso di non toccare quei dati
 ([brief-fix-importi-riga-fattura-zero](../work-done/2026/brief-fix-importi-riga-fattura-zero.md) §7). Il controllo
 chiesto qui sopra non le riguarda: gira quando si assegna il numero, e loro ce l'hanno già.
+
+### 13.10 Il giro DB del 2026-12-25: che cosa si è applicato e che cosa resta da provare
+
+**Applicato su dbdev da Tid (2026-12-25)**, nell'ordine del changelog: `20261224-64 … -83`, il CSV `config/eventi_dominio.csv` (la nota di
+`LOTTO_TESTATE_SGANCIATE`) e la passata `ci_apply/20260205-41`. `scripts/sql/provision_zeroerp.sql` ha la voce nuova.
+La doc è rigenerata: cinque funzioni nuove, due firme cambiate.
+
+| File | Che cosa |
+| --- | --- |
+| `00_schema/vendite/20261224-64` | l'indice del §13.2 |
+| `20_code/vendite/20261224-65`, `-66`, `-78`, `-79` | quali fatture si conservano; lo sgancio; il ritorno in bozza; la pulizia che conserva |
+| `20_code/script/20261224-67 … -70` | le due firme col parametro in coda; le check del lotto e della fattura |
+| `20_code/vendite/20261224-71`, `-72`, `-80`, `-81`, `-82` | il passo della pipeline, l'annullo, il recupero, «riporta in lavorazione», «togli la fattura» |
+| `20_code/script/20261224-73`, `20_code/vendite/20261224-74` | il registro recuperabile |
+| `20_code/vendite/20261224-75`, `-76` | l'ottava condizione; tre COMMENT |
+| `20_code/dbops/20261224-83` | la fixture che concede l'azione solo a chi non ce l'ha (§13.7 B) |
+| `90_end/20261224-77` | le tre primitive riservate al proprietario |
+
+**Provato sullo scratch** (`scripts/prova_changeset.py`, transazione annullata, da proprietario): l'estratto intero gira, e
+i pgTAP toccati, in testa all'estratto: trentuno nel primo giro, diciotto rilanciati dopo l'apertura delle altre due porte. I rossi rimasti sono asserzioni sul permesso o sulla RLS, che da
+proprietario falliscono per costruzione: `test-recupera-numeri-fatture` 8-10, `test-recupero-fatture-domanda` 30,
+`test-reset-fattura-plafond-consumato` 9, e i quattro già rossi senza l'estratto in `test-porta-reset-lotto-e-fondo` (tre)
+e `test-tipi-legami-fattura` (uno).
+
+**Da lanciare**, come applicazione:
+
+* nuovo: `vendite/test-annulla-lotto-dopo-recupero-v1`;
+* cambiati: `vendite/test-numerazione-guard-coerenza-v1`, `vendite/test-recupero-fatture-domanda-v1`,
+  `vendite/test-cleanup-fattura-copertura-figlie-v1`, `vendite/test-reset-fattura-plafond-consumato-v1`,
+  `vendite/test-arrotondamento-ambito-idempotenza-v1`, `script/test-rubinetto-primo-motivo-v1`,
+  `pagamenti/test-sistemazioni-giro-4b-v1`, `dbops/test-fn-pgtap-porta-a-stato-v1`;
+* da guardare: `vendite/test-recupera-numeri-fatture-v1`, `vendite/test-riporta-lotto-a-draft-v1`,
+  `vendite/test-elimina-fattura-da-lotto-v1`, `vendite/test-stato-fiscale-dal-vocabolario-v1`, `vendite/test-porta-reset-lotto-e-fondo-v1`,
+  `vendite/test-tipi-legami-fattura-v1`.
+
+**Riletto su dbdev dopo l'apply**: le tre primitive sono chiuse all'app, le due domande aperte; la nota nuova del CSV c'è;
+`script.fn_check_lotto_annullabile(18204)` rende `[]`, quindi «Annulla lotto» sul lotto del collaudo si accende.
+
+**Non provato**: i pgTAP come applicazione; la gara fra due sessioni; i tre gesti a video.
+
+**Guide verificate** (2026-12-25): [fatturazione](../../guide/fatturazione.md) era indietro, aggiornata (l'annullo, le
+condizioni di numerazione, il ritorno in bozza di una fattura);
+[cruscotti-fatturazione](../../guide/cruscotti-fatturazione.md) §7.6 era indietro, aggiornata dalla verifica (che cosa fa
+le tre vie d'uscita su una fattura recuperata e già stampata);
+[modello-documento-di-vendita](../../guide/modello-documento-di-vendita.md) e
+[numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) coerenti. Nessuna contraddetta.

@@ -1,0 +1,89 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_fatture_da_conservare: le fatture che un reset svuota invece di cancellare
+#   Brief: brief-db-fattura-numerata-non-inviata, §13.8 (deciso da Tid, 2026-12-25).
+#
+#   Dopo un recupero dei numeri una fattura gia' stampata tiene i suoi PDF, superati, e il
+#   PDF non la lascia cancellare: le tre porte del reset (annulla il lotto, riporta in
+#   lavorazione, togli la fattura) si fermavano. La fattura che ha SOLO stampe superate si
+#   svuota e resta. Quali sono lo dice questa funzione, letta dalle check e dai verbi:
+#   una sede sola, cosi' il pulsante e il verbo non divergono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261224-65-create-fn-fatture-da-conservare-mctit.yaml
+
+  - changeSet:
+      id: 20261224-65-create-fn-fatture-da-conservare
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_fatture_da_conservare: le fatture recuperate fermate dai soli PDF superati.
+        Brief: brief-db-fattura-numerata-non-inviata.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_fatture_da_conservare(
+                  -- Array esplicito: `colonna%TYPE[]` in firma e' un errore di sintassi; gli
+                  -- elementi sono vendite.fatture.id
+                  p_fatture_ids bigint[])
+              -- Array esplicito, come il parametro: gli elementi sono vendite.fatture.id
+              RETURNS bigint[]
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: fra le fatture di un gruppo che si disfa, quelle da svuotare e
+              --   CONSERVARE invece di cancellare. Tutte queste condizioni insieme:
+              --     · liberata da un recupero dei numeri (vendite.recuperi_numeri_fatture);
+              --     · fermata nella pulizia da almeno un PDF, e da nient'altro;
+              --     · ogni suo PDF e' superato.
+              -- Ritorna: gli id in ordine; array vuoto se non ce n'e' nessuna.
+              -- ⭐ «Senza numero» non si chiede a parte: il numero e' un legame che ferma
+              --   la pulizia, quindi una fattura numerata ha un fermo che non e' un PDF.
+              -- ⚠️ Il gruppo e' quello che si disfa INSIEME: il lotto intero, o la fattura
+              --   sola. Una nota di credito nel gruppo non ferma la sua fattura, una fuori
+              --   si': passare un gruppo piu' largo farebbe sparire un fermo vero.
+              BEGIN
+                  -- Il caso comune: nessuna viene da un recupero, e i legami non si
+                  -- leggono. Vale anche per il gruppo nullo o vuoto.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM vendite.recuperi_numeri_fatture rf
+                                  WHERE rf.fattura_id = ANY (p_fatture_ids)) THEN
+                      RETURN ARRAY[]::bigint[];
+                  END IF;
+
+                  RETURN ARRAY(
+                      SELECT l.fattura_id
+                        FROM vendite.fn_fatture_legami(p_fatture_ids) l
+                       WHERE l.ferma_pulizia
+                         AND EXISTS (SELECT 1
+                                       FROM vendite.recuperi_numeri_fatture rf
+                                      WHERE rf.fattura_id = l.fattura_id)
+                       GROUP BY l.fattura_id
+                      HAVING bool_and(CASE WHEN l.tipo = 'PDF'
+                                           THEN documenti.fn_documento_generato_superato(l.record_id)
+                                           ELSE false END)
+                       ORDER BY l.fattura_id);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_fatture_da_conservare(bigint[]) IS
+                  'Fra le fatture di un gruppo che si disfa insieme, quelle da svuotare e conservare invece di cancellare: liberate da un recupero dei numeri (vendite.recuperi_numeri_fatture) e fermate nella pulizia dai soli PDF, almeno uno e tutti superati (documenti.fn_documento_generato_superato). Un altro legame che ferma, o un PDF non superato, le tiene fuori dall''elenco, e la porta resta chiusa. Una fattura recuperata e mai stampata non c''e'': si cancella come le altre. I legami vengono da vendite.fn_fatture_legami, chiesti per il gruppo dato: il lotto intero, o la fattura sola. Ritorna gli id in ordine; gruppo nullo o vuoto: array vuoto. La leggono script.fn_check_lotto_fatture_demolibili e script.fn_check_fattura_eliminabile_da_lotto, che per queste fatture non si fermano, e i verbi vendite.fn_annulla_lotto_da_draft, vendite.fn_riporta_lotto_a_draft e vendite.fn_elimina_fattura_da_lotto. STABLE, SECURITY INVOKER: legge sotto la RLS di chi chiama.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_fatture_da_conservare(bigint[]);

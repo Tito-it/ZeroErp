@@ -174,8 +174,21 @@ funzione **chiamata**.
 
 ⭐ Il guard di parametro passa da `E_PARAMETRO_INVALIDO` — che portava
 `p_fattura_id obbligatorio e > 0` nella frase letta da una persona — a
-`E_VENDITE_CHIAMATA_NON_VALIDA`. ℹ️ Il guard D3 e il D-K con le sue **sette**
-condizioni restano parola per parola.
+`E_VENDITE_CHIAMATA_NON_VALIDA`. ℹ️ Il guard D3 e il D-K restano parola per parola.
+
+---
+
+### L'ottava condizione: il riepilogo IVA torna con le righe
+
+Le altre condizioni confrontano riepilogo, testata e rate **fra loro**. Una riga che cambia codice IVA o importo dopo
+il ricalcolo le lascia tutte d'accordo, su un documento che non c'è più: per esempio quando il plafond di una
+dichiarazione d'intento finisce e la riga passa all'aliquota ordinaria.
+
+Per ogni codice IVA la somma degli imponibili delle righe deve essere quella del riepilogo, contando il suo
+arrotondamento. Il confronto è per codice e non sul totale, perché uno spostamento da un codice all'altro lascia il
+totale com'era. Il motivo dice quale codice non torna, coi due importi. Il rimedio è rifare il ricalcolo della fattura.
+
+Il caso è in `vendite/test-numerazione-guard-coerenza-v1.sql` (test 10 e 11).
 
 ---
 

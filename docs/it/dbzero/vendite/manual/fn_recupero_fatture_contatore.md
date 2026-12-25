@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_recupero_fatture_contatore`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,6 +10,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [script.fn_check_registro_recuperabile](/dbzero/script/funzioni/fn_check_registro_recuperabile) — dice se il registro ammette il recupero
 > * [vendite.fn_seme_secchio_progressivo](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo) — il seme di un contatore
 > * [vendite.fn_recupero_fatture_insieme](/dbzero/vendite/funzioni/fn_recupero_fatture_insieme), [vendite.fn_recupero_fatture_punti_di_partenza](/dbzero/vendite/funzioni/fn_recupero_fatture_punti_di_partenza) — chi la chiama
 >
@@ -47,7 +48,8 @@ Un contatore può liberare solo i numeri sopra il suo seme: quelli sotto li ha d
 
 * `E_VENDITE_CHIAMATA_NON_VALIDA` — registro, anno o serie assenti.
 * `E_RECUPERO_CONTATORE_NON_TROVATO` — per quel registro, anno e serie non c'è un contatore.
-* `E_RECUPERO_REGISTRO_NON_DI_FATTURE` — il registro numera un altro tipo di documento.
+* `E_RECUPERO_REGISTRO_NON_DI_FATTURE` — il registro numera un altro tipo di documento. La regola sta in
+  `script.fn_check_registro_recuperabile`: qui se ne solleva il motivo.
 
 ---
 
@@ -61,6 +63,7 @@ Un contatore può liberare solo i numeri sopra il suo seme: quelli sotto li ha d
 ### Note di migrazione
 
 * 2026-12-23 — nasce, con la domanda della procedura di recupero dei numeri.
+* 2026-12-25 — la regola sul registro esce in una check sua, che legge anche l'applicazione.
 
 ---
 

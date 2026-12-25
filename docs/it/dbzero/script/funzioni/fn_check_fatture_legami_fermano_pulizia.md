@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_check_fatture_legami_fermano_pulizia`
 
 ```sql
-CREATE FUNCTION fn_check_fatture_legami_fermano_pulizia(p_fatture_ids bigint[])
+CREATE FUNCTION fn_check_fatture_legami_fermano_pulizia(p_fatture_ids bigint[], p_fatture_escluse bigint[])
 ```
 
 > 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
@@ -12,7 +12,7 @@ CREATE FUNCTION fn_check_fatture_legami_fermano_pulizia(p_fatture_ids bigint[])
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION script.fn_check_fatture_legami_fermano_pulizia(p_fatture_ids bigint[])
+CREATE OR REPLACE FUNCTION script.fn_check_fatture_legami_fermano_pulizia(p_fatture_ids bigint[], p_fatture_escluse bigint[] DEFAULT NULL::bigint[])
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE
@@ -71,7 +71,8 @@ BEGIN
       INTO v_righe, v_fatture
       FROM vendite.fn_fatture_legami(p_fatture_ids) l
      WHERE l.ferma_pulizia
-       AND l.tipo = ANY (c_tipi_con_motivo);
+       AND l.tipo = ANY (c_tipi_con_motivo)
+       AND l.fattura_id <> ALL (COALESCE(p_fatture_escluse, ARRAY[]::bigint[]));
 
     IF COALESCE(v_righe, 0) > 0 THEN
         v_motivi := v_motivi || jsonb_build_object(
@@ -104,7 +105,8 @@ BEGIN
     --   chiama ha gia' messo davanti il suo motivo sul numero.
     v_generico := script.fn_motivo_fatture_legami_fermano(
         p_fatture_ids, 'PULIZIA', c_tipi_con_motivo::text[],
-        'vendite.lotti.azione_reason.legami_fermano');
+        'vendite.lotti.azione_reason.legami_fermano',
+        p_fatture_escluse);
 
     IF v_generico IS NOT NULL THEN
         v_motivi := v_motivi || v_generico;
@@ -114,8 +116,8 @@ BEGIN
 END;
 $function$
 
-COMMENT ON FUNCTION script.fn_check_fatture_legami_fermano_pulizia(p_fatture_ids bigint[])
-IS 'Funzione pura (fn_check_*): i legami di queste fatture che fermano la pulizia, cioe'' che impediscono di disfarle con un verbo d''uscita ordinario (riporta in lavorazione, annulla il lotto, elimina la fattura dal lotto). Legge vendite.fn_fatture_legami: la regola di chi disfa un legame sta nel vocabolario vendite.tipi_legami_fattura. Ritorna [] oppure un array ordinato di {codice, reason, reason_key, dettaglio, valori}. Tre motivi, in quest''ordine: E_FATTURE_RIGHE_RETTIFICATE, quante righe di fattura hanno un accredito registrato (attivita'' di commessa, attivita'' fatturabile, accredito di un reso, o riga di una nota di credito che sta fuori dal gruppo); E_FATTURE_PLAFOND_CONSUMATO, quante fatture hanno un movimento nel registro del plafond; E_FATTURE_LEGAMI_FERMANO, il motivo generico di tutti gli altri legami che fermano, composto da script.fn_motivo_fatture_legami_fermano sulla regola PULIZIA: quante fatture, e in piu'' la chiave legami, un elemento per tipo con {tipo, descrizione, quanti, fatture, come_si_disfa} nell''ordine del vocabolario. Per tutti e tre conta solo il legame che ferma la pulizia (ferma_pulizia). Dal motivo generico restano fuori solo i sei tipi dei primi due motivi: su una fattura numerata nomina anche il numero. Array nullo o vuoto: []. SECURITY INVOKER: legge sotto la RLS di chi chiama.';
+COMMENT ON FUNCTION script.fn_check_fatture_legami_fermano_pulizia(p_fatture_ids bigint[], p_fatture_escluse bigint[])
+IS 'Funzione pura (fn_check_*): i legami di queste fatture che fermano la pulizia, cioe'' che impediscono di disfarle con un verbo d''uscita ordinario (riporta in lavorazione, annulla il lotto, elimina la fattura dal lotto). Legge vendite.fn_fatture_legami: la regola di chi disfa un legame sta nel vocabolario vendite.tipi_legami_fattura. Ritorna [] oppure un array ordinato di {codice, reason, reason_key, dettaglio, valori}. Tre motivi, in quest''ordine: E_FATTURE_RIGHE_RETTIFICATE, quante righe di fattura hanno un accredito registrato (attivita'' di commessa, attivita'' fatturabile, accredito di un reso, o riga di una nota di credito che sta fuori dal gruppo); E_FATTURE_PLAFOND_CONSUMATO, quante fatture hanno un movimento nel registro del plafond; E_FATTURE_LEGAMI_FERMANO, il motivo generico di tutti gli altri legami che fermano, composto da script.fn_motivo_fatture_legami_fermano sulla regola PULIZIA: quante fatture, e in piu'' la chiave legami, un elemento per tipo con {tipo, descrizione, quanti, fatture, come_si_disfa} nell''ordine del vocabolario. Per tutti e tre conta solo il legame che ferma la pulizia (ferma_pulizia). Dal motivo generico restano fuori solo i sei tipi dei primi due motivi: su una fattura numerata nomina anche il numero. p_fatture_escluse, facoltativo: le fatture del gruppo che chi chiama non cancella; i loro legami non fermano, ma restano nel gruppo. Array nullo o vuoto: []. SECURITY INVOKER: legge sotto la RLS di chi chiama.';
 ```
 
 </div>

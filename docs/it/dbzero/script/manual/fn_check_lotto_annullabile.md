@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_lotto_annullabile`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,6 +18,7 @@
 > * [script.fn_available_actions_lotto](/dbzero/script/funzioni/fn_available_actions_lotto) — spegne l'azione «annulla» col motivo
 > * [script.fn_check_lotto_riportabile_a_draft](/dbzero/script/funzioni/fn_check_lotto_riportabile_a_draft) — la gemella del ritorno in bozza
 > * [script.fn_check_lotto_fatture_demolibili](/dbzero/script/funzioni/fn_check_lotto_fatture_demolibili) — i motivi 2-5, sulle fatture del lotto
+> * [vendite.fn_fatture_da_conservare](/dbzero/vendite/funzioni/fn_fatture_da_conservare) — le fatture che l'annullo toglie dal lotto e non cancella
 > * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — con cui il verbo solleva il primo motivo
 >
 > Guide:
@@ -46,6 +47,7 @@ diverse. La funzione non scrive e non solleva errori di dominio.
 | 3 | `FATTURE_NUMERATE` | `E_LOTTO_FATTURE_NUMERATE` | almeno una fattura del lotto ha già un numero |
 | 4 | `RIGHE_RETTIFICATE` | `E_FATTURE_RIGHE_RETTIFICATE` | su una riga di una fattura del lotto è già registrato un accredito |
 | 5 | `PLAFOND_CONSUMATO` | `E_FATTURE_PLAFOND_CONSUMATO` | almeno un documento del lotto ha già mosso il plafond di una dichiarazione d'intento |
+| 6 | `LEGAMI_FERMANO` | `E_FATTURE_LEGAMI_FERMANO` | una fattura del lotto ha un altro legame che la pulizia non toglie |
 
 Il dettaglio di ogni motivo è lo stato del lotto (motivo 1) o quante fatture o righe sono coinvolte (gli altri), e
 `valori` lo stesso dato come testo: è ciò che riempie la frase quando il verbo solleva il primo motivo con
@@ -88,6 +90,18 @@ l'eliminazione di una fattura dal lotto.
 
 ---
 
+### ⭐ Il PDF superato non ferma l'annullo
+
+Una fattura liberata da un recupero dei numeri tiene i PDF già stampati, segnati come superati. Un PDF ferma la
+pulizia, perché la pulizia cancella la fattura. L'annullo però quella fattura non la cancella: la toglie dal lotto,
+vuota. Quindi qui i suoi legami non contano.
+
+Quali fatture sono lo dice `vendite.fn_fatture_da_conservare`, la stessa funzione che legge il verbo; la regola sta nella
+sede dei motivi sulle fatture, quindi vale anche per la gemella del ritorno in bozza. Se la fattura ha anche un altro
+legame che ferma, o un PDF non superato, il motivo resta.
+
+---
+
 ### ⚠️ Che cosa oggi non copre
 
 * La frase a catalogo di `E_LOTTO_FATTURE_NUMERATE` parla del ritorno in bozza («riportarlo in bozza aprirebbe un buco
@@ -112,6 +126,7 @@ l'eliminazione di una fattura dal lotto.
 * `test-available-actions-lotto-v1.sql` — l'azione «annulla» spenta coi motivi.
 * `test-annulla-lotto-task-runs-v1.sql` — l'annullamento del lotto.
 * `test-reset-fattura-plafond-consumato-v1.sql` — il motivo del plafond.
+* `test-annulla-lotto-dopo-recupero-v1.sql` — il PDF superato non ferma; una stampa valida o un consumo di plafond sì.
 
 ---
 
@@ -126,6 +141,7 @@ l'eliminazione di una fattura dal lotto.
 * 2026-10-04 — entra il motivo del plafond consumato.
 * 2026-12-22 — i motivi 2-5 si leggono da `script.fn_check_lotto_fatture_demolibili`, invece di essere ripetuti qui e
   nella gemella; ogni motivo porta i suoi `valori`, e il verbo solleva il primo con l'helper.
+* 2026-12-25 — la fattura recuperata con soli PDF superati non ferma più l'annullo.
 
 ---
 

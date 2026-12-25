@@ -39,6 +39,7 @@
 ## 📑 Indici
 | Nome | Definizione |
 |------|-------------|
+| ix_recuperi_numeri_fatture_fattura | `CREATE INDEX ix_recuperi_numeri_fatture_fattura ON vendite.recuperi_numeri_fatture USING btree (fattura_id)` |
 | pk_recuperi_numeri_fatture | `CREATE UNIQUE INDEX pk_recuperi_numeri_fatture ON vendite.recuperi_numeri_fatture USING btree (id)` |
 | uq_recuperi_numeri_fatture_recupero_fattura | `CREATE UNIQUE INDEX uq_recuperi_numeri_fatture_recupero_fattura ON vendite.recuperi_numeri_fatture USING btree (recupero_id, fattura_id)` |
 

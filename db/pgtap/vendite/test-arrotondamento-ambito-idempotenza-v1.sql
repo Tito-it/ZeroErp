@@ -330,7 +330,7 @@ SELECT is(
 -- 2026-08-04 (RD-7), quando il perimetro del LOTTO e' passato da DRAFT a
 -- pre-fiscale e il vecchio nome ha smesso di dire la verita'.
 SELECT ok(
-  (SELECT pg_get_functiondef(p.oid) LIKE '%fn_cleanup_fatture_by_ids(ARRAY[p_fattura_id], NULL%'
+  (SELECT pg_get_functiondef(p.oid) LIKE '%fn_cleanup_fatture_conservando(ARRAY[p_fattura_id], NULL%'
      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'vendite' AND p.proname = 'fn_elimina_fattura_da_lotto'),
   '12) C-22: il reset per-fattura passa NULL come lock_batch_id');

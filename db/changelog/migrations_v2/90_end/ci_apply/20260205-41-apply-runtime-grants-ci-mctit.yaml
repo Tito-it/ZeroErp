@@ -547,6 +547,13 @@ databaseChangeLog:
                   --   Brief: brief-db-fattura-numerata-non-inviata, R-4 (20261223-98).
                   'vendite.fn_svuota_fatture_by_ids',
                   'vendite.fn_lotto_riapri_in_bozza',
+                  -- ⭐ Dal 2026-12-25 le tre primitive delle fatture che un reset conserva
+                  --   (recuperate, con soli PDF superati): il ritorno in bozza, la pulizia
+                  --   che ne tiene qualcuna, l'uscita dal lotto. Ci arrivano solo i verbi.
+                  --   Brief: brief-db-fattura-numerata-non-inviata, §13.8 (20261224-77).
+                  'vendite.fn_lotto_sgancia_fatture',
+                  'vendite.fn_riporta_fatture_in_bozza',
+                  'vendite.fn_cleanup_fatture_conservando',
                   -- ⭐ Dal 2026-12-16 il riallineamento di totali e rate della fattura che
                   --   riceve o perde un fondo: ci arrivano la conferma e l'annullo di una
                   --   sistemazione e «cancella il fondo».

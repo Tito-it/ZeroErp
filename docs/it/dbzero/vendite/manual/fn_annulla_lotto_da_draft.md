@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_annulla_lotto_da_draft`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,8 @@
 > Approfondimento funzioni:
 >
 > * [vendite.fn_guard_passaggio_lotto](/dbzero/vendite/funzioni/fn_guard_passaggio_lotto) — il permesso del passaggio verso l'annullo
-> * [vendite.fn_cleanup_fatture_by_ids](/dbzero/vendite/funzioni/fn_cleanup_fatture_by_ids) — la pulizia, riservata
+> * [vendite.fn_cleanup_fatture_conservando](/dbzero/vendite/funzioni/fn_cleanup_fatture_conservando) — la pulizia, riservata
+> * [vendite.fn_fatture_da_conservare](/dbzero/vendite/funzioni/fn_fatture_da_conservare) · [vendite.fn_lotto_sgancia_fatture](/dbzero/vendite/funzioni/fn_lotto_sgancia_fatture) — le fatture che escono dal lotto invece di sparire
 > * [vendite.fn_cambia_stato_lotto](/dbzero/vendite/funzioni/fn_cambia_stato_lotto) — il verbo che scrive lo stato del lotto, dopo la pulizia
 > * [vendite.fn_select_attivita_fatturabili](/dbzero/vendite/funzioni/fn_select_attivita_fatturabili) — chi aveva bloccato le attività
 > * [vendite.fn_escludi_documento_da_giro](/dbzero/vendite/funzioni/fn_escludi_documento_da_giro) — l'uscita di un documento solo
@@ -71,6 +72,19 @@ guard di transizione del lotto.
 
 ---
 
+### ⭐ La fattura recuperata e già stampata esce dal lotto
+
+Dopo un recupero dei numeri la fattura tiene i PDF già stampati, segnati come superati: sono la traccia di un documento
+che può essere già uscito. Cancellarla li porterebbe via, e il database lo rifiuta.
+
+L'annullo quindi non la cancella. Quali sono lo dice `vendite.fn_fatture_da_conservare`; la pulizia
+`vendite.fn_cleanup_fatture_conservando` svuota tutto il lotto e cancella le altre; poi
+`vendite.fn_lotto_sgancia_fatture` toglie quelle dal lotto, con l'evento `LOTTO_TESTATE_SGANCIATE` nel giornale.
+
+La fattura uscita resta una bozza vuota, senza numero e senza importi, coi suoi PDF. Il lotto annullato è vuoto.
+
+---
+
 ### Regole principali
 
 * Ammesso per `tipo_lotto` **MASSIVO** e **GIORNALIERO** (dal 02-08-2026: un giro
@@ -105,7 +119,7 @@ guard di transizione del lotto.
   * link `fatturazione_lotti_fatture`  
   * testate `fatture`
 * Ripristina `attivita_fatturabili` (unlock + reset flags).
-* Cleanup centralizzato tramite `vendite.fn_cleanup_fatture_by_ids`.
+* Cleanup centralizzato tramite `vendite.fn_cleanup_fatture_conservando`.
 * La pulizia apre la porta del reset del lotto solo mentre lavora, e solo perché gira come
   proprietario (sezione «Chi la chiama»).
 * I log di lotto (`fatturazione_lotti_log`) **non** vengono eliminati.
@@ -121,6 +135,8 @@ Ritorna una riga con:
 * `deleted_fatture`
 * `deleted_righe`
 * `annullati_task_run`
+
+`deleted_fatture` conta le sole fatture cancellate, non quelle uscite dal lotto.
 
 Il numero di documenti usciti dal giro **non** è in questa riga: il backend la
 legge per posizione, e una colonna in più sarebbe un cambio di contratto. Lo
@@ -147,6 +163,8 @@ dice la riga `ANNULLO_LOTTO` del giornale.
 * `db/pgtap/vendite/test-annulla-lotto-non-riscrive-stato-v1.sql`,
   `db/pgtap/vendite/test-annulla-lotto-task-runs-v1.sql`,
   `db/pgtap/vendite/test-annulla-lotto-vuoto-v1.sql` — che cosa fa l'annullo.
+* `db/pgtap/vendite/test-annulla-lotto-dopo-recupero-v1.sql` — il lotto misto dopo un recupero: la fattura stampata
+  esce vuota coi suoi PDF, le altre si cancellano; una stampa valida o un consumo di plafond fermano l'annullo.
 
 ---
 
@@ -158,6 +176,7 @@ dice la riga `ANNULLO_LOTTO` del giornale.
   (brief-db-porte-aperte-dalla-sola-guc, giro 1-7, D-X a, D-Y a).
 * 2026-12-22 — il primo motivo si solleva con `script.fn_raise_primo_motivo_se_presente`, che compone la frase
   dai `valori` del motivo; prima il verbo la componeva lui dal `dettaglio`.
+* 2026-12-25 — la fattura recuperata con soli PDF superati esce dal lotto invece di fermare l'annullo (deciso da Tid).
 
 ---
 

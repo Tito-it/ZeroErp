@@ -4,7 +4,7 @@
 -- Test: Fase 4b / D-K — guard di coerenza alla numerazione
 --       (vendite.fn_assign_numero_fattura, changeSet 20260802-24).
 --
---       Una fattura per ciascuna delle SEI condizioni deve essere
+--       Una fattura per ciascuna delle condizioni 1-6 e 8 deve essere
 --       respinta con E_FATTURA_NON_NUMERABILE_INCOERENTE.
 --
 --       ⚠️ COSA QUESTO FILE **NON** PUO' PROVARE, e perche' e' scritto
@@ -30,7 +30,7 @@
 --       rompe una cosa sola. Un caso che ne violasse tre passerebbe
 --       comunque, ma non direbbe quale ramo del guard funziona.
 -- ------------------------------------------------------------
--- Indice test (1..9):
+-- Indice test (1..11):
 --   1)  fixture costruita: terna emittente/utility/BA coerente, con la configurazione scritta
 --   2)  C1 totali non calcolati        -> respinta
 --   3)  C2 riepilogo IVA assente       -> respinta
@@ -41,6 +41,8 @@
 --   8)  C6 totale_a_pagare != somma degli addendi (fondi/arrotondamenti) -> respinta
 --   9)  controprova: un documento COERENTE si numera e parte da 1
 --       (il guard non rifiuta troppo, e i sei rifiuti non lasciano residui)
+--  10)  C8 una riga cambia codice IVA dopo il ricalcolo -> respinta, e il ricalcolo la ripara
+--  11)  controprova di C8: tre righe su due codici IVA si numerano
 -- ------------------------------------------------------------
 -- ⛔ LA FIXTURE SI COSTRUISCE, non si cerca (rev 2026-09-17 sera). Fino a quel
 --   giorno la «terna scelta insieme» era pescata fra i dati della macchina —
@@ -79,7 +81,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT auth_user_id FROM _mondo)); END $ctx$;
 
-SELECT plan(9);
+SELECT plan(11);
 
 -- ============================================================
 -- Fixture
@@ -290,6 +292,62 @@ SELECT is(
   (SELECT numero FROM vendite.fn_assign_numero_fattura((SELECT id FROM tmp_ok))),
   1::bigint,
   '9) controprova: un documento coerente si numera e prende il numero 1');
+
+-- ============================================================
+-- 10) C8 — la riga cambia codice IVA DOPO il ricalcolo (e' cio' che fa il
+--    consumo del plafond). Riepilogo, testata e rate restano d'accordo fra
+--    loro, su un documento che non c'e' piu': le condizioni 1-7 tacciono.
+--    Si asserisce il testo INTERO dei motivi: se scattasse anche un'altra
+--    condizione il caso non proverebbe piu' questa.
+-- ============================================================
+CREATE TEMP TABLE tmp_c8 AS SELECT pg_temp.fx_fattura_dk(100) AS id;
+SELECT pg_temp.fx_completa_dk((SELECT id FROM tmp_c8));
+UPDATE vendite.fatture_righe
+   SET iva_id = (SELECT i.id FROM config.iva i WHERE i.attivo IS TRUE ORDER BY i.id OFFSET 1 LIMIT 1)
+ WHERE fattura_id = (SELECT id FROM tmp_c8);
+
+CREATE FUNCTION pg_temp.motivi_dk(p_id bigint) RETURNS text LANGUAGE plpgsql AS $fx$
+DECLARE
+  v_msg text;
+BEGIN
+  PERFORM * FROM vendite.fn_assign_numero_fattura(p_id);
+  RETURN 'numerata';
+EXCEPTION WHEN OTHERS THEN
+  GET STACKED DIAGNOSTICS v_msg = MESSAGE_TEXT;
+  RETURN v_msg;
+END;
+$fx$;
+
+CREATE TEMP TABLE tmp_c8_esito AS SELECT pg_temp.motivi_dk((SELECT id FROM tmp_c8)) AS prima, NULL::text AS dopo;
+SELECT pg_temp.fx_completa_dk((SELECT id FROM tmp_c8));
+UPDATE tmp_c8_esito SET dopo = pg_temp.motivi_dk((SELECT id FROM tmp_c8));
+
+SELECT ok(
+  (SELECT prima LIKE '%non numerabile: riepilogo IVA non coerente con le righe (%righe 100%riepilogo 0%'
+          AND prima NOT LIKE '%;%'
+          AND dopo = 'numerata'
+     FROM tmp_c8_esito),
+  '10) C8: una riga che cambia codice IVA dopo il ricalcolo -> respinta per quel solo motivo; rifatto il ricalcolo, si numera');
+
+-- ============================================================
+-- 11) Controprova di C8 — piu' righe su due codici IVA: il riepilogo le somma
+--    codice per codice, e il documento si numera.
+-- ============================================================
+CREATE TEMP TABLE tmp_c8b AS SELECT pg_temp.fx_fattura_dk(33.33) AS id;
+INSERT INTO vendite.fatture_righe (fattura_id, riga_nr, descrizione, qta,
+                                   prezzo_unitario, iva_id, meta, competenza_dal, competenza_al)
+SELECT (SELECT id FROM tmp_c8b), 1 + v.n, 'Riga test guard D-K', 1::numeric, v.prezzo,
+       (SELECT i.id FROM config.iva i WHERE i.attivo IS TRUE ORDER BY i.id OFFSET v.iva LIMIT 1),
+       jsonb_build_object('test_scope', 'pgtap_guard_dk'), script.fn_data_operativa(), script.fn_data_operativa()
+  FROM (VALUES (1, 66.67, 0), (2, 12.34, 1)) v(n, prezzo, iva);
+SELECT pg_temp.fx_completa_dk((SELECT id FROM tmp_c8b));
+CREATE TEMP TABLE tmp_c8b_esito AS SELECT pg_temp.motivi_dk((SELECT id FROM tmp_c8b)) AS e;
+SELECT is(
+  (SELECT e FROM tmp_c8b_esito) || ' codici=' ||
+  (SELECT count(DISTINCT i.iva_id) FROM vendite.fatture_riepiloghi_iva i
+    WHERE i.fattura_id = (SELECT id FROM tmp_c8b)),
+  'numerata codici=2',
+  '11) controprova di C8: tre righe su due codici IVA, il riepilogo torna codice per codice e il documento si numera');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -595,7 +595,8 @@ Vedi [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga).
 
 > Rollback: ammesso solo da stati **pre-fiscali** (DRAFT/EMESSA). `fn_annulla_lotto_da_draft`
 > **cancella** le fatture pre-fiscali del lotto (non numerate); le fiscali (DEFINITIVA in poi)
-> sono rifiutate.
+> sono rifiutate. Fa eccezione la fattura passata da un recupero dei numeri e già stampata: esce
+> dal lotto, vuota, e non si cancella.
 
 ### La fattura minima: le soglie, e il fondo che la riporta
 
@@ -687,6 +688,8 @@ forward, **e poi cancella le fatture e chiude il lotto**. Non è un rollback rev
 > 2. **ripristina i fondi** delle fatture sorgente (`fn_reset_fondi_fattura`) — vedi
 >    il caveat sotto.
 > 3. **cancella fisicamente** riepiloghi IVA, righe, log, note e **le fatture stesse**.
+>    Una sola eccezione, la fattura **recuperata e già stampata**: vedi sotto,
+>    «La fattura recuperata esce dal lotto».
 > 4. **sblocca le righe** di `attivita_fatturabili` (`fattura_riga_id` → NULL,
 >    `fatturato` → false, lock rimosso): sopravvivono e restano pronte.
 > 5. **chiude il lotto**: `stato_doc_fiscale` = ANNULLATA (dal verbo del lotto,
@@ -746,6 +749,19 @@ forward, **e poi cancella le fatture e chiude il lotto**. Non è un rollback rev
 > fattura dal lotto* (una sola fattura, il lotto prosegue). Lato operatore:
 > [Cruscotti fatturazione §7.6](/guide/cruscotti-fatturazione).
 
+**La fattura recuperata esce dal lotto.** Una fattura passata da un [recupero dei numeri](#recuperare-i-numeri-di-fatture-non-inviate)
+tiene i PDF già stampati, segnati come superati: sono la traccia di un documento che può essere già uscito, e finché ci
+sono la fattura non si cancella. Annullando il lotto, quella fattura si **svuota ed esce dal lotto**: resta in bozza,
+senza numero, fuori da ogni lotto, e le sue attività tornano libere. Le altre fatture si cancellano come sempre, e il
+lotto annullato resta vuoto. Nel giornale del lotto c'è `LOTTO_TESTATE_SGANCIATE`.
+
+Vale solo se il PDF superato è **l'unica** cosa che la ferma. Un incasso, un consumo di plafond, o una stampa nuova fatta
+dopo il recupero fermano l'annullo come prima.
+
+Le altre due vie seguono la stessa regola, ognuna a modo suo. **Riporta in lavorazione** svuota quella fattura e la
+**lascia nel lotto**, perché il lotto resta vivo: la rigenerazione la riempie di nuovo. **Togli la fattura dal lotto** la
+svuota e la fa **uscire**, come l'annullo; se però nel lotto c'è una sua nota di credito, si ferma.
+
 **Vincoli:**
 
 * L'annullo pretende il lotto già in **DRAFT**; le **fatture** del lotto possono
@@ -755,9 +771,10 @@ forward, **e poi cancella le fatture e chiude il lotto**. Non è un rollback rev
   vivo solo sul MASSIVO sta leggendo una versione precedente.
 * Dopo la DEFINITIVA (numerazione fiscale) il rollback globale non è più possibile;
   il sistema usa resume per fattura.
-* Le **fatture non tornano mai a DRAFT**: nella matrice `config.stati_doc_fiscale_transizioni`
-  la transizione EMESSA→DRAFT ha `solo_lotto = true`, quindi vale per il **lotto**, non per
-  il documento. Una fattura EMESSA si può solo **cancellare** (dal reset), mai retrocedere.
+* Una **fattura non torna a DRAFT** per mano dell'operatore: si può solo **cancellare**, dal
+  reset. Ce la riportano, mentre lavorano, il recupero dei numeri e le tre vie d'uscita quando
+  una fattura recuperata si svuota. Le loro righe della matrice `config.stati_doc_fiscale_transizioni`
+  non hanno un pulsante.
 * L'annullo non gira mai da solo, perché è distruttivo: serve una richiesta esplicita
   (`POST /lotti/<id>/reset-draft/`). Fino al 2026-11-24 era anche il task di rollback
   `reset_lotto_draft`, che l'auto-rollback escludeva per nome; il task è ritirato.
@@ -921,7 +938,8 @@ ai primi documenti che li chiedono.
 **La testata che la rigenerazione non ritrova.** Può capitare che il documento che aveva dato origine a una fattura
 non sia più da fatturare. La sua testata resta vuota, e una fattura senza righe non si numera: fermerebbe il lotto.
 Quando il lotto lascia la bozza, le testate rimaste vuote **escono dal lotto** da sole
-(`LOTTO_TESTATE_SGANCIATE` nel giornale). Restano fatture in bozza, vuote, fuori da ogni lotto, e la loro scheda lo
+(`LOTTO_TESTATE_SGANCIATE` nel giornale). Lo stesso succede alla fattura già stampata quando il
+lotto recuperato si annulla, o quando la si toglie dal lotto. Restano fatture in bozza, vuote, fuori da ogni lotto, e la loro scheda lo
 dice in testa, col numero che portavano e il giorno del recupero. Vale solo per i
 lotti passati da un recupero: in un lotto qualunque una testata vuota è un difetto, e ferma la numerazione.
 
@@ -1315,7 +1333,7 @@ Rifiuta in due casi, entrambi **prima** di consumare il progressivo:
 | Codice                                          | Quando                                                  |
 | ----------------------------------------------- | ------------------------------------------------------- |
 | `E_FATTURA_SENZA_RIGHE`                         | il documento non ha righe                               |
-| `E_FATTURA_NON_NUMERABILE_INCOERENTE` (**574**) | il documento è incoerente — sette condizioni, qui sotto |
+| `E_FATTURA_NON_NUMERABILE_INCOERENTE` (**574**) | il documento è incoerente — otto condizioni, qui sotto |
 
 A questi si aggiunge un terzo rifiuto che **non** vive in
 `fn_assign_numero_fattura` ma un gradino sopra, in
@@ -1361,14 +1379,14 @@ ora esplicito nel task (`sorted()` in `_handle_numera_fatture_task`), non
 ereditato dall'`ORDER BY` del repository. ⛔ Il caso **cross-lotto** invece deve
 fermarsi: è la ragione per cui la guardia esiste.
 
-Le sette condizioni del secondo non sono un elenco
+Le otto condizioni del secondo non sono un elenco
 di controlli scelti a gusto: verificano una **catena continua**, senza anelli
 scoperti, fra ciò che il documento dichiara e ciò che lo compone.
 
 ```text
-riepiloghi IVA ──(5)──► totale_doc ──(6)──► totale_a_pagare ──(3/4)──► rate
-                            │
-                           (7)──► natura del documento
+righe ──(8)──► riepiloghi IVA ──(5)──► totale_doc ──(6)──► totale_a_pagare ──(3/4)──► rate
+                                            │
+                                           (7)──► natura del documento
 ```
 
 1. `totale_a_pagare` è `NULL` — i totali non sono mai stati calcolati;
@@ -1386,7 +1404,10 @@ riepiloghi IVA ──(5)──► totale_doc ──(6)──► totale_a_pagare 
    ammesso da entrambe le parti. Si guarda il totale del **documento** e non il
    totale a pagare: un credito riportato più grande della fattura porta sotto zero
    ciò che il cliente deve, e il documento resta una fattura
-   ([Le eccedenze](/guide/gestione-dei-pagamenti)).
+   ([Le eccedenze](/guide/gestione-dei-pagamenti));
+8. il riepilogo IVA **non torna con le righe**, codice IVA per codice IVA: una riga
+   ha cambiato IVA o importo dopo il ricalcolo. Le altre condizioni non se ne
+   accorgono, perché confrontano riepilogo, testata e rate fra loro.
 
 L'errore arriva con **tutti** i motivi insieme, non uno per volta: un solo
 rilancio dice all'operatore tutto ciò che manca al documento.

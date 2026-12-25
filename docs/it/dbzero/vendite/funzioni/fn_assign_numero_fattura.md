@@ -39,6 +39,8 @@ DECLARE
     v_arr_prec    vendite.fatture.arrotondamento_precedente%TYPE;
     v_arr_att     vendite.fatture.arrotondamento_attuale%TYPE;
     v_motivi      TEXT[] := ARRAY[]::TEXT[];
+    -- Condizione 8: i codici IVA che non tornano, composti qui per la frase.
+    v_iva_diversa TEXT;
     -- D-K condizione 7: la natura del documento, per chiave naturale.
     v_natura_cod  config.nature_doc_fiscale.codice_interno%TYPE;
 BEGIN
@@ -248,6 +250,47 @@ BEGIN
             'natura %s con totale documento negativo (%s)', v_natura_cod, v_tot_doc));
     END IF;
 
+    -- 8) Il riepilogo IVA dice ancora cio' che dicono le RIGHE, codice
+    --    per codice. Le altre condizioni confrontano riepilogo, testata
+    --    e rate fra loro: una riga che cambia IVA o importo DOPO il
+    --    ricalcolo le lascia tutte d'accordo su un documento vecchio.
+    --    ⭐ L'arrotondamento del riepilogo e' la differenza fra la somma
+    --    grezza delle righe e l'imponibile a due decimali: imponibile
+    --    piu' arrotondamento e' la somma delle righe, e il confronto e'
+    --    esatto, senza tolleranze.
+    --    ⚠️ Per codice IVA e non sul totale: uno spostamento da un
+    --    codice all'altro lascia il totale com'era.
+    --    Saltata senza riepilogo: l'ha gia' detto la 2.
+    IF v_n_iva > 0 THEN
+        SELECT string_agg(format('%s: righe %s, riepilogo %s',
+                                 COALESCE(iv.codice, 'senza codice IVA'),
+                                 d.righe, d.riepilogo),
+                          ', ' ORDER BY iv.codice)
+          INTO v_iva_diversa
+          FROM (SELECT x.iva_id,
+                       sum(x.righe)     AS righe,
+                       sum(x.riepilogo) AS riepilogo
+                  FROM (SELECT r.iva_id,
+                               COALESCE(r.imponibile_riga, 0) AS righe,
+                               0                              AS riepilogo
+                          FROM vendite.fatture_righe r
+                         WHERE r.fattura_id = p_fattura_id
+                         UNION ALL
+                        SELECT i.iva_id,
+                               0,
+                               COALESCE(i.imponibile, 0) + COALESCE(i.arrotondamento, 0)
+                          FROM vendite.fatture_riepiloghi_iva i
+                         WHERE i.fattura_id = p_fattura_id) x
+                 GROUP BY x.iva_id
+                HAVING sum(x.righe) <> sum(x.riepilogo)) d
+          LEFT JOIN config.iva iv ON iv.id = d.iva_id;
+
+        IF v_iva_diversa IS NOT NULL THEN
+            v_motivi := array_append(v_motivi, format(
+                'riepilogo IVA non coerente con le righe (%s)', v_iva_diversa));
+        END IF;
+    END IF;
+
     -- Un errore solo, con TUTTI i motivi: chi lo riceve vede in una
     -- volta cosa manca al documento invece di scoprirlo un giro
     -- alla volta.
@@ -299,7 +342,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_assign_numero_fattura(p_fattura_id bigint)
-IS 'Assegna anno, serie e numero a una fattura, dopo aver verificato che il documento meriti un numero. La verifica precede sempre il consumo del progressivo: un numero fiscale valido su un documento invalido si ripara solo con una nota di variazione. Senza righe: E_FATTURA_SENZA_RIGHE. Poi sette condizioni, tutte lette prima di rispondere, e un errore solo coi motivi trovati (E_FATTURA_NON_NUMERABILE_INCOERENTE): 1) i totali sono calcolati; 2) c''e'' il riepilogo IVA; 3) con un totale a pagare diverso da zero c''e'' il piano rate, e la somma delle rate e'' il totale, col segno; 4) con un totale a pagare zero non ci sono rate; 5) i riepiloghi IVA quadrano coi totali di testata; 6) il totale a pagare e'' la somma di totale documento, fondi e arrotondamenti; 7) natura NOTA_CREDITO se e solo se il totale del DOCUMENTO e'' negativo o zero. La settima non guarda il totale a pagare: un credito riportato piu'' grande della fattura lo porta sotto zero, e il documento resta una fattura. Lo zero e'' ammesso da entrambe le parti. Il progressivo lo da'' vendite.fn_get_next_progressivo, che riceve anche la competenza del documento per il limite di emissione (NULL: ripiega sul mese della data) e la fattura per il bersaglio dei suoi errori. La serie si risolve come COALESCE(fattura, serie_default del registro, ''''), la stessa risoluzione di vendite.fn_get_pavimento_sequenza. Parametro assente o non positivo: E_VENDITE_CHIAMATA_NON_VALIDA.';
+IS 'Assegna anno, serie e numero a una fattura, dopo aver verificato che il documento meriti un numero. La verifica precede sempre il consumo del progressivo: un numero fiscale valido su un documento invalido si ripara solo con una nota di variazione. Senza righe: E_FATTURA_SENZA_RIGHE. Poi otto condizioni, tutte lette prima di rispondere, e un errore solo coi motivi trovati (E_FATTURA_NON_NUMERABILE_INCOERENTE): 1) i totali sono calcolati; 2) c''e'' il riepilogo IVA; 3) con un totale a pagare diverso da zero c''e'' il piano rate, e la somma delle rate e'' il totale, col segno; 4) con un totale a pagare zero non ci sono rate; 5) i riepiloghi IVA quadrano coi totali di testata; 6) il totale a pagare e'' la somma di totale documento, fondi e arrotondamenti; 7) natura NOTA_CREDITO se e solo se il totale del DOCUMENTO e'' negativo o zero; 8) per ogni codice IVA il riepilogo (imponibile piu'' arrotondamento) e'' la somma degli imponibili delle righe: una riga cambiata dopo il ricalcolo non si numera. La settima non guarda il totale a pagare: un credito riportato piu'' grande della fattura lo porta sotto zero, e il documento resta una fattura. Lo zero e'' ammesso da entrambe le parti. Il progressivo lo da'' vendite.fn_get_next_progressivo, che riceve anche la competenza del documento per il limite di emissione (NULL: ripiega sul mese della data) e la fattura per il bersaglio dei suoi errori. La serie si risolve come COALESCE(fattura, serie_default del registro, ''''), la stessa risoluzione di vendite.fn_get_pavimento_sequenza. Parametro assente o non positivo: E_VENDITE_CHIAMATA_NON_VALIDA.';
 ```
 
 </div>
