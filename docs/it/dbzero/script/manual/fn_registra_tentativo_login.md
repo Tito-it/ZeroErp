@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_registra_tentativo_login`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -9,6 +9,7 @@
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — i fallimenti di fila della credenziale
 > * [config.credenziali_provenienze](/dbzero/config/tabelle/credenziali_provenienze) — il freno della coppia credenziale e macchina
 > * [config.nomi_tentati](/dbzero/config/tabelle/nomi_tentati) — lo stesso conto per un nome che non esiste
+> * [config.credenziali_provenienze_note](/dbzero/config/tabelle/credenziali_provenienze_note) — da dove la credenziale è già entrata
 >
 > Approfondimento funzioni:
 >
@@ -47,6 +48,9 @@ Azzera i fallimenti di fila della credenziale e toglie il freno sulla **sola mac
 `fn_azzera_tentativi_credenziale`. Il freno sulle altre macchine resta. Un accesso riuscito senza credenziale è un errore
 di chi chiama.
 
+Ricorda anche la macchina, in `config.credenziali_provenienze_note`: da lì, per 30 giorni dall'ultimo accesso, il login
+non applica l'attesa crescente.
+
 ---
 
 ### Password sbagliata: due conti nello stesso giro
@@ -74,7 +78,7 @@ trigger alla nascita e del giro di pulizia. Se per la tabella non c'è una regol
 | `bloccato` | la macchina è appena stata frenata |
 | `minuti_rimanenti` | la durata del freno, se `bloccato` |
 | `tentativi` | gli errori di fila **da questa macchina** |
-| `attesa_secondi` | quanto dovrà aspettare il prossimo tentativo della chiave |
+| `attesa_secondi` | quanto dovrà aspettare il prossimo tentativo da questa macchina: zero se è nota |
 
 ---
 
@@ -89,6 +93,7 @@ trigger alla nascita e del giro di pulizia. Se per la tabella non c'è una regol
 ### Test
 
 * `test-credenziale-login-v1.sql` — freno, attesa crescente, azzeramento.
+* `test-login-provenienza-nota-v1.sql` — l'accesso riuscito si ricorda.
 * `test-credenziale-login-tempo-v1.sql` — freno scaduto e scadenza ricalcolata.
 * `test-login-nome-inesistente-v1.sql` — il nome che non esiste conta allo stesso modo.
 * `test-cleanup-at-regola-unica-v1.sql` — la scadenza viene dalla regola unica.
@@ -102,6 +107,7 @@ trigger alla nascita e del giro di pulizia. Se per la tabella non c'è una regol
 * 2026-09-25 — conta anche un nome che non esiste, per impronta.
 * 2026-11-08 — il termine della scadenza viene da `dbops.fn_cleanup_at_regola`; prima lo leggeva da una funzione ritirata,
   senza guardare le esclusioni.
+* 2026-12-25 — un accesso riuscito ricorda la macchina, e la riga di `config.credenziali` nasce anche allora.
 
 ---
 

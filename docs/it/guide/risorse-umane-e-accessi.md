@@ -722,13 +722,15 @@ Il sistema protegge il login con tre meccanismi complementari:
 Lo stato è della **credenziale**, non della veste: la password è una sola e
 vale per tutte le porte. Tre regole, prima di guardare la password: il
 **blocco** dell'amministratore, il **freno** sulla provenienza dopo N password
-sbagliate di fila, l'**attesa** crescente sulla credenziale. Valgono anche per
+sbagliate di fila, l'**attesa** crescente sulla credenziale, che non si applica
+dalle macchine da cui la persona è già entrata di recente. Valgono anche per
 un nome che non esiste, così la risposta non dice se il nome c'è. Il modello
 completo è in [Architettura multi-face §3.2](/guide/architettura-multi-face-auth#32-la-credenziale-tentativi-freno-blocco).
 
 * [`script.fn_check_blocco_login`](/dbzero/script/funzioni/fn_check_blocco_login) — le tre regole, prima della password
 * [`script.fn_registra_tentativo_login`](/dbzero/script/funzioni/fn_registra_tentativo_login) — l'esito del tentativo
 * `config.credenziali`, `config.credenziali_provenienze` — lo stato della credenziale
+* `config.credenziali_provenienze_note` — le macchine da cui è già entrata
 * `config.nomi_tentati`, `config.nomi_tentati_provenienze` — lo stato di un nome che non è una credenziale
 
 #### Throttle per IP (rate limiting)

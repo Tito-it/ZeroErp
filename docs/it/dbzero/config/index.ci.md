@@ -28,6 +28,7 @@ search:
 - [credenziali](manual/credenziali.md) — (scritta il 25-09-2026)
 - [credenziali_eliminate](manual/credenziali_eliminate.md) — (scritta il 06-10-2026)
 - [credenziali_provenienze](manual/credenziali_provenienze.md) — (scritta il 25-09-2026)
+- [credenziali_provenienze_note](manual/credenziali_provenienze_note.md) — Ricorda **da quali macchine una credenziale è già entrata con successo**. Da lì il login non applica l'attesa crescente: chi prova password da tante macchine diverse rallenta sé stesso, non il titolare che entra da dove entra sempre.
 - [email_account](manual/email_account.md) — La tabella `config.email_account` definisce gli **account SMTP** utilizzati dal sistema per l'invio di email. Ogni unita' organizzativa (reparto) puo' avere il proprio account mittente; un account con `unita_organizzativa_id = NULL` funge da **fallback di sistema**.
 - [email_allegato](manual/email_allegato.md) — La tabella `config.email_allegato` registra i **file allegati** a una mail. Il file non sta nel database: la riga porta i suoi dati (nome, formato, dimensione) e dove trovarlo.
 - [email_formati_ammessi](manual/email_formati_ammessi.md) — La tabella `config.email_formati_ammessi` è la lista dei formati di file che una mail può allegare: ogni riga indica un formato del vocabolario `config.formati_file`.
@@ -188,6 +189,7 @@ search:
 - [trgfn_parameter_overrides_fk_surrogate_dispatch](manual/trgfn_parameter_overrides_fk_surrogate_dispatch.md) — (latest review 02-05-2026)
 - [trgfn_parameter_overrides_guard_ammette_override](manual/trgfn_parameter_overrides_guard_ammette_override.md) — (scritta il 25-10-2026)
 - [trgfn_parameter_overrides_guard_emittente_scope](manual/trgfn_parameter_overrides_guard_emittente_scope.md) — Un override **per emittente** appartiene a quell'azienda: lo crea, lo modifica e lo cancella solo chi la ha nel suo perimetro, secondo `script.fn_check_user_emittente_scope`. Chi ha scelto un'azienda lavora solo su quella, anche se è super admin. Il rifiuto è `E_SCOPE_EMITTENTE`.
+- [trgfn_parameter_overrides_guard_soglia](manual/trgfn_parameter_overrides_guard_soglia.md) — Un parametro può essere una preferenza (la lingua delle note) o un **permesso** (lo sconto massimo che un operatore applica senza chiedere). Il secondo tipo porta `config.parameters.soglia_autorizzazione = true`, e i suoi override li scrive solo un super admin. Gli altri ricevono `E_PERMESSO_NEGATO`.
 - [trgfn_parameters_fk_surrogate_dispatch](manual/trgfn_parameters_fk_surrogate_dispatch.md) — (latest review 02-05-2026)
 - [trgfn_parameters_guard_ammette_override](manual/trgfn_parameters_guard_ammette_override.md) — (scritta il 25-10-2026)
 - [trgfn_profili_accesso_bindings_guard_coerenza](manual/trgfn_profili_accesso_bindings_guard_coerenza.md) — (latest review 18-04-2026) La trigger function **`config.trgfn_profili_accesso_bindings_guard_coerenza()`** verifica che il **tipo di binding** (colonna valorizzata) sia coerente con il **tipo del profilo di accesso** a cui il binding fa riferimento.

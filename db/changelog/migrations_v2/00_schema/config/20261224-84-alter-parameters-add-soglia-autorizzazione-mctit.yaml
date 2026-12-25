@@ -1,0 +1,72 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.parameters.soglia_autorizzazione: QUALI PARAMETRI SONO UN PERMESSO
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.1 (S-2, D-VS-1)
+#
+# ── IL DIFETTO ───────────────────────────────────────────────────
+#   VENDITE_MAX_SCONTO_PCT e VENDITE_MAX_MAGGIORAZIONE_PCT dicono fin dove un
+#   operatore puo' muovere un prezzo senza approvazione. L'override personale
+#   vince su tutta la cascata, e lo scrive l'interessato: chi mette il suo a
+#   100 non incontra piu' il limite. Il modello non distingueva una preferenza
+#   (la lingua delle note) da un permesso (la soglia di sconto).
+#
+# ── COSA FA ──────────────────────────────────────────────────────
+#   Il flag marca le soglie; il guard 20261224-85 le fa scrivere solo a chi
+#   amministra; la lista della UI lo espone (20261224-86). Il valore di ogni
+#   parametro sta in parameters.csv.
+#
+# ── ⭐ IL DEFAULT false RESTA ────────────────────────────────────
+#   A differenza di ammette_override e tipo_valore. «Libero» e' la regola
+#   (D-VS-1: gli altri parametri restano come sono) e la soglia l'eccezione.
+#   I parametri veri nascono dal CSV, che porta la colonna: li' la cella si
+#   compila riga per riga. Il DEFAULT serve al backfill, al seed
+#   80_data/20260224-38 e a parameters_sistema.csv, che inseriscono senza la
+#   colonna, e alle fixture dei test, backend compreso.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261224-84-alter-parameters-add-soglia-autorizzazione-mctit.yaml
+
+  - changeSet:
+      id: 20261224-84-alter-parameters-add-soglia-autorizzazione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.parameters.soglia_autorizzazione boolean NOT NULL DEFAULT false: il parametro e' una
+        soglia di autorizzazione, e i suoi override li scrive solo chi amministra. Brief:
+        brief-be-fe-db-verifica-sicurezza-2026-12 §6.1.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                schemaName: config
+                tableName: parameters
+            - not:
+                - columnExists:
+                    schemaName: config
+                    tableName: parameters
+                    columnName: soglia_autorizzazione
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.parameters
+                  ADD COLUMN soglia_autorizzazione boolean NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN config.parameters.soglia_autorizzazione IS
+                  'Il parametro è una soglia di autorizzazione: il suo valore decide che cosa un operatore può fare senza chiedere (per esempio lo sconto massimo su un prezzo). true: gli override, di qualunque ambito, li inserisce, modifica e cancella solo un super admin, altrimenti E_PERMESSO_NEGATO (config.trgfn_parameter_overrides_guard_soglia). false, il default: il parametro è una preferenza o una configurazione, e i suoi override seguono le regole di tutti gli altri.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE config.parameters DROP COLUMN IF EXISTS soglia_autorizzazione;

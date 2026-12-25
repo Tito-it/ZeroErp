@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_list_parameters_for_user`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -45,6 +45,9 @@ Il valore risolto lo chiede a `script.fn_get_parameter_full`, con gli stessi amb
 
 La lista dice per ogni parametro se ammette override (`ammette_override`). Dove non li ammette, la UI non offre l'override: i livelli sono vuoti e il valore risolto è il default, perché i guard sugli override impediscono che ne esista uno.
 
+Dice anche se il parametro è una soglia di autorizzazione (`soglia_autorizzazione`): lì l'override, di
+qualunque ambito, lo scrive solo un super admin, e la UI non lo offre agli altri.
+
 ---
 
 ### Chi la usa
@@ -57,6 +60,7 @@ Il backend, per la vista di gestione dei parametri.
 
 * `db/pgtap/script/test-fn-list-parameters-for-user.sql` — la firma, i livelli, il valore risolto uguale a quello della cascata, una riga per parametro.
 * `db/pgtap/config/test-parameters-ammette-override-v1.sql` — la famiglia esposta dalla lista.
+* `db/pgtap/config/test-parameter-overrides-guard-soglia-v1.sql` — la soglia esposta dalla lista.
 
 ---
 
@@ -67,6 +71,7 @@ Il backend, per la vista di gestione dei parametri.
 * 2026-10-07 — ogni livello legge solo il suo ambito, e il valore risolto passa alla cascata invece di ricopiarla. Prima un override misto compariva come personale, con un id che la cancellazione rifiutava, e duplicava la riga.
 * 2026-10-25 — entra la famiglia del parametro.
 * 2026-11-09 — esce il livello sessione della cascata; colonne e firma non cambiano.
+* 2026-12-25 — entra `soglia_autorizzazione`, in coda alle colonne.
 
 ---
 

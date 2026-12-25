@@ -44,6 +44,13 @@ BEGIN
     --      nome), che ha gia' risolto NEW.emittente_soggetto_ruolo_id.
     -- =========================================================
 
+    -- Il progressivo lo scrive solo questa funzione, col numero del
+    --   contatore: alla nascita parte vuoto, e vuoto resta se il
+    --   numero arriva da fuori.
+    IF TG_OP = 'INSERT' THEN
+        NEW.progressivo := NULL;
+    END IF;
+
     -- ⭐ Gia' numerato -> no-op: rispetta un codice fornito da
     --   fuori (le fixture dei pgTAP con PGTAP_…) e rende innocua
     --   ogni finestra. ⛔ Non e' una porta per le madri: lo
@@ -89,13 +96,14 @@ BEGIN
     NEW.registro_id := v_ass.registro_id;
     NEW.anno        := v_ass.anno;
     NEW.codice      := v_ass.numero;
+    NEW.progressivo := v_ass.progressivo;
 
     RETURN NEW;
 END;
 $function$
 
 COMMENT ON FUNCTION pagamenti.trgfn_vendite_contabili_gen_codice()
-IS 'Assegna il codice alla distinta contabile alla nascita (BEFORE INSERT), con vendite.fn_assegna_numero_documento sulla famiglia DISTINTA_INCASSO e sul registro dell''azienda della riga: DIS-<sigla>-<anno>-<7 cifre>. La sigla dell''azienda fa parte del numero perche'' il codice e'' unico in tutto il database e ogni azienda ha il suo contatore. L''anno viene da data_contabile, non dal giorno dell''inserimento. Scrive insieme registro_id, anno e codice. Un codice gia'' dato si rispetta e non si numera; nessun verbo lo passa. Vuole l''azienda gia'' risolta da a10_emittente, che lo precede per nome, e il registro dell''azienda: se manca, E_CONFIG_MANCANTE.';
+IS 'Assegna il codice alla distinta contabile alla nascita (BEFORE INSERT), con vendite.fn_assegna_numero_documento sulla famiglia DISTINTA_INCASSO e sul registro dell''azienda della riga: DIS-<sigla>-<anno>-<cifre>. La sigla dell''azienda fa parte del numero perche'' il codice e'' unico in tutto il database e ogni azienda ha il suo contatore. L''anno viene da data_contabile, non dal giorno dell''inserimento. Scrive insieme registro_id, anno, codice e progressivo. Un codice gia'' dato si rispetta, non si numera e lascia il progressivo vuoto; nessun verbo lo passa. Vuole l''azienda gia'' risolta da a10_emittente, che lo precede per nome, e il registro dell''azienda: se manca, E_CONFIG_MANCANTE.';
 ```
 
 </div>

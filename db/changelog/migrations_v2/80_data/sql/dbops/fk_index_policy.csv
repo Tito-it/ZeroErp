@@ -37,6 +37,7 @@ config,codici_errore,fk_codici_errore_classi_errore,SENZA_INDICE,NULL,CREATE IND
 config,credenziali,fk_config_credenziali_auth_user,SENZA_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_credenziali_auth_user_id ON config.credenziali(auth_user_id);
 config,credenziali,fk_config_credenziali_bloccata_da_auth_user,SENZA_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_credenziali_bloccata_da ON config.credenziali(bloccata_da);
 config,credenziali_provenienze,fk_credenziali_provenienze_credenziali,SENZA_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_credenziali_provenienze_credenziale_id ON config.credenziali_provenienze(credenziale_id);
+config,credenziali_provenienze_note,fk_credenziali_provenienze_note_credenziali,SENZA_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_credenziali_provenienze_note_credenziale_id ON config.credenziali_provenienze_note(credenziale_id);
 config,email_log,fk_config_email_log_auth_user,CON_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_email_log_auth_user_id ON config.email_log(auth_user_id);
 config,email_log,fk_config_email_log_creato_da_user,SENZA_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_email_log_creato_da_user_id ON config.email_log(creato_da_user_id);
 config,email_outbox,fk_config_email_outbox_auth_user,SENZA_INDICE,NULL,CREATE INDEX IF NOT EXISTS ix_email_outbox_auth_user_id ON config.email_outbox(auth_user_id);

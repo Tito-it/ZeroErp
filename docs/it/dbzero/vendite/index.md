@@ -550,8 +550,6 @@ search:
 - [trgfn_riga_documento_provenienza_prezzo](funzioni/trgfn_riga_documento_provenienza_prezzo.md)
 - [trgfn_tipi_doc_fiscale_registri_guard_coppia_unica](funzioni/trgfn_tipi_doc_fiscale_registri_guard_coppia_unica.md)
 - [trgfn_tipi_indirizzi_only_allowed](funzioni/trgfn_tipi_indirizzi_only_allowed.md) — (rev 2026-07-11)
-- [trgfn_v_ddt_protect_num](funzioni/trgfn_v_ddt_protect_num.md) — (rev 2026-07-09)
-- [trgfn_v_resi_protect_num](funzioni/trgfn_v_resi_protect_num.md) — (rev 2026-07-13)
 
 ## 🔍 Views
 - [vw_af_merce_per_riga](views/vw_af_merce_per_riga.md) — (latest review 2026-09-21)

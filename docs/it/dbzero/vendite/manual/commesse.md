@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.commesse`
 
+> **Ultimo aggiornamento**: 25 dicembre 2026
+
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -78,6 +80,17 @@ quindi non si ripete mai fra aziende diverse.
 create dai test non passano dalla funzione che le riempie, e pretendere il
 contrario avrebbe fatto fallire una decina di file di prova senza aggiungere
 nessuna garanzia.
+
+---
+
+### Il progressivo, e che cosa non si cambia
+
+`progressivo` è il numero nudo consegnato dal contatore: dà l'ordine dentro registro e anno, che la stringa
+non dà più quando le cifre del registro aumentano. È vuoto se il codice non viene dal registro. Registro e
+anno valorizzati non bastano a dirlo: li hanno anche commesse nate prima dei registri.
+
+Codice, registro, anno e progressivo non si cambiano con un `UPDATE` (lucchetto di colonna,
+`E_CODICE_NON_MODIFICABILE`).
 
 
 ### 🔄 rev 2026-09-13 — la commessa leggibile: descrizione, data di apertura, responsabile

@@ -24,7 +24,7 @@
 > * [vendite.fn_ddt_riga_correggi_qta_evasa](/dbzero/vendite/funzioni/fn_ddt_riga_correggi_qta_evasa) / [vendite.trgfn_ddt_righe_guard_riga_evasa](/dbzero/vendite/funzioni/trgfn_ddt_righe_guard_riga_evasa) — la riga evasa: ferma, corretta solo dal verbo
 > * [vendite.fn_annulla_ddt](/dbzero/vendite/funzioni/fn_annulla_ddt) / [vendite.fn_documento_legami](/dbzero/vendite/funzioni/fn_documento_legami) — l'annullo di una bolla con righe legate a ordini o resi
 > * [vendite.fn_list_ddt_da_pushare](/dbzero/vendite/funzioni/fn_list_ddt_da_pushare) — righe eleggibili al push a commessa
-> * [vendite.trgfn_ddt_gen_numero_emesso](/dbzero/vendite/funzioni/trgfn_ddt_gen_numero_emesso) / [vendite.trgfn_v_ddt_protect_num](/dbzero/vendite/funzioni/trgfn_v_ddt_protect_num) — numero assegnato a EMESSO e poi immutabile
+> * [vendite.trgfn_ddt_gen_numero_emesso](/dbzero/vendite/funzioni/trgfn_ddt_gen_numero_emesso) / [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) — numero e progressivo assegnati a EMESSO, mai scritti a mano
 > * [vendite.trgfn_ddt_guard_indirizzi_obbligatori](/dbzero/vendite/funzioni/trgfn_ddt_guard_indirizzi_obbligatori) — indirizzo di consegna obbligatorio all'emissione
 > * [vendite.trgfn_ddt_normalize](/dbzero/vendite/funzioni/trgfn_ddt_normalize) — eredità dal contesto (BA/utility/valuta/emittente)
 > * [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale) / [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — emittente fiscale di default (il building block unico, montato sui DDT con «lascia NULL» e «salta con sorgente») e coerenza col cliente
@@ -89,7 +89,8 @@ Caratteristiche di base:
 > **Il numero si assegna all'EMISSIONE, non alla nascita.** A differenza
 > dell'ordine (che nasce già numerato), il DDT resta **senza numero in bozza** e
 > lo riceve solo quando viene **emesso** (trigger `trgfn_ddt_gen_numero_emesso`).
-> Da quel momento il numero è **immutabile** (`trgfn_v_ddt_protect_num`). È
+> Il numero **non si scrive a mano**, nemmeno in bozza, e dopo l'emissione non
+> cambia: lo ferma il lucchetto di colonna (`script.trgfn_lock_columns`). È
 > coerente con la natura fiscale del documento di trasporto: un DDT numerato è un
 > documento "vero" che ha lasciato il magazzino.
 >

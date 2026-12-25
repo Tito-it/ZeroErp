@@ -41,8 +41,15 @@ BEGIN
     --   vendite.famiglie_documento.
     -- =========================================================
 
+    -- Il progressivo lo scrive solo questa funzione, col numero del
+    --   contatore: alla nascita parte vuoto, e vuoto resta se il
+    --   numero arriva da fuori.
+    IF TG_OP = 'INSERT' THEN
+        NEW.progressivo := NULL;
+    END IF;
+
     -- Gia' numerato -> no-op (immutabilita' da
-    -- trgfn_v_ddt_protect_num).
+    -- lucchetto di colonna a03).
     IF NEW.numero IS NOT NULL AND btrim(NEW.numero::text) <> '' THEN
         RETURN NEW;
     END IF;
@@ -94,13 +101,14 @@ BEGIN
     NEW.anno        := v_ass.anno;
     NEW.serie       := NULLIF(v_ass.serie, '');
     NEW.numero      := v_ass.numero;
+    NEW.progressivo := v_ass.progressivo;
 
     RETURN NEW;
 END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_ddt_gen_numero_emesso()
-IS 'Assegna il numero alla bolla quando entra nello stato di emissione (la colonna emissione di config.stati_doc_ddt), chiamando vendite.fn_assegna_numero_documento con la famiglia DDT_VENDITA, il codice della sorgente; un numero gia'' scritto non si tocca. I passi della numerazione (risolvere il registro, ricavare l''anno dalla data documento, chiedere il progressivo, leggere il formato, comporre) stanno nella funzione centrale, comune a bolla, ordine, reso e commessa: qui resta la sola cosa propria del documento, il momento. Il formato viene tutto dal registro (prefisso, suffisso e lunghezza, in una lettura sola), e i default con cui un registro nasce stanno in vendite.famiglie_documento; il separatore, se serve, si scrive dentro il prefisso. Le colonne della chiave si scrivono insieme, perche'' sono una cosa sola: scriverne una senza le altre lascerebbe la riga a raccontare un sezionale che non e'' il suo.';
+IS 'Assegna il numero alla bolla quando entra nello stato di emissione (la colonna emissione di config.stati_doc_ddt), chiamando vendite.fn_assegna_numero_documento con la famiglia DDT_VENDITA. Un numero gia'' scritto non si tocca; fuori dallo stato di emissione non si numera, cosi'' una bozza scartata non lascia buchi. Il progressivo del contatore si scrive nella sua colonna insieme alle altre della chiave; alla nascita parte vuoto, e vuoto resta se il numero arriva da fuori. I passi della numerazione (registro, anno dalla data del documento, progressivo, formato, composizione) stanno nella funzione centrale: qui resta solo il momento. Il formato viene tutto dal registro.';
 ```
 
 </div>

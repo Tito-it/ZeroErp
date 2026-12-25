@@ -78,8 +78,6 @@ INSERT INTO _guard VALUES
     ('vendite.trgfn_fatture_guard_data_numerata()',                       'a03'),
     ('vendite.trgfn_fatture_guard_numero_fiscale()',                      'a03'),
     ('vendite.trgfn_fattura_satellite_guard_congelamento()',              'a03'),
-    ('vendite.trgfn_v_ddt_protect_num()',                                 'a03'),
-    ('vendite.trgfn_v_resi_protect_num()',                                'a03'),
     ('vendite.trgfn_event_log_append_only()',                             'a03'),
     ('dbops.trgfn_installazione_guard_immutabile()',                      'a03'),
     ('anagrafiche.trgfn_clienti_guard_data_chiusura_ferma()',             'a03'),

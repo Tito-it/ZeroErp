@@ -105,8 +105,8 @@ SELECT matches(
     -- ⚠️ Backslash SINGOLI: in un letterale SQL `\\(` sono due caratteri, e la
     --   regex ci legge un backslash seguito da una parentesi aperta — «parentesi
     --   non bilanciate». Si e' visto eseguendo, non rileggendo.
-    'INSERT INTO vendite\.commesse \(codice, registro_id, anno,',
-    '4) La madre della commessa scrive registro_id e anno');
+    'INSERT INTO vendite\.commesse \(codice, registro_id, anno, progressivo,',
+    '4) La madre della commessa scrive registro_id, anno e progressivo');
 
 -- ============================================================
 -- 5/6) L'identita' non e' cambiata

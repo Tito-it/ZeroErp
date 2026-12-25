@@ -1,0 +1,155 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PROGRESSIVO DEI DOCUMENTI GIA' NUMERATI
+#   vendite.ddt, ordini, resi, commesse e pagamenti.vendite_contabili.
+#   Brief: brief-db-progressivo-numerico-sui-documenti §4, §8.2, §9 F2 (D-PN-4, D-PN-5).
+#
+#   Il progressivo si ricava dalla stringa per RICOMPOSIZIONE ESATTA: tolti il
+#   prefisso, la sigla dell'azienda (commessa e distinta), l'anno se il registro
+#   lo mette e il suffisso, restano sole cifre, non piu' di quelle del registro;
+#   ricomposte da vendite.fn_componi_numero_documento danno la stessa stringa.
+#   Le cifre sono quelle della stringa, non quelle del registro di oggi: chi e'
+#   nato prima di un aumento ne ha di meno.
+#   ⛔ Non si prendono «le cifre in fondo»: le commesse nate prima dei registri
+#   (CMM-<timestamp>-<esadecimale>) hanno registro e anno dal 20260902-07, e ne
+#   uscirebbe un numero falso.
+#   Il progressivo non supera mai l'ultimo che il contatore ha consegnato.
+#   Chi non si ricompone resta vuoto, e il NOTICE dice quanti sono (D-PN-5).
+#
+#   Non e' una scrittura di dominio: i trigger accesi delle cinque tabelle si
+#   spengono per nome e si riaccendono ciascuno nel suo modo, cosi' storico,
+#   data_update e user_update restano com'erano (linee-guida-trigger, «Il
+#   backfill di una colonna derivata non passa dai trigger»). Si ferma se la row
+#   security si applica a chi migra.
+#   Su un database nuovo le tabelle sono vuote e non cambia niente.
+#   Rollback: la colonna torna vuota togliendola (20261225-01 e -02).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261225-08-dati-progressivo-documenti-numerati-mctit.yaml
+
+  - changeSet:
+      id: 20261225-08-dati-progressivo-documenti-numerati
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Scrive il progressivo dei documenti gia' numerati dal registro, ricavato per ricomposizione esatta della
+        stringa. Chi non si ricompone resta vuoto.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- DML sulle stesse tabelle di ALTER TABLE ... TRIGGER: i vincoli differiti si
+              -- giudicano subito (linee-guida-sql §11.12).
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              DO $do$
+              DECLARE
+                  v_fam     record;   -- una riga dell'elenco delle cinque tabelle qui sotto
+                  v_nomi    pg_catalog.pg_trigger.tgname%TYPE[];
+                  v_modi    pg_catalog.pg_trigger.tgenabled%TYPE[];
+                  v_scritti bigint;   -- nudo: un conteggio
+                  v_vuoti   bigint;   -- nudo: un conteggio
+                  i         integer;  -- indice di ciclo
+              BEGIN
+                  FOR v_fam IN
+                      SELECT * FROM (VALUES
+                          -- tabella, colonna del numero, serie del documento, sigla nel corpo
+                          ('vendite.ddt'::regclass,                 'numero', 'COALESCE(d.serie, '''')', false),
+                          ('vendite.ordini'::regclass,              'numero', 'COALESCE(d.serie, '''')', false),
+                          ('vendite.resi'::regclass,                'numero', '''''',                    false),
+                          ('vendite.commesse'::regclass,            'codice', '''''',                    true),
+                          ('pagamenti.vendite_contabili'::regclass, 'codice', '''''',                    true)
+                      ) AS f(tabella, colonna, serie, con_sigla)
+                  LOOP
+                      IF row_security_active(v_fam.tabella) THEN
+                          RAISE EXCEPTION '%: la row security e'' attiva per chi migra, il progressivo non si puo'' ricavare per tutti i documenti', v_fam.tabella;
+                      END IF;
+
+                      SELECT array_agg(t.tgname    ORDER BY t.tgname),
+                             array_agg(t.tgenabled ORDER BY t.tgname)
+                        INTO v_nomi, v_modi
+                        FROM pg_catalog.pg_trigger t
+                       WHERE t.tgrelid = v_fam.tabella
+                         AND NOT t.tgisinternal
+                         AND t.tgenabled <> 'D';
+
+                      FOR i IN 1 .. COALESCE(cardinality(v_nomi), 0) LOOP
+                          EXECUTE format('ALTER TABLE %s DISABLE TRIGGER %I', v_fam.tabella, v_nomi[i]);
+                      END LOOP;
+
+                      EXECUTE format($q$
+                          WITH forma AS (
+                              SELECT d.id, d.%2$I::text AS numero, d.registro_id, d.anno, %3$s AS serie,
+                                     r.prefisso, r.suffisso, r.lunghezza_numero,
+                                     CASE WHEN %4$L::boolean THEN ef.codice || '-' ELSE '' END
+                                         || CASE WHEN r.anno_nel_numero THEN d.anno::text || '-' ELSE '' END AS corpo
+                                FROM %1$s d
+                                JOIN vendite.registri_fatturazione r   ON r.id = d.registro_id
+                                JOIN anagrafiche.emittenti_fiscali ef  ON ef.soggetto_ruolo_id = r.emittente_soggetto_ruolo_id
+                               WHERE d.%2$I IS NOT NULL
+                                 AND d.anno IS NOT NULL
+                                 AND d.progressivo IS NULL),
+                          cifre AS (
+                              SELECT f.*,
+                                     substr(f.numero,
+                                            length(COALESCE(f.prefisso, '') || f.corpo) + 1,
+                                            greatest(length(f.numero)
+                                                     - length(COALESCE(f.prefisso, '') || f.corpo)
+                                                     - length(COALESCE(f.suffisso, '')), 0)) AS cifre
+                                FROM forma f),
+                          ricavato AS (
+                              SELECT c.*,
+                                     CASE WHEN c.cifre ~ '^[0-9]{1,18}$' THEN c.cifre::bigint END AS progressivo
+                                FROM cifre c)
+                          UPDATE %1$s d
+                             SET progressivo = x.progressivo
+                            FROM ricavato x
+                           WHERE d.id = x.id
+                             AND x.progressivo > 0
+                             AND length(x.cifre) <= x.lunghezza_numero
+                             AND vendite.fn_componi_numero_documento(
+                                     x.prefisso, x.corpo, x.progressivo, length(x.cifre), x.suffisso) = x.numero
+                             -- L'anno del secchio e' 0 sotto la politica NESSUNA.
+                             AND EXISTS (SELECT 1
+                                           FROM vendite.registri_fatturazione_progressivi p
+                                          WHERE p.registro_id = x.registro_id
+                                            AND p.anno IN (x.anno, 0)
+                                            AND p.serie = x.serie
+                                            AND p.last_numero >= x.progressivo)
+                      $q$, v_fam.tabella, v_fam.colonna, v_fam.serie, v_fam.con_sigla);
+                      GET DIAGNOSTICS v_scritti = ROW_COUNT;
+
+                      EXECUTE format('SELECT count(*) FROM %s d WHERE d.%I IS NOT NULL AND d.progressivo IS NULL',
+                                     v_fam.tabella, v_fam.colonna)
+                         INTO v_vuoti;
+                      RAISE NOTICE '%: progressivo scritto su % documenti, vuoto su % numerati fuori dal registro',
+                          v_fam.tabella, v_scritti, v_vuoti;
+
+                      FOR i IN 1 .. COALESCE(cardinality(v_nomi), 0) LOOP
+                          EXECUTE format('ALTER TABLE %s ENABLE %s TRIGGER %I',
+                                         v_fam.tabella,
+                                         CASE v_modi[i] WHEN 'A' THEN 'ALWAYS'
+                                                        WHEN 'R' THEN 'REPLICA'
+                                                        ELSE '' END,
+                                         v_nomi[i]);
+                      END LOOP;
+                  END LOOP;
+              END;
+              $do$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- I valori spariscono con la colonna (rollback di 20261225-01 e 20261225-02).
+              SELECT 1;

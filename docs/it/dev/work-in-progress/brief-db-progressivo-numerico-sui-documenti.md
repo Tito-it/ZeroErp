@@ -1,18 +1,23 @@
 # Brief DB — Il progressivo di un documento è un numero, la stringa è il suo vestito
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-24, dopo le decisioni di Tid
+## ⏭️ Chi riparte — aggiornato al 2026-12-25, dopo l'apply di F1 e F2
 
-**Riparte: la sessione DB** (`dev/db-tid`), dal passo 2, con la proposta in chat prima degli YAML. Le quattro
-decisioni del §6 sono prese (Tid, 2026-12-24): tutte come da proposta. Nessun changeSet è scritto.
+**Riparte: la sessione DB** (`dev/db-tid`), da F3, le viste di lista (§9). F1 e F2 (`20261225-01 … -09`) sono applicate su
+dbdev da Tid, riviste con `/verifica-db`, coi pgTAP verdi e la doc rigenerata (2026-12-25).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ Tid | Le decisioni D-PN-1 … D-PN-4, prese il 2026-12-24 | §6 | — |
-| 2 | sessione DB (`dev/db-tid`) | Il progressivo come fatto del documento, per ogni famiglia del perimetro; le viste di lista che lo espongono; i documenti già numerati | §3, §4 | il via di Tid |
-| 3 | team BE/FE (`dev/backend-tid`) | Le whitelist di ordinamento passano dalla stringa al progressivo | §5 | 2, applicato |
-| 4 | sessione DB | Guida della numerazione aggiornata, archiviazione | §7 | 3 |
+| 2 | ✅ sessione DB | L'analisi critica e il piano, 2026-12-25 | §8, §9 | — |
+| 3 | ✅ Tid | Le decisioni D-PN-5 … D-PN-8, prese il 2026-12-25 | §8.5, §10.4 | — |
+| 4a | ✅ sessione DB | F1 e F2: changeSet, CSV e pgTAP scritti, 2026-12-25 | §10 | — |
+| 4b | ✅ Tid | `20261225-01 … -09` applicati, pgTAP verdi, verifica fatta, doc rigenerata, 2026-12-25 | §10.3 | — |
+| 4c | sessione DB (`dev/db-tid`) | F3, F4, F5 | §9 | — |
+| 5 | team BE/FE (`dev/backend-tid`) | Le whitelist di ordinamento passano dalla stringa al progressivo | §5, corretto dal §8.4 | 4c, applicato |
+| 6 | sessione DB | Archiviazione | §9, F6 | 5 |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** solo questo file.
+**Decisioni aperte di Tid:** nessuna. **Da committare:** niente, F1 e F2 sono nel commit
+del 2026-12-25.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-24, su richiesta di Tid. **A chi:** Tid e team DB.
 > **Origine:** l'avviso lasciato dal giro delle cifre in aumento
@@ -77,6 +82,8 @@ Fuori dal tema: preventivo, contratto, offerta, lotto, pratica e le anagrafiche,
 catalogo dei formati e non da un registro. Se anche quel motore ammette un cambio di cifre a codici già dati, la
 stessa domanda vale lì: non è stato verificato, e lo dice la sessione DB.
 
+⚠️ **Corretto dal §8.2 (2026-12-25):** non è la sola: anche ordini, DDT e resi accettano un numero scritto da fuori.
+
 ⚠️ **La distinta contabile** accetta anche un codice scritto da chi la crea (guida §4): in quel caso registro e
 anno restano vuoti e il numero non viene dal registro. Per quella riga il progressivo non esiste e resta vuoto
 (D-PN-3).
@@ -109,6 +116,9 @@ reggere le due lunghezze. Un documento la cui stringa non si lascia leggere non 
 progressivo, si elenca e decide Tid caso per caso (D-PN-4).
 
 ## 5. Che cosa cambia dopo nel backend (richiesta al team BE/FE, dopo l'apply)
+
+⚠️ **Corretto dal §8.4 (2026-12-25):** mancano quattro liste, e la forma `(anno, serie, progressivo)` coi vuoti ordina
+male.
 
 Censimento del 2026-12-24 (sola lettura). Sono tutte colonne ordinabili con un click sull'intestazione; nessuna
 lista parte ordinata per numero (ordini, DDT e resi partono dalla data).
@@ -148,3 +158,171 @@ Alla chiusura la sessione DB aggiorna
 [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md): §3 (l'avviso sulle lunghezze
 diverse diventa «l'ordine si chiede al progressivo») e §4 («tre modi di scrivere l'identità»: il progressivo c'è
 in tutte le famiglie del registro).
+
+## 8. Analisi critica della sessione DB (2026-12-25)
+
+Letti il catalogo di dbdev (sola lettura), la doc auto-generata, la guida della numerazione e i repository del BE.
+Le due prove di scrittura sono state fatte sullo scratch, in `ROLLBACK`. **L'impianto del brief regge**: il numeratore
+unico `vendite.fn_assegna_numero_documento` restituisce già il progressivo nudo, e i cinque chiamanti lo buttano via.
+
+### 8.1 Decisioni esistenti che il brief non citava
+
+* `20260902-07` (`vendite.commesse` prende registro e anno) scrive «bastano due colonne e non tre»: il progressivo era
+  stato escluso perché le quattro sorelle non lo avevano. **D-PN-1 la supera**, ed è voluto.
+* La guida §8 scarta «la colonna che rappresenta l'unicità». **Non è la stessa cosa**: là era una stringa derivata da
+  altre colonne, qui un fatto che oggi si perde. L'identità non cambia, quindi nessun vincolo unico nuovo: la forma
+  del registro è bloccata salvo le cifre, e il contatore non arretra.
+
+### 8.2 Buchi del modello
+
+1. **Il numero scritto da fuori.** I generatori di ordini, DDT e resi, come quello della distinta, si fermano se il
+   numero c'è già. L'applicazione ha il permesso di scrivere quella colonna su ordini, DDT e resi, non sulla distinta.
+2. **⛔ Classe A: il numero di un DDT in bozza si scrive a mano.** Il guard lascia passare il primo valore. Provato:
+   `UPDATE` di `numero` su una bolla in bozza, accettato, con registro e anno vuoti. All'emissione il generatore trova
+   il numero e non chiama il registro: la bolla esce fuori dalla numerazione, senza un errore. Il guard del reso ha la
+   stessa forma.
+3. **⛔ Classe A: codice, registro e anno della commessa si riscrivono.** Nessun trigger li blocca, a differenza della
+   distinta. Provato: codice e anno cambiati, accettati.
+4. **«Registro valorizzato» non vuol dire «numerato dal registro».** `20260902-07` ha dato registro e anno anche a
+   commesse nate prima, col codice `CMM-<timestamp>-<esadecimale>`. Prendere «le cifre in fondo» darebbe a quelle un
+   progressivo falso. Il ricavo è quindi una **ricomposizione esatta**: prefisso, sigla, anno se il registro lo mette,
+   sole cifre (non più di quelle del registro), suffisso. Se la stringa non torna identica, resta vuoto.
+
+### 8.3 I documenti già numerati (dbdev, 2026-12-25)
+
+| Famiglia | Ricomposti | Senza registro | Col registro, stringa non sua |
+| --- | --- | --- | --- |
+| DDT | 317 | 28 | — |
+| Ordini | 1231 | 96 | — |
+| Resi | 311 | 12 | — |
+| Commesse | 628 | — | 60 (30 `CMM-<timestamp>-…`, 30 `TPS_…`) |
+| Distinte | 3 | 3 (`VC_…`) | — |
+
+D-PN-4 parla della «forma del suo registro»: non copre chi un registro non ce l'ha. Lo decide D-PN-5.
+
+### 8.4 Correzioni alla richiesta per il BE (§5)
+
+* **La forma dell'ordinamento.** Un `ROW` con dentro dei vuoti per PostgreSQL non è vuoto: con
+  `(anno, serie, progressivo) DESC NULLS LAST` i documenti senza numero escono **per primi** (provato). La forma che
+  regge è `CASE WHEN progressivo IS NOT NULL THEN ROW(anno, COALESCE(serie, ''), progressivo) END`: resta
+  un'espressione sola per chiave, quindi `sql_order_clause` non cambia forma.
+* **I vuoti in fondo nei due versi.** D-PN-3 li vuole dopo i numerati, ma il default del BE è `ASC NULLS FIRST`: su
+  queste chiavi serve `NULLS LAST` anche in crescente.
+* **Liste mancanti al censimento**, tutte in `vendite_repository.py`: `codice` di Situazione aperta
+  (`DASH_APERTO_SORT_COLUMNS`) e di Backlog (`DASH_BACKLOG_SORT_COLUMNS`), `riferimento` dei gruppi fatturabili
+  (`DASH_COMPETENZA_GRUPPI_SORT_COLUMNS`) e dei gruppi di un lotto (`LOTTO_GRUPPI_SORT_COLUMNS`). Mescolano famiglie
+  diverse: D-PN-7.
+* Il catalogo delle liste (`ui.lista_colonna`) **non cambia**: la chiave resta quella del numero scritto.
+
+**Lettori lato DB:** nessuna funzione, vista o job ordina o confronta queste stringhe. Lo storico salva la riga in
+`jsonb`: nessuna colonna da aggiungere.
+
+**L'altro motore (domanda del §2):** sì, ha lo stesso problema. `script.fn_generate_codice` si ferma a cifre esaurite e
+la guida dice di alzarle: da lì preventivi, contratti, offerte e anagrafiche hanno codici di lunghezze diverse. Resta
+fuori perimetro.
+
+### 8.5 Decisioni di Tid — prese il 2026-12-25, tutte come da proposta
+
+| # | Domanda | Decisione |
+| --- | --- | --- |
+| D-PN-5 | I documenti del §8.3 che non si ricompongono (139 senza registro, 60 commesse) | **Progressivo vuoto**, per regola: quel numero non l'ha dato il registro. È D-PN-3 estesa, e la guida §6.6 («è storia, resta com'è») |
+| D-PN-6 | Si chiudono in questo giro i due difetti di classe A (§8.2, punti 2 e 3)? | **Sì.** Numero e progressivo non si cambiano mai con un `UPDATE` di chi chiama; sulla commessa si bloccano anche registro e anno. Resta ammesso l'`INSERT` con un numero da fuori, che lascia il progressivo vuoto |
+| D-PN-7 | Le quattro liste miste del §8.4 | **Dentro, come ultima fase DB (F4)**: ordinano per tipo di documento, poi anno e progressivo, poi codice. Lasciarle sul testo terrebbe il difetto proprio dove le famiglie si confrontano |
+
+## 9. Piano di sviluppo
+
+I numeri dei changeSet si prendono al momento di scrivere (F1 e F2 sono `20261225-01 … -09`; il `-10` è di un'altra sessione).
+
+* [x] **F1. La colonna** (applicata il 2026-12-25). `progressivo bigint` nullable su `vendite.ddt`, `ordini`, `resi`, `commesse` e
+  `pagamenti.vendite_contabili`, col `COMMENT`. Un `CHECK` per tabella: progressivo valorizzato pretende numero (o
+  codice), registro e anno. Solo in quel verso: il contrario lo violano i documenti storici.
+* [x] **F2. Chi lo scrive** (applicata il 2026-12-25; esito al §10).
+  * I quattro generatori (`trgfn_ddt_gen_numero_emesso`, `trgfn_ordini_gen_numero`, `trgfn_resi_gen_numero`,
+    `trgfn_vendite_contabili_gen_codice`) e `fn_get_or_create_commessa` scrivono il progressivo insieme al numero. Se il
+    numero arriva da fuori in `INSERT`, i generatori lo mettono a vuoto.
+  * I documenti già numerati, in `20_code` dopo i generatori: ricomposizione esatta (§8.2, punto 4), confronto col
+    contatore (nessun progressivo sopra l'ultimo consegnato), elenco dei non ricomposti. Va fatto **prima** dei blocchi
+    e senza toccare storico, `data_update` e `user_update`: il modo è quello delle linee guida dei trigger, spegnerli per nome.
+  * I blocchi, da `automation_lock_columns.csv`: `progressivo` sulle cinque tabelle. Per D-PN-6 anche `numero` di DDT e
+    resi, e `codice`, `registro_id`, `anno` della commessa. I due guard su misura (`trgfn_v_ddt_protect_num`,
+    `trgfn_v_resi_protect_num`) si ritirano: il blocco scatta in `a03`, prima del generatore, e vede solo ciò che scrive
+    chi chiama.
+* [ ] **F3. Le viste di lista**, colonne in coda e opzioni della vista ripetute:
+  * `vw_ddt_lista`: `progressivo` e, dell'ordine d'origine, anno, serie, progressivo;
+  * `vw_ordini_lista`: `progressivo`; `vw_resi_lista`: `progressivo` e la terna del DDT d'origine;
+  * `vw_resi_da_accreditare`, `vw_resi_da_riconsegnare`: anno e progressivo del reso, la terna del DDT;
+  * `vw_incassi_da_risolvere`: anno e progressivo della distinta (distinte e coda del riconciliatore leggono la tabella);
+  * `vw_dash_competenza_attivita`, `vw_dash_competenza_gruppi`: anno e progressivo della commessa.
+* [ ] **F4. Le liste miste** (D-PN-7): anno e progressivo nelle `vw_dash_fatturazione_*`, poi `_documenti`,
+  `vw_dash_aperto_documenti`, `vw_dash_backlog_documenti`, e il documento dietro `riferimento` in
+  `vw_dash_competenza_gruppi`. Vuoti per preventivi, offerte e contratti.
+* [ ] **F5. Prove e documentazione.** Un pgTAP nuovo, coi documenti costruiti dal test:
+  * ogni famiglia numera e la stringa è il progressivo ricomposto;
+  * dopo un aumento delle cifre, 999 viene prima di 1000 per progressivo e non per stringa;
+  * una bozza ha il progressivo vuoto; un numero da fuori lo lascia vuoto;
+  * il progressivo non si scrive né si cambia da fuori, nemmeno in bozza; i due difetti del §8.2 danno errore;
+  * presidio derivato da `vendite.famiglie_documento`: ogni famiglia attiva ha il progressivo intero, in `numero` se è
+    già un numero (la fattura) o in `progressivo`. Nessuna colonna nuova nel catalogo delle famiglie, quindi niente da
+    cambiare nel suo pannello.
+
+  Poi: guida della numerazione §2.2, §4 e §6.6, pagine `manual/` degli oggetti toccati, doc rigenerata dopo l'apply di
+  Tid, e §5 riscritto come richiesta definitiva al BE/FE.
+* [ ] **F6. Chiusura**, dopo il giro BE/FE: suite intera una volta, archiviazione.
+
+**Garanzie ritirate:** nessuna. D-PN-6 ne aggiunge. Nel BE non è emerso nessun `UPDATE` di numero, codice, registro o
+anno su queste tabelle; la sessione BE lo conferma all'arrivo.
+
+**Guide:** numerazione-documenti-e-codici **contraddetta**, già deciso (D-PN-1). gestione-ddt **indietro** (nominava il
+guard ritirato), aggiornata il 2026-12-25 con le pagine `manual/` dei documenti e dei generatori. Nelle altre restituite dallo script, cercate per parola e non lette per intero, niente sul progressivo di
+questi documenti.
+
+## 10. Esito di F1 e F2 (2026-12-25, applicate)
+
+### 10.1 I file
+
+| File | Che cosa fa |
+| --- | --- |
+| `00_schema/vendite/20261225-01`, `00_schema/pagamenti/20261225-02` | La colonna e il `CHECK` sulle cinque tabelle |
+| `20_code/…/20261225-03 … -07` | I quattro generatori e `fn_get_or_create_commessa` scrivono il progressivo |
+| `20_code/vendite/20261225-08` | I documenti già numerati |
+| `80_data/sql/dbops/automation_lock_columns.csv` | Tredici righe: due riaccese (numero di DDT e resi), undici nuove |
+| `90_end/20261225-09` | Monta i lucchetti e ritira i due guard su misura |
+| `db/pgtap/vendite/test-progressivo-documenti-v1.sql` | Nuovo, 23 asserzioni |
+| Quattro pgTAP corretti | `test-documenti-numerazione-trasloco-v1`, `test-commessa-chiave-numerazione-v1`, `test-immutabilita-parla-per-prima-v1`; in `test-fn-genera-ddt-da-ordine-v1` la sola descrizione del 16 |
+
+I lucchetti usano `E_CODICE_NON_MODIFICABILE`, che c'è già: nessun codice nuovo per il BE.
+
+### 10.2 Che cosa è stato provato prima dell'apply
+
+* L'estratto dei nove changeSet gira per intero. Il pgTAP nuovo è verde, 23 su 23.
+* 28 pgTAP esistenti sui documenti, i registri e i lucchetti: nessun rosso nuovo. Cinque rossi ci sono anche senza questi
+  file (`test-numero-prefisso-registro-v1` 2, 5 e 6; `test-distinta-numerazione-registro-v1` 18 e 19).
+* Il ricavo, su documenti costruiti: giusto con cifre di lunghezze diverse e col suffisso. Restano vuoti il codice col
+  timestamp, il numero oltre il contatore e quello senza registro. Storico, `data_update` e `tx_id` non cambiano, e un
+  trigger spento apposta resta spento.
+* La stessa regola letta su dbdev: 2490 documenti ricavati, 199 vuoti, come al §8.3.
+* Il CSV intero si ricarica senza rifiuti.
+
+Queste prove girano da proprietario. L'esito dopo l'apply è al §10.3.
+
+### 10.3 Dopo l'apply (2026-12-25)
+
+* I nove changeSet risultano eseguiti su dbdev. Progressivi scritti e vuoti, riletti dalle tabelle: DDT 317 e 28, ordini
+  1231 e 96, resi 311 e 12, commesse 628 e 60, distinte 3 e 3. Sono i 2490 e 199 del §8.3.
+* pgTAP verdi, lanciati da Tid.
+* Doc rigenerata. Tolte le pagine `manual/` dei due guard ritirati; i rimandi nelle guide e nelle altre pagine `manual/`
+  sono corretti.
+* Per F5 restano la guida della numerazione (§2.2, §4, §6.6) e il §5 riscritto per il BE/FE.
+
+### 10.4 Revisione del 2026-12-25 (`/verifica-db`): D-PN-8
+
+**D-PN-8. Registro, anno e serie dell'ordine in bozza.** L'ordine nasce già numerato, in bozza. `trg_ordini_a05_lock_fuori_bozza_upd`
+ferma quelle tre colonne solo **fuori** bozza, quindi su un ordine numerato in bozza si cambiano: è il difetto del §8.2,
+punto 3, sull'ordine. Provato sullo scratch, coi nove changeSet dentro: `UPDATE` di `anno` e di `serie` accettati; il
+registro a `NULL` lo ferma il `CHECK` nuovo, un registro diverso no. DDT e reso non ne soffrono: in bozza non hanno
+ancora numero, e il generatore riscrive registro e anno. Nel BE nessuna strada scrive quelle colonne.
+
+**Decisa da Tid il 2026-12-25: si bloccano in questo giro.** Tre righe in `automation_lock_columns.csv`, la `preCondition`
+di `20261225-09` da 10 a 13, i casi 21-23 nel pgTAP. Completa D-PN-6, che nominava la sola commessa. Fuori bozza a
+parlare è ora il lucchetto (`a03`, `E_CODICE_NON_MODIFICABILE`), prima di `E_DOC_IDENTITA_FUORI_BOZZA` (`a05`): le tre
+colonne restano anche nel blocco `a05`, ridondanti e innocue.

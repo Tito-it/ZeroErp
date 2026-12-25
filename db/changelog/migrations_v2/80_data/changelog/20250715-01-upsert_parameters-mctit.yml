@@ -67,6 +67,10 @@ databaseChangeLog:
               # forma del valore, dichiarata riga per riga (nessun DEFAULT nel modello).
               # Il guard a07 (20261031-56) la fa rispettare al caricamento.
               - column: { name: tipo_valore, type: STRING }
+              # 2026-12-25 (brief-be-fe-db-verifica-sicurezza-2026-12, D-VS-1): il
+              # parametro e' una soglia di autorizzazione, i suoi override li
+              # scrive solo chi amministra (guard 20261224-85).
+              - column: { name: soglia_autorizzazione, type: BOOLEAN }
 
   - changeSet:
       id: 20250715-90-upsert_parameters

@@ -145,6 +145,7 @@ search:
 - [fn_colonne_tecniche](funzioni/fn_colonne_tecniche.md) — `script.fn_colonne_tecniche` dice quali sono le colonne tecniche: quelle che il database riscrive a ogni salvataggio, anche quando la riga resta identica (`data_update`, `user_update`, `tx_id`).
 - [fn_conti_soggetto_ruolo_azienda](funzioni/fn_conti_soggetto_ruolo_azienda.md) — Restituisce i conti (billing account) che un soggetto-ruolo ha con un'azienda, in ordine di id. È la sede unica della domanda «questo cliente ha un conto con questa azienda?».
 - [fn_crea_utente_tecnico](funzioni/fn_crea_utente_tecnico.md) — Crea l'utente con cui un processo automatico lavora i documenti di un'azienda: un utente vero, con un perimetro vero, che non può fare login. È il verbo del super admin; la creazione la fa la primitiva `script.fn_applica_crea_utente_tecnico`.
+- [fn_credenziale_bloccata](funzioni/fn_credenziale_bloccata.md) — Dice se un **amministratore** ha bloccato una credenziale. Serve a chi apre o rinnova una sessione.
 - [fn_credenziale_ha_vesti](funzioni/fn_credenziale_ha_vesti.md) — Dice se una credenziale ha almeno una veste, contando anche quelle spente.
 - [fn_credenziali](funzioni/fn_credenziali.md) — Elenca tutte le credenziali di Django, anche spente e senza alcuna veste, con nome utente, email, nome, cognome, stato e ultimo accesso.
 - [fn_credenziali_con_nome_di_ruolo](funzioni/fn_credenziali_con_nome_di_ruolo.md) — Elenca le credenziali dell'applicazione (`django.auth_user`) il cui username è `SEED` o il nome di un ruolo del database, senza distinguere maiuscole e minuscole.
@@ -310,6 +311,7 @@ search:
 - [fn_prima_chiave_estranea](funzioni/fn_prima_chiave_estranea.md) — Dato un payload JSON e l'elenco delle chiavi ammesse, restituisce la prima chiave fuori elenco, in ordine alfabetico, oppure nessun valore se sono tutte ammesse.
 - [fn_primo_registro_chiuso](funzioni/fn_primo_registro_chiuso.md) — Trova il primo articolo di un documento il cui giorno è già chiuso da un inventario registrato, e ne restituisce il motivo.
 - [fn_processo_ammette_utente_tecnico](funzioni/fn_processo_ammette_utente_tecnico.md) — Risponde sì o no: un processo automatico con questa classe, questo canale e questa data di ritiro può avere un utente tecnico?
+- [fn_provenienza_nota](funzioni/fn_provenienza_nota.md) — Dice se una credenziale è già entrata con successo da una certa macchina, e se quel ricordo è ancora valido.
 - [fn_ragione_sociale_completa](funzioni/fn_ragione_sociale_completa.md)
 - [fn_raise_primo_motivo_se_presente](funzioni/fn_raise_primo_motivo_se_presente.md) — Solleva il codice del primo motivo restituito da una `fn_check_*`, e non fa niente se la check non ha trovato motivi. È il punto unico da cui un guard trasforma la risposta di una check in un errore di dominio.
 - [fn_regime_fiscale_documento](funzioni/fn_regime_fiscale_documento.md) — Dice quale regime fiscale vale per un documento: quello congelato che il chiamante passa, se c'è, altrimenti quello vivo dell'emittente; nessuno se non c'è né l'uno né l'altro.

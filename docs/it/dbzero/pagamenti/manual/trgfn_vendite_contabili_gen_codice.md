@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pagamenti.trgfn_vendite_contabili_gen_codice`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,7 +26,7 @@
 
 Assegna il codice alla distinta contabile quando nasce, prendendolo dal registro del suo
 emittente: `DIS-<sigla>-<anno>-<7 cifre>`. Scrive insieme codice, registro e anno, che sono la
-chiave del documento.
+chiave del documento, e `progressivo`, il numero nudo del contatore.
 
 ---
 
@@ -52,8 +52,8 @@ emittenti produrrebbero lo stesso `…-2026-0000001`, e a distinguerli è la sig
 
 ### Il codice fornito si rispetta
 
-Se la distinta arriva con un codice già scritto, il numeratore non lo tocca, e registro e anno
-restano vuoti. Serve alle fixture dei test; nessuna funzione del database passa il codice.
+Se la distinta arriva con un codice già scritto, il numeratore non lo tocca, e registro, anno e
+progressivo restano vuoti. Serve alle fixture dei test; nessuna funzione del database passa il codice.
 
 Le distinte numerate prima del registro, coi codici `VC_…` e `SIS_…`, restano così, con registro
 e anno vuoti: hanno una forma diversa e non collidono.

@@ -199,14 +199,15 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
 ### 3.2 La credenziale: tentativi, freno, blocco
 
 Lo stato della credenziale sta in `config.credenziali` (1:1 con `auth_user`; la riga nasce alla prima
-scrittura: assente = nessuno stato) e `config.credenziali_provenienze`. L'applicazione non le scrive:
+scrittura: assente = nessuno stato), `config.credenziali_provenienze` (gli errori per macchina) e
+`config.credenziali_provenienze_note` (le macchine da cui è già entrata). L'applicazione non le scrive:
 passa dalle funzioni del DB. Al login valgono **tre regole**, nell'ordine, prima di guardare la password:
 
 | Regola | Chi la fa scattare | Cosa colpisce | Codice |
 | --- | --- | --- | --- |
 | **Blocco** | un SUPER_ADMIN, con un verbo e un motivo | la credenziale su tutte le porte; non scade, e il reset password non lo toglie | `E_CREDENZIALE_BLOCCATA` |
 | **Freno sulla provenienza** | automatico, dopo N password sbagliate di fila dalla stessa provenienza | la coppia credenziale + provenienza, per qualche minuto: chi attacca da una macchina non chiude fuori il titolare, che entra dalla sua | `E_UTENTE_BLOCCATO` |
-| **Attesa crescente** | automatico, oltre un tetto di password sbagliate di fila da qualunque provenienza | la credenziale, che **rallenta** (secondi, con un massimo) ma non si chiude | `E_LOGIN_ATTESA` |
+| **Attesa crescente** | automatico, oltre un tetto di password sbagliate di fila da qualunque provenienza | la credenziale, che **rallenta** (secondi, con un massimo) ma non si chiude; non vale da una provenienza **nota** | `E_LOGIN_ATTESA` |
 
 Tutti e tre sono `403`, non `429`: il `429` è il throttle per IP, e il login del frontend lo intercetta
 prima di leggere il codice.
@@ -217,6 +218,9 @@ prima di leggere il codice.
 * Un **accesso riuscito** azzera la credenziale e toglie il freno della sola provenienza da cui si è
   entrati; un **reset password riuscito** azzera tutti i freni (chi possiede l'email ha superato la
   prova che il freno protegge), ma non il blocco.
+* Una provenienza è **nota** se la credenziale ci è già entrata, secondo fattore compreso, negli ultimi
+  30 giorni: lì l'attesa non si applica, e resta il freno. Così chi prova da tante macchine non fa
+  aspettare il titolare. Un reset password non dimentica le provenienze note.
 * Password giusta sulla porta sbagliata (`E_VESTE_NON_ATTIVA`) non conta come tentativo fallito.
 * ⭐ **Un nome che non esiste si comporta come uno che esiste.** Freno e attesa valgono anche per un nome
   che non trova nessuna credenziale, con gli stessi numeri e le stesse risposte: la chiave è il **nome

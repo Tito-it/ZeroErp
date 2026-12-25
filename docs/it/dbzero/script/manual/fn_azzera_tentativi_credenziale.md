@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_azzera_tentativi_credenziale`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -38,6 +38,8 @@ Una credenziale senza riga in `config.credenziali` non ha niente da azzerare: la
 
 * Il **blocco dell'amministratore**: lo toglie solo `fn_sblocca_credenziale`.
 * Il **cambio password obbligatorio**.
+* Le **macchine note** (`config.credenziali_provenienze_note`), nemmeno col reset: dimenticarle rimetterebbe in attesa il
+  titolare sotto attacco.
 
 ---
 

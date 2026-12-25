@@ -1,0 +1,47 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA SCADENZA DI UNA PROVENIENZA NOTA NASCE CON LA RIGA
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.9 (S-10, D-VS-5)
+#   Stessa forma di 20260925-19 (la sorella dei fallimenti): il trigger scrive
+#   cleanup_at all'INSERT dalla regola CLEANUP_AT (automation_rules_tbl.csv id 34,
+#   base ultimo_accesso_at); al rinnovo la ricalcola fn_registra_tentativo_login.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261224-88-create-trigger-cleanup-at-alla-nascita-provenienze-note-mctit.yaml
+
+  - changeSet:
+      id: 20261224-88-create-trigger-cleanup-at-alla-nascita-provenienze-note
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Trigger trg_credenziali_provenienze_note_m50_cleanup_at_ins (BEFORE INSERT,
+        dbops.trgfn_cleanup_at_alla_nascita). Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.9.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            { schemaName: config, tableName: credenziali_provenienze_note }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_credenziali_provenienze_note_m50_cleanup_at_ins ON config.credenziali_provenienze_note;
+              CREATE TRIGGER trg_credenziali_provenienze_note_m50_cleanup_at_ins
+                  BEFORE INSERT ON config.credenziali_provenienze_note
+                  FOR EACH ROW
+                  EXECUTE FUNCTION dbops.trgfn_cleanup_at_alla_nascita();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_credenziali_provenienze_note_m50_cleanup_at_ins ON config.credenziali_provenienze_note;

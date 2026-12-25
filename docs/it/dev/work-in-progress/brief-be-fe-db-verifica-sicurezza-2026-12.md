@@ -2,17 +2,19 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-25
 
-**Riparte: la sessione DB**, con la metà DB di S-2 e S-10 e le tre letture del §6. I rilievi
+**Riparte: il BE/FE**, con S-2 (§6.8) e B-29 (§6.10). La metà DB di S-2, S-10 e B-29 è applicata su dbdev, con i
+pGTAP verdi e la doc rigenerata (Tid, 2026-12-25). In parallelo la sessione DB fa le tre letture del §6. I rilievi
 bassi sono chiusi nel codice BE/FE (§4.1). Medi e bassi sono verificati (`/verifica`) e committati
 su `dev/backend-tid` il 2026-12-25.
-Decisioni D-VS-1 … D-VS-7 prese da Tid il 2026-12-25.
+Decisioni D-VS-1 … D-VS-8 prese da Tid il 2026-12-25.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | il commit di S-1, S-1b, S-3 … S-11, B-16 e B-26, dopo la revisione (2026-12-25; ciò che non è provato è detto nei singoli rilievi) | §3 | — |
 | 2 | Tid | ricaricare il backend di sviluppo | — | — |
-| 3 | DB | la metà DB di S-2 e di S-10; se S-5 va anche in RLS; le tre letture | §6 | — |
-| 4 | BE | S-2 | §3 | riga 3 |
+| 3a | ✅ | la metà DB di S-2, S-10 e B-29: `20261224-84 … -92` e `20261225-10` applicati, pgTAP verdi, `/verifica-db` fatta, doc rigenerata (2026-12-25) | §6.8 … §6.10 | — |
+| 3b | DB | se S-5 va anche in RLS; le tre letture; §6.6 | §6 | — |
+| 4 | BE/FE | S-2 e B-29 | §6.8, §6.10 | — |
 | 5 | ✅ | la revisione (`/verifica`) e il commit dei rilievi bassi (2026-12-25) | §4.1 | — |
 | 6 | Tid, poi BE/FE | sulle macchine: `zeroerp-log.conf` in nginx (B-9), provato con `nginx -t`; nel repo: il vhost di produzione | §7 | — |
 | 7 | Tid | archiviazione, dopo la suite intera | — | righe 2-6 |
@@ -140,6 +142,8 @@ Il trigger `guard_ammette_override` non lo ferma: i due parametri hanno `ammette
 perché l'override per utente è previsto. Manca **chi** lo può scrivere: un parametro che è una
 soglia di autorizzazione non lo scrive l'interessato. La forma è D-VS-1; la regola va
 nel DB oltre che nella view, come ogni permesso dei domini nuovi.
+
+**Metà DB applicata il 2026-12-25**: §6.8. **Resta** il BE/FE.
 
 ### S-3 — La revoca non è atomica rispetto al rinnovo del refresh ✅
 
@@ -270,6 +274,7 @@ per le provenienze già entrate con successo è **D-VS-5**.
 **Fatto il 2026-12-25, lato BE**: freno e throttle contano un IPv6 per la sua rete /64
 (`chiave_di_provenienza`); registri e audit tengono l'indirizzo intero. **Resta al DB** l'esenzione
 di D-VS-5 (§6): il BE non cambia, la firma delle due funzioni basta.
+**Applicata il 2026-12-25**: §6.9.
 
 ### S-11 — `.dockerignore` non esclude i segreti di oggi ✅
 
@@ -330,7 +335,7 @@ L'esito di ogni altro rilievo è nel §4.1.
 | --- | --- |
 | ✅ Corretti | B-14, B-9, B-4, B-3, B-24, B-30, B-10, B-15, B-20, B-27, B-6, B-17 |
 | ✅ Detti in guida | B-8, B-11, B-28 |
-| Aspetta il DB (§6.5) | B-29 |
+| DB fatto (§6.10), tocca al BE | B-29 |
 | Non si correggono | B-1, B-2, B-5, B-7, B-12, B-13, B-18, B-19, B-21, B-22, B-23, B-25 |
 
 **Che cosa fa ora il codice**
@@ -383,6 +388,7 @@ L'esito di ogni altro rilievo è nel §4.1.
 | D-VS-5 | Una provenienza da cui la credenziale è **già entrata con successo** è esente dall'attesa crescente; lì resta il freno per provenienza | S-10 |
 | D-VS-6 | Nessun tetto al costo di un render, per ora | S-1 |
 | D-VS-7 | Il preset di un'**azienda** lo legge e lo scrive solo chi vede quell'azienda. Preset di sistema e di ruolo, e livelli di colonna, restano globali, dichiarati in guida. Con la stessa risposta, l'ok al giro dei bassi | B-17 |
+| D-VS-8 | La soglia personale di un altro utente la scrive chi amministra, **scegliendo l'utente nel drawer** delle impostazioni (§6.8, punto 4) | S-2 |
 
 ---
 
@@ -390,7 +396,7 @@ L'esito di ogni altro rilievo è nel §4.1.
 
 Le decisioni sono prese (§5): la sessione DB può partire.
 
-1. **S-2** (D-VS-1): un flag su `config.parameters` che marca le soglie di autorizzazione, acceso
+1. ✅ applicata (§6.8). **S-2** (D-VS-1): un flag su `config.parameters` che marca le soglie di autorizzazione, acceso
    almeno su `VENDITE_MAX_SCONTO_PCT` e `VENDITE_MAX_MAGGIORAZIONE_PCT` (la sessione DB censisce le
    altre), e il trigger di `config.parameter_overrides` che, su un parametro così marcato, rifiuta
    l'override personale scritto da chi non amministra, in inserimento, modifica e cancellazione.
@@ -407,17 +413,139 @@ Le decisioni sono prese (§5): la sessione DB può partire.
    * le funzioni `dbops.fn_pgtap_*` (fixture che creano super admin e concedono azioni) sono
      eseguibili da `zeroerp_app` sul DB di sviluppo: il guard che le chiude «dall'ambiente» non è
      stato letto.
-4. **S-10** (D-VS-5): `script.fn_check_blocco_login`, passo 3: l'attesa crescente non si applica quando
+4. ✅ applicata (§6.9). **S-10** (D-VS-5): `script.fn_check_blocco_login`, passo 3: l'attesa crescente non si applica quando
    la credenziale è **già entrata con successo da quella provenienza**; lì resta il freno sulla coppia.
    Oggi il successo cancella la riga della coppia, quindi serve una memoria del successo, con una
    durata. Per un nome che non esiste l'esenzione non c'è mai. Dal 2026-12-25 il BE passa un IPv6
    già ridotto alla rete /64: nessuna firma cambia.
-5. **B-29**: una lettura del solo blocco dell'amministratore per una credenziale, che il BE chiami al
+5. ✅ applicata (§6.10). **B-29**: una lettura del solo blocco dell'amministratore per una credenziale, che il BE chiami al
    rinnovo sotto il lucchetto.
 6. **Dato di seed da guardare**: i `file_name_pattern` dei template non hanno il segnaposto del numero
    (`fattura-.pdf`, `ordine-.pdf`), quindi il file scaricato non porta il numero del documento.
 7. **Censimento dei lettori**, quando S-2 e S-5 cambiano una garanzia: l'elenco dei lettori lato
    BE lo fa il team BE all'arrivo del giro.
+
+### 6.8 S-2, la metà DB (2026-12-25): fatto, e che cosa chiede al BE/FE
+
+**Applicato il 2026-12-25:**
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261224-84` | `config.parameters.soglia_autorizzazione`, `NOT NULL DEFAULT false` |
+| `20261224-85` | il guard `config.trgfn_parameter_overrides_guard_soglia`: gli override di una soglia li scrive solo un super admin, altrimenti `E_PERMESSO_NEGATO` |
+| `20261224-86` | `script.fn_list_parameters_for_user` espone `soglia_autorizzazione`, in coda |
+| `parameters.csv` e il suo mirror | la colonna, `true` sulle due soglie di prezzo |
+
+**Scelte, oltre la lettera di D-VS-1:**
+
+* il guard vale per **ogni ambito**, non solo per il personale: gruppo, categoria ed emittente alzano la
+  stessa soglia, e la view li riserva già a chi amministra;
+* vale anche per la **cancellazione**: togliere l'override restrittivo messo dall'amministratore alza la soglia;
+* il default `false` resta sulla colonna: «libero» è la regola, e i parametri veri nascono dal CSV, che la
+  dichiara riga per riga. Così la fixture BE `parametro_di_prova.py` non si rompe.
+
+**Censimento delle soglie** (i parametri con `ammette_override = true`, letti uno per uno il 2026-12-25): le
+sole soglie sono `VENDITE_MAX_SCONTO_PCT` e `VENDITE_MAX_MAGGIORAZIONE_PCT`. Gli altri sono valori proposti o
+configurazione. I limiti di peso e numero degli allegati (`documenti_*_max_mb`, `email_allegat*`) e lo storage
+(`documenti_storage_*`) non lo sono: chi li legge non passa l'utente, quindi un override personale lì non ha
+effetto.
+
+**Dato del 2026-12-25**: su dbdev le due soglie hanno un override ciascuna, nessuno personale. Niente da
+bonificare lì; su un'altra installazione gli override personali già scritti restano, e li rivede chi amministra.
+
+**Provato** sullo scratch, in `ROLLBACK`: `test-parameter-overrides-guard-soglia-v1` 21 su 21, con la sessione
+«non proprietaria» simulata nei casi 17 e 18 (la prova gira da owner); le 66 righe del CSV si ricaricano;
+adeguati `test-parameters-vendite-limiti-prezzi` e `test-parameter-overrides-fk-surrogate-dispatch-v1`, che
+scrivevano una soglia da operatore. **Confermato** come applicazione dopo l'apply (Tid, 2026-12-25).
+
+**Richieste al BE/FE:**
+
+1. `core/api/views_parameters.py`, `ParameterOverrideView` e `ParameterOverrideDeleteView`: con `scope=user` su
+   una soglia chiedere `_is_admin`, come per gli altri due scope. Senza, la scrittura si ferma lo stesso nel DB,
+   con `E_PERMESSO_NEGATO`. La `DELETE` riceve l'id dell'override: il flag si legge dal suo parametro.
+2. La lista delle impostazioni: `soglia_autorizzazione` arriva già dalla funzione (`SELECT p.*`); va nella
+   descrizione OpenAPI e in `docs/it/backend/core/manual/api_parameter_settings.md` (tabella dei permessi, §2, §3, §4).
+3. FE: `core/utils/parameterLevel.js` (accanto ad `ammettePersonalizzazione`), `ImpostazioniSearchTable.vue` e
+   `ImpostazioniOverrideDrawer.vue`: a chi non amministra una soglia si apre in sola consultazione.
+4. **D-VS-8** (decisa): chi amministra sceglie l'utente nel drawer. Oggi `scope=user` scrive solo l'override di **chi chiama**. Fino a oggi una soglia
+   personale la scriveva l'interessato; chiusa quella strada, dall'applicazione nessuno può più dare a un singolo
+   utente un limite suo, che la guida dei parametri prevede («l'eccezione individuale si configura al livello
+   utente»). Quindi: chi amministra può indicare l'utente (`django_user_id`) nel `POST` e nella `DELETE` con
+   `scope=user`, e il drawer gli offre la scelta; chi non amministra e indica un altro utente riceve un rifiuto.
+   Il drawer mostra il valore e l'id dell'override dell'utente **scelto**, non di chi guarda: la lista oggi li
+   dà per chi chiama, e la funzione DB accetta già l'utente come parametro. Al DB non serve altro.
+
+**Guide verificate:** configurazione e gestione parametri, architettura dei permessi §7.2, gestione listini §6:
+indietro, aggiornate nello stesso giro. Documenti e stampe, integrazione AI, guida del `tx_id`: nominano la
+tabella per altri parametri, coerenti.
+
+### 6.9 S-10, l'esenzione dall'attesa (2026-12-25): fatto, e che cosa chiede al BE
+
+D-VS-5 rivede **D-B4** del 2026-09-24 (`brief-db-blocco-login-per-credenziale` §9: «non ora: aggiunge una
+memoria delle provenienze buone»).
+
+**Applicato il 2026-12-25:**
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261224-87`, `-88` | `config.credenziali_provenienze_note`: le provenienze da cui la credenziale è già entrata, con la scadenza alla nascita |
+| `20261224-89` | `script.fn_provenienza_nota`, la regola in una sede sola |
+| `20261224-90` | `script.fn_check_blocco_login`: l'attesa non si applica da una provenienza nota; blocco e freno restano |
+| `20261224-91` | `script.fn_registra_tentativo_login`: un accesso riuscito ricorda la provenienza; `attesa_secondi` è 0 da una nota |
+| `20261224-92`, il loop dei grant, `provision_zeroerp.sql` | all'app solo SELECT, nelle tre sedi |
+| `automation_rules_tbl.csv` (id 34), `fk_index_policy.csv` | la scadenza a 30 giorni; la UNIQUE copre la FK |
+
+**Scelte:**
+
+* **30 giorni** dall'ultimo accesso, rinnovati a ogni accesso: un indirizzo passa di mano. Il termine sta solo
+  nella regola `CLEANUP_AT`: cambiarlo è una cella del CSV;
+* **il reset della password non dimentica** le provenienze note: sotto attacco è il rimedio del titolare;
+* la memoria non si legge da `dbops.sessioni_utente`: la scrive l'app, tiene l'IPv6 intero e non la rete /64;
+* la riga di `config.credenziali` nasce anche al primo accesso riuscito.
+
+**Limite dichiarato:** chi prova dalla stessa rete del titolare può capire che il nome esiste (oltre il tetto un
+nome inesistente aspetta, il suo no).
+
+**Provato** sullo scratch, in `ROLLBACK`: `test-login-provenienza-nota-v1` 14 su 14,
+`test-credenziale-login-tempo-v1` 9 su 9; verdi gli altri test del login e i presidi di `dbops`.
+`test-credenziali-porta-v1`: i casi «come app → 42501» sono rossi da owner per costruzione, e verdi come
+applicazione dopo l'apply (Tid, 2026-12-25).
+
+**Al BE:** nessuna modifica al codice, le firme non cambiano. Da allineare `auth_views_audit.md` e
+`api_multi_veste_token.md`: `E_LOGIN_ATTESA` non arriva da una provenienza nota.
+
+**Guide verificate:** sicurezza, architettura multi-face §3.2, risorse umane e accessi: indietro, aggiornate.
+`_iscrizione.md`: coerente (usa il passo del freno, non l'attesa).
+
+### 6.10 B-29, la lettura del solo blocco (2026-12-25): fatto, e che cosa chiede al BE
+
+**Applicato il 2026-12-25:** `20261225-10`, `script.fn_credenziale_bloccata(auth_user_id) → boolean`. Vero solo
+per il blocco dell'**amministratore**. Freno e attesa non contano: nascono dalle password sbagliate di chiunque,
+e al rinnovo chiuderebbero la sessione del titolare. Per questo non si riusa `fn_check_blocco_login`.
+
+**Provato** sullo scratch, in `ROLLBACK`: `test-credenziale-blocco-admin-v1`, 21 su 21 (nuovi i casi 17-21).
+
+**Perché basta una lettura** (codice BE letto il 2026-12-25): `AccessiService.blocca_credenziale` scrive il blocco
+e poi chiude le sessioni sotto `lucchetto_sessioni`, nella stessa transazione. Chi apre o rinnova sotto lo stesso
+lucchetto o viene prima, e il blocco trova il suo token, o viene dopo, e la lettura vede il blocco.
+
+**Richieste al BE:**
+
+1. **Rinnovo**, `core/api/auth_views.py`, `AuditTokenRefreshView.post`: dentro `lucchetto_sessioni`, accanto a
+   `_veste_utilizzabile`, chiamare la funzione. Se è vera: `blocca_token_sessioni` sul `sid` e 401, come per la
+   veste spenta.
+2. **Apertura**, `apri_sessione`: oggi emette il refresh **senza** il lucchetto. È la metà della corsa che la sola
+   funzione non chiude. Emissione dentro `lucchetto_sessioni`, dopo aver riletto sotto il lucchetto:
+   * il blocco, con la funzione → `E_CREDENZIALE_BLOCCATA`;
+   * la password: l'hash di `auth_user` dev'essere ancora quello verificato (`impronta_password`, che la sfida usa
+     già). Un cambio password nell'istante del login è lo stesso difetto.
+
+   Passano di lì il login, il secondo passo e la scelta della veste (`scelta_veste_views.py:158`).
+   ⚠️ Il rifiuto si solleva fuori dal blocco se dentro si è scritto qualcosa, come fa già il rinnovo.
+3. **Cambio password**, `change_password_view.py:134`: il refresh nuovo nasce dopo `apply_new_password`, fuori dal
+   lucchetto della revoca. Un blocco dell'amministratore in quell'istante non lo vede. Cambio, revoca, lettura del
+   blocco ed emissione vanno sotto un `lucchetto_sessioni` solo.
+4. Test con due connessioni reali: è ciò che S-3 dichiara «non provato».
 
 ---
 
@@ -428,7 +556,7 @@ Si allineano nello stesso giro del rilievo che le tocca: o si corregge il codice
 | Guida | Dice | Il codice fa | Rilievo |
 | --- | --- | --- | --- |
 | `guide/sicurezza.md`, cancello 2 | «All'uscita il biglietto viene annullato» | solo se la chiamata di logout riesce | S-7 ✅ |
-| idem | «Il titolare, dalla sua macchina, può entrare lo stesso» | vale per il freno, non per l'attesa crescente | S-10 ✅ la guida lo dice; si riscrive quando arriva D-VS-5 |
+| idem | «Il titolare, dalla sua macchina, può entrare lo stesso» | vale per il freno, non per l'attesa crescente | S-10 ✅ riscritta con D-VS-5 (§6.9) |
 | idem, in coda ai cancelli | «il testo delle email che arriva da fuori viene ripulito» | `bleach` solo sull'anteprima del template; il corpo si mostra come testo | B-11 ✅ |
 | `guide/architettura-multi-face-auth.md` §3.2 | il blocco dell'admin colpisce «la credenziale su tutte le porte» | l'access già emesso vale fino a scadenza | B-8 ✅ |
 | `guide/configurazione-liste.md` §2.4 | la colonna bloccata «non arriva alla lista» | arrivava nel JSON | S-9 ✅ |
