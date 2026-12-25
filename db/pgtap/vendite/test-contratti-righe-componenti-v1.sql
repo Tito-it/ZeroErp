@@ -18,7 +18,7 @@
 --   10) CHECK chk_contrighe_comp_origine esiste
 --   11) FK fk_contrighe_comp_riga coperta da un indice
 --   12) Colonna quantita presente su contratti_righe (rename da quantita_fissa)
---   13) Tutti i 17 trigger registrati sulla tabella
+--   13) Tutti i 18 trigger registrati sulla tabella
 --       (+2 da modello unificato: prezzo_obbligatorio + guard_obbligatorio)
 --   14) Trigger propaga_qta registrato su contratti_righe
 --   15) Trigger qta_from_operativa usa 'quantita' (non 'quantita_fissa')
@@ -189,14 +189,16 @@ SELECT has_column(
 --        della provenienza del prezzo (a20) e il guard sulla riga di listino (a10, AFTER).
 --     +1 dal 2026-12-03 (20261202-17, brief-db-padre-inesistente-prima-della-fk): il trigger generato
 --        PADRI_ESISTENTI (a09), che dice la chiave inesistente prima della FK.
+--     +1 dal 2026-12-25 (20261224-51, brief-db-revisione-script §5.6): il guard che rifiuta un componente
+--        sotto una riga di adesione o di esclusione.
 -- =========================================================
 SELECT is(
     (SELECT COUNT(DISTINCT trigger_name)::integer
        FROM information_schema.triggers
       WHERE event_object_schema = 'vendite'
         AND event_object_table  = 'contratti_righe_componenti'),
-    17,
-    '13) 17 trigger registrati su contratti_righe_componenti'
+    18,
+    '13) 18 trigger registrati su contratti_righe_componenti'
 );
 
 -- =========================================================

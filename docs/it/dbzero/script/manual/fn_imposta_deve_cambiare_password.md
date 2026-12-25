@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_imposta_deve_cambiare_password`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,7 +27,11 @@ Accende o spegne l'obbligo di cambiare la password al prossimo accesso di una cr
 * il backend, quando la persona cambia la password o la sceglie accettando l'invito di una veste: anche lì l'obbligo si
   spegne.
 
-Oggi nessun chiamante la usa per accendere l'obbligo.
+Nessun chiamante la usa per accendere l'obbligo. L'obbligo serve quando la password di una persona la sceglie qualcun
+altro, e nell'applicazione quel gesto non c'è: l'utente nuovo la sceglie dal link dell'invito, chi l'ha dimenticata dal
+link del reset, chi si iscrive da sé dal link che conferma la sua domanda. Un gesto che impostasse la password di un altro accende l'obbligo
+chiamando questa funzione con `true`. Il quadro completo è nella guida
+[Risorse umane e accessi](/guide/risorse-umane-e-accessi#cambio-password-obbligatorio).
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_componenti_calcola_quantita`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -56,13 +56,11 @@ accorciato e girano dopo il calcolo, dopo l'audit e dopo il `tx_id`. Il calcolo 
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### La riga del kit senza quantità
 
-* **La riga del kit senza quantità.** Su contratti, eccezioni d'offerta e preventivi la quantità della riga può
-  essere vuota (una fonte della quantità a valle). In quel caso la funzione scrive sul componente il coefficiente
-  come se la riga valesse uno. I verbi che creano i componenti del contratto e dell'offerta, invece, su una riga
-  senza quantità non creano componenti, e la propagazione, quando la quantità del kit diventa vuota dopo, viene riscritta da questa funzione
-  con lo stesso coefficiente per uno. Il componente dichiara così una quantità che la riga del kit non ha.
+Un kit si vende solo a quantità fissa ([vendite.fn_articolo_erogazioni](/dbzero/vendite/funzioni/fn_articolo_erogazioni)),
+e la quantità fissa è obbligatoria: la riga di un kit con componenti ha sempre la sua quantità. Se mancasse, la
+funzione conterebbe la riga come uno. È un ripiego, non un caso del modello.
 
 ---
 

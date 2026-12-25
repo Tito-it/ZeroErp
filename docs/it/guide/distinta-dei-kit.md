@@ -1,6 +1,6 @@
 # Guida — La distinta dei kit
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori del catalogo, sviluppatori backend/frontend, DBA
 >
@@ -27,6 +27,9 @@
 > * [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) — i campi del legame che non si cambiano
 > * [script.trgfn_prevent_modification_generic](/dbzero/script/funzioni/trgfn_prevent_modification_generic) — un legame non si cancella
 > * [script.trgfn_componenti_guard_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_guard_obbligatorio) — un componente obbligatorio non si toglie dal documento
+> * [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — il componente di un documento contro la distinta, quando entra o cambia legame
+> * [vendite.trgfn_componenti_guard_riga_con_prezzo](/dbzero/vendite/funzioni/trgfn_componenti_guard_riga_con_prezzo) — niente componenti sotto un'adesione o un'esclusione
+> * [vendite.fn_tipo_eccezione_porta_prezzo](/dbzero/vendite/funzioni/fn_tipo_eccezione_porta_prezzo) — quali righe di contratto e offerta portano un prezzo proprio
 > * [catalogo.fn_chiudi_legame_distinta](/dbzero/catalogo/funzioni/fn_chiudi_legame_distinta) — la chiusura di un legame insieme ai suoi prezzi
 > * [script.fn_check_legame_distinta_chiudibile](/dbzero/script/funzioni/fn_check_legame_distinta_chiudibile) — perché un legame, per i suoi prezzi, non si chiude
 > * [vendite.fn_prezzi_legame_oltre_la_fine](/dbzero/vendite/funzioni/fn_prezzi_legame_oltre_la_fine) — i prezzi che una chiusura tocca
@@ -152,6 +155,11 @@ i componenti della distinta in vigore alla sua data: componente, coefficiente, e
 poi il documento tiene la sua copia, e una versione nuova della distinta non cambia i documenti già scritti. Il
 dettaglio (le righe dei componenti, i prezzi, il passaggio in commessa) sta nella guida
 [Gestione listini](/guide/gestione-listini#521-componenti-caso-a-nel-ciclo-preventivo-commessa).
+
+* **Un componente si confronta con la distinta quando entra** nel documento, o quando si cambia il suo legame. Una
+  voce chiusa o spenta dopo non blocca il documento: prezzo e quantità del componente si cambiano ancora.
+* **Su contratto e offerta** una riga di adesione o di esclusione non ha componenti: la prima prende prezzo e
+  componenti dal listino, la seconda dice che il kit non si vende (`E_DOC_COMPONENTE_RIGA_SENZA_PREZZO`).
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.credenziali`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -67,7 +67,7 @@ l'attesa, quanti secondi al massimo) sono parametri: `login_max_tentativi_fallit
 | Evento | Fallimenti di fila | Freno sulle macchine | Blocco dell'admin | Cambio password obbligatorio |
 | --- | --- | --- | --- | --- |
 | Accesso riuscito da una macchina | azzerati | tolto **solo** su quella macchina | resta | resta |
-| Reset della password riuscito | azzerati | tolto su **tutte** | ⛔ **resta** | a cura del cambio password |
+| Reset della password riuscito | azzerati | tolto su **tutte** | ⛔ **resta** | spento: la persona ha appena scelto la password |
 | Sblocco dell'amministratore | restano | restano | tolto | resta |
 | Codice del secondo fattore sbagliato | **+1**, come una password sbagliata | **+1** su quella macchina | resta | resta |
 

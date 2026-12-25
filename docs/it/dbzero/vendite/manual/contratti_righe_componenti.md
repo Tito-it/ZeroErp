@@ -14,6 +14,7 @@
 > **Funzioni/trigger correlati:**
 >
 > • [vendite.fn_contratto_riga_componenti_init](/dbzero/vendite/funzioni/fn_contratto_riga_componenti_init) — popola i componenti dopo INSERT riga padre
+> • [vendite.trgfn_componenti_guard_riga_con_prezzo](/dbzero/vendite/funzioni/trgfn_componenti_guard_riga_con_prezzo) — niente componenti sotto un'adesione o un'esclusione
 > • [script.trgfn_componenti_guard_coerenza_bom](/dbzero/script/funzioni/trgfn_componenti_guard_coerenza_bom) — guard BoM
 > • [script.trgfn_componenti_ricalcola_padre](/dbzero/script/funzioni/trgfn_componenti_ricalcola_padre) — aggiorna prezzo padre
 > • [script.trgfn_componenti_calcola_quantita](/dbzero/script/funzioni/trgfn_componenti_calcola_quantita) — calcola quantita componente
@@ -82,6 +83,7 @@ La migration `20260511-31` ha rinominato la colonna `quantita_fissa` → `quanti
 | Trigger | Timing | Fase | Funzione |
 |---|---|---|---|
 | `_a05_doc_bozza_ins_upd_dlt` (dal 2026-10-05) | BEFORE INS/UPD/DLT | `_a05_` | `vendite.trgfn_doc_righe_lock_fuori_bozza('CONTRATTO', 'riga_contratto_id', 'DRAFT', 'RIGA')` |
+| `_a10_ammessi_ins_upd` | BEFORE INS, UPD OF `riga_contratto_id` | `_a10_` | `vendite.trgfn_componenti_guard_riga_con_prezzo` |
 | `_a10_guard_bom_coerenza_ins_upd` | BEFORE INS/UPD | `_a10_` | `script.trgfn_componenti_guard_coerenza_bom` |
 | `_a10_guard_obbligatorio_upd_dlt` | BEFORE UPD/DLT | `_a10_` | `script.trgfn_componenti_guard_obbligatorio` |
 | `_a10_guard_pending_upd` | BEFORE UPD | `_a10_` | `script.trgfn_righe_guard_pending('riga_contratto_id', 'COMPONENTE')` |

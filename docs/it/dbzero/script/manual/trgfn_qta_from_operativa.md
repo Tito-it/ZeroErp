@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_qta_from_operativa`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,6 +42,10 @@ nell'unità che l'operatore ha scelto, per il fattore verso l'unità base dell'a
   peggio di nessuna. La frase dice l'unità, l'unità base, l'articolo e la data.
 * **Se un aggiornamento cambia l'unità e non il fattore**, il fattore di prima era dell'altra
   unità: si rilegge per quella nuova.
+* **Se un aggiornamento cambia l'articolo e non l'unità**, unità e fattore erano la fotografia dell'articolo di
+  prima: la riga prende l'unità base dell'articolo nuovo e il suo fattore. L'unità cambiata nella stessa
+  istruzione si rispetta, col fattore scritto con lei o con quello alla data. Un'unità riscritta uguale a prima
+  non si distingue da una non scritta: chi vuole tenerla la scrive in una seconda modifica.
 * **Senza unità operativa** vale l'unità base dell'articolo.
 
 Su ordini, bolle e resi `factor_to_base` è obbligatorio ma non ha un valore predefinito: una
@@ -109,22 +113,8 @@ Argomenti del trigger:
 Senza gli ultimi tre il trigger rifiuta con `E_SCRIPT_CHIAMATA_NON_VALIDA`: un montaggio senza
 la data del documento è un errore di chi monta.
 
-Su un aggiornamento che non cambia quantità operativa, unità né fattore il trigger non fa
-niente.
-
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **Un aggiornamento che cambia l'articolo e non la quantità.** Il trigger si ferma quando non
-  cambiano quantità operativa, unità e fattore: il cambio d'articolo non è fra questi. La riga
-  tiene così l'unità e il fattore dell'articolo di prima, e la quantità base calcolata con
-  quelli, anche se il fattore era una fotografia dell'articolo vecchio.
-* **Un aggiornamento che porta la fonte a quella fissa senza quantità operativa.** Su contratto
-  e offerta una riga che passa da una fonte a valle alla fonte fissa, senza scrivere la quantità
-  operativa, si ferma per la stessa ragione: la quantità resta vuota e `E_QTA_MISSING` non
-  scatta, mentre lo stesso caso in inserimento è rifiutato. Il vincolo della quantità per fonte
-  ammette la fonte fissa con la quantità vuota, e non lo ferma.
+Su un aggiornamento che non cambia articolo, quantità operativa, unità, fattore né fonte il trigger
+non fa niente.
 
 ---
 
@@ -132,7 +122,8 @@ niente.
 
 * `E_UOM_MISSING` — nessun fattore alla data del documento: né mappatura dell'articolo, né
   conversione generale. Campo `uom_operativa_id`.
-* `E_QTA_MISSING` — quantità operativa mancante con la fonte fissa o senza fonte.
+* `E_QTA_MISSING` — quantità operativa mancante con la fonte fissa o senza fonte, anche quando una
+  modifica porta alla fonte fissa una riga a valle senza scriverla.
 * `E_QTA_OPERATIVA_NON_INTERA`, `E_QTA_OPERATIVA_DECIMALI`, `E_QTA_OPER_STEP_INVALIDO` — le
   regole della quantità. Campo `qta_operativa`.
 * `E_SCRIPT_CHIAMATA_NON_VALIDA` — montaggio senza testata e data.
@@ -148,6 +139,8 @@ niente.
   base è la quantità operativa per il fattore della mappatura, e il fattore si fotografa.
 * `db/pgtap/vendite/offerte_commerciali/test_offerte_eccezioni_qta_from_operativa.sql` — lo
   stesso calcolo sulle eccezioni di offerta.
+* `db/pgtap/vendite/test-righe-e-kit-articolo-e-legame-v1.sql` — il cambio d'articolo sulle sei tabelle, con e
+  senza unità e fattore nella stessa istruzione, e il passaggio alla fonte fissa.
 
 ---
 
@@ -164,6 +157,8 @@ niente.
   rilegge il fattore; tre argomenti nuovi del montaggio (brief-db-revisione-catalogo, giro 2).
 * 2026-11-10 — il fattore alla data, o il rifiuto, lo dà `script.fn_fattore_uom_alla_data`, che
   usano anche le attività di commessa (brief-db-revisione-catalogo, giro 2-bis).
+* 2026-12-25 — il cambio d'articolo rilegge unità e fattore, e il passaggio alla fonte fissa pretende
+  la quantità.
 
 ---
 

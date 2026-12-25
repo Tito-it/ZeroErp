@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -233,7 +233,10 @@ prima di leggere il codice.
 * Il **cambio password obbligatorio** è della credenziale: lo accende solo il verbo dedicato
   (`script.fn_imposta_deve_cambiare_password`), lo spegne qualunque nuova password (cambio, reset,
   attivazione). ⛔ L'invito **non** lo accende e non tocca la password: la credenziale può essere di una
-  persona che ha già un'altra veste, e la sua password vale anche lì.
+  persona che ha già un'altra veste, e la sua password vale anche lì. Nessun gesto dell'applicazione lo
+  accende: l'obbligo serve quando la password di una persona la sceglie qualcun altro, e qui la sceglie
+  sempre la persona (dall'invito, dal reset, dall'iscrizione). Il perché, caso per caso, è in
+  [Risorse umane e accessi](/guide/risorse-umane-e-accessi#cambio-password-obbligatorio).
 * Il **secondo fattore** è anch'esso della credenziale (`config.credenziali.totp_obbligatorio`); un
   profilo può pretenderlo (`config.profili_accesso.richiede_secondo_fattore`), e lo pretende sempre il soggetto
   della veste quando non è un privato: chi entra per un'azienda, cliente o fornitore, ha l'obbligo. Lo dice

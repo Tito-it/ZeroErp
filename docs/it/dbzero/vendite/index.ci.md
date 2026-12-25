@@ -336,6 +336,7 @@ search:
 - [fn_sync_fattura_critical](manual/fn_sync_fattura_critical.md) — (latest review 29-01-2026)   La funzione **`vendite.fn_sync_fattura_critical()`** aggiorna il flag `fatture.critical` in base ai log attivi della fattura.
 - [fn_sync_fatture_log_critical_lotto](manual/fn_sync_fatture_log_critical_lotto.md) — (latest review 20-02-2026)   La funzione **`vendite.fn_sync_fatture_log_critical_lotto()`** sincronizza in modo set-based:
 - [fn_sync_lotto_fatture_stato](manual/fn_sync_lotto_fatture_stato.md) — (latest review 30-01-2026)   La funzione **`vendite.fn_sync_lotto_fatture_stato()`** allinea lo stato documentale delle fatture collegate a un lotto.
+- [fn_tipo_eccezione_porta_prezzo](manual/fn_tipo_eccezione_porta_prezzo.md) — Dice se una riga di contratto o di offerta, dato il suo tipo di eccezione, porta un prezzo scritto sulla riga.
 - [fn_upsert_commessa_attivita](manual/fn_upsert_commessa_attivita.md) — Scrive, o riscrive, una riga di `vendite.commesse_attivita` sulla chiave `(commessa_id, segment_key)`: è la porta da cui il lavoro entra in commessa, dal push di un documento, dalla porta degli oneri o da una rettifica. Restituisce l'id della riga e se è nata ora o è stata aggiornata.
 - [fn_varia_prezzi_versione_listino](manual/fn_varia_prezzi_versione_listino.md)
 - [fn_versioni_listino_da_chiudere](manual/fn_versioni_listino_da_chiudere.md)
@@ -355,6 +356,7 @@ search:
 - [trgfn_commesse_guard_chiave_immutabile](manual/trgfn_commesse_guard_chiave_immutabile.md) — Impedisce di modificare le **condizioni di pagamento** di una commessa (`termine_pagamento_id`, `modalita_pagamento_id`) quando la commessa **ha già attività collegate**.
 - [trgfn_commesse_guard_transizione](manual/trgfn_commesse_guard_transizione.md) — (rev 2026-06-07)
 - [trgfn_commesse_sorgenti_guard_emittente](manual/trgfn_commesse_sorgenti_guard_emittente.md) — (latest review 26-08-26)
+- [trgfn_componenti_guard_riga_con_prezzo](manual/trgfn_componenti_guard_riga_con_prezzo.md) — Rifiuta un componente di kit sotto una riga che non porta un prezzo proprio: un'adesione o un'esclusione.
 - [trgfn_contratti_default_valuta](manual/trgfn_contratti_default_valuta.md) — (rev 2026-08-21)
 - [trgfn_contratti_freeze_listino_versione](manual/trgfn_contratti_freeze_listino_versione.md) — Un contratto segue il suo listino, e la versione di ogni prezzo si sceglie all'inizio del periodo addebitato. Sulla testata non serve. Fa eccezione il contratto a **prezzi bloccati**, che per tutta la durata legge una versione sola: qui la si fissa. Vedi la [guida dei contratti §4.2](/guide/gestione-contratti#42-il-contratto-segue-il-listino-salvo-i-prezzi-bloccati).
 - [trgfn_contratti_gen_codice](manual/trgfn_contratti_gen_codice.md) — La trigger function `vendite.trgfn_contratti_gen_codice()` genera automaticamente `numero` contratto quando il valore non viene fornito.

@@ -1,15 +1,21 @@
 # Brief DB — Revisione dello schema `script`: la documentazione, il codice contro la doc, i duplicati e i building block
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-25, a giro di Q-S-2 chiuso
+## ⏭️ Chi riparte — aggiornato al 2026-12-25, a Q-S-11 chiusa
 
-**Riparte: Tid**, col via al prossimo giro della fase 5 (riga 6). Il giro di Q-S-2 è **chiuso il 2026-12-25**:
+**Riparte: Tid**, col via al prossimo giro della fase 5 (Q-S-6 o Q-S-17). Il giro di Q-S-11 è **chiuso il 2026-12-25**
+(D-6, D-2, D-4): `20261224-47 … -54` verificati (`/verifica-db`), applicati da Tid, pgTAP verdi, doc autogenerata
+rigenerata, committato su richiesta di Tid (§5.6, «Chiusura»). D-5 è decaduta senza codice (Tid, 2026-12-25): un kit si vende solo a
+quantità fissa, come dice la I-D6. Il giro di Q-S-2 è **chiuso il 2026-12-25**:
 `20261224-22 … -42` verificati (`/verifica-db`), applicati da Tid con `ci_apply`, pgTAP verdi, doc autogenerata
 rigenerata, committato su richiesta di Tid (§5.5, «Esito», «Esito della verifica critica» e «Chiusura»). La
 veste e l'identità di sessione hanno ciascuna la sua sede, `script.fn_ruolo_applicativo_di_sessione` e
 `script.fn_identita_di_sessione`, e nessuna funzione, vista o policy le legge più da sé; una veste o
 un'identità **fuori dominio** è `E_SCRIPT_CHIAMATA_NON_VALIDA` per tutti (§5.5, «Garanzie ritirate»). I
-segnaposto `-43 … -45` sono tolti. Al team BE/FE resta una richiesta, non bloccante (§7). **Decisioni aperte di
-Tid:** Q-S-13 (§7: il censimento non trova chi accende l'interruttore). **Da committare:** niente.
+segnaposto `-43 … -45` sono tolti. Al team BE/FE restano due richieste, non bloccanti: quella di Q-S-2 e quella di Q-S-11 (§7). Lo stesso giorno
+**Q-S-13 è chiusa senza codice** (Tid, 2026-12-25; §7): nessun gesto imposta la password di un altro, quindi
+l'obbligo di cambio resta spento e pronto; corrette le guide e le pagine che dicevano il contrario. **Decisioni
+aperte di Tid:** due, nate da Q-S-11 (§5.6, «Trovato e non toccato»): la riga che cambia kit a parità di quantità, e la
+copia di un kit con un legame chiuso.
 
 Il 2026-12-24, su richiesta di Tid, i giri chiusi sono passati all'archivio: il racconto e le righe chiuse di
 questa testata, le spunte, il §4.4, i §5.1 … §5.3 e le richieste al BE fatte stanno in [§«Spostato dal documento vivo il 2026-12-24»](../work-done/2026/brief-db-revisione-script-storia.md),
@@ -18,7 +24,8 @@ dopo quelli del 2026-12-22.
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 5-quinquies | team BE/FE | `PermissionsResolver.get_ruolo_applicativo` legge la veste dalla sede | §7 | — (il lato DB è applicato dal 2026-12-25) |
-| 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
+| 5-sexies | team BE/FE | Il codice nuovo dei componenti (policy generata e ripiego) e il censimento dei lettori | §7, Q-S-11 | — (il lato DB è applicato dal 2026-12-25) |
+| 6 | sessione DB | I giri nati dalle decisioni: righe e kit (Q-S-11, chiusa il 2026-12-25), indirizzi (Q-S-6), registro errori (Q-S-17), trigger function DEFINER (Q-S-18, chiusa il 2026-12-23) | §4.5, fase 5 | il via; per Q-S-6 la rilettura della storia degli indirizzi |
 | 7 | team BE/FE | Le richieste del §7, scritte col percorso intero al via del giro che le porta | §7 | il giro |
 | 8 | sessione DB | Il giro dei metadati: COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | 5 e 6: non si riscrive il COMMENT di un oggetto che si ritira |
 
@@ -41,7 +48,7 @@ dopo quelli del 2026-12-22.
 > una decisione (§3.6). Le guide verificate dei giri chiusi (1a, 1b, D-3 e ritiri, D-21, Q-S-23, il super admin fuori
 > catalogo, il codice di invocazione dell'annullo) sono nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md),
 > §«Spostato dal documento vivo il 2026-12-22»; quelle dei giri chiusi dopo, nel §4.4 e nei §5.2 e §5.3 di quello del
-> 2026-12-24. Quelle del passo 3 di Q-S-1 stanno nel §5.4, quelle di Q-S-2 nel §5.5.
+> 2026-12-24. Quelle del passo 3 di Q-S-1 stanno nel §5.4, quelle di Q-S-2 nel §5.5, quelle di Q-S-11 nel §5.6.
 
 ⚠️ Il DDL e il corpo di ogni oggetto si prendono dal catalogo o dalla doc auto-generata, non dagli YAML. Gli id delle
 scoperte (`A1-n`, `B-n`…) rimandano all'allegato
@@ -89,12 +96,18 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
       §5.5 «Esito», 2026-12-24)
     * [x] `/verifica-db` (2026-12-24); apply con `ci_apply`, pgTAP verdi, doc autogenerata e commit, su
       richiesta di Tid (2026-12-25)
-  * [ ] Q-S-11, le righe e i kit: D-6, D-2, D-4, D-5, ognuno col pgTAP che costruisce il caso; la guida
-    `distinta-dei-kit` §5 resta com'è, è il codice che la raggiunge
+  * [x] Q-S-11, le righe e i kit, ognuno col pgTAP che costruisce il caso (§5.6; chiusa il 2026-12-25)
+    * [x] Via di Tid e censimento alla ripresa, in sola lettura (2026-12-25)
+    * [x] D-6, D-2 e D-4 scritte e provate su un clone dello scratch, ritorno compreso: `20261224-47 … -54`,
+      pgTAP, codice d'errore, pagine e guide (2026-12-25)
+    * [x] D-5 decaduta senza codice: un kit si vende solo a quantità fissa, vale la I-D6 (Tid, 2026-12-25)
+    * [x] `/verifica-db` in una sessione nuova (2026-12-25)
+    * [x] Apply e pgTAP verdi (Tid), doc autogenerata rigenerata, commit su richiesta di Tid (2026-12-25)
   * [ ] Q-S-6, la catena unica dell'indirizzo, dopo la rilettura della storia; la guida `gestione-degli-indirizzi`
     nello stesso giro
   * [ ] Q-S-17, il registro degli errori conserva i valori
-  * [ ] Q-S-13, l'accensione del cambio password obbligato: richiesta al BE (§7)
+  * [x] Q-S-13, l'accensione del cambio password obbligato: chiusa senza codice, con la documentazione
+    corretta (Tid, 2026-12-25; §7)
 * **Fase 6 — Il giro dei metadati** (§3.5), dopo i ritiri della fase 5
   * [ ] COMMENT al presente (l'elenco raccolto nel giro 0 è nell'archivio, §9), tolti gli oggetti che i giri 1 … 5
     hanno ricreato o ritirato
@@ -220,7 +233,7 @@ Le decisioni sono prese (2026-12-20): ogni guida si riallinea nel giro che costr
 | Guida | Che cosa | Decisione |
 | --- | --- | --- |
 | `gestione-degli-indirizzi` r. 155–159, 196, 198, 806 (al 2026-12-20) | dicono che processi e documenti scelgono l'indirizzo con la catena fra tipi o con `fn_get_indirizzo`; il codice dei documenti non lo fa | Q-S-6 |
-| `distinta-dei-kit` §5 | il componente si giudica solo quando il legame nasce o cambia | Q-S-11 |
+| `distinta-dei-kit` §5 | ✅ riallineata il 2026-12-25 (§5.6) | Q-S-11 |
 | `contratto-guc-app` §6 | la sede della veste di sessione | Q-S-2 (la misura) |
 | `contratto-guc-app` §5.1 | usa ancora `fn_scope_ef_whitelist` e `fn_scope_ba_ownership` come esempi | cadono con Q-S-1 |
 
@@ -284,8 +297,8 @@ team BE/FE (§7).
 | Decisione | Che cosa si costruisce | Scoperte |
 | --- | --- | --- |
 | Q-S-6 | una catena sola dell'indirizzo; sul documento il ripiego dello slot; il livello di provenienza | F-7, F-12; `gestione-degli-indirizzi` |
-| Q-S-11 | le quattro regole delle righe e dei kit | D-2, D-4, D-5, D-6 |
-| Q-S-13 | l'accensione del cambio password obbligato | richiesta al BE (§7) |
+| Q-S-11 | le quattro regole delle righe e dei kit; scritte D-6, D-2, D-4, decaduta D-5 (§5.6) | D-2, D-4, D-5, D-6 |
+| Q-S-13 | ✅ niente: chiusa senza codice il 2026-12-25 | §7 |
 | Q-S-17 | i valori nel registro degli errori | G |
 
 **Restano da decidere** le domande di dettaglio dei rapporti, quando il giro tocca il loro oggetto: B-2 (con B-12,
@@ -321,8 +334,8 @@ lo dà Tid giro per giro.
 | Q-S-2 | la sede della veste di sessione si sceglie dopo la misura del costo nelle policy; le 7 funzioni che leggono le GUC con due significati si allineano comunque | §4.4, fase 5 |
 | Q-S-4 | le 8 capability di vendita su un BB comune: cantiere a sé con il team BE/FE, in un brief nuovo alla chiusura | §4.4 |
 | Q-S-6 | una catena sola per trovare l'indirizzo, usata da tutti i lettori; sul documento il ripiego resta quello dello slot (`tipi_indirizzi_allowed.ripiego_tipo_indirizzo_id`); la catena dice da quale livello viene la riga. ⚠️ Prima si rilegge la storia di `work-done/2026/brief-db-indirizzi-documento-seguono-il-cliente.md` | §4.5 |
-| Q-S-11 | (D-6) il componente si giudica contro la distinta solo quando il legame nasce o cambia; (D-2) al cambio d'articolo la riga rilegge unità e fattore; (D-4) niente componenti sotto ADESIONE ed ESCLUSIONE, regola di tabella con un codice suo; (D-5) il kit su una riga a quantità a valle è ammesso, i componenti senza quantità finché il padre non ce l'ha | §4.5 |
-| Q-S-13 | il cambio password obbligato si accende quando la password la imposta un amministratore per l'utente: richiesta al BE | §4.5, §7 |
+| Q-S-11 | (D-6) il componente si giudica contro la distinta solo quando il legame nasce o cambia; (D-2) al cambio d'articolo la riga rilegge unità e fattore; (D-4) niente componenti sotto ADESIONE ed ESCLUSIONE, regola di tabella con un codice suo; (D-5) il kit su una riga a quantità a valle è ammesso, i componenti senza quantità finché il padre non ce l'ha. ⚠️ D-5 è decaduta il 2026-12-25: vale la I-D6 del 2026-10-21, kit solo a quantità fissa (§5.6) | §5.6 |
+| Q-S-13 | ✅ chiusa senza codice (2026-12-25): il gesto «un amministratore imposta la password per l'utente» non esiste; la regola resta per chi lo costruirà | §7 |
 | Q-S-17 | il registro degli errori conserva i **valori**, non la frase | §4.5 |
 
 Restano senza giro, per decisione: Q-S-9 e Q-S-16 (i verbi senza consumatore restano, §3.4).
@@ -776,6 +789,98 @@ cambiano le schede di `fn_is_super_admin`, delle tre catene, di `fn_current_iden
 Tid, coi soli file di questo giro: `20261224-46` dell'altra sessione, applicato insieme, ha il suo commit. La
 richiesta al team BE (§7) resta aperta e non blocca.
 
+### 5.6 Q-S-11: le righe e i kit (2026-12-25)
+
+Via di Tid il 2026-12-25, coi numeri dal primo libero. Chiuso lo stesso giorno («Chiusura», in fondo).
+
+**D-6, il componente e la distinta** (`20261224-48`). Il controllo 4 di
+`script.trgfn_componenti_guard_coerenza_bom` (il legame sta nella distinta alla data) si fa in inserimento e quando
+cambiano la voce di distinta, il componente o la riga padre. La proposta del censimento era un `UPDATE OF` sul
+montaggio: avrebbe tolto anche i controlli 1, 2 e 3, che fermano i componenti del kit di prima quando la riga
+cambia kit e la quantità si propaga. La condizione sta quindi nel corpo, e i cinque montaggi non cambiano.
+
+**D-2, il cambio d'articolo** (`20261224-49`, `-50`). In `script.trgfn_qta_from_operativa` l'articolo e la fonte
+entrano fra gli ingressi. Articolo cambiato e unità no: unità base del nuovo e suo fattore, come diceva la domanda
+accolta. Unità cambiata nella stessa istruzione: resta. Una riga che passa dalla quantità a valle a quella fissa
+senza scriverla riceve `E_QTA_MISSING`, come in inserimento. Un'unità riscritta uguale a prima non si distingue da
+una non scritta: la riga prende l'unità base.
+Trovato scrivendo: il guard del reso oltre il consegnato era montato su `UPDATE OF quantita, qta_operativa,
+ddt_riga_id`, e la quantità base la ricalcola un altro trigger. Già prima, cambiare la sola unità di un reso (da
+pezzi a cartoni) superava il consegnato in silenzio; il cambio d'articolo sarebbe stato un secondo varco. Il
+montaggio prende tutti gli ingressi.
+
+**D-4, niente componenti senza prezzo proprio** (`20261224-47`, `-51 … -54`). Il guard nuovo
+`vendite.trgfn_componenti_guard_riga_con_prezzo`, su contratto e offerta, rifiuta con
+`E_DOC_COMPONENTE_RIGA_SENZA_PREZZO` (`DATO_ERRATO`; righe nuove nei due CSV degli errori, messaggio con id 1762). Il
+criterio era ricopiato in tre funzioni: ora lo dice `vendite.fn_tipo_eccezione_porta_prezzo`, e le tre copie (i due
+init, `script.fn_check_offerta_kit_con_componenti`) sono ritirate a pari esito. I due CHECK del prezzo per tipo
+restano la rete, e il pgTAP li valuta tipo per tipo contro la funzione.
+
+**D-5 è decaduta, senza codice (Tid, 2026-12-25): un kit si vende solo a quantità fissa.** «Un kit su una riga a
+quantità a valle è ammesso» (2026-12-20) contraddiceva la I-D6 di Tid (2026-10-21,
+[brief-db-offerta-emissione-ed-erogazione](../work-done/2026/brief-db-offerta-emissione-ed-erogazione.md)), che la
+domanda di quel giorno non citava. Riletta la contraddizione, Tid conferma la I-D6. È già costruita:
+`vendite.fn_articolo_erogazioni` tiene su un kit la sola fonte fissa, il guard del perimetro la fa valere sulla riga
+anche in modifica, e la fonte fissa pretende la quantità (`20261224-49`). Un kit senza quantità quindi non si
+scrive, e il «coefficiente per uno» di `trgfn_componenti_calcola_quantita` resta un ripiego che nessuna riga
+raggiunge. Corretta la pagina `manual/` che lo dava per possibile.
+
+**Garanzie ritirate.** Una, voluta dalla D-6: la modifica di un componente non chiede più se il legame è ancora in
+vigore. La fotografia dell'unità e del fattore resta, tranne quando cambia l'articolo a cui apparteneva.
+Lettori lato DB della proprietà «il legame del componente è in vigore»: nessuno. Fra le funzioni che leggono i
+componenti dei documenti, la sola che apre anche la distinta è `vendite.fn_documento_righe_preview`. E la proprietà
+valeva solo nell'istante della scrittura: chiudere un legame nel catalogo non ha mai rigiudicato i componenti già
+scritti, quindi un lettore non ci poteva contare neanche prima. Il censimento applicativo è nella richiesta del §7.
+
+**Guide verificate.** `unita-di-misura` §5: indietro, aggiornata (cambio d'articolo). `distinta-dei-kit` §5:
+coerente, il codice la raggiunge; aggiunti quando si confronta un componente e la regola di adesione ed esclusione.
+`gestione-offerte-commerciali`: coerente: è la I-D6, confermata. `gestione-contratti` §2: coerente (i componenti solo
+per OVERRIDE e AGGIUNTA). `gestione-listini`: coerente. Le pagine dei due init tacevano l'ADESIONE: corrette.
+
+**Prova.** Lo scratch era occupato da un'altra corsa, quindi la prova sta su un clone PG19 usa-e-getta dello
+scratch, col runner dell'applicazione. Estratto eseguito per intero; ritorno eseguito, e funzioni, commenti, grant
+e trigger di `script` e `vendite` tornano identici. pgTAP nuovo
+`vendite/test-righe-e-kit-articolo-e-legame-v1`: 21 su 21; senza i changeSet sette asserzioni sono rosse e il file
+si ferma alla 17. Prima e dopo su 596 pgTAP (quelli che nominano le tabelle, le funzioni o i registri toccati, più
+tutti quelli di `dbops` e `script`): un solo rosso nuovo, il conteggio dei trigger di
+`vendite/test-contratti-righe-componenti-v1`, portato da 17 a 18. Cinque file sono rossi anche senza i changeSet,
+per ciò che il clone non ha (documenti, canale di log, `pgagent` intero). L'upsert completo dei due CSV degli errori
+passa. `plpgsql_check` non dà errori sulle funzioni cambiate. **Non coperto:** `ci_apply` e i dati di dbdev: li vede l'apply.
+
+**Trovato e non toccato.**
+
+* Una riga che passa a un altro kit a **parità di quantità base** non propaga niente, e i componenti del kit di
+  prima restano dove sono fino alla prima scrittura. È così anche oggi. Il BE non cambia l'articolo di una riga
+  dopo averla creata, quindi serve una scrittura diretta. È scritto in «Che cosa oggi non copre» della pagina del
+  guard; il rimedio (rifiutare il cambio di kit con componenti, o rifarli) è una regola nuova e la decide Tid.
+* **La copia di un kit con un legame chiuso.** La revisione di un'offerta (`fn_crea_revisione_offerta`) e il passaggio
+  a contratto (`fn_push_offerta_a_contratto`) ricopiano i componenti con un inserimento, e lì il legame **nasce**: se
+  la voce è finita prima della data del documento nuovo, la copia si ferma con `E_DOC_COMPONENTE_BOM_NON_VALIDA`. È
+  così anche prima di questo giro, letto sui corpi e non provato. Se il documento derivato deve tenere la distinta
+  di quello a monte è una regola di modello, e la decide Tid.
+* I resi senza guard d'ammissione dell'articolo restano la domanda 6 dell'area D (§4.5).
+
+**Esito della verifica critica (2026-12-25).** Nessun difetto nella logica dei changeSet: i corpi di ritorno coincidono
+col vivo, le differenze sono solo quelle dichiarate, e il guard nuovo scatta prima della coerenza su tutte e due le
+tabelle. Corretto:
+
+* i `COMMENT` dei due init (`-52`, `-53`) erano una cronaca di revisioni: riscritti al presente, col caso in cui
+  non creano niente; il ritorno rimette quelli di prima;
+* il pgTAP nuovo non provava il legame che cambia perché cambia la **riga padre**: aggiunto il caso 17 su preventivo,
+  ordine e DDT (contratto e offerta ammettono una sola aggiunta per articolo), rosso togliendo il ramo. Ora 22 casi;
+* pagine `manual/` saltate dal censimento: i due elenchi di trigger dei componenti di contratto e offerta, la riga del
+  reso, il conteggio dei controlli su preventivi, ordini e DDT; nelle pagine dei due init i codici d'errore erano
+  quelli di prima del 2026-08-07;
+* l'header di `distinta-dei-kit` non elencava i tre oggetti che il §5 ora descrive.
+
+**Chiusura (2026-12-25).** Tid ha applicato il lotto: gli otto changeSet sono `EXECUTED` nel `databasechangelog` di
+dbdev e dello scratch (letto il 2026-12-25). I pgTAP sono verdi (esito riferito da Tid). La doc autogenerata è
+rigenerata da dbdev dopo l'apply: nascono le schede di `vendite.fn_tipo_eccezione_porta_prezzo` e di
+`vendite.trgfn_componenti_guard_riga_con_prezzo`, con le voci negli indici di `vendite`; cambiano le schede delle cinque
+funzioni riscritte e delle tre tabelle coi trigger toccati. Committato su richiesta di Tid insieme ai documenti di
+Q-S-13. Restano aperte le due domande di «Trovato e non toccato» e la richiesta al team BE (§7), che non bloccano.
+
+
 ## 7. Ricadute su BE e FE
 
 Le richieste fatte e i loro esiti sono nell'archivio: D-3, G-6, il giro 1b e le due segnalazioni dell'area C2
@@ -806,6 +911,17 @@ Restano:
   Da sapere: un test o uno script che scrive in `app.ruolo_applicativo` un valore che non è una veste ora riceve
   `E_SCRIPT_CHIAMATA_NON_VALIDA` alla prima lettura sotto RLS, dove prima vedeva zero righe. Il censimento dei
   valori scritti in `backend/` trova solo vesti vere e la stringa vuota;
+* **Q-S-11, una richiesta al team BE, non bloccante.** Il lato DB cambia per primo, e il backend di oggi continua a
+  funzionare: gli init rendono 0 come prima, e il BE non cambia l'articolo di una riga già creata. Il lato DB è applicato dal 2026-12-25:
+  1. rigenerare `backend/apps/core/services/error_policies_generated.py` e aggiungere il ripiego di
+     `E_DOC_COMPONENTE_RIGA_SENZA_PREZZO` in `backend/apps/core/services/error_messages_fallback.py`: «Su una riga di
+     adesione o di esclusione non si aggiungono componenti del kit.»;
+  2. niente sul frontend: il messaggio arriva dal catalogo, e nessun campo del form va evidenziato;
+  3. censire i lettori dei componenti dei documenti (`*_righe_componenti`, `offerte_commerciali_eccezioni_componenti`)
+     che contano su «il legame con la distinta è ancora in vigore»: una modifica del componente non lo garantisce più.
+
+  Da sapere, per chi un giorno farà cambiare l'articolo di una riga: l'unità si manda solo se l'operatore l'ha
+  scelta diversa; se non cambia, la riga prende quella base dell'articolo nuovo;
 * **I numeri di lunghezze diverse dopo un aumento delle cifre** hanno un brief loro,
   [brief-db-progressivo-numerico-sui-documenti](brief-db-progressivo-numerico-sui-documenti.md);
 * **Q-S-13, il censimento non trova chi accende l'interruttore.** Nel backend nessuno sceglie la password di un
@@ -815,6 +931,24 @@ Restano:
   amministratore. Resta `provision_utenti_sviluppo`, che genera le password degli utenti `dev.*`: il verbo lo
   rifiuta in PRODUZIONE, e quelle password finiscono nell'ambiente per gli accessi automatici, quindi accendere lì
   l'obbligo fermerebbe gli smoke. Niente è stato acceso.
+
+  **Chiusa senza codice (Tid, 2026-12-25).** La decisione del 2026-12-20 resta com'è, l'obbligo si accende
+  quando la password di una persona la imposta qualcun altro: quel gesto non esiste, quindi non c'è dove
+  accenderlo. Riletto sul codice anche il reset (`password_reset_views.py`): la password la sceglie la persona
+  dal link monouso, e la conferma spegne l'obbligo. Il meccanismo (flag, login, cancello degli obblighi, pagina
+  del cambio) resta pronto: chi costruirà un gesto che imposta la password di un altro lo accende lì, con
+  `script.fn_imposta_deve_cambiare_password`. Nessuna richiesta al team BE/FE.
+
+  Su richiesta di Tid è corretta, nello stesso giro, la documentazione che diceva il contrario o non lo diceva:
+  * `guide/risorse-umane-e-accessi`, «Cambio password obbligatorio»: la tabella dava l'accensione all'admin
+    «quando vuole forzare un cambio»; ora dice che nessun gesto lo accende, perché, e chi sceglie la password
+    caso per caso (utente nuovo, password dimenticata, iscrizione da sé, primo amministratore);
+  * `guide/architettura-multi-face-auth` §3 e `guide/sicurezza`, che prometteva il cambio «quando un
+    amministratore lo chiede»;
+  * `dbzero/config/manual/credenziali`, «Cosa azzera cosa»: il reset riuscito **spegne** l'obbligo (la cella
+    diceva «a cura del cambio password»); `dbzero/script/manual/fn_imposta_deve_cambiare_password`, il perché;
+  * `backend/core/manual/api_token_cambio_password`: diceva «lo accende l'invito operatore» e «al primo
+    accesso», falsi (doc del BE indietro, corretta da qui in sola documentazione).
 
 ## 8. Ciò che il giro 0 ha lasciato aperto
 

@@ -2,7 +2,7 @@
 
 ### Scopo
 
-Inizializza i componenti BoM CASO A per un'eccezione offerta commerciale composita. Modello unificato (rev 2026-05-27): tutti i componenti attivi e validi alla data entrano nell'inizializzazione, senza filtro sull'esposizione in fattura (allora il booleano `esposto_in_fattura`, dal 2026-10-01 `esposizione_in_fattura` a tre modi). Per ogni componente: se presente un override in `p_componenti_overrides`, usa quel prezzo; altrimenti chiama `fn_resolve_prezzo_listino_v2` con `p_articolo_padre_contesto = v_articolo_id` per attivare il pricing bundle — se il resolver fallisce (P0001), inserisce il componente a prezzo=0/MANUALE (fallback individuale). Idempotente. No-op se `quantita IS NULL` (eccezione a consumo senza quantità fissa) **o se `tipo_eccezione = 'ESCLUSIONE'`** (articolo escluso interamente: nessun prezzo, nessun componente).
+Inizializza i componenti BoM CASO A per un'eccezione offerta commerciale composita. Modello unificato (rev 2026-05-27): tutti i componenti attivi e validi alla data entrano nell'inizializzazione, senza filtro sull'esposizione in fattura (allora il booleano `esposto_in_fattura`, dal 2026-10-01 `esposizione_in_fattura` a tre modi). Per ogni componente: se presente un override in `p_componenti_overrides`, usa quel prezzo; altrimenti chiama `fn_resolve_prezzo_listino_v2` con `p_articolo_padre_contesto = v_articolo_id` per attivare il pricing bundle — se il resolver fallisce (P0001), inserisce il componente a prezzo=0/MANUALE (fallback individuale). Idempotente. No-op se `quantita IS NULL` (eccezione a consumo senza quantità fissa) **o se la riga non porta un prezzo proprio** (`ADESIONE` ed `ESCLUSIONE`: nessun prezzo, nessun componente; lo dice [vendite.fn_tipo_eccezione_porta_prezzo](/dbzero/vendite/funzioni/fn_tipo_eccezione_porta_prezzo)).
 
 > **Vedi anche**
 >
@@ -35,7 +35,7 @@ vendite.fn_offerta_eccezione_componenti_init(
 | `p_eccezione_id` | `bigint` | Sì, `> 0` | ID dell'eccezione offerta padre. Guard raise `E_PARAMETRO_INVALIDO` se NULL o ≤ 0. |
 | `p_emittente_sr_id` | `bigint` | Sì, `> 0` | `soggetto_ruolo_id` dell'emittente fiscale. Passato al resolver. |
 | `p_data_riferimento` | `date` | Sì | Data di riferimento per resolver e validazione BoM. Di norma `COALESCE(offerta.validita_dal, CURRENT_DATE)`. |
-| `p_componenti_overrides` | `jsonb` | No | Mappa `{"<componente_id>": <prezzo_numeric>}`. Chiave = `componente_id::text` (UUID dell'articolo figlio), allineata al FE `ComponentiDialog`. Override = 0 → raise `E_PARAMETRO_INVALIDO` **solo** sui componenti obbligatori. |
+| `p_componenti_overrides` | `jsonb` | No | Mappa `{"<componente_id>": <prezzo_numeric>}`. Chiave = `componente_id::text` (UUID dell'articolo figlio), allineata al FE `ComponentiDialog`. Override = 0 → raise `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` **solo** sui componenti obbligatori. |
 
 ## Output
 
@@ -43,7 +43,7 @@ vendite.fn_offerta_eccezione_componenti_init(
 
 | Valore | Significato |
 |---|---|
-| `0` | No-op: articolo non composito, `tipo_eccezione = 'ESCLUSIONE'`, componenti già presenti, oppure `quantita IS NULL`. |
+| `0` | No-op: articolo non composito, `tipo_eccezione` `ADESIONE` o `ESCLUSIONE`, componenti già presenti, oppure `quantita IS NULL`. |
 | `> 0` | Componenti inseriti. Può includere componenti con prezzo=0/MANUALE (fallback resolver). |
 
 ## Logica
@@ -51,12 +51,12 @@ vendite.fn_offerta_eccezione_componenti_init(
 1. **Guard input** — valida `p_eccezione_id` e `p_emittente_sr_id`.
 2. **Lettura eccezione padre** — legge `articolo_id`, `uom_operativa_id`, `quantita`, `offerta_id`, `tipo_eccezione` da `offerte_commerciali_eccezioni`.
 3. **No-op CASO B** — se `articoli.is_composito = FALSE`, ritorna 0.
-4. **No-op ESCLUSIONE (guard difensivo)** — se `tipo_eccezione = 'ESCLUSIONE'`, ritorna 0. Un'eccezione di esclusione rimuove l'articolo per intero: per il CHECK `chk_offerte_eccezioni_prezzo_per_tipo_eccezione` il prezzo padre deve restare NULL, quindi non vanno creati componenti. Inizializzarli scatenerebbe il ricalcolo del prezzo padre (`_z90_ricalcola_padre → SUM(figli)`) in violazione del CHECK. Vedi [§nota sul modello](#modello-esclusione-nessun-componente).
+4. **No-op senza prezzo proprio** — se `tipo_eccezione` è `ADESIONE` o `ESCLUSIONE` (`vendite.fn_tipo_eccezione_porta_prezzo` falso), ritorna 0. Una riga di adesione prende prezzo e componenti dal listino. Un'eccezione di esclusione rimuove l'articolo per intero: per il CHECK `chk_offerte_eccezioni_prezzo_per_tipo_eccezione` il prezzo padre deve restare NULL, quindi non vanno creati componenti. Inizializzarli scatenerebbe il ricalcolo del prezzo padre (`_z90_ricalcola_padre → SUM(figli)`) in violazione del CHECK. Vedi [§nota sul modello](#modello-esclusione-nessun-componente).
 5. **No-op quantita NULL** — se `offerte_commerciali_eccezioni.quantita IS NULL` (eccezione a consumo), ritorna 0. Non è possibile calcolare `coeff_qta × NULL`.
 6. **Idempotenza** — se esistono già righe in `offerte_commerciali_eccezioni_componenti`, ritorna 0.
 7. **Lettura parametri offerta** — `billing_account_id`, `utility_id`, `istanza_utility_id` da `offerte_commerciali`.
 8. **Loop per-componente** — itera sulla distinta a `p_data_riferimento`, letta da `catalogo.fn_distinta_alla_data` (legami attivi e in vigore quel giorno) (tutti i componenti, **senza** filtro sull'esposizione in fattura):
-   - **Path override**: se `p_componenti_overrides ? componente_id::text` → prezzo = valore della mappa, `origine_prezzo = 'MANUALE'`. Override = 0 → raise `E_PARAMETRO_INVALIDO` solo sui componenti obbligatori.
+   - **Path override**: se `p_componenti_overrides ? componente_id::text` → prezzo = valore della mappa, `origine_prezzo = 'MANUALE'`. Override = 0 → raise `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` solo sui componenti obbligatori.
    - **Path resolver**: chiama `fn_resolve_prezzo_listino_v2` con `p_articolo_padre_contesto := v_articolo_id`. Se esiste una riga in `listini_righe_componenti` per (listino_versione, padre, figlio, data), ritorna `origine = 'LISTINO_BUNDLE'`.
    - **Fallback individuale P0001**: se il resolver fallisce per un componente, inserisce prezzo=0, `origine_prezzo='MANUALE'`, `prezzo_resolver_context.error = 'resolver_not_found'`. Gli altri componenti non sono influenzati.
 9. **INSERT componente** — `attivo = TRUE` per tutti (BoM = documento immutabile). `prezzo_unitario` NOT NULL sempre.
@@ -69,8 +69,8 @@ vendite.fn_offerta_eccezione_componenti_init(
 | Input padre | `p_riga_id → contratti_righe` | `p_eccezione_id → offerte_commerciali_eccezioni` |
 | Filtro BoM | tutti i componenti attivi (modello unificato) | tutti i componenti attivi (modello unificato, rev 2026-05-27) |
 | Override key | `componente_id::text` | `componente_id::text` |
-| Guard ESCLUSIONE | ✅ no-op `RETURN 0` | ✅ no-op `RETURN 0` |
-| Fallback resolver | raise `E_DOC_COMPONENTE_LISTINO_MANCANTE` | **fallback individuale** prezzo=0/MANUALE |
+| Guard ADESIONE ed ESCLUSIONE | ✅ no-op `RETURN 0` | ✅ no-op `RETURN 0` |
+| Fallback resolver | l'errore del resolver, col suo codice | **fallback individuale** prezzo=0/MANUALE |
 | Check BoM vuota | raise `E_DOC_COMPOSITO_BOM_VUOTA` | raise `E_DOC_COMPOSITO_BOM_VUOTA` |
 
 ## `prezzo_resolver_context` JSONB
@@ -130,7 +130,9 @@ Struttura fallback resolver (P0001):
 
 | Codice | Quando |
 |---|---|
-| `E_PARAMETRO_INVALIDO` | `p_eccezione_id`/`p_emittente_sr_id` NULL/≤0; eccezione non trovata; override = 0 su componente obbligatorio |
+| `E_PARAMETRO_INVALIDO` | `p_eccezione_id`/`p_emittente_sr_id` NULL/≤0 |
+| `E_OFFERTA_ECCEZIONE_NON_TROVATA` | Eccezione non trovata |
+| `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` | Override = 0 su componente obbligatorio |
 | `E_DOC_COMPOSITO_BOM_VUOTA` | Articolo composito (non escluso, con quantità) senza componenti attivi e validi alla data |
 
 ## Modello ESCLUSIONE: nessun componente
@@ -140,13 +142,17 @@ Sull'eccezione commerciale `tipo_eccezione` governa il prezzo della riga padre
 
 - **OVERRIDE / AGGIUNTA** → l'articolo **ha un prezzo** (`prezzo_unitario NOT NULL`);
 - **ESCLUSIONE** → l'articolo è **escluso interamente**, **non ha prezzo**
-  (`prezzo_unitario IS NULL`).
+  (`prezzo_unitario IS NULL`);
+- **ADESIONE** → l'articolo si vende al prezzo del listino, **non ha un prezzo proprio**
+  (`prezzo_unitario IS NULL`), e i suoi componenti sono quelli del listino.
 
 Per coerenza con questo invariante, **un'eccezione ESCLUSIONE non ha componenti
 BoM**: non ha senso negoziare il prezzo dei pezzi di qualcosa che stai togliendo.
 Il guard al passo 4 è la rete di sicurezza a DB (single source of truth): rende la
 funzione corretta per qualunque chiamante (BE, FE, script, fix dati), anche se
-oggi BE e FE già saltano l'auto-init per le ESCLUSIONI. Specchio simmetrico in
+oggi BE e FE già saltano l'auto-init per le ESCLUSIONI. Lo stesso vale per l'ADESIONE. Chi scrive il
+componente senza passare dall'init lo ferma la tabella, con `E_DOC_COMPONENTE_RIGA_SENZA_PREZZO`
+([vendite.trgfn_componenti_guard_riga_con_prezzo](/dbzero/vendite/funzioni/trgfn_componenti_guard_riga_con_prezzo)). Specchio simmetrico in
 [`fn_contratto_riga_componenti_init`](/dbzero/vendite/funzioni/fn_contratto_riga_componenti_init).
 
 ## Note operative
