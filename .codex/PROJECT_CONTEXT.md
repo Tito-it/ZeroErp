@@ -212,8 +212,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   due domande a Tid nate da Q-S-11 (§5.6).
 - 📝 **I rifiuti che parlano di un'altra azienda** (`work-in-progress/brief-db-be-fe-messaggi-cross-azienda.md`): la regola è
   decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5) e il lato DB è applicato, `20261226-66 … -77` e
-  due CSV (§4.1). Il BE/FE è chiuso (§5.1, §5.3), resta la finestra a video. Riparte il DB con §6: due
-  vincoli senza un guard che li spieghi, e una frase del catalogo.
+  due CSV (§4.1). Il BE/FE di §5 è chiuso. Riparte il DB con §7 (classe B, D-MC-4: il `SUPER_ADMIN`
+  chiude un legame di distinta coi prezzi di tutti gli emittenti, restando sul suo), poi con §6: due vincoli senza un guard che li
+  spieghi, e una frase del catalogo.
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 

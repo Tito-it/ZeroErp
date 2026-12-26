@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte: DB**, con le richieste di §6. La metà BE/FE di §5 è scritta, verificata e committata (2026-12-26, §5.1, §5.3).
+**Riparte: DB**, prima con §7 (classe B: il `SUPER_ADMIN` non può chiudere un legame di distinta), poi con §6. La metà BE/FE di §5 è scritta, verificata e committata (2026-12-26, §5.1, §5.3).
 Il primo giro DB è chiuso: `20261226-66 … -77` e i CSV applicati (§4.1).
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -16,10 +16,14 @@ Il primo giro DB è chiuso: `20261226-66 … -77` e i CSV applicati (§4.1).
 | 4a | ✅ | policy, ripieghi, frasi a video, test, pagine API; il censimento dei messaggi scritti fuori dal DB (2026-12-26) | §5.1, §5.2 | — |
 | 4b | ✅ | `/verifica` in una sessione nuova (2026-12-26) | §5.3 | — |
 | 4c | ✅ | il commit (2026-12-26) | §5.1 | — |
-| 4d | Tid | a video la finestra di chiusura del legame | §5.1 | — |
+| 4d | ✅ | a video la chiusura di un legame: la finestra non si raggiunge, il rimedio della frase è impossibile. D-MC-4 decisa (Tid, 2026-12-26) | §7 | — |
+| 5a | DB | il `SUPER_ADMIN` chiude un legame coi prezzi di tutti gli emittenti, restando sul suo | §7.2 | — |
+| 5b | BE/FE | la finestra dice l'emittente di ogni prezzo; via la frase col rimedio impossibile | §7.3 | 5a |
+| 5c | Tid | a video la finestra | §7.3 | 5b |
+| 5d | BE/FE | il rimedio di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`: provare quale funziona | §7.4 | — |
 | 5 | DB | i due vincoli che il DB non spiega: il conto già presente sull'istanza, il punto di prelievo occupato; la soluzione di `E_CODA_CHIAVE_ALTRUI` (non bloccante) | §6 | — |
 | 6 | BE/FE | policy e ripieghi dei codici nuovi; via la voce `uq_billing_instance_utility` da `clienti_service.py` | §6 | 5 |
-| 7 | Tid | archiviazione | — | 4d, 6 |
+| 7 | Tid | archiviazione | — | 5c, 5d, 6 |
 
 **Decisioni aperte di Tid:** nessuna.
 **Da committare:** niente.
@@ -141,6 +145,8 @@ usarlo anche per rifiuti che hanno un motivo proprio, cioè nascondere all'opera
   non dicono quale, quanti o che cosa di preciso; `E_STATO_CLIENTE_FORNITURA_IN_USO` ed `E_TITOLO_IVA_AMMISSIONE_IN_USO` parlano di una
   voce di configurazione, non di un soggetto. Proposta: conformi, restano così.
 
+**Presa dopo, sullo stesso tema:** D-MC-4, il `SUPER_ADMIN` e la chiusura di un legame (§7.1).
+
 ## 4. L'allineamento lato DB
 
 ### 4.1 Il giro del 2026-12-26: applicato
@@ -246,7 +252,7 @@ frontend (il codice generico chiede la chiave di `brief-be-fe-db-verifica-sicure
 * Le policy rigenerate: cambiano solo i commenti di tredici codici, nessuna classe. La policy, il ripiego e la chiave del codice
   neutro c'erano già.
 * La finestra di chiusura del legame elenca le righe che riceve: via `nascosti`, la chiave `fuori_perimetro` e il caso nello spec.
-* Riscritte `prezzi_altre_aziende` (ora la legge solo il `SUPER_ADMIN` con un'azienda di lavoro: gli si dice di togliere la scelta) e
+* ⚠️ **Superato da §7.** Riscritte `prezzi_altre_aziende` (ora la legge solo il `SUPER_ADMIN` con un'azienda di lavoro: gli si dice di togliere la scelta) e
   `verifica_reason.senza_conto_azienda`, in italiano e in inglese, coi ripieghi dei due codici.
 * I tre motivi di `correzione_id_fiscale_reason` **restano**: `documento_fiscale` e `gerarchia_conti` arrivano solo su dati
   visibili, `altra_azienda` solo a un processo. Le frasi sono quelle del catalogo.
@@ -301,3 +307,56 @@ scritture concorrenti (la forma di `trgfn_conti_legami_guard_predefinito`).
 
 **Cambia per primo il DB.** Coi guard il codice arriva da sé. Poi il BE rigenera le policy, scrive i ripieghi, toglie la voce
 `uq_billing_instance_utility` da `clienti_service.py` e adegua il suo test in `test_clienti_service.py` e la riga di `api_clienti.md`.
+
+## 7. Il `SUPER_ADMIN` chiude un legame coi prezzi di tutti gli emittenti
+
+**Il difetto (classe B, trovato a video da Tid il 2026-12-26).** Con un emittente scelto, un legame che ha prezzi bundle anche nel
+listino di un altro si ferma con `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`, che dice di togliere la scelta. Ma senza scelta la lista
+degli articoli e la distinta non si aprono: `catalogo.articoli` e `catalogo.articolo_componenti` hanno il cancello di perimetro
+(`perimetro_emittente = t`, `multi_emittente = f`), ed è voluto. Dall'interfaccia quel legame non lo chiude nessuno.
+
+Il verbo invece lo farebbe: chiamato da `SUPER_ADMIN` senza scelta, in transazione annullata, chiede la conferma e poi chiude il legame
+e i suoi prezzi (2026-12-26, `ART 100` in `ART-COMP-001`, 13 prezzi in 5 versioni).
+
+### 7.1 D-MC-4 (Tid, 2026-12-26)
+
+Il `SUPER_ADMIN` chiude il legame **restando sul suo emittente**: la finestra gli elenca i prezzi di tutti gli emittenti, ognuno col
+suo, e lui conferma. Il cancello delle liste resta com'è. Per l'operatore non cambia niente: legge
+`E_MODIFICA_RISERVATA_AMMINISTRATORE`, e le righe degli altri non gli arrivano.
+
+È un'eccezione alla regola «con un'azienda scelta si lavora solo su quella» (guida permessi §7.1, ramo 2). Vale **solo per questo
+verbo**: il perimetro (`script.fn_get_emittenti_scope_pk_ids`) non si tocca.
+
+Scartate: aprire articoli e distinta con «Tutti gli emittenti» (riapre ciò che era stato chiuso apposta); cambiare solo la frase (il
+legame resterebbe senza un modo per chiuderlo).
+
+### 7.2 Richiesta al DB
+
+1. **La lettura** (`vendite.fn_prezzi_legame_oltre_la_fine`): al `SUPER_ADMIN` rende le righe di tutti i listini, qualunque sia la
+   scelta. In più l'emittente di ogni listino, da mostrare: id e ragione sociale, dalla sede che il DB usa già per il nome. Il codice del listino
+   non basta a distinguerli. `nel_perimetro`, oggi sempre vero, torni a dire se la riga è dell'emittente scelto, oppure si ritiri: lo
+   decide il DB.
+2. **Il conteggio** (`vendite.fn_prezzi_legame_fuori_perimetro_conta`): zero per il `SUPER_ADMIN`. Lettura e conteggio restano
+   complementari, quindi la condizione «vede tutti i listini» va scritta in un posto solo.
+3. **La check e il verbo** seguono da sé. Da provare coi pgTAP, con un `SUPER_ADMIN` che ha scelto un emittente:
+   * `E_BOM_CHIUSURA_CON_PREZZI` conta i prezzi di tutti gli emittenti, e la conferma con quel numero li chiude;
+   * i prezzi di una bozza altrui che cominciano dopo la fine si tolgono;
+   * un prezzo altrui con esito `BLOCCA` dà `E_BOM_CHIUSURA_PRIMA_DEI_PREZZI` con la prima fine ammessa;
+   * nessun trigger o policy delle righe di listino ferma la scrittura sull'altro emittente;
+   * l'operatore legge ancora il codice generico, e non riceve righe altrui.
+4. **`E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`**: dopo il punto 2 resta ai soli processi. Il DB dica se si ritira o se resta; se resta, la
+   soluzione non dica di togliere la scelta.
+5. **Le guide**: `architettura-permessi-e-autorizzazioni` §6.5 («Chi la fa») e §7.1, `distinta-dei-kit` §4.3. Dicono l'eccezione e perché c'è.
+
+### 7.3 Poi il BE/FE
+
+* `ChiusuraLegamePrezziDialog`: l'emittente su ogni riga, e nello spec il caso con due emittenti.
+* Via `prezzi_altre_aziende` (it, en) e il ripiego del codice, se il DB lo ritira; altrimenti la frase nuova. Policy rigenerate.
+* `api_catalogo.md` §4.5.1 e §4.5.2, e il commento di `fn_get_chiusura_componente` nel repository.
+* A video (Tid): con un emittente scelto, `ART 100` in `ART-COMP-001`. La finestra si apre ed elenca anche i prezzi degli altri emittenti.
+
+### 7.4 Lo stesso consiglio altrove
+
+`E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` dice anch'esso di togliere la scelta, e anche `anagrafiche.soggetti` ha il cancello. Qui
+forse basta un rimedio diverso: scegliere l'emittente che ha il titolo, chiuderlo, tornare indietro. **Non provato**: il BE/FE lo prova, e
+se funziona scrive qui la frase da chiedere al DB (e corregge `titoli_iva_altri_emittenti`); se non funziona, è un caso da portare a Tid.
