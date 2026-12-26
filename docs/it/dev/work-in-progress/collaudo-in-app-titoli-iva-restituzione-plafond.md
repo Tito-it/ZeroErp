@@ -1,6 +1,6 @@
 # Collaudo in-app · Titoli IVA: la nota di credito restituisce il plafond
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 > **Cos'è.** Il copione della validazione a video della restituzione del plafond: si tiene
 > aperto accanto all'applicazione e si spunta, dall'alto in basso. Non è il piano: il
@@ -134,6 +134,28 @@ vuole un **secondo cliente** con un titolo nuovo, mai consumato, costruito come 
 
 ---
 
+## 7-bis. Il cambio di natura col titolo di un'altra azienda (facoltativo)
+
+Viene da [brief-db-be-fe-messaggi-cross-azienda.md](brief-db-be-fe-messaggi-cross-azienda.md) §9.2: la regola è provata
+sul database (9 controlli su 9, 2026-12-26), a video si guarda **la frase** e che il rimedio che dà si possa fare.
+
+⚠️ **Qui serve il `SUPER_ADMIN`**, al contrario del resto del copione: il motivo lo legge solo lui, con un'azienda di
+lavoro scelta. Il soggetto deve vedersi da due aziende, **A** e **B**: per esempio cliente di tutte e due. Il titolo dei
+§1-§6 va bene se quel soggetto ha un ruolo anche presso un'altra azienda; altrimenti se ne costruisce uno come nel §0.
+La natura da proporre è una che **non ammette** quel tipo di titolo, nella stessa famiglia (una società che diventa ente
+non si può: la famiglia cambia e parla un altro motivo).
+
+| | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- |
+| **7b.1** | Da `SUPER_ADMIN` scegli l'azienda **A**, quella a cui il titolo **non** è stato presentato. Apri il soggetto e la tendina delle nature | La natura che non ammette il titolo è spenta, e il motivo dice di **scegliere l'azienda a cui i titoli sono stati presentati**, chiuderli e tornare. Non dice più «togli la scelta dell'azienda» | La frase di prima = il frontend non è aggiornato. Un motivo generico («rivolgiti a un amministratore») = la sessione non è di un `SUPER_ADMIN` |
+| **7b.2** | Scegli l'azienda **B**, apri lo stesso soggetto → «Gestisci titoli IVA» → chiudi il titolo con una data di fine validità passata | Il titolo si vede e si chiude | Non si vede = il soggetto non è di B, o il titolo è di una terza azienda |
+| **7b.3** | Torna sull'azienda **A**, riapri la tendina delle nature e cambia la natura | La natura ora è accesa e il cambio passa | Ancora spenta con lo stesso motivo = c'è un altro titolo in vigore, presso un'altra azienda ancora |
+
+⚠️ Se il salvataggio viene rifiutato dal database invece che dalla tendina, la riga della soluzione sotto il messaggio dice
+ancora di togliere la scelta dell'azienda finché il DB non chiude il §9.3 di quel brief: è noto, non è un difetto nuovo.
+
+---
+
 ## 8. 🔴 I punti già noti, da non scambiare per difetti
 
 | | Cosa | Dove sta scritto |
@@ -150,3 +172,4 @@ vuole un **secondo cliente** con un titolo nuovo, mai consumato, costruito come 
 | Data | Cosa |
 | --- | --- |
 | **2026-12-02** | ✏️ Stesura, dal punto 7 del §6 del brief (fattura con merce e sconto, una nota su una riga, una seconda nota che non restituisce oltre), estesa ai lettori censiti nel §6.1 (titoli eccedenti, registro, annullo) e al campo dell'ambito (D-T10-7). Dati di partenza letti su `dbdev`: nessun titolo IVA. Tutto a codice, **niente visto a video** |
+| **2026-12-26** | ➕ §7-bis, il cambio di natura col titolo di un'altra azienda: la frase e il rimedio del `SUPER_ADMIN`, da `brief-db-be-fe-messaggi-cross-azienda` §9.2. Provato sul database, **niente visto a video** |

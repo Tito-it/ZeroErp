@@ -417,13 +417,14 @@ class ClientiService:
                         istanza=istanza_nuova,
                     ),
                     {
-                        # Su un'istanza esistente la utility puo' avere gia' il
-                        # suo BA (la coppia ne ha uno): allora il cliente si
-                        # aggancia a quello, che il chiamante deve indicare.
-                        "uq_billing_instance_utility": (
-                            "L'istanza ha gia' il billing account di questa utility: "
-                            "indicarlo invece di crearne uno nuovo."
-                        ),
+                        # ⛔ `uq_billing_instance_utility` NON si traduce qui
+                        #    (2026-12-26, brief-db-be-fe-messaggi-cross-azienda
+                        #    §8.4): il conto gia' presente sull'istanza lo dice
+                        #    il guard del DB, `E_ISTANZA_CONTO_GIA_PRESENTE`, e
+                        #    se il conto e' di un'azienda che chi agisce non
+                        #    vede il motivo e' generico. Una frase scritta qui
+                        #    rivelerebbe quel conto. Il vincolo resta per due
+                        #    scritture contemporanee, col suo errore.
                         # Un cliente per billing account (R-8 di
                         # brief-db-istanza-nasce-col-ba): il campo e' il BA
                         # scelto dall'operatore; quando il BA nasce qui non
@@ -449,8 +450,8 @@ class ClientiService:
     # Scopo: Valida istanza pre-esistente: deve esistere e appartenere al soggetto.
     #        La utility non e' dell'istanza ma del suo billing account (un'istanza
     #        ne ha uno per utility): la coppia la controlla
-    #        `_validate_billing_account`, o il vincolo `uq_billing_instance_utility`
-    #        quando il BA si crea qui.
+    #        `_validate_billing_account`, o il guard del DB
+    #        (`E_ISTANZA_CONTO_GIA_PRESENTE`) quando il BA si crea qui.
     def _validate_istanza(self, istanza_utility_id: int, soggetto_id: str) -> int:
         istanza = self._repo.get_istanza(istanza_utility_id)
         ErrorManager.require(istanza is not None, code=E_ANAG_NOT_FOUND,

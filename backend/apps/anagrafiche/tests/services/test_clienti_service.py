@@ -23,7 +23,6 @@ Indice test eseguiti:
  9) test_crea_cliente_istanza_soggetto_mismatch — istanza di altro soggetto → errore
 10) test_crea_cliente_ba_istanza_mismatch — BA di altra istanza → errore
 10b) test_crea_cliente_ba_altra_utility — BA di altra utility → errore
-10c) test_crea_cliente_coppia_con_ba_esistente — la coppia ha gia' il BA → E_ANAG_DUPLICATO
 11) test_crea_cliente_missing_soggetto — soggetto_id mancante → errore
 12) test_crea_cliente_missing_utility — utility_id mancante → errore
 13) test_crea_cliente_utility_non_trovata — utility inesistente → errore
@@ -443,19 +442,9 @@ class TestCreaClienteValidazione(TestCase):
         self.assertIn("utility", ctx.exception.message)
         repo.crea_cliente.assert_not_called()
 
-    @patch(CLI_REPO, autospec=True)
-    def test_crea_cliente_coppia_con_ba_esistente(self, mock_repo):
-        """Istanza esistente la cui utility ha gia' il suo BA, senza indicarlo:
-        uq_billing_instance_utility → E_ANAG_DUPLICATO, non un 500."""
-        repo = mock_repo.return_value
-        repo.get_utility.return_value = _utility_gas()
-        repo.get_istanza.return_value = _istanza()
-        repo.crea_cliente.side_effect = IntegrityError("uq_billing_instance_utility")
-        from apps.anagrafiche.services.clienti_service import ClientiService
-        with self.assertRaises(ServiceError) as ctx:
-            ClientiService().crea_cliente(
-                _base_payload(utility_id=1, istanza_utility_id=100))
-        self.assertEqual(ctx.exception.code, "E_ANAG_DUPLICATO")
+    # ⛔ Il conto gia' presente sull'istanza NON ha piu' un test qui
+    #    (2026-12-26): lo dice il guard del DB, `E_ISTANZA_CONTO_GIA_PRESENTE`,
+    #    e il trasporto lo prova `tests/db/test_istanza_fittizia_una_utility_db.py`.
 
 
 # =================================================================

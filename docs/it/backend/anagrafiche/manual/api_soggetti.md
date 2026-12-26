@@ -1559,7 +1559,7 @@ I motivi possibili, nell'ordine in cui la funzione li valuta:
 | `E_CAMBIO_NATURA_PIVA_NON_APPLICABILE` | P.IVA proposta su una natura che non ne ha |
 | `E_CLIENTE_PA_NON_AMMESSO` · `E_SPLIT_PAYMENT_NON_AMMESSO` | Flag proposto a `S` dove la natura non lo ammette |
 | `E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI` | Titoli IVA vigenti, visibili a chi agisce, non ammessi dalla natura nuova |
-| `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` | Come sopra, ma di altri emittenti (non visibili per RLS). Lo legge solo il `SUPER_ADMIN` che ha scelto un'azienda di lavoro: toglie la scelta e chiude i titoli |
+| `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` | Come sopra, ma di altri emittenti (non visibili per RLS). Lo legge solo il `SUPER_ADMIN` che ha scelto un'azienda di lavoro: sceglie l'azienda a cui i titoli sono stati presentati, li chiude, torna a quella di prima e cambia la natura. Togliere la scelta non serve: senza un'azienda di lavoro la lista dei soggetti non si apre |
 | `E_CAMBIO_NATURA_CON_DATI_SOCIETARI` | Il soggetto ha i dati societari e la natura nuova non li prevede: si eliminano prima (§14) |
 | `E_CAMBIO_NATURA_INDIRIZZI_NON_AMMESSI` | Indirizzi di un tipo che la natura nuova non ammette |
 | `E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI` | Indirizzi di un ruolo del soggetto, di un tipo che la natura nuova non ammette: si eliminano dal ruolo prima (`dettaglio.indirizzi` quanti, `dettaglio.ruolo` il ruolo). Se il ruolo è di un'azienda che chi agisce non vede, lo legge solo il `SUPER_ADMIN` |

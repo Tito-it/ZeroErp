@@ -212,7 +212,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5) e il lato DB è applicato, `20261226-66 … -77` e
   due CSV (§4.1). Il BE/FE di §5 è chiuso. Il secondo giro DB (§8: il `SUPER_ADMIN` chiude un legame di distinta coi prezzi di
   tutti gli emittenti, D-MC-4, e due guard davanti a due vincoli muti) è applicato, `20261226-85 … -88` e due
-  CSV. Riparte il BE/FE (§8.4).
+  CSV. Il BE/FE che ne segue è scritto, rivisto e visto a video (§9, 2026-12-26), committato. Resta al DB la soluzione di un
+  messaggio (§9.3): poi archivia la sessione DB, senza tornare al BE/FE.
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 
@@ -226,7 +227,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   ritirato il 2026-12-04: va riallineato sulla veste `CLIENTE` prima di eseguirlo.
 - ⏳ **Listini e prezzi**: i kit, la richiesta e l'approvazione di un prezzo, la sola lettura, i prezzi bloccati
   (`work-in-progress/collaudo-in-app-listini-e-prezzi.md`).
-- ⏳ **Titoli IVA**: la nota di credito che rende il plafond
+- ⏳ **Titoli IVA**: la nota di credito che rende il plafond; in più il cambio di natura col titolo di un'altra azienda (§7-bis)
   (`work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md`).
 
 **Fermi o non iniziati**

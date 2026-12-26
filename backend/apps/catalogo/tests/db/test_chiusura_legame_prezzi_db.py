@@ -118,6 +118,9 @@ class ChiusuraLegamePrezziDbTests(unittest.TestCase):
         riga = dati["righe"][0]
         self.assertEqual(riga["esito"], "CHIUDE")
         self.assertTrue(riga["nel_perimetro"])
+        # L'azienda del listino, che la finestra scrive su ogni riga (D-MC-4).
+        self.assertIsNotNone(riga["emittente_soggetto_ruolo_id"])
+        self.assertTrue(riga["emittente_ragione_sociale"])
         self.assertEqual(riga["prezzo"], Decimal("11"))
         self.assertEqual(riga["importo_per_kit"], Decimal("22"))
 
