@@ -162,7 +162,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     #    legame coi prezzi bundle. Il catalogo porta componente, kit e numeri
     #    con dei `%s`; qui la regola senza argomenti.
     "E_BOM_CHIUSURA_CON_PREZZI": "Chiudendo il componente si chiudono anche dei prezzi bundle nei listini: da quella data il prezzo del kit non comprende piu' il componente. Serve una conferma.",
-    "E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE": "Il componente ha prezzi bundle in listini che non puoi vedere: il legame non si chiude finche' quei prezzi restano aperti.",
+    "E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE": "Il componente ha prezzi bundle in listini di altre aziende: con un'azienda di lavoro scelta il legame non si chiude.",
     "E_BOM_CHIUSURA_PRIMA_DEI_PREZZI": "Il componente ha prezzi bundle in listini gia' attivi che cominciano dopo questa data: scegliere una fine del legame da quel giorno in poi.",
     # Brief-db-revisione-catalogo, giro 1 (2026-11-09): la fine di un legame.
     #    Il catalogo porta la data con un `%s`; qui la frase senza argomenti.
@@ -229,7 +229,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
         "La riga della coda sta ancora lavorando: si mette via solo quando ha "
         "finito."
     ),
-    "E_CODA_CHIAVE_ALTRUI": "Un lavoro con la stessa chiave è già in coda per un'altra azienda.",
+    "E_CODA_CHIAVE_ALTRUI": "Il lavoro non è stato accodato: la sua chiave è già in uso.",
     "E_CODA_HANDLER_NON_REGISTRATO": "Tipo di lavoro non cablato nel sistema.",
     "E_CODA_IDENTITA_NON_ATTIVA": "Identità operatore non più attiva: lavoro non eseguibile.",
     "E_CODA_JOB_STANTIO": "Esecuzione interrotta (worker morto o kill): recuperata dal reaper.",
@@ -1630,7 +1630,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_SOGGETTO_RUOLO_SOGGETTO_IMMUTABILE": "Un ruolo appartiene per sempre al suo soggetto: se e' sul soggetto sbagliato si ritira e si ricrea.",
     "E_SOGGETTO_RUOLO_NON_TROVATO": "Il ruolo del soggetto non esiste.",
     "E_SOGGETTO_RUOLO_TIPO_IMMUTABILE": "Il tipo di un ruolo non si cambia.",
-    "E_SOGGETTO_VERIFICA_FUORI_AZIENDA": "Il soggetto non ha un conto con la tua azienda: lo verifica l'azienda che lo serve.",
+    "E_SOGGETTO_VERIFICA_FUORI_AZIENDA": "Il soggetto non ha un conto con la tua azienda: da qui non si verifica.",
     "E_SOGGETTO_VERIFICA_SOLO_DAL_VERBO": "Il segno «da verificare» di un soggetto si scrive solo dalla conferma dell'iscrizione e dalla verifica.",
     "E_SORGENTE_CON_RIGHE_EMESSE": "Il documento ha righe di commessa gia' emesse: non si puo' chiudere finche' ci sono. Si recuperano prima dalla dashboard di competenza, casella «Emesse non fatturate», col verbo «Riporta da emettere»; fatto questo il documento si chiude e il ritiro le prende insieme alle altre.",
     "E_SORG_CHIAVE_NON_CONFORME": "La provenienza non e' scritta con la chiave che il suo tipo richiede.",

@@ -21,8 +21,9 @@
 //    conferma. Se nel frattempo i prezzi sono spariti si legge ZERO, e la
 //    conferma ripete SENZA dichiarazione: il legame senza prezzi il DB lo
 //    chiude al primo colpo.
-// ⚠️ Un prezzo di un listino che l'operatore non vede arriva con
-//    `nel_perimetro = false` e nient'altro: si dice che c'e', non quale.
+// ⛔ Arrivano solo i prezzi che chi agisce vede (dal 2026-12-26). Quelli di
+//    un'altra azienda fermano la chiusura con `E_MODIFICA_RISERVATA_AMMINISTRATORE`,
+//    senza dire che ci sono (architettura-permessi-e-autorizzazioni §6.5).
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Message from 'primevue/message'
@@ -69,8 +70,6 @@ watch(() => props.domanda, async (domanda) => {
 
 const righe = computed(() => dati.value?.righe ?? [])
 const senzaPrezzi = computed(() => dati.value != null && dati.value.prezzi === 0)
-const nascosti = computed(() => righe.value.filter((r) => !r.nel_perimetro).length)
-const visibili = computed(() => righe.value.filter((r) => r.nel_perimetro))
 
 // Scopo: la riga di un prezzo: listino e versione (con lo stato), periodo,
 //        prezzo del componente e quanto pesa su un kit.
@@ -124,10 +123,9 @@ function onConferma() {
       <div v-if="righe.length" class="form-field">
         <label>{{ t('catalogo.chiusura_prezzi.prezzi') }}</label>
         <ul class="app-chiusura-prezzi-lista">
-          <li v-for="(r, i) in visibili" :key="r.riga_id ?? i">
+          <li v-for="r in righe" :key="r.riga_id">
             {{ descrizione(r) }} · <strong>{{ esito(r) }}</strong>
           </li>
-          <li v-if="nascosti">{{ t('catalogo.chiusura_prezzi.fuori_perimetro', { n: nascosti }) }}</li>
         </ul>
       </div>
 

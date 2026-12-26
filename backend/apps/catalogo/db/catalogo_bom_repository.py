@@ -173,8 +173,8 @@ class CatalogoBomRepository(RigheListaCompletaMixin):
     #        periodo, prezzo, `importo_per_kit` ed `esito` (CHIUDE, TOGLIE,
     #        BLOCCA), dal lettore del DB `vendite.fn_prezzi_legame_oltre_la_fine`.
     # ⭐ Il perimetro lo applica il lettore: un prezzo di un listino che chi
-    #    chiama non vede esce con `nel_perimetro = false` e le altre colonne
-    #    vuote. Si sa solo che c'e', e la chiusura lo rifiuta.
+    #    chiama non vede non esce, nemmeno come riga vuota (dal 2026-12-26).
+    #    La chiusura lo rifiuta lo stesso, con un motivo generico.
     # ⚠️ Il lettore e' di `vendite`, ma la domanda e' della distinta: sta qui,
     #    accanto al verbo che la conferma, e non in un repository dei listini.
     def prezzi_legame_oltre_la_fine(

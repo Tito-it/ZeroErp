@@ -2402,7 +2402,7 @@
         "iva_discordante": "Ha un'aliquota IVA diversa dal kit: i componenti hanno l'IVA del padre."
       },
       "azione_reason": {
-        "prezzi_altre_aziende": "Ha prezzi bundle in listini di altre aziende, che non puoi vedere: il legame non si chiude finché quei prezzi restano aperti.",
+        "prezzi_altre_aziende": "Ha prezzi bundle in listini di altre aziende: togli la scelta dell'azienda di lavoro, poi chiudi il legame.",
         "prezzi_dopo_la_fine": "Ha prezzi bundle in listini già attivi che cominciano dopo questa data: il legame si chiude al più presto dal loro inizio."
       }
     },
@@ -2413,7 +2413,6 @@
       "esito_chiude": "si chiude alla stessa data",
       "esito_toglie": "si toglie (bozza)",
       "esito_blocca": "impedisce la chiusura",
-      "fuori_perimetro": "{n} prezzi in listini che non puoi vedere",
       "nessun_prezzo": "Nel frattempo i prezzi bundle di questo componente non ci sono più: il legame si chiude senza toccare listini.",
       "spiegazione": "Un prezzo bundle vale solo finché il componente è nel kit: confermando, i prezzi elencati finiscono insieme al legame, e da quella data il prezzo del kit in quei listini non comprende più il componente."
     }
@@ -7087,7 +7086,7 @@
       "dati_societari_eliminati": "Dati societari eliminati.",
       "dati_societari_non_previsti": "La natura scelta non prevede i dati societari: vanno eliminati prima del cambio.",
       "verifica_reason": {
-        "senza_conto_azienda": "Il soggetto non ha un conto con la tua azienda: lo verifica l'azienda che lo serve."
+        "senza_conto_azienda": "Il soggetto non ha un conto con la tua azienda: da qui non si verifica."
       },
       "correzione_id_fiscale_reason": {
         "documento_fiscale": "L'identificativo fiscale è già su un documento fiscale: non si corregge più da qui. Se la fattura è ancora in bozza, rigenera il lotto e poi correggi; altrimenti chiedi a un amministratore del software.",

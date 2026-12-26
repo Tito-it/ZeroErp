@@ -2402,7 +2402,7 @@
         "iva_discordante": "Its VAT rate differs from the kit's: components carry the parent's VAT."
       },
       "azione_reason": {
-        "prezzi_altre_aziende": "It has bundle prices in other companies' price lists, which you cannot see: the link cannot be closed while those prices stay open.",
+        "prezzi_altre_aziende": "It has bundle prices in other companies' price lists: clear the working company selection, then close the link.",
         "prezzi_dopo_la_fine": "It has bundle prices in active price lists that start after this date: the link can be closed from their start at the earliest."
       }
     },
@@ -2413,7 +2413,6 @@
       "esito_chiude": "closes on the same date",
       "esito_toglie": "is removed (draft)",
       "esito_blocca": "prevents the closing",
-      "fuori_perimetro": "{n} prices in price lists you cannot see",
       "nessun_prezzo": "In the meantime this component's bundle prices are gone: the link closes without touching any price list.",
       "spiegazione": "A bundle price only applies while the component is in the kit: by confirming, the listed prices end together with the link, and from that date the kit price in those price lists no longer includes the component."
     }
@@ -7087,7 +7086,7 @@
       "dati_societari_eliminati": "Company data deleted.",
       "dati_societari_non_previsti": "The chosen legal nature has no company data: delete it before the change.",
       "verifica_reason": {
-        "senza_conto_azienda": "The party has no account with your company: it is verified by the company that serves it."
+        "senza_conto_azienda": "The party has no account with your company: it cannot be verified from here."
       },
       "correzione_id_fiscale_reason": {
         "documento_fiscale": "The tax identifier is already on a tax document: it can no longer be corrected from here. If the invoice is still a draft, regenerate the batch and then correct it; otherwise ask a software administrator.",
