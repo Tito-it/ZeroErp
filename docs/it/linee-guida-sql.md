@@ -3668,9 +3668,12 @@ gesto, senza quantificare ciò che è nascosto. Caso reale
 non si può annullare da qui: non è stato possibile ricostruirlo per intero.
 Segnala il reso.»*
 
-⭐ **E il `reason` in chiaro resta**, insieme ai numeri nel `dettaglio`: quella è
-la **diagnosi**, finisce in `dbops.error_log` ed è per chi può rimediare — che
-non è l'operatore. Si cambia il testo, non il codice.
+⛔ **Dal 2026-12-26 la regola vale anche per il codice, il `reason`, il `dettaglio` e i
+`valori`**, quando il motivo nasce da un dato di un'altra azienda: arrivano tutti al client, e un
+nome come `…_ALTRI_EMITTENTI` dice già ciò che la frase tace. La check passa il motivo completo a
+`script.fn_motivo_fuori_perimetro`, che lo rende intero al solo SUPER_ADMIN e ai processi, e generico
+agli altri ([Permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) §6.5). I motivi
+nati prima si allineano con `brief-db-be-fe-messaggi-cross-azienda`.
 
 ⚠️ Vale la pena sapere **quando scatta davvero**: una policy che pretende
 la veste `OPERATORE` rende **zero** ogni lettura senza `app.ruolo_applicativo`, quindi il motivo si accende su *tutte* le righe. Il caso più probabile non

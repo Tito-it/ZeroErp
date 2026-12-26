@@ -14,8 +14,9 @@ Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 … D-VS-14 il 
 | 3a | ✅ | la metà DB di S-2, S-10 e B-29: `20261224-84 … -92` e `20261225-10` applicati, pgTAP verdi, `/verifica-db` fatta, doc rigenerata (2026-12-25) | §6.8 … §6.10 | — |
 | 3b | ✅ | S-5 in RLS: `/verifica-db` fatta, `20261226-01 … -20` e i due CSV applicati, pgTAP verdi, doc rigenerata, commit (2026-12-26) | §6.13 | — |
 | 3f | ✅ | S-5 in RLS: il censimento dei lettori e i test sul database vero (2026-12-26). Ne esce la riga 3g | §6.14 | — |
-| 3g | DB | gli indirizzi mancanti del cambio di natura sono falsi su un ruolo cliente che chi chiede non vede | §6.14 | — |
-| 3e | DB | il nome dei file dei template (§6, punto 6) | §6 | — |
+| 3g | ✅ | D-VS-13 e D-VS-14: `20261226-42 … -47` applicati, `/verifica-db` fatta, pgTAP verdi, doc rigenerata, commit (2026-12-26) | §6.15 | — |
+| 3e | ✅ | il nome dei file dei template: `20261226-48`, applicato (2026-12-26) | §6.15 | — |
+| 3h | BE/FE | la chiave i18n, la policy e il ripiego del codice nuovo; il numero assente nel nome del file | §6.15 | — |
 | 3c | ✅ | L-1: `20261225-11 … -13` applicati, `/verifica-db` fatta, pgTAP verdi, doc rigenerata, commit (2026-12-25) | §6.12 | — |
 | 3d | ✅ | L-1: i quattro test scrivono i registri con la fixture del DB (2026-12-26); entrano in `Tito-dev` insieme al lavoro DB | §6.12 | — |
 | 4 | ✅ | S-2, B-29 e L-2 (D-VS-10), 2026-12-26 | §6.14 | — |
@@ -387,7 +388,7 @@ L'esito di ogni altro rilievo è nel §4.1.
 
 ---
 
-## 5. Decisioni di Tid (2026-12-25; D-VS-11 e D-VS-12 il 2026-12-26)
+## 5. Decisioni di Tid (2026-12-25; D-VS-11 … D-VS-14 il 2026-12-26)
 
 | # | Decisione | Rilievo |
 | --- | --- | --- |
@@ -402,6 +403,8 @@ L'esito di ogni altro rilievo è nel §4.1.
 | D-VS-9 | I registri di `dbops` sono in **sola lettura** per l'app, tranne le tabelle che scrive per mestiere; il `CHECK` di `dll_command` ammette un comando solo (§6.11) | L-1 |
 | D-VS-10 | Le rotte `job-runs` e `audit-log` sono riservate al **SUPER_ADMIN**. Rivede la scelta del 2026-07-21, che le apriva all'area `core` (§6.11) | L-2 |
 | D-VS-11 | La bolla **senza cliente** non può avere per destinatario il ruolo cliente di un'azienda che chi scrive non vede: il database la rifiuta (§6.13) | S-5 |
+| D-VS-13 | Il cambio di natura giudica gli indirizzi obbligatori dei **soli ruoli che chi agisce vede**; degli altri non dice niente (§6.14, §6.15) | S-5 |
+| D-VS-14 | Un dato di un'azienda che chi agisce non vede **ferma** il cambio, con un messaggio generico; il SUPER_ADMIN legge il motivo completo (§6.14, §6.15) | S-5 |
 | D-VS-12 | La storia degli indirizzi e dei conti di un ruolo la legge **solo chi non ha restrizioni**: la riga può essere di più aziende, e una versione ne congela una sola (§6.13) | S-5 |
 
 ---
@@ -434,7 +437,7 @@ Le decisioni sono prese (§5): la sessione DB può partire.
    già ridotto alla rete /64: nessuna firma cambia.
 5. ✅ applicata (§6.10). **B-29**: una lettura del solo blocco dell'amministratore per una credenziale, che il BE chiami al
    rinnovo sotto il lucchetto.
-6. **Dato di seed da guardare**: i `file_name_pattern` dei template non hanno il segnaposto del numero
+6. ✅ applicata (§6.15). **Dato di seed da guardare**: i `file_name_pattern` dei template non hanno il segnaposto del numero
    (`fattura-.pdf`, `ordine-.pdf`), quindi il file scaricato non porta il numero del documento.
 7. **Censimento dei lettori**, quando S-2 e S-5 cambiano una garanzia: l'elenco dei lettori lato
    BE lo fa il team BE all'arrivo del giro.
@@ -893,6 +896,85 @@ gli stessi mondi e vanno in deadlock. Il drawer è collaudato a video (Tid, 2026
 dalla tendina lasciava attivo il Salva, e la soglia andava all'utente scelto prima, o a chi amministra. `OperatoreLookup`
 ora dichiara la scelta in sospeso (`v-model:in-sospeso`), e il drawer ferma salvataggio e rimozione. Aggiunte le etichette di
 `emittente_selector` e `natura_richiesta` nel pannello di configurazione, che tenevano rosso `test_config_panel_registro_db`.
+
+### 6.15 Il cambio di natura e l'azienda che non si vede, il nome dei file (2026-12-26): applicato
+
+- [x] storia, guide, lettori (2026-12-26)
+- [x] i sette changeSet, i tre CSV, i pgTAP, le pagine (2026-12-26)
+- [x] prova come app su un clone dello scratch (2026-12-26)
+- [x] `/verifica-db`, in una sessione nuova (2026-12-26): nessun difetto nei corpi; esito sotto, «La revisione»
+- [x] apply su dbdev e sullo scratch, pgTAP verdi (Tid, 2026-12-26)
+- [x] doc rigenerata, commit (2026-12-26)
+- [ ] il BE/FE (richiesta in fondo)
+
+| ChangeSet | Che cosa fa |
+| --- | --- |
+| `20_code/…-42` | `script.fn_ruolo_visibile_a_chi_agisce`: come `fn_ruolo_in_perimetro`, ma senza una veste in sessione risponde sì |
+| `…-43` | `script.fn_motivo_fuori_perimetro`: il motivo completo al SUPER_ADMIN e ai processi, uno generico agli altri. È la sede unica che `brief-db-be-fe-messaggi-cross-azienda` §4 chiedeva |
+| `…-44` | `fn_indirizzi_ruoli_non_ammessi_conta` divide gli indirizzi fra i ruoli che chi agisce vede e gli altri (cambia la forma: `DROP` e `CREATE`) |
+| `…-45` | `fn_check_cambio_natura_soggetto`: i motivi sui dati che non si vedono vanno in coda e passano dalla `-43`; di generici ne resta uno |
+| `…-46`, `-47` | D-VS-13: la lista del form e il controllo al commit guardano gli stessi ruoli |
+| `80_data/…-48` | i sei modelli standard portano il numero del documento nel nome del file; l'offerta, che non ha un numero, il codice |
+
+CSV: `E_MODIFICA_RISERVATA_AMMINISTRATORE` (`NON_PERMESSO`, frase 1775); la frase di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`,
+che ora legge solo il SUPER_ADMIN con un'azienda di lavoro scelta; la colonna «Codice» a 420 (riga 4d).
+
+**Scelte da guardare.**
+
+* Il codice è `NON_PERMESSO` (403), non `CONFLITTO_STATO` come gli altri motivi del cambio: è il perimetro di chi agisce, come
+  `E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA`.
+* Il motivo vero **non** finisce nel log dell'errore: chi deve saperlo riapre il cambio da SUPER_ADMIN.
+* Le copie dei modelli fatte dalle aziende tengono il loro nome di file: sono dati loro, come per ogni evoluzione dello
+  standard. Chi vuole il numero lo scrive nel suo modello. I file già generati non cambiano nome.
+
+**Trovato e non toccato.** Il motivo `E_CAMBIO_NATURA_CON_DOCUMENTI` nomina il tipo del documento anche quando è di un'azienda
+che chi agisce non vede. D-VS-14 parla dei due motivi su titoli e indirizzi: questo è nel censimento dell'altro brief (§3).
+
+**Garanzie ritirate**
+
+| Proprietà che i lettori davano per scontata | Lettori DB |
+| --- | --- |
+| dopo un cambio di natura ogni ruolo del soggetto ha i suoi indirizzi obbligatori | `vendite.fn_snapshot_indirizzi_fattura` non ci conta: se il tipo obbligatorio manca si ferma con `E_INDIRIZZO_FATTURA_MANCANTE` (§6.14). Gli altri guard degli obbligatori giudicano la scrittura che li fa scattare, non lo stato di prima |
+
+**Guide verificate**: [permessi](../../guide/architettura-permessi-e-autorizzazioni.md) §6.5, [indirizzi](../../guide/gestione-degli-indirizzi.md)
+R9, [soggetti e ruoli](../../guide/soggetti-e-ruoli-anagrafici.md), le note `_cambio-di-natura`, `_indirizzi-obbligatori`,
+`_titolo-iva-per-natura` e linee guida SQL §12.3: indietro, **aggiornate**. `_dati-societari`, `_tipo-indirizzo-ammesso` e
+[documenti e stampe](../../guide/documenti-e-stampe.md) (non parla del nome del file): coerenti.
+
+**Prove.** Su un clone dello scratch in un cluster temporaneo, coi CSV simulati, col login `zeroerp_app`; sullo scratch e su
+dbdev niente. Il test nuovo, `rls/test-rls-cambio-natura-altra-azienda-v1`, 16 su 16; i due adeguati,
+`rls/test-rls-figli-del-ruolo-v1` (18) e `anagrafiche/test-soggetti-titoli-iva-tipo-soggetto-v1` (15), 23 e 22. Cinque
+mutazioni (ogni ruolo visibile, nessuna veste = nascosto, motivo sempre completo, SUPER_ADMIN come gli altri, guard al commit
+senza predicato) fanno tutte rosso il test nuovo. 659 pgTAP vicini, prima e dopo: cambiano solo due di quei test, da rosso a
+verde; 15 file non sono verdi, con lo stesso esito senza questo giro. Il rollback riporta lo schema identico. I tre CSV
+si ricaricano per intero senza rifiuti. **Non provati**: la costruzione da zero, il caricamento vero dei CSV, i test Django, la
+stampa di un documento col nome nuovo.
+
+**La revisione** (`/verifica-db`, 2026-12-26). I changeSet non sono cambiati. Aggiunti e corretti:
+
+* il pgTAP della `-48`, che non ne aveva: `documenti/test-template-standard-nome-file-numero-v1` (2), rosso senza il changeSet e
+  verde con, da owner sullo scratch;
+* `codici_errore.csv`: le note di `E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI` e di `E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI`
+  non nominavano il codice generico;
+* le pagine di `soggetti` e `soggetti_ruoli`, che dicevano «ogni ruolo»; le due pagine dei titoli non ammessi e la nota
+  `_titolo-iva-per-natura`, ferme a quando la natura si poteva togliere;
+* nella testata del test nuovo, i casi rossi da owner: 8, 9, 10 e 13.
+
+#### Richiesta al BE/FE
+
+**Cambia per primo il DB.** Fino al giro BE/FE la frase esce dal database e la tendina mostra il codice.
+
+1. **La chiave i18n**, in `it.json` e `en.json`: `common.azione_reason.riservata_amministratore`. Proposta: «Questa modifica non è
+   possibile dal tuo profilo: rivolgiti a un amministratore.» Senza, `scripts/check_i18n_keys.py` è rosso appena la doc è rigenerata.
+2. **La policy e il ripiego** di `E_MODIFICA_RISERVATA_AMMINISTRATORE`: rigenerare `error_policies_generated.py`, e la voce in
+   `error_messages_fallback.py`.
+3. **Due frasi**: `cambio_natura_blocco.titoli_iva_altri_emittenti` (it, en) e il ripiego di
+   `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`. Le legge solo il SUPER_ADMIN con un'azienda di lavoro scelta: «deve chiuderli un
+   amministratore» non vale più. Il rimedio è togliere la scelta dell'azienda e chiudere i titoli.
+4. **Il numero assente nel nome del file**: `_format_nome_file` scrive `None` quando la chiave c'è ma è vuota, per esempio
+   l'anteprima di una bolla in bozza («ddt-None.pdf»). E un numero con una barra, dal prefisso o dal suffisso del registro, va
+   reso adatto a un nome di file.
+5. **La pagina `api_soggetti.md`**, la tabella dei motivi: il codice nuovo, e chi legge i due di oggi.
 
 ---
 

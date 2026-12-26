@@ -1,0 +1,69 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL FILE DI UNA STAMPA PORTA IL NUMERO DEL DOCUMENTO
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.15.
+#
+# I modelli standard nascono col nome senza il segnaposto del numero (20261020-13 ... -18): ogni
+# fattura si scarica come «fattura-.pdf». Il segnaposto e' una chiave del contesto di stampa, che
+# tutte le forme dei dati portano; l'offerta non ha un numero, ha il codice.
+# Le righe non hanno un CSV: nascono da un changeSet, e un changeSet le evolve (come il
+# 20261020-25). Si tocca solo il valore di fabbrica, e solo lo standard: le copie delle aziende
+# sono dati loro. I file gia' generati tengono il loro nome.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261226-48-template-standard-numero-nel-nome-del-file-mctit.yaml
+
+  - changeSet:
+      id: 20261226-48-template-standard-numero-nel-nome-del-file
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I sei modelli standard di stampa portano il numero del documento nel nome del file.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              UPDATE documenti.template_documenti t
+                 SET file_name_pattern = x.nuovo
+                FROM (VALUES
+                           ('preventivo', 'PREVENTIVO', 'preventivo.pdf', 'preventivo-{preventivo[numero]}.pdf'),
+                           ('contratto', 'CONTRATTO', 'contratto-.pdf', 'contratto-{contratto[numero]}.pdf'),
+                           ('offerta_commerciale', 'OFFERTA_COMMERCIALE', 'offerta-comm.pdf', 'offerta-{offerta[codice]}.pdf'),
+                           ('ordine_vendita', 'ORDINE_VENDITA', 'ordine-.pdf', 'ordine-{ordine[numero]}.pdf'),
+                           ('ddt_vendita', 'DDT_VENDITA', NULL, 'ddt-{ddt[numero]}.pdf'),
+                           ('fattura_vendita', 'FATTURA', 'fattura-.pdf', 'fattura-{fattura[numero]}.pdf'))
+                     AS x(codice_interno, builder, vecchio, nuovo)
+               WHERE t.standard
+                 AND t.codice_interno = x.codice_interno
+                 AND t.context_builder_code = x.builder
+                 AND t.file_name_pattern IS NOT DISTINCT FROM x.vecchio;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              UPDATE documenti.template_documenti t
+                 SET file_name_pattern = x.nuovo
+                FROM (VALUES
+                           ('preventivo', 'PREVENTIVO', 'preventivo-{preventivo[numero]}.pdf', 'preventivo.pdf'),
+                           ('contratto', 'CONTRATTO', 'contratto-{contratto[numero]}.pdf', 'contratto-.pdf'),
+                           ('offerta_commerciale', 'OFFERTA_COMMERCIALE', 'offerta-{offerta[codice]}.pdf', 'offerta-comm.pdf'),
+                           ('ordine_vendita', 'ORDINE_VENDITA', 'ordine-{ordine[numero]}.pdf', 'ordine-.pdf'),
+                           ('ddt_vendita', 'DDT_VENDITA', 'ddt-{ddt[numero]}.pdf', NULL),
+                           ('fattura_vendita', 'FATTURA', 'fattura-{fattura[numero]}.pdf', 'fattura-.pdf'))
+                     AS x(codice_interno, builder, vecchio, nuovo)
+               WHERE t.standard
+                 AND t.codice_interno = x.codice_interno
+                 AND t.context_builder_code = x.builder
+                 AND t.file_name_pattern IS NOT DISTINCT FROM x.vecchio;

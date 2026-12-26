@@ -16,6 +16,8 @@
 > * [anagrafiche.fn_soggetto_primo_documento](/dbzero/anagrafiche/funzioni/fn_soggetto_primo_documento) — il documento che blocca il cambio d'identità fiscale
 > * [anagrafiche.fn_titoli_iva_non_ammessi](/dbzero/anagrafiche/funzioni/fn_titoli_iva_non_ammessi) — i titoli IVA visibili che la natura nuova non ammette
 > * [anagrafiche.fn_titoli_iva_non_ammessi_conta](/dbzero/anagrafiche/funzioni/fn_titoli_iva_non_ammessi_conta) — quanti sono in tutto
+> * [anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta](/dbzero/anagrafiche/funzioni/fn_indirizzi_ruoli_non_ammessi_conta) — gli indirizzi dei ruoli che la natura vieta, visibili e no
+> * [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro) — chi legge per intero il motivo su un dato che non vede
 > * [anagrafiche.fn_regime_pa_campo_non_ammesso](/dbzero/anagrafiche/funzioni/fn_regime_pa_campo_non_ammesso) — il predicato dei flag del regime PA
 > * [anagrafiche.fn_tipo_indirizzo_ammesso_per_natura](/dbzero/anagrafiche/funzioni/fn_tipo_indirizzo_ammesso_per_natura) — il predicato degli indirizzi
 > * [anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_dettaglio_ammesse_per_ruolo) — le nature che i ruoli del soggetto ammettono, la regola della nascita del ruolo
@@ -61,10 +63,14 @@ evidenziare nel form e, secondo il motivo, quanti titoli, indirizzi o ruoli) e i
 ### Chi vede che cosa
 
 La funzione gira coi permessi di chi la chiama. I titoli IVA hanno la visibilità per azienda: il motivo dei
-titoli visibili conta e nomina quelli che chi agisce vede; il motivo dei titoli di altre aziende nasce dalla
-differenza con il conteggio totale, letto sopra la visibilità. Anche i documenti si cercano sopra la
-visibilità: un documento di un'altra azienda blocca, e il motivo ne dice solo il tipo. Lo stesso per gli indirizzi dei
-ruoli: li conta `anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta`, in ogni azienda.
+titoli visibili conta e nomina quelli che chi agisce vede; che ce ne siano di altre aziende lo dice la differenza
+con il conteggio totale, letto sopra la visibilità. Gli indirizzi dei ruoli li conta
+`anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta`, in ogni azienda, divisi fra i ruoli che chi agisce vede e gli altri.
+
+I motivi sui dati che chi agisce non vede passano da `script.fn_motivo_fuori_perimetro` e stanno in coda: il SUPER_ADMIN
+e un processo li leggono completi, gli altri ne leggono uno solo e generico.
+
+Anche i documenti si cercano sopra la visibilità: un documento di un'altra azienda blocca, e il motivo ne dice il tipo.
 
 ---
 
@@ -78,6 +84,8 @@ ruoli: li conta `anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta`, in ogni azie
   macro-tipologia né i documenti, che hanno bisogno di una natura di partenza; gli altri motivi si giudicano
   sulla natura d'arrivo. Il caso non si costruisce svuotando la natura, perché una natura scritta non si
   svuota. E chi non ha natura non riceve ruoli, tranne quello dei processi automatici.
+* **Il motivo dei documenti non distingue l'azienda.** Nomina il tipo del documento che blocca anche quando il
+  documento è di un'azienda che chi agisce non vede.
 
 ---
 
@@ -103,6 +111,8 @@ I codici dei motivi (quelli del blocco) la funzione non li solleva: li restituis
   dopo l'eliminazione.
 * `db/pgtap/anagrafiche/test-fornitore-privato-indirizzi-v1.sql` — il motivo degli indirizzi del ruolo, coi
   suoi valori. Il motivo degli indirizzi del soggetto è provato sul predicato, non su righe vere.
+* `db/pgtap/rls/test-rls-cambio-natura-altra-azienda-v1.sql` — chi legge che cosa quando la natura vieta un indirizzo
+  o un titolo di un'altra azienda: l'operatore, l'altra azienda, il SUPER_ADMIN, la tendina.
 * `db/pgtap/anagrafiche/test-reseller-non-privato-v1.sql` (14-16) — il motivo dei ruoli: la ditta individuale
   reseller verso privato, coi suoi valori e il suo campo; nessun motivo per la ditta senza ruoli che lo vietano;
   il privato non proponibile, per quel motivo.
@@ -118,6 +128,8 @@ I codici dei motivi (quelli del blocco) la funzione non li solleva: li restituis
 * 2026-12-20 — il motivo dei ruoli, `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI` (`20261219-69`): la regola della nascita
   del ruolo, `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, per ogni ruolo del soggetto, acceso o spento.
   Morde dentro la stessa macro-tipologia: la ditta individuale reseller non diventa privato.
+* 2026-12-26 — i motivi sui dati di un'azienda che chi agisce non vede diventano generici, in coda
+  (`brief-be-fe-db-verifica-sicurezza-2026-12`, D-VS-14).
 
 ---
 

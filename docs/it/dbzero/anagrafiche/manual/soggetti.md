@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -116,8 +116,8 @@ trigger differiti controllano il risultato alla conferma dell'operazione, non ri
 * gli indirizzi che la natura pretende (`trgfn_soggetti_guard_indirizzi_required`);
 * i dati societari, se la natura li pretende (`trgfn_soggetti_guard_dati_societari_required`);
 * dopo un cambio di natura, la forma giuridica ammessa dalla natura nuova
-  (`trgfn_soggetti_guard_forma_giuridica_natura`) e gli indirizzi che ogni ruolo del soggetto pretende sulla
-  natura nuova (`trgfn_soggetti_guard_obbligatori_ruoli`).
+  (`trgfn_soggetti_guard_forma_giuridica_natura`) e gli indirizzi che ogni ruolo del soggetto, fra quelli che chi
+  agisce vede, pretende sulla natura nuova (`trgfn_soggetti_guard_obbligatori_ruoli`).
 
 Per questo le porte di creazione restituiscono un soggetto che la stessa operazione deve ancora completare.
 

@@ -25,6 +25,8 @@
 > * [script.fn_livello_arriva_al_minimo](/dbzero/script/funzioni/fn_livello_arriva_al_minimo) — il confronto fra un livello e il minimo chiesto, sede unica
 > * [script.fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) / [script.fn_resolve_livello_oggetto](/dbzero/script/funzioni/fn_resolve_livello_oggetto) — la catena risolta lato DB
 > * [script.fn_get_permessi_effettivi_azioni](/dbzero/script/funzioni/fn_get_permessi_effettivi_azioni) / [script.fn_get_permessi_effettivi_oggetti](/dbzero/script/funzioni/fn_get_permessi_effettivi_oggetti) — la catena col tetto d'area, sede unica di resolver, mappe di `/me/` e pannello permessi
+> * [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro) — il motivo di un rifiuto su un dato fuori dal perimetro: completo o generico (§6.5)
+> * [script.fn_ruolo_visibile_a_chi_agisce](/dbzero/script/funzioni/fn_ruolo_visibile_a_chi_agisce) — quali ruoli di un soggetto giudica una regola (§6.5)
 > * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la regola di scope emittente, sede unica
 > * [script.fn_resolve_emittente_for_user](/dbzero/script/funzioni/fn_resolve_emittente_for_user) — l'azienda su cui agisce chi lavora: la scelta in alto se valida, poi la sua riga; vuota in «tutti»
 > * [script.fn_get_emittenti_scope_pk_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_pk_ids) / [script.fn_get_emittenti_scope_sr_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) — gli emittenti nel perimetro dell'utente
@@ -966,6 +968,12 @@ completo, perche' devono sapere che cosa correggere. Il rifiuto non sparisce: pr
 modifica.
 
 **Se il motivo e' anche nella propria azienda**, chi agisce lo legge per intero, ma solo per la parte che vede.
+
+**Come si costruisce.** Una check compone il motivo completo e, quando il dato e' fuori dal perimetro di chi agisce, lo
+passa a [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro): la funzione lo rende
+com'e' al `SUPER_ADMIN` e ai processi, e generico agli altri, col codice unico `E_MODIFICA_RISERVATA_AMMINISTRATORE`.
+Il codice e' lo stesso per ogni rifiuto di questo tipo. Il primo a usarla e' il cambio di natura del soggetto
+([anagrafiche.fn_check_cambio_natura_soggetto](/dbzero/anagrafiche/funzioni/fn_check_cambio_natura_soggetto)).
 
 ⚠️ Alcuni rifiuti nati prima di questa regola (Tid, 26 dicembre 2026) dicono ancora quanti dati di altre aziende
 fermano la modifica, o che si tratta di un'altra azienda.

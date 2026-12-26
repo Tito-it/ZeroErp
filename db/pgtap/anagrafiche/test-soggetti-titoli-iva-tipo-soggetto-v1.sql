@@ -41,7 +41,7 @@
 --   RLS (il contesto passa a un secondo operatore e resta quello)
 --   14) gemello: per l'operatore di un ALTRO emittente il titolo e' invisibile
 --   15) ⭐ eppure il suo cambio di natura e' rifiutato: il contatore DEFINER lo vede
---       (E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI, dal 2026-11-14)
+--       (E_MODIFICA_RISERVATA_AMMINISTRATORE, dal 2026-12-26)
 --   persone fisiche
 --   16) INTENTO su un privato -> rifiutato
 --   17) AGEVOLATA_104 su un privato, con la riga riaccesa -> passa
@@ -247,16 +247,16 @@ SELECT is(
     0,
     '14. gemello: per l''operatore di un altro emittente il titolo e'' invisibile (RLS)');
 
-SELECT throws_like(
-    format($$UPDATE anagrafiche.soggetti
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format($$UPDATE anagrafiche.soggetti
                 SET tipo_soggetto_dettaglio_id = %s, partita_iva = %L
               WHERE id = %L$$,
-           (SELECT di FROM _ref), dbops.fn_pgtap_piva_libera(), (SELECT id FROM _pr2)),
-    -- ⚠️ rev 2026-11-14 (giro 2 del brief del cambio di natura, D-4): il titolo che chi agisce
-    --   non vede esce col suo codice, E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI («presentati ad altre
-    --   aziende»), non piu' con E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI: quella frase nominerebbe
-    --   un titolo che l'operatore non puo' trovare.
-    '%presentati ad altre aziende%',
+           (SELECT di FROM _ref), dbops.fn_pgtap_piva_libera(), (SELECT id FROM _pr2))),
+    -- Il titolo che chi agisce non vede ferma il cambio con un codice neutro: ne' la frase
+    --   ne' il codice dicono che e' di un'altra azienda (20261226-45). Il motivo completo,
+    --   E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI, lo legge il SUPER_ADMIN:
+    --   rls/test-rls-cambio-natura-altra-azienda-v1.
+    'E_MODIFICA_RISERVATA_AMMINISTRATORE',
     '15. eppure il suo cambio di natura e'' rifiutato: il contatore DEFINER vede sopra la RLS');
 
 -- ============================================================

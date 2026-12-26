@@ -31,9 +31,9 @@ DECLARE
     v_tit_tutti    integer;
     v_ind_n        integer;
     v_ind_tipo     config.tipi_indirizzi.descrizione%TYPE;
-    v_indr_n       integer;  -- conteggio: nessuna colonna di cui sia il riflesso
-    v_indr_tipo    config.tipi_indirizzi.descrizione%TYPE;
-    v_indr_ruolo   config.tipi_ruoli.descrizione%TYPE;
+    v_indr         record;
+    v_motivo       jsonb;                  -- un motivo: nessuna colonna
+    v_fuori        jsonb := '[]'::jsonb;   -- i motivi sui dati che chi agisce non vede
     v_dettaglio    jsonb;
     v_ruoli_n      integer;  -- conteggio: nessuna colonna di cui sia il riflesso
     v_ruoli_nome   config.tipi_ruoli.descrizione%TYPE;
@@ -167,7 +167,7 @@ BEGIN
             'valori',     jsonb_build_array(v_nuova_nome));
     END IF;
 
-    -- ---- 5. e 6. i titoli IVA: visibili, poi di altri emittenti -
+    -- ---- 5. i titoli IVA: quelli visibili qui, gli altri in coda (11)
     SELECT count(*)::integer,
            (array_agg(tt.descrizione ORDER BY t.ordine, t.tipo_titolo_iva_id, t.titolo_iva_id))[1]
       INTO v_tit_visibili, v_tit_tipo
@@ -185,12 +185,12 @@ BEGIN
             'valori',     jsonb_build_array(v_nuova_nome, v_tit_tipo));
     END IF;
     IF v_tit_tutti > v_tit_visibili THEN
-        v_motivi := v_motivi || jsonb_build_object(
+        v_fuori := v_fuori || script.fn_motivo_fuori_perimetro(jsonb_build_object(
             'codice',     'E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI',
             'reason',     'TITOLI_IVA_ALTRI_EMITTENTI',
             'reason_key', 'anagrafiche.soggetti.cambio_natura_blocco.titoli_iva_altri_emittenti',
             'dettaglio',  v_dettaglio || jsonb_build_object('titoli', v_tit_tutti - v_tit_visibili),
-            'valori',     jsonb_build_array(v_nuova_nome, (v_tit_tutti - v_tit_visibili)::text));
+            'valori',     jsonb_build_array(v_nuova_nome, (v_tit_tutti - v_tit_visibili)::text)));
     END IF;
 
     -- ---- 7. i dati societari su una natura che non ne ha -------
@@ -230,23 +230,27 @@ BEGIN
     --   (trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo): il ruolo
     --   non porta un tipo che la natura del soggetto vieta. Il primo
     --   per tipo e per riga nomina il tipo e il suo ruolo.
-    --   Li conta una SECURITY DEFINER: valgono anche quelli del ruolo
-    --   cliente di un'altra azienda, che chi agisce non vede.
-    SELECT c.quanti, c.tipo, c.ruolo
-      INTO v_indr_n, v_indr_tipo, v_indr_ruolo
-      FROM anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta(
-               p_soggetto_id, p_tipo_soggetto_dettaglio_id) c;
-
-    IF v_indr_n > 0 THEN
-        v_motivi := v_motivi || jsonb_build_object(
+    --   Li conta una SECURITY DEFINER, in ogni azienda, divisi fra i ruoli
+    --   che chi agisce vede (il motivo sta qui) e gli altri (in coda, 11).
+    FOR v_indr IN
+        SELECT c.visibile, c.quanti, c.tipo, c.ruolo
+          FROM anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta(
+                   p_soggetto_id, p_tipo_soggetto_dettaglio_id) c
+    LOOP
+        v_motivo := jsonb_build_object(
             'codice',     'E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI',
             'reason',     'INDIRIZZI_RUOLO',
             'reason_key', 'anagrafiche.soggetti.cambio_natura_blocco.indirizzi_ruolo',
             'dettaglio',  v_dettaglio || jsonb_build_object(
-                              'indirizzi', v_indr_n, 'ruolo', v_indr_ruolo),
-            'valori',     jsonb_build_array(v_nuova_nome, v_indr_tipo,
-                                            v_indr_ruolo, v_indr_n::text));
-    END IF;
+                              'indirizzi', v_indr.quanti, 'ruolo', v_indr.ruolo),
+            'valori',     jsonb_build_array(v_nuova_nome, v_indr.tipo,
+                                            v_indr.ruolo, v_indr.quanti::text));
+        IF v_indr.visibile THEN
+            v_motivi := v_motivi || v_motivo;
+        ELSE
+            v_fuori := v_fuori || script.fn_motivo_fuori_perimetro(v_motivo);
+        END IF;
+    END LOOP;
 
     -- ---- 10. i ruoli del soggetto che la natura nuova non ammette
     --   La regola e' quella del guard della nascita del ruolo
@@ -280,12 +284,23 @@ BEGIN
             'valori',     jsonb_build_array(v_nuova_nome, v_ruoli_nome));
     END IF;
 
+    -- ---- 11. i dati che la natura vieta e che chi agisce non vede
+    --   In coda: se c'e' anche un motivo che chi agisce puo' togliere, parla
+    --   quello. Ognuno e' gia' passato da script.fn_motivo_fuori_perimetro:
+    --   completo o generico secondo chi agisce. Di generici ne resta uno.
+    FOR v_motivo IN SELECT f.motivo FROM jsonb_array_elements(v_fuori) WITH ORDINALITY AS f(motivo, n) ORDER BY f.n
+    LOOP
+        IF NOT v_motivi @> jsonb_build_array(v_motivo) THEN
+            v_motivi := v_motivi || v_motivo;
+        END IF;
+    END LOOP;
+
     RETURN v_motivi;
 END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_check_cambio_natura_soggetto(p_soggetto_id uuid, p_tipo_soggetto_dettaglio_id bigint, p_partita_iva text, p_cliente_pa character, p_split_payment character)
-IS 'I motivi per cui il soggetto non puo'' passare alla natura di dettaglio data: check pura, array ordinato di {codice, reason, reason_key, dettaglio, valori}, [] se il cambio si puo'' fare o se la natura non cambia. Il cambio non pulisce niente: i motivi si tolgono a mano. In ordine: la natura tolta, cioe'' una natura scritta portata a nessuna (E_CAMBIO_NATURA_VERSO_NESSUNA, da solo, per tutti: una natura scritta non si svuota; un soggetto senza natura la riceve una volta); un''altra macro-tipologia (E_CAMBIO_NATURA_ALTRA_MACRO_TIPOLOGIA, da solo); l''identita'' fiscale che cambia (P.IVA che nasce o sparisce) con il soggetto in un documento, in qualunque ruolo (E_CAMBIO_NATURA_CON_DOCUMENTI, anagrafiche.fn_soggetto_primo_documento); la P.IVA proposta su una natura che non ne ha (E_CAMBIO_NATURA_PIVA_NON_APPLICABILE); cliente_pa e split_payment proposti a S e non ammessi (E_CLIENTE_PA_NON_AMMESSO, E_SPLIT_PAYMENT_NON_AMMESSO, anagrafiche.fn_regime_pa_campo_non_ammesso); titoli IVA vigenti non ammessi visibili a chi agisce (E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI) e non visibili, di altri emittenti (E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI); la riga di dati societari su una natura senza dati societari (E_CAMBIO_NATURA_CON_DATI_SOCIETARI); indirizzi del soggetto di un tipo non ammesso (E_CAMBIO_NATURA_INDIRIZZI_NON_AMMESSI, anagrafiche.fn_tipo_indirizzo_ammesso_per_natura); indirizzi dei ruoli del soggetto di un tipo non ammesso, con lo stesso predicato (E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI, la regola del guard anagrafiche.trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo; valori: natura, tipo e ruolo del primo, quanti); i ruoli del soggetto, accesi o spenti, che la natura nuova non ammette, con la regola del guard della nascita del ruolo, anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo: la ditta individuale reseller non diventa privato (E_CAMBIO_NATURA_RUOLI_NON_AMMESSI; valori: natura e primo ruolo; dettaglio: quanti). P.IVA e flag sono i valori proposti; la natura vecchia e'' quella salvata. Forma giuridica, sesso e indirizzi obbligatori non sono motivi: li giudicano i guard dello stato finale. SECURITY INVOKER: i titoli visibili sono quelli della RLS di chi chiama; i ruoli si leggono tutti, anagrafiche.soggetti_ruoli non ha policy; gli indirizzi dei ruoli si contano in ogni azienda (anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta). Soggetto NULL: E_PARAMETRO_INVALIDO; inesistente: E_SOGGETTO_NOT_FOUND. La leggono anagrafiche.trgfn_soggetti_guard_cambio_natura e anagrafiche.fn_nature_proponibili_soggetto.';
+IS 'I motivi per cui il soggetto non puo'' passare alla natura di dettaglio data: check pura, array ordinato di {codice, reason, reason_key, dettaglio, valori}, [] se il cambio si puo'' fare o se la natura non cambia. Il cambio non pulisce niente: i motivi si tolgono a mano. In ordine: la natura tolta, cioe'' una natura scritta portata a nessuna (E_CAMBIO_NATURA_VERSO_NESSUNA, da solo, per tutti: una natura scritta non si svuota; un soggetto senza natura la riceve una volta); un''altra macro-tipologia (E_CAMBIO_NATURA_ALTRA_MACRO_TIPOLOGIA, da solo); l''identita'' fiscale che cambia (P.IVA che nasce o sparisce) con il soggetto in un documento, in qualunque ruolo (E_CAMBIO_NATURA_CON_DOCUMENTI, anagrafiche.fn_soggetto_primo_documento); la P.IVA proposta su una natura che non ne ha (E_CAMBIO_NATURA_PIVA_NON_APPLICABILE); cliente_pa e split_payment proposti a S e non ammessi (E_CLIENTE_PA_NON_AMMESSO, E_SPLIT_PAYMENT_NON_AMMESSO, anagrafiche.fn_regime_pa_campo_non_ammesso); titoli IVA vigenti non ammessi visibili a chi agisce (E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI); la riga di dati societari su una natura senza dati societari (E_CAMBIO_NATURA_CON_DATI_SOCIETARI); indirizzi del soggetto di un tipo non ammesso (E_CAMBIO_NATURA_INDIRIZZI_NON_AMMESSI, anagrafiche.fn_tipo_indirizzo_ammesso_per_natura); indirizzi dei ruoli che chi agisce vede, di un tipo non ammesso, con lo stesso predicato (E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI, la regola del guard anagrafiche.trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo; valori: natura, tipo e ruolo del primo, quanti); i ruoli del soggetto, accesi o spenti, che la natura nuova non ammette, con la regola del guard della nascita del ruolo, anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo: la ditta individuale reseller non diventa privato (E_CAMBIO_NATURA_RUOLI_NON_AMMESSI; valori: natura e primo ruolo; dettaglio: quanti); in coda, i titoli IVA e gli indirizzi dei ruoli che la natura vieta e chi agisce non vede, passati da script.fn_motivo_fuori_perimetro: il SUPER_ADMIN e un processo leggono E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI ed E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI, gli altri un solo E_MODIFICA_RISERVATA_AMMINISTRATORE, senza quantità né tipi. P.IVA e flag sono i valori proposti; la natura vecchia e'' quella salvata. Forma giuridica, sesso e indirizzi obbligatori non sono motivi: li giudicano i guard dello stato finale. SECURITY INVOKER: i titoli visibili sono quelli della RLS di chi chiama; i ruoli si leggono tutti, anagrafiche.soggetti_ruoli non ha policy; titoli e indirizzi dei ruoli si contano in ogni azienda (anagrafiche.fn_titoli_iva_non_ammessi_conta, anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta). Soggetto NULL: E_PARAMETRO_INVALIDO; inesistente: E_SOGGETTO_NOT_FOUND. La leggono anagrafiche.trgfn_soggetti_guard_cambio_natura e anagrafiche.fn_nature_proponibili_soggetto.';
 ```
 
 </div>

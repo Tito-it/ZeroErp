@@ -13,6 +13,7 @@
 > Approfondimento funzioni:
 >
 > * [anagrafiche.fn_guard_indirizzi_obbligatori_ruolo](/dbzero/anagrafiche/funzioni/fn_guard_indirizzi_obbligatori_ruolo) — il controllo di un ruolo
+> * [script.fn_ruolo_visibile_a_chi_agisce](/dbzero/script/funzioni/fn_ruolo_visibile_a_chi_agisce) — quali ruoli si guardano
 > * [anagrafiche.fn_indirizzi_obbligatori_ruolo](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_ruolo) — il requisito, che dipende dalla natura
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_indirizzi_required](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_indirizzi_required) — lo stesso controllo quando si scrive il ruolo
 > * [anagrafiche.trgfn_soggetti_guard_indirizzi_required](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_indirizzi_required) — il gemello per gli indirizzi del soggetto
@@ -22,7 +23,7 @@
 ### 🎯 Scopo Principale
 
 `anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli` controlla, quando la natura di un soggetto cambia, che
-ognuno dei suoi ruoli abbia gli indirizzi obbligatori che il requisito chiede sulla natura nuova. Il
+ognuno dei suoi ruoli che chi agisce vede abbia gli indirizzi obbligatori che il requisito chiede sulla natura nuova. Il
 controllo avviene alla conferma della transazione.
 
 ---
@@ -46,12 +47,15 @@ fermano prima.
 * Scatta dopo un UPDATE di `anagrafiche.soggetti` in cui la natura cambia davvero, come constraint trigger
   **differito**: si giudica lo stato alla conferma, e dentro la transazione si possono aggiungere gli
   indirizzi che la natura nuova chiede prima o dopo averla cambiata.
-* Guarda ogni ruolo del soggetto, in ordine di id, con `anagrafiche.fn_guard_indirizzi_obbligatori_ruolo`, la
+* Guarda i ruoli del soggetto che chi agisce vede, in ordine di id, con `anagrafiche.fn_guard_indirizzi_obbligatori_ruolo`, la
   sede unica del controllo del ruolo: al primo indirizzo mancante del primo ruolo incompleto rifiuta.
+* **Il cliente di un'azienda che chi agisce non vede non si guarda.** Se un indirizzo gli manca, il cambio passa e non lo
+  dice: anche solo sapere che quel soggetto è cliente di qualcun altro è un'informazione che non gli spetta. Lo
+  completa chi gestisce quel cliente. Il form del cambio salta gli stessi ruoli.
+* **Senza una veste in sessione** (un processo, la manutenzione) si guardano tutti i ruoli.
 * Un ruolo cancellato nella stessa transazione non si guarda.
-* È `SECURITY DEFINER`: `anagrafiche.indirizzi` ha la row security, e il soggetto può essere anche cliente di
-  un'azienda che chi scrive non vede. Letto da chi scrive, quel ruolo sembrerebbe senza indirizzi, e il cambio
-  sarebbe rifiutato per un indirizzo che c'è.
+* È `SECURITY DEFINER`: `anagrafiche.indirizzi` ha la row security. Senza una veste in sessione i ruoli cliente
+  sembrerebbero tutti senza indirizzi, e il cambio sarebbe rifiutato per un indirizzo che c'è.
 
 ---
 
@@ -83,6 +87,8 @@ fermano prima.
   che passa.
 * `db/pgtap/rls/test-rls-figli-del-ruolo-v1.sql`, caso 22: il cambio passa anche quando un ruolo del soggetto è il
   cliente di un'altra azienda.
+* `db/pgtap/rls/test-rls-cambio-natura-altra-azienda-v1.sql`, casi 1-6: l'indirizzo che manca al cliente di un'altra
+  azienda non ferma il cambio; ferma quello sul proprio cliente, e quello senza una veste in sessione.
 
 ---
 
@@ -92,7 +98,7 @@ fermano prima.
   ripiego») in una sede sola, insieme ai controlli alla cancellazione di un indirizzo e al cambio del suo tipo
   (`brief-db-fornitore-privato-indirizzi`).
 * 2026-12-26 — diventa `SECURITY DEFINER`, con la row security sugli indirizzi
-  (`brief-be-fe-db-verifica-sicurezza-2026-12` §6.13).
+  (`brief-be-fe-db-verifica-sicurezza-2026-12` §6.13). Lo stesso giorno guarda i soli ruoli che chi agisce vede (D-VS-13).
 
 ---
 
