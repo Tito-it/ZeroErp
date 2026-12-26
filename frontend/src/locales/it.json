@@ -2402,13 +2402,13 @@
         "iva_discordante": "Ha un'aliquota IVA diversa dal kit: i componenti hanno l'IVA del padre."
       },
       "azione_reason": {
-        "prezzi_altre_aziende": "Ha prezzi bundle in listini di altre aziende: togli la scelta dell'azienda di lavoro, poi chiudi il legame.",
+        "prezzi_altre_aziende": "Ha prezzi bundle in listini di altre aziende: il legame lo chiude un amministratore, che vede e conferma i prezzi di tutte le aziende.",
         "prezzi_dopo_la_fine": "Ha prezzi bundle in listini già attivi che cominciano dopo questa data: il legame si chiude al più presto dal loro inizio."
       }
     },
     "chiusura_prezzi": {
       "prezzi": "Prezzi bundle che la chiusura tocca",
-      "riga": "Listino {listino}, versione {versione} ({stato}) · dal {dal} al {al} · {prezzo}, sul kit {kit}",
+      "riga": "{emittente} · Listino {listino}, versione {versione} ({stato}) · dal {dal} al {al} · {prezzo}, sul kit {kit}",
       "senza_fine": "senza fine",
       "esito_chiude": "si chiude alla stessa data",
       "esito_toglie": "si toglie (bozza)",
@@ -7059,7 +7059,7 @@
         "cliente_pa": "La natura scelta non può essere una Pubblica Amministrazione: «Cliente PA» va riportato a No.",
         "split_payment": "La natura scelta non ammette la scissione dei pagamenti: «Split payment» va riportato a No.",
         "titoli_iva": "La natura scelta non ammette {titoli} titoli IVA ancora in vigore: vanno chiusi prima del cambio (data di fine validità).",
-        "titoli_iva_altri_emittenti": "La natura scelta non ammette {titoli} titoli IVA in vigore presentati ad altre aziende, che con l'azienda di lavoro scelta non si vedono: togli la scelta dell'azienda e chiudili prima (data di fine validità).",
+        "titoli_iva_altri_emittenti": "La natura scelta non ammette {titoli} titoli IVA in vigore presentati ad altre aziende, che con l'azienda di lavoro scelta non si vedono: scegli l'azienda a cui sono stati presentati, chiudili (data di fine validità), poi torna a questa azienda e cambia la natura.",
         "dati_societari": "La natura scelta non ha dati societari: vanno eliminati prima del cambio.",
         "indirizzi": "La natura scelta non ammette {indirizzi} indirizzi del soggetto: vanno eliminati prima del cambio.",
         "indirizzi_ruolo": "La natura scelta non ammette {indirizzi} indirizzi del ruolo {ruolo}: vanno eliminati dal ruolo prima del cambio.",

@@ -17,6 +17,7 @@
 //  2) la lettura va al legame e alla data della chiamata in sospeso
 //  3) prezzi spariti: conferma senza dichiarazione, frase propria
 //  4) finche' la lettura non arriva, la conferma e' spenta
+//  5) due aziende (il SUPER_ADMIN): ogni riga dice la sua, e si dichiarano tutte
 // ------------------------------------------------------------
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { defineComponent } from 'vue'
@@ -46,7 +47,8 @@ function prezzo(extra) {
   return {
     riga_id: 1, listino_versione_id: 3, listino_id: 2, listino_codice: 'LIST1', codice_versione: 'V1',
     stato_visibile: 'FINITA', valido_dal: '2026-09-01', valido_al: null, prezzo: '11', importo_per_kit: '22',
-    attivo: true, esito: 'CHIUDE',
+    attivo: true, esito: 'CHIUDE', nel_perimetro: true,
+    emittente_soggetto_ruolo_id: 10, emittente_ragione_sociale: 'Azienda Uno',
     ...extra,
   }
 }
@@ -59,7 +61,7 @@ async function montaDialog() {
       domanda: { messaggio: 'Chiudendo il componente F si chiudono anche 1 prezzi bundle' },
     },
     {
-      messages: { catalogo: { chiusura_prezzi: { riga: 'Listino {listino} {versione} ({stato})' } } },
+      messages: { catalogo: { chiusura_prezzi: { riga: '{emittente} · Listino {listino} {versione} ({stato})' } } },
       global: { stubs: { AppDialog: CorniceFinta } },
     },
   )
@@ -97,5 +99,24 @@ describe('ChiusuraLegamePrezziDialog', () => {
     risposta = new Promise(() => {})
     const wrapper = await montaDialog()
     expect(wrapper.findComponent(CorniceFinta).props('saveDisabled')).toBe(true)
+  })
+
+  // Il SUPER_ADMIN legge i prezzi di tutte le aziende (D-MC-4): due listini con
+  // lo stesso codice si distinguono dall'azienda, e la conferma li conta tutti.
+  it('5) due aziende: ogni riga dice la sua, e si dichiarano tutte', async () => {
+    risposta = prezzi([
+      prezzo(),
+      prezzo({
+        riga_id: 2, listino_id: 9, nel_perimetro: false,
+        emittente_soggetto_ruolo_id: 20, emittente_ragione_sociale: 'Azienda Due',
+      }),
+    ])
+    const wrapper = await montaDialog()
+    const righe = wrapper.findAll('li').map((li) => li.text())
+    expect(righe).toHaveLength(2)
+    expect(righe[0]).toContain('Azienda Uno · Listino LIST1 V1')
+    expect(righe[1]).toContain('Azienda Due · Listino LIST1 V1')
+    wrapper.findComponent(CorniceFinta).vm.$emit('save')
+    expect(wrapper.emitted('conferma')[0][0]).toEqual({ prezzi_confermati: 2 })
   })
 })

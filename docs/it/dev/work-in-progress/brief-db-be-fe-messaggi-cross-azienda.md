@@ -2,9 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte: il BE/FE** con §8.4 (più §7.3 e §7.4). Il lato DB di §6 e §7 è chiuso: `20261226-85 … -88` e i due CSV sono
-applicati (Tid, 2026-12-26; §8).
-I giri di prima sono chiusi: il DB di §4.1 (`20261226-66 … -77`) e il BE/FE di §5.
+**Riparte: il DB** con una frase (§9.3), l'ultimo lavoro: poi **archivia la stessa sessione DB**, senza tornare al BE/FE.
+Il BE/FE di §7.3, §7.4 e §8.4 è scritto, provato, rivisto con `/verifica`, visto a video e committato (§9, §9.4, §9.5).
+I giri di prima sono chiusi: il DB di §4.1 (`20261226-66 … -77`) e di §8 (`20261226-85 … -88`), il BE/FE di §5.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -22,11 +22,14 @@ I giri di prima sono chiusi: il DB di §4.1 (`20261226-66 … -77`) e il BE/FE d
 | 5 | ✅ | i due vincoli che il DB non spiegava, la soluzione di `E_CODA_CHIAVE_ALTRUI`: scritti e provati (2026-12-26) | §8.2 | — |
 | 5-bis | ✅ | `/verifica-db` in una sessione nuova (2026-12-26) | §8.5 | — |
 | 5-ter | ✅ | l'apply, i pgTAP sul runner, la doc rigenerata, il commit (Tid, 2026-12-26) | §8 | — |
-| 5b | BE/FE | la finestra dice l'emittente di ogni prezzo; via la frase col rimedio impossibile | §7.3, §8.4 | — |
-| 5c | Tid | a video la finestra | §7.3 | 5b |
-| 5d | BE/FE | il rimedio di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`: provare quale funziona | §7.4 | — |
-| 6 | BE/FE | policy e ripieghi dei codici nuovi; via la voce `uq_billing_instance_utility` da `clienti_service.py` | §8.4 | — |
-| 7 | Tid | archiviazione | — | 5c, 5d, 6 |
+| 5b | ✅ | la finestra dice l'emittente di ogni prezzo; via la frase col rimedio impossibile (2026-12-26) | §9.1 | — |
+| 5c | ✅ | a video la finestra, da `SUPER_ADMIN` e da operatore (Tid, 2026-12-26) | §9.5 | — |
+| 5d | ✅ | il rimedio di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`: provato, funziona scegliendo l'azienda del titolo (2026-12-26) | §9.2 | — |
+| 5e | DB | la soluzione di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` nel catalogo dei messaggi: la sola `soluzione`, non la nota | §9.3 | — |
+| 6 | ✅ | policy e ripieghi dei codici nuovi; via la voce `uq_billing_instance_utility` da `clienti_service.py` (2026-12-26) | §9.1 | — |
+| 6b | ✅ | `/verifica` in una sessione nuova: nessuna correzione (2026-12-26) | §9.4 | — |
+| 6c | ✅ | il commit (2026-12-26) | §9 | — |
+| 7 | DB | archiviazione, con la suite intera una volta; il BE/FE non ha altro da fare | §9.3 | 5e |
 
 **Decisioni aperte di Tid:** nessuna.
 **Da committare:** niente.
@@ -462,3 +465,103 @@ Corretto prima dell'apply:
 Prove rifatte sullo scratch da proprietario, coi due messaggi nuovi simulati: i quattro pgTAP toccati e sei vicini. I rossi sono quelli
 per costruzione (10; 2 e 3; il 16 di `test-catena-istanze-v1`). Andata e ritorno dei quattro changeSet: identico. I numeri di §8.3 sono
 di prima di queste correzioni; dopo l'apply i pgTAP sono verdi sul runner (Tid, 2026-12-26).
+
+## 9. Il terzo giro BE/FE (2026-12-26): scritto e provato, da committare
+
+- [x] §8.4, §7.3 e §7.4: codice, test, pagine API (2026-12-26)
+- [x] `/verifica`, in una sessione nuova (2026-12-26, §9.4)
+- [x] il commit (2026-12-26)
+- [x] a video la finestra (Tid, 2026-12-26; §9.5)
+
+### 9.1 Che cosa è cambiato
+
+* **Le policy rigenerate**: entrano `E_ISTANZA_CONTO_GIA_PRESENTE` ed `E_PDP_OCCUPATO`, tutti e due `CONFLITTO_STATO` (409).
+  Nessuna classe cambia. I due ripieghi sono scritti; quello di `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE` segue la frase nuova del
+  catalogo («da qui il legame non si chiude»).
+* **La finestra di chiusura del legame** scrive l'azienda del listino in testa a ogni riga (`emittente_ragione_sociale`), per
+  tutti: il codice del listino non basta a distinguere due aziende. Il numero dichiarato conta tutte le righe, come il verbo.
+  Nello spec il caso 5, con due aziende e lo stesso codice di listino.
+* **`prezzi_altre_aziende` resta**, con la frase del catalogo (it, en). Non si può togliere: la check la emette ancora come
+  `reason_key` per una sessione senza veste, e `scripts/check_i18n_keys.py` vuole una frase per ogni chiave emessa dal DB.
+* **`clienti_service.py`**: via la voce `uq_billing_instance_utility`, col suo test in `test_clienti_service.py`. Al suo posto un
+  test sul DB vero, il 2 di `tests/db/test_istanza_fittizia_una_utility_db.py`: la nascita di un cliente su un'istanza che ha già
+  il conto di quella utility dà `E_ISTANZA_CONTO_GIA_PRESENTE`, 409, campo `istanza_utility_id`, coi due codici nella frase. Il
+  guard solleva `P0001` e passa intatto dai due traduttori del percorso.
+* **I lettori dei due vincoli, confermati all'arrivo**: di `ex_clienti_no_overlap_stesso_pdp` nessuno conta sull'errore (un
+  commento in `pratiche_repository.py`); di `uq_billing_instance_utility` la sola voce tolta. Gli altri che lo nominano
+  (`billing_account_repository.py`, `_cliente_coppia_documento.py`) contano sulla struttura, che resta.
+* **Il campo che si accende nel form del cliente**: niente da fare. `ClienteDrawer` non ha un campo per l'istanza né per le due
+  date: in creazione l'istanza nasce col cliente, in modifica le date sono in sola lettura. I due codici arrivano come messaggio.
+  Il primo lo può ricevere chi chiama l'API con `istanza_utility_id` (il ramo «da pratiche»). Quali gesti del backend muovono le
+  date di un cliente su un punto di prelievo non è stato censito in questo giro.
+* **Le pagine**: `api_catalogo` §4.5.1 e §4.5.2, `api_clienti` (i due codici nuovi al posto di `E_ANAG_DUPLICATO` del vincolo),
+  `api_soggetti` (il rimedio di §9.2); i commenti del repository e del service della distinta.
+
+File: `error_policies_generated.py`, `error_messages_fallback.py`, `clienti_service.py`, `catalogo_bom_repository.py`,
+`catalogo_service.py`, tre moduli di test Python, `ChiusuraLegamePrezziDialog.vue` e lo spec, `it.json`, `en.json`, le tre pagine API.
+
+**Prove**: i tre moduli Python toccati con `ZEROERP_TEST_DB_E2E=1` (60 test verdi, nessuno saltato), `test_error_policies_classi`
+(17), lo spec della finestra (5), `genera_error_policies --check`, `check_i18n_keys.py`, ruff ed eslint sui file toccati.
+**Non provati**: la finestra a video; `E_PDP_OCCUPATO` lungo un percorso del backend (lo provano i pgTAP di §8.3; il backend non
+ha una fixture con un punto di prelievo occupato).
+
+**Guide**: coerenti `architettura-permessi-e-autorizzazioni` §6.5 e §7.1 e `distinta-dei-kit` §4.3 (dicono già «ognuno col suo
+nome accanto»), `generazione-cliente`, `gestione-delle-istanze-utility`, `_cambio-di-natura` (motivo 11: lo toglie chi vede il titolo).
+
+### 9.2 Il rimedio di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` (§7.4): funziona
+
+Provato il 2026-12-26 come `zeroerp_app`, in transazione annullata, con la fixture di `rls/test-rls-cambio-natura-altra-azienda-v1`
+(due aziende, il cliente di B con una dichiarazione d'intento presentata a B, la natura che vieta i titoli), 9 controlli su 9:
+
+1. `SUPER_ADMIN` con A scelta: il motivo è `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`, e il titolo non si vede;
+2. sceglie B: il soggetto e il titolo si vedono, e il titolo si chiude;
+3. torna su A: nessun motivo, e il cambio di natura passa.
+
+Senza scelta il titolo a livello di riga si legge, ma la lista dei soggetti non si apre (il cancello): il consiglio di oggi resta
+impossibile dall'interfaccia. Lo script di prova non è nel repo: i passi sono questi tre, sulla fixture nominata.
+
+Corretti qui: `titoli_iva_altri_emittenti` (it, en), che è la frase che il `SUPER_ADMIN` legge nella tendina delle nature, e la
+riga di `api_soggetti`. Il ripiego del codice non dà un rimedio, e resta.
+
+### 9.3 Richiesta al DB: la soluzione del codice
+
+In `messaggi_errore.csv` la `soluzione` di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` dice ancora «Togliere la scelta dell'azienda
+di lavoro per vedere i titoli, chiuderli, poi cambiare il tipo soggetto.», ed esce al client quando il guard solleva. La frase
+provata: «Scegliere l'azienda di lavoro a cui i titoli sono stati presentati, chiuderli, poi tornare all'azienda di prima e
+cambiare il tipo soggetto.» Da adeguare con lei la pagina `manual/fn_check_cambio_natura_soggetto`, se nomina il rimedio.
+
+⚠️ **Si cambia la sola `soluzione`, non la nota del codice** in `codici_errore.csv`. Le policy generate del backend
+(`error_policies_generated.py`) ricopiano classe e nota: una nota diversa le fa divergere dal catalogo, la CI lo segnala e
+serve un rigenero dal lato BE. La nota di oggi non nomina il rimedio (letta il 2026-12-26): non c'è motivo di toccarla.
+
+**Dopo la frase il lavoro non torna al BE/FE, e archivia la sessione DB.** La `soluzione` vive solo in `messaggi_errore.csv`:
+le policy non la leggono, il ripiego del codice non dà un rimedio, la frase a video è già quella nuova, e nessun test del
+backend, del frontend o pgTAP confronta quel testo (cercato il 2026-12-26). Se la nota dovesse cambiare lo stesso, il rigenero
+delle policy diventa una richiesta al BE/FE e l'archiviazione aspetta quello.
+
+La frase non dice **quale** azienda, e il `SUPER_ADMIN` le prova una alla volta. Lui legge il motivo completo: se i valori del
+motivo possono portare il nome delle aziende, lo decide il DB. Non blocca: nessun cambio al BE/FE, la frase a video è già quella nuova.
+
+### 9.4 `/verifica` (2026-12-26): nessuna correzione al codice
+
+Riletto il diff di §9.1 coi suoi vicini: il lettore `vendite.fn_prezzi_legame_oltre_la_fine` (colonne, ordine, l'azienda sempre
+presente per il JOIN), la check che emette `prezzi_altre_aziende`, la mappa dei vincoli di `crea_cliente`, i consumatori della
+finestra, i lettori dei due vincoli e del rimedio vecchio («togliere la scelta»: non resta in nessuna pagina, guida o frase).
+Rilanciate le prove di §9.1: stessi esiti (60 + 17 test Python, 5 dello spec, policy allineate, i18n, ruff, eslint).
+
+**Guide verificate**, oltre a quelle di §9.1: `soggetti-e-ruoli-anagrafici`, `gestione-degli-indirizzi`, `_pdp-in-servizio`,
+`_titolo-iva-per-natura`, `_dati-societari`, `_indirizzi-obbligatori`, `_tipo-indirizzo-ammesso`: coerenti, nessuna nomina il
+rimedio di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`.
+
+Restano non provati gli stessi due punti di §9.1, più uno: il backend non ha un test sul DB vero col `SUPER_ADMIN` e i prezzi di
+due aziende (righe e numero dichiarato uguali a quelli del verbo); lo coprono i pgTAP di §8 e, per la finestra, il caso 5 dello spec.
+
+### 9.5 A video (Tid, 2026-12-26)
+
+* **La finestra col `SUPER_ADMIN`** e un'azienda di lavoro scelta: fatta.
+* **L'operatore** sullo stesso gesto: fatta.
+* **La frase del cambio di natura** (§9.2): non vista a video. Non blocca l'archiviazione: la regola è provata sul database.
+  Il copione è il §7-bis di [collaudo-in-app-titoli-iva-restituzione-plafond.md](collaudo-in-app-titoli-iva-restituzione-plafond.md),
+  e si esegue con quel collaudo.
+
+**Che cosa manca per archiviare**: la frase di §9.3 (DB). All'archiviazione la suite intera, una volta, dalla sessione DB.

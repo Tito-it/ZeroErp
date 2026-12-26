@@ -172,9 +172,14 @@ class CatalogoBomRepository(RigheListaCompletaMixin):
     #        brief-db-revisione-catalogo, giro 3): listino, versione, stato,
     #        periodo, prezzo, `importo_per_kit` ed `esito` (CHIUDE, TOGLIE,
     #        BLOCCA), dal lettore del DB `vendite.fn_prezzi_legame_oltre_la_fine`.
-    # ⭐ Il perimetro lo applica il lettore: un prezzo di un listino che chi
-    #    chiama non vede non esce, nemmeno come riga vuota (dal 2026-12-26).
-    #    La chiusura lo rifiuta lo stesso, con un motivo generico.
+    # ⭐ Il perimetro lo applica il lettore: a un operatore un prezzo di un
+    #    listino che non vede non esce, nemmeno come riga vuota (dal
+    #    2026-12-26), e la chiusura lo rifiuta lo stesso, con un motivo
+    #    generico. Al `SUPER_ADMIN` escono i prezzi di TUTTE le aziende, anche
+    #    con un'azienda di lavoro scelta (D-MC-4 di
+    #    brief-db-be-fe-messaggi-cross-azienda): `nel_perimetro` e' falso
+    #    sulle righe oltre la sua azienda, e ogni riga porta l'azienda del
+    #    listino (`emittente_soggetto_ruolo_id`, `emittente_ragione_sociale`).
     # ⚠️ Il lettore e' di `vendite`, ma la domanda e' della distinta: sta qui,
     #    accanto al verbo che la conferma, e non in un repository dei listini.
     def prezzi_legame_oltre_la_fine(

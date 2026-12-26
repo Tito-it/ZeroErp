@@ -162,7 +162,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     #    legame coi prezzi bundle. Il catalogo porta componente, kit e numeri
     #    con dei `%s`; qui la regola senza argomenti.
     "E_BOM_CHIUSURA_CON_PREZZI": "Chiudendo il componente si chiudono anche dei prezzi bundle nei listini: da quella data il prezzo del kit non comprende piu' il componente. Serve una conferma.",
-    "E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE": "Il componente ha prezzi bundle in listini di altre aziende: con un'azienda di lavoro scelta il legame non si chiude.",
+    "E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE": "Il componente ha prezzi bundle in listini di altre aziende: da qui il legame non si chiude.",
     "E_BOM_CHIUSURA_PRIMA_DEI_PREZZI": "Il componente ha prezzi bundle in listini gia' attivi che cominciano dopo questa data: scegliere una fine del legame da quel giorno in poi.",
     # Brief-db-revisione-catalogo, giro 1 (2026-11-09): la fine di un legame.
     #    Il catalogo porta la data con un `%s`; qui la frase senza argomenti.
@@ -813,6 +813,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_ISCRIZIONE_UTILITY_DA_SCEGLIERE": "Scegliere il servizio per cui ci si iscrive.",
     "E_ISCRIZIONE_UTILITY_NON_APERTA": "Il servizio scelto non e' aperto all'iscrizione.",
     "E_ISTANZA_ALTRO_SOGGETTO": "L'istanza indicata e' di un altro soggetto: qui si puo' indicare solo una fornitura dello stesso soggetto.",
+    "E_ISTANZA_CONTO_GIA_PRESENTE": "L'istanza ha già il billing account di questa utility: indicare quello invece di crearne uno nuovo.",
     "E_ISTANZA_EMITTENTI_DIVERSI": "I billing account di un'istanza sono tutti della stessa azienda emittente: questa operazione ne aggancerebbe uno a un'azienda diversa.",
     "E_ISTANZA_FITTIZIA_PIU_UTILITY": "Un'istanza senza punto di prelievo tiene un servizio solo: per un secondo servizio dello stesso cliente creare un'istanza nuova.",
     "E_ISTANZA_PDP_CON_CLIENTE": "Un'istanza che ha gia' un cliente resta sul suo punto di prelievo: per una fornitura su un altro punto creare un'istanza nuova.",
@@ -1291,6 +1292,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_PARENT_SOGGETTO_DIVERSO": "Il parent account appartiene a un soggetto diverso e manca il codice fiscale per verificarlo.",
     "E_PDP_FUORI_SERVIZIO": "Il punto di prelievo e' staccato o dismesso: non vi nasce ne' vi si attiva una fornitura.",
     "E_PDP_OBBLIGATORIO": "Piano dati precontrattuali obbligatorio.",
+    "E_PDP_OCCUPATO": "Il punto di prelievo ha già un altro cliente nello stesso periodo.",
     "E_PDP_PUNTO_IMMUTABILE": "Civico e servizio del punto di prelievo non si cambiano: se sono sbagliati, si crea un punto di prelievo nuovo.",
     "E_PDP_UTILITY_MISMATCH": "Utility non coerente con il piano dati precontrattuali.",
     "E_PERMESSO_NEGATO": "Non hai i permessi per questa operazione.",

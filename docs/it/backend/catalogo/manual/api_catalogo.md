@@ -800,7 +800,8 @@ Risposta: `{ valido_al, prezzi, righe[] }`. Per ogni riga ci sono `riga_id`,
 `listino_versione_id`, `listino_id`, `listino_codice`, `codice_versione`,
 `stato_visibile` (`IN_BOZZA`, `FUTURA`, `IN_VIGORE`, `FINITA`), `valido_dal`,
 `valido_al`, `prezzo`, `importo_per_kit`
-(prezzo × coefficiente del legame), `attivo`, `nel_perimetro` (sempre vero) ed `esito`.
+(prezzo × coefficiente del legame), `attivo`, `nel_perimetro`, `esito` e l'azienda del listino:
+`emittente_soggetto_ruolo_id` ed `emittente_ragione_sociale`, che la finestra scrive su ogni riga.
 
 | `esito` | Il prezzo… |
 | --- | --- |
@@ -808,10 +809,18 @@ Risposta: `{ valido_al, prezzi, righe[] }`. Per ogni riga ci sono `riga_id`,
 | `TOGLIE` | comincia dopo la fine, in una bozza: si cancella |
 | `BLOCCA` | comincia dopo la fine, in una versione non in bozza: la chiusura si rifiuta |
 
-⚠️ Un prezzo in un listino che chi chiama non vede **non arriva**, nemmeno come
+⚠️ A un operatore un prezzo in un listino che non vede **non arriva**, nemmeno come
 conteggio: la chiusura lo rifiuta lo stesso, con un motivo generico (§4.5.2).
-`prezzi` è il numero delle righe, ed è quello da dichiarare. Se ci sono righe
-`BLOCCA` o prezzi fuori perimetro, il verbo rifiuta prima di confrontare il numero.
+
+⭐ Al `SUPER_ADMIN` arrivano i prezzi di **tutte** le aziende, anche quando ha scelto
+un'azienda di lavoro: la distinta è comune, e il legame lo chiude lui, restando sulla
+sua azienda ([permessi §6.5 e §7.1](/guide/architettura-permessi-e-autorizzazioni)).
+`nel_perimetro` è falso sulle sole righe che legge oltre la sua azienda; le righe della
+sua azienda escono per prime.
+
+`prezzi` è il numero delle righe, ed è quello da dichiarare: il verbo conta le stesse.
+Se ci sono righe `BLOCCA`, o per un operatore prezzi che non vede, il verbo rifiuta
+prima di confrontare il numero.
 
 #### 4.5.2 Chiudi
 
@@ -835,7 +844,7 @@ verbo:
 | --- | --- |
 | `E_BOM_CHIUSURA_CON_PREZZI` (409, `confirm_and_retry`) | Ci sono prezzi da chiudere o togliere, e la conferma manca o non corrisponde |
 | `E_MODIFICA_RISERVATA_AMMINISTRATORE` (403) | Ci sono prezzi in listini che chi chiude non vede: il messaggio non lo dice ([permessi §6.5](/guide/architettura-permessi-e-autorizzazioni)) |
-| `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE` (409) | Lo stesso caso, per il `SUPER_ADMIN` che ha scelto un'azienda di lavoro: toglie la scelta e chiude |
+| `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE` (409) | Lo stesso caso, per una sessione senza una veste (un processo). Nessun utente lo legge: l'operatore ha il codice qui sopra, il `SUPER_ADMIN` vede e conferma i prezzi di tutte le aziende |
 | `E_BOM_CHIUSURA_PRIMA_DEI_PREZZI` (400) | Un prezzo di una versione non in bozza comincia dopo la fine: il messaggio dice la prima fine ammessa |
 | `E_PERMESSO_NEGATO` | Manca il livello TUTTO sul catalogo, oppure sui listini quando ci sono prezzi |
 | `E_BOM_LEGAME_NOT_FOUND`, `E_BOM_LEGAME_CHIUSO`, `E_BOM_CHIUSURA_RETROATTIVA` | Il legame non c'è, è già finito, oppure la fine è prima di ieri |
