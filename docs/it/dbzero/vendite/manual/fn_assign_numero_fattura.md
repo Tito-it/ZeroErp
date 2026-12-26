@@ -14,7 +14,7 @@
 > • [vendite.fn_get_anno_registro](/dbzero/vendite/funzioni/fn_get_anno_registro)  
 >
 ### 🎯 Scopo Principale
-(latest review 09-02-2026)
+(latest review 26-12-2026)
 La funzione **`vendite.fn_assign_numero_fattura()`** assegna il progressivo
 in base al registro e aggiorna `anno`, `serie` e `numero` sulla testata fattura.
 
@@ -24,6 +24,9 @@ in base al registro e aggiorna `anno`, `serie` e `numero` sulla testata fattura.
 
 * `p_fattura_id` obbligatorio e `> 0`.
 * Lock sulla riga fattura per coerenza.
+* Se il cliente ha un'altra fattura scartata dallo SDI o in correzione, il numero non si dà
+  (`E_FATTURA_CLIENTE_DA_RISOLVERE`, da `vendite.fn_fatture_cliente_da_risolvere`). Se non c'è più niente da risolvere,
+  l'avviso `W_FATTURA_CLIENTE_DA_RISOLVERE` scritto sulla bozza si ritira.
 * `anno` ricavato da `vendite.fn_get_anno_registro`.
 * Numero ottenuto da `vendite.fn_get_next_progressivo`, a cui si passa anche
   `p_fattura_id` — serve al **bersaglio** del cancello di monotonia.

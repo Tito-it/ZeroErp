@@ -148,6 +148,30 @@ BEGIN
                 COALESCE(v_dest_numero::text, 'con id ' || v_atto.fattura_destinazione_id::text)
             );
         END IF;
+
+        -- Una fattura in correzione e' in bozza, e la soglia non la vede: ma
+        -- ha gia' il suo numero, e un riporto le cambierebbe il totale per una
+        -- ragione che non e' la correzione.
+        PERFORM 1
+           FROM vendite.correzioni_fatture c
+          WHERE c.fattura_id = v_atto.fattura_destinazione_id
+            AND c.chiusa_il IS NULL;
+
+        IF FOUND THEN
+            PERFORM script.fn_log_and_raise_error(
+                'database', 'pagamenti.fn_conferma_sistemazione',
+                'E_CORREZIONE_GIA_APERTA',
+                jsonb_build_object(
+                    'detail', 'la fattura di destinazione e'' in correzione',
+                    'sistemazione_id', v_atto.id,
+                    'fattura_destinazione_id', v_atto.fattura_destinazione_id,
+                    'bersaglio', jsonb_build_array(
+                        jsonb_build_object('tipo', 'FATTURA',
+                                           'id',   v_atto.fattura_destinazione_id::text))),
+                NULL::uuid,
+                v_dest_numero::text
+            );
+        END IF;
     END IF;
 
     -- ⭐ In fila su TUTTI i documenti dell'atto, con una chiamata sola e
@@ -461,7 +485,7 @@ END
 $function$
 
 COMMENT ON FUNCTION pagamenti.fn_conferma_sistemazione(p_sistemazione_id bigint, p_ente_incasso_id bigint)
-IS 'Verbo che esegue un atto di sistemazione: sceglie la strada e ci mette sopra il denaro. Prima riga script.fn_guard_livello_area(utente, pagamenti, TUTTO), lo stesso di fn_annulla_sistemazione: sotto il livello, o senza utente, E_PERMESSO_NEGATO. Poi le GUC delle porte spente, il lucchetto sull''atto e il perimetro (l''emittente dell''atto): inesistente o fuori perimetro, E_SISTEMAZIONE_NON_TROVATA. Si conferma solo una BOZZA (E_SISTEMAZIONE_NON_CONFERMABILE). Prima di leggere lo spazio prende i lucchetti dei due documenti (pagamenti.fn_prendi_lucchetti_fatture); su un riporto, prima ancora, blocca la riga della fattura di destinazione. L''importo deve stare nell''eccedenza DISPONIBILE della fattura d''origine (pagamenti.fn_get_eccedenze_fatture, la regola dell''elenco), cioe'' tolto cio'' che altri atti hanno gia'' impegnato: oltre, E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE. Il segno di cio'' che scrive lo da'' il residuo dell''origine: sign(saldo) x importo. RIPORTO: la destinazione deve essere sotto la soglia congela_fiscale (E_SISTEMAZIONE_DESTINAZIONE_CONGELATA) e l''origine avere servizio, tipo documento e valuta (E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE); nasce un fondo fattura MANUALE in ASSEGNATO, si applica alla destinazione, e vendite.fn_riallinea_figlia_fondo ne rifa'' totali e rate (E_SCADENZE_RATE_IMPEGNATE se una rata ha gia'' un incasso). RIMBORSO: una distinta GENERATA in BOZZA sul canale p_ente_incasso_id, obbligatorio (E_CONTABILE_DATI_OBBLIGATORI), con una riga ABBINATA sulla fattura d''origine. COMPENSAZIONE: l''importo deve stare nel residuo della destinazione, tolto cio'' che e'' in lavorazione (E_SISTEMAZIONE_DESTINAZIONE_NON_CAPIENTE, senza forzatura; un totale non calcolato vale nessuno spazio); nasce una distinta sul centro di compensazione con due righe opposte, origine e destinazione. Ogni atto ha la sua distinta; il codice lo assegna il registro delle distinte dell''azienda dell''atto. Configurazione mancante: E_CONFIG_MANCANTE. L''atto va a CONFERMATA con data, operatore ed esito. Ritorna la distinta o il fondo e l''esito (FONDO_CREATO, DISTINTA_RIMBORSO_CREATA, DISTINTA_COMPENSAZIONE_CREATA). SECURITY DEFINER del proprietario, search_path bloccato.';
+IS 'Verbo che esegue un atto di sistemazione: sceglie la strada e ci mette sopra il denaro. Prima riga script.fn_guard_livello_area(utente, pagamenti, TUTTO), lo stesso di fn_annulla_sistemazione: sotto il livello, o senza utente, E_PERMESSO_NEGATO. Poi le GUC delle porte spente, il lucchetto sull''atto e il perimetro (l''emittente dell''atto): inesistente o fuori perimetro, E_SISTEMAZIONE_NON_TROVATA. Si conferma solo una BOZZA (E_SISTEMAZIONE_NON_CONFERMABILE). Prima di leggere lo spazio prende i lucchetti dei due documenti (pagamenti.fn_prendi_lucchetti_fatture); su un riporto, prima ancora, blocca la riga della fattura di destinazione. L''importo deve stare nell''eccedenza DISPONIBILE della fattura d''origine (pagamenti.fn_get_eccedenze_fatture, la regola dell''elenco), cioe'' tolto cio'' che altri atti hanno gia'' impegnato: oltre, E_SISTEMAZIONE_ECCEDENZA_INSUFFICIENTE. Il segno di cio'' che scrive lo da'' il residuo dell''origine: sign(saldo) x importo. RIPORTO: la destinazione deve essere sotto la soglia congela_fiscale (E_SISTEMAZIONE_DESTINAZIONE_CONGELATA), non avere una correzione aperta (E_CORREZIONE_GIA_APERTA) e l''origine avere servizio, tipo documento e valuta (E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE); nasce un fondo fattura MANUALE in ASSEGNATO, si applica alla destinazione, e vendite.fn_riallinea_figlia_fondo ne rifa'' totali e rate (E_SCADENZE_RATE_IMPEGNATE se una rata ha gia'' un incasso). RIMBORSO: una distinta GENERATA in BOZZA sul canale p_ente_incasso_id, obbligatorio (E_CONTABILE_DATI_OBBLIGATORI), con una riga ABBINATA sulla fattura d''origine. COMPENSAZIONE: l''importo deve stare nel residuo della destinazione, tolto cio'' che e'' in lavorazione (E_SISTEMAZIONE_DESTINAZIONE_NON_CAPIENTE, senza forzatura; un totale non calcolato vale nessuno spazio); nasce una distinta sul centro di compensazione con due righe opposte, origine e destinazione. Ogni atto ha la sua distinta; il codice lo assegna il registro delle distinte dell''azienda dell''atto. Configurazione mancante: E_CONFIG_MANCANTE. L''atto va a CONFERMATA con data, operatore ed esito. Ritorna la distinta o il fondo e l''esito (FONDO_CREATO, DISTINTA_RIMBORSO_CREATA, DISTINTA_COMPENSAZIONE_CREATA). SECURITY DEFINER del proprietario, search_path bloccato.';
 ```
 
 </div>

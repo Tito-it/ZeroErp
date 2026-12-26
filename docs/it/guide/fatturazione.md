@@ -43,6 +43,8 @@
 > * [vendite.fn_apri_correzione_fattura](/dbzero/vendite/funzioni/fn_apri_correzione_fattura) · [vendite.fn_correzione_riprendi_attivita](/dbzero/vendite/funzioni/fn_correzione_riprendi_attivita) · [vendite.fn_chiudi_correzione_fattura](/dbzero/vendite/funzioni/fn_chiudi_correzione_fattura) — correggere una fattura numerata tenendo numero e data
 > * [script.fn_check_fattura_correggibile](/dbzero/script/funzioni/fn_check_fattura_correggibile) — che cosa ferma una correzione
 > * [vendite.correzioni_fatture](/dbzero/vendite/tabelle/correzioni_fatture) · [vendite.correzioni_fatture_attivita](/dbzero/vendite/tabelle/correzioni_fatture_attivita) — la traccia delle correzioni, e le attività riservate
+> * [vendite.fn_fattura_precede](/dbzero/vendite/funzioni/fn_fattura_precede) · [vendite.fn_fatture_cliente_da_risolvere](/dbzero/vendite/funzioni/fn_fatture_cliente_da_risolvere) — quale fattura viene prima, e quali fermano la numerazione delle altre del cliente
+> * [vendite.fn_applica_fondi_fattura](/dbzero/vendite/funzioni/fn_applica_fondi_fattura) — il fondo va alla fattura successiva
 > * [vendite.fn_fattura_incoerenze](/dbzero/vendite/funzioni/fn_fattura_incoerenze) — le otto condizioni di coerenza, alla numerazione e alla chiusura di una correzione
 > * [vendite.fatture_sdi](/dbzero/vendite/tabelle/fatture_sdi) · [config.stati_sdi](/dbzero/config/tabelle/stati_sdi) — i tentativi di invio allo SDI e i loro stati
 > * [vendite.fn_fattura_partita_sdi](/dbzero/vendite/funzioni/fn_fattura_partita_sdi) · [vendite.fn_fattura_inviata_sdi](/dbzero/vendite/funzioni/fn_fattura_inviata_sdi) — la fattura è partita, la fattura è inviata
@@ -964,7 +966,7 @@ permesso: li eseguono solo i verbi.
 
 Il recupero libera una coda di numeri. Ci sono fatture sbagliate il cui numero va invece **tenuto**:
 
-* la fattura sta **sotto** una già inviata;
+* la fattura sta **sotto** una già inviata di un altro cliente;
 * nel suo lotto c'è una fattura **già partita**, e il recupero libera solo lotti interi;
 * la fattura è stata **scartata dallo SDI**: si rimanda corretta, con lo stesso numero e la stessa data.
 
@@ -984,6 +986,14 @@ fondi, IVA, rate e plafond, e `vendite.fn_chiudi_correzione_fattura` la riporta 
 già INVIATA nasce un tentativo SDI nuovo, per quella fattura sola. I passi del terzo momento riescono o falliscono
 insieme: se uno si ferma, la correzione resta aperta.
 
+⛔ **Una successiva del cliente la chiude.** Appena lo stesso cliente ha una fattura numerata successiva, nello stesso
+registro, quella prima non si corregge più: si fa una nota di credito. Successiva vuol dire con data maggiore, oppure
+dello stesso giorno con un numero più alto nella stessa serie. Una successiva ancora senza numero non conta, e nemmeno
+quelle di altri clienti.
+
+La **scartata dallo SDI** è la sola eccezione: per il fisco non è emessa, e si corregge anche se il cliente ha già una
+successiva, finché non è rispedita.
+
 **Che cosa ferma l'apertura** (`script.fn_check_fattura_correggibile`): una fattura in invio, inviata o consegnata; una
 registrata in contabilità; una numerata in un lotto ancora fermo a metà; un fondo già contabilizzato; un incasso, una
 distinta, un riporto, una nota di credito o un fondo verso un'altra fattura. Un incasso si disfa prima.
@@ -1000,11 +1010,33 @@ distinta, un riporto, una nota di credito o un fondo verso un'altra fattura. Un 
 ⭐ **Il plafond che non basta non ferma niente.** La capienza può essere stata usata da fatture successive: la parte
 scoperta passa all'aliquota ordinaria, come in ogni fatturazione.
 
-**Mentre è aperta** il lotto va avanti con le altre fatture; quella in correzione non si stampa, non si invia e non si
-recupera. Non c'è un «annulla la correzione»: chi ha aperto per sbaglio chiude senza cambiare niente, e la fattura si
+**Mentre è aperta** il lotto va avanti con le altre fatture; quella in correzione non si stampa, non si invia, non si
+recupera e non riceve riporti. Non c'è un «annulla la correzione»: chi ha aperto per sbaglio chiude senza cambiare niente, e la fattura si
 rigenera.
 
-**Chi può farlo.** Il permesso è `correggi_fattura_numerata`. Non lo riceve nessun profilo alla nascita.
+**I fondi guardano il tempo.** Alla chiusura la fattura riceve solo il fondo di una fattura che la precede: quello di una
+successiva resta disponibile per la prossima.
+
+#### Il cliente con una fattura da risolvere
+
+Finché un cliente ha una fattura **scartata dallo SDI**, o **in correzione** nello stesso registro, le sue fatture nuove
+si generano ma **non si numerano** (`E_FATTURA_CLIENTE_DA_RISOLVERE`). La bozza lo dice subito, con un avviso che porta
+alla fattura da sistemare. Gli altri clienti vanno avanti. Un lotto però si numera insieme: o si risolve quella fattura, o
+si toglie dal lotto quella del cliente.
+
+Il blocco cade da solo quando la correzione si chiude, e l'avviso si ritira quando la fattura prende il numero. Se anche il nuovo invio è scartato, torna.
+
+⚠️ **Che cosa oggi non copre.** Nessuna funzione registra ancora gli esiti dello SDI, quindi la parte sulla scartata
+scatterà quando ci sarà. Manca anche un modo per dichiarare risolta una scartata che non si può correggere, per esempio
+perché intestata al cliente sbagliato.
+
+Per chi sviluppa: l'ordine fra due fatture lo dice
+[vendite.fn_fattura_precede](/dbzero/vendite/funzioni/fn_fattura_precede), l'elenco di ciò che ferma
+[vendite.fn_fatture_cliente_da_risolvere](/dbzero/vendite/funzioni/fn_fatture_cliente_da_risolvere). L'apertura di una
+correzione e la numerazione prendono la stessa fila, quella della sequenza (registro e serie), prima di guardarsi;
+l'apertura la prende per ogni serie in cui il cliente ha una fattura.
+
+**Chi può correggere.** Il permesso è `correggi_fattura_numerata`. Non lo riceve nessun profilo alla nascita.
 
 #### I tentativi di invio allo SDI: partita, inviata
 
@@ -1381,14 +1413,15 @@ lì valgono per qualunque percorso, senza doverli enumerare.
 > sta nella guida
 > [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici).
 
-Rifiuta in due casi, entrambi **prima** di consumare il progressivo:
+Rifiuta in tre casi, tutti **prima** di consumare il progressivo:
 
 | Codice                                          | Quando                                                  |
 | ----------------------------------------------- | ------------------------------------------------------- |
 | `E_FATTURA_SENZA_RIGHE`                         | il documento non ha righe                               |
+| `E_FATTURA_CLIENTE_DA_RISOLVERE` | il cliente ha un'altra fattura scartata dallo SDI o in correzione |
 | `E_FATTURA_NON_NUMERABILE_INCOERENTE` (**574**) | il documento è incoerente — otto condizioni, qui sotto |
 
-A questi si aggiunge un terzo rifiuto che **non** vive in
+A questi si aggiunge un quarto rifiuto che **non** vive in
 `fn_assign_numero_fattura` ma un gradino sopra, in
 `fn_numera_fattura_opz_emessa` — e la differenza di sede è voluta: gli altri due
 guardano il documento *in sé*, questo guarda il suo **rapporto con un altro

@@ -111,12 +111,12 @@ search:
 - [fn_annulla_offerta](manual/fn_annulla_offerta.md)
 - [fn_annulla_reso](manual/fn_annulla_reso.md) — (rev 2026-07-13)
 - [fn_applica_cancellazione_fondo_fattura](manual/fn_applica_cancellazione_fondo_fattura.md) — La **primitiva** del gesto «cancella il fondo»: cancella un atto di fondo fattura **che non è ancora diventato un fatto**, oppure **rifiuta, dicendo perché**. Non chiede permessi: lo fa chi la chiama.
-- [fn_applica_fondi_fattura](manual/fn_applica_fondi_fattura.md) — (latest review 15-12-2026)
+- [fn_applica_fondi_fattura](manual/fn_applica_fondi_fattura.md) — (latest review 26-12-2026)
 - [fn_applica_fondi_lotto](manual/fn_applica_fondi_lotto.md) — (latest review 15-08-2026)
 - [fn_approva_commessa_attivita](manual/fn_approva_commessa_attivita.md) — `vendite.fn_approva_commessa_attivita(p_commessa_id, p_righe_ids)` porta le righe `commesse_attivita` da `stato_approvazione = 'BOZZA'` a `'APPROVATA'`.
 - [fn_articolo_quota_fissa_a_canone](manual/fn_articolo_quota_fissa_a_canone.md)
 - [fn_assegna_numero_documento](manual/fn_assegna_numero_documento.md) — (rev 2026-12-21)
-- [fn_assign_numero_fattura](manual/fn_assign_numero_fattura.md) — (latest review 09-02-2026) La funzione **`vendite.fn_assign_numero_fattura()`** assegna il progressivo in base al registro e aggiorna `anno`, `serie` e `numero` sulla testata fattura.
+- [fn_assign_numero_fattura](manual/fn_assign_numero_fattura.md) — (latest review 26-12-2026) La funzione **`vendite.fn_assign_numero_fattura()`** assegna il progressivo in base al registro e aggiorna `anno`, `serie` e `numero` sulla testata fattura.
 - [fn_attiva_versione_listino](manual/fn_attiva_versione_listino.md)
 - [fn_batch_upsert_commessa_attivita](manual/fn_batch_upsert_commessa_attivita.md) — Batch wrapper su [`vendite.fn_upsert_commessa_attivita`](/dbzero/vendite/funzioni/fn_upsert_commessa_attivita): accetta un **array jsonb** di righe e per ciascuna chiama il single-upsert, riducendo N round-trip Python→DB a **1**. Gli errori sono raccolti in modalità collect-all (non bloccano le righe successive) e contatori `inserted`/`updated` sono distinti tramite il flag `is_new` restituito dal single-upsert.
 - [fn_build_fattura_key](manual/fn_build_fattura_key.md) — (latest review 29-01-2026)   La funzione **`vendite.fn_build_fattura_key()`** costruisce la **chiave logica** di aggregazione documento a partire da una riga di `attivita_fatturabili`.
@@ -332,7 +332,7 @@ search:
 - [fn_set_arrotondamento_scope](manual/fn_set_arrotondamento_scope.md) — (latest review 10-02-2026)   La funzione **`vendite.fn_set_arrotondamento_scope()`** imposta (upsert) il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione.
 - [fn_set_runtime_task_run_esito](manual/fn_set_runtime_task_run_esito.md) — Helper condiviso per applicare l'esito runtime di un task-run nei domini `LOTTO` e `ATTIVITA_FATTURABILI`.
 - [fn_situazione_merce_ordine](manual/fn_situazione_merce_ordine.md) — (latest review 2026-11-03)
-- [fn_snapshot_fattura_lotto](manual/fn_snapshot_fattura_lotto.md) — (latest review 02-08-2026)
+- [fn_snapshot_fattura_lotto](manual/fn_snapshot_fattura_lotto.md) — (latest review 26-12-2026)
 - [fn_snapshot_indirizzi_fattura](manual/fn_snapshot_indirizzi_fattura.md) — `vendite.fn_snapshot_indirizzi_fattura(p_fattura_id)` **congela** sulla fattura gli indirizzi del cliente, così che il documento resti stampabile identico anche se l'anagrafica cambia dopo.
 - [fn_snapshot_intestazione_fattura](manual/fn_snapshot_intestazione_fattura.md) — (latest review 02-08-2026)
 - [fn_split_gruppo_fatturabile_key](manual/fn_split_gruppo_fatturabile_key.md) — Il **verso inverso** di `vendite.fn_build_gruppo_fatturabile_key`: da una chiave di gruppo fatturabile torna ciò da cui è stata costruita.

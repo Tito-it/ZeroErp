@@ -27,6 +27,7 @@ DECLARE
     v_competenza vendite.fatturazione_lotti.competenza_mese%TYPE;
     v_corr_id    vendite.correzioni_fatture.id%TYPE;
     v_id         anagrafiche.soggetti_titoli_iva_movimenti.id%TYPE;
+    v_serie      vendite.registri_fatturazione_progressivi.serie%TYPE;
 BEGIN
     v_utente := script.fn_utente_di_sessione('vendite.fn_apri_correzione_fattura');
 
@@ -71,6 +72,24 @@ BEGIN
       FROM vendite.fatture f
      WHERE f.id = p_fattura_id
        FOR UPDATE;
+
+    -- La fila della sequenza, dopo le righe come nella numerazione: chi sta
+    -- numerando una successiva dello stesso registro finisce prima, e i motivi
+    -- qui sotto la vedono.
+    -- ⚠️ La fila e' per serie, la domanda per registro: si prendono le serie di
+    --   tutte le fatture del cliente, in ordine fisso come nel recupero. Una senza
+    --   numero avra' la serie che le dara' vendite.fn_assign_numero_fattura.
+    FOR v_serie IN
+        SELECT DISTINCT CASE WHEN o.numero IS NOT NULL THEN COALESCE(o.serie, '')
+                             ELSE COALESCE(o.serie, r.serie_default, '') END AS serie
+          FROM vendite.fatture o
+          JOIN vendite.registri_fatturazione r ON r.id = o.registro_id
+         WHERE o.billing_account_id = v_fattura.billing_account_id
+           AND o.registro_id = v_fattura.registro_id
+         ORDER BY 1
+    LOOP
+        PERFORM vendite.fn_blocca_sequenza_progressivo(v_fattura.registro_id, v_serie);
+    END LOOP;
 
     IF p_motivo IS NULL OR btrim(p_motivo) = '' THEN
         PERFORM script.fn_log_and_raise_error(
@@ -210,7 +229,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_apri_correzione_fattura(p_fattura_id bigint, p_motivo text)
-IS 'Verbo SECURITY DEFINER: apre la correzione di una fattura numerata, che tiene numero, data, registro e lotto. In prima riga il permesso correggi_fattura_numerata, poi il perimetro (fuori: E_FATTURA_NON_TROVATA). Il motivo e'' obbligatorio (E_CORREZIONE_MOTIVO_OBBLIGATORIO). I rifiuti sono quelli di script.fn_check_fattura_correggibile, riletti a righe bloccate: si solleva il primo. Poi, in una transazione sola: copia il contenuto e i movimenti di plafond in vendite.correzioni_fatture; riserva le attivita'' di commessa della fattura (vendite.correzioni_fatture_attivita); segna SUPERATO il PDF; cancella il tentativo SDI ancora da inviare, non quelli partiti; cancella i movimenti di plafond; porta la fattura in bozza e la svuota (vendite.fn_svuota_fatture_by_ids, regola CORREZIONE), tenendo le note di testata. Le attivita'' tornano correggibili, e nessun altro lotto le prende. Si chiude con vendite.fn_correzione_riprendi_attivita, la rigenerazione e vendite.fn_chiudi_correzione_fattura. Ritorna l''id della correzione.';
+IS 'Verbo SECURITY DEFINER: apre la correzione di una fattura numerata, che tiene numero, data, registro e lotto. In prima riga il permesso correggi_fattura_numerata, poi il perimetro (fuori: E_FATTURA_NON_TROVATA). Il motivo e'' obbligatorio (E_CORREZIONE_MOTIVO_OBBLIGATORIO). I rifiuti sono quelli di script.fn_check_fattura_correggibile, riletti a righe bloccate e dentro la fila della sequenza (vendite.fn_blocca_sequenza_progressivo), presa per ogni serie del registro in cui il cliente ha una fattura, cosi'' una successiva che si sta numerando si vede: si solleva il primo. Poi, in una transazione sola: copia il contenuto e i movimenti di plafond in vendite.correzioni_fatture; riserva le attivita'' di commessa della fattura (vendite.correzioni_fatture_attivita); segna SUPERATO il PDF; cancella il tentativo SDI ancora da inviare, non quelli partiti; cancella i movimenti di plafond; porta la fattura in bozza e la svuota (vendite.fn_svuota_fatture_by_ids, regola CORREZIONE), tenendo le note di testata. Le attivita'' tornano correggibili, e nessun altro lotto le prende. Si chiude con vendite.fn_correzione_riprendi_attivita, la rigenerazione e vendite.fn_chiudi_correzione_fattura. Ritorna l''id della correzione.';
 ```
 
 </div>

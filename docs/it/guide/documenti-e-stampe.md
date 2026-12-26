@@ -28,6 +28,7 @@
 > * [documenti.trgfn_template_documenti_versioni_protect_pubblicata](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_protect_pubblicata) — il guard dello stato: una versione esce dalla bozza solo pubblicandosi
 > * [vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare) — le note che un documento di vendita stampa; dentro una posizione, nell'ordine della carta
 > * [documenti.vw_documenti_generati_azioni](/dbzero/documenti/views/vw_documenti_generati_azioni) · [script.fn_check_invia_email_documento](/dbzero/script/funzioni/fn_check_invia_email_documento) — se una stampa si può spedire per email, e perché no
+> * [documenti.fn_versione_sorgente](/dbzero/documenti/funzioni/fn_versione_sorgente) · [documenti.trgfn_documenti_generati_guard_versione_sorgente](/dbzero/documenti/funzioni/trgfn_documenti_generati_guard_versione_sorgente) — la versione del documento stampato, e il rifiuto di una stampa vecchia
 > * [documenti.fn_documento_generato_superato](/dbzero/documenti/funzioni/fn_documento_generato_superato) · [script.fn_motivo_stampa_non_spedibile](/dbzero/script/funzioni/fn_motivo_stampa_non_spedibile) — la stampa superata, e i motivi per cui una stampa non si spedisce
 >
 > **Vedi anche** — guide correlate:
@@ -333,6 +334,11 @@ regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
   apre e si scarica, ma **non si spedisce più**: quando la fattura torna definitiva si
   stampa di nuovo, ed è la stampa nuova quella che parte. Nell'elenco delle stampe porta il segno
   «Superata» accanto allo stato.
+* **Una stampa a metà non si salva.** Se la fattura viene corretta, o il suo numero recuperato, mentre il PDF si sta
+  disegnando, il salvataggio è rifiutato (`E_DOCUMENTI_SORGENTE_CAMBIATA`): il file porterebbe il contenuto di prima.
+  Chi stampa legge la **versione** del documento prima di leggerlo, e il database la ricontrolla al salvataggio. La
+  versione cambia anche quando la correzione si chiude: chi ha cominciato prima ha letto una fattura vuota. Con la
+  correzione ancora aperta il rifiuto è `E_CORREZIONE_GIA_APERTA`.
 * **La stampa di una fattura parte dopo lo SDI.** Finché la fattura non è inviata allo SDI il suo
   numero si può ancora liberare, e il PDF che lo porta non esce dall'azienda. Dopo uno scarto la
   stampa aspetta l'invio riuscito.

@@ -14,7 +14,7 @@
 • [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source)  
 >
 ### 🎯 Scopo Principale
-(latest review 15-12-2026)
+(latest review 26-12-2026)
 
 La funzione **`vendite.fn_applica_fondi_fattura()`** applica i fondi fattura
 in stato `DISPONIBILE` ad una **fattura figlia**, creando le righe in
@@ -89,6 +89,15 @@ si muove.
 > veniva calcolata **due volte sulla stessa riga**, una per il segno e una per il
 > valore assoluto: il doppio delle letture su `pagamenti`, per un numero solo.
 > Adesso si legge una volta, in `LATERAL`.
+
+---
+
+### ✅ Il fondo va alla fattura successiva
+
+Se la figlia ha già il numero, cioè è in correzione, la sorgente deve venire **prima** di lei
+([fn_fattura_precede](/dbzero/vendite/funzioni/fn_fattura_precede)): per data, e nello stesso giorno per numero dentro la
+stessa serie. Il fondo di una fattura nata dopo resta `DISPONIBILE`. Una figlia senza numero viene sempre dopo, perché
+la sorgente è `DEFINITIVA`.
 
 ---
 

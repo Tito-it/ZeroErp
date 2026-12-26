@@ -1,10 +1,9 @@
 # Brief DB + BE — Correggere la fattura numerata tenendo numero e data (la «strada A»)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26, analisi chiusa e regole confermate
+## ⏭️ Chi riparte — aggiornato al 2026-12-26, il giro dei blocchi e della stampa è applicato
 
-**Riparte: la sessione DB, col via di Tid ai changeSet.** Le regole sono confermate (Tid, 2026-12-26) e il giro è nel
-§7.14 E. ⛔ Tid ha chiesto di **non partire ancora**: nessun changeSet è scritto. I numeri si chiedono a Tid alla partenza,
-perché un'altra sessione lavora sullo stesso albero; ne servono circa dodici.
+**Riparte: il team BE/FE**, con la riga 10d. La metà DB è chiusa: `20261226-52 … -65` e due CSV applicati da Tid, pgTAP verdi,
+doc rigenerata (2026-12-26). Fino al rilascio del backend una fattura corretta o recuperata non si ristampa.
 ⛔ Finché non è chiusa, l'azione `correggi_fattura_numerata` non va data a nessun profilo. Il lato BE/FE è scritto, provato
 sul database vero e committato (2026-12-26); è da collaudare a video.
 
@@ -21,15 +20,17 @@ sul database vero e committato (2026-12-26); è da collaudare a video.
 | 9b | Tid | ✅ V-8 … V-11 e la regola fra un mese e il successivo (2026-12-26) | §7.14 D, F | — |
 | 9d | Tid | ✅ i due blocchi, «esiste una successiva» e «c'è una scartata», per cliente (2026-12-26) | §7.14 G | — |
 | 9c | superata dalla 9d | la regola fra un mese e il successivo: parte dello sviluppo SDI / contabilizzazione | §7.14 F | quello sviluppo |
-| 10 | sessione DB | **classe A**: un fondo di una fattura successiva non si applica a quella in correzione, e un riporto verso di lei si rifiuta | §7.12, §7.14 A1, A4 e G | il via |
-| 10b | sessione DB | **classe A**: una stampa iniziata prima della correzione, o del recupero, non si salva | §7.14 B | il via |
-| 10d | team BE/FE | la versione del documento letta a inizio stampa, il codice nuovo, la riga di coda che non c'è più | §7.14 C | 10b |
+| 10 | sessione DB | **classe A**: un fondo di una fattura successiva non si applica a quella in correzione, e un riporto verso di lei si rifiuta; i due blocchi per cliente. ✅ Applicato (2026-12-26) | §7.15, §7.16 | — |
+| 10b | sessione DB | **classe A**: una stampa iniziata prima della correzione, o del recupero, non si salva. ✅ Applicato (2026-12-26); serve la metà BE, riga 10d | §7.15, §7.16 | — |
+| 10e | sessione DB, sessione nuova | ✅ la revisione con `/verifica-db` (2026-12-26) | §7.16 | — |
+| 10f | Tid | ✅ le tre scelte del §7.15 confermate, il migrate, la doc rigenerata, i pgTAP verdi (2026-12-26) | §7.15 | — |
+| 10d | team BE/FE | la versione del documento letta a inizio stampa, i codici e la chiave i18n nuovi, la riga di coda che non c'è più | §7.14 C, §7.15 | — |
 | 10c | team BE/FE | ✅ la revisione con `/verifica` (2026-12-26) | §7.13 | — |
-| 11 | Tid | il collaudo a video, poi l'azione a un profilo | §7.12 | 10, 10b, 10d |
+| 11 | Tid | il collaudo a video, poi l'azione a un profilo | §7.12 | 10d |
 
 **Decisioni aperte di Tid:** la riga 9; senza fretta le due guide del §4.
-**Committato** su `dev/db-tid` il 2026-12-26, su richiesta di Tid: changeSet, pgTAP, guide e doc rigenerata. **Da committare**:
-questo brief, con l'analisi del §7.14.
+**Committato** su `dev/db-tid` il 2026-12-26, su richiesta di Tid: i giri del §7.7 e del §7.15, coi pgTAP, le
+guide, la doc rigenerata e questo brief. Niente da committare.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-25, alla chiusura del brief del recupero.
 > **Brief vicini verificati:** quello del recupero, archiviato, da cui nasce;
@@ -495,7 +496,7 @@ numerata, prima che la figlia lo sia. Con la stessa serie vince il numero più b
 confrontano, e il fondo non si applica: resta `DISPONIBILE` per la fattura dopo. Una figlia senza numero non cambia
 comportamento.
 
-**B. La stampa: la versione al posto dell'ora.** L'ora non serve. Basta l'idea in fondo al punto 3 del §7.13, estesa:
+**B. La stampa: la versione al posto dell'ora.** ⚠️ Il punto 1 è corretto nel §7.16: conta anche le chiusure. L'ora non serve. Basta l'idea in fondo al punto 3 del §7.13, estesa:
 
 1. `documenti.fn_versione_sorgente(tipo, id)`: per una fattura, quante correzioni e quanti recuperi ha avuto. Le due tracce
    sono in sola aggiunta, quindi il numero può solo crescere. Per gli altri documenti vale 0.
@@ -536,17 +537,17 @@ Fermerebbe la correzione di tutte fino al loro turno, o per 30 minuti se il work
 
 **E. Il giro DB, quando Tid dà il via**
 
-* [ ] A1: `vendite.fn_applica_fondi_fattura`
-* [ ] A4: `pagamenti.fn_conferma_sistemazione`
-* [ ] G: il motivo «esiste una successiva» in `script.fn_check_fattura_correggibile`; il rifiuto della numerazione e la
+* [x] A1: `vendite.fn_applica_fondi_fattura`
+* [x] A4: `pagamenti.fn_conferma_sistemazione`
+* [x] G: il motivo «esiste una successiva» in `script.fn_check_fattura_correggibile`; il rifiuto della numerazione e la
   segnalazione alla generazione quando il cliente ha una scartata
-* [ ] B: colonna, funzione della versione, trigger, protezione della colonna, codice nuovo
-* [ ] pgTAP: sorgente prima, dopo, stessa data, serie diversa; figlia senza numero; riporto rifiutato;
+* [x] B: colonna, funzione della versione, trigger, protezione della colonna, codice nuovo
+* [x] pgTAP: sorgente prima, dopo, stessa data, serie diversa; figlia senza numero; riporto rifiutato;
   stampa con versione vecchia, assente e giusta, dopo
   una correzione e dopo un recupero. La gara fra due sessioni si prova a parte sullo scratch
-* [ ] pgTAP dei due blocchi: successiva dello stesso cliente, di un altro, senza numero, dello stesso giorno; scartata con una
+* [x] pgTAP dei due blocchi: successiva dello stesso cliente, di un altro, senza numero, dello stesso giorno; scartata con una
   successiva; numerazione ferma con una scartata, e libera dopo la chiusura della correzione
-* [ ] Le guide: fatturazione (fondo, correzione e i due blocchi), documenti-e-stampe (la stampa rifiutata), gestione-dei-pagamenti (il
+* [x] Le guide: fatturazione (fondo, correzione e i due blocchi), documenti-e-stampe (la stampa rifiutata), gestione-dei-pagamenti (il
   riporto); la pagina `manual/` di `vendite.fn_applica_fondi_fattura`
 
 **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`): fatturazione e gestione-dei-pagamenti dicono che il fondo va
@@ -606,3 +607,74 @@ Le risposte di Tid:
    il lotto si numera insieme: o si risolve lo scarto, o si toglie quella fattura dal lotto col gesto che esiste.
 4. ⏸️ **Con lo sviluppo SDI** (Tid, 2026-12-26). **La scartata che non si può correggere**, perché cambierebbe la testata (S-7): serve un modo per dichiararla risolta, col
    motivo, o il blocco non cade più. Un gesto con permesso e traccia.
+
+### 7.15 Il giro scritto (2026-12-26)
+
+| File | Che cosa |
+| --- | --- |
+| `00_schema/documenti/20261226-52` | `documenti.documenti_generati.versione_sorgente`, default 0 |
+| `20_code/vendite/20261226-53`, `-54` | `vendite.fn_fattura_precede`, e il fondo che la usa (A1) |
+| `20_code/script/20261226-55` | il motivo `E_CORREZIONE_ESISTE_SUCCESSIVA` (G) |
+| `20_code/vendite/20261226-56 … -58` | `vendite.fn_fatture_cliente_da_risolvere`; la numerazione si ferma, la bozza avvisa (G) |
+| `20_code/pagamenti/20261226-59` | niente riporto su una fattura in correzione (A4) |
+| `20_code/vendite/20261226-60` | l'apertura prende la fila della sequenza, come la numerazione |
+| `20_code/documenti/20261226-61 … -63` | `documenti.fn_versione_sorgente`, il guard sull'INSERT, la colonna nella fotografia (B) |
+| `20_code/dbops/20261226-64`, `90_end/20261226-65` | la fixture delle stampe, la postura |
+
+Nei CSV quattro codici, tre con la frase. Il pgTAP nuovo è `vendite/test-correzione-blocchi-v1`, 29 casi (26 prima della revisione).
+
+**Tre scelte fatte scrivendo** ✅ confermate (Tid, 2026-12-26)
+
+* **Anche una correzione aperta ferma la numerazione** delle altre fatture del cliente nello stesso registro, non solo la
+  scartata. Senza, si aprirebbe la 100, si numererebbe la 120, e la 100 cambierebbe con una successiva già emessa.
+* **La scartata resta un'eccezione finché non è rispedita**: conta l'ultimo tentativo partito. Se no, corretta e chiusa, con
+  una successiva non si riaprirebbe più.
+* **Il blocco della scartata vale su tutti i registri dell'azienda** per quel cliente; quello della correzione solo sul suo.
+
+**Che cosa cambia per il team BE/FE**, oltre al §7.14 C:
+
+* la chiave `vendite.fatture.correzione_reason.esiste_successiva` in `it.json` e `en.json`. ⚠️ `check_i18n_keys` è rosso con
+  la doc rigenerata finché manca;
+* policy e ripiego di `E_CORREZIONE_ESISTE_SUCCESSIVA`, `E_FATTURA_CLIENTE_DA_RISOLVERE`, `E_DOCUMENTI_SORGENTE_CAMBIATA`,
+  `W_FATTURA_CLIENTE_DA_RISOLVERE`;
+* la versione si legge con `SELECT documenti.fn_versione_sorgente(tipo, id)` e si scrive in `versione_sorgente`. ⚠️ Fino ad
+  allora una fattura corretta o recuperata non si ristampa: dal backend arriva 0. Le altre sì.
+
+**Provato** sullo scratch (`scripts/prova_changeset.py`, transazione annullata, da proprietario, col `search_path`
+dell'applicazione e i CSV simulati): l'estratto intero gira; il pgTAP nuovo è verde, 26 su 26; `test-correzione-fattura-v1` ha i
+due rossi attesi da proprietario (38 e 39). Su 359 file di regressione nessun rosso nuovo;
+`dbops/test-porta-override-permessi-v1` si interrompe allo stesso modo anche senza l'estratto. Tolte una alla volta la
+`-54`, la `-59` e la `-60`, il loro caso diventa rosso.
+
+**Non provato**: l'esecuzione come applicazione, che è del runner; il caricamento vero dei CSV; la gara fra due sessioni,
+di cui il test 21 asserisce solo la forma; il giro col backend.
+
+### 7.16 La revisione (2026-12-26, `/verifica-db`)
+
+Tre difetti, riprodotti sullo scratch prima di correggerli. I changeSet non erano ancora applicati: corretti sul posto.
+
+| Classe | Difetto | Correzione |
+| --- | --- | --- |
+| **A** | Una stampa cominciata **a correzione aperta** e salvata dopo la chiusura passava. La versione contava solo le aperture, quindi era la stessa; e il controllo del backend, dopo le letture, trovava la correzione già chiusa. Ne usciva un PDF vuoto col numero vero | `-61`: la versione conta le aperture **e** le chiusure. Casi 11b, 19 e 20 |
+| **A** | La fila fra apertura e numerazione è per (registro, serie), ma la domanda è per registro, e un registro può emettere su due serie: l'apertura della 100 non aspettava chi numerava la 120 sull'altra | `-60`: l'apertura prende la fila di ogni serie in cui il cliente ha una fattura, in ordine fisso. Caso 4b |
+| **B** | L'avviso «non si potrà numerare» restava acceso sulla fattura ormai numerata: lo ritirava solo un nuovo passo di bozza, che dopo lo sblocco non gira | `-57`: chi dà il numero lo ritira. Caso 12b |
+
+Corretti anche, nella documentazione: la pagina `manual/` di `documenti.trgfn_documenti_generati_protect_snapshot`, che non
+nominava la colonna nuova; la guida della fatturazione, che contava due rifiuti della numerazione dove ora sono tre.
+
+**Per il team BE/FE** non cambia il contratto: la versione si legge prima del documento e si riscrive com'è, senza
+interpretarla. Il controllo sulla correzione aperta dopo le letture resta utile: ferma prima del PDF.
+
+**Guide verificate** (`scripts/guide_coinvolte.py` sul perimetro): indietro e aggiornate fatturazione, documenti-e-stampe,
+gestione-commesse e gestione-dei-pagamenti. Coerenti numerazione-documenti-e-codici (la sequenza è registro e serie, ed è il
+fatto da cui nasce il secondo difetto), modello-documento-di-vendita, iva-risolutore-di-riga e audit-e-tracciabilita. Le altre
+nominano solo funzioni di servizio o le fixture.
+
+**Provato** sullo scratch, da proprietario, coi CSV simulati: `test-correzione-blocchi-v1` 29 su 29, e coi file di prima i
+casi 4b, 11b, 12b, 19 e 20 erano rossi; 168 file che toccano questi oggetti o i presìdi di `dbops`, nessun rosso nuovo.
+Il corpo delle funzioni riscritte è confrontato riga per riga con la doc generata.
+
+**Dopo l'apply** (Tid, 2026-12-26): migrazione applicata, pgTAP verdi, doc rigenerata.
+
+**Non provato**: il giro col backend, e la gara fra due sessioni: i casi 4b e 21 dicono che i lucchetti si prendono,
+non che due sessioni vere si aspettano.

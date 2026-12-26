@@ -28,6 +28,9 @@ DECLARE
     v_motivi      TEXT[] := ARRAY[]::TEXT[];
     -- i valori letti dalle condizioni, per il contesto dell'errore
     v_dettaglio   jsonb;
+    -- le fatture del cliente da risolvere: l'elenco per la frase e i bersagli
+    v_da_risolvere text;
+    v_bersagli     jsonb;
 BEGIN
     -- ⭐ rev 2026-08-25 (cantiere numerazione-data-documento):
     --    1) si passa p_fattura_id a fn_get_next_progressivo, che
@@ -142,6 +145,42 @@ BEGIN
         );
     END IF;
 
+    -- ----------------------------------------------------
+    -- Il cliente ha un'altra fattura da risolvere: scartata dallo SDI, o in
+    -- correzione. Finche' lo e', una successiva non prende il numero.
+    -- ⭐ La fila della sequenza si prende PRIMA di leggere: e' la stessa
+    --   dell'apertura di una correzione, e senza le due si leggerebbero a
+    --   vicenda com'erano. Il progressivo la riprende qui sotto, ed e' sua.
+    -- ----------------------------------------------------
+    PERFORM vendite.fn_blocca_sequenza_progressivo(v_registro_id, v_serie);
+
+    SELECT string_agg(d.numero || ' (' || d.motivo || ')', ', ' ORDER BY d.numero, d.fattura_id),
+           jsonb_agg(jsonb_build_object('tipo', 'FATTURA', 'id', d.fattura_id::text)
+                     ORDER BY d.numero, d.fattura_id)
+      INTO v_da_risolvere, v_bersagli
+      FROM vendite.fn_fatture_cliente_da_risolvere(p_fattura_id) AS d;
+
+    IF v_da_risolvere IS NOT NULL THEN
+        PERFORM script.fn_log_and_raise_error(
+            'vendite', 'fn_assign_numero_fattura', 'E_FATTURA_CLIENTE_DA_RISOLVERE',
+            jsonb_build_object(
+                'fattura_id',   p_fattura_id,
+                'registro_id',  v_registro_id,
+                'da_risolvere', v_da_risolvere,
+                'bersaglio',    jsonb_build_array(
+                    jsonb_build_object('tipo', 'FATTURA', 'id', p_fattura_id::text)) || v_bersagli),
+            NULL::uuid,
+            v_da_risolvere);
+    END IF;
+
+    -- Non c'e' piu' niente da risolvere: l'avviso nato con la bozza si ritira qui,
+    -- perche' il passo di bozza non rigira e resterebbe acceso sulla fattura numerata.
+    UPDATE vendite.fatture_log fl
+       SET disabilitato = TRUE
+     WHERE fl.fattura_id = p_fattura_id
+       AND fl.disabilitato IS FALSE
+       AND fl.meta ->> 'error_code' = 'W_FATTURA_CLIENTE_DA_RISOLVERE';
+
     -- Calcolo progressivo
     -- ⭐ rev 2026-08-25: si passa p_fattura_id, che serve SOLO al
     --    bersaglio del cancello. Senza, dentro un giro di lotto
@@ -168,7 +207,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_assign_numero_fattura(p_fattura_id bigint)
-IS 'Assegna anno, serie e numero a una fattura, dopo aver verificato che il documento meriti un numero. La verifica precede sempre il consumo del progressivo: un numero fiscale valido su un documento invalido si ripara solo con una nota di variazione. Senza righe: E_FATTURA_SENZA_RIGHE. Poi otto condizioni, tutte lette prima di rispondere, e un errore solo coi motivi trovati (E_FATTURA_NON_NUMERABILE_INCOERENTE): 1) i totali sono calcolati; 2) c''e'' il riepilogo IVA; 3) con un totale a pagare diverso da zero c''e'' il piano rate, e la somma delle rate e'' il totale, col segno; 4) con un totale a pagare zero non ci sono rate; 5) i riepiloghi IVA quadrano coi totali di testata; 6) il totale a pagare e'' la somma di totale documento, fondi e arrotondamenti; 7) natura NOTA_CREDITO se e solo se il totale del DOCUMENTO e'' negativo o zero; 8) per ogni codice IVA il riepilogo (imponibile piu'' arrotondamento) e'' la somma degli imponibili delle righe: una riga cambiata dopo il ricalcolo non si numera. Le condizioni stanno in vendite.fn_fattura_incoerenze. La settima non guarda il totale a pagare: un credito riportato piu'' grande della fattura lo porta sotto zero, e il documento resta una fattura. Lo zero e'' ammesso da entrambe le parti. Il progressivo lo da'' vendite.fn_get_next_progressivo, che riceve anche la competenza del documento per il limite di emissione (NULL: ripiega sul mese della data) e la fattura per il bersaglio dei suoi errori. La serie si risolve come COALESCE(fattura, serie_default del registro, ''''), la stessa risoluzione di vendite.fn_get_pavimento_sequenza. Parametro assente o non positivo: E_VENDITE_CHIAMATA_NON_VALIDA.';
+IS 'Assegna anno, serie e numero a una fattura, dopo aver verificato che il documento meriti un numero. La verifica precede sempre il consumo del progressivo: un numero fiscale valido su un documento invalido si ripara solo con una nota di variazione. Senza righe: E_FATTURA_SENZA_RIGHE. Poi otto condizioni, tutte lette prima di rispondere, e un errore solo coi motivi trovati (E_FATTURA_NON_NUMERABILE_INCOERENTE): 1) i totali sono calcolati; 2) c''e'' il riepilogo IVA; 3) con un totale a pagare diverso da zero c''e'' il piano rate, e la somma delle rate e'' il totale, col segno; 4) con un totale a pagare zero non ci sono rate; 5) i riepiloghi IVA quadrano coi totali di testata; 6) il totale a pagare e'' la somma di totale documento, fondi e arrotondamenti; 7) natura NOTA_CREDITO se e solo se il totale del DOCUMENTO e'' negativo o zero; 8) per ogni codice IVA il riepilogo (imponibile piu'' arrotondamento) e'' la somma degli imponibili delle righe: una riga cambiata dopo il ricalcolo non si numera. Le condizioni stanno in vendite.fn_fattura_incoerenze. La settima non guarda il totale a pagare: un credito riportato piu'' grande della fattura lo porta sotto zero, e il documento resta una fattura. Lo zero e'' ammesso da entrambe le parti. Poi il cliente: con un''altra sua fattura scartata dallo SDI o in correzione (vendite.fn_fatture_cliente_da_risolvere) il numero non si da'', E_FATTURA_CLIENTE_DA_RISOLVERE; la lettura e'' dentro la fila della sequenza, la stessa che prende l''apertura di una correzione; se non c''e'' niente da risolvere, l''avviso W_FATTURA_CLIENTE_DA_RISOLVERE della bozza si ritira. Il progressivo lo da'' vendite.fn_get_next_progressivo, che riceve anche la competenza del documento per il limite di emissione (NULL: ripiega sul mese della data) e la fattura per il bersaglio dei suoi errori. La serie si risolve come COALESCE(fattura, serie_default del registro, ''''), la stessa risoluzione di vendite.fn_get_pavimento_sequenza. Parametro assente o non positivo: E_VENDITE_CHIAMATA_NON_VALIDA.';
 ```
 
 </div>

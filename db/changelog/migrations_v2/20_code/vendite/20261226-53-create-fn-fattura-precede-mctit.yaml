@@ -1,0 +1,70 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_fattura_precede: quale di due fatture viene prima
+#   Brief: brief-db-be-correzione-fattura-numerata, §7.14 A1 e G.
+#   Una sede sola per due lettori: il fondo di una fattura successiva
+#   (vendite.fn_applica_fondi_fattura) e il blocco della correzione quando il
+#   cliente ha una successiva (script.fn_check_fattura_correggibile).
+#   Riceve i valori e non gli id (linee-guida-sql §13.8). Non STRICT: la serie
+#   vuota e' un caso normale.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261226-53-create-fn-fattura-precede-mctit.yaml
+
+  - changeSet:
+      id: 20261226-53-create-fn-fattura-precede
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_fattura_precede dice se una fattura numerata viene prima di un'altra dello stesso
+        registro. Brief: brief-db-be-correzione-fattura-numerata, §7.14.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_fattura_precede(
+                  p_data         vendite.fatture.data%TYPE,
+                  p_serie        vendite.fatture.serie%TYPE,
+                  p_numero       vendite.fatture.numero%TYPE,
+                  p_altra_data   vendite.fatture.data%TYPE,
+                  p_altra_serie  vendite.fatture.serie%TYPE,
+                  p_altro_numero vendite.fatture.numero%TYPE)
+              -- Tipo esplicito: una risposta, nessuna colonna dietro.
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              SECURITY INVOKER
+              AS $function$
+                  -- La data prima del numero: dentro una sequenza le date non scendono mai.
+                  -- Nello stesso giorno decide il numero, che si confronta solo dentro la
+                  -- stessa serie. Dove non si puo' dire, la risposta e' «no».
+                  SELECT COALESCE(
+                             p_data < p_altra_data
+                             OR (p_data = p_altra_data
+                                 AND COALESCE(p_serie, '') = COALESCE(p_altra_serie, '')
+                                 AND p_numero < p_altro_numero),
+                             false)
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_fattura_precede(
+                  vendite.fatture.data%TYPE, vendite.fatture.serie%TYPE, vendite.fatture.numero%TYPE,
+                  vendite.fatture.data%TYPE, vendite.fatture.serie%TYPE, vendite.fatture.numero%TYPE) IS
+                  'Vero se la prima fattura viene certamente prima della seconda: data minore, oppure stessa data, stessa serie e numero piu'' basso. Serie nulla e serie vuota sono la stessa. Falso anche quando non si puo'' dire: stessa data e serie diverse, o un valore che manca. Le due fatture sono dello stesso registro, e lo garantisce chi chiama. La leggono vendite.fn_applica_fondi_fattura e script.fn_check_fattura_correggibile. IMMUTABLE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_fattura_precede(
+                  vendite.fatture.data%TYPE, vendite.fatture.serie%TYPE, vendite.fatture.numero%TYPE,
+                  vendite.fatture.data%TYPE, vendite.fatture.serie%TYPE, vendite.fatture.numero%TYPE);

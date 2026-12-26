@@ -34,6 +34,7 @@
 | data_update | timestamp with time zone | NO | now() |
 | user_update | text | NO | CURRENT_USER |
 | sorgente_id | bigint | YES |  |
+| versione_sorgente | integer | NO | 0 |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -47,6 +48,7 @@
 | CHECK | chk_documenti_generati_stato |  |
 | CHECK | chk_documenti_generati_template_hash_len |  |
 | CHECK | chk_documenti_generati_titolo_non_vuoto |  |
+| CHECK | chk_documenti_generati_versione_sorgente |  |
 | FOREIGN KEY | documenti_generati_emittente_fiscale_id_fkey | emittente_fiscale_id |
 | FOREIGN KEY | documenti_generati_sorgente_tipo_id_fkey | sorgente_tipo_id |
 | FOREIGN KEY | documenti_generati_template_documento_id_fkey | template_documento_id |
@@ -83,6 +85,7 @@
 | trg_documenti_generati_a10_guard_sorgente_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_guard_sorgente('DOCUMENTO', 'BLOCCA')` |
 | trg_documenti_generati_a10_guard_sorgente_ins_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_guard_sorgente('DOCUMENTO', 'BLOCCA')` |
 | trg_documenti_generati_a10_guard_versione_contesto_ins | BEFORE | INSERT | `EXECUTE FUNCTION documenti.trgfn_documenti_generati_guard_versione_contesto()` |
+| trg_documenti_generati_a12_guard_versione_sorgente_ins | BEFORE | INSERT | `EXECUTE FUNCTION documenti.trgfn_documenti_generati_guard_versione_sorgente()` |
 | trg_documenti_generati_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_documenti_generati_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_documenti_generati_gen_tx_id_ins_upd | BEFORE | UPDATE | `EXECUTE FUNCTION dbops.trgfn_tx_id_managed()` |

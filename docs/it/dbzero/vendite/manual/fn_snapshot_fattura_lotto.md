@@ -14,7 +14,7 @@
 
 ---
 ### 🎯 Scopo Principale
-(latest review 02-08-2026)
+(latest review 26-12-2026)
 
 `vendite.fn_snapshot_fattura_lotto` applica a **tutte le fatture di un lotto** il
 congelamento dei satelliti: indirizzi **e** intestazione fiscale. È il task
@@ -60,6 +60,16 @@ vuole evitare.
 
 > Il modello `fn_ricalcola_riepiloghi_iva_lotto` **non** filtra. Qui si devia, e
 > la deviazione è voluta.
+
+---
+
+### L'avviso sul cliente con una fattura da risolvere
+
+A fine giro, sulle fatture senza numero, nasce l'avviso `W_FATTURA_CLIENTE_DA_RISOLVERE` se il cliente ha un'altra
+fattura scartata dallo SDI o in correzione
+([fn_fatture_cliente_da_risolvere](/dbzero/vendite/funzioni/fn_fatture_cliente_da_risolvere)). Non ferma niente: la
+numerazione si fermerà dopo. L'avviso si ritira e si riscrive a ogni giro di bozza. Se il motivo cade dopo, lo ritira
+[fn_assign_numero_fattura](/dbzero/vendite/funzioni/fn_assign_numero_fattura) quando dà il numero.
 
 ---
 

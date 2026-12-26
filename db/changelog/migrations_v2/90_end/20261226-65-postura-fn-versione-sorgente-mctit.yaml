@@ -1,0 +1,53 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La postura di documenti.fn_versione_sorgente
+#   La funzione e' SECURITY DEFINER: la esegue l'applicazione, che stampa, e non
+#   PUBLIC. Forward su dev; la rende stabile il loop 90_end/ci_apply/20260205-41.
+#   Brief: brief-db-be-correzione-fattura-numerata, §7.14 B.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261226-65-postura-fn-versione-sorgente-mctit.yaml
+
+  - changeSet:
+      id: 20261226-65-postura-fn-versione-sorgente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        documenti.fn_versione_sorgente la esegue zeroerp_app e non PUBLIC. Brief: brief-db-be-
+        correzione-fattura-numerata, §7.14.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION documenti.fn_versione_sorgente(bigint, bigint) FROM PUBLIC;
+                  REVOKE EXECUTE ON FUNCTION documenti.trgfn_documenti_generati_guard_versione_sorgente() FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip postura di documenti.fn_versione_sorgente.';
+                      RETURN;
+                  END IF;
+
+                  GRANT EXECUTE ON FUNCTION documenti.fn_versione_sorgente(bigint, bigint) TO zeroerp_app;
+                  -- Una funzione trigger DEFINER non la esegue nessuno tranne il proprietario.
+                  REVOKE EXECUTE ON FUNCTION documenti.trgfn_documenti_generati_guard_versione_sorgente() FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: la postura la riscrive il loop 20260205-41 a ogni ci_apply.
+              SELECT 1;

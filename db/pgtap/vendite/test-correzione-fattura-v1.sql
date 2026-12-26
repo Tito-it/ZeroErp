@@ -486,7 +486,7 @@ SELECT is(
     (SELECT count(*)::int FROM config.codici_errore c
        JOIN config.messaggi_errore m ON m.codice = c.codice AND m.lingua = 'it'
       WHERE c.codice LIKE 'E\_CORREZIONE\_%' OR c.codice = 'E_RECUPERO_CORREZIONE_APERTA'),
-    12, '34) i dodici codici sono a catalogo, con la loro frase');
+    13, '34) i tredici codici sono a catalogo, con la loro frase');
 
 -- ============================================================
 -- 35-39) Con la seconda correzione ancora aperta
