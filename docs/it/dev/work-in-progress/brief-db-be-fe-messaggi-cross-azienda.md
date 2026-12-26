@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte: BE/FE**, con le richieste di §5. Il lato DB è chiuso: `20261226-66 … -76` e i due CSV sono applicati, pgTAP verdi, doc
+**Riparte: BE/FE**, con le richieste di §5. Il lato DB è chiuso: `20261226-66 … -77` e i CSV sono applicati, pgTAP verdi, doc
 rigenerata, commit (2026-12-26, §4.1).
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -12,11 +12,11 @@ rigenerata, commit (2026-12-26, §4.1).
 | 3a | ✅ | l'allineamento, coi pgTAP e le pagine: scritto e provato (2026-12-26) | §4.1 | — |
 | 3b | ✅ | `/verifica-db` in una sessione nuova (2026-12-26) | §4.1 | — |
 | 3c | ✅ | l'apply, i pgTAP sul runner, la doc rigenerata, il commit (Tid, 2026-12-26) | §4.1 | — |
+| 3d | ✅ | il ritiro di `anagrafiche.fn_soggetto_ha_documento_fiscale`, `20261226-77`: applicato (Tid, 2026-12-26) | §4.1 | — |
 | 4 | BE/FE | policy, ripieghi, frasi a video, un test; il censimento dei messaggi scritti fuori dal DB | §5 | — |
 | 5 | Tid | archiviazione | — | 3, 4 |
 
-**Decisioni aperte di Tid:** ritirare o no `anagrafiche.fn_soggetto_ha_documento_fiscale`, che nel DB non ha più chiamanti (§4.1,
-«Da decidere»). Non ferma il BE/FE.
+**Decisioni aperte di Tid:** nessuna.
 **Da committare:** niente.
 
 **Brief vicini verificati:** `brief-be-fe-db-verifica-sicurezza-2026-12` (§6.14: la regola nasce lì; D-VS-13 e D-VS-14 restano
@@ -145,6 +145,8 @@ usarlo anche per rifiuti che hanno un motivo proprio, cioè nascondere all'opera
 - [x] prova col login `zeroerp_app`, su un clone dello scratch in un cluster temporaneo (2026-12-26)
 - [x] `/verifica-db`, in una sessione nuova (2026-12-26): esito sotto
 - [x] apply su dbdev, pgTAP verdi sul runner, doc rigenerata, commit (Tid, 2026-12-26)
+- [x] il ritiro di `fn_soggetto_ha_documento_fiscale`, `20261226-77`: scritto e provato (2026-12-26)
+- [x] apply del ritiro, pgTAP verdi, doc rigenerata, commit (Tid, 2026-12-26)
 - [ ] il BE/FE (§5)
 
 | ChangeSet | Righe di §3.2 | Che cosa fa |
@@ -185,8 +187,10 @@ la check, che ha già fermato: non ne dipendono). Lettore BE/FE: la finestra, ch
 
 Dopo le correzioni la prova è stata rifatta da proprietario sullo scratch, non più come `zeroerp_app`.
 
-**Da decidere**: con la `-69` la check legge `fn_soggetto_documenti_fiscali_emittenti`, e `fn_soggetto_ha_documento_fiscale` non ha più
-chiamanti nel DB. Ritirarla tocca anche la postura in `90_end`, il provisioning e due pgTAP: vuole un changeSet suo.
+**Il ritiro (ok di Tid, 2026-12-26)**: con la `-69` la check legge `fn_soggetto_documenti_fiscali_emittenti`, e
+`fn_soggetto_ha_documento_fiscale` non aveva più chiamanti nel DB. La ritira `90_end/20261226-77`: in `20_code` il `DROP` fermerebbe
+la `20261214-47` su un database da zero. Escono la voce dal loop dei grant e dal provisioning, la sua pagina `manual/` (che cosa
+conta come documento fiscale passa in quella della funzione nuova) e il nome nella nota di `E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`.
 
 **Non provati**: la costruzione da zero, i test Django, la finestra a video. La ricevuta dello shop
 come documento fiscale non ha fixture (lo era già). Il SUPER_ADMIN con un'azienda di lavoro è provato su documenti e ruoli accesi,

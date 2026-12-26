@@ -225,7 +225,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   2026-12-26, committata e collaudata a video (§6.14). L'ultima metà DB (il cambio di natura e le altre aziende, il nome dei file delle
   stampe, `20261226-42 … -48`) è applicata (§6.15). I conteggi delle personalizzazioni nella lista delle impostazioni sono applicati, `20261226-51` e due CSV, da guardare a video (§6.16). Restano la richiesta al BE/FE (§6.15) e, sulle macchine, il log di nginx che maschera i token (§7). Riparte il BE/FE con §6.15.
 - 📝 **I rifiuti che parlano di un'altra azienda** (`work-in-progress/brief-db-be-fe-messaggi-cross-azienda.md`): la regola è
-  decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5) e il lato DB è applicato, `20261226-66 … -76` e
+  decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5) e il lato DB è applicato, `20261226-66 … -77` e
   due CSV (§4.1). Riparte il BE/FE con §5: policy, ripieghi, frasi a video e il censimento dei messaggi scritti fuori dal DB.
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.

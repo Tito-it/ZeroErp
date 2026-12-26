@@ -1018,8 +1018,7 @@ WHERE (n.nspname, p.proname) IN (
         ('anagrafiche', 'fn_crea_indirizzi_operatore'),
         ('anagrafiche', 'fn_check_ba_coppia_emittente_omogenea'),
         ('anagrafiche', 'fn_aziende_dei_conti_del_soggetto'),
-        ('anagrafiche', 'fn_get_storia_emittente_ba'),
-        ('anagrafiche', 'fn_soggetto_ha_documento_fiscale'))
+        ('anagrafiche', 'fn_get_storia_emittente_ba'))
   AND p.prokind = 'f'
 \gexec
 

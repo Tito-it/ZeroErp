@@ -5,7 +5,7 @@
 -- La finestra di correzione dell'identificativo fiscale (codice fiscale, partita IVA, stato).
 --   anagrafiche.fn_aziende_dei_conti_del_soggetto          (20261205-16)
 --   anagrafiche.fn_check_verifica_soggetto, sul BB          (-17)
---   anagrafiche.fn_soggetto_ha_documento_fiscale           (-18)
+--   anagrafiche.fn_soggetto_documenti_fiscali_emittenti    (20261226-68)
 --   anagrafiche.fn_check_correzione_id_fiscale             (-19)
 --   anagrafiche.fn_id_fiscale_bloccato(soggetto, valore)   (-20, la vecchia ritirata da -23)
 --   anagrafiche.fn_soggetto_id_fiscale_bloccato            (-21)
@@ -31,7 +31,7 @@
 --
 -- Elenco test (plan 25):
 --   La forma
---    1) le funzioni: i tre BB e la check STABLE DEFINER, la regola e il BB del livello STABLE INVOKER
+--    1) le funzioni: le aziende dei conti e la check STABLE DEFINER; i documenti fiscali, la regola e il livello STABLE INVOKER
 --    2) una sola regola: la firma col solo valore e' ritirata
 --    3) ⭐ presidio: la sola famiglia fiscale e' FATTURA (una nuova va in fn_soggetto_documenti_fiscali_emittenti)
 --   La finestra aperta
@@ -113,7 +113,7 @@ SELECT is(
   (SELECT array_agg(p.proname::text || ':' || p.provolatile::text || ':' || p.prosecdef::text ORDER BY p.proname)
      FROM pg_proc p
     WHERE p.oid IN ('anagrafiche.fn_aziende_dei_conti_del_soggetto(uuid)'::regprocedure,
-                    'anagrafiche.fn_soggetto_ha_documento_fiscale(uuid)'::regprocedure,
+                    'anagrafiche.fn_soggetto_documenti_fiscali_emittenti(uuid)'::regprocedure,
                     'anagrafiche.fn_check_correzione_id_fiscale(uuid)'::regprocedure,
                     'anagrafiche.fn_id_fiscale_bloccato(uuid,text)'::regprocedure,
                     'anagrafiche.fn_ha_livello_correzione_id_fiscale(integer)'::regprocedure)),
@@ -121,8 +121,8 @@ SELECT is(
         'fn_check_correzione_id_fiscale:s:true',
         'fn_ha_livello_correzione_id_fiscale:s:false',
         'fn_id_fiscale_bloccato:s:false',
-        'fn_soggetto_ha_documento_fiscale:s:true'],
-  '1) i tre BB e la check STABLE DEFINER, la regola e il BB del livello STABLE INVOKER');
+        'fn_soggetto_documenti_fiscali_emittenti:s:false'],
+  '1) le aziende dei conti e la check STABLE DEFINER; i documenti fiscali, la regola e il livello STABLE INVOKER');
 
 SELECT is(
   (SELECT array_agg(pg_get_function_identity_arguments(p.oid))
@@ -257,9 +257,8 @@ SELECT is(
 -- La bozza prende l'istantanea come al passo DRAFT del lotto.
 SELECT vendite.fn_snapshot_intestazione_fattura((SELECT fattura_id FROM t_f));
 
--- ⭐ Dal 2026-12-14 fn_soggetto_ha_documento_fiscale e' riservata al proprietario
---   (90_end/20261214-47, brief-db-revisione-anagrafiche-fix §7.6, D9): il caso la
---   legge dalla check che la chiama, come app.
+-- ⭐ fn_soggetto_documenti_fiscali_emittenti gira coi permessi di chi la chiama: il
+--   caso la legge dalla check, che e' DEFINER e vede ogni azienda.
 SELECT is(
   jsonb_build_array(
     anagrafiche.fn_check_correzione_id_fiscale((SELECT soggetto_id FROM t_s)) -> 0 ->> 'codice',
