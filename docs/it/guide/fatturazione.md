@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -40,6 +40,10 @@
 > * [script.fn_check_registro_recuperabile](/dbzero/script/funzioni/fn_check_registro_recuperabile) — per quali registri vale il recupero
 > * [script.fn_check_fatture_recuperabili](/dbzero/script/funzioni/fn_check_fatture_recuperabili) · [script.fn_check_fatture_recupero_avvisi](/dbzero/script/funzioni/fn_check_fatture_recupero_avvisi) — che cosa ferma il recupero, e che cosa avvisa soltanto
 > * [vendite.recuperi_numeri](/dbzero/vendite/tabelle/recuperi_numeri) · [vendite.recuperi_numeri_fatture](/dbzero/vendite/tabelle/recuperi_numeri_fatture) — la traccia dei recuperi: quali numeri sono stati liberati, da chi e perché; l'elenco è [vendite.vw_recuperi_numeri](/dbzero/vendite/views/vw_recuperi_numeri)
+> * [vendite.fn_apri_correzione_fattura](/dbzero/vendite/funzioni/fn_apri_correzione_fattura) · [vendite.fn_correzione_riprendi_attivita](/dbzero/vendite/funzioni/fn_correzione_riprendi_attivita) · [vendite.fn_chiudi_correzione_fattura](/dbzero/vendite/funzioni/fn_chiudi_correzione_fattura) — correggere una fattura numerata tenendo numero e data
+> * [script.fn_check_fattura_correggibile](/dbzero/script/funzioni/fn_check_fattura_correggibile) — che cosa ferma una correzione
+> * [vendite.correzioni_fatture](/dbzero/vendite/tabelle/correzioni_fatture) · [vendite.correzioni_fatture_attivita](/dbzero/vendite/tabelle/correzioni_fatture_attivita) — la traccia delle correzioni, e le attività riservate
+> * [vendite.fn_fattura_incoerenze](/dbzero/vendite/funzioni/fn_fattura_incoerenze) — le otto condizioni di coerenza, alla numerazione e alla chiusura di una correzione
 > * [vendite.fatture_sdi](/dbzero/vendite/tabelle/fatture_sdi) · [config.stati_sdi](/dbzero/config/tabelle/stati_sdi) — i tentativi di invio allo SDI e i loro stati
 > * [vendite.fn_fattura_partita_sdi](/dbzero/vendite/funzioni/fn_fattura_partita_sdi) · [vendite.fn_fattura_inviata_sdi](/dbzero/vendite/funzioni/fn_fattura_inviata_sdi) — la fattura è partita, la fattura è inviata
 > * [vendite.trgfn_fatture_sdi_guard_fattura_numerata](/dbzero/vendite/funzioni/trgfn_fatture_sdi_guard_fattura_numerata) · [vendite.trgfn_fatture_sdi_guard_partito_non_torna](/dbzero/vendite/funzioni/trgfn_fatture_sdi_guard_partito_non_torna) — le regole sui tentativi di invio
@@ -956,6 +960,52 @@ plafond non si cancella.
 tiene); `vendite.fn_lotto_riapri_in_bozza` serve «riporta in lavorazione» e il recupero. Nessuno dei due chiede un
 permesso: li eseguono solo i verbi.
 
+### Correggere una fattura numerata, tenendo numero e data
+
+Il recupero libera una coda di numeri. Ci sono fatture sbagliate il cui numero va invece **tenuto**:
+
+* la fattura sta **sotto** una già inviata;
+* nel suo lotto c'è una fattura **già partita**, e il recupero libera solo lotti interi;
+* la fattura è stata **scartata dallo SDI**: si rimanda corretta, con lo stesso numero e la stessa data.
+
+In questi casi la fattura si **corregge**. Non si scrive sulle sue righe: si corregge il documento da cui viene, e la
+fattura si rigenera. Sono due momenti, e in mezzo lavora una persona.
+
+**1. Si apre** (`vendite.fn_apri_correzione_fattura`), scrivendo il motivo. La fattura si svuota e torna in bozza, nel
+suo lotto, col suo numero, la sua data e le note di testata scritte a mano. Com'era prima resta copiato nella traccia
+(`vendite.correzioni_fatture`). Il PDF resta, segnato superato. Il tentativo SDI ancora da inviare si cancella, quello
+scartato resta. Il plafond consumato torna al titolo.
+
+**2. Si corregge la sorgente.** Le attività della fattura tornano modificabili. Restano però **riservate** a lei, con le
+altre dello stesso documento che non superano la sua competenza: nessun altro lotto le prende.
+
+**3. Si chiude.** Le attività tornano sulla fattura (`vendite.fn_correzione_riprendi_attivita`), il backend rifà righe,
+fondi, IVA, rate e plafond, e `vendite.fn_chiudi_correzione_fattura` la riporta allo stato del suo lotto. Se il lotto è
+già INVIATA nasce un tentativo SDI nuovo, per quella fattura sola. I passi del terzo momento riescono o falliscono
+insieme: se uno si ferma, la correzione resta aperta.
+
+**Che cosa ferma l'apertura** (`script.fn_check_fattura_correggibile`): una fattura in invio, inviata o consegnata; una
+registrata in contabilità; una numerata in un lotto ancora fermo a metà; un fondo già contabilizzato; un incasso, una
+distinta, un riporto, una nota di credito o un fondo verso un'altra fattura. Un incasso si disfa prima.
+
+**Che cosa ferma la chiusura:**
+
+* **la testata cambierebbe**: un altro cliente, azienda, utility, registro o tipo, oppure una fattura che diventa nota di
+  credito. Lì servono una nota di credito e una fattura nuova. Le condizioni di pagamento invece possono cambiare, e le
+  rate si rifanno;
+* **un'attività riservata non è pronta**, per esempio da approvare. Se non va più fatturata si annulla: così l'assenza è
+  una scelta e non una dimenticanza;
+* **i conti non tornano**: valgono le stesse otto condizioni della numerazione.
+
+⭐ **Il plafond che non basta non ferma niente.** La capienza può essere stata usata da fatture successive: la parte
+scoperta passa all'aliquota ordinaria, come in ogni fatturazione.
+
+**Mentre è aperta** il lotto va avanti con le altre fatture; quella in correzione non si stampa, non si invia e non si
+recupera. Non c'è un «annulla la correzione»: chi ha aperto per sbaglio chiude senza cambiare niente, e la fattura si
+rigenera.
+
+**Chi può farlo.** Il permesso è `correggi_fattura_numerata`. Non lo riceve nessun profilo alla nascita.
+
 #### I tentativi di invio allo SDI: partita, inviata
 
 Che una fattura sia uscita dall'azienda si legge dai suoi **tentativi di invio** (`vendite.fatture_sdi`). Ogni
@@ -1312,8 +1362,9 @@ e indistinguibile da un dato buono.
 
 Ne segue, senza bisogno di altri meccanismi, che **una fattura emessa non cambia
 aspetto nel tempo**: cambiare la distinta o le regole dell'articolo non tocca i
-documenti già emessi. Rigenerare una fattura passa invece dal reset del lotto,
-che riscrive le righe leggendo le regole correnti.
+documenti già emessi. Rigenerare una fattura passa invece dal reset del lotto, o
+da una correzione se la fattura è numerata: tutti e due riscrivono le righe
+leggendo le regole correnti.
 
 ### Non si numera un documento incoerente
 
@@ -1429,9 +1480,9 @@ rilancio dice all'operatore tutto ciò che manca al documento.
 > **Il danno che il guard evita è l'opposto, ed è irreversibile**: un numero
 > fiscale valido su un documento invalido. Una volta numerato il documento è
 > DEFINITIVA, i satelliti sono congelati, e **le rate mancanti non si possono più
-> aggiungere** — si ripara solo con una nota di variazione, quando il documento è
-> già in mano al cliente e magari già allo SDI. Un salto nella sequenza è
-> un'anomalia di registro che si spiega; una fattura sbagliata no.
+> aggiungere** a mano: si ripara con una correzione se la fattura non è ancora
+> arrivata allo SDI, con una nota di variazione se ci è arrivata. Un salto nella
+> sequenza è un'anomalia di registro che si spiega; una fattura sbagliata no.
 
 ---
 
@@ -1538,12 +1589,15 @@ tipo: senza, etichetterebbero «Fattura» un accredito.
 
 📌 Dettagli d'API: [api_lineage_passaggi.md](../backend/vendite/manual/api_lineage_passaggi.md).
 
-### Le due strade, complementari
+### Le strade, complementari
 
-La metà **pre**-numerazione — il ritorno di un lotto a DRAFT — è l'altra strada,
-complementare a questa: la nota di credito copre ciò che è già uscito, il ritorno
-in bozza ciò che non è ancora numerato. Il verbo è `fn_riporta_lotto_a_draft`,
-descritto in §«Rollback di step» di questa guida.
+La nota di credito copre ciò che è già **uscito**. Prima valgono le altre:
+
+* ciò che **non è ancora numerato** torna in bozza col suo lotto
+  (`fn_riporta_lotto_a_draft`, §«Rollback di step»);
+* ciò che è **numerato e non arrivato allo SDI** si recupera, liberando il numero, o
+  si corregge, tenendolo (§«Recuperare i numeri» e §«Correggere una fattura
+  numerata»).
 
 ---
 

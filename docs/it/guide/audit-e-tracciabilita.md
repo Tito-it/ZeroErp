@@ -1,6 +1,6 @@
 # Guida — Audit e Tracciabilità
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, analisti funzionali
 >
@@ -428,6 +428,11 @@ ne eredita la scadenza.
 fattura sono stati liberati, da chi e perché. Un numero di un registro fiscale dato due volte va spiegato anche
 dopo due chiusure annuali: per questo le due tabelle non hanno `cleanup_at`, e il loro guard rifiuta ogni
 `UPDATE` e `DELETE` senza eccezioni, nemmeno per la riga vecchia.
+
+Non scade nemmeno la traccia delle correzioni di fattura,
+[`vendite.correzioni_fatture`](/dbzero/vendite/tabelle/correzioni_fatture): conserva com'era una fattura numerata prima di
+essere corretta, che per una scartata è il contenuto già uscito verso lo SDI. La riga cambia una volta sola, alla chiusura
+della correzione.
 
 ### Framework cleanup automatico
 

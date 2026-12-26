@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_close_giornaliero_lotto`
 
+> **Ultimo aggiornamento**: 26 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -14,7 +16,6 @@
 > • [vendite.fn_set_fatturazione_lotto_stato](/dbzero/vendite/funzioni/fn_set_fatturazione_lotto_stato)  
 >
 ### 🎯 Scopo Principale
-(latest review 03-02-2026)
 La funzione **`vendite.fn_close_giornaliero_lotto()`** chiude operativamente
 un lotto di tipo **GIORNALIERO** e allinea lo stato documentale delle fatture
 collegate al valore passato (tipicamente stato `INVIATA`).
@@ -30,8 +31,10 @@ collegate al valore passato (tipicamente stato `INVIATA`).
 * Aggiorna il lotto:
   * `stato_operativo = 'CHIUSO'`
   * `stato_doc_fiscale_id = p_inviata_stato_doc_fiscale_id`
-* Aggiorna tutte le fatture collegate in `vendite.fatturazione_lotti_fatture`
-  impostando `stato_doc_fiscale_id = p_inviata_stato_doc_fiscale_id`.
+* Porta allo stesso stato le fatture collegate in `vendite.fatturazione_lotti_fatture`, ognuna dal suo verbo.
+* ⭐ La fattura con una **correzione aperta**
+  ([vendite.correzioni_fatture](/dbzero/vendite/tabelle/correzioni_fatture)) resta indietro: la riporta avanti la
+  chiusura della correzione. Il lotto si chiude lo stesso.
 
 ---
 
@@ -40,7 +43,7 @@ collegate al valore passato (tipicamente stato `INVIATA`).
 Ritorna una riga con:
 
 * `updated_lotti` = numero lotti aggiornati (atteso: 1)
-* `updated_fatture` = numero fatture aggiornate
+* `updated_fatture` = numero di fatture portate avanti, senza quelle in correzione
 
 ---
 

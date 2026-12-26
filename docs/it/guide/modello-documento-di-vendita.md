@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -302,9 +302,9 @@ l'operatore preme il pulsante; il lavoro accodato scrive come passaggio di proce
 Il **ritorno in bozza** del lotto ha una sede sola,
 [`vendite.fn_lotto_riapri_in_bozza`](/dbzero/vendite/funzioni/fn_lotto_riapri_in_bozza): la chiamano «riporta
 in bozza» e il recupero dei numeri, ognuno dopo aver chiesto il suo permesso. Il recupero dei numeri
-([Fatturazione](/guide/fatturazione)) è il solo caso in cui una **fattura** torna in bozza: nella matrice ha
-tre passaggi suoi, manuali e senza pulsante. Sono manuali perché il verbo di processo della fattura non li
-deve poter scrivere: li scrive solo la procedura.
+e la correzione di una fattura numerata ([Fatturazione](/guide/fatturazione)) sono i soli casi in cui una **fattura**
+torna in bozza: nella matrice ci sono tre passaggi, manuali e senza pulsante, e la correzione ne usa due. Sono
+manuali perché il verbo di processo della fattura non li deve poter scrivere: li scrivono solo le due procedure.
 
 **Le origini della fattura.** Sulla fattura si citano i documenti a monte che il cliente riconosce — la
 bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito la fattura che corregge e

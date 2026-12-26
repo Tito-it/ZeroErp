@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.tipi_legami_fattura`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -64,12 +64,15 @@ Le due sedi sono scritte come testo, `schema.tabella`. Che ogni sede esista davv
 | --- | --- | --- | --- |
 | `FATTURA` | Segue la fattura: va via con lei, o lo rifà il passo che lo genera | no | no |
 | `PULIZIA` | Lo toglie la pulizia comune dei verbi d'uscita dal lotto | no | no |
-| `RECUPERO` | Lo toglie solo la procedura di recupero | sì | no |
+| `RECUPERO` | Non lo toglie la pulizia: lo toglie la procedura di recupero | sì | no |
 | `CONTROPARTE` | Lo disfa la fattura dall'altra parte del legame | solo se quella fattura è fuori dal gruppo | solo se è fuori dal gruppo |
 | `NESSUNO` | Non si disfa da qui: ha il suo verbo, e finché c'è ferma | sì | sì |
 
 `CONTROPARTE` è il caso della nota di credito e del fondo dato a un'altra fattura: se le due fatture si disfano
 insieme il legame muore con loro, se una resta l'altra non si tocca.
+
+⭐ La **correzione di una fattura numerata** segue la colonna del recupero: la fermano gli stessi legami. Toglie il
+plafond e il tentativo SDI ancora da inviare, segna superato il PDF, e il numero lo tiene.
 
 `come_si_disfa` è la frase per chi deve farlo, scritta per una persona.
 

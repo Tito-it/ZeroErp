@@ -23,7 +23,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION documenti.fn_documento_generato_superato(p_documento_generato_id bigint)
-IS 'Vero se il documento generato e'' superato: ha un evento SUPERATO in documenti.documenti_generati_eventi. Lo scrive la procedura di recupero dei numeri (vendite.fn_recupera_numeri_fatture) sulle stampe delle fatture liberate: il file resta, ma porta un numero che la fattura non ha piu''. L''evento non si toglie: una stampa superata lo resta, e la fattura rinumerata si stampa di nuovo. Una stampa superata non si spedisce per email (script.fn_motivo_stampa_non_spedibile). Id nullo o documento senza eventi: falso. STABLE, SECURITY INVOKER: vede gli eventi che la RLS di chi chiama mostra, e un guard che decide su questa risposta la chiede da proprietario.';
+IS 'Vero se il documento generato e'' superato: ha un evento SUPERATO in documenti.documenti_generati_eventi. Lo scrivono due procedure sulle stampe delle fatture: il recupero dei numeri (vendite.fn_recupera_numeri_fatture), perche'' il file porta un numero che la fattura non ha piu'', e l''apertura di una correzione (vendite.fn_apri_correzione_fattura), perche'' il numero e'' lo stesso ma il contenuto no. L''evento non si toglie: una stampa superata lo resta, e la fattura si stampa di nuovo. Una stampa superata non si spedisce per email (script.fn_motivo_stampa_non_spedibile). Id nullo o documento senza eventi: falso. STABLE, SECURITY INVOKER: vede gli eventi che la RLS di chi chiama mostra, e un guard che decide su questa risposta la chiede da proprietario.';
 ```
 
 </div>

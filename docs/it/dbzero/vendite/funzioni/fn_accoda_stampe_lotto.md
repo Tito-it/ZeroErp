@@ -73,6 +73,11 @@ BEGIN
       FROM vendite.fatturazione_lotti_fatture lf
       JOIN vendite.fatture f ON f.id = lf.fattura_id
      WHERE lf.lotto_id = p_lotto_id
+       -- La fattura in correzione e' vuota: si stampa dopo la chiusura.
+       AND NOT EXISTS (SELECT 1
+                         FROM vendite.correzioni_fatture c
+                        WHERE c.fattura_id = f.id
+                          AND c.chiusa_il IS NULL)
     ON CONFLICT DO NOTHING;
 
     GET DIAGNOSTICS v_accodate = ROW_COUNT;
@@ -81,7 +86,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_accoda_stampe_lotto(p_lotto_id bigint, p_tipo_documento_output_id bigint)
-IS 'Accoda in vendite.fatture_stampa_coda un work-item PENDING per ogni fattura del lotto (sorgente FATTURA, la fattura in sorgente_id), col tipo di documento da stampare p_tipo_documento_output_id (NULL = decide il DB alla stampa, se fra i modelli che possono stampare ce n''e'' uno solo). Idempotente via il vincolo di esclusione ex_fatture_stampa_coda_vivo (ON CONFLICT DO NOTHING): una riga viva per (fattura, tipo), e una riga col tipo NULL esclude le altre righe vive della stessa fattura. Ritorna il numero di righe effettivamente accodate. Chiamata dal task pipeline stampa_documenti_lotto; numerazione (backstop) e render vivono nel worker drainer. Brief: brief-db-processi-fatturazione-cockpit §4; rev 2026-08-04 (D-M): via il predicato su lf.esclusa; rev 2026-10-20 (brief-db-modelli-documento-standard §9): il parametro del tipo; rev 2026-11-07 (brief-db-sorgente-documento-e-riga, lotto D): non scrive piu'' il doppione testuale sorgente_uid.';
+IS 'Accoda in vendite.fatture_stampa_coda una riga PENDING per ogni fattura del lotto, col tipo di documento da stampare p_tipo_documento_output_id (NULL: decide il database alla stampa, se fra i modelli che possono stampare ce n''e'' uno solo). Salta le fatture con una correzione aperta (vendite.correzioni_fatture), che sono vuote. Idempotente dal vincolo di esclusione ex_fatture_stampa_coda_vivo: una riga viva per fattura e tipo, e una riga col tipo NULL esclude le altre righe vive della stessa fattura. Ritorna quante righe ha accodato. Task della pipeline: stampa_documenti_lotto; numerazione e stampa le fa il worker.';
 ```
 
 </div>

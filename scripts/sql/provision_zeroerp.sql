@@ -848,6 +848,17 @@ FROM (VALUES ('vendite.recuperi_numeri'), ('vendite.recuperi_numeri_fatture')) A
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ LA TRACCIA DELLE CORREZIONI DI FATTURA (dal 2026-12-26): brief
+--   brief-db-be-correzione-fattura-numerata, §7. La scrivono i verbi della correzione, da
+--   proprietario: l'applicazione la legge soltanto. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261226-37; `db/pgtap/vendite/test-correzione-fattura-v1.sql` lo dice
+--   se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('vendite.correzioni_fatture'), ('vendite.correzioni_fatture_attivita')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'

@@ -65,6 +65,7 @@ search:
 - [fn_check_esclusione_articolo_documento](funzioni/fn_check_esclusione_articolo_documento.md) — I motivi per cui un articolo non si può escludere da un contratto o da un'offerta commerciale: `[]` se si può, altrimenti l'elenco ordinato dei motivi.
 - [fn_check_famiglia_documento_disattivabile](funzioni/fn_check_famiglia_documento_disattivabile.md) — Dice perché una famiglia di documento non si può spegnere; se si può, risponde con un elenco vuoto.
 - [fn_check_famiglia_documento_struttura_modificabile](funzioni/fn_check_famiglia_documento_struttura_modificabile.md) — Dice perché non si possono più cambiare le colonne che spiegano come il documento di una famiglia porta numero, cliente e serie; se si può, risponde con un elenco vuoto.
+- [fn_check_fattura_correggibile](funzioni/fn_check_fattura_correggibile.md)
 - [fn_check_fattura_eliminabile_da_lotto](funzioni/fn_check_fattura_eliminabile_da_lotto.md) — Elenca i motivi che impediscono di togliere una fattura da un lotto; se la fattura si può togliere, risponde con un elenco vuoto.
 - [fn_check_fattura_emettibile](funzioni/fn_check_fattura_emettibile.md) — Elenca i motivi per cui una fattura non si può emettere; se la fattura è emettibile, risponde con un elenco vuoto.
 - [fn_check_fatture_legami_fermano_pulizia](funzioni/fn_check_fatture_legami_fermano_pulizia.md) — Dice se un gruppo di fatture ha legami che impediscono di disfarle con un verbo d'uscita ordinario. Risponde con un elenco vuoto se niente ferma, altrimenti con i motivi in ordine.

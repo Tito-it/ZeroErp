@@ -439,6 +439,13 @@
 #   sede il blocco del provisioning; pgTAP
 #   `db/pgtap/vendite/test-recuperi-numeri-traccia-v1.sql`.
 #
+# ── ⭐ LA TRACCIA DELLE CORREZIONI DI FATTURA (dal 2026-12-26) ───────────────
+#   Brief: brief-db-be-correzione-fattura-numerata, §7
+#   `vendite.correzioni_fatture` e `vendite.correzioni_fatture_attivita` entrano
+#   in `v_tabelle_sola_lettura_app`: le scrivono i verbi della correzione, da
+#   proprietario. Forward su dev `90_end/20261226-37`; terza sede il blocco del
+#   provisioning; pgTAP `db/pgtap/vendite/test-correzione-fattura-v1.sql`.
+#
 # ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
 #   Entrano in `v_fn_riservate` dieci funzioni che l'app raggiunge solo dai
@@ -865,7 +872,12 @@ databaseChangeLog:
                   --   della procedura di recupero, da proprietario
                   --   (brief-db-fattura-numerata-non-inviata, C-3). Forward 90_end/20261223-74.
                   'vendite.recuperi_numeri',
-                  'vendite.recuperi_numeri_fatture'
+                  'vendite.recuperi_numeri_fatture',
+                  -- ⭐ Dal 2026-12-26 la traccia delle correzioni di fattura e la riserva
+                  --   delle sue attivita': le scrivono i verbi della correzione.
+                  --   Brief: brief-db-be-correzione-fattura-numerata (20261226-37).
+                  'vendite.correzioni_fatture',
+                  'vendite.correzioni_fatture_attivita'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

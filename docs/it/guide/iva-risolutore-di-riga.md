@@ -1,6 +1,6 @@
 # Guida — Il risolutore IVA di riga
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori backend/frontend, DBA.
 >
@@ -196,11 +196,14 @@ Il lavoro è diviso in due, e conviene tenerlo a mente:
 > **solo aggiunte**: una forzatura sbagliata si annulla con un contro-movimento,
 > non cancellando la riga.
 >
-> ⭐ **Una sola eccezione.** La procedura di recupero dei numeri di fattura
+> ⭐ **Due eccezioni.** La prima: la procedura di recupero dei numeri di fattura
 > ([Fatturazione](/guide/fatturazione)) cancella i movimenti delle fatture che
 > libera: una fattura mai partita per lo SDI non ha ancora consumato niente agli
 > occhi di nessuno, e rigenerata consuma di nuovo. I movimenti cancellati restano
-> copiati nella traccia del recupero. Una forzatura non si cancella nemmeno così.
+> copiati nella traccia del recupero. La seconda: chi corregge una fattura numerata,
+> tenendo numero e data, cancella il suo consumo, copiato nella traccia della
+> correzione, e la fattura rigenerata consuma di nuovo. Una forzatura non si
+> cancella in nessuno dei due casi.
 
 ### ⭐ Il plafond si consuma sul NETTO della fattura
 

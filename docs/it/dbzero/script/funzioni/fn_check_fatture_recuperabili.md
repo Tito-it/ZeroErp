@@ -111,6 +111,25 @@ BEGIN
             'fatture',    v_dettagli);
     END IF;
 
+    -- MOTIVO 3-bis — una fattura IN CORREZIONE: e' vuota, in bozza e col suo
+    -- numero. Liberarla lascerebbe la correzione aperta su un numero che non
+    -- c'e' piu'.
+    SELECT count(*), jsonb_agg(c.fattura_id ORDER BY c.fattura_id)
+      INTO v_quante, v_dettagli
+      FROM vendite.correzioni_fatture c
+     WHERE c.fattura_id = ANY (v_ids)
+       AND c.chiusa_il IS NULL;
+
+    IF v_quante > 0 THEN
+        v_motivi := v_motivi || jsonb_build_object(
+            'codice',     'E_RECUPERO_CORREZIONE_APERTA',
+            'reason',     'CORREZIONE_APERTA',
+            'reason_key', 'vendite.fatture.recupero_reason.correzione_aperta',
+            'dettaglio',  v_quante,
+            'valori',     jsonb_build_array(v_quante::text),
+            'fatture',    v_dettagli);
+    END IF;
+
     -- MOTIVO 4 — un fondo ricevuto gia' CONTABILIZZATO.
     -- Il giudizio sul singolo atto resta della sua funzione di
     -- criterio. Due delle sue risposte qui non fermano:
@@ -163,7 +182,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_fatture_recuperabili(p_fatture_ids bigint[])
-IS 'Funzione pura (fn_check_*): che cosa ferma il recupero di un gruppo di fatture, cioe'' impedisce di togliere loro il numero e riportarle in bozza col loro lotto. Il gruppo e'' quello delle fatture che si libererebbero insieme: un legame con una fattura dentro il gruppo non ferma. Ritorna [] oppure un array ordinato di {codice, reason, reason_key, dettaglio, valori}. Cinque motivi, in quest''ordine: E_FATTURA_NON_TROVATA, una fattura che non esiste o che chi chiama non vede (valore: gli id); E_RECUPERO_FATTURA_PARTITA_SDI, una fattura partita per lo SDI secondo vendite.fn_fattura_partita_sdi (chiave fatture: gli id); E_RECUPERO_FATTURA_FUORI_DAL_LOTTO, una fattura in uno stato che il lotto non puo'' avere (config.stati_doc_fiscale.applica_lotto falso, o stato che non si risolve), con gli stati nel secondo valore; E_RECUPERO_FONDO_CONTABILIZZATO, un fondo ricevuto che vendite.fn_check_fondo_cancellabile non lascia cancellare per una ragione diversa dalla fattura congelata e dalla sistemazione attiva (conta gli atti; chiave fondi: atto, fattura e motivo); E_FATTURE_LEGAMI_FERMANO, i legami che fermano il recupero secondo il vocabolario vendite.tipi_legami_fattura, composto da script.fn_motivo_fatture_legami_fermano sulla regola RECUPERO (chiave legami, col come si disfa). Non guarda numero, seme e lotti: il gruppo lo compone vendite.fn_recupero_fatture_insieme. Gli avvisi che non fermano sono di script.fn_check_fatture_recupero_avvisi. Array nullo, vuoto o di soli NULL: []. SECURITY INVOKER: legge sotto la RLS di chi chiama.';
+IS 'Funzione pura (fn_check_*): che cosa ferma il recupero di un gruppo di fatture, cioe'' impedisce di togliere loro il numero e riportarle in bozza col loro lotto. Il gruppo e'' quello delle fatture che si libererebbero insieme: un legame con una fattura dentro il gruppo non ferma. Ritorna [] oppure un array ordinato di {codice, reason, reason_key, dettaglio, valori}. Cinque motivi, in quest''ordine: E_FATTURA_NON_TROVATA, una fattura che non esiste o che chi chiama non vede (valore: gli id); E_RECUPERO_FATTURA_PARTITA_SDI, una fattura partita per lo SDI secondo vendite.fn_fattura_partita_sdi (chiave fatture: gli id); E_RECUPERO_FATTURA_FUORI_DAL_LOTTO, una fattura in uno stato che il lotto non puo'' avere (config.stati_doc_fiscale.applica_lotto falso, o stato che non si risolve), con gli stati nel secondo valore; E_RECUPERO_FONDO_CONTABILIZZATO, un fondo ricevuto che vendite.fn_check_fondo_cancellabile non lascia cancellare per una ragione diversa dalla fattura congelata e dalla sistemazione attiva (conta gli atti; chiave fondi: atto, fattura e motivo); E_FATTURE_LEGAMI_FERMANO, i legami che fermano il recupero secondo il vocabolario vendite.tipi_legami_fattura, composto da script.fn_motivo_fatture_legami_fermano sulla regola RECUPERO (chiave legami, col come si disfa). Non guarda numero, seme e lotti: il gruppo lo compone vendite.fn_recupero_fatture_insieme. Gli avvisi che non fermano sono di script.fn_check_fatture_recupero_avvisi. Array nullo, vuoto o di soli NULL: []. SECURITY INVOKER: legge sotto la RLS di chi chiama. Ferma anche una fattura con una correzione aperta in vendite.correzioni_fatture (E_RECUPERO_CORREZIONE_APERTA).';
 ```
 
 </div>
