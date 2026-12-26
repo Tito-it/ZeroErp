@@ -88,13 +88,18 @@
 //
 // ⛔ NIENTE SCROLLBAR ORIZZONTALE, per costruzione (2026-09-18, decisione Tid):
 //    in modalita' responsive la larghezza di catalogo e' anche il TETTO della
-//    cella (`--col-w` + `.app-lista-cella`, main.css), quindi la tabella rende la
+//    cella (`.app-lista-cella`, main.css), quindi la tabella rende la
 //    somma che il packing ha calcolato e la colonna azioni resta sempre
 //    l'ultima a video. Un contenuto piu' lungo va in ellissi col testo intero
 //    nel `title`; le colonne in eccesso stanno nella riga di espansione, e
 //    «Espandi tutte» (useListaAzioni) le apre tutte insieme.
 //    La sola larghezza che il catalogo non conosce e' quella dei pulsanti
 //    inline della colonna azioni: la dichiara il chiamante con `azioni-inline`.
+//
+// Larghezza col mouse (2026-12-26, Tid): dal bordo destro dell'intestazione si
+//    allarga e si stringe, col doppio clic si adatta al contenuto a video
+//    (`useRidimensionaColonne`). Cambia la config: la lista e' «Temporanea»
+//    finche' l'utente non salva da «Personalizza colonne». Solo `responsive`.
 
 import { computed, nextTick, ref, onMounted, watch, useSlots } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -111,6 +116,7 @@ import {
   DEFAULT_COL_WIDTH,
   DEFAULT_ACTIONS_INLINE_COUNT,
 } from '../composables/useResponsiveColumns'
+import { useRidimensionaColonne } from '../composables/useRidimensionaColonne'
 import CellaAzioniRiga from './CellaAzioniRiga.vue'
 import CellaConfigurabile, { testoCella } from './CellaConfigurabile.vue'
 import ListaColonneModal from './ListaColonneModal.vue'
@@ -363,6 +369,7 @@ const colonneRender = computed(() => {
         // (mid-pack) coerente col DB se assente.
         priorita: c.priorita ?? 50,
         larghezza: c.larghezza ?? m.larghezza_default ?? null,
+        larghezza_catalogo: m.larghezza_default ?? null,
         fissata: c.fissata === true,
         esportabile: c.esportabile !== false,
         tipo_colonna: c.tipo_colonna || m.tipo_colonna || 'informazione',
@@ -491,6 +498,8 @@ const {
   visibleColumns: _responsiveVisible,
   hiddenColumns: _responsiveHidden,
   actionsCompact: _responsiveActionsCompact,
+  larghezzaMassima,
+  sommaDichiarate,
 } = useResponsiveColumns(containerRef, colonneStandard, {
   hasActions: haAzioni,
   actionsInlineWidth: computed(() => larghezzaAzioniInline(props.azioniInline)),
@@ -498,15 +507,27 @@ const {
   hasRowExpansion: haRowExpansion,
 })
 
-// Larghezza resa di una colonna dati = quella che il packing ha contato
-// (catalogo, o lo stesso fallback). Va come `width` E come `--col-w`, il
-// tetto che main.css applica al contenuto di celle e intestazioni delle liste
-// responsive: senza il tetto il browser rende `max-content` e la larghezza di
-// catalogo e' solo un minimo — il conto del packing non vale piu'.
-function stileColonna(col) {
-  const w = col.larghezza && col.larghezza > 0 ? col.larghezza : DEFAULT_COL_WIDTH
-  return `width: ${w}px; --col-w: ${w}px;`
+// Larghezza di una colonna dati = quella che il packing ha contato (config,
+// catalogo, o lo stesso fallback). Regge perche' main.css toglie dal conto il
+// contenuto di celle e intestazioni delle liste responsive: senza, il browser
+// rende `max-content` e questa larghezza sarebbe solo un minimo.
+function larghezzaResa(col) {
+  return col.larghezza && col.larghezza > 0 ? col.larghezza : DEFAULT_COL_WIDTH
 }
+function stileColonna(col) {
+  return `width: ${larghezzaResa(col)}px;`
+}
+
+const { guida, inizia: iniziaRidimensiona, adatta: adattaColonna } = useRidimensionaColonne({
+  containerRef,
+  haAzioni,
+  sommaDichiarate,
+  larghezzaMassima,
+  applica: (codice, larghezza) => applyChange((c) => {
+    const colonna = c.colonne.find((x) => x.codice === codice)
+    if (colonna) colonna.larghezza = larghezza
+  }),
+})
 
 // `title` della cella: il testo intero quando l'ellissi lo tronca. Solo per le
 // celle di testo (formatter di default); Tag, chip e slot del caller non hanno
@@ -952,6 +973,20 @@ defineExpose({
         :style="stileColonna(col)"
         :body-style="col.allineamento !== 'left' ? `text-align: ${col.allineamento};` : null"
       >
+        <!-- La maniglia del bordo destro. ⛔ I `.stop`: il clic non deve
+             ordinare la colonna. Non e' raggiungibile da tastiera: la stessa
+             larghezza si scrive in «Personalizza colonne». -->
+        <template v-if="responsive" #header>
+          <span
+            class="app-lista-maniglia"
+            aria-hidden="true"
+            :title="t('lista_config.ridimensiona_tooltip')"
+            @pointerdown.stop="iniziaRidimensiona($event, col, larghezzaResa(col))"
+            @mousedown.stop.prevent
+            @click.stop
+            @dblclick.stop="adattaColonna($event, col, larghezzaResa(col))"
+          />
+        </template>
         <!-- L'involucro `app-lista-cella` e' il tetto della cella (main.css §liste
              responsive): il contenuto non puo' allargare la colonna oltre la
              larghezza di catalogo. Il `title` porta il testo intero quando
@@ -1043,10 +1078,26 @@ defineExpose({
       @apply="onApply"
       @reset="onReset"
     />
+
+    <div
+      v-if="guida"
+      class="lista-guida-larghezza"
+      :style="{ left: `${guida.left}px`, top: `${guida.top}px`, height: `${guida.height}px` }"
+    />
   </div>
 </template>
 
 <style scoped>
+/* La linea che segue il mouse mentre si ridimensiona una colonna. */
+.lista-guida-larghezza {
+  position: absolute;
+  z-index: 3;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--app-accent-color);
+  pointer-events: none;
+}
+
 /* Gate di perimetro emittente: due righe di testo dentro il Message. */
 .lista-perimetro-gate {
   padding: var(--app-space-sm) 0;
@@ -1077,6 +1128,7 @@ defineExpose({
 }
 
 .lista-configurabile {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;

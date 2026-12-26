@@ -218,7 +218,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Correggere la fattura numerata tenendo numero e data** (`work-in-progress/brief-db-be-correzione-fattura-numerata.md`):
   la strada A, e i residui del recupero dei numeri, chiuso il 2026-12-25
   (`work-done/2026/brief-db-fattura-numerata-non-inviata.md`). V-1 … V-7 decise il 2026-12-26;
-  metà DB applicata, `20261226-21 … -41`, pgTAP verdi, doc rigenerata (§7.7, §7.10). Riparte il BE/FE (§7.4, §7.9, §7.11), per prime le otto chiavi i18n. ⚠️ Nessuna stampa di fattura si spedisce per
+  metà DB applicata, `20261226-21 … -41`, pgTAP verdi, doc rigenerata (§7.7, §7.10). Lato BE/FE scritto, provato sul database vero, rivisto con `/verifica` e committato, da collaudare a video (§7.12, §7.13). Riparte la sessione DB: la correzione può prendersi il fondo di una fattura successiva, e una stampa in corso all'apertura non resta segnata superata; fino ad allora l'azione non va data a nessun profilo. ⚠️ Nessuna stampa di fattura si spedisce per
   mail finché l'invio SDI non scrive `INVIATA`.
 - 📝 **Verifica di sicurezza del 2026-12-25** (`work-in-progress/brief-be-fe-db-verifica-sicurezza-2026-12.md`): il
   rilievo critico, l'alto, i medi e i bassi sono chiusi nel codice; la metà BE/FE di S-2, B-29, L-1, L-2 e S-5 è del

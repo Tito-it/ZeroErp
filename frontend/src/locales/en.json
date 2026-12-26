@@ -3532,7 +3532,32 @@
         "numero_fuori_fascia": "Number {0} cannot be released: on this counter the numbers above {1} and up to {2} can be released.",
         "fattura_sotto_il_seme": "Cannot recover: {0} invoice(s) of the same batch have a number that no counter can take back.",
         "sequenza_non_intera": "Cannot recover: the sequence cannot be read in full (difference between numbers and invoices: {0}).",
-        "fattura_senza_lotto": "Cannot recover: {0} numbered invoice(s) do not belong to any batch."
+        "fattura_senza_lotto": "Cannot recover: {0} numbered invoice(s) do not belong to any batch.",
+        "correzione_aperta": "Cannot recover: {0} invoice(s) are being corrected."
+      },
+      "correzione": {
+        "azione_apri": "Correct",
+        "azione_chiudi": "Close correction",
+        "segno": "Being corrected",
+        "apri_spiega": "Invoice {numero} is emptied and goes back to draft, keeping its number and date. Then correct the source document and close the correction. The previous content cannot be restored.",
+        "motivo": "Reason for the correction",
+        "motivo_aiuto": "It stays in the correction history.",
+        "aperta_ok": "Correction opened: now correct the source document.",
+        "banner": "Being corrected since {data} ({utente}): {motivo}",
+        "banner_come": "Correct the source document, then close the correction: the invoice is rebuilt from there.",
+        "non_si_stampa": "The invoice is being corrected: it can be printed after closing.",
+        "chiudi_conferma": "The invoice is rebuilt from the source documents as they are now, with the same number and date. It is printed again after closing. Continue?",
+        "chiusa_ok": "Correction closed: the invoice is complete again.",
+        "plafond_scoperto": "The allowance does not fully cover {n} line(s): the uncovered part moved to standard VAT."
+      },
+      "correzione_reason": {
+        "fattura_non_trovata": "Cannot correct: the invoice cannot be found or read (id {0}).",
+        "fattura_senza_numero": "This invoice has no number yet: it is corrected from its batch, not from here.",
+        "correzione_gia_aperta": "Invoice {0} is already being corrected.",
+        "stato_non_ammesso": "Invoice {0} cannot be corrected in status “{1}”.",
+        "fattura_inviata_sdi": "Invoice {0} cannot be corrected: its submission to the SDI is in status “{1}”.",
+        "fondo_contabilizzato": "Invoice {0} cannot be corrected: {1} fund(s) it receives have already been posted to accounting.",
+        "legami_fermano": "Cannot correct: the invoice has links that prevent it ({1})."
       },
       "recupero_avviso": {
         "pdf_uscito": "The PDF of {0} invoice(s) has already left the system (downloaded or sent by email): a copy carrying a number about to be released is out there.",
@@ -6608,7 +6633,17 @@
       "field_utente": "User",
       "utente_vuoto": "You (pick to choose someone else)",
       "utente_override": "Value for the selected user",
-      "remove_utente_override": "Remove the user's value",
+      "col_utenti_personalizzati": "Users",
+      "col_categorie_personalizzate": "Categories",
+      "personalizzazioni_utenti": "Users with a personal value",
+      "personalizzazioni_categorie": "Customer categories with their own value",
+      "personalizzazioni_nessun_utente": "No user has a personal value.",
+      "personalizzazioni_nessuna_categoria": "No customer category has its own value.",
+      "personalizzazioni_valore": "Value",
+      "personalizzazioni_modifica": "Last change",
+      "personalizzazioni_non_attivo": "Inactive",
+      "personalizzazioni_rimuovi": "Remove the value",
+      "personalizzazioni_conferma": "The value {valore} of \"{nome}\" will be removed: the next level will apply. Continue?",
       "soglia_hint": "This parameter sets what can be done without approval: only an administrator can change it."
     },
     "documenti": {
@@ -6707,6 +6742,7 @@
     "colonne_nuove_disponibili": "Customize columns — {n} new available",
     "colonna_obbligatoria": "Mandatory column, always visible.",
     "larghezza_tooltip": "Column width in pixels. Empty = use default.",
+    "ridimensiona_tooltip": "Drag to change the width, double-click to fit the content.",
     "sposta_su": "Move up",
     "sposta_giu": "Move down",
     "tag_sensibile": "Sensitive",

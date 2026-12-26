@@ -86,6 +86,7 @@ Path relativi a `/api/v1/core/`. «—» = nessuna doc dedicata in questa cartel
 | `email/log/<int:log_id>/` | `EmailLogOperatoreDetailView` | [api_email.md](api_email.md) |
 | `parameters/defaults/` | `ParameterDefaultsView` | [api_parameter_settings.md](api_parameter_settings.md) |
 | `parameters/settings/` | `ParameterSettingsView` | [api_parameter_settings.md](api_parameter_settings.md) |
+| `parameters/settings/personalizzazioni/` | `ParameterPersonalizzazioniView` | [api_parameter_settings.md](api_parameter_settings.md) |
 | `parameters/settings/override/` | `ParameterOverrideView` | [api_parameter_settings.md](api_parameter_settings.md) |
 | `parameters/settings/override/<int:override_id>/` | `ParameterOverrideDeleteView` | [api_parameter_settings.md](api_parameter_settings.md) |
 

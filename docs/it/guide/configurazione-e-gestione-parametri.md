@@ -138,7 +138,8 @@ cancellazione è compresa perché togliere un override restrittivo alza la sogli
 parametri l'override personale resta libero.
 
 L'eccezione per una persona sola la scrive chi amministra: nel drawer delle impostazioni sceglie
-l'utente, e ne vede e modifica il valore. A chi non amministra una soglia si apre in sola
+l'utente, e ne vede e modifica il valore. Lo stesso drawer elenca chi ha già un valore suo, utenti e
+categorie cliente, con chi lo ha scritto e quando. A chi non amministra una soglia si apre in sola
 consultazione.
 
 Quali siano le soglie si legge dalla colonna, non da un elenco. Il criterio per un parametro nuovo:

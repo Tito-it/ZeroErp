@@ -1,6 +1,6 @@
 # Usare ZeroErp - UI
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: chi usa il programma ogni giorno.
 
@@ -170,6 +170,12 @@ piccoli finiscono dentro i tre puntini. Sono le stesse azioni.
 
 Dai tre puntini della lista scegli **Personalizza colonne**. Puoi decidere
 quali colonne vedere, in che ordine (con le frecce su e giù) e quanto larghe.
+
+La larghezza si cambia anche col mouse, trascinando il **bordo destro** del
+titolo della colonna; con un doppio clic sul bordo la colonna si adatta a ciò
+che contiene. Se lo spazio non basta, altre colonne passano nella riga che si
+apre con la freccia. Per tenere la nuova larghezza apri **Personalizza colonne**
+e salva.
 
 - La scelta vale **solo per te**.
 - Fino a quando non salvi, la modifica è **temporanea**: lo dice un'etichetta

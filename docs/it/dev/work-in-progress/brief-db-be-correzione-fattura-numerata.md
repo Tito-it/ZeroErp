@@ -1,9 +1,11 @@
 # Brief DB + BE — Correggere la fattura numerata tenendo numero e data (la «strada A»)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26, con la metà DB applicata
+## ⏭️ Chi riparte — aggiornato al 2026-12-26, col lato BE/FE scritto
 
-**Riparte: il team BE/FE** (§7.4, §7.9, §7.11). La metà DB è chiusa: `20261226-21 … -41` applicati da Tid il 2026-12-26,
-pgTAP verdi, doc rigenerata.
+**Riparte: la sessione DB**, con le due richieste di classe A: la correzione può prendersi il fondo di una fattura successiva
+(§7.12), e una stampa in corso all'apertura non resta segnata superata (§7.13).
+⛔ Finché non è chiusa, l'azione `correggi_fattura_numerata` non va data a nessun profilo. Il lato BE/FE è scritto, provato
+sul database vero e committato (2026-12-26); è da collaudare a video.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -11,11 +13,16 @@ pgTAP verdi, doc rigenerata.
 | 2 | sessione DB | ✅ changeSet, pgTAP e guide scritti (2026-12-26) | §7.5, §7.7 | — |
 | 3 | sessione DB, sessione nuova | ✅ la revisione con `/verifica-db` (2026-12-26) | §7.10 | — |
 | 4 | Tid | ✅ il migrate, la doc rigenerata, i pgTAP verdi (2026-12-26) | §7.8 | — |
-| 5 | team BE/FE | la rigenerazione di una fattura sola, le rotte, la schermata, il censimento dei lettori. **Per prime le otto chiavi i18n** del §7.9: senza, `check_i18n_keys` è rosso | §7.4, §7.9, §7.11 | — |
+| 5 | team BE/FE | ✅ la rigenerazione di una fattura sola, le rotte, le azioni nel drawer, il censimento dei lettori, le chiavi i18n (2026-12-26) | §7.12 | — |
 | 6 | sessione DB | dopo il giro delle 03:03, controllare che non siano nati utenti `pgtap_…` | §5 | la notte |
 | 7 | sessione DB, poi BE/FE | il conto delle fatture uscite vuote in `vendite.fn_escludi_documento_da_giro` | §5 | — |
 | 8 | Tid | il gesto «Recupera numeri» anche dalle righe dei lotti? | §4 | — |
 | 9 | Tid | le risposte fiscali da far confermare al commercialista | §4 | — |
+| 10 | sessione DB | **classe A**: un fondo di una fattura successiva non si applica a quella in correzione | §7.12 | — |
+| 10b | sessione DB | **classe A**: una stampa in corso ferma l'apertura, e una iniziata prima della correzione non si salva | §7.13 | — |
+| 10d | team BE/FE | l'ora d'inizio della stampa, la frase del motivo nuovo, il rifiuto nella coda | §7.13 | 10b |
+| 10c | team BE/FE | ✅ la revisione con `/verifica` (2026-12-26) | §7.13 | — |
+| 11 | Tid | il collaudo a video, poi l'azione a un profilo | §7.12 | 10, 10b, 10d |
 
 **Decisioni aperte di Tid:** le righe 8 e 9; senza fretta le due guide del §4.
 **Committato** su `dev/db-tid` il 2026-12-26, su richiesta di Tid: changeSet, pgTAP, guide e doc rigenerata.
@@ -297,7 +304,7 @@ sessioni; la nota di credito nata dal segno; il giro intero col backend, che non
 
 ### 7.8 Per l'apply
 
-> ✅ **Fatto da Tid il 2026-12-26**: migrazione applicata, pgTAP verdi, doc rigenerata. Restano le chiavi i18n (punto 4) e,
+> ✅ **Fatto da Tid il 2026-12-26**: migrazione applicata, pgTAP verdi, doc rigenerata, e le chiavi i18n nei locales (punto 4). Resta,
 > quando la schermata c'è, l'azione da dare a un profilo (punto 5).
 
 1. `make db-migrate`, poi `make db-ci-apply`: il secondo monta i trigger generati sulle due tabelle nuove.
@@ -384,3 +391,82 @@ Due proprietà che chi legge poteva dare per scontate, e che durante una correzi
 **Richiesta al team BE/FE:** censire i lettori applicativi di `vendite.fatture.numero` che contano su «numerata vuol dire con
 righe, totali e rate», e quelli dello stato del lotto che contano su «tutte le sue fatture hanno lo stesso stato». Punto di
 partenza, non elenco chiuso: il filtro «solo documenti numerati» in `pagamenti/db/pagamenti_repository.py`.
+
+### 7.12 Il lato BE/FE (2026-12-26)
+
+| Che cosa | Dove |
+| --- | --- |
+| I due gesti: `POST /vendite/fatture/<id>/correzione/apri/` e `…/chiudi/` | `views_correzione_fattura.py`, `correzione_fattura_service.py`, `correzioni_fatture_repository.py` |
+| Le righe di una fattura sola | `FattureRigheService.rigenera_righe_fattura`: stesso corpo del giro del lotto (`_scrivi_righe`) |
+| Il plafond di una fattura sola, e quante righe non copre | `PlafondFatturaService.consuma_fattura` |
+| Indirizzi, stato, fondi e stampa di una fattura sola | `VenditePipelineRepository` |
+| «Si può correggere?» e la correzione aperta | la chiave `correzione` del dettaglio fattura |
+| La stampa rifiutata mentre è aperta | `FatturaDocumentContextBuilder`: a richiesta, anteprima e coda |
+| «Correggi», «Chiudi correzione», l'avviso | `FatturaDrawer`, `useCorrezioneFattura` |
+| Il segno «In correzione» | la lista delle fatture e i documenti del lotto (`in_correzione`) |
+
+**Differenze dal contratto del §7.9.** La stampa nuova entra in coda nella transazione della chiusura, non dopo: il worker
+la vede solo a commit avvenuto. ⛔ Non si usa `vendite.fn_accoda_stampe_lotto`, che rimetterebbe in coda tutto il lotto.
+I fondi si applicano solo se lo fa lo step EMESSA di quel lotto, coi suoi parametri.
+
+**Censimento dei lettori applicativi (§7.11).** Nessuno da adeguare. Chi legge le rate dei documenti numerati
+(`pagamenti_repository.py`) non trova rate; numero di documenti e totale del lotto contano la fattura vuota come zero; i
+task della pipeline passano da funzioni già adeguate.
+
+**Provato** sul database vero, in transazione annullata (`tests/db/test_correzione_fattura_db.py`): la fattura
+rifatta uguale, la quantità corretta, il lotto INVIATA col tentativo nuovo, il plafond insufficiente, i rifiuti, una sola
+riga di stampa. **Un kit**: rifatto uguale colonna per colonna, corretto in un solo pezzo, spezzato intero dal plafond.
+**Una nota di credito** sul reso di quel kit: rifatta uguale, col suo legame; la fattura che rettifica non si corregge.
+**Non provato**: a video; una correzione con un fondo ricevuto, che aspetta la riga 10.
+
+**Richiesta alla sessione DB, classe A: la correzione prende il fondo di una fattura successiva.**
+`vendite.fn_applica_fondi_fattura` confronta la chiave e la capienza, mai la data. Nel giro normale la figlia è sempre la
+più recente; una fattura corretta no. Provato sul database vero: una fattura del 26/12 da 12,20 € aperta e chiusa senza
+cambiare niente è tornata da 14,64 €, col fondo da 2,44 € di una fattura di minimo del 15/01, stesso registro. Serve la
+condizione che la sorgente preceda la figlia, e va deciso l'ordine a parità di data. ⚠️ Anche
+`vendite.fn_genera_fondi_fattura_source`, chiamata alla chiusura, crea il fondo della successiva: lasciarlo `DISPONIBILE`
+è innocuo, lo prende il giro dopo.
+
+### 7.13 La revisione del lato BE/FE (2026-12-26, `/verifica`)
+
+**Corretti**, ognuno con un test che è rosso col codice di prima:
+
+* **I fondi si saltavano in silenzio.** Senza la configurazione dello step EMESSA la chiusura non ne applicava nessuno e
+  riusciva. Ora si ferma con `E_PIPELINE_NOT_FOUND`, come il giro del lotto.
+* **Una stampa poteva uscire vuota.** Il controllo «è in correzione?» veniva prima delle letture: una correzione aperta nel
+  mezzo dava un PDF senza righe col numero vero. Ora viene dopo.
+* **Dopo un rifiuto di «Chiudi correzione» il drawer non rileggeva**: se l'aveva chiusa un altro, l'azione restava accesa.
+
+Più tre `assert` diventati controlli col loro codice, il motivo letto dal building block, `correzione` nello schema OpenAPI
+del dettaglio.
+
+**Richiesta alla sessione DB, classe A: la stampa già in corso quando la correzione si apre** (forma decisa da Tid,
+2026-12-26). Il difetto è letto dal codice, non riprodotto: `DocumentGenerationService.genera_documento` legge la fattura,
+disegna il PDF e solo dopo scrive `documenti.documenti_generati`. `vendite.fn_apri_correzione_fattura` segna superate le
+stampe che trova: una che si scrive un attimo dopo porta il contenuto vecchio e non è segnata, e a fattura inviata si può
+spedire. Quattro punti:
+
+1. **La check ferma l'apertura.** `script.fn_check_fattura_correggibile` rende un motivo nuovo se la fattura ha una riga
+   `IN_CORSO` in `vendite.fatture_stampa_coda`: il worker la segna, a commit avvenuto, prima di leggere la fattura. Una riga
+   `PENDING` non ferma: l'apertura la toglie già. ⚠️ Se il worker muore, la riga resta `IN_CORSO` finché un giro la recupera
+   (di default dopo 30 minuti), e per quel tempo la correzione aspetta.
+2. **Il salvataggio di una stampa di fattura si rifiuta** se una correzione è aperta (`E_CORREZIONE_GIA_APERTA`), col
+   lucchetto sulla fattura preso prima di guardare: così si mette in fila con l'apertura. Copre la stampa a richiesta, che
+   finché disegna non lascia traccia a DB, e quella della coda partita subito dopo la check.
+3. **L'ora d'inizio della stampa.** Il salvataggio si rifiuta anche se una correzione si è aperta **dopo** l'inizio della
+   stampa, pure se nel frattempo è già chiusa. L'ora la passa il backend, letta dall'orologio del database prima della
+   prima lettura della fattura. Dove viaggia (colonna o parametro) lo decide la sessione DB.
+   ⚠️ `vendite.correzioni_fatture.aperta_il` nasce con `now()`, cioè l'inizio della transazione: una stampa che comincia fra
+   quell'ora e il commit dell'apertura legge ancora il contenuto vecchio, e il confronto fra le due ore la lascerebbe
+   passare. Per chiudere anche questo, il backend può passare, oltre all'ora, l'ultima correzione della fattura che vedeva
+   all'inizio: se al salvataggio ce n'è una più recente, si rifiuta. Da valutare nella sessione DB.
+4. **La chiusura ripete la marcatura** `SUPERATO` sulle stampe non ancora superate, prima che nasca quella nuova. È la rete.
+
+Il recupero dei numeri ha lo stesso intervallo: va detto se i punti 1 e 2 valgono anche per lui.
+
+**Poi il team BE/FE**, quando il DB è pronto: passare l'ora d'inizio da `genera_documento`; la frase del motivo nuovo in
+`it.json` e `en.json` sotto `vendite.fatture.correzione_reason.`; policy e ripiego se nasce un codice; che cosa fa la coda
+quando il salvataggio è rifiutato (l'apertura ha già tolto la sua riga).
+
+**Guide verificate** (`scripts/guide_coinvolte.py --oggetti`): fatturazione, documenti-e-stampe,
+architettura-permessi-e-autorizzazioni, audit-e-tracciabilita, automazione-db, sorgente-polimorfa: coerenti.

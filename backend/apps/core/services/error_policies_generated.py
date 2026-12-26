@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1481, di cui 168 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1494, di cui 168 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -615,6 +615,28 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CONTRATTO_VALIDO_AL_RETROATTIVO": "CONFLITTO_STATO",
     "E_CORE_PROFILE_NOT_FOUND": "NON_TROVATO",
     "E_CORE_VALIDATION": "DATO_ERRATO",
+    # vendite.fn_correzione_riprendi_attivita: una o piu' attivita' riservate alla fattura non si possono emettere, perche' da approvare, trattenute anche da un altro lotto o gia' emesse da un'altra strada (anche da una prima chiamata della stessa funzione). Saltarle toglierebbe righe alla fattura senza dirlo. Quelle annullate, rifiutate, sospese o posticipate restano fuori e non fermano. Nel VARIADIC quante e il numero della fattura. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_ATTIVITA_NON_PRONTE": "CONFLITTO_STATO",
+    # vendite.fn_chiudi_correzione_fattura: la fattura rigenerata non supera le condizioni di vendite.fn_fattura_incoerenze, le stesse che vendite.fn_assign_numero_fattura chiede prima di dare un numero. Nel VARIADIC il numero e i motivi; nel contesto i valori letti. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_DOCUMENTO_INCOERENTE": "CONFLITTO_STATO",
+    # script.fn_check_fattura_correggibile: l'ultimo tentativo della fattura in vendite.fatture_sdi e' in uno stato diverso da DA_INVIARE e SCARTATA (in invio, inviata, consegnata, o uno stato che non si riconosce). Nel VARIADIC il numero e la descrizione dello stato SDI. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_FATTURA_INVIATA_SDI": "CONFLITTO_STATO",
+    # script.fn_check_fattura_correggibile, letta da vendite.fn_apri_correzione_fattura: la fattura non ha un numero. Correggere vuol dire tenere numero e data: senza numero la fattura e' una bozza, e si rifa' dal suo lotto. Nessun valore. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_FATTURA_SENZA_NUMERO": "CONFLITTO_STATO",
+    # script.fn_check_fattura_correggibile: la fattura riceve un fondo gia' passato in contabilita', che vendite.fn_check_fondo_cancellabile non lascia cancellare. Lo svuotamento non lo toglierebbe. Nel VARIADIC il numero e quanti fondi. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_FONDO_CONTABILIZZATO": "CONFLITTO_STATO",
+    # script.fn_check_fattura_correggibile: la fattura ha gia' una riga aperta in vendite.correzioni_fatture. Una fattura ne ha al piu' una (indice unico uq_correzioni_fatture_aperta). Nel VARIADIC il numero della fattura. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_GIA_APERTA": "CONFLITTO_STATO",
+    # vendite.fn_apri_correzione_fattura senza motivo, o con un motivo di soli spazi: la correzione cambia un documento fiscale gia' numerato, e la traccia (vendite.correzioni_fatture.motivo) deve dire perche'. campo = motivo nel contesto. Il NOT NULL e il CHECK della colonna restano come rete. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_MOTIVO_OBBLIGATORIO": "DATO_ERRATO",
+    # vendite.fn_correzione_riprendi_attivita e vendite.fn_chiudi_correzione_fattura: la fattura non ha una correzione aperta in vendite.correzioni_fatture. Capita quando un altro operatore l'ha gia' chiusa. Nel VARIADIC il numero della fattura. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_NON_APERTA": "CONFLITTO_STATO",
+    # script.fn_check_fattura_correggibile: la fattura numerata non e' in uno stato da cui si corregge. Serve uno stato congelato e governato dal lotto (config.stati_doc_fiscale.congela_fiscale e applica_lotto): DEFINITIVA o INVIATA. Restano fuori la fattura numerata in un lotto fermo a meta' dello step, quella REGISTRATA e quella fuori da ogni lotto. Nel VARIADIC il numero e la descrizione dello stato. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_STATO_NON_AMMESSO": "CONFLITTO_STATO",
+    # vendite.fn_correzione_riprendi_attivita: le attivita' corrette porterebbero la fattura a una testata diversa (cliente, azienda, utility, tipo di fattura, valuta, reseller, registro, serie, o il segno che ne fa una nota di credito), oppure hanno condizioni di pagamento diverse fra loro. Numero e registro non cambiano, quindi si rifiuta. Nel VARIADIC il numero e l'elenco di cio' che cambia. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_TESTATA_DIVERSA": "CONFLITTO_STATO",
+    # La traccia delle correzioni (vendite.correzioni_fatture) cambia una volta sola, alla chiusura, e non si cancella: ogni altra scrittura la rifiuta script.trgfn_prevent_modification_generic. Nel VARIADIC l'id della correzione. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_CORREZIONE_TRACCIA_IMMUTABILE": "CONFLITTO_STATO",
     # anagrafiche.fn_guard_credenziale_stessa_persona, chiamato da anagrafiche.fn_crea_operatore e anagrafiche.fn_invita_veste (con l'email): l'email indicata appartiene a una credenziale che ha una veste su una PERSONA FISICA diversa dalla persona a cui si da' l'accesso. La regola sta in anagrafiche.fn_credenziale_di_altra_persona: su un altro soggetto decide il codice fiscale quando ce l'hanno tutti e due (il privato e la sua ditta individuale sono la stessa persona), e quando un codice manca due soggetti diversi sono due persone. E' un'email sbagliata. Rimedia chi compila il modulo: DATO_ERRATO, campo = email. Si solleva solo dove il modello sa dire chi e' la persona; vesti su un'azienda, nessuna veste o l'invito del referente di una societa' passano da E_CREDENZIALE_DA_CONFERMARE. La conferma dell'iscrizione non lo solleva: il caso diventa una domanda all'operatore. Nasce il 2026-09-25 (brief-db-blocco-login-per-credenziale §12.7); generale dal 2026-12-06 (brief-db-accessi-area-clienti §5.15.12, lotto L7).
     "E_CREDENZIALE_ALTRA_PERSONA": "DATO_ERRATO",
     # Login rifiutato da script.fn_check_blocco_login: la credenziale e' bloccata dall'amministratore (config.credenziali.bloccata_at, D-1 riletta, D-B1). Vale su tutte le porte, non scade e il reset password non la toglie (D-B3). ⚠️ 403 e NON 429, come E_UTENTE_BLOCCATO: il login del frontend intercetta il 429 prima di leggere il codice (e' il throttle per IP). Frase chiusa. Nasce il 2026-09-25 (brief-db-blocco-login-per-credenziale).
@@ -809,6 +831,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_DOC_COMPONENTE_NON_BOM": "DATO_ERRATO",
     "E_DOC_COMPONENTE_OBBLIGATORIO": "DATO_ERRATO",
     "E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO": "DATO_ERRATO",
+    # vendite.trgfn_componenti_guard_riga_con_prezzo (trigger _a10_ BEFORE INSERT, e UPDATE della colonna che punta la riga padre, su vendite.contratti_righe_componenti e vendite.offerte_commerciali_eccezioni_componenti): un componente di kit sotto una riga di ADESIONE o di ESCLUSIONE, che non porta un prezzo proprio (vendite.fn_tipo_eccezione_porta_prezzo). * Il prezzo del kit e' la somma dei componenti, e quelle righe un prezzo non lo possono avere. * DATO_ERRATO: il tipo della riga e' immutabile, quindi si sceglie un'altra riga. Nessun campo del form da evidenziare. * Contesto: campo (la colonna che punta la riga), tabella, riga_padre_id, tipo_eccezione, componente_id. Nessun valore.
+    "E_DOC_COMPONENTE_RIGA_SENZA_PREZZO": "DATO_ERRATO",
     "E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE": "CONFLITTO_STATO",
     # Gemello di `E_LISTINO_VERSIONE_NON_ATTIVA`: l'articolo composito · c'e', la sua distinta non ha componenti validi ALLA DATA. Non e' · un «non trovato», e' una configurazione che non regge quel giorno.
     "E_DOC_COMPOSITO_BOM_VUOTA": "NON_ESEGUIBILE",
@@ -1941,6 +1965,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_RECONCILE_AMBIGUO": "CONFLITTO_STATO",
     # vendite.fn_recupero_fatture_contatore: non esiste un contatore per il registro, l'anno del secchio e la serie indicati (vendite.registri_fatturazione_progressivi). L'anno e' quello del secchio: 0 per il contatore continuo. Nel VARIADIC registro, anno e serie. NON_TROVATO: il rimedio ce l'ha chi ha fatto la richiesta, rileggere l'elenco dei contatori. Nasce il 2026-12-23 (brief-db-fattura-numerata-non-inviata, la domanda della procedura di recupero).
     "E_RECUPERO_CONTATORE_NON_TROVATO": "NON_TROVATO",
+    # script.fn_check_fatture_recuperabili: una o piu' fatture del gruppo hanno una correzione aperta in vendite.correzioni_fatture. Sono vuote e col loro numero: liberarle lascerebbe la correzione aperta su un numero che non c'e' piu'. Nel VARIADIC quante. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
+    "E_RECUPERO_CORREZIONE_APERTA": "CONFLITTO_STATO",
     # script.fn_check_fatture_recuperabili, terzo motivo: una o piu' fatture del gruppo sono in uno stato che il lotto non governa (config.stati_doc_fiscale.applica_lotto non vero: oggi la sola registrata, o uno stato che non si legge). Annullata non e' uno stato della fattura (applica_fattura falso): e' del solo lotto. Il recupero riporta in bozza lotti interi, e una fattura che il lotto non muove piu' non torna in bozza con lui. Nel VARIADIC quante fatture e le descrizioni degli stati; nei motivi la chiave fatture con gli id. Nasce il 2026-12-23 (brief-db-fattura-numerata-non-inviata, la domanda della procedura di recupero).
     "E_RECUPERO_FATTURA_FUORI_DAL_LOTTO": "CONFLITTO_STATO",
     # script.fn_check_fatture_recuperabili, secondo motivo: una o piu' fatture del gruppo hanno un tentativo verso lo SDI che non e' piu' da inviare (inviato, consegnato, scartato, oppure con uno stato che non si legge: fail-closed). La regola sta in vendite.fn_fattura_partita_sdi, sede unica. Il numero di una fattura partita e' noto fuori dall'azienda e non si riusa: si rettifica con una nota di credito. Nel VARIADIC quante fatture; nei motivi la chiave fatture con gli id. CONFLITTO_STATO: la richiesta e' giusta, e' la situazione a non ammetterla. Nasce il 2026-12-23 (brief-db-fattura-numerata-non-inviata, la domanda della procedura di recupero).

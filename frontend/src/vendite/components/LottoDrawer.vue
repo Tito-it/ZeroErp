@@ -1360,6 +1360,7 @@ const fotoEsclusione = useFotografiaDialog(() => ({ motivo: esclusioneMotivo.val
                    perche' e' il documento a essere di segno opposto. -->
               <template #cell-stato_doc_fiscale_descrizione="{ data }">
                 <Tag :value="data.stato_doc_fiscale_descrizione ?? '—'" severity="info" />
+                <Tag v-if="data.in_correzione" severity="warn" class="ml-05" :value="t('vendite.fatture.correzione.segno')" />
               </template>
               <template #cell-stato_esecuzione="{ data }">
                 <span class="app-lotto-esecuzione-cella">
@@ -1774,6 +1775,7 @@ const fotoEsclusione = useFotografiaDialog(() => ({ motivo: esclusioneMotivo.val
     <FatturaDrawer
       v-model:visible="fatturaDrawerVisible"
       :fattura-id="fatturaDrawerId"
+      @changed="reloadFatture"
     />
 
     <!-- FE-2: «Rendi definitive» non chiede «sei sicuro?», chiede CON QUALE

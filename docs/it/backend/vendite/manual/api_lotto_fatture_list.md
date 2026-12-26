@@ -65,6 +65,10 @@ lotto, letta da `script.fn_check_fattura_eliminabile_da_lotto` con un
 | `can_reset_fattura_reason` | il motivo macchina, per il diario |
 | `can_reset_fattura_reason_key` | ⭐ la **chiave i18n**, che è ciò che viaggia: il testo lo compone il frontend. Vocabolario `vendite.lotti.azione_reason.*`, reso con `labelOrCode` perché è del DB ed è **aperto** |
 
+`in_correzione` (dal 2026-12-26) dice che la fattura ha una
+[correzione aperta](api_correzione_fattura.md): è la sola del lotto che può
+avere uno stato diverso dal suo.
+
 Tutti e tre parlano della **stessa** domanda: *«l'azione fallirebbe?»*.
 
 ⚠️ **Permesso ⇒ nascondi, stato ⇒ disabilita CON il motivo** (regola di
