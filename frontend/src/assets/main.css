@@ -919,22 +919,24 @@ a {
  * come scrollbar orizzontale — DI PIU' a sidebar chiusa, perche' con piu'
  * spazio il packing ritirava meno colonne (rilievo in-app di Tid, 2026-09-18).
  *
- * Qui il contenuto di cella e intestazione non puo' superare `--col-w` (la
- * stessa larghezza che il packing ha contato, passata da ListaConfigurabile):
- * un testo piu' lungo va in ellissi su una riga, col testo intero nel `title`.
+ * Qui il contenuto di cella e intestazione non entra nel conto della larghezza
+ * (`width: 0`), che resta quella del `width` della Column, e poi riempie la
+ * cella resa (`min-width: 100%`): un testo piu' lungo va in ellissi su una
+ * riga, col testo intero nel `title`.
  * Cosi' la somma resa E' quella dichiarata, la scrollbar non compare per
  * costruzione e la colonna azioni — alla sua larghezza naturale, mai
  * tagliata — resta sempre l'ultima a video. Una larghezza di catalogo troppo
  * stretta smette di essere una scrollbar muta e diventa un'ellissi visibile:
  * si corregge dall'amministrazione, e' un dato.
  *
- * Il tetto e' `--col-w - 2 * padding orizzontale`: `box-sizing: border-box`
- * (globale) fa includere il padding nel `width` della cella, quindi al
- * contenuto resta la larghezza netta. Sulle colonne senza `--col-w` (azioni,
- * expander, selezione) il `calc` e' invalido e la dichiarazione decade da se'.
+ * ⚠️ Fino al 2026-12-26 il tetto era la larghezza DICHIARATA (`--col-w`): senza
+ * colonna azioni il browser divide fra le colonne lo spazio che avanza, e il
+ * testo restava tagliato dentro una cella larga il doppio. Le intestazioni
+ * delle colonne senza larghezza (azioni) restano al loro contenuto.
  */
 .app-datatable--responsive .p-datatable-tbody > tr > td > .app-lista-cella {
-  max-width: calc(var(--col-w) - 2 * var(--app-table-cell-padding-x));
+  width: 0;
+  min-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -943,9 +945,33 @@ a {
 /* L'intestazione ha lo stesso tetto: un titolo lungo in una colonna stretta
  * allargherebbe la colonna esattamente come un contenuto lungo. Il flex di
  * PrimeVue (titolo + icona di ordinamento) cede solo sul titolo. */
-.app-datatable--responsive .p-datatable-thead > tr > th > .p-datatable-column-header-content {
-  max-width: calc(var(--col-w) - 2 * var(--app-table-cell-padding-x));
-  min-width: 0;
+.app-datatable--responsive .p-datatable-thead > tr > th > .p-datatable-column-header-content:has(> .app-lista-maniglia) {
+  width: 0;
+  min-width: 100%;
+}
+
+/* La maniglia sul bordo destro dell'intestazione (`useRidimensionaColonne`).
+ * Le colonne fissate sono gia' `sticky`, che basta come riferimento. Sul touch
+ * non c'e': trascinare un bordo sottile col dito non funziona. */
+.app-datatable--responsive .p-datatable-thead > tr > th:not(.p-datatable-frozen-column) {
+  position: relative;
+}
+.app-lista-maniglia {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 0.5rem;
+  cursor: col-resize;
+  touch-action: none;
+  border-right: 2px solid transparent;
+}
+.p-datatable-thead > tr > th:hover > * > .app-lista-maniglia {
+  border-right-color: var(--app-border-color);
+}
+.p-datatable-thead > tr > th > * > .app-lista-maniglia:hover {
+  border-right-color: var(--app-accent-color);
+}
+@media (hover: none) {
+  .app-lista-maniglia { display: none; }
 }
 
 .app-datatable--responsive .p-datatable-column-title {

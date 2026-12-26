@@ -225,6 +225,18 @@ class ParameterService:
             limit=limit, offset=offset,
         )
 
+    # Scopo: Gli utenti e le categorie cliente con un valore loro per un
+    #        parametro. Riservato agli admin: il check e' a carico della view.
+    def list_personalizzazioni(self, parameter_code: str | None) -> dict[str, list[dict[str, Any]]]:
+        codice = (parameter_code or "").strip()
+        ErrorManager.require(
+            bool(codice),
+            code="E_PARAMETER_VALIDATION",
+            message="Codice parametro obbligatorio.",
+            context={"field": "code"},
+        )
+        return self._repo.list_personalizzazioni(codice)
+
     # Scopo: Il parametro (dal codice, o da un suo override) e' una soglia di
     #        autorizzazione? La view lo chiede prima di scrivere un override
     #        personale; la regola vera e' il guard del DB.

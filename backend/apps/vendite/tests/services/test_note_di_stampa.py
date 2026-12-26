@@ -239,7 +239,10 @@ class NoteDiStampaNeiBuilderTests(SimpleTestCase):
             {"riga_key": "K-1", "id": 500, "fatture_righe_id": None, "kit_key": "ORD:1:R:2",
              "componenti": [], **periodo},
         ]
-        builder = FatturaDocumentContextBuilder(repo=repo, righe_repo=righe_repo)
+        builder = FatturaDocumentContextBuilder(
+            repo=repo, righe_repo=righe_repo,
+            correzioni_repo=MagicMock(aperta=MagicMock(return_value=None)),
+        )
         builder._shape_fattura = MagicMock(return_value={})  # type: ignore[method-assign]
         builder._shape_cliente = MagicMock(return_value={})  # type: ignore[method-assign]
         repo.get_fattura_testata.return_value = {"id": 3}

@@ -2,9 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte il BE/FE** con la richiesta di §6.15, per prima la chiave i18n: senza, `check_i18n_keys.py` è rosso. La metà DB è
-finita: `20261226-42 … -48` e i tre CSV sono applicati, coi pgTAP verdi e la doc rigenerata, e chiudono D-VS-13, D-VS-14,
-il nome dei file delle stampe e la colonna «Codice».
+**Riparte il DB** con la richiesta di §6.14 (D-VS-13 e D-VS-14 decise) e due ritocchi alla lista delle impostazioni (righe 4d e 4e); a **Tid** il collaudo della riga 4f. La metà
+BE/FE è scritta e provata (2026-12-26): i quattro test di §6.12, il censimento di §6.13, S-2, B-29 e L-2 (§6.14).
+La metà DB è applicata su dbdev, coi pgTAP verdi e la doc rigenerata.
 Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 … D-VS-14 il 2026-12-26.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -21,14 +21,16 @@ Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 … D-VS-14 il 
 | 3d | ✅ | L-1: i quattro test scrivono i registri con la fixture del DB (2026-12-26); entrano in `Tito-dev` insieme al lavoro DB | §6.12 | — |
 | 4 | ✅ | S-2, B-29 e L-2 (D-VS-10), 2026-12-26 | §6.14 | — |
 | 4b | ✅ | a video: il drawer dei parametri, da amministratore e da operatore; tutto a posto (Tid, 2026-12-26) | §6.14 | — |
-| 4d | ✅ | applicata (2026-12-26). Dal collaudo di Tid: nella lista delle impostazioni la colonna «Codice» è stretta. In `80_data/sql/ui/lista_colonna.csv`, id 1120 (lista 108, `code`): `larghezza_default` da 220 a **420**, che contiene il codice più lungo (49 caratteri a spaziatura fissa). Nessuna modifica FE: la larghezza la decide il catalogo | — | — |
+| 4d | DB | dal collaudo (Tid, 2026-12-26): nella lista delle impostazioni la colonna «Codice» è stretta. In `80_data/sql/ui/lista_colonna.csv`, id 1120 (lista 108, `code`): `larghezza_default` da 220 a **420**, che contiene il codice più lungo (49 caratteri a spaziatura fissa). Nessuna modifica FE: la larghezza la decide il catalogo | — | — |
+| 4e | DB | dal collaudo (Tid, 2026-12-26): quanti utenti e quante categorie cliente hanno un valore loro, come due colonne della lista delle impostazioni | §6.14 | — |
+| 4f | Tid | a video: nel drawer dei parametri, l'elenco di chi ha un valore suo | §6.14 | — |
 | 4c | ✅ | la `/verifica` in un'altra sessione e il commit della metà BE/FE (2026-12-26) | §6.14 | — |
 | 5 | ✅ | la revisione (`/verifica`) e il commit dei rilievi bassi (2026-12-25) | §4.1 | — |
 | 6 | Tid, poi BE/FE | sulle macchine: `zeroerp-log.conf` in nginx (B-9), provato con `nginx -t`; nel repo: il vhost di produzione | §7 | — |
 | 7 | Tid | archiviazione, dopo la suite intera | — | righe 2-6 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente. Il giro DB di §6.15 è nel suo commit del 2026-12-26. La metà BE/FE è nel commit del 2026-12-26, insieme al giro BE/FE di
+**Da committare:** niente. L'elenco delle personalizzazioni (riga 4f) è committato il 2026-12-26. La metà BE/FE è nel commit del 2026-12-26, insieme al giro BE/FE di
 `brief-db-progressivo-numerico-sui-documenti` (`pagamenti_repository.py` porta modifiche di tutti e due).
 
 > **Brief vicini verificati (2026-12-25):** nessuno aperto sul tema. In `work-done/2026/` stanno
@@ -865,6 +867,21 @@ che manca, e tacere lascerebbe un dato vietato. Il cambio resta fermo, ma quando
 che chi agisce vede, i motivi restano quelli di oggi. È lavoro DB, insieme a D-VS-13. Poi il BE/FE: le frasi
 di `cambio_natura_blocco` in `it.json` e `en.json` (oggi quella dei titoli dice quanti sono e che sono di altre aziende), i
 ripieghi in `error_messages_fallback.py` e, se nasce un codice nuovo, la sua policy.
+
+**Chi ha una personalizzazione si vede (Tid, 2026-12-26).** Salvata una soglia per un utente, né la lista né il drawer lo
+dicevano più; lo stesso per le categorie cliente. BE/FE fatto: `GET parameters/settings/personalizzazioni/`, solo
+`SUPER_ADMIN`, e l'elenco nel drawer (`PersonalizzazioniParametro`). **Richiesta al DB**, per la lista 108
+(`config.parametri_impostazioni`):
+
+* `script.fn_list_parameters_for_user` rende in coda `utenti_personalizzati` e `categorie_personalizzate` (interi): gli
+  override **accesi** del parametro con `django_user_id`, e con `categoria_cliente_id`. NULL quando sono zero, così la cella
+  resta vuota;
+* NULL anche per chi non è `SUPER_ADMIN`: conta chi è **in sessione**, non `p_django_user_id`, che può essere un altro utente;
+* due colonne in `ui.lista_colonna`, «Utenti» («Utenti con un valore personale») e «Categorie» («Categorie cliente con un
+  valore loro»), dopo «Mio»; non ordinabili, perché la whitelist del BE oggi ha solo `code` e `description`.
+
+Il BE legge `p.*` e la lista è a catalogo: per mostrarle non serve altro codice. Le chiavi i18n ci sono già:
+`config.impostazioni.col_utenti_personalizzati` e `config.impostazioni.col_categorie_personalizzate`.
 
 **La regola generale (Tid, 2026-12-26)** sta in `guide/architettura-permessi-e-autorizzazioni.md` §6.5. Gli altri rifiuti da
 allineare hanno il loro brief, `brief-db-be-fe-messaggi-cross-azienda`: chi costruisce D-VS-14 ne legge prima il §4 (un codice

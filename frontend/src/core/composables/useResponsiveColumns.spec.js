@@ -31,6 +31,11 @@ import {
 //  5. la colonna di selezione entra nel conto (48px che fanno la differenza)
 //  6. con dettaglio inline l'expander e' contato gia' al livello 1
 //  7. larghezza assente a catalogo → conta DEFAULT_COL_WIDTH
+//  8. larghezzaMassima: a quella misura la colonna resta a video, un px oltre
+//     si ritira; la prima a ritirarsi ha solo lo spazio libero
+//  9. larghezzaMassima di un identificatore: fino a ritirare tutte le altre
+// 10. la colonna allargata dall'utente rientra verso il catalogo se non ci
+//     sta; quella che nessuno ha allargato resta com'e'
 
 const col = (codice, larghezza, priorita, extra = {}) => ({
   codice, larghezza, priorita, ordine: 0, tipo_colonna: 'informazione', fissata: false, ...extra,
@@ -142,5 +147,57 @@ describe('useResponsiveColumns — larghezza assente a catalogo', () => {
     expect(p.actionsCompact.value).toBe(false)
     p.containerWidth.value = soglia - 1
     expect(p.actionsCompact.value).toBe(true)
+  })
+})
+
+describe('useResponsiveColumns — il limite della larghezza scelta col mouse', () => {
+  const W = 700
+  const cols = (larghezze = {}) => [
+    col('codice', 100, 50, { tipo_colonna: 'identificatore', ordine: 1 }),
+    col('cliente', 200, 50, { ordine: 2 }),
+    col('data', 100, 50, { ordine: 3 }),
+    col('stato', 100, 50, { ordine: 4 }),
+  ].map((c) => ({ ...c, larghezza: larghezze[c.codice] ?? c.larghezza }))
+  const aVideo = (p) => p.visibleColumns.value.map((c) => c.codice)
+
+  it.each(['cliente', 'data', 'stato'])('%s: al limite resta a video, oltre si ritirerebbe lei', (codice) => {
+    const p = fabbrica(cols())
+    p.containerWidth.value = W
+    const max = p.larghezzaMassima(codice)
+    p.columns.value = cols({ [codice]: max })
+    expect(aVideo(p)).toContain(codice)
+    p.columns.value = cols({ [codice]: max + 1 })
+    expect(aVideo(p)).not.toContain(codice)
+  })
+
+  it('allargando a sinistra si ritirano le colonne a destra; la prima a ritirarsi ha solo il libero', () => {
+    const p = fabbrica(cols())
+    p.containerWidth.value = W
+    const libero = W - 500 - DEFAULT_ACTIONS_COMPACT_WIDTH - 16
+    expect(p.larghezzaMassima('stato')).toBe(100 + libero)
+    expect(p.larghezzaMassima('cliente')).toBeGreaterThan(200 + libero)
+    p.columns.value = cols({ cliente: p.larghezzaMassima('cliente') })
+    expect(aVideo(p)).toEqual(['codice', 'cliente'])
+  })
+
+  it('identificatore: puo\' ritirare tutte le altre, e la somma sta nel contenitore', () => {
+    const p = fabbrica(cols())
+    p.containerWidth.value = W
+    const max = p.larghezzaMassima('codice')
+    p.columns.value = cols({ codice: max })
+    expect(aVideo(p)).toEqual(['codice'])
+    expect(p.sommaDichiarate() + DEFAULT_ACTIONS_COMPACT_WIDTH + 16).toBe(W)
+  })
+
+  it('contenitore ristretto: rientra la colonna allargata, non quella di catalogo', () => {
+    const allargata = [col('codice', 600, 50, { tipo_colonna: 'identificatore', larghezza_catalogo: 220 })]
+    const p = fabbrica(allargata)
+    p.containerWidth.value = 500
+    expect(p.visibleColumns.value[0].larghezza).toBe(500 - DEFAULT_ACTIONS_COMPACT_WIDTH - 16)
+    expect(p.columns.value[0].larghezza).toBe(600)
+    p.containerWidth.value = 200
+    expect(p.visibleColumns.value[0].larghezza).toBe(220)
+    p.containerWidth.value = 1000
+    expect(p.visibleColumns.value[0].larghezza).toBe(600)
   })
 })

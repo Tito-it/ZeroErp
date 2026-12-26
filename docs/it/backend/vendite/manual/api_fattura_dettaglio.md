@@ -1,6 +1,6 @@
 # API dettaglio fattura (Django)
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 ## Scopo
 
@@ -87,6 +87,7 @@ service `get_fattura_dettaglio` (`apps.vendite.services.vendite_service`).
     },
     "errore_vivo": null,
     "uscita_dal_lotto": null,
+    "correzione": { "aperta": null, "motivi": [] },
     "contatori": { "note": 3 }
   },
   "meta": { "request_id": "…" }
@@ -98,6 +99,10 @@ service `get_fattura_dettaglio` (`apps.vendite.services.vendite_service`).
 - `404`: `E_FATTURA_NON_TROVATA` — inesistente **oppure fuori scope emittente**
 
 ## Regole
+
+`correzione` dice se la fattura si può correggere tenendo numero e data: `aperta` è la correzione in corso
+(`id`, `lotto_id`, `motivo`, `aperta_il`, `aperta_da`) o `null`, `motivi` è la risposta di
+`script.fn_check_fattura_correggibile` (`[]` = si può). I due verbi: [correzione](api_correzione_fattura.md).
 
 ### Ordine di lettura: la testata è l'unico cancello
 

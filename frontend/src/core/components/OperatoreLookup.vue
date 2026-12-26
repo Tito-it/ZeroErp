@@ -11,6 +11,8 @@
 // ⭐ `v-model:in-sospeso`: c'e' un testo scritto e nessuna voce scelta dopo. Il
 //    valore resta quello di prima, mentre a video si legge altro: chi salva per
 //    l'utente scelto deve fermarsi finche' non si sceglie o si svuota.
+// ⭐ `con-risorsa-umana`: chi salva la RISORSA UMANA dell'operatore
+//    (`risorsa_umana_id` della riga) non propone chi non ne ha una.
 import { useI18n } from 'vue-i18n'
 import AutoComplete from 'primevue/autocomplete'
 import { useServerAutocomplete } from '../composables/useServerAutocomplete'
@@ -22,18 +24,20 @@ const LIMITE = 20
 
 const { t } = useI18n()
 const props = defineProps({
-  // La riga dell'operatore: {auth_user_id, username, email, soggetto_cognome, soggetto_nome}
+  // La riga dell'operatore: {auth_user_id, username, email, soggetto_cognome,
+  // soggetto_nome}; chi ha gia' il nome composto passa `denominazione`.
   modelValue: { type: Object, default: null },
   placeholder: { type: String, default: null },
   disabled: { type: Boolean, default: false },
   inSospeso: { type: Boolean, default: false },
+  conRisorsaUmana: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue', 'update:inSospeso'])
 
 const { totalCount, mostrati, daAffinare, onResponse } = useAutocompleteRefineHint()
 
 function nome(o) {
-  return `${o.soggetto_cognome || ''} ${o.soggetto_nome || ''}`.trim()
+  return o.denominazione || `${o.soggetto_cognome || ''} ${o.soggetto_nome || ''}`.trim()
 }
 function buildDisplay(o) {
   return [nome(o), o.username].filter(Boolean).join(' · ')
@@ -42,7 +46,9 @@ function buildDisplay(o) {
 const ac = useServerAutocomplete(
   (query) => listOperatori({ search: query, is_active: true, limit: LIMITE }),
   {
-    transform: (res) => (res.data.data?.results || []).map(o => ({ ...o, _display: buildDisplay(o) })),
+    transform: (res) => (res.data.data?.results || [])
+      .filter(o => !props.conRisorsaUmana || o.risorsa_umana_id != null)
+      .map(o => ({ ...o, _display: buildDisplay(o) })),
     // La lista porta `count`, l'hint legge `total_count` e `limit`.
     onResponse: (res) => onResponse(
       res && { data: { data: { total_count: res.data.data?.count, limit: LIMITE } } },

@@ -1,6 +1,6 @@
 # Guida — Configurazione, Personalizzazione e Responsività delle Liste
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: amministratori del sistema (SUPER_ADMIN), tenant admin
 > con azioni `ui_preset_manage` / `ui_permesso_manage`, operatori finali
@@ -505,6 +505,10 @@ L'operatore vede ogni lista personalizzabile con due affordance:
   Le colonne arrivate nel catalogo dopo l'ultimo salvataggio sono contate e
   segnalate come nuove. Quali colonne restano fissate a sinistra lo decidono il
   preset e il tipo di colonna, non la modale.
+* **Bordo destro dell'intestazione** — si trascina per allargare o stringere la colonna; il doppio
+  clic la adatta al contenuto delle righe a video. Se lo spazio finisce, le altre colonne passano
+  nella riga che si espande: la barra orizzontale non compare mai. La larghezza è la stessa della
+  modale, e resta temporanea finché non si salva da lì. Sugli schermi touch si usa la modale.
 * **Intestazione delle colonne** — un clic ordina la lista per quella colonna. Il giro è lo stesso
   per ogni colonna, date comprese: primo clic crescente, secondo decrescente, terzo toglie
   l'ordinamento scelto e la lista torna a quello del preset, con l'intestazione di partenza di nuovo

@@ -6,7 +6,8 @@
 //        Generico e richiamabile da più punti: dal kebab delle righe fatture
 //        del `LottoDrawer` e dal registro `core/drawerEntita` (tappe Passaggi,
 //        drill-down cruscotti); domani ricerca universale, portale.
-//        SOLA LETTURA per costruzione: la fattura è prodotta dalla pipeline e
+//        SOLA LETTURA, salvo la CORREZIONE di una fattura numerata
+//        (`useCorrezioneFattura`): la fattura è prodotta dalla pipeline e
 //        oltre la soglia di congelamento le righe sono congelate a DB
 //        (`trgfn_fattura_satellite_guard_congelamento`; la soglia è un dato,
 //        `config.stati_doc_fiscale.congela_fiscale`). Le azioni di processo
@@ -40,6 +41,7 @@ import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import AccessoBloccatoPanel from '../../core/components/AccessoBloccatoPanel.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
+import MotivoDialog from '../../core/components/MotivoDialog.vue'
 import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
 import DrawerEntityHeader from '../../core/components/DrawerEntityHeader.vue'
 import NaturaDocTag from '../../core/components/NaturaDocTag.vue'
@@ -61,6 +63,7 @@ import { useDrawerDetailLoad } from '../../core/composables/useDrawerDetailLoad'
 import { useDrawerTabLista } from '../../core/composables/useDrawerTabLista'
 import { useEntitaCambiata } from '../../core/composables/useEntitaCambiata'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
+import { useTabEvents } from '../../core/composables/useTabEvents'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
 import { useAnteprimaDocumento } from '../../documenti/composables/useAnteprimaDocumento'
 import { SORGENTE_CODES } from '../../documenti/constants'
@@ -77,6 +80,7 @@ import { displayDate } from '../../core/utils/date'
 import { formatCurrency, formatNumber, formatQuantita } from '../../core/utils/format'
 import { statoDocFiscaleSeverity } from '../../core/utils/severity'
 import { exportRigheLista, getFatturaDettaglio } from '../api/fatture'
+import { useCorrezioneFattura } from '../composables/useCorrezioneFattura'
 import { useFatturaRigheStore } from '../stores/fatturaRighe'
 import GiornaleEntitaTab from '../_shared/giornale/GiornaleEntitaTab.vue'
 import { useFatturaGiornaleStore } from '../stores/giornaleEntita'
@@ -87,7 +91,9 @@ const props = defineProps({
   fatturaId: { type: [Number, null], default: null },
 })
 
-const emit = defineEmits(['update:visible'])
+// `changed`: la correzione ha cambiato la fattura, e chi ospita il drawer
+// (il lotto) mostra dati vecchi.
+const emit = defineEmits(['update:visible', 'changed'])
 const { t, te } = useI18n()
 const onClose = useDrawerClose(emit)
 const { loadDetailOrClose } = useDrawerDetailLoad(onClose)
@@ -156,6 +162,7 @@ const righeNote = computed(() => (dettaglio.value?.righe ?? []).flatMap((r) => [
 const righeStore = useFatturaRigheStore()
 const {
   searchText: righeSearch, onPage: onRighePage, onSort: onRigheSort,
+  reloadAll: ricaricaRighe,
   paginatorProps: righePaginator, tablePage: righePage, listaRef: righeListaRef,
   dirty: righeDirty, onConfigLoaded: onRigheConfigLoaded, pageActions: righeActions,
   perimetroBloccato: righePerimetroBloccato,
@@ -387,7 +394,8 @@ const utilityLabel = computed(() => {
 })
 
 // ------------------------------------------------------------------ azioni
-// Nessun verbo di modifica: consultazione, stampa, archivio PDF e note. La
+// Consultazione, stampa, archivio PDF e note, piu' il solo verbo sulla fattura:
+// la correzione che tiene numero e data. La
 // stampa è una LETTURA (render on-the-fly, nessun record): disponibile anche
 // in sola lettura, come nel `LottoDrawer` (C-8).
 
@@ -398,13 +406,33 @@ function anteprimaFattura() {
   vediAnteprima(SORGENTE_CODES.FATTURA, props.fatturaId)
 }
 
+// ⭐ L'evento fa rileggere tutti quelli che mostrano questa fattura, questo
+//    drawer compreso (`useEntitaCambiata` qui sopra); le righe sono una lista a
+//    parte, e l'id del padre non cambia, quindi si rileggono a mano.
+const { emitDataChanged } = useTabEvents()
+const {
+  aperta: correzioneAperta, azioni: azioniCorrezione, motivoVisibile: motivoCorrezione,
+  apri: apriCorrezione, loading: correzioneInCorso, campiErrati: campiCorrezione,
+} = useCorrezioneFattura({
+  dettaglio,
+  getId: () => props.fatturaId,
+  onCambiata: (id) => {
+    emitDataChanged(TAB_ENTITIES.FATTURA, id)
+    ricaricaRighe()
+    emit('changed')
+  },
+})
+
 const drawerActions = computed(() => [
+  ...azioniCorrezione.value,
   {
     key: 'anteprima',
     kind: 'manage',
     label: t('vendite.fatture.azione_anteprima'),
     icon: MANAGE_ICONS.PDF,
-    disabled: !props.fatturaId,
+    // In correzione la fattura e' vuota: il backend rifiuta la stampa.
+    disabled: !props.fatturaId || Boolean(correzioneAperta.value),
+    tooltip: correzioneAperta.value ? t('vendite.fatture.correzione.non_si_stampa') : undefined,
     command: anteprimaFattura,
   },
   {
@@ -550,6 +578,19 @@ const drawerActions = computed(() => [
             :label="t('vendite.fatture.giornale_vai')"
             @click="apriStoria"
           />
+        </Message>
+
+        <!-- Fra «apri» e «chiudi» lavora una persona: la fattura vuota col suo
+             numero va spiegata, e si dice che cosa manca. -->
+        <Message v-if="correzioneAperta" severity="warn" :closable="false" class="app-mb-1" data-test="in-correzione">
+          <div>
+            {{ t('vendite.fatture.correzione.banner', {
+              data: displayDate(correzioneAperta.aperta_il),
+              utente: correzioneAperta.aperta_da,
+              motivo: correzioneAperta.motivo,
+            }) }}
+          </div>
+          <div>{{ t('vendite.fatture.correzione.banner_come') }}</div>
         </Message>
 
         <Message v-if="uscitaDalLotto" severity="info" :closable="false" class="app-mb-1">
@@ -776,6 +817,20 @@ const drawerActions = computed(() => [
          governata dagli stati (`pdf_allow_allegati`), non una decisione del
          drawer — stessa porta del `LottoDrawer`. -->
     <AnteprimaFileDialog v-model:file="fileDaVedere" />
+    <MotivoDialog
+      v-model:visible="motivoCorrezione"
+      :header="t('vendite.fatture.correzione.azione_apri')"
+      :label="t('vendite.fatture.correzione.motivo')"
+      :aiuto="t('vendite.fatture.correzione.motivo_aiuto')"
+      obbligatorio
+      :loading="correzioneInCorso"
+      :invalid="campiCorrezione.includes('motivo')"
+      :save-label="t('vendite.fatture.correzione.azione_apri')"
+      save-severity="warn"
+      @conferma="apriCorrezione"
+    >
+      <p>{{ t('vendite.fatture.correzione.apri_spiega', { numero: numeroDisplay }) }}</p>
+    </MotivoDialog>
     <PdfDocumentiSorgenteDialog
       v-model:visible="pdfDialog"
       :sorgente-code="SORGENTE_CODES.FATTURA"

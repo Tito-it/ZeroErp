@@ -62,6 +62,7 @@ from apps.core.api.views_parameters import (
     ParameterDefaultsView,
     ParameterOverrideDeleteView,
     ParameterOverrideView,
+    ParameterPersonalizzazioniView,
     ParameterSettingsView,
 )
 from apps.core.api.views_tracciamento import (
@@ -330,6 +331,7 @@ urlpatterns = [
     # --- Parametri di sistema ---
     path("parameters/defaults/", ParameterDefaultsView.as_view(), name="core-parameters-defaults"),
     path("parameters/settings/", ParameterSettingsView.as_view(), name="core-parameters-settings"),
+    path("parameters/settings/personalizzazioni/", ParameterPersonalizzazioniView.as_view(), name="core-parameters-personalizzazioni"),
     path("parameters/settings/override/", ParameterOverrideView.as_view(), name="core-parameters-override"),
     path("parameters/settings/override/<int:override_id>/", ParameterOverrideDeleteView.as_view(), name="core-parameters-override-delete"),
 ]

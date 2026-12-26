@@ -3922,7 +3922,12 @@ class VenditeRepository:
                 -- due risposte che prima o poi differiscono.
                 (reset_cap.reason IS NULL) AS can_reset_fattura,
                 reset_cap.reason           AS can_reset_fattura_reason,
-                reset_cap.reason_key       AS can_reset_fattura_reason_key
+                reset_cap.reason_key       AS can_reset_fattura_reason_key,
+                -- La sola fattura del lotto che puo' avere uno stato diverso
+                -- dal suo (V-1, brief-db-be-correzione-fattura-numerata §7.2).
+                EXISTS (SELECT 1 FROM vendite.correzioni_fatture cor
+                         WHERE cor.fattura_id = fllf.fattura_id
+                           AND cor.chiusa_il IS NULL) AS in_correzione
             FROM vendite.fatturazione_lotti_fatture fllf
             {joins}
             {errore_lateral}
@@ -4002,6 +4007,7 @@ class VenditeRepository:
                     "can_reset_fattura": bool(row["can_reset_fattura"]),
                     "can_reset_fattura_reason": row["can_reset_fattura_reason"],
                     "can_reset_fattura_reason_key": row["can_reset_fattura_reason_key"],
+                    "in_correzione": bool(row["in_correzione"]),
                 }
             )
         return result, total_count

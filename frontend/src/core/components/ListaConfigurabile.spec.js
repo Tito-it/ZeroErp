@@ -53,6 +53,9 @@
 //  17) ⭐ con le righe accessorie la colonna che ha lo stesso campo della
 //      `dataKey` resta a video (il raggruppamento di PrimeVue nasconde la
 //      colonna il cui `field` e' `groupRowsBy`)
+//  18) ⭐ trascinare il bordo dell'intestazione cambia la larghezza di QUELLA
+//      colonna al rilascio, e non ordina
+//  19) un clic sul bordo, o un gesto annullato, non cambia niente
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -61,6 +64,7 @@ import { setActivePinia, createPinia } from 'pinia'
 
 // ⚠️ Il mock va dichiarato PRIMA dell'import del componente: `vi.mock` e'
 //    issato, ma il valore che restituisce si costruisce qui dentro.
+const applyChange = vi.hoisted(() => vi.fn())
 vi.mock('../composables/useListaConfig', () => ({
   useListaConfig: () => ({
     config: ref({
@@ -84,7 +88,7 @@ vi.mock('../composables/useListaConfig', () => ({
     presetAggiornatoChiavi: ref([]),
     load: vi.fn().mockResolvedValue(undefined),
     ensureCatalogo: vi.fn().mockResolvedValue(undefined),
-    applyChange: vi.fn(),
+    applyChange,
     save: vi.fn(),
     reset: vi.fn(),
     ignorePresetUpdate: vi.fn(),
@@ -385,5 +389,54 @@ describe('ListaConfigurabile', () => {
     const riga = w.findAll('tbody tr').find((tr) => tr.text().includes('Prima'))
     expect(riga.text()).toContain('A-1')
     expect(w.find('.p-datatable-row-group-footer').text()).toBe('SOTTO-A-1')
+  })
+
+  describe('larghezza col mouse', () => {
+    const gesto = (el, tipo, clientX) =>
+      el.dispatchEvent(new MouseEvent(tipo, { clientX, button: 0, bubbles: true }))
+
+    async function maniglia(onSort) {
+      applyChange.mockClear()
+      const w = montaLista({ rows: RIGHE, total: 2, onSort })
+      await nextTick()
+      const th = w.findAll('th').find((x) => x.text().includes('Descrizione'))
+      // jsdom non calcola il layout: la misura resa si finge qui.
+      th.element.getBoundingClientRect = () => ({ width: 200, left: 100, top: 0, bottom: 30 })
+      const el = th.find('.app-lista-maniglia').element
+      // Gli eventi qui sono finti: nessun puntatore attivo da catturare.
+      el.setPointerCapture = () => {}
+      return { w, el }
+    }
+
+    it("18) al rilascio cambia la larghezza della colonna, senza ordinare", async () => {
+      const onSort = vi.fn()
+      const { w, el } = await maniglia(onSort)
+      gesto(el, 'pointerdown', 300)
+      gesto(el, 'pointermove', 380)
+      await nextTick()
+      expect(applyChange).not.toHaveBeenCalled()
+      expect(w.find('.lista-guida-larghezza').attributes('style')).toContain('left: 380px')
+      gesto(el, 'pointerup', 380)
+      gesto(el, 'click', 380)
+      await nextTick()
+      expect(w.find('.lista-guida-larghezza').exists()).toBe(false)
+      expect(applyChange).toHaveBeenCalledTimes(1)
+      const config = { colonne: [{ codice: 'codice', larghezza: 90 }, { codice: 'descrizione', larghezza: 120 }] }
+      applyChange.mock.calls[0][0](config)
+      expect(config.colonne.map((c) => c.larghezza)).toEqual([90, 280])
+      expect(onSort).not.toHaveBeenCalled()
+    })
+
+    it("19) un clic sul bordo o un gesto annullato non cambiano niente", async () => {
+      const { el } = await maniglia()
+      gesto(el, 'pointerdown', 300)
+      gesto(el, 'pointermove', 301)
+      gesto(el, 'pointerup', 301)
+      gesto(el, 'pointerdown', 300)
+      gesto(el, 'pointermove', 400)
+      gesto(el, 'pointercancel', 400)
+      gesto(el, 'pointerup', 400)
+      expect(applyChange).not.toHaveBeenCalled()
+    })
   })
 })

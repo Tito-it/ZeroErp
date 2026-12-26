@@ -95,6 +95,7 @@ from __future__ import annotations
 from typing import Any
 
 from apps.config.sorgenti import SORGENTE_FATTURA
+from apps.core.services.error_manager import ErrorManager
 from apps.core.services.testata_guard import testata_o_not_found
 from apps.core.services.payload_helpers import PayloadValidator
 from apps.documenti.services.context_builders._number_formatting import (
@@ -110,6 +111,7 @@ from apps.documenti.services.context_builders.base import (
     DocumentContextBuilder,
 )
 from apps.documenti.services.context_builders.registry import register_builder
+from apps.vendite.db.correzioni_fatture_repository import CorrezioniFattureRepository
 from apps.vendite.db.fatture_repository import FattureRepository
 from apps.vendite.db.vendite_repository import VenditeRepository
 from apps.vendite.services._note_di_stampa import leggi_note_di_stampa
@@ -132,9 +134,11 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
         self,
         repo: VenditeRepository | None = None,
         righe_repo: FattureRepository | None = None,
+        correzioni_repo: CorrezioniFattureRepository | None = None,
     ) -> None:
         self._repo = repo or VenditeRepository()
         self._righe_repo = righe_repo or FattureRepository()
+        self._correzioni_repo = correzioni_repo or CorrezioniFattureRepository()
         self._v = PayloadValidator(validation_code=E_VALIDATION)
 
     # Scopo: Costruisce il dict di contesto a partire dall'id della fattura.
@@ -201,6 +205,21 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
         origini = [
             self._shape_origine(o) for o in self._repo.list_fattura_origini(sorgente_id)
         ]
+
+        # ⛔ Una fattura IN CORREZIONE e' vuota e ha il suo numero vero: il PDF
+        #    sarebbe un documento fiscale senza contenuto (brief-db-be-
+        #    correzione-fattura-numerata §7.9). Sta qui perche' ci passano
+        #    tutte le stampe nuove: a richiesta, anteprima e coda. La ristampa
+        #    fedele no, ed e' giusto: usa il contesto congelato di allora.
+        # ⚠️ DOPO le letture, non prima: una correzione che si apre fra il
+        #    controllo e le righe darebbe proprio quel PDF vuoto.
+        ErrorManager.require(
+            self._correzioni_repo.aperta(sorgente_id) is None,
+            code="E_CORREZIONE_GIA_APERTA",
+            message="La fattura è in correzione: si stampa dopo aver chiuso la correzione.",
+            context={"fattura_id": sorgente_id},
+            function_name="FatturaDocumentContextBuilder.build",
+        )
 
         return {
             "fattura": self._shape_fattura(testata, origini),
