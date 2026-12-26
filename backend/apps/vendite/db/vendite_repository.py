@@ -4572,7 +4572,11 @@ class VenditeRepository:
                 f.imposta_tot,
                 f.bollo_applicato,
                 f.bollo_importo,
-                f.arrotondamento_attuale,
+                -- Precedente piu' attuale (D-RF-4): cio' che separa documento
+                -- piu' fondi dal totale a pagare. La somma la fa il DB.
+                vendite.fn_contributo_arrotondamento(
+                    f.arrotondamento_precedente, f.arrotondamento_attuale
+                )                            AS arrotondamento,
                 f.totale_doc,
                 f.totale_a_pagare,
                 f.data_contabilizzazione,

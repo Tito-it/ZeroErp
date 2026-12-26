@@ -87,9 +87,9 @@ def _testata_row() -> dict[str, Any]:
         "imposta_tot": "22.00",
         "bollo_applicato": False,
         "bollo_importo": None,
-        "arrotondamento_attuale": "0.00",
+        "arrotondamento": "0.40",
         "totale_doc": "122.00",
-        "totale_a_pagare": "122.00",
+        "totale_a_pagare": "122.40",
         "meta": {"note": "fattura demo"},
     }
 
@@ -168,7 +168,8 @@ class BuildContextFatturaTests(SimpleTestCase):
         self.assertEqual(fattura["totali"]["imposta"], "22,00")
         self.assertEqual(fattura["totali"]["iva"], "22,00")  # alias template
         self.assertEqual(fattura["totali"]["documento"], "122,00")
-        self.assertEqual(fattura["totali"]["a_pagare"], "122,00")
+        self.assertEqual(fattura["totali"]["arrotondamento"], "0,40")
+        self.assertEqual(fattura["totali"]["a_pagare"], "122,40")
         self.assertEqual(fattura["totali"]["valuta_codice"], "EUR")
         # Chiavi «ricche» sempre presenti (StrictUndefined), None se non sorgentate.
         for k in ("origini", "pagamento", "utility"):

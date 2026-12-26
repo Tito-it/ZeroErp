@@ -39,9 +39,7 @@ class GroupAttivitaKey(TypedDict):
     competenza_dal: str | None
     competenza_al: str | None
     calcolo_qta_padre: str
-    arrotondamento_importi_dec: int
     arrotondamento_quantita_dec: int
-    metodo_arrotondamento_importi: str
     metodo_arrotondamento_quantita: str
     # ── Rettifica (nota di credito) ──────────────────────────────────────────
     # La riga di fattura che questa riga rettifica. `None` su tutto cio' che

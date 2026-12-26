@@ -156,6 +156,19 @@ export function useLottoAzioni({ onDone } = {}) {
     return n > 0 ? `${esito} ${t(chiave, { n })}` : esito
   }
 
+  // Scopo: l'esito di «togli la fattura» dal lotto. Una fattura recuperata e
+  //   gia' stampata non si cancella: esce dal lotto, vuota
+  //   (`fatture_conservate`), e il messaggio lo dice.
+  function testoEliminazioneFattura(res) {
+    const chiave = res?.fatture_conservate
+      ? 'vendite.lotti.reset_fattura_esito_conservata'
+      : 'vendite.lotti.reset_fattura_esito'
+    return t(chiave, {
+      attivita: res?.updated_attivita ?? 0,
+      riemesse: res?.riemesse_attivita ?? 0,
+    })
+  }
+
   // Scopo: il consuntivo di «togli dal giro», per l'esito pieno e per quello
   //   parziale: le conseguenze delle uscite riuscite sono le stesse, e chi
   //   legge un rifiuto deve sapere anche che cosa è già andato via.
@@ -556,6 +569,7 @@ function verdettoRunner(res) {
     verbiPipeline,
     verbiPlausibili,
     azioniRiga,
+    testoEliminazioneFattura,
     testoEsclusione,
   }
 }

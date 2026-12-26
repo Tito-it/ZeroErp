@@ -299,7 +299,7 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
                 "iva": format_importo(testata.get("imposta_tot"), campo="imposta_tot"),
                 "sconto": format_importo(testata.get("sconto_tot"), campo="sconto_tot"),
                 "bollo": format_importo(testata.get("bollo_importo"), campo="bollo_importo"),
-                "arrotondamento": format_importo(testata.get("arrotondamento_attuale"), campo="arrotondamento_attuale"),
+                "arrotondamento": format_importo(testata.get("arrotondamento"), campo="arrotondamento"),
                 "documento": format_importo(testata.get("totale_doc"), campo="totale_doc"),
                 "a_pagare": format_importo(testata.get("totale_a_pagare"), campo="totale_a_pagare"),
                 "valuta_codice": testata.get("valuta_codice"),

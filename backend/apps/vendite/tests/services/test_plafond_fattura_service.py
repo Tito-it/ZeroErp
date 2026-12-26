@@ -52,11 +52,15 @@ Indice test eseguiti:
 41) PlafondRicalcoloTests.test_solo_le_fatture_cambiate_e_le_rate_dopo_i_totali
 42) PlafondRicalcoloTests.test_ogni_cambio_di_iva_ricalcola
 43) PlafondRicalcoloTests.test_iva_invariata_non_ricalcola
+44) PlafondPrezzoTests.test_il_prezzo_resta_se_la_quantita_basta
+45) PlafondPrezzoTests.test_ogni_parte_ricalcola_il_suo_importo
+46) PlafondPrezzoTests.test_il_concordato_resta_scritto_dove_il_prezzo_cambia
+47) PlafondPrezzoTests.test_senza_soluzione_si_ferma_e_non_scrive
 """
 
 from contextlib import nullcontext
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -184,17 +188,19 @@ class _RepoMock:
             esiti.append(e)
         return esiti
 
-    def aggiorna_capofila_plafond(self, *, riga_id, qta, iva_id, kit_qta, meta):
+    def aggiorna_capofila_plafond(self, *, riga_id, qta, iva_id, kit_qta, meta,
+                                  prezzo_unitario=None):
         self.capofila_aggiornate.append(
             {"riga_id": riga_id, "qta": qta, "iva_id": iva_id, "kit_qta": kit_qta,
-             "meta": meta}
+             "prezzo": prezzo_unitario, "meta": meta}
         )
 
     def insert_parte_plafond(self, *, riga_capofila_id, qta, iva_id,
-                             kit_qta, meta):
+                             kit_qta, meta, prezzo_unitario=None):
         self.parti_inserite.append(
             {"capofila": riga_capofila_id, "qta": qta,
-             "iva_id": iva_id, "kit_qta": kit_qta, "meta": meta}
+             "iva_id": iva_id, "kit_qta": kit_qta,
+             "prezzo": prezzo_unitario, "meta": meta}
         )
         return 999
 
@@ -882,3 +888,71 @@ class PlafondRicalcoloTests(SimpleTestCase):
                 esito, _ = _consuma(repo, parti)
                 self.assertEqual(repo.ricalcoli, [])
                 self.assertEqual(esito["ricalcolate"], 0)
+
+
+class PlafondPrezzoTests(SimpleTestCase):
+    """D-RF-7: la quantita' non basta, si corregge il prezzo della parte."""
+
+    def _spezza(self, *, qta, prezzo, sconto, imponibile, coperta):
+        repo = _RepoMock(
+            righe={500: [_riga(qta=qta, prezzo=prezzo, sconto=sconto,
+                               imponibile=imponibile)]},
+            esiti={1: _quota(coperta, "0.5")},
+        )
+        _consuma(repo)
+        return repo.capofila_aggiornate[0], repo.parti_inserite[0]
+
+    # Scopo: l'importo come lo scrive il DB, sulle colonne a 6 decimali.
+    def _importo(self, parte, sconto):
+        for campo in ("qta", "prezzo"):
+            self.assertEqual(parte[campo], round(parte[campo], 6), "oltre la colonna")
+        netto = 1 - Decimal(sconto) / 100
+        return (parte["qta"] * parte["prezzo"] * netto).quantize(
+            Decimal("0.01"), ROUND_HALF_UP)
+
+    def test_il_prezzo_resta_se_la_quantita_basta(self):
+        capofila, parte = self._spezza(
+            qta="10", prezzo="7.00", sconto="0", imponibile="70.00", coperta="33.33")
+        self.assertEqual((Decimal("7.00"), Decimal("7.00")),
+                         (capofila["prezzo"], parte["prezzo"]))
+        self.assertNotIn("prezzo_unitario_concordato", capofila["meta"])
+
+    def test_ogni_parte_ricalcola_il_suo_importo(self):
+        casi = {
+            "prezzo alto": ("10", "250000", "0", "2500000.00", "1000000.01"),
+            "sconto": ("7", "123456.78", "12.5", "756172.78", "300000.07"),
+            "quota piccola": ("10", "250000", "0", "2500000.00", "100.01"),
+            "un centesimo coperto": ("10", "250000", "0", "2500000.00", "0.01"),
+            "un centesimo scoperto": ("10", "250000", "0", "2500000.00", "2499999.99"),
+            "riga negativa": ("-10", "250000", "0", "-2500000.00", "-1000000.01"),
+            "molti pezzi": ("20000", "15000", "0", "300000000.00", "123456789.01"),
+        }
+        for nome, (qta, prezzo, sconto, imponibile, coperta) in casi.items():
+            with self.subTest(nome):
+                capofila, parte = self._spezza(
+                    qta=qta, prezzo=prezzo, sconto=sconto,
+                    imponibile=imponibile, coperta=coperta)
+                self.assertEqual(Decimal(coperta), self._importo(capofila, sconto))
+                self.assertEqual(Decimal(imponibile) - Decimal(coperta),
+                                 self._importo(parte, sconto))
+                self.assertEqual(Decimal(qta), capofila["qta"] + parte["qta"])
+
+    # Scopo: ⛔ la nota di credito rende anche i pezzi dell'altra parte: su 10
+    # pezzi il prezzo corretto darebbe 250 euro di troppo.
+    def test_il_concordato_resta_scritto_dove_il_prezzo_cambia(self):
+        capofila, _ = self._spezza(
+            qta="10", prezzo="250000", sconto="0", imponibile="2500000.00",
+            coperta="100.01")
+        self.assertEqual(Decimal("250025"), capofila["prezzo"])
+        self.assertEqual("250000", capofila["meta"]["prezzo_unitario_concordato"])
+
+    # Scopo: un milionesimo di pezzo non si divide in due.
+    def test_senza_soluzione_si_ferma_e_non_scrive(self):
+        repo = _RepoMock(
+            righe={500: [_riga(qta="0.000001", prezzo="1000000", imponibile="1.00")]},
+            esiti={1: _quota("0.40", "0.4")},
+        )
+        with self.assertRaises(ServiceError) as exc:
+            _consuma(repo)
+        self.assertEqual("E_PIPELINE_VALIDATION", exc.exception.code)
+        self.assertEqual(([], []), (repo.capofila_aggiornate, repo.parti_inserite))

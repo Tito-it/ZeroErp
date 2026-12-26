@@ -33,11 +33,15 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 6) PlafondRicalcoloDbTests.test_kit — i pezzi si spezzano insieme: ogni meta' dice gli stessi kit,
    e riepilogo, totali, rate e numerazione tornano su importi che non dividono tondo
 7) PlafondRicalcoloDbTests.test_fondo_e_arrotondamento — il fondo gia' applicato resta uno, e il
-   saldo d'ambito resta la somma degli arrotondamenti delle fatture
+   saldo d'ambito resta la somma dei contributi (precedente piu' attuale) delle fatture
 8) PlafondRicalcoloDbTests.test_rata_impegnata_ferma_il_giro — un incasso sulla rata:
    E_SCADENZE_RATE_IMPEGNATE, e niente di scritto
 9) PlafondRicalcoloDbTests.test_rata_impegnata_e_copertura_piena — l'IVA non cambia: il giro passa
-10) PlafondPipelineDbTests.test_il_giro_intero — dalla commessa alla DEFINITIVA col runner vero e
+10) PlafondRicalcoloDbTests.test_prezzo_alto — la quantita' non basta: si corregge il prezzo della
+   parte, e righe, registro e totale tornano al centesimo; il secondo giro non cambia niente
+11) PlafondRicalcoloDbTests.test_prezzo_alto_in_un_kit — lo stesso coi pezzi di un kit
+12) PlafondRicalcoloDbTests.test_la_nota_di_credito_legge_il_prezzo_concordato
+13) PlafondPipelineDbTests.test_il_giro_intero — dalla commessa alla DEFINITIVA col runner vero e
    la configurazione vera della pipeline
 """
 from __future__ import annotations
@@ -45,11 +49,13 @@ from __future__ import annotations
 import unittest
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
+from unittest.mock import patch
 
 from django.db import DatabaseError, connection
 
 from apps.core.tests.db_e2e import apri_transazione_annullata, richiedi_db_provvisto
 from apps.vendite.db.pipeline_repository import VenditePipelineRepository
+from apps.vendite.db.vendite_repository import VenditeRepository
 from apps.vendite.services.pipeline_service import run_lotto_pipeline_until_done
 from apps.vendite.services.plafond_fattura_service import PlafondFatturaService
 
@@ -185,7 +191,7 @@ class PlafondRicalcoloDbTests(_BasePlafond):
     #        `totale`: quello atteso per ogni fattura prima del consumo.
     def _lotto_emesso(
         self, *, quante: int, plafond: str, prezzo: str = "100",
-        kit: bool = False, fondo: str | None = None, totale: str | None = "1000.00",
+        kit: bool = False, prezzi_kit: tuple[str, str] = ("3.33", "1.11"), fondo: str | None = None, totale: str | None = "1000.00",
     ) -> tuple[int, list[int]]:
         fatture = [
             self._una(
@@ -204,7 +210,7 @@ class PlafondRicalcoloDbTests(_BasePlafond):
         self._titolo(plafond)
         for fattura in fatture:
             if kit:
-                self._righe_kit(fattura)
+                self._righe_kit(fattura, prezzi_kit)
             else:
                 self._riga(fattura, self.articolo, 10, prezzo)
             self._esegui(
@@ -267,13 +273,13 @@ class PlafondRicalcoloDbTests(_BasePlafond):
         )
 
     # Scopo: 10 kit da due pezzi, a coefficiente 2 e 3: 66,60 + 33,30.
-    def _righe_kit(self, fattura: int) -> None:
+    def _righe_kit(self, fattura: int, prezzi: tuple[str, str] = ("3.33", "1.11")) -> None:
         pezzi = [
             self._una("SELECT dbops.fn_pgtap_crea_articolo(%s)", [f"BE-K19-{n}"])[0]
             for n in (1, 2)
         ]
         self._esegui("SET CONSTRAINTS ALL DEFERRED")
-        for pezzo, qta, prezzo in zip(pezzi, (20, 30), ("3.33", "1.11"), strict=True):
+        for pezzo, qta, prezzo in zip(pezzi, (20, 30), prezzi, strict=True):
             self._riga(fattura, pezzo, qta, prezzo, padre=str(self.articolo))
 
     def test_copertura_parziale(self) -> None:
@@ -377,28 +383,118 @@ class PlafondRicalcoloDbTests(_BasePlafond):
         )
         self._numera(fattura)
 
+    # Scopo: gli importi del registro, per riga, contro quelli delle righe esenti.
+    def _assert_registro(self, fattura: int) -> None:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT r.id, r.imponibile_riga, m.imponibile FROM vendite.fatture_righe r"
+                "  LEFT JOIN anagrafiche.soggetti_titoli_iva_movimenti m"
+                "    ON m.fattura_riga_id = r.id AND m.tipo_movimento = 'FATTURA'"
+                " WHERE r.fattura_id = %s AND r.iva_id = %s", [fattura, self.iva_titolo],
+            )
+            righe = cur.fetchall()
+        self.assertTrue(righe)
+        for riga, importo, movimento in righe:
+            self.assertEqual(movimento, importo, f"riga {riga}: registro diverso")
+
+    def _righe_scritte(self, fattura: int) -> list[tuple[Any, ...]]:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT id, qta, prezzo_unitario, imponibile_riga, iva_id"
+                "  FROM vendite.fatture_righe WHERE fattura_id = %s ORDER BY id", [fattura])
+            return cur.fetchall()
+
+    def test_prezzo_alto(self) -> None:
+        lotto, (fattura,) = self._lotto_emesso(
+            quante=1, plafond="1000000.01", prezzo="250000", totale="2500000.00")
+        servizio = PlafondFatturaService(self.repo)
+        servizio.consuma_lotto(lotto)
+        # 1.499.999,99 al 22% fa 330.000,00 (329.999,9978).
+        self._assert_coerente(
+            fattura, scoperto="1499999.99", imposta="330000.00", totale="2830000.00")
+        self._assert_registro(fattura)
+        righe = self._righe_scritte(fattura)
+        esito = servizio.consuma_lotto(lotto)
+        self.assertEqual((0, 0), (esito["righe_spezzate"], esito["ricalcolate"]), esito)
+        self.assertEqual(righe, self._righe_scritte(fattura))
+        self._numera(fattura)
+
+    def test_prezzo_alto_in_un_kit(self) -> None:
+        # 20 × 33.333,33 + 30 × 77.777,77 = 2.999.999,70.
+        lotto, (fattura,) = self._lotto_emesso(
+            quante=1, plafond="1234567.89", kit=True,
+            prezzi_kit=("33333.33", "77777.77"), totale="2999999.70")
+        PlafondFatturaService(self.repo).consuma_lotto(lotto)
+        # 1.765.431,81 al 22% fa 388.395,00 (388.394,9982).
+        self._assert_coerente(
+            fattura, scoperto="1765431.81", imposta="388395.00", totale="3388394.70")
+        self._assert_registro(fattura)
+        self._numera(fattura)
+
+    # Scopo: la lettura del gruppo, su una rettifica della riga coperta.
+    # ⚠️ Il puntatore si scrive a mano: qui si prova quale prezzo legge la SELECT
+    #    vera, non il giro del reso.
+    def test_la_nota_di_credito_legge_il_prezzo_concordato(self) -> None:
+        # Prima del lotto: il builder chiude i vincoli differiti.
+        attivita = self._una(
+            "SELECT attivita_id FROM dbops.fn_pgtap_crea_commessa("
+            " 'BE K19 reso', 'PRONTA_FATTURAZIONE', %s, p_con_sorgente_root => true)",
+            [self.ba])[0]
+        lotto, (fattura,) = self._lotto_emesso(
+            quante=1, plafond="100.01", prezzo="250000", totale="2500000.00")
+        PlafondFatturaService(self.repo).consuma_lotto(lotto)
+        capofila = self._righe_scritte(fattura)[0]
+        self.assertEqual(
+            (Decimal("250025"), Decimal("100.01")), (capofila[2], capofila[3]))
+        rettifica = self._una(
+            "INSERT INTO vendite.attivita_fatturabili ("
+            "  articolo_id, istanza_utility_id, billing_account_id, data_attivita,"
+            "  competenza_mese, competenza_dal, competenza_al, quantita, commessa_id,"
+            "  commessa_attivita_id, uom_id, prezzo_unitario, tipo_movimento,"
+            "  fattura_riga_rettificata_id)"
+            " SELECT %s, ca.istanza_utility_id, %s, ca.competenza_dal,"
+            "        ca.competenza_mese, ca.competenza_dal, ca.competenza_al, -10,"
+            "        ca.commessa_id, ca.id, a.uom_id, 250000, 'RETTIFICA', %s"
+            "   FROM vendite.commesse_attivita ca, catalogo.articoli a"
+            "  WHERE ca.id = %s AND a.id = %s RETURNING id",
+            [self.articolo, self.ba, capofila[0], attivita, self.articolo])[0]
+        gruppo = self.repo.get_group_attivita_input(rettifica)
+        assert gruppo is not None
+        self.assertEqual(Decimal("250000"), gruppo.rett_prezzo_unitario)
+
     def test_fondo_e_arrotondamento(self) -> None:
         self._decimali(0)
         lotto, (prima, seconda) = self._lotto_emesso(
-            quante=2, plafond="1400", fondo="8.10", totale=None)
+            quante=2, plafond="1400.64", fondo="8.10", totale=None)
         prima_del_giro = {f: self._scomposizione(f) for f in (prima, seconda)}
         self.assertEqual(Decimal("8.10"), prima_del_giro[prima]["fondi"])
         self.assertNotEqual(Decimal(0), prima_del_giro[prima]["attuale"], "la prova e' a vuoto")
         PlafondFatturaService(self.repo).consuma_lotto(lotto)
-        # La prima e' coperta per intero: non si tocca. La seconda per 400.
-        # ⚠️ Importi interi: a 0 decimali una capienza coi centesimi non si spezza
-        #    pari (brief-db-be-residui-fattura-numerata §4.2).
+        # La prima e' coperta per intero: non si tocca. La seconda per 400,64:
+        # le righe restano ai centesimi anche a 0 decimali (D-RF-1), e
+        # 599,36 al 22% fa 131,86.
         self.assertEqual(prima_del_giro[prima], self._scomposizione(prima))
-        self.assertEqual(Decimal("1132.00"), self._scomposizione(seconda)["doc"])
+        self.assertEqual(Decimal("1131.86"), self._scomposizione(seconda)["doc"])
         for fattura in (prima, seconda):
             c = self._scomposizione(fattura)
             self.assertEqual(
                 c["totale"], c["doc"] + c["fondi"] + c["precedente"] + c["attuale"])
             self.assertEqual(c["totale"], c["totale"].to_integral_value())
             self.assertEqual(c["totale"], self._importi(fattura)[2])
+            # Il dettaglio e la stampa leggono un arrotondamento solo (D-RF-4).
+            # Il perimetro dell'utente non e' l'oggetto della prova.
+            with patch.object(VenditeRepository, "_add_scope_emittente", autospec=True):
+                testata = VenditeRepository().get_fattura_testata(fattura, auth_user_id=1)
+            assert testata is not None
+            self.assertEqual(c["precedente"] + c["attuale"], testata["arrotondamento"])
+        self.assertNotEqual(
+            Decimal(0), self._scomposizione(seconda)["precedente"], "il riporto e' a vuoto")
         self.assertEqual(Decimal("8.10"), self._scomposizione(prima)["fondi"])
         self.assertEqual(
-            sum(self._scomposizione(f)["attuale"] for f in (prima, seconda)),
+            sum(
+                c["precedente"] + c["attuale"]
+                for c in map(self._scomposizione, (prima, seconda))
+            ),
             self._una(
                 "SELECT vendite.fn_get_arrotondamento_scope(f.billing_account_id, f.utility_id,"
                 "  f.tipo_doc_fiscale_id, f.emittente_soggetto_ruolo_id, f.valuta_id,"
@@ -492,3 +588,13 @@ class PlafondPipelineDbTests(_BasePlafond):
         self._assert_coerente(
             fattura, scoperto=str(scoperto), imposta=str(imposta),
             totale=str(imponibile + imposta))
+        # La lettura singola del gruppo (la usa solo la facade diagnostica) dice
+        # le stesse cose di quella del giro.
+        fatturabile = self._una(
+            "SELECT id FROM vendite.attivita_fatturabili WHERE commessa_attivita_id = %s",
+            [attivita],
+        )[0]
+        self.assertEqual(
+            self.repo.batch_get_group_attivita_inputs([fatturabile])[fatturabile],
+            self.repo.get_group_attivita_input(fatturabile),
+        )
