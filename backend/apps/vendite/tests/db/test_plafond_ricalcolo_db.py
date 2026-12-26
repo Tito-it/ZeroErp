@@ -30,21 +30,32 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 5) PlafondRicalcoloDbTests.test_un_rifiuto_annulla_anche_il_consumo — se le rate non si possono
    rifare, il giro si ferma col codice del database e non resta ne' plafond consumato ne' riga
    spezzata
+6) PlafondRicalcoloDbTests.test_kit — i pezzi si spezzano insieme: ogni meta' dice gli stessi kit,
+   e riepilogo, totali, rate e numerazione tornano su importi che non dividono tondo
+7) PlafondRicalcoloDbTests.test_fondo_e_arrotondamento — il fondo gia' applicato resta uno, e il
+   saldo d'ambito resta la somma degli arrotondamenti delle fatture
+8) PlafondRicalcoloDbTests.test_rata_impegnata_ferma_il_giro — un incasso sulla rata:
+   E_SCADENZE_RATE_IMPEGNATE, e niente di scritto
+9) PlafondRicalcoloDbTests.test_rata_impegnata_e_copertura_piena — l'IVA non cambia: il giro passa
+10) PlafondPipelineDbTests.test_il_giro_intero — dalla commessa alla DEFINITIVA col runner vero e
+   la configurazione vera della pipeline
 """
 from __future__ import annotations
 
 import unittest
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.db import DatabaseError, connection
 
 from apps.core.tests.db_e2e import apri_transazione_annullata, richiedi_db_provvisto
 from apps.vendite.db.pipeline_repository import VenditePipelineRepository
+from apps.vendite.services.pipeline_service import run_lotto_pipeline_until_done
 from apps.vendite.services.plafond_fattura_service import PlafondFatturaService
 
 
-class PlafondRicalcoloDbTests(unittest.TestCase):
+# Il cliente, l'articolo e le due aliquote, con gli attrezzi dei due mondi qui sotto.
+class _BasePlafond(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         richiedi_db_provvisto("vendite.fn_ricalcola_fattura(bigint)")
@@ -88,24 +99,8 @@ class PlafondRicalcoloDbTests(unittest.TestCase):
         with connection.cursor() as cur:
             cur.execute(sql, params or [])
 
-    # Scopo: le fatture del lotto come le lascia lo step EMESSA: una riga da
-    #        1000 con l'IVA del titolo, stato EMESSA, riepilogo, totali e rate
-    #        scritti dagli stessi due task della pipeline.
-    def _lotto_emesso(self, *, quante: int, plafond: str) -> tuple[int, list[int]]:
-        fatture = [
-            self._una(
-                "SELECT fattura_id FROM dbops.fn_pgtap_crea_fattura("
-                " %s, 'DRAFT', %s, p_termine_pagamento_id => %s)",
-                [f"BE K19 {n}", self.ba, self.termine],
-            )[0]
-            for n in range(quante)
-        ]
-        lotto = self._una(
-            "SELECT lotto_id FROM dbops.fn_pgtap_crea_lotto('BE K19', 'DRAFT', %s,"
-            " (SELECT tipo_doc_fiscale_id FROM vendite.fatture WHERE id = %s))",
-            [self.ba, fatture[0]],
-        )[0]
-        self._esegui("SET CONSTRAINTS ALL DEFERRED")
+    # Scopo: il titolo IVA del cliente, valido oggi per ogni articolo.
+    def _titolo(self, plafond: str) -> None:
         self._esegui(
             "INSERT INTO anagrafiche.soggetti_titoli_iva"
             "       (soggetto_id, emittente_fiscale_id, tipo_titolo_iva_id, iva_id,"
@@ -116,44 +111,25 @@ class PlafondRicalcoloDbTests(unittest.TestCase):
             "        'BE-K19', %s",
             [self.soggetto, self.ba, self.iva_titolo, Decimal(plafond)],
         )
-        for fattura in fatture:
-            self._esegui(
-                "INSERT INTO vendite.fatture_righe"
-                "       (fattura_id, riga_nr, articolo_id, descrizione, uom_id, qta,"
-                "        prezzo_unitario, iva_id, competenza_dal, competenza_al)"
-                " SELECT %s, 1, a.id, 'BE K19', a.uom_id, 10, 100, %s,"
-                "        script.fn_data_operativa(), script.fn_data_operativa()"
-                "   FROM catalogo.articoli a WHERE a.id = %s",
-                [fattura, self.iva_titolo, self.articolo],
-            )
-            self._esegui(
-                "SELECT vendite.fn_snapshot_indirizzi_fattura(%s),"
-                "       vendite.fn_snapshot_intestazione_fattura(%s)",
-                [fattura, fattura],
-            )
-            self._esegui(
-                "INSERT INTO vendite.fatturazione_lotti_fatture (lotto_id, fattura_id)"
-                " VALUES (%s, %s)",
-                [lotto, fattura],
-            )
-        # Come lo step: allinea le fatture. Il lotto non avanza, e la coerenza
-        # lotto ↔ fatture e' un vincolo differito che qui non si chiude mai.
-        self.repo.sync_lotto_fatture_stato(
-            lotto_id=lotto,
-            stato_doc_fiscale_id=self._una(
-                "SELECT id FROM config.stati_doc_fiscale WHERE codice_interno = 'EMESSA'"
-            )[0],
+
+    # Scopo: i decimali del totale a pagare per l'utility del cliente.
+    # ⚠️ Due istruzioni: la fattura del builder non si vede in quella che la crea.
+    def _decimali(self, decimali: int) -> None:
+        campione = self._una(
+            "SELECT fattura_id FROM dbops.fn_pgtap_crea_fattura('BE K19 utility', 'DRAFT', %s)",
+            [self.ba],
+        )[0]
+        self._esegui(
+            "INSERT INTO anagrafiche.emittenti_fiscali_utilities"
+            "  (emittente_soggetto_ruolo_id, utility_id, arrotondamento_importi_dec,"
+            "   metodo_arrotondamento_importi)"
+            " SELECT f.emittente_soggetto_ruolo_id, f.utility_id, %s, 'HALF_UP'"
+            "   FROM vendite.fatture f WHERE f.id = %s"
+            " ON CONFLICT (emittente_soggetto_ruolo_id, utility_id) DO UPDATE"
+            "   SET arrotondamento_importi_dec = EXCLUDED.arrotondamento_importi_dec,"
+            "       metodo_arrotondamento_importi = EXCLUDED.metodo_arrotondamento_importi",
+            [decimali, campione],
         )
-        self.repo.run_ricalcola_iva_lotto_task(lotto_id=lotto)
-        esito = self.repo.run_genera_scadenze_lotto_task(lotto_id=lotto)
-        self.assertEqual(0, esito["failed_rows"], esito)
-        for fattura in fatture:
-            # Il punto di partenza: tutto sotto il titolo, imposta zero.
-            self.assertEqual(
-                (Decimal("0.00"), Decimal("1000.00"), Decimal("1000.00")),
-                self._importi(fattura),
-            )
-        return lotto, fatture
 
     # Scopo: imposta di testata, totale a pagare e somma delle rate.
     def _importi(self, fattura: int) -> tuple[Decimal, Decimal, Decimal]:
@@ -198,6 +174,107 @@ class PlafondRicalcoloDbTests(unittest.TestCase):
                 [fattura],
             )
             return cur.fetchall()
+
+
+class PlafondRicalcoloDbTests(_BasePlafond):
+    # Scopo: le fatture del lotto come le lascia lo step EMESSA: una riga da
+    #        1000 con l'IVA del titolo, stato EMESSA, riepilogo, totali e rate
+    #        scritti dagli stessi due task della pipeline.
+    #        `kit`: al posto della riga sciolta, i due pezzi di 10 kit.
+    #        `fondo`: una fattura di minimo gia' definitiva, da riportare qui.
+    #        `totale`: quello atteso per ogni fattura prima del consumo.
+    def _lotto_emesso(
+        self, *, quante: int, plafond: str, prezzo: str = "100",
+        kit: bool = False, fondo: str | None = None, totale: str | None = "1000.00",
+    ) -> tuple[int, list[int]]:
+        fatture = [
+            self._una(
+                "SELECT fattura_id FROM dbops.fn_pgtap_crea_fattura("
+                " %s, 'DRAFT', %s, p_termine_pagamento_id => %s)",
+                [f"BE K19 {n}", self.ba, self.termine],
+            )[0]
+            for n in range(quante)
+        ]
+        lotto = self._una(
+            "SELECT lotto_id FROM dbops.fn_pgtap_crea_lotto('BE K19', 'DRAFT', %s,"
+            " (SELECT tipo_doc_fiscale_id FROM vendite.fatture WHERE id = %s))",
+            [self.ba, fatture[0]],
+        )[0]
+        self._esegui("SET CONSTRAINTS ALL DEFERRED")
+        self._titolo(plafond)
+        for fattura in fatture:
+            if kit:
+                self._righe_kit(fattura)
+            else:
+                self._riga(fattura, self.articolo, 10, prezzo)
+            self._esegui(
+                "SELECT vendite.fn_snapshot_indirizzi_fattura(%s),"
+                "       vendite.fn_snapshot_intestazione_fattura(%s)",
+                [fattura, fattura],
+            )
+            self._esegui(
+                "INSERT INTO vendite.fatturazione_lotti_fatture (lotto_id, fattura_id)"
+                " VALUES (%s, %s)",
+                [lotto, fattura],
+            )
+        if fondo is not None:
+            self._una(
+                "SELECT fattura_id FROM dbops.fn_pgtap_crea_fattura('BE K19 minimo',"
+                " 'DEFINITIVA', %s, p_minimo => true, p_totale_a_pagare => %s,"
+                " p_termine_pagamento_id => %s)",
+                [self.ba, Decimal(fondo), self.termine],
+            )
+            self._esegui("SET CONSTRAINTS ALL DEFERRED")
+            self.assertEqual(1, self.repo.applica_fondi_fattura(fatture[0]))
+        # Come lo step: allinea le fatture. Il lotto non avanza, e la coerenza
+        # lotto ↔ fatture e' un vincolo differito che qui non si chiude mai.
+        self.repo.sync_lotto_fatture_stato(
+            lotto_id=lotto,
+            stato_doc_fiscale_id=self._una(
+                "SELECT id FROM config.stati_doc_fiscale WHERE codice_interno = 'EMESSA'"
+            )[0],
+        )
+        self.repo.run_ricalcola_iva_lotto_task(lotto_id=lotto)
+        esito = self.repo.run_genera_scadenze_lotto_task(lotto_id=lotto)
+        self.assertEqual(0, esito["failed_rows"], esito)
+        for fattura in fatture:
+            # Il punto di partenza: tutto sotto il titolo, imposta zero.
+            imposta, a_pagare, rate = self._importi(fattura)
+            self.assertEqual((Decimal(0), a_pagare), (imposta, rate))
+            if totale is not None:
+                self.assertEqual(Decimal(totale), a_pagare)
+        return lotto, fatture
+
+    # Scopo: una riga con l'IVA del titolo, sciolta o pezzo di un kit.
+    def _riga(
+        self, fattura: int, articolo: str, qta: int, prezzo: str, padre: str | None = None,
+    ) -> None:
+        self._esegui(
+            "INSERT INTO vendite.fatture_righe"
+            "       (fattura_id, articolo_id, descrizione, uom_id, qta, prezzo_unitario,"
+            "        iva_id, competenza_dal, competenza_al, kit_key, kit_esposizione,"
+            "        kit_articolo_padre_id, kit_descrizione_padre, kit_qta, kit_uom_id)"
+            " SELECT %(fattura)s, a.id, 'BE K19', a.uom_id, %(qta)s, %(prezzo)s, %(iva)s,"
+            "        script.fn_data_operativa(), script.fn_data_operativa(),"
+            "        k.padre || ':1', CASE WHEN k.padre IS NOT NULL THEN 'DESCRITTIVO' END,"
+            "        k.padre::uuid, CASE WHEN k.padre IS NOT NULL THEN 'Kit K19' END,"
+            "        CASE WHEN k.padre IS NOT NULL THEN 10 END,"
+            "        CASE WHEN k.padre IS NOT NULL THEN a.uom_id END"
+            "   FROM catalogo.articoli a, (SELECT %(padre)s::text AS padre) k"
+            "  WHERE a.id = %(articolo)s",
+            {"fattura": fattura, "articolo": articolo, "qta": qta,
+             "prezzo": Decimal(prezzo), "iva": self.iva_titolo, "padre": padre},
+        )
+
+    # Scopo: 10 kit da due pezzi, a coefficiente 2 e 3: 66,60 + 33,30.
+    def _righe_kit(self, fattura: int) -> None:
+        pezzi = [
+            self._una("SELECT dbops.fn_pgtap_crea_articolo(%s)", [f"BE-K19-{n}"])[0]
+            for n in (1, 2)
+        ]
+        self._esegui("SET CONSTRAINTS ALL DEFERRED")
+        for pezzo, qta, prezzo in zip(pezzi, (20, 30), ("3.33", "1.11"), strict=True):
+            self._riga(fattura, pezzo, qta, prezzo, padre=str(self.articolo))
 
     def test_copertura_parziale(self) -> None:
         lotto, (fattura,) = self._lotto_emesso(quante=1, plafond="400")
@@ -252,3 +329,166 @@ class PlafondRicalcoloDbTests(unittest.TestCase):
                 " WHERE fattura_id = %s", [fattura],
             ),
         )
+
+    def _numera(self, fattura: int) -> None:
+        self._esegui("SELECT vendite.fn_assign_numero_fattura(%s)", [fattura])
+        self.assertIsNotNone(
+            self._una("SELECT numero FROM vendite.fatture WHERE id = %s", [fattura])[0]
+        )
+
+    # Scopo: le parti che spiegano il totale a pagare in testata.
+    def _scomposizione(self, fattura: int) -> dict[str, Decimal]:
+        valori = self._una(
+            "SELECT f.totale_doc, vendite.fn_get_totale_fondi_fattura(f.id),"
+            "       f.arrotondamento_precedente, f.arrotondamento_attuale, f.totale_a_pagare"
+            "  FROM vendite.fatture f WHERE f.id = %s", [fattura],
+        )
+        return dict(zip(("doc", "fondi", "precedente", "attuale", "totale"), valori, strict=True))
+
+    def test_kit(self) -> None:
+        lotto, (fattura,) = self._lotto_emesso(
+            quante=1, plafond="40", kit=True, totale="99.90")
+        esito = PlafondFatturaService(self.repo).consuma_lotto(lotto)
+        self.assertEqual((2, 1), (esito["righe_spezzate"], esito["ricalcolate"]), esito)
+        # 99,90 - 40,00 = 59,90 al 22% fa 13,18.
+        self._assert_coerente(fattura, scoperto="59.90", imposta="13.18", totale="113.08")
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT iva_id, count(DISTINCT kit_qta), count(*), count(DISTINCT kit_key)"
+                "  FROM vendite.fatture_righe WHERE fattura_id = %s GROUP BY iva_id", [fattura],
+            )
+            meta = {r[0]: r[1:] for r in cur.fetchall()}
+            # Ogni meta': due pezzi, la stessa quantita' di kit, lo stesso kit.
+            self.assertEqual({self.iva_titolo: (1, 2, 1), self.iva_ord: (1, 2, 1)}, meta)
+            cur.execute(
+                "SELECT sum(kit_qta), sum(qta), sum(imponibile_riga) FROM vendite.fatture_righe"
+                " WHERE fattura_id = %s GROUP BY articolo_id ORDER BY 2", [fattura],
+            )
+            self.assertEqual(
+                [(Decimal(10), Decimal(20), Decimal("66.60")),
+                 (Decimal(10), Decimal(30), Decimal("33.30"))], cur.fetchall(),
+            )
+        self.assertEqual(
+            (Decimal("40.00"),),
+            self._una(
+                "SELECT sum(imponibile) FROM anagrafiche.soggetti_titoli_iva_movimenti"
+                " WHERE fattura_id = %s", [fattura],
+            ),
+        )
+        self._numera(fattura)
+
+    def test_fondo_e_arrotondamento(self) -> None:
+        self._decimali(0)
+        lotto, (prima, seconda) = self._lotto_emesso(
+            quante=2, plafond="1400", fondo="8.10", totale=None)
+        prima_del_giro = {f: self._scomposizione(f) for f in (prima, seconda)}
+        self.assertEqual(Decimal("8.10"), prima_del_giro[prima]["fondi"])
+        self.assertNotEqual(Decimal(0), prima_del_giro[prima]["attuale"], "la prova e' a vuoto")
+        PlafondFatturaService(self.repo).consuma_lotto(lotto)
+        # La prima e' coperta per intero: non si tocca. La seconda per 400.
+        # ⚠️ Importi interi: a 0 decimali una capienza coi centesimi non si spezza
+        #    pari (brief-db-be-residui-fattura-numerata §4.2).
+        self.assertEqual(prima_del_giro[prima], self._scomposizione(prima))
+        self.assertEqual(Decimal("1132.00"), self._scomposizione(seconda)["doc"])
+        for fattura in (prima, seconda):
+            c = self._scomposizione(fattura)
+            self.assertEqual(
+                c["totale"], c["doc"] + c["fondi"] + c["precedente"] + c["attuale"])
+            self.assertEqual(c["totale"], c["totale"].to_integral_value())
+            self.assertEqual(c["totale"], self._importi(fattura)[2])
+        self.assertEqual(Decimal("8.10"), self._scomposizione(prima)["fondi"])
+        self.assertEqual(
+            sum(self._scomposizione(f)["attuale"] for f in (prima, seconda)),
+            self._una(
+                "SELECT vendite.fn_get_arrotondamento_scope(f.billing_account_id, f.utility_id,"
+                "  f.tipo_doc_fiscale_id, f.emittente_soggetto_ruolo_id, f.valuta_id,"
+                "  f.termine_pagamento_id, f.modalita_pagamento_id)"
+                "  FROM vendite.fatture f WHERE f.id = %s", [seconda],
+            )[0],
+        )
+        self._numera(prima)
+        self._numera(seconda)
+
+    # Scopo: un incasso sulla prima rata.
+    def _incassa_rata(self, fattura: int) -> None:
+        self._esegui(
+            "SELECT dbops.fn_pgtap_scrivi_pagamenti('pagamenti.vendite_movimenti',"
+            "  jsonb_build_object('fattura_id', %s::bigint, 'scadenza_id', %s::bigint,"
+            "    'billing_account_id', %s::bigint, 'importo', 10,"
+            "    'data_effettiva', script.fn_data_operativa(),"
+            "    'data_registrazione', script.fn_data_operativa()))",
+            [fattura, self._rate(fattura)[0][0], self.ba],
+        )
+
+    def test_rata_impegnata_ferma_il_giro(self) -> None:
+        lotto, (fattura,) = self._lotto_emesso(quante=1, plafond="400")
+        self._incassa_rata(fattura)
+        rate = self._rate(fattura)
+        with self.assertRaises(DatabaseError) as ctx:
+            PlafondFatturaService(self.repo).consuma_lotto(lotto)
+        self.assertEqual(
+            "E_SCADENZE_RATE_IMPEGNATE",
+            getattr(getattr(ctx.exception.__cause__, "diag", None), "constraint_name", None),
+        )
+        self.assertEqual(rate, self._rate(fattura))
+        self._assert_coerente(fattura, scoperto="0", imposta="0.00", totale="1000.00")
+        self.assertEqual(
+            (0,),
+            self._una(
+                "SELECT count(*) FROM anagrafiche.soggetti_titoli_iva_movimenti"
+                " WHERE fattura_id = %s", [fattura],
+            ),
+        )
+
+    def test_rata_impegnata_e_copertura_piena(self) -> None:
+        lotto, (fattura,) = self._lotto_emesso(quante=1, plafond="5000")
+        self._incassa_rata(fattura)
+        rate = self._rate(fattura)
+        esito = PlafondFatturaService(self.repo).consuma_lotto(lotto)
+        self.assertEqual((1, 0), (esito["movimenti"], esito["ricalcolate"]), esito)
+        self.assertEqual(rate, self._rate(fattura))
+
+
+# Il giro come lo lancia l'operatore: una commessa pronta, il runner, e i task
+# letti da `vendite.fatturazione_pipeline`. Qui nessun passo e' scritto a mano.
+class PlafondPipelineDbTests(_BasePlafond):
+    def test_il_giro_intero(self) -> None:
+        attivita, commessa = self._una(
+            "SELECT attivita_id, commessa_id FROM dbops.fn_pgtap_crea_commessa("
+            " 'BE K19 giro', 'PRONTA_FATTURAZIONE', %s, p_con_sorgente_root => true)",
+            [self.ba],
+        )
+        self._esegui(
+            "UPDATE catalogo.articoli a SET iva_id = %s FROM vendite.commesse_attivita ca"
+            " WHERE ca.id = %s AND a.id = ca.articolo_id", [self.iva_ord, attivita],
+        )
+        imponibile, tipo_doc, utility, mese = self._una(
+            "SELECT round(ca.quantita * ca.prezzo_snapshot, 2), ca.tipo_doc_fiscale_id,"
+            "       ba.utility_id, ca.competenza_mese"
+            "  FROM vendite.commesse_attivita ca"
+            "  JOIN anagrafiche.billing_account ba ON ba.id = %s WHERE ca.id = %s",
+            [self.ba, attivita],
+        )
+        coperto = (imponibile * Decimal("0.4")).quantize(Decimal("0.01"))
+        self._titolo(str(coperto))
+        self._esegui("SET CONSTRAINTS ALL DEFERRED")
+        esito = run_lotto_pipeline_until_done(
+            competenza_mese=mese, tipo_doc_fiscale_id=tipo_doc, utility_id=utility,
+            billing_account_id=self.ba, fino_a_stato="DEFINITIVA",
+        )
+        self._esegui("SET CONSTRAINTS ALL IMMEDIATE")
+        self.assertEqual("FERMATO_A_STATO", esito["motivo_stop"], esito)
+        fattura, stato, numero = self._una(
+            "SELECT f.id, s.codice_interno, f.numero"
+            "  FROM vendite.fatturazione_lotti_fatture lf"
+            "  JOIN vendite.fatture f ON f.id = lf.fattura_id"
+            "  JOIN config.stati_doc_fiscale s ON s.id = f.stato_doc_fiscale_id"
+            " WHERE lf.lotto_id = %s", [esito["lotto_id"]],
+        )
+        self.assertEqual("DEFINITIVA", stato)
+        self.assertIsNotNone(numero)
+        scoperto = imponibile - coperto
+        imposta = (scoperto * Decimal("0.22")).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        self._assert_coerente(
+            fattura, scoperto=str(scoperto), imposta=str(imposta),
+            totale=str(imponibile + imposta))

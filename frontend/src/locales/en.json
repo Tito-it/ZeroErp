@@ -4019,7 +4019,7 @@
       "gruppo_escludi_esito": "{n} documents removed from the run: {fatture} drafts deleted, {riaperti} documents back to be issued.",
       "gruppo_escludi_n": "Remove from run ({n})",
       "gruppo_escludi_testo_n": "The {n} selected documents leave this run, so the batch can carry on with the remaining ones. They return to the accrual period with their anomaly and will be invoiced in a later run.",
-      "gruppo_escludi_parziale": "{ok} of {totale} documents removed from the run. The others did not go through: {motivo}",
+      "gruppo_escludi_non_usciti": "Documents still in the run: {ko} of {totale}. Reason: {motivo}",
       "gruppo_commesse_multi_tooltip": "This document feeds more than one job: there is no single one to open."
     },
     "numerazione_data": {
