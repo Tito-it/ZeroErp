@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `catalogo.articoli_uom_operativa`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -170,6 +170,7 @@ Il lotto è una proprietà dell'articolo (`articoli.requires_lotto`), non dell'u
 * `E_UOM_STORIA_CHIUSA` — la fine di una mappatura già finita cambiata.
 * `E_UOM_CHIUSURA_CON_LISTINI_ATTIVI` — una mappatura chiusa o spenta mentre un listino attivo
   ne usa l'unità oltre la nuova fine, alla fine della transazione.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — lo stesso, quando quei listini sono solo di aziende che chi agisce non vede.
 * `E_DATA_AL_MINORE_DAL` — `valido_al` prima di `valido_dal`.
 * Dal calcolo sulle righe di vendita: `E_UOM_MISSING` (nessun fattore alla data del
   documento), `E_QTA_OPERATIVA_NON_INTERA`, `E_QTA_OPERATIVA_DECIMALI`,

@@ -373,8 +373,8 @@ RESET lock_timeout;
 SELECT is(
     dbops.fn_pgtap_codice_errore($$UPDATE anagrafiche.soggetti SET attivo = false
                                     WHERE id = (SELECT s2 FROM _sogg)$$),
-    'E_SOGGETTO_RUOLI_ACCESI',
-    '14) il soggetto non si spegne col reseller acceso presso B, anche per l''operatore di A');
+    'E_MODIFICA_RISERVATA_AMMINISTRATORE',
+    '14) il soggetto non si spegne col reseller acceso presso B, e l''operatore di A non legge perche''');
 
 SET LOCAL lock_timeout = '5s';
 ALTER TABLE anagrafiche.resellers FORCE ROW LEVEL SECURITY;

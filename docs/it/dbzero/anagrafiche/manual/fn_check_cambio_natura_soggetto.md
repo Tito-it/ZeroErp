@@ -14,6 +14,7 @@
 > * [anagrafiche.trgfn_soggetti_guard_cambio_natura](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_cambio_natura) — il guard che solleva il primo motivo
 > * [anagrafiche.fn_nature_proponibili_soggetto](/dbzero/anagrafiche/funzioni/fn_nature_proponibili_soggetto) — il picker delle nature, sulla stessa regola
 > * [anagrafiche.fn_soggetto_primo_documento](/dbzero/anagrafiche/funzioni/fn_soggetto_primo_documento) — il documento che blocca il cambio d'identità fiscale
+> * [anagrafiche.fn_soggetto_primo_documento_visibile](/dbzero/anagrafiche/funzioni/fn_soggetto_primo_documento_visibile) — quello che il motivo può nominare
 > * [anagrafiche.fn_titoli_iva_non_ammessi](/dbzero/anagrafiche/funzioni/fn_titoli_iva_non_ammessi) — i titoli IVA visibili che la natura nuova non ammette
 > * [anagrafiche.fn_titoli_iva_non_ammessi_conta](/dbzero/anagrafiche/funzioni/fn_titoli_iva_non_ammessi_conta) — quanti sono in tutto
 > * [anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta](/dbzero/anagrafiche/funzioni/fn_indirizzi_ruoli_non_ammessi_conta) — gli indirizzi dei ruoli che la natura vieta, visibili e no
@@ -128,6 +129,7 @@ I codici dei motivi (quelli del blocco) la funzione non li solleva: li restituis
 * 2026-12-20 — il motivo dei ruoli, `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI` (`20261219-69`): la regola della nascita
   del ruolo, `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, per ogni ruolo del soggetto, acceso o spento.
   Morde dentro la stessa macro-tipologia: la ditta individuale reseller non diventa privato.
+* 2026-12-26 — anche il documento e il ruolo cliente di un'altra azienda passano dalla sede unica.
 * 2026-12-26 — i motivi sui dati di un'azienda che chi agisce non vede diventano generici, in coda
   (`brief-be-fe-db-verifica-sicurezza-2026-12`, D-VS-14).
 

@@ -7,6 +7,12 @@
 > Approfondimento funzioni:
 >
 > * [anagrafiche.fn_check_cambio_natura_soggetto](/dbzero/anagrafiche/funzioni/fn_check_cambio_natura_soggetto) — la prima check che la usa
+> * [anagrafiche.fn_check_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_check_correzione_id_fiscale) — l'identificativo fiscale
+> * [anagrafiche.trgfn_soggetti_guard_ruoli_accesi](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_ruoli_accesi) — lo spegnimento del soggetto
+> * [anagrafiche.trgfn_psp_guard_enti_incasso_attivi](/dbzero/anagrafiche/funzioni/trgfn_psp_guard_enti_incasso_attivi) — lo spegnimento del PSP
+> * [anagrafiche.fn_guard_istanza_ba_emittente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_ba_emittente), [anagrafiche.fn_guard_istanza_pdp_con_cliente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_pdp_con_cliente), [anagrafiche.fn_guard_istanza_fittizia_una_utility](/dbzero/anagrafiche/funzioni/fn_guard_istanza_fittizia_una_utility) — l'istanza
+> * [script.fn_check_legame_distinta_chiudibile](/dbzero/script/funzioni/fn_check_legame_distinta_chiudibile) — la distinta
+> * [catalogo.trgfn_uom_guard_listini_attivi](/dbzero/catalogo/funzioni/trgfn_uom_guard_listini_attivi) — le conversioni
 > * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — chi solleva il primo motivo di una check
 > * [script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin) — chi legge il motivo completo
 >
@@ -66,6 +72,7 @@ Nessuno: `E_MODIFICA_RISERVATA_AMMINISTRATORE` lo restituisce, non lo solleva.
 
 * `db/pgtap/rls/test-rls-cambio-natura-altra-azienda-v1.sql` — il motivo generico per intero (caso 7), uno solo (8), il
   SUPER_ADMIN con e senza azienda di lavoro (12-13), l'ordine (14), nessuna veste e `NULL` (15).
+* `db/pgtap/rls/test-rls-rifiuti-altra-azienda-v1.sql` — gli altri rifiuti; in testa dice dove stanno i casi provati altrove.
 
 ---
 

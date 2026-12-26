@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_billing_account_guard_istanza_emittente`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -65,6 +65,7 @@ perde così i suoi billing account.
 
 * `E_ISTANZA_EMITTENTI_DIVERSI` — da `fn_guard_istanza_ba_emittente`: il billing account nuovo e un fratello
   risolvono ad aziende diverse.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — lo stesso, quando l'altro billing account è di un'azienda che chi agisce non vede.
 
 ---
 

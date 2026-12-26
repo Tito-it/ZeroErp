@@ -211,8 +211,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   errori, che aspetta il via; il giro dei metadati (fase 6); due richieste non bloccanti al BE (§7);
   due domande a Tid nate da Q-S-11 (§5.6).
 - 📝 **I rifiuti che parlano di un'altra azienda** (`work-in-progress/brief-db-be-fe-messaggi-cross-azienda.md`): la regola è
-  decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5); resta il censimento dei messaggi che
-  dicono troppo, poi l'allineamento. Aperto, non iniziato. Riparte il DB.
+  decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5) e il lato DB è applicato, `20261226-66 … -77` e
+  due CSV (§4.1). Riparte il BE/FE con §5: policy, ripieghi, frasi a video e il censimento dei messaggi scritti fuori dal DB.
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `catalogo.trgfn_uom_guard_listini_attivi`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,8 +39,10 @@ attivate e non finite: una bozza la ferma l'attivazione, una finita la ferma la 
 
 ### Le altre aziende
 
-Il catalogo è di tutte le aziende, i listini no. I prezzi di listini che l'operatore non vede si
-contano nel messaggio, non si nominano.
+Il catalogo è di tutte le aziende, i listini no. Il messaggio conta i soli prezzi di listini che chi
+agisce vede, e il primo giorno è il loro. Quando restano scoperti solo prezzi di altre aziende la
+chiusura si ferma lo stesso, e il motivo passa da [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro):
+un operatore legge `E_MODIFICA_RISERVATA_AMMINISTRATORE`.
 
 ---
 
@@ -53,6 +55,7 @@ contano nel messaggio, non si nominano.
 ### Note di migrazione
 
 * 2026-11-10 — nasce (brief-db-revisione-catalogo, giro 2-bis).
+* 2026-12-26 — i prezzi di altre aziende non si contano più nel messaggio.
 
 ---
 

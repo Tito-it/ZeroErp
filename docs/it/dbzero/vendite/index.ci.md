@@ -282,6 +282,7 @@ search:
 - [fn_preventivo_proietta_stato_smistamento](manual/fn_preventivo_proietta_stato_smistamento.md) — Lo stato di un preventivo accettato dice **se è stato smistato**. Ogni riga va da una parte sola: la merce nell'ordine, i servizi in commessa.
 - [fn_preventivo_riga_componenti_init](manual/fn_preventivo_riga_componenti_init.md)
 - [fn_preventivo_riga_componenti_preview](manual/fn_preventivo_riga_componenti_preview.md)
+- [fn_prezzi_legame_fuori_perimetro_conta](manual/fn_prezzi_legame_fuori_perimetro_conta.md) — Quanti prezzi bundle di un legame di distinta vanno oltre una data di fine **in listini che chi agisce non vede**. È il complemento di `vendite.fn_prezzi_legame_oltre_la_fine`, che rende i prezzi nel perimetro.
 - [fn_prezzi_legame_oltre_la_fine](manual/fn_prezzi_legame_oltre_la_fine.md) — Dice **quali prezzi bundle di un legame di distinta vanno oltre una data di fine**, cioè quelli che una chiusura del legame a quella data tocca, e che cosa ne fa la chiusura. Lo leggono la check e il guard della distinta, il verbo di chiusura e la finestra di conferma.
 - [fn_prezzo_listino_a_periodicita](manual/fn_prezzo_listino_a_periodicita.md)
 - [fn_programma_chiusura_versione_listino](manual/fn_programma_chiusura_versione_listino.md)

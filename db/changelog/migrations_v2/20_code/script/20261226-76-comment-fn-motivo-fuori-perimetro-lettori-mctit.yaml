@@ -1,0 +1,40 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHI LEGGE LA SEDE UNICA
+#   Brief: brief-db-be-fe-messaggi-cross-azienda §3.2, §4.
+#
+# La sede e' la stessa: cambia l'elenco di chi la legge, dopo le -67 … -75.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261226-76-comment-fn-motivo-fuori-perimetro-lettori-mctit.yaml
+
+  - changeSet:
+      id: 20261226-76-comment-fn-motivo-fuori-perimetro-lettori
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il COMMENT di script.fn_motivo_fuori_perimetro nomina i suoi lettori.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_motivo_fuori_perimetro(jsonb) IS
+                'Il motivo di rifiuto che nasce da dati di un''azienda che chi agisce non vede, come lo può leggere chi agisce. Riceve il motivo completo di una fn_check_* ({codice, reason, reason_key, dettaglio, valori}) e lo rende com''è al SUPER_ADMIN, anche quando ha scelto un''azienda di lavoro, e a una sessione senza veste (un processo). A tutti gli altri rende un motivo generico: codice E_MODIFICA_RISERVATA_AMMINISTRATORE, reason_key common.azione_reason.riservata_amministratore, nessun valore, e del dettaglio il solo campo. Il motivo generico non dice che c''entra un''altra azienda, né quanti dati fermano la modifica o di che tipo. Due motivi generici sullo stesso campo sono uguali: chi compone l''elenco ne tiene uno. Decide chi chiama se il dato è fuori dal perimetro. NULL: NULL. La leggono le check e i guard che giudicano un dato comune alle aziende: anagrafiche.fn_check_cambio_natura_soggetto, anagrafiche.fn_check_correzione_id_fiscale, anagrafiche.trgfn_soggetti_guard_ruoli_accesi, anagrafiche.trgfn_psp_guard_enti_incasso_attivi, anagrafiche.fn_guard_istanza_ba_emittente, anagrafiche.fn_guard_istanza_pdp_con_cliente, anagrafiche.fn_guard_istanza_fittizia_una_utility, script.fn_check_legame_distinta_chiudibile, catalogo.trgfn_uom_guard_listini_attivi.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_motivo_fuori_perimetro(jsonb) IS
+                'Il motivo di rifiuto che nasce da dati di un''azienda che chi agisce non vede, come lo può leggere chi agisce. Riceve il motivo completo di una fn_check_* ({codice, reason, reason_key, dettaglio, valori}) e lo rende com''è al SUPER_ADMIN, anche quando ha scelto un''azienda di lavoro, e a una sessione senza veste (un processo). A tutti gli altri rende un motivo generico: codice E_MODIFICA_RISERVATA_AMMINISTRATORE, reason_key common.azione_reason.riservata_amministratore, nessun valore, e del dettaglio il solo campo. Il motivo generico non dice che c''entra un''altra azienda, né quanti dati fermano la modifica o di che tipo. Due motivi generici sullo stesso campo sono uguali: chi compone l''elenco ne tiene uno. Decide chi chiama se il dato è fuori dal perimetro. NULL: NULL. La legge anagrafiche.fn_check_cambio_natura_soggetto.';

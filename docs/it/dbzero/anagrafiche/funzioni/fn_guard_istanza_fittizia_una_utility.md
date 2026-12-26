@@ -21,6 +21,7 @@ AS $function$
 DECLARE
     v_codice   anagrafiche.istanze_utilities.codice%TYPE;
     v_fittizia anagrafiche.istanze_utilities.fittizia%TYPE;
+    v_motivo   jsonb;  -- un motivo: nessuna colonna
 BEGIN
     IF p_istanza_utility_id IS NULL THEN
         RETURN;
@@ -41,14 +42,26 @@ BEGIN
     IF (SELECT count(DISTINCT ba.utility_id)
           FROM anagrafiche.billing_account ba
          WHERE ba.istanza_utility_id = p_istanza_utility_id) > 1 THEN
-        PERFORM script.fn_log_and_raise_error(
+        v_motivo := jsonb_build_object(
+            'codice',    'E_ISTANZA_FITTIZIA_PIU_UTILITY',
+            'dettaglio', jsonb_build_object('istanza_utility_id', p_istanza_utility_id),
+            'valori',    jsonb_build_array(v_codice));
+        -- Che l'istanza ha gia' un servizio lo legge chi vede tutti i suoi conti.
+        IF EXISTS (
+               SELECT 1
+                 FROM anagrafiche.billing_account ba
+                WHERE ba.istanza_utility_id = p_istanza_utility_id
+                  AND NOT script.fn_scope_ef_via(
+                              script.fn_utente_di_sessione('anagrafiche.fn_guard_istanza_fittizia_una_utility'), 'soggetto_ruolo',
+                              script.fn_get_ba_emittente_sr_id_installazione(ba.id))) THEN
+            v_motivo := script.fn_motivo_fuori_perimetro(v_motivo);
+        END IF;
+        PERFORM script.fn_raise_primo_motivo_se_presente(
             'anagrafiche',
             'anagrafiche.fn_guard_istanza_fittizia_una_utility',
-            'E_ISTANZA_FITTIZIA_PIU_UTILITY',
-            jsonb_build_object(
-                'istanza_utility_id', p_istanza_utility_id),
-            NULL::uuid,
-            v_codice::text);
+            jsonb_build_array(v_motivo),
+            NULL,
+            NULL::uuid);
     END IF;
 END
 $function$
@@ -59,7 +72,7 @@ IS 'Guard: un''istanza fittizia ha billing account di una sola utility
 per chiave soggetto + utility + azienda, e un''istanza ha un solo padre. Un''istanza vera, o che non
 esiste, non si giudica. SECURITY DEFINER: legge anagrafiche.billing_account, che ha la RLS. Lo
 chiamano i trigger di anagrafiche.billing_account (alla nascita) e di anagrafiche.istanze_utilities
-(quando diventa fittizia).';
+(quando diventa fittizia). Se un billing account dell''istanza è fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE.';
 ```
 
 </div>

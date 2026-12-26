@@ -44,59 +44,26 @@ BEGIN ATOMIC
               CROSS JOIN LATERAL vendite.fn_listino_versione_stato_visibile(lv.stato_doc_listino_versione_id, lv.valido_dal, lv.valido_al) sv(codice, descrizione, ordine))
            WHERE ((lrc.articolo_componente_id = fn_prezzi_legame_oltre_la_fine.p_articolo_componente_id) AND (fn_prezzi_legame_oltre_la_fine.p_valido_al IS NOT NULL) AND (COALESCE(lrc.valido_al, 'infinity'::date) > fn_prezzi_legame_oltre_la_fine.p_valido_al))
          )
-  SELECT
-         CASE
-             WHEN r.visibile THEN r.id
-             ELSE NULL::bigint
-         END AS "case",
-         CASE
-             WHEN r.visibile THEN r.listino_versione_id
-             ELSE NULL::bigint
-         END AS "case",
-         CASE
-             WHEN r.visibile THEN r.listino_id
-             ELSE NULL::bigint
-         END AS "case",
-         CASE
-             WHEN r.visibile THEN r.listino_codice
-             ELSE NULL::character varying
-         END AS "case",
-         CASE
-             WHEN r.visibile THEN r.codice_versione
-             ELSE NULL::character varying
-         END AS "case",
-         CASE
-             WHEN r.visibile THEN r.valido_dal
-             ELSE NULL::date
-         END AS "case",
-         CASE
-             WHEN r.visibile THEN r.valido_al
-             ELSE NULL::date
-         END AS "case",
-         CASE
-             WHEN r.visibile THEN r.prezzo
-             ELSE NULL::numeric
-         END AS "case",
-         CASE
-             WHEN r.visibile THEN r.importo_per_kit
-             ELSE NULL::numeric
-         END AS "case",
-         CASE
-             WHEN r.visibile THEN r.attivo
-             ELSE NULL::boolean
-         END AS "case",
-     COALESCE(r.visibile, false) AS "coalesce",
+  SELECT r.id,
+     r.listino_versione_id,
+     r.listino_id,
+     r.listino_codice,
+     r.codice_versione,
+     r.valido_dal,
+     r.valido_al,
+     r.prezzo,
+     r.importo_per_kit,
+     r.attivo,
+     true AS nel_perimetro,
      r.esito,
-         CASE
-             WHEN r.visibile THEN r.stato_visibile
-             ELSE NULL::text
-         END AS "case"
+     r.stato_visibile
     FROM r
-   ORDER BY COALESCE(r.visibile, false) DESC, r.listino_id, r.listino_versione_id, r.id;
+   WHERE r.visibile
+   ORDER BY r.listino_id, r.listino_versione_id, r.id;
 END
 
 COMMENT ON FUNCTION vendite.fn_prezzi_legame_oltre_la_fine(p_articolo_componente_id uuid, p_valido_al date)
-IS 'I prezzi bundle di un legame di distinta (vendite.listini_righe_componenti.articolo_componente_id) che vanno oltre la data p_valido_al, cioe'' quelli che una chiusura del legame a quella data tocca: il prezzo porta il periodo del legame (FK temporale fk_listrighe_comp_articoli_comp_temporal). Una riga per prezzo, attivi e spenti, in ogni versione, anche finita, e in ogni azienda. L''inizio di un prezzo e'' il piu'' alto fra quello della riga e quello della sua versione (valido_dal in uscita); valido_al e'' la fine scritta sulla riga. esito: CHIUDE (il prezzo comincia entro la fine e ne prende la stessa fine), TOGLIE (comincia dopo, in una versione in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni: si cancella), BLOCCA (comincia dopo, in una versione non in bozza: non si accorcia ne'' si cancella, e la fine del legame deve arrivare almeno al suo inizio). stato_visibile: come l''operatore vede la versione (IN_BOZZA, FUTURA, IN_VIGORE, FINITA: vendite.fn_listino_versione_stato_visibile). importo_per_kit = prezzo per il coefficiente del legame: quanto il componente pesa sul prezzo di un kit in quella versione, che e'' la somma dei suoi componenti. nel_perimetro: la riga sta nel perimetro di chi chiama (script.fn_scope_ef_via, modo listino_versione, la stessa regola della policy delle righe); fuori perimetro escono solo nel_perimetro = false e l''esito, gli altri campi sono NULL. p_valido_al NULL: nessuna riga. Ordine: prima le righe nel perimetro, poi per listino, versione e riga. Lettori: script.fn_check_legame_distinta_chiudibile, catalogo.trgfn_articoli_componenti_guard_chiusura, catalogo.fn_chiudi_legame_distinta, la finestra di conferma. SECURITY DEFINER con search_path bloccato: la distinta e'' comune a tutte le aziende, i listini no. EXECUTE solo all''applicazione.';
+IS 'I prezzi bundle di un legame di distinta (vendite.listini_righe_componenti.articolo_componente_id) che vanno oltre la data p_valido_al, cioe'' quelli che una chiusura del legame a quella data tocca: il prezzo porta il periodo del legame (FK temporale fk_listrighe_comp_articoli_comp_temporal). Una riga per prezzo, attivi e spenti, in ogni versione, anche finita, dei soli listini nel perimetro di chi chiama (script.fn_scope_ef_via, modo listino_versione, la stessa regola della policy delle righe). L''inizio di un prezzo e'' il piu'' alto fra quello della riga e quello della sua versione (valido_dal in uscita); valido_al e'' la fine scritta sulla riga. esito: CHIUDE (il prezzo comincia entro la fine e ne prende la stessa fine), TOGLIE (comincia dopo, in una versione in bozza, lo stato iniziale del vocabolario config.stati_doc_listino_versioni: si cancella), BLOCCA (comincia dopo, in una versione non in bozza: non si accorcia ne'' si cancella, e la fine del legame deve arrivare almeno al suo inizio). stato_visibile: come l''operatore vede la versione (IN_BOZZA, FUTURA, IN_VIGORE, FINITA: vendite.fn_listino_versione_stato_visibile). importo_per_kit = prezzo per il coefficiente del legame: quanto il componente pesa sul prezzo di un kit in quella versione, che e'' la somma dei suoi componenti. nel_perimetro è sempre true. I prezzi in listini di altre aziende non escono, nemmeno come numero: fermano la chiusura, e li conta vendite.fn_prezzi_legame_fuori_perimetro_conta per script.fn_check_legame_distinta_chiudibile. p_valido_al NULL: nessuna riga. Ordine: per listino, versione e riga. Lettori: script.fn_check_legame_distinta_chiudibile, catalogo.trgfn_articoli_componenti_guard_chiusura, catalogo.fn_chiudi_legame_distinta, la finestra di conferma. SECURITY DEFINER con search_path bloccato: la distinta e'' comune a tutte le aziende, i listini no. EXECUTE solo all''applicazione.';
 ```
 
 </div>

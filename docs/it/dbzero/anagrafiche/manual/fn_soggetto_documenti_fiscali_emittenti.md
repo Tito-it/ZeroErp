@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_soggetto_ha_documento_fiscale`
+## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_soggetto_documenti_fiscali_emittenti`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,21 +13,20 @@
 >
 > Approfondimento funzioni:
 >
-> * [anagrafiche.fn_check_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_check_correzione_id_fiscale) — la finestra che questo documento chiude
+> * [anagrafiche.fn_check_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_check_correzione_id_fiscale) — la finestra di correzione, che giudica azienda per azienda
 > * [vendite.fn_snapshot_intestazione_fattura](/dbzero/vendite/funzioni/fn_snapshot_intestazione_fattura) — il passo del lotto che copia l'intestazione nella bozza
 >
 > Guide:
 >
 > * [Soggetti e ruoli anagrafici](/guide/soggetti-e-ruoli-anagrafici) — «L'identificativo fiscale, una volta scritto, non si cambia»
+> * [Architettura permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) §6.5 — una modifica che tocca un'altra azienda
 
 ---
 
 ### 🎯 Scopo Principale
 
-`anagrafiche.fn_soggetto_ha_documento_fiscale` dice se un soggetto ha già un documento fiscale che porta la sua
-identità. È il primo motivo che chiude la finestra di correzione dell'identificativo fiscale.
-
-È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso la check della correzione dell'identificativo fiscale.
+Di **quali aziende** sono i documenti fiscali che portano già l'identità del soggetto: una riga per azienda, nessuna riga se
+non ce ne sono. È la sede unica della condizione.
 
 ---
 
@@ -57,26 +56,39 @@ I documenti del fornitore non contano: oggi il database non ne ha di fiscali.
 
 ---
 
-### Perché `SECURITY DEFINER`
+### Quale azienda
 
-Fatture e ricevute sono sotto row level security: una fattura di un'altra azienda, letta coi diritti di chi
-corregge, sparirebbe, e la finestra resterebbe aperta. La funzione conta anche quella, e rende solo vero o falso.
+* Il soggetto come **cliente** (fattura sul billing account di testata, o ricevuta dello shop): l'azienda del billing
+  account. Vuota se il billing account non ne ha una, e allora vale come fuori dal perimetro di chiunque.
+* Il soggetto come **azienda** che emette la fattura: il soggetto stesso.
+
+---
+
+### ⚠️ Gira coi permessi di chi la chiama
+
+La check della correzione, che la legge, gira come il proprietario e vede ogni azienda. Chiamata direttamente dall'applicazione
+risponderebbe sulle sole fatture visibili.
 
 ---
 
 ### Codici errore
 
-Nessuno: un soggetto `NULL` o inesistente dà falso.
+Nessuno: un soggetto `NULL` o inesistente non ha righe.
 
 ---
 
 ### Test
 
-* `db/pgtap/anagrafiche/test-soggetti-finestra-id-fiscale-v1.sql` (3, 5, 14, 19) — la sola famiglia fiscale è
-  `FATTURA`; la bozza senza istantanea non conta; la bozza che prende l'istantanea dà un documento al cliente e
-  all'azienda; un soggetto inesistente non ne ha. La fattura numerata e la ricevuta non sono provate: il test lo
-  dichiara.
-* `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql` — né l'applicazione né `PUBLIC` la eseguono.
+* `db/pgtap/anagrafiche/test-soggetti-finestra-id-fiscale-v1.sql` (3, 5, 14, 15, 15-bis) — la sola famiglia fiscale è `FATTURA`; la bozza senza
+  istantanea non conta; lo stesso documento, letto dalla sua azienda e da un'altra. La fattura numerata e la ricevuta non sono
+  provate: il test lo dichiara.
+
+---
+
+### 🗂️ Storia
+
+* 2026-12-26 — prende il posto di `anagrafiche.fn_soggetto_ha_documento_fiscale`, ritirata: rispondeva solo sì o no, e il
+  motivo del rifiuto cambia con l'azienda del documento.
 
 ---
 

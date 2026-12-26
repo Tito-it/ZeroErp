@@ -972,11 +972,14 @@ modifica.
 **Come si costruisce.** Una check compone il motivo completo e, quando il dato e' fuori dal perimetro di chi agisce, lo
 passa a [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro): la funzione lo rende
 com'e' al `SUPER_ADMIN` e ai processi, e generico agli altri, col codice unico `E_MODIFICA_RISERVATA_AMMINISTRATORE`.
-Il codice e' lo stesso per ogni rifiuto di questo tipo. Il primo a usarla e' il cambio di natura del soggetto
-([anagrafiche.fn_check_cambio_natura_soggetto](/dbzero/anagrafiche/funzioni/fn_check_cambio_natura_soggetto)).
+Il codice e' lo stesso per ogni rifiuto di questo tipo. La usano il cambio di natura, la correzione dell'identificativo
+fiscale e lo spegnimento del soggetto, lo spegnimento del PSP, i conti e il punto di prelievo dell'istanza, la chiusura di un
+legame di distinta e quella di una conversione fra unita' di misura.
 
-⚠️ Alcuni rifiuti nati prima di questa regola (Tid, 26 dicembre 2026) dicono ancora quanti dati di altre aziende
-fermano la modifica, o che si tratta di un'altra azienda.
+Causa e soluzione di un messaggio arrivano al client come la frase: seguono la stessa regola.
+
+I rifiuti «e' ancora usato» (una riga che non si disattiva perche' altre la usano, un articolo che non cambia struttura)
+guardano tutte le aziende, ma non dicono di chi sono i dati, quanti sono o di che tipo: restano com'erano.
 
 ---
 

@@ -48,6 +48,7 @@
 --   26) prima dell'ultima distinta: E_ENTE_INCASSO_RITIRO_PRIMA_DI_UNA_DISTINTA
 --   27) una distinta annullata non conta per la data
 --   28) il PSP di un canale acceso e non ritirato non si spegne: E_PSP_ENTI_INCASSO_ATTIVI
+--   28-bis) ...e a B, che non ha canali su quel PSP: E_MODIFICA_RISERVATA_AMMINISTRATORE
 --   29) registrata la distinta, il canale si ritira
 --   Dopo il ritiro
 --   30) una distinta nuova no: E_CATALOGO_OBSOLETO_NUOVA_ISTANZA
@@ -94,7 +95,7 @@ $fx$;
 DO $ctx$ BEGIN PERFORM pg_temp.agisce('A'); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(48);
+SELECT plan(49);
 
 -- ============================================================
 -- Fixture: i conti, il prestatore, i centri
@@ -379,6 +380,12 @@ $fx$;
 
 SELECT is(pg_temp.esito_psp(false), 'E_PSP_ENTI_INCASSO_ATTIVI',
   '28) il PSP di un canale in uso non si spegne');
+
+-- Il PSP e' comune, il canale e' di A: B e' fermato, ma non legge che un'altra azienda lo usa.
+DO $ctx$ BEGIN PERFORM pg_temp.agisce('B'); END $ctx$;
+SELECT is(pg_temp.esito_psp(false), 'E_MODIFICA_RISERVATA_AMMINISTRATORE',
+  '28-bis) lo spegne B, che non ha canali su quel PSP: il motivo generico');
+DO $ctx$ BEGIN PERFORM pg_temp.agisce('A'); END $ctx$;
 
 -- La distinta si registra: una riga da 100, su una fattura da 100 in una rata.
 CREATE TEMP TABLE _f AS

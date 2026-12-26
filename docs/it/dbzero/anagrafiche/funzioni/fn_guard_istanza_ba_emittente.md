@@ -23,6 +23,7 @@ DECLARE
     v_ba_codice   anagrafiche.billing_account.codice%TYPE;
     v_ist_codice  anagrafiche.istanze_utilities.codice%TYPE;
     r             record;
+    v_motivo      jsonb;  -- un motivo: nessuna colonna
 BEGIN
     -- ⚠️ SECURITY DEFINER: legge anagrafiche.billing_account,
     --   che ha la RLS. Da SECURITY INVOKER un fratello di un
@@ -55,28 +56,33 @@ BEGIN
     LOOP
         IF NOT anagrafiche.fn_check_ba_coppia_emittente_omogenea(
                  p_billing_account_id, r.id) THEN
-            PERFORM script.fn_log_and_raise_error(
-                'anagrafiche', 'fn_guard_istanza_ba_emittente',
-                'E_ISTANZA_EMITTENTI_DIVERSI',
-                jsonb_build_object(
+            -- Il codice dell'altro conto lo legge chi lo vede.
+            v_motivo := jsonb_build_object(
+                'codice',    'E_ISTANZA_EMITTENTI_DIVERSI',
+                'dettaglio', jsonb_build_object(
                     'billing_account_id',       p_billing_account_id,
                     'altro_billing_account_id', r.id,
                     'istanza_utility_id',       v_istanza_id,
                     'emittente_sr',             anagrafiche.fn_get_emittente_fiscale_id(p_billing_account_id),
-                    'emittente_sr_altro',       anagrafiche.fn_get_emittente_fiscale_id(r.id)
-                ),
-                NULL::uuid,
-                v_ba_codice::text,
-                r.codice::text,
-                v_ist_codice::text
-            );
+                    'emittente_sr_altro',       anagrafiche.fn_get_emittente_fiscale_id(r.id)),
+                'valori',    jsonb_build_array(v_ba_codice, r.codice, v_ist_codice));
+            IF NOT script.fn_scope_ef_via(
+                        script.fn_utente_di_sessione('anagrafiche.fn_guard_istanza_ba_emittente'), 'soggetto_ruolo',
+                        script.fn_get_ba_emittente_sr_id_installazione(r.id)) THEN
+                v_motivo := script.fn_motivo_fuori_perimetro(v_motivo);
+            END IF;
+            PERFORM script.fn_raise_primo_motivo_se_presente(
+                'anagrafiche', 'fn_guard_istanza_ba_emittente',
+                jsonb_build_array(v_motivo),
+                NULL,
+                NULL::uuid);
         END IF;
     END LOOP;
 END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_ba_emittente(p_billing_account_id bigint)
-IS 'Guard fail-fast: il billing account indicato e'' della stessa azienda di tutti gli altri billing account della sua istanza (un''istanza ha billing account di un''azienda sola, cosi'' la regola di perimetro «un''istanza e'' dell''azienda del suo billing account» ha una risposta sola). Solleva E_ISTANZA_EMITTENTI_DIVERSI coi codici dei due billing account e dell''istanza. Gemello di anagrafiche.fn_guard_albero_ba_emittente (padre e figli), con la stessa check, anagrafiche.fn_check_ba_coppia_emittente_omogenea. Billing account inesistente: niente da presidiare. SECURITY DEFINER perche'' legge billing_account, che ha la RLS. Lo chiamano anagrafiche.trgfn_billing_account_guard_istanza_emittente (alla nascita del billing account) e anagrafiche.trgfn_efba_guard_istanza_emittente (quando il collegamento nasce o cambia azienda).';
+IS 'Guard fail-fast: il billing account indicato e'' della stessa azienda di tutti gli altri billing account della sua istanza (un''istanza ha billing account di un''azienda sola, cosi'' la regola di perimetro «un''istanza e'' dell''azienda del suo billing account» ha una risposta sola). Solleva E_ISTANZA_EMITTENTI_DIVERSI coi codici dei due billing account e dell''istanza; se l''altro billing account è di un''azienda fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Gemello di anagrafiche.fn_guard_albero_ba_emittente (padre e figli), con la stessa check, anagrafiche.fn_check_ba_coppia_emittente_omogenea. Billing account inesistente: niente da presidiare. SECURITY DEFINER perche'' legge billing_account, che ha la RLS. Lo chiamano anagrafiche.trgfn_billing_account_guard_istanza_emittente (alla nascita del billing account) e anagrafiche.trgfn_efba_guard_istanza_emittente (quando il collegamento nasce o cambia azienda).';
 ```
 
 </div>

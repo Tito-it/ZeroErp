@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -286,7 +286,8 @@ cancelli:
   non ha nessun documento; chi ha sbagliato azienda e ha già scritto documenti li cancella prima;
 * **l'albero**: un billing account padre e i suoi figli stanno sotto la stessa azienda (`E_ALBERO_EMITTENTE_MISTO`);
 * **l'istanza**: i billing account di una stessa istanza di servizio stanno sotto la stessa azienda
-  (`E_ISTANZA_EMITTENTI_DIVERSI`).
+  (`E_ISTANZA_EMITTENTI_DIVERSI`, o `E_MODIFICA_RISERVATA_AMMINISTRATORE` se l'altro billing account è di un'azienda che chi agisce non
+  vede).
 
 Lo spostamento si ferma anche se il billing account era l'ultimo conto del cliente con l'azienda di prima e lì il
 cliente ha un accesso al portale acceso (`E_VESTE_AZIENDA_SENZA_CONTO`): l'accesso non vedrebbe più niente. Si

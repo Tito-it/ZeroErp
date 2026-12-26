@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_soggetto_primo_documento`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,7 @@
 > Approfondimento funzioni:
 >
 > * [anagrafiche.fn_check_cambio_natura_soggetto](/dbzero/anagrafiche/funzioni/fn_check_cambio_natura_soggetto) — l'unica che la legge
+> * [anagrafiche.fn_soggetto_primo_documento_visibile](/dbzero/anagrafiche/funzioni/fn_soggetto_primo_documento_visibile) — la ricerca, fra i soli documenti che chi agisce vede
 > * [config.fn_sorgente_tabella](/dbzero/config/funzioni/fn_sorgente_tabella) — la tabella di una sorgente
 > * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) — la gemella per il billing account
 
@@ -63,6 +64,9 @@ un documento di un'altra azienda deve bloccare come uno proprio. La funzione gir
 proprietario, e per questo risponde il minimo: riceve solo il soggetto (nessun nome di tabella o colonna dal
 chiamante) e restituisce solo il codice di un tipo di documento, mai un id o un numero.
 
+Anche il tipo può essere di troppo, se il documento è di un'altra azienda: la check lo nomina solo quando lo trova anche
+`anagrafiche.fn_soggetto_primo_documento_visibile`, e altrimenti passa il motivo da `script.fn_motivo_fuori_perimetro`.
+
 ---
 
 {% include-markdown "it/dbzero/anagrafiche/_cambio-di-natura.md" %}
@@ -90,6 +94,7 @@ Un soggetto che non esiste non è un errore: non compare in niente.
 * `db/pgtap/anagrafiche/test-cambio-natura-soggetto-v1.sql` — una società in un preventivo (trovata), una
   ditta individuale senza documenti (niente), la funzione privilegiata col percorso di ricerca stretto. Una
   persona fisica dentro un documento non è provata: nessuna fixture crea un cliente persona fisica.
+* `db/pgtap/rls/test-rls-rifiuti-altra-azienda-v1.sql` (1-6) — il documento di un'altra azienda.
 
 ---
 
@@ -97,6 +102,7 @@ Un soggetto che non esiste non è un errore: non compare in niente.
 
 * 2026-11-14 — nasce con la regola dei motivi del cambio di natura. Lo stesso giorno la ricevuta dello shop si
   registra fra le sorgenti di categoria `DOCUMENTO`, ed entra nell'elenco senza eccezioni scritte a mano.
+* 2026-12-26 — la ricerca passa in `anagrafiche.fn_soggetto_primo_documento_visibile`.
 
 ---
 
