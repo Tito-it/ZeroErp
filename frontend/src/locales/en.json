@@ -6707,6 +6707,7 @@
     "colonne_nuove_disponibili": "Customize columns — {n} new available",
     "colonna_obbligatoria": "Mandatory column, always visible.",
     "larghezza_tooltip": "Column width in pixels. Empty = use default.",
+    "ridimensiona_tooltip": "Drag to change the width, double-click to fit the content.",
     "sposta_su": "Move up",
     "sposta_giu": "Move down",
     "tag_sensibile": "Sensitive",
