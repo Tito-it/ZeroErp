@@ -36,6 +36,8 @@
 > * [anagrafiche.trgfn_efba_ricalcola_catena_istanze](/dbzero/anagrafiche/funzioni/trgfn_efba_ricalcola_catena_istanze) — il billing account che cambia azienda sposta la catena
 > * [anagrafiche.fn_guard_istanza_fittizia_una_utility](/dbzero/anagrafiche/funzioni/fn_guard_istanza_fittizia_una_utility) — un'istanza fittizia ha un solo servizio
 > * [anagrafiche.trgfn_istanze_utilities_guard_fittizia_una_utility](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_fittizia_una_utility) — la stessa regola, quando un'istanza diventa fittizia
+> * [anagrafiche.fn_guard_istanza_conto_gia_presente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_conto_gia_presente) — un'istanza ha un solo billing account per servizio
+> * [anagrafiche.fn_guard_pdp_libero_nel_periodo](/dbzero/anagrafiche/funzioni/fn_guard_pdp_libero_nel_periodo) — un PDP ha un solo cliente alla volta
 > * [anagrafiche.trgfn_clienti_guard_stato_date](/dbzero/anagrafiche/manual/trgfn_clienti_guard_stato_date) — gli stati del cliente e le loro date
 > * [anagrafiche.trgfn_clienti_guard_data_chiusura_ferma](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_data_chiusura_ferma) — da chiuso la data di chiusura non cambia
 >
@@ -159,7 +161,7 @@ Da cosa discende, a livello di modello:
   punta a **esattamente una** istanza.
 * `billing_account` ha `UNIQUE (istanza_utility_id, utility_id)`
   (`uq_billing_instance_utility`) → per una data coppia (istanza, utility)
-  esiste **al massimo un** BA.
+  esiste **al massimo un** BA. Chi ne crea un secondo legge quale c'è già (`E_ISTANZA_CONTO_GIA_PRESENTE`).
 * Il risultato è che **dato il BA, l'istanza (e la utility) sono univoche**:
   non c'è nulla da "scegliere". Un'istanza con più utility ha più BA, uno per
   utility, ma ogni BA ne ha una sola.
@@ -300,7 +302,7 @@ rapporto passato) passa: non occupa da oggi in poi.
 * Non può essere creato senza istanza
 * L'attivazione del cliente non modifica lo stato del PDP: lo richiede in esercizio (`E_PDP_FUORI_SERVIZIO`)
 * Il vincolo UNIQUE su `billing_account_id` garantisce un solo cliente per billing account, sia per istanze reali che fittizie; un'istanza con più utility ha un cliente per ciascuna
-* Il vincolo di esclusione `ex_clienti_no_overlap_stesso_pdp` (su `pdp_id, periodo`) aggiunge una seconda protezione: impedisce periodi sovrapposti sullo stesso PDP **tra istanze diverse**
+* Il vincolo di esclusione `ex_clienti_no_overlap_stesso_pdp` (su `pdp_id, periodo`) aggiunge una seconda protezione: impedisce periodi sovrapposti sullo stesso PDP **tra istanze diverse**. Prima del vincolo parla un controllo che dice quale cliente occupa il punto (`E_PDP_OCCUPATO`)
 * Per le istanze fittizie (senza PDP) la stessa protezione la dà la regola «un cliente per soggetto, servizio e azienda» (sotto, [Un cliente manuale per soggetto, servizio e azienda](#un-cliente-manuale-per-soggetto-servizio-e-azienda)): il UNIQUE sul billing account non basta, perché ogni creazione manuale fa un'istanza e un billing account nuovi
 
 ---

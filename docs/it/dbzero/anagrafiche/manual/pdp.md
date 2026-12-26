@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.pdp`
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -68,7 +68,7 @@ oggi in poi.
 
 Se un PDP ha un cliente non lo dice lo stato: lo dicono le righe di `clienti` con quel PDP e il loro
 periodo, il giorno che si chiede. Due clienti sullo stesso PDP non si sovrappongono
-(`ex_clienti_no_overlap_stesso_pdp`). `anagrafiche.fn_check_pdp_occupato` risponde se il PDP è occupato,
+(`E_PDP_OCCUPATO`, e il vincolo `ex_clienti_no_overlap_stesso_pdp`). `anagrafiche.fn_check_pdp_occupato` risponde se il PDP è occupato,
 anche da un cliente di un'altra azienda; `anagrafiche.fn_cliente_del_pdp` risponde quale cliente, fra quelli
 che chi chiede vede. Un'attivazione o una chiusura con data futura valgono dal loro giorno, senza che
 nessuno riscriva niente. Il PDP sulla riga del cliente è la copia di quello della sua istanza.

@@ -143,7 +143,9 @@ conferma: chiude il legame e sistema i suoi prezzi nella stessa operazione. Serv
 listini.
 
 I prezzi nei listini di un'altra azienda fermano la chiusura: chi non li vede legge solo che la modifica non è possibile dal suo
-profilo (`E_MODIFICA_RISERVATA_AMMINISTRATORE`), senza sapere quanti sono.
+profilo (`E_MODIFICA_RISERVATA_AMMINISTRATORE`), senza sapere quanti sono. La fa il `SUPER_ADMIN`: anche quando ha scelto
+un'azienda di lavoro, l'avviso conta i prezzi di tutte, l'elenco dice di quale azienda è ogni prezzo, e la conferma li chiude
+tutti insieme.
 
 **Allungare un legame** (togliere una fine futura, o spostarla in avanti) porta con sé i suoi prezzi: in ogni listino
 i prezzi di quel componente arrivano alla stessa fine del legame, senza chiedere conferma. Altrimenti il componente

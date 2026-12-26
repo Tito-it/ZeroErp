@@ -35,7 +35,7 @@ IS 'Check: un cliente occupa il punto di prelievo nel giorno dato, cioe'' il suo
 [data_attivazione, data_chiusura] lo contiene. E'' la misura di ex_clienti_no_overlap_stesso_pdp.
 Annullati e pre-contrattuali non hanno periodo; un sospeso occupa. SECURITY DEFINER: il PDP e''
 fisico, e lo occupa anche il cliente di un''altra azienda, che la RLS nasconderebbe. Quale
-cliente lo dice anagrafiche.fn_cliente_del_pdp.';
+cliente lo dice anagrafiche.fn_cliente_del_pdp. Se il cliente è di un''altra azienda, che il punto sia occupato è riservato: chi lo porta in un motivo passa da script.fn_motivo_fuori_perimetro, come anagrafiche.fn_guard_pdp_libero_nel_periodo.';
 ```
 
 </div>

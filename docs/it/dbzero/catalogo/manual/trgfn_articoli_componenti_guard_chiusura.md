@@ -98,7 +98,8 @@ stessa coppia non si sovrappongano lo garantisce il vincolo `uq_articoli_compone
   ammessa.
 * `E_BOM_CHIUSURA_PRIMA_DEI_PREZZI` — campo `valido_al`: un prezzo bundle comincia dopo la fine.
 * `E_MODIFICA_RISERVATA_AMMINISTRATORE` — campo `valido_al`: prezzi in listini di aziende che chi chiude non vede; il motivo completo,
-  `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`, lo leggono il SUPER_ADMIN che ha scelto un'azienda di lavoro e i processi.
+  `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`, lo leggono solo i processi: il `SUPER_ADMIN`
+  vede i prezzi di tutte le aziende, e riceve l'avviso.
 * `E_BOM_CHIUSURA_CON_PREZZI` — campo `valido_al`: l'avviso, coi numeri; bersaglio il kit.
 
 ---
