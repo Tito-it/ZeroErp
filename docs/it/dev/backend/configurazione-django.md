@@ -58,16 +58,10 @@ lancia è nel play-book, §11. ⛔ Non `createsuperuser`: crea solo la credenzia
 
 ### Rate limiting — file `http {}` (una tantum)
 
-Le zone vanno nel contesto `http`, quindi fuori dal vhost:
+Le zone vanno nel contesto `http`, quindi fuori dal vhost. Il file è versionato:
 
-```nginx
-# /etc/nginx/conf.d/zeroerp-ratelimit.conf
-# Chiave: IP del client. Dietro NAT aziendale piu' utenti condividono l'IP:
-# per questo la zona "api" e' larga e quella "auth" stretta ma con burst.
-limit_req_zone $binary_remote_addr zone=zeroerp_auth:10m rate=10r/m;
-limit_req_zone $binary_remote_addr zone=zeroerp_api:10m  rate=20r/s;
-limit_req_status 429;
-limit_req_log_level warn;
+```bash
+sudo cp backend/deploy/nginx/zeroerp-ratelimit.conf /etc/nginx/conf.d/
 ```
 
 Nel vhost (blocco completo piu' sotto): le `location ~` di autenticazione con
@@ -186,6 +180,7 @@ fanno, non i valori.
 | `DJANGO_TRUSTED_PROXY_COUNT` | ✅ | quanti proxy fidati stanno davanti al backend (Nginx = `1`). Decide di quale `X-Forwarded-For` fidarsi: sbagliato è un difetto **muto** in tutti e due i versi. Si aggiorna se la catena cambia |
 | `FRONTEND_URL` | ✅ | base dei link nelle email (invito, reset, attivazione): l'ingresso Nginx. Sbagliato non dà errore, manda link rotti |
 | `DJANGO_DEBUG` | | default **spento** |
+| `DJANGO_SECURE_HSTS_SECONDS` | ✅ con `DEBUG=0` | HSTS in secondi, senza default: `0` con un certificato auto-firmato; in produzione `300`, poi `31536000` (sotto, «Settings Django») |
 | `DJANGO_ALLOWED_HOSTS` | | host ammessi, separati da virgola: IP **e** nome MagicDNS di Tailscale, perché Nginx passa a Django il nome che il browser ha usato |
 | `DJANGO_API_DOCS_ENABLED` | | Swagger/OpenAPI (`/api/docs/`, `/api/schema/`); segue `DEBUG` salvo scelta esplicita |
 | `DJANGO_API_EXPOSE_TECHNICAL_DETAILS` | | dettaglio tecnico nell'envelope di errore: vedi [error-handling-api](../../backend/core/manual/error-handling-api.md). Solo sviluppo |
@@ -204,6 +199,7 @@ Un esempio per `backend-dev` (i segreti restano segnaposto):
 DJANGO_SECRET_KEY="<generata>"
 DJANGO_FIELD_ENCRYPTION_KEYS="<generata>"
 DJANGO_DEBUG=0
+DJANGO_SECURE_HSTS_SECONDS=0
 DJANGO_API_DOCS_ENABLED=1
 DJANGO_ALLOWED_HOSTS="backend-dev,backend-dev.tailXXXX.ts.net,localhost,127.0.0.1,192.168.X.8,<ts-backend>"
 DJANGO_TRUSTED_PROXY_COUNT=1
@@ -279,6 +275,11 @@ si scrivono a mano: i template sono in `backend/deploy/systemd/` e li installa
 
 ## 🌐 Nginx (vhost)
 
+> **Produzione**: il vhost è un file del repository,
+> `backend/deploy/nginx/zeroerp-produzione.conf` (build statica, CSP stretta). Come si
+> installa: [Installazione](/installazione), «Andare in produzione». Quello qui sotto è
+> di **sviluppo**, con Vite, e in produzione non si copia.
+
 **File:** `/etc/nginx/sites-available/zeroerp` → link in `sites-enabled`.
 Le zone del rate limiting stanno in `/etc/nginx/conf.d/zeroerp-ratelimit.conf`
 (sopra, «Rate limiting»).
@@ -313,8 +314,7 @@ server {
     # `script-src 'unsafe-inline'` e `connect-src wss:`. ⛔ Le due politiche
     # differiscono SOLO in quei due punti: chi ne cambia una cambia l'altra.
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
-    # PRODUZIONE (build statica), al posto della riga sopra:
-    # add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    # Quella di produzione sta in backend/deploy/nginx/zeroerp-produzione.conf.
     #
     # Perche' ogni voce: `style-src 'unsafe-inline'` per gli <style> che
     # PrimeVue inietta a runtime; `frame-src blob:` per l'anteprima PDF
@@ -378,8 +378,7 @@ server {
     # websocket dell'HMR compreso (il client lo apre sulla porta della pagina,
     # cioe' questa: nessuna porta scritta in vite.config.js).
     # Niente limit_req: al primo caricamento Vite serve centinaia di moduli.
-    # PRODUZIONE: al posto di questo blocco, la build statica —
-    #   location / { root /var/www/zeroerp/frontend; try_files $uri $uri/ /index.html; }
+    # PRODUZIONE: la build statica (zeroerp-produzione.conf).
     # La catena davanti a Django (/api/) e' la stessa nei due casi: Nginx, 1 proxy.
     location / {
         proxy_pass http://127.0.0.1:5173;

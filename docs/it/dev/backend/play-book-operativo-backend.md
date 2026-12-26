@@ -217,7 +217,8 @@ Si avvia dopo le migrazioni (§11).
 
 ## 9) Nginx (HTTPS self‑signed + redirect)
 
-Il vhost completo, commentato, è in [Configurazione Django](configurazione-django.md),
+Per una macchina di **produzione** il vhost è `backend/deploy/nginx/zeroerp-produzione.conf`
+([Installazione](/installazione), «Andare in produzione»). Per il server di sviluppo il vhost completo, commentato, è in [Configurazione Django](configurazione-django.md),
 «Nginx (vhost)»: si copia da lì in `/etc/nginx/sites-available/zeroerp`,
 sostituendo `server_name`. Qui certificato, zone del rate limiting e
 abilitazione.
@@ -227,12 +228,7 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 365 \
   -keyout /etc/ssl/private/backend-dev.key \
   -out /etc/ssl/certs/backend-dev.crt \
   -subj "/CN=${TAIL_NAME}"
-cat > /etc/nginx/conf.d/zeroerp-ratelimit.conf <<'EOF'
-limit_req_zone $binary_remote_addr zone=zeroerp_auth:10m rate=10r/m;
-limit_req_zone $binary_remote_addr zone=zeroerp_api:10m  rate=20r/s;
-limit_req_status 429;
-limit_req_log_level warn;
-EOF
+cp ${APP_DIR}/backend/deploy/nginx/zeroerp-{ratelimit,log}.conf /etc/nginx/conf.d/
 # ⚠️ ora /etc/nginx/sites-available/zeroerp dal vhost di configurazione-django.md
 ln -sf /etc/nginx/sites-available/zeroerp /etc/nginx/sites-enabled/zeroerp
 rm -f /etc/nginx/sites-enabled/default    # altrimenti risponde lui agli host non elencati

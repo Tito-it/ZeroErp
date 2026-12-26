@@ -311,12 +311,7 @@ mkdir -p /var/www/ZeroErp/demo
 cp -r /home/tid/demo-dist/. /var/www/ZeroErp/demo/
 chmod -R a+rX /var/www/ZeroErp
 
-cat > /etc/nginx/conf.d/zeroerp-ratelimit.conf <<'E'
-limit_req_zone $binary_remote_addr zone=zeroerp_auth:10m rate=10r/m;
-limit_req_zone $binary_remote_addr zone=zeroerp_api:10m  rate=20r/s;
-limit_req_status 429;
-limit_req_log_level warn;
-E
+cp /home/tid/apps/ZeroErp/backend/deploy/nginx/zeroerp-{ratelimit,log}.conf /etc/nginx/conf.d/
 cp /home/tid/apps/ZeroErp/zeroerp-demo.conf /etc/nginx/sites-available/
 ln -sf /etc/nginx/sites-available/zeroerp-demo.conf /etc/nginx/sites-enabled/
 rm -f /etc/nginx/sites-enabled/default
