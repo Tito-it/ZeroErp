@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_titoli_iva_non_ammessi_conta`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -27,10 +27,11 @@ che una natura di dettaglio non ammette. Risponde solo il numero, e gira sopra l
 Gira coi privilegi del proprietario e conta le righe di `anagrafiche.fn_titoli_iva_non_ammessi`, che così vede
 anche i titoli presentati agli emittenti fuori dal perimetro di chi agisce. Non restituisce identificativi né
 dati dei titoli: il cambio di natura confronta questo numero con quanti titoli vede chi agisce, e la differenza
-diventa il rifiuto `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`, che dice quanti sono e non quali.
+ferma il cambio. Quanti sono lo legge solo il SUPER_ADMIN (`E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`); gli altri ricevono
+il motivo generico di [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro).
 
-Con la natura assente conta ogni titolo in vigore: il cambio di natura la usa così quando la natura si toglie, e
-un solo titolo, visibile o no, basta a fermarlo.
+Con la natura assente conta ogni titolo in vigore. Il cambio di natura non arriva a chiederlo: una natura scritta non
+si toglie, e quel motivo esce da solo, prima dei titoli.
 
 ---
 

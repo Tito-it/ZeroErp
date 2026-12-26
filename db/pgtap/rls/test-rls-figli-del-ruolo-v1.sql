@@ -5,7 +5,7 @@
 -- pgTAP test FUNZIONALE RLS — contatti, indirizzi e conti seguono il ruolo cliente
 --   anagrafiche.contatti, anagrafiche.indirizzi, anagrafiche.soggetti_ruoli_conti_bancari
 --   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.13 (S-5; D-VS-3, D-VS-11, D-VS-12).
---   ChangeSet: 20261226-01 … -19.
+--   ChangeSet: 20261226-01 … -19; il 18 conta come dal 20261226-44.
 --
 -- ⭐ LA REGOLA. I figli del ruolo CLIENTE li vede e li scrive chi vede un suo billing
 --   account; quelli degli altri ruoli, e i contatti del solo soggetto, li vede ogni
@@ -322,11 +322,8 @@ SELECT lives_ok(
 -- 18-19 I guard che contano i figli di ogni azienda
 -- ============================================================
 SELECT is(
-    -- Quelli del gestore A li vede: la differenza e' l'indirizzo che non vede.
-    (SELECT c.quanti - (SELECT count(*) FROM anagrafiche.indirizzi i JOIN _ruoli g USING (soggetto_ruolo_id)
-                         WHERE g.soggetto_id = r.soggetto_id
-                           AND NOT anagrafiche.fn_tipo_indirizzo_ammesso_per_natura(
-                                   n.id, i.tipo_indirizzo_id, script.fn_data_operativa()))
+    -- La riga dei ruoli che chi agisce non vede: quelli del gestore, che A vede, non ci sono.
+    (SELECT c.quanti
        FROM _ruoli r,
             LATERAL (SELECT n.id FROM config.tipi_soggetto_dettaglio n
                       WHERE NOT anagrafiche.fn_tipo_indirizzo_ammesso_per_natura(
@@ -334,8 +331,8 @@ SELECT is(
                                 script.fn_data_operativa())
                       ORDER BY n.id LIMIT 1) n,
             LATERAL anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta(r.soggetto_id, n.id) c
-      WHERE r.chi = 'solo_b'),
-    1::bigint,
+      WHERE r.chi = 'solo_b' AND NOT c.visibile),
+    1,
     '18. da A il cambio di natura conta anche l''indirizzo del ruolo cliente di B');
 
 -- Si tolgono, da A, i contatti del soggetto e del gestore: resta quello del ruolo di B.

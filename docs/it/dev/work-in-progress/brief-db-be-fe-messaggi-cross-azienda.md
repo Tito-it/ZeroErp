@@ -2,12 +2,13 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte: DB**, col censimento di §3. Aperto, non iniziato.
+**Riparte: DB**, col censimento di §3. Aperto, non iniziato. Il codice comune e la sede unica (§4) sono applicati, col primo
+caso: `brief-be-fe-db-verifica-sicurezza-2026-12` §6.15 (2026-12-26).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | DB | il censimento: ogni rifiuto giudicato contro la regola | §3 | — |
-| 2 | Tid | conferma l'elenco dei rifiuti da cambiare, e il codice comune | §3, §4 | 1 |
+| 2 | Tid | conferma l'elenco dei rifiuti da cambiare | §3, §4 | 1 |
 | 3 | DB | l'allineamento, coi pgTAP | §4 | 2 |
 | 4 | BE/FE | policy, ripieghi e frasi a video; il censimento dei messaggi scritti fuori dal DB | §5 | 3 per le frasi; il censimento può partire subito |
 | 5 | Tid | archiviazione | — | 3, 4 |
@@ -49,8 +50,9 @@ funzioni `SECURITY DEFINER`. **Non è un elenco completo.**
 | `E_SOGGETTO_RUOLI_ACCESI` | quanti e quali ruoli accesi, anche di aziende che chi agisce non vede |
 | `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE` | quanti prezzi ci sono in listini che non può vedere |
 | `E_UOM_CHIUSURA_CON_LISTINI_ATTIVI` | idem, e da quale data |
+| `E_CAMBIO_NATURA_CON_DOCUMENTI` | il tipo del primo documento del soggetto, anche se è di un'azienda che chi agisce non vede (`anagrafiche.fn_soggetto_primo_documento` cerca in tutte) |
 
-I due di `fn_check_cambio_natura_soggetto` sono D-VS-14, nell'altro brief.
+Gli altri due di `fn_check_cambio_natura_soggetto`, titoli IVA e indirizzi, sono D-VS-14, nell'altro brief.
 
 **Come si trovano gli altri.** La parola nel messaggio non basta: un rifiuto può contare righe di altre aziende senza dirlo.
 Si parte dalle funzioni che leggono sopra la sicurezza di riga (`SECURITY DEFINER`, e le trigger function che chiamano) e
@@ -64,7 +66,12 @@ codice rientra se il dato indicato è fuori dal perimetro di chi agisce.
 
 ## 4. L'allineamento lato DB
 
-Proposta, da confermare al passo 2:
+**Costruito il 2026-12-26** col primo caso (D-VS-14, `20261226-43`): `script.fn_motivo_fuori_perimetro` riceve il motivo completo e
+lo rende intero al SUPER_ADMIN e ai processi, generico agli altri; il codice è `E_MODIFICA_RISERVATA_AMMINISTRATORE`, la chiave
+`common.azione_reason.riservata_amministratore`. Un rifiuto da allineare le passa il suo motivo. Il motivo vero oggi non resta nel
+log (terzo punto qui sotto): se serve, si decide al passo 2.
+
+Era la proposta:
 
 * **Un codice solo e neutro** per tutti i rifiuti di questo tipo. Il codice arriva al client: un nome come
   `…_ALTRI_EMITTENTI` dice già ciò che la frase tace.

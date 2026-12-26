@@ -342,12 +342,16 @@ e il guard sul soggetto solleva il primo:
   e il soggetto compare già in un documento, in qualunque ruolo;
 * la partita IVA è compilata e la natura nuova non ne ha;
 * un flag del regime PA è acceso e la natura nuova non lo ammette;
-* ci sono titoli IVA vigenti che la natura nuova non ammette, compresi quelli presentati ad
-  altri emittenti, che chi agisce non vede;
+* ci sono titoli IVA vigenti che la natura nuova non ammette;
 * ci sono dati societari e la natura nuova li vieta;
 * ci sono indirizzi, del soggetto o dei suoi ruoli, di un tipo che la natura nuova non ammette;
 * il soggetto ha un ruolo, acceso o spento, che la natura nuova non ammette
   (`E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`): la ditta individuale che è reseller non diventa privato.
+
+Titoli e indirizzi di un'altra azienda, che chi agisce non vede, fermano il cambio allo stesso modo, ma con un
+motivo generico: la modifica non è possibile dal suo profilo, e la chiede a un amministratore
+(`E_MODIFICA_RISERVATA_AMMINISTRATORE`). Il SUPER_ADMIN legge il motivo completo. La regola è in
+[Architettura permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) §6.5.
 
 **Il cambio non pulisce niente**: chi cambia natura toglie prima ciò che la natura nuova non
 ammette, oppure lo corregge nello stesso salvataggio (la partita IVA e i flag della riga si

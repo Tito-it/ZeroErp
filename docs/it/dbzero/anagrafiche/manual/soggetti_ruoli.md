@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti_ruoli`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -69,7 +69,7 @@ trigger non si scrive a mano.
 * **Il ruolo deve avere i suoi indirizzi obbligatori** alla conferma della transazione
   (`anagrafiche.trgfn_soggetti_ruoli_guard_indirizzi_required`): il requisito lo dice il tipo di ruolo, sulla
   natura del soggetto, e quando la natura cambia lo ricontrolla
-  `anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli`.
+  `anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli`, sui ruoli che chi agisce vede.
 
 ---
 

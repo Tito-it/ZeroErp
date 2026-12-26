@@ -1113,7 +1113,7 @@ id,lista_id,codice,etichetta,etichetta_estesa,campo_sorgente,tipo_colonna,tipo_d
 1117,107,drift,Aggiornamento,Versioni del preset uscite dopo quella da cui l'edizione deriva,versioni_indietro,informazione,numeric,NULL,180,50,right,NULL,NULL,t,t,t,f,f,t,2026-10-31 00:00:00,SEED,amministrazione.definizioni_workflow.col_drift,50,VISTA,f
 1118,107,descrizione,Descrizione,Descrizione dell'edizione,descrizione,informazione,string,NULL,220,60,left,NULL,NULL,f,f,t,t,f,t,2026-10-31 00:00:00,SEED,amministrazione.definizioni_workflow.col_descrizione,50,VISTA,f
 1119,107,azioni,Azioni,NULL,NULL,azione,string,NULL,70,999,center,NULL,99,f,f,f,f,f,t,2026-10-31 00:00:00,SEED,common.col_azioni,50,VISTA,f
-1120,108,code,Codice,Codice del parametro,code,identificatore,string,NULL,220,10,left,NULL,NULL,t,t,t,t,f,t,2026-10-31 00:00:00,SEED,config.impostazioni.col_code,50,VISTA,f
+1120,108,code,Codice,Codice del parametro,code,identificatore,string,NULL,420,10,left,NULL,NULL,t,t,t,t,f,t,2026-10-31 00:00:00,SEED,config.impostazioni.col_code,50,VISTA,f
 1121,108,description,Descrizione,Descrizione del parametro,description,informazione,string,NULL,250,20,left,NULL,NULL,f,t,t,t,f,t,2026-10-31 00:00:00,SEED,config.impostazioni.col_description,50,VISTA,f
 1122,108,default_value,Default,Valore di default del parametro,default_value,informazione,string,NULL,130,30,left,NULL,NULL,f,f,t,f,f,t,2026-10-31 00:00:00,SEED,config.impostazioni.col_default,50,VISTA,f
 1123,108,emittente_value,Emittente,Valore scritto per l'emittente,emittente_value,informazione,string,NULL,130,40,left,NULL,NULL,f,f,t,f,f,t,2026-10-31 00:00:00,SEED,config.impostazioni.col_emittente,50,VISTA,f

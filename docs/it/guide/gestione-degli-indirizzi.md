@@ -430,8 +430,10 @@ e il controllo. Ciò che il form propone come obbligatorio è ciò che il salvat
   rifiuto; se nessuna riga obbligatoria lo chiedeva, passa (il titolare non si cambia,
   [R10](#r10-un-indirizzo-resta-del-suo-titolare); lo stesso controllo vale per la porta di manutenzione, l'unica
   che lo sposta);
-* quando cambia la natura del soggetto: si giudicano il soggetto e tutti i suoi ruoli, perché la natura nuova
-  può chiedere un tipo che quella di prima non chiedeva.
+* quando cambia la natura del soggetto: si giudicano il soggetto e i suoi ruoli **che chi agisce vede**, perché la
+  natura nuova può chiedere un tipo che quella di prima non chiedeva. Se l'indirizzo manca al cliente di un'altra
+  azienda, il cambio passa e non dice niente: lo completa chi gestisce quel cliente. Un processo, che non ha una
+  veste, li giudica tutti.
 
 **Chi può.** Creare un soggetto o un ruolo scrive anche i suoi indirizzi, quindi chiede `TUTTO`
 sull'indirizzo oltre che sul padre, sempre. Il cambio di natura lo chiede quando porta indirizzi.
@@ -451,7 +453,7 @@ vietava: l'operatore non lo può aggiungere prima del cambio, e il cambio da sol
 indirizzi che la natura nuova chiede si danno **nello stesso salvataggio** del cambio, e si scrivono dopo la natura.
 Quali sono lo dice [`fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli`](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli):
 dato il soggetto e la natura proposta, gli indirizzi obbligatori che mancherebbero, prima sul soggetto e poi su ogni
-suo ruolo, ognuno col suo ripiego. È la stessa domanda che si fanno i due controlli
+suo ruolo che chi agisce vede, ognuno col suo ripiego. È la stessa domanda che si fanno i due controlli
 ([`fn_indirizzi_obbligatori_mancanti_soggetto`](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_mancanti_soggetto),
 [`fn_indirizzi_obbligatori_mancanti_ruolo`](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_mancanti_ruolo)):
 ciò che il form chiede è ciò che il salvataggio pretende. Gli indirizzi che la natura nuova **vieta**, invece, si
@@ -596,7 +598,7 @@ Le helper di lettura storica:
 | [`trgfn_soggetti_guard_indirizzi_required`](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_indirizzi_required) | `soggetti` | Il soggetto scritto ha i suoi obbligatori, a fine transazione (R9) |
 | [`trgfn_indirizzi_guard_obbligatori_ruolo`](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_guard_obbligatori_ruolo) | `indirizzi` | Cancellato o cambiato un indirizzo, il ruolo di prima ha ancora i suoi obbligatori (R9) |
 | [`trgfn_indirizzi_soggetti_guard_obbligatori_soggetto`](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_soggetti_guard_obbligatori_soggetto) | `indirizzi_soggetti` | Cancellato o cambiato un indirizzo, il soggetto di prima ha ancora i suoi obbligatori (R9) |
-| [`trgfn_soggetti_guard_obbligatori_ruoli`](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_obbligatori_ruoli) | `soggetti` | Cambiata la natura, ogni ruolo del soggetto ha i suoi obbligatori (R9) |
+| [`trgfn_soggetti_guard_obbligatori_ruoli`](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_obbligatori_ruoli) | `soggetti` | Cambiata la natura, ogni ruolo del soggetto che chi agisce vede ha i suoi obbligatori (R9) |
 | `script.trgfn_lock_columns` (lucchetto di colonna, dal registro) | `indirizzi`, `indirizzi_soggetti` | Il titolare dell'indirizzo non cambia (R10) |
 | [`trgfn_indirizzi_guard_forma_libera`](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_guard_forma_libera)                           | `indirizzi`, `indirizzi_soggetti` | La forma dell'indirizzo libero, decisa dallo stato (R3). Gira dopo la normalizzazione |
 | [`trgfn_indirizzi_dettaglio_protect_update`](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_dettaglio_protect_update)               | `indirizzi_dettaglio`             | Blocca modifica manuale di `stradario_id` (R4)               |
