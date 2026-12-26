@@ -6707,6 +6707,7 @@
     "colonne_nuove_disponibili": "Personalizza colonne — {n} nuove disponibili",
     "colonna_obbligatoria": "Colonna obbligatoria, sempre visibile.",
     "larghezza_tooltip": "Larghezza colonna in pixel. Vuoto = usa il default.",
+    "ridimensiona_tooltip": "Trascina per cambiare la larghezza, doppio clic per adattarla al contenuto.",
     "sposta_su": "Sposta in alto",
     "sposta_giu": "Sposta in basso",
     "tag_sensibile": "Sensibile",
