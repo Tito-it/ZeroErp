@@ -4019,7 +4019,7 @@
       "gruppo_escludi_esito": "Tolti dal giro {n} documenti: {fatture} bozze cancellate, {riaperti} documenti tornati da emettere.",
       "gruppo_escludi_n": "Togli dal giro ({n})",
       "gruppo_escludi_testo_n": "I {n} documenti selezionati escono da questo giro: il lotto potrà ripartire con quelli che restano. Tornano in competenza con la loro anomalia e si fatturano in un giro successivo.",
-      "gruppo_escludi_parziale": "Tolti dal giro {ok} documenti su {totale}. I restanti non sono passati: {motivo}",
+      "gruppo_escludi_non_usciti": "Documenti rimasti nel giro: {ko} su {totale}. Motivo: {motivo}",
       "gruppo_commesse_multi_tooltip": "Questo documento alimenta più di una commessa: non ce n’è una sola da aprire."
     },
     "numerazione_data": {

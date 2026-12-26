@@ -3560,6 +3560,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "lotto_id": int(payload["lotto_id"]),
             "gruppo_escluso": str(payload["gruppo_escluso"]),
             "fatture_cancellate": int(payload.get("fatture_cancellate") or 0),
+            "fatture_conservate": int(payload.get("fatture_conservate") or 0),
             "attivita_riemesse": int(payload.get("attivita_riemesse") or 0),
             # ⚠️ `list(...)` e non il valore com'e': psycopg adatta il jsonb a
             #    liste Python, ma un `null` a catalogo diventerebbe `None` e il

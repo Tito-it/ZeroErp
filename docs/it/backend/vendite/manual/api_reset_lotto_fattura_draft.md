@@ -73,11 +73,11 @@ View `ApiResetLottoFatturaDraft` → `fn_elimina_fattura_da_lotto`
   validi; `motivo` non testo.
 - `200` **anche quando falliscono tutti** — è un report:
   `{ "esito", "totale", "ok", "usciti": [ {lotto_id, gruppo_escluso,
-  fatture_cancellate, attivita_riemesse, gruppi_riaperti, …} ], "falliti": [
+  fatture_cancellate, fatture_conservate, attivita_riemesse, gruppi_riaperti, …} ], "falliti": [
   {gruppo_key, codice, messaggio} ] }`. ⚠️ Una bozza può coprire più documenti:
   `gruppi_riaperti` nomina gli altri documenti tornati «da emettere».
-  ⚠️ `fatture_cancellate` non conta la bozza recuperata e già stampata, che esce dal lotto vuota: il consuntivo
-  della funzione DB non la dichiara.
+  ⚠️ La bozza recuperata e già stampata non si cancella: esce dal lotto vuota e si conta in `fatture_conservate`.
+  `fatture_cancellate: 0` con `fatture_conservate: 1` è un'uscita riuscita.
 - Il verdetto è di `script.fn_check_documento_escludibile_da_giro` (stessa sede del
   pulsante spento in `segnalazioni/rows/`); i codici per riga distinguono, p.es.,
   `E_LOTTO_DOC_GIA_USCITO` da `E_LOTTO_DOC_NON_IN_ERRORE`.

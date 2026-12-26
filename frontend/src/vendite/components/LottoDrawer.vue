@@ -719,6 +719,7 @@ const {
   // sede sola, condivisa col kebab della lista); qui si rende soltanto.
   numeraDialog,
   confermaNumera,
+  testoEsclusione,
 } = useLottoAzioni({
   onDone: async () => {
     await reloadAll()
@@ -1092,8 +1093,9 @@ function apriEsclusione(row) {
   }
 }
 
-// Scopo: esegue l'uscita e RACCONTA il consuntivo — quante bozze sono state
-//        cancellate e quanti documenti sono tornati in coda. ⛔ Non è
+// Scopo: esegue l'uscita e RACCONTA il consuntivo (`testoEsclusione`) — quante
+//        bozze sono state cancellate, quante fatture sono uscite vuote e quanti
+//        documenti sono tornati in coda. ⛔ Non è
 //        decorazione: sono le due conseguenze che l'operatore non si aspetta, e
 //        chi non le mostra le nasconde.
 async function confermaEsclusione() {
@@ -1120,25 +1122,10 @@ async function confermaEsclusione() {
     //    pagina dichiara — non le vedrebbe mai: resterebbero spuntate e
     //    invisibili, contate dal pulsante.
     selezioneDocumenti.tieniSolo(falliti.map((f) => f.gruppo_key))
-    // ⚠️ Il MOTIVO del primo rifiuto, non un «alcuni non sono passati»: il
-    //    codice per riga esiste apposta, e su una selezione omogenea è il
-    //    motivo di tutte.
-    notify.warn(t('vendite.lotti.gruppo_escludi_parziale', {
-      ok: res?.ok ?? 0,
-      totale: res?.totale ?? 0,
-      motivo: falliti[0]?.messaggio || falliti[0]?.codice || '',
-    }))
+    notify.warn(testoEsclusione(res))
   } else {
     selezioneDocumenti.azzera()
-    notify.success(t('vendite.lotti.gruppo_escludi_esito', {
-      n: res?.ok ?? 0,
-      // ⚠️ Le bozze si SOMMANO e i documenti NO, e la differenza è di merito:
-      //    una bozza la cancella una sola uscita — la seconda che la tocca ne
-      //    trova zero — mentre lo STESSO documento può essere nominato
-      //    «riaperto» da due uscite diverse della stessa corsa.
-      fatture: (res?.usciti ?? []).reduce((tot, u) => tot + (u.fatture_cancellate ?? 0), 0),
-      riaperti: contaRiaperti(res?.usciti ?? []).length,
-    }))
+    notify.success(testoEsclusione(res))
   }
   // ⚠️ Si ricarica TUTTO e non la sola scheda: l'uscita cambia il riepilogo
   //    delle segnalazioni (il lotto può essere ripartito) e può aver cancellato
@@ -1160,32 +1147,6 @@ function bersaglioCommessa(row) {
   return row.commessa_id
     ? [{ type: BERSAGLIO_TIPI.COMMESSA, id: row.commessa_id }]
     : []
-}
-
-// Scopo: ⭐ I DOCUMENTI CHE TORNANO DAVVERO «DA EMETTERE» dopo una corsa di
-//        uscite — l'insieme, non la somma dei conteggi per riga.
-//
-// 🔴 Sommare `n_gruppi_riaperti` mente in due modi, ed è il difetto che questa
-//    funzione chiude. Due documenti che condividono una bozza si nominano A
-//    VICENDA come trascinati: togliendoli ENTRAMBI nella stessa corsa la somma
-//    dice «2 documenti tornati da emettere» mentre in coda non ne torna
-//    NESSUNO — sono usciti tutti e due. E lo stesso terzo documento trascinato
-//    da due uscite diverse verrebbe contato due volte.
-// ⚠️ Nessun errore, solo un numero più grande del vero in un messaggio che
-//    l'operatore usa per decidere se il mese è a posto.
-//
-// ⭐ È ANCHE LA RAGIONE PER CUI IL BACKEND MANDA LE CHIAVI e non solo il
-//    conteggio: un numero da solo non si può né deduplicare né sottrarre. Le
-//    chiavi arrivano perché la conferma possa NOMINARE i trascinati; questo è
-//    il secondo consumatore della stessa scelta.
-function contaRiaperti(usciti) {
-  const usciteDelGiro = new Set(usciti.map((u) => u.gruppo_escluso))
-  const riaperti = new Set()
-  usciti.forEach((u) => (u.gruppi_riaperti ?? []).forEach((chiave) => {
-    // Chi è uscito lui stesso non «torna da emettere»: è fuori dal giro.
-    if (!usciteDelGiro.has(chiave)) riaperti.add(chiave)
-  }))
-  return [...riaperti]
 }
 
 // Scopo: chi ha tolto il documento dal giro, quando e perché — in una riga.

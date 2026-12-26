@@ -19,6 +19,11 @@
 //   7) senza `ristampabile` niente ristampa, qualunque sia il codice dello stato
 //   8) esito di annulla e riporta in lavorazione: le fatture conservate si
 //      dicono, ciascuno con la sua frase; senza, il messaggio di sempre
+//   9) «togli dal giro»: bozze e conservate sommate sulle uscite, i documenti
+//      riaperti contati una volta e mai se sono usciti anche loro
+//  10) senza conservate la frase in più non c'è
+//  11) esito parziale: il consuntivo delle uscite E il motivo del primo rifiuto
+//  12) tutti rifiutati: solo il motivo, nessun consuntivo a zero
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi } from 'vitest'
@@ -114,5 +119,49 @@ describe('useLottoAzioni — le fatture che il reset non elimina', () => {
       .toContain(`vendite.lotti.${chiave}_conservate {"n":2}`)
     expect(await messaggio({ deleted_fatture: 1, fatture_conservate: 0 }))
       .not.toContain('_conservate')
+  })
+})
+
+describe('useLottoAzioni.testoEsclusione — il consuntivo di «togli dal giro»', () => {
+  const { testoEsclusione } = useLottoAzioni()
+  const uscita = (gruppo, campi) => ({
+    gruppo_escluso: gruppo, fatture_cancellate: 0, fatture_conservate: 0, gruppi_riaperti: [], ...campi,
+  })
+  const rifiuto = { gruppo_key: 'KO:1', codice: 'E_LOTTO_DOC_NON_IN_ERRORE', messaggio: 'Non è in errore.' }
+
+  it('9) somma bozze e conservate; i riaperti si contano una volta', () => {
+    const testo = testoEsclusione({
+      ok: 2,
+      totale: 2,
+      falliti: [],
+      usciti: [
+        uscita('A', { fatture_cancellate: 1, fatture_conservate: 1, gruppi_riaperti: ['B', 'C'] }),
+        uscita('B', { fatture_cancellate: 1, fatture_conservate: 1, gruppi_riaperti: ['A', 'C'] }),
+      ],
+    })
+    expect(testo).toBe(
+      'vendite.lotti.gruppo_escludi_esito {"n":2,"fatture":2,"riaperti":1}'
+      + ' vendite.lotti.reset_esito_conservate {"n":2}',
+    )
+  })
+
+  it('10) senza conservate resta il solo esito', () => {
+    expect(testoEsclusione({ ok: 1, totale: 1, falliti: [], usciti: [uscita('A', { fatture_cancellate: 1 })] }))
+      .toBe('vendite.lotti.gruppo_escludi_esito {"n":1,"fatture":1,"riaperti":0}')
+  })
+
+  it('11) parziale: il consuntivo e il motivo del primo rifiuto', () => {
+    expect(testoEsclusione({
+      ok: 1, totale: 2, falliti: [rifiuto], usciti: [uscita('A', { fatture_conservate: 1 })],
+    })).toBe(
+      'vendite.lotti.gruppo_escludi_esito {"n":1,"fatture":0,"riaperti":0}'
+      + ' vendite.lotti.reset_esito_conservate {"n":1}'
+      + ' vendite.lotti.gruppo_escludi_non_usciti {"ko":1,"totale":2,"motivo":"Non è in errore."}',
+    )
+  })
+
+  it('12) tutti rifiutati: solo il motivo', () => {
+    expect(testoEsclusione({ ok: 0, totale: 1, falliti: [rifiuto], usciti: [] }))
+      .toBe('vendite.lotti.gruppo_escludi_non_usciti {"ko":1,"totale":1,"motivo":"Non è in errore."}')
   })
 })

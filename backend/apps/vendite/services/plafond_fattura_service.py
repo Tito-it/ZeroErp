@@ -405,6 +405,9 @@ class PlafondFatturaService:
     #    (`trgfn_fatture_righe_importo`), e quel rapporto sposterebbe la
     #    capofila di un centesimo dal suo movimento; al rilancio la madre
     #    vedrebbe una frazione diversa da 1 e spezzerebbe di nuovo.
+    #    ⚠️ Non vale con meno di 2 decimali di riga, ne' con un prezzo unitario
+    #    sopra i 10.000 circa (`qta` ne ha 6): difetto aperto, del database
+    #    (brief-db-be-residui-fattura-numerata §4.2).
     #    Vale per ogni segno: su una riga negativa quota e prezzo (o quota e
     #    quantita') hanno segni che si compensano. Solo a prezzo effettivo ZERO
     #    (un omaggio, uno sconto del 100%) non c'e' una quota da invertire — e'

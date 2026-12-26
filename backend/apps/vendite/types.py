@@ -512,8 +512,11 @@ class EsclusioneDocumentoDaGiroResult(TypedDict):
     gruppo_escluso: str
     # Bozze pre-fiscali cancellate. Puo' essere 0: un documento caduto al pull
     # una fattura non l'ha mai avuta, e una fattura recuperata e gia' stampata
-    # esce dal lotto vuota invece di cancellarsi (il consuntivo non la conta).
+    # esce dal lotto vuota invece di cancellarsi (`fatture_conservate`).
     fatture_cancellate: int
+    # Fatture uscite dal lotto vuote e NON cancellate: gia' stampate prima di un
+    # recupero dei numeri. 1 qui e 0 sopra e' un'operazione riuscita.
+    fatture_conservate: int
     # Attivita' di commessa tornate NON_EMESSA e quindi rifatturabili.
     attivita_riemesse: int
     # I documenti TRASCINATI dalla cancellazione della bozza condivisa: tornano

@@ -45,6 +45,7 @@ _PAYLOAD = {
     "lotto_id": 11221,
     "gruppo_escluso": "ORDINE_VENDITA:01a06ce4",
     "fatture_cancellate": 1,
+    "fatture_conservate": 2,
     "attivita_riemesse": 2,
     "gruppi_riaperti": ["ORDINE_VENDITA:01a07b75"],
     "n_gruppi_riaperti": 1,
@@ -80,6 +81,9 @@ class EscludiDocumentoDaGiroTests(TestCase):
             lotto_id=11221, gruppo_key="ORDINE_VENDITA:01a06ce4", motivo="rotto",
         )
         self.assertEqual(esito["fatture_cancellate"], 1)
+        # Le fatture uscite vuote si contano a parte: il repository ricompone
+        # il dizionario chiave per chiave, e una chiave dimenticata si perde qui.
+        self.assertEqual(esito["fatture_conservate"], 2)
         self.assertEqual(esito["attivita_riemesse"], 2)
         self.assertEqual(esito["n_gruppi_riaperti"], 1)
         # ⭐ Le CHIAVI e non solo il numero: la conferma deve poterli NOMINARE,
