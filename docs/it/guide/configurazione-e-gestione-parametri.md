@@ -291,7 +291,8 @@ La lista per la UI admin, `script.fn_list_parameters_for_user`, mostra per ogni 
 default, l'override di ciascun livello e il valore risolto, che chiede a questa funzione senza
 ricopiare la cascata. Dice anche la famiglia (`ammette_override`): dove è `false` la UI non offre
 l'override, e il valore risolto è il default. E dice se il parametro è una soglia di autorizzazione
-(`soglia_autorizzazione`): lì l'override è di chi amministra.
+(`soglia_autorizzazione`): lì l'override è di chi amministra. Solo a chi amministra dice anche per
+quanti utenti e per quante categorie cliente il parametro ha un valore loro; i nomi stanno nel drawer.
 
 > Documentazione dettagliata: [script.fn_get_parameter_full](/dbzero/script/funzioni/fn_get_parameter_full)
 
