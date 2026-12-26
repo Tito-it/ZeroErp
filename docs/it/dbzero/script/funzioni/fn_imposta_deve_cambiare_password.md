@@ -47,7 +47,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_imposta_deve_cambiare_password(p_auth_user_id integer, p_valore boolean)
-IS 'Scrive il cambio password obbligatorio della CREDENZIALE (D-7): upsert su config.credenziali, dove la riga nasce alla prima scrittura. La chiamano invito operatore, cambio password, reset e attivazione (backend). SECURITY DEFINER del PROPRIETARIO, non di un superuser, search_path bloccato: l''app su config.credenziali ha solo SELECT. Nessun guard di permesso, dichiarato: i chiamanti girano come admin, come l''utente stesso o prima del login. Credenziale inesistente -> E_CREDENZIALE_NON_TROVATA (la FK verso django.auth_user in CI non esiste). Brief: brief-db-blocco-login-per-credenziale §3.4.';
+IS 'Accende o spegne l''obbligo di cambiare la password di una credenziale: upsert su config.credenziali, dove la riga nasce alla prima scrittura; a valore invariato non scrive. La chiamano anagrafiche.fn_conferma_reset_password e il backend, dopo un cambio password e all''attivazione, per spegnerlo. Id NULL o <= 0, o valore NULL -> E_AUTH_CHIAMATA_NON_VALIDA; credenziale inesistente -> E_CREDENZIALE_NON_TROVATA. Nessun guard di permesso, dichiarato: i chiamanti girano come l''utente stesso o prima del login. L''applicazione su config.credenziali ha solo SELECT. SECURITY DEFINER del proprietario, non di un superuser, search_path bloccato.';
 ```
 
 </div>

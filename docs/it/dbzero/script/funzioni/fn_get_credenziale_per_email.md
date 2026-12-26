@@ -53,7 +53,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_credenziale_per_email(p_email text)
-IS 'Building block: la credenziale che porta questa email (la trova script.fn_get_auth_user_id_for_email: senza maiuscole, email vuota = nessuna, due credenziali = E_CREDENZIALE_EMAIL_AMBIGUA), con username e vesti. Ritorna TABLE(auth_user_id, username, vesti jsonb): zero righe se l''email non ha credenziale; una riga anche senza vesti (vesti = []). vesti = array di {ruolo_applicativo, attivo, soggetto (ragione_sociale_completa)} in ordine di id. Regola del 2 (brief-db-blocco-login-per-credenziale §17): la leggono la madre anagrafiche.fn_crea_operatore_v2 per il rifiuto E_CREDENZIALE_DA_CONFERMARE e il backend per il dialog di conferma, che cosi'' mostrano la stessa cosa. Nessun guard di permesso (Tid, 2026-09-27): il cancello e'' la porta AdminAPIView, e un guard qui cambierebbe il rifiuto della madre in E_PERMESSO_NEGATO. plpgsql e tipi espliciti perche'' nomina django.*. INVOKER, STABLE.';
+IS 'La credenziale che porta un''email, con username e vesti. La trova script.fn_get_auth_user_id_for_email: senza maiuscole, email vuota = nessuna, due credenziali = E_CREDENZIALE_EMAIL_AMBIGUA. Zero righe se l''email non ha credenziale; una riga anche senza vesti (vesti = []). vesti e'' un array di {ruolo_applicativo, attivo, soggetto (ragione sociale completa)} in ordine di id. La leggono anagrafiche.fn_guard_riuso_credenziale_confermato, per il rifiuto che chiede conferma, e il backend, per il dialogo di conferma: mostrano la stessa cosa. Nessun guard di permesso, dichiarato: il cancello e'' la porta del backend. STABLE, INVOKER.';
 ```
 
 </div>

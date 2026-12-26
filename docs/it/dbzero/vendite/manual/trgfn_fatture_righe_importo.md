@@ -1,13 +1,12 @@
 ## ⚙️ Documentazione Concettuale – Trigger `vendite.trgfn_fatture_righe_importo`
 
-> **Versione**: 2026-07-28 (brief-fix-importi-riga-fattura-zero §4.1, D1 ·
-> migration `20260728-09` funzione, `20260728-10` armamento)
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
-[vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe)
-> [script.fn_arrotonda_importo](/dbzero/script/funzioni/fn_arrotonda_importo)
-> [vendite.articolo_regole_fatturazione](/dbzero/vendite/tabelle/articolo_regole_fatturazione)
+> 👀 **Vedi anche**
+>
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — la tabella
+> * [script.fn_arrotonda_importo](/dbzero/script/funzioni/fn_arrotonda_importo) · [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) — l'arrotondamento e l'imponibile pieno
+> * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — l'arrotondamento configurabile, sul solo totale a pagare
 
 ---
 
@@ -20,12 +19,18 @@ Armato come `BEFORE INSERT OR UPDATE FOR EACH ROW`, fase `a20`:
 
 ```
 imponibile_riga = script.fn_arrotonda_importo(
-      qta × prezzo_unitario × (1 − COALESCE(sconto_percentuale,0)/100),
-      decimali,   ← vendite.fn_parametri_importo_riga(articolo, emittente, utility)
-      metodo      ← idem: la regola dell'articolo, altrimenti i parametri
-                    effettivi dell'emittente per l'utility della fattura
-  )
+      script.fn_imponibile_riga(qta, prezzo_unitario, sconto_percentuale),
+      2, 'HALF_UP')
 ```
+
+### ⭐ Sempre ai centesimi
+
+Né i parametri dell'azienda né le regole dell'articolo cambiano i decimali di una riga. L'arrotondamento
+configurabile vale solo sul **totale a pagare**, dove lo scarto si riporta sulla fattura successiva: su una
+riga i centesimi tolti uscirebbero dall'imponibile, e nessun riporto li vedrebbe.
+
+La riga non legge la configurazione, quindi non rifiuta una fattura senza utility: la ferma il ricalcolo dei
+totali (`E_CONFIG_MANCANTE`).
 
 ---
 
@@ -47,12 +52,9 @@ fatta.
 
 La prima soluzione applicata fu una `GENERATED ALWAYS AS … STORED`, che è il
 presidio più forte in assoluto — lo calcola il motore, nessuno può scriverla
-diversa. È stata **revocata** per un vincolo tecnico: una colonna generata può
-usare **solo dati della propria riga**, e non può quindi leggere
-`vendite.articolo_regole_fatturazione`, che configura decimali e metodo **per
-articolo**.
-
-Poiché `articolo_id` è una colonna della riga, un trigger ci arriva. Si perde la
+diversa. È stata **revocata** perché una colonna generata può
+usare **solo dati della propria riga**, e allora i decimali si leggevano dalle regole dell'articolo. Dal
+26-12-2026 i decimali sono fissi e quel vincolo non c'è più; il trigger resta, perché fa lo stesso lavoro. Si perde la
 garanzia del motore, ma poco: un `BEFORE INSERT OR UPDATE` scatta comunque per
 **ogni** scrittore, funzione DB o Python che sia. La differenza è teorica — un
 trigger si può disabilitare, il motore no — non pratica.
@@ -84,19 +86,7 @@ nessuno la cerca.
 
 ---
 
-### Fallback e ordine
-
-Le regole per articolo sono opzionali. Dal 21-10-2026 (brief-db-modelli-documento-standard
-§10.7 R-3) i parametri li dice il BB
-[vendite.fn_parametri_importo_riga](/dbzero/vendite/funzioni/fn_parametri_importo_riga): la
-regola dell'articolo se c'è, altrimenti i parametri effettivi dell'emittente per l'utility della
-fattura (la sua riga, poi per il metodo la policy generale, poi il valore di sistema), cioè la
-stessa catena del totale. Prima era il letterale `2 / HALF_UP`, ripetuto anche nel servizio Python
-(`_GROUP_ATTIVITA_SELECT`), che passa al BB nello stesso giro.
-
-Senza regole dell'articolo e su una fattura **senza utility** non c'è da dove prendere i
-parametri: `E_CONFIG_MANCANTE`, come il ricalcolo dei totali. Nell'applicazione non succede: la
-testata non nasce senza utility.
+### Ordine
 
 Ordine dei trigger `BEFORE` sulla tabella:
 
@@ -111,7 +101,8 @@ Un'operazione respinta dal guard non arriva mai al calcolo.
 
 ---
 
-<!-- rev-2026-09-28-liste-righe -->
-### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
+### Note di migrazione
 
-L'imponibile **pieno** viene da [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) (`20260928-26`); l'arrotondamento configurato per articolo (decimali e metodo, ripiego sui parametri dell'emittente per l'utility dal 21-10-2026) resta esattamente dov'era: è la politica del documento fiscale, non della formula. Il valore scritto non cambia.
+* 2026-12-26 — l'importo è sempre ai centesimi. Dal 21-10-2026 i decimali venivano dalla regola dell'articolo o,
+  senza, dai parametri dell'azienda per l'utility: con un'azienda a 0 decimali 1000,33 diventava 1000.
+* 2026-09-28 — l'imponibile pieno viene da `script.fn_imponibile_riga`.

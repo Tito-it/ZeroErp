@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_set_arrotondamento_scope`
 
+> **Ultimo aggiornamento**: 27 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -8,7 +10,6 @@
 > • [vendite.fatture](/dbzero/vendite/tabelle/fatture)  
 >
 ### 🎯 Scopo Principale
-(latest review 10-02-2026)  
 La funzione **`vendite.fn_set_arrotondamento_scope()`** imposta (upsert)
 il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione.
 
@@ -19,7 +20,8 @@ il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione.
 * Parametri obbligatori (ID > 0).
 * `p_saldo` obbligatorio.
 * Se l'ambito non esiste, viene creato.
-* Ritorna il saldo impostato.
+* Non ritorna valori.
+* Scrive il saldo **per intero**: chi la chiama ha già bloccato la riga d'ambito.
 
 ---
 

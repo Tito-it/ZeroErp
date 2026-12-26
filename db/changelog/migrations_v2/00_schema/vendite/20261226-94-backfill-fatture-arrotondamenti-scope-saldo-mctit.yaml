@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I SALDI D'AMBITO SECONDO LA REGOLA NUOVA
+#   Brief: brief-db-be-residui-fattura-numerata, §4.6.
+#   Il saldo era la somma dei soli arrotondamenti attuali; ora e' la somma dei contributi
+#   (precedente piu' attuale). Un ricalcolo o uno storno su un saldo vecchio toglierebbe
+#   un importo che non c'e' mai entrato. Si rifa' da cio' che le fatture portano scritto:
+#   le testate non cambiano. Un ambito senza fatture torna a zero.
+#   Dopo 20261226-91 e -92, che scrivono con la regola nuova.
+#   Su un database nuovo non ci sono ambiti: non tocca niente.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261226-94-backfill-fatture-arrotondamenti-scope-saldo-mctit.yaml
+
+  - changeSet:
+      id: 20261226-94-backfill-fatture-arrotondamenti-scope-saldo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ogni saldo di vendite.fatture_arrotondamenti_scope torna la somma dei contributi delle fatture del
+        suo ambito. Solo DML, idempotente. Brief: brief-db-be-residui-fattura-numerata, §4.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              UPDATE vendite.fatture_arrotondamenti_scope s
+                 SET saldo_arrotondamento = q.saldo
+                FROM (SELECT a.id,
+                             COALESCE(sum(vendite.fn_contributo_arrotondamento(
+                                              f.arrotondamento_precedente, f.arrotondamento_attuale)), 0) AS saldo
+                        FROM vendite.fatture_arrotondamenti_scope a
+                        LEFT JOIN vendite.fatture f
+                          ON f.billing_account_id          = a.billing_account_id
+                         AND f.utility_id                  = a.utility_id
+                         AND f.tipo_doc_fiscale_id         = a.tipo_doc_fiscale_id
+                         AND f.emittente_soggetto_ruolo_id = a.emittente_soggetto_ruolo_id
+                         AND f.valuta_id                   = a.valuta_id
+                         AND f.termine_pagamento_id  IS NOT DISTINCT FROM a.termine_pagamento_id
+                         AND f.modalita_pagamento_id IS NOT DISTINCT FROM a.modalita_pagamento_id
+                       GROUP BY a.id) q
+               WHERE q.id = s.id
+                 AND s.saldo_arrotondamento IS DISTINCT FROM q.saldo;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- I saldi di prima non si ricostruiscono: seguivano una regola ritirata.
+              SELECT 1;

@@ -260,6 +260,7 @@ search:
 - [fn_login_attesa_secondi](manual/fn_login_attesa_secondi.md) — Calcola quanti secondi deve aspettare il prossimo tentativo di una credenziale che ha sbagliato tante volte di fila.
 - [fn_login_freno_passo](manual/fn_login_freno_passo.md) — Dice come cambia il freno su una provenienza dopo un evento che conta: un accesso sbagliato da una macchina, o una domanda d'iscrizione accettata da un indirizzo IP.
 - [fn_login_parametri](manual/fn_login_parametri.md) — Legge in una volta sola i cinque numeri della protezione del login, dal valore di default dei parametri di sistema.
+- [fn_lotto_ristampabile](manual/fn_lotto_ristampabile.md) — Dice se in uno stato il lotto di fatturazione si ristampa, cioè se si possono rifare i PDF di tutte le sue fatture. Riceve lo **stato**, non il lotto: chi elenca molti lotti ha già lo stato di ognuno.
 - [fn_magazzino_dell_emittente](manual/fn_magazzino_dell_emittente.md) — Dice se un magazzino appartiene a un emittente fiscale: è la sede unica della regola per cui un documento che nomina un magazzino non attraversa due aziende.
 - [fn_magazzino_documenti_aperti](manual/fn_magazzino_documenti_aperti.md) — Elenca i documenti che possono ancora far entrare o uscire merce da un magazzino; con un'ubicazione, solo quelli che la nominano.
 - [fn_mese_di](manual/fn_mese_di.md) — Il primo giorno del mese di un giorno: il **mese di competenza** di una data, calcolato sul calendario.

@@ -34,7 +34,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_credenziali()
-IS 'L''elenco delle CREDENZIALI (django.auth_user), tutte: anche spente e senza alcuna veste. Colonne: auth_user_id, username, email, nome, cognome (stringhe vuote di Django rese NULL), is_active, last_login. Esiste perche'' una VISTA non puo'' nominare django.* (si risolve alla CREATE, e le tabelle di Django le crea manage.py migrate dopo Liquibase), mentre una funzione plpgsql e'' late-bound: le viste anagrafiche.vw_accessi_altri e vw_accessi_sistema passano da qui. Gemella per elenco di script.fn_get_auth_user_stato (una credenziale per id). Niente password ne'' flag di Django che il DB non governa. Brief: brief-db-be-fe-area-accessi (R-DB-A2).';
+IS 'L''elenco di tutte le credenziali (django.auth_user), anche spente e senza vesti: auth_user_id, username, email, nome, cognome (le stringhe vuote di Django rese NULL), is_active, last_login. Esiste perche'' una vista non puo'' nominare django.*: si risolve alla CREATE, e quelle tabelle le crea manage.py migrate dopo le migrazioni del DB. Una funzione plpgsql si risolve all''esecuzione, e le viste passano da qui: anagrafiche.vw_accessi_altri, anagrafiche.vw_accessi_sistema, vendite.vw_recuperi_numeri. Gemella per elenco di script.fn_get_auth_user_stato. Niente password ne'' flag di Django che il DB non governa. STABLE, INVOKER.';
 ```
 
 </div>

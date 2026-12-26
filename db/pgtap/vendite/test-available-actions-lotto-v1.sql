@@ -44,6 +44,10 @@
 -- 10) Lotto DEFINITIVA: solo ristampa, can_change_state falso
 -- 11) Equivalenza check <-> mutazione (annulla)   <-- il test che vale
 -- 12) Equivalenza check <-> mutazione (riporta)   <-- il test che vale
+-- 13) Gli stati in cui un lotto si ristampa: numerati e non annullati
+-- 14) Uno stato assente o NULL non si ristampa
+-- 15) Lotto INVIATA (costruito): solo ristampa, can_change_state falso
+-- 16) Lotto ANNULLATA (costruito): nessuna ristampa
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -63,7 +67,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(12);
+SELECT plan(16);
 
 -- ============================================================
 -- Strutturali (girano sempre)
@@ -311,6 +315,49 @@ SELECT CASE
     NULL,
     '12) Equivalenza (riporta): il check elenca motivi e la mutazione solleva')
 END;
+
+-- ============================================================
+-- 13-16) La ristampa si legge dal vocabolario
+-- ============================================================
+-- Il lotto inviato ha le stesse fatture numerate del definitivo. L'annullato
+-- congela il fiscale anche lui, ma i numeri non li ha mai avuti: e' il caso per
+-- cui congela_fiscale da sola non basta. I due lotti si COSTRUISCONO.
+SELECT is(
+    (SELECT array_agg(s.codice_interno::text ORDER BY s.codice_interno)
+       FROM config.stati_doc_fiscale s
+      WHERE script.fn_lotto_ristampabile(s.id)),
+    ARRAY['DEFINITIVA', 'INVIATA'],
+    '13) Si ristampa un lotto numerato e non annullato: DEFINITIVA e INVIATA');
+
+SELECT ok(
+    script.fn_lotto_ristampabile(NULL) IS FALSE
+    AND script.fn_lotto_ristampabile(
+            (SELECT max(s.id) + 1000 FROM config.stati_doc_fiscale s)) IS FALSE,
+    '14) Uno stato NULL o assente: false, mai NULL');
+
+CREATE TEMP TABLE tmp_lotto_costruito AS
+SELECT v.stato, l.lotto_id
+  FROM (VALUES ('INVIATA'), ('ANNULLATA')) AS v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_lotto('ristampa ' || v.stato, v.stato) l;
+
+SELECT is(
+    (SELECT jsonb_build_object(
+                'azioni', jsonb_path_query_array(c.cap, '$.available_actions[*].key'),
+                'cambia', c.cap -> 'can_change_state',
+                'stato',  c.cap -> 'stato_codice')
+       FROM (SELECT script.fn_available_actions_lotto(lotto_id) AS cap
+               FROM tmp_lotto_costruito WHERE stato = 'INVIATA') c),
+    '{"azioni": ["ristampa"], "cambia": false, "stato": "INVIATA"}'::jsonb,
+    '15) Lotto INVIATA: la ristampa c''e'', e non conta come cambio di stato');
+
+SELECT is(
+    (SELECT jsonb_build_object(
+                'azioni', jsonb_path_query_array(c.cap, '$.available_actions[*].key'),
+                'stato',  c.cap -> 'stato_codice')
+       FROM (SELECT script.fn_available_actions_lotto(lotto_id) AS cap
+               FROM tmp_lotto_costruito WHERE stato = 'ANNULLATA') c),
+    '{"azioni": [], "stato": "ANNULLATA"}'::jsonb,
+    '16) Lotto ANNULLATA: nessuna azione, nemmeno la ristampa');
 
 SELECT * FROM finish();
 

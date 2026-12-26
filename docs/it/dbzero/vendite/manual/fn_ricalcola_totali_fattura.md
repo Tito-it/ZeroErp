@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_ricalcola_totali_fattura`
 
+> **Ultimo aggiornamento**: 27 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -36,7 +38,17 @@ applicando le regole di arrotondamento definite per **emittente/utility**.
   brief-db-modelli-documento-standard §10.3 K-7): `E_CONFIG_MANCANTE` resta solo
   per una fattura senza utility. L'arrotondamento lo fa `script.fn_arrotonda_importo`, la sede
   unica delle quattro regole (rev 21-10-2026, R-2: prima una copia delle formule).
-* Aggiorna il saldo tecnico con `fn_set_arrotondamento_scope()`.
+* **Il riporto compensa** (rev 26-12-2026). L'arrotondamento **precedente** è il saldo dell'ambito col segno
+  girato: ciò che le altre fatture hanno chiesto in meno si aggiunge, ciò che hanno chiesto in più si toglie.
+  Il saldo è la somma dei contributi, precedente più attuale
+  ([vendite.fn_contributo_arrotondamento](/dbzero/vendite/funzioni/fn_contributo_arrotondamento)), e si legge al
+  netto di quello di questa fattura: ricalcolarla due volte dà lo stesso risultato.
+* La riga d'ambito si **blocca** prima di leggerla (nasce a zero se manca). I lucchetti vanno in quest'ordine:
+  fattura, sorgenti dei fondi, ambito.
+* ⚠️ Il riporto può portare **sotto zero** il totale a pagare di un documento piccolo. `totale_doc` non cambia, ed
+  è lui a dire il segno del documento.
+* ⚠️ Ricalcolare una fattura quando ne esistono di successive può cambiare la coppia precedente/attuale: il
+  precedente è ciò che hanno lasciato **tutte** le altre, non solo quelle venute prima.
 * Imposta `minimo = true` quando `totale_a_pagare` rientra nella soglia
   (`minimo_soglia_min`/`minimo_soglia_max`).
 

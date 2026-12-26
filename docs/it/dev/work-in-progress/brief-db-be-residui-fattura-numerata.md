@@ -1,9 +1,9 @@
 # Brief DB + BE/FE — I residui della fattura numerata (recupero e correzione)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26, righe 1 e 4 chiuse
+## ⏭️ Chi riparte — aggiornato al 2026-12-27, righe 1 e 4 chiuse, riga 4b: il primo giro DB è applicato
 
-**Riparte: il DB**, con la riga 4b: le righe sempre a 2 decimali (D-RF-1) e il riporto che compensa davvero (D-RF-2). Il BE/FE può fare
-intanto la riga 3. Il lavoro delle righe 1b e 4 è **da committare**.
+**Riparte: il BE/FE**, con le righe 4b-2 (§4.8) e 3 (§3). `20261226-89 … -94` e il CSV sono applicati, pgTAP verdi, doc rigenerata
+(Tid, 2026-12-27).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -12,7 +12,9 @@ intanto la riga 3. Il lavoro delle righe 1b e 4 è **da committare**.
 | 2 | Tid, poi DB e BE/FE | le testate sganciate dal lotto: chi le vede e chi le chiude | §2 | la decisione |
 | 3 | FE | il messaggio di «togli la fattura» senza spec; il bollino multi-emittente dei recuperi | §3 | — |
 | ~~4~~ | ✅ BE | il ricalcolo dopo il plafond (K-19), provato sul database vero: nessun difetto (2026-12-26) | §4.1 | il commit |
-| 4b | DB, poi BE | le righe di fattura sempre a 2 decimali: la configurazione non le tocca più (D-RF-1). Il riporto dell'arrotondamento sul totale a pagare (D-RF-2) | §4.3, §4.4 | — |
+| ~~4b-1~~ | ✅ Tid | apply di `20261226-89 … -94` e del CSV dei legami, pgTAP verdi, doc rigenerata (2026-12-27) | §4.7 | — |
+| 4b-2 | BE/FE | via i parametri d'importo della riga, la voce «Arrotondamento», i test | §4.8 | — |
+| 4b-3 | DB | il ritiro di `vendite.fn_parametri_importo_riga` e delle due colonne d'importo (D-RF-5) | §4.9 | 4b-2 |
 | 4c | Tid, poi DB | la spezzatura del plafond coi prezzi unitari alti | §4.2 a | la decisione |
 | ~~5~~ | ✅ sessione DB | la gara fra due sessioni vere: eseguita il 2026-12-26, nessun difetto | §5 | — |
 | 6 | Tid | le risposte fiscali da far confermare al commercialista | §6 | il commercialista |
@@ -154,14 +156,14 @@ riporto non li vede.
 
 **Lato DB**
 
-* [ ] `vendite.trgfn_fatture_righe_importo`: 2 decimali e `HALF_UP`, senza leggere la configurazione. Cade anche il suo
+* [x] (2026-12-26) `vendite.trgfn_fatture_righe_importo`: 2 decimali e `HALF_UP`, senza leggere la configurazione. Cade anche il suo
   `E_CONFIG_MANCANTE` sulla fattura senza utility: la garanzia ritirata va censita.
-* [ ] `vendite.fn_parametri_importo_riga`: non ha più ragione di esistere. ⚠️ La legge anche il backend: si toglie **dopo** di lui.
-* [ ] `vendite.articolo_regole_fatturazione`: `arrotondamento_importi_dec` e `metodo_arrotondamento_importi` restano senza
+* [ ] (secondo giro, §4.9) `vendite.fn_parametri_importo_riga`: non ha più ragione di esistere. ⚠️ La legge anche il backend: si toglie **dopo** di lui.
+* [ ] (secondo giro, §4.9) `vendite.articolo_regole_fatturazione`: `arrotondamento_importi_dec` e `metodo_arrotondamento_importi` restano senza
   lettori, e così nell'ombra di `storico`. Le due colonne delle **quantità** non cambiano.
-* [ ] pgTAP: `vendite/test-parametri-importo-utility-v1`, `vendite/test-articolo-regole-fatturazione`,
+* [x] (2026-12-26) pgTAP: `vendite/test-parametri-importo-utility-v1`, `vendite/test-articolo-regole-fatturazione`,
   `anagrafiche/test-consuma-plafond-titolo-iva-righe-v1`. Un caso nuovo: emittente a 0 decimali, riga ai centesimi, totale intero.
-* [ ] Guide: [fatturazione](../../guide/fatturazione.md), la tabella «Due arrotondamenti diversi» e il paragrafo prima; le pagine
+* [x] (2026-12-26) Guide: [fatturazione](../../guide/fatturazione.md), la tabella «Due arrotondamenti diversi» e il paragrafo prima; le pagine
   `manual/` che nominano la funzione.
 
 **Lato BE, dopo il primo punto del DB**
@@ -172,6 +174,8 @@ riporto non li vede.
 * [ ] `backend/apps/vendite/tests/db/test_plafond_ricalcolo_db.py`: il caso a 0 decimali può usare una capienza coi centesimi.
 
 ### 4.4 D-RF-2: il riporto dell'arrotondamento si conteggia correttamente (Tid, 2026-12-26)
+
+⚠️ Il piano di questa sezione è corretto e completato da §4.6.
 
 Sul totale a pagare, ciò che una fattura chiede in meno si aggiunge alla successiva, e ciò che chiede in più si toglie.
 
@@ -188,28 +192,156 @@ decimali, 103,00 dovuti:
 
 **Lato DB**
 
-* [ ] `vendite.fn_ricalcola_totali_fattura`: precedente = −(saldo al netto del **proprio** contributo), e il proprio contributo è
+* [x] (2026-12-26) `vendite.fn_ricalcola_totali_fattura`: precedente = −(saldo al netto del **proprio** contributo), e il proprio contributo è
   `precedente + attuale`, non più il solo `attuale` (tocca D-N pezzo 2).
-* [ ] `vendite.fn_svuota_fatture_by_ids`: lo storno alla cancellazione toglie lo stesso contributo (D-N pezzo 3).
-* [ ] Gli altri lettori da censire: `vendite.fn_fattura_incoerenze`, `vendite.fn_fatture_legami`. L'identità della testata
+* [x] (2026-12-26) `vendite.fn_svuota_fatture_by_ids`: lo storno alla cancellazione toglie lo stesso contributo (D-N pezzo 3).
+* [x] (2026-12-26) Gli altri lettori da censire: `vendite.fn_fattura_incoerenze`, `vendite.fn_fatture_legami`. L'identità della testata
   (documento + fondi + precedente + attuale = a pagare) non cambia.
-* [ ] pgTAP: `vendite/test-arrotondamento-ambito-idempotenza-v1` (il 5 dice «saldo = attuale»: con una fattura sola resta vero),
+* [x] (2026-12-26) pgTAP: `vendite/test-arrotondamento-ambito-idempotenza-v1` (il 5 dice «saldo = attuale»: con una fattura sola resta vero),
   `vendite/test-fatture-arrotondamenti-scope`. Un caso nuovo: più fatture di fila, e lo scarto totale non supera mai mezza unità.
-* [ ] La pagina di `vendite.fatture_arrotondamenti_scope`, che non nomina nemmeno termine e modalità nella chiave, e quella del
+* [x] (2026-12-26) La pagina di `vendite.fatture_arrotondamenti_scope`, che non nomina nemmeno termine e modalità nella chiave, e quella del
   ricalcolo.
-* I saldi e le testate già scritti con decimali sotto 2 sono dati di sviluppo: nessun ricalcolo dei documenti congelati.
+* Le testate già scritte non si ricalcolano. ⚠️ I saldi d'ambito sì: §4.6 punto 3.
 
 **Lato BE/FE**
 
 * [ ] `test_plafond_ricalcolo_db.py`, `test_fondo_e_arrotondamento`: il saldo atteso diventa la somma di precedente più attuale.
-* [ ] I due importi si leggono in `fattura_document_context_builder.py` (stampa), `vendite_repository.py` e `FatturaDrawer.vue`:
-  cambia il segno del precedente, da rivedere a video e in stampa.
+* ⚠️ Stampa e drawer leggono solo l'attuale, non i due importi: superato da §4.8.
 
 ### 4.5 La precisione a monte resta (Tid, 2026-12-26)
 
 Commesse e attività fatturabili tengono quantità e prezzi con più decimali (la quantità fino a 6): serve a gas, energia e simili.
 L'importo va ai 2 decimali **solo in fattura**, sulla riga già aggregata. D-RF-1 non tocca questa parte: ⛔ non si arrotonda
 l'importo della singola attività prima di aggregare. Oggi non c'è niente da fare.
+
+### 4.6 Analisi critica del piano, prima di scrivere (2026-12-26)
+
+La formula di §4.4 è giusta: il saldo resta la somma di «chiesto meno dovuto». Il piano ha sei punti da correggere. Le prove di
+questa sezione sono simulazioni fuori dal database e lettura dei corpi delle funzioni; quelle sul database stanno in §4.7.
+
+| # | Classe | Che cosa manca | Che cosa si fa |
+| --- | --- | --- | --- |
+| 1 | A | **Due sessioni si perdono il saldo.** `vendite.fn_get_arrotondamento_scope` legge senza lucchetto e `vendite.fn_set_arrotondamento_scope` scrive il valore assoluto. Due fatture dello stesso ambito ricalcolate insieme leggono lo stesso saldo, e l'ultima cancella il contributo dell'altra. Succede già oggi. §5 non l'ha provato | il ricalcolo blocca la riga d'ambito prima di leggerla (la crea a zero se manca), dopo il lucchetto sulla fattura |
+| 2 | A | **Il riporto può portare sotto zero una fattura piccola.** Con `UP` a 0 decimali: 0,87 poi 0,07, la seconda chiede **−1**. Con `HALF_UP` succede sul ricalcolo: 0,20, che chiedeva 0, passa a −1 | ammesso sul solo totale a pagare (D-RF-3) |
+| 3 | A | **I saldi scritti con la regola vecchia non si leggono con la nuova.** Il saldo contiene solo l'attuale, il ricalcolo e lo storno ne toglierebbero precedente più attuale | un changeSet rifà ogni saldo d'ambito come somma di precedente più attuale delle sue fatture. Le testate non si toccano |
+| 4 | A | **Lo storno salta le fatture con attuale zero.** `vendite.fn_svuota_fatture_by_ids` filtra `arrotondamento_attuale <> 0`, ma il contributo può venire dal solo precedente (saldo −0,30 e fattura da 0,70: attuale 0, contributo +0,30) | il filtro e la quota diventano precedente più attuale. Lo stesso in `vendite.fn_fatture_legami`, ramo `ARROTONDAMENTO`, e la descrizione in `tipi_legami_fattura.csv` |
+| 5 | A | **Nessuno mostra il precedente.** §4.4 dice che stampa e drawer leggono i due importi: leggono solo l'attuale. Con un riporto il conto non torna: 10,30, arrotondamento +0,40, da pagare 11 | D-RF-4 |
+| 6 | C | «Lo scarto non supera mai mezza unità» vale per `HALF_UP` e `HALF_DOWN`. Con `UP` e `DOWN` resta sotto **una** unità | il pgTAP nuovo prova i quattro metodi, ognuno col suo limite |
+
+**Che cosa regge**
+
+* Ricalcolare una fattura quando ne esistono di successive non sposta il suo totale, tranne con importi sotto l'unità (D-RF-3).
+  ⚠️ Può cambiare la coppia precedente/attuale: il precedente diventa «tutto ciò che hanno lasciato le altre», non «quelle prima». Succede già oggi.
+* L'identità della testata, quindi la condizione 4 di `vendite.fn_fattura_incoerenze`, non cambia.
+* D-RF-1 non lascia scoperta la fattura senza utility: `E_CONFIG_MANCANTE` resta nel ricalcolo dei totali. Cambia il momento,
+  dalla scrittura della riga al ricalcolo.
+* La correzione di una fattura cambia termine e modalità dopo lo svuotamento, che ha già stornato e azzerato i due importi: il
+  contributo non resta nell'ambito vecchio.
+
+**Rischio che resta, uguale a oggi**: due lotti che toccano gli stessi due ambiti in ordine opposto possono fermarsi a vicenda.
+PostgreSQL ne annulla uno, senza importi sbagliati.
+
+**Le tre scelte (✅ Tid, 2026-12-26)**
+
+* **D-RF-3**: il segno può cambiare, ma **solo sul totale a pagare**. Il totale della fattura non lo tocca nessun riporto. ⛔ Scartata
+  la proposta di fermare il totale a pagare a zero: una fattura da 0,07 dopo una da 0,87, con `UP` a 0 decimali, chiede −1, e il
+  piano rate è quello di un credito. Conseguenza accettata: con importi sotto l'unità, il ricalcolo di una fattura che ne ha di
+  successive può spostare il suo totale a pagare. Il saldo dell'ambito resta giusto.
+* **D-RF-4**: una voce sola, «Arrotondamento», pari a precedente più attuale: è la differenza fra documento più fondi e totale a
+  pagare. La fanno BE e FE (§4.8).
+* **D-RF-5**: le due colonne d'importo di `vendite.articolo_regole_fatturazione` si tolgono, anche dall'ombra di `storico`,
+  insieme a `vendite.fn_parametri_importo_riga` e dopo il BE (§4.9).
+
+**Ordine**
+
+1. DB, primo giro: riga a 2 decimali, lucchetto, formula, storno, legami, saldi rifatti, pgTAP, guida e pagine `manual/`. Il BE
+   continua a funzionare: legge ancora la funzione, e l'importo di riga lo scrive il trigger.
+2. BE/FE: via i due parametri d'importo, la voce «Arrotondamento», i test di §4.3 e §4.4.
+3. DB, secondo giro: via `vendite.fn_parametri_importo_riga` e, con D-RF-5, le due colonne.
+
+**Guide** (2026-12-26, tutte aggiornate o rilette): [fatturazione](../../guide/fatturazione.md) è contraddetta sull'importo di riga: è il cambio di modello già
+deciso con D-RF-1, aggiornata. [emittenti-fiscali](../../guide/emittenti-fiscali.md) era indietro (i parametri valgono sul totale a
+pagare), aggiornata. [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) e
+[architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md) nominano solo la funzione dei
+totali: coerenti.
+
+### 4.7 Il primo giro DB (✅ scritto il 2026-12-26, applicato il 2026-12-27)
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20_code/vendite/20261226-89` | nasce `vendite.fn_contributo_arrotondamento`: precedente più attuale, la sede unica dei quattro punti che la usano |
+| `20_code/vendite/20261226-90` | la riga sempre a 2 decimali `HALF_UP`; il COMMENT di `vendite.fn_parametri_importo_riga` dice «in ritiro», e quelli di sette colonne (importo di riga, parametri dell'articolo, dell'utility e dell'azienda) dicono la regola nuova |
+| `20_code/vendite/20261226-91` | il riporto che compensa, e il lucchetto sulla riga d'ambito prima di leggerla; i COMMENT dei due arrotondamenti di testata e del saldo |
+| `20_code/vendite/20261226-92` | lo storno toglie il contributo intero, e le fatture si bloccano prima |
+| `20_code/vendite/20261226-93` | il legame `ARROTONDAMENTO` segue il contributo |
+| `00_schema/vendite/20261226-94` | i saldi d'ambito rifatti dalle fatture (solo DML) |
+| `80_data/sql/vendite/tipi_legami_fattura.csv` | la frase del tipo `ARROTONDAMENTO` |
+
+**Garanzie ritirate**: la scrittura di una riga rifiutava la fattura senza utility (`E_CONFIG_MANCANTE`). Lettori lato DB: il solo
+ricalcolo dei totali dipende dall'utility, e la controlla da sé con lo stesso codice.
+
+**Provato**
+
+* `scripts/prova_changeset.py` sullo scratch, da proprietario, in transazione annullata: il test nuovo
+  `vendite/test-arrotondamento-riporto-v1` 12 su 12; `vendite/test-arrotondamento-ambito-idempotenza-v1` 13 su 13;
+  `vendite/test-parametri-importo-utility-v1` 24 su 24; `anagrafiche/test-consuma-plafond-titolo-iva-righe-v1` 22 su 22. Tutti rossi
+  senza i changeSet.
+* 181 pgTAP che nominano gli oggetti toccati, col runner vero (come applicazione), su due copie usa-e-getta dello scratch, senza
+  e con i changeSet: nessuna regressione. Tre rossi uguali nelle due copie, su dati che lo scratch non ha:
+  `config/test-soglia-congelamento-sede-unica`, `vendite/test-af-emit-batch-marchio-v1`, `vendite/test-guard-congelamento-fusione-v1`.
+* Due sessioni vere sulla stessa copia, da proprietario. In tutti i casi la seconda ha aspettato la prima.
+
+| Gara | Prima dei changeSet | Dopo |
+| --- | --- | --- |
+| ricalcolo contro ricalcolo, due fatture dello stesso ambito | saldo −0,30, contributi −0,60: uno è perso | saldo 0,40, contributi 0,40 |
+| ricalcolo con importo nuovo contro svuotamento della stessa fattura | saldo −0,15, contributi −0,30 | saldo −0,30, contributi −0,30 |
+
+* Il ricalcolo dei saldi: un saldo guastato a mano torna giusto, e una seconda corsa tocca zero righe.
+
+**`/verifica-db`** (2026-12-27): corpi uguali al vivo salvo le modifiche dichiarate, nessun difetto di calcolo. Mancavano i COMMENT
+delle colonne, che descrivevano ancora la regola revocata, e tre pagine `manual/`: corretti. Completati gli elenchi di §4.8 e §4.9.
+Note di dominio: `_iscrizione` e `_emittente-del-billing-account` nominano la tabella dei parametri per altro, coerenti.
+
+**Applicato** (Tid, 2026-12-27): changeSet e CSV, pgTAP verdi, doc rigenerata.
+
+**Non provato**: il giro del backend.
+
+**All'apply**: su dbdev un ambito ha un saldo diverso da zero e nessuna fattura con arrotondamento (misura del 2026-12-26): il
+`-94` lo ha riportato a zero.
+
+### 4.8 La richiesta al BE/FE
+
+Sostituisce le liste «Lato BE» di §4.3 e «Lato BE/FE» di §4.4.
+
+* [ ] ⚠️ **Da riguardare all'apply**: `test_plafond_ricalcolo_db.py`, `test_fondo_e_arrotondamento`. Il saldo atteso diventa la
+  somma di precedente più attuale, e a 0 decimali le righe restano ai centesimi: il caso può usare una capienza coi centesimi.
+* [ ] `test_group_attivita_parametri_importo_db.py` si toglie coi due parametri. Dall'apply **resta verde**, perché la funzione
+  che legge c'è ancora: non dice niente sull'importo di riga.
+* [ ] Via i due parametri d'importo dal gruppo delle attività: `pipeline_repository.py` (`_GROUP_ATTIVITA_SELECT`,
+  `GroupAttivitaInput`), `types.py`, `fatture_righe_service.py`, col loro errore «Parametri di arrotondamento dell'importo non risolti».
+  ⛔ I due delle **quantità** restano.
+* [ ] La voce «Arrotondamento» (D-RF-4): `vendite_repository.py` legge
+  `vendite.fn_contributo_arrotondamento(f.arrotondamento_precedente, f.arrotondamento_attuale)`; la usano il contesto di stampa
+  (`fattura_document_context_builder.py`, `totali.arrotondamento`) e `FatturaDrawer.vue`, che la mostra quando non è zero. Non si
+  somma in Python né in Vue. ⚠️ Il drawer oggi la nasconde se il solo attuale è zero.
+* [ ] Il commento di `FatturaDrawer.vue` dice che `totale_doc` include bollo e arrotondamento: l'arrotondamento non c'è, sta fra
+  `totale_doc` e `totale_a_pagare`. La voce va mostrata fra i due.
+* [ ] Le etichette dei parametri dell'azienda per l'utility (`it.json`, `en.json`: «Decimali degli importi», «Arrotondamento degli
+  importi»): valgono sul **totale a pagare**.
+* [ ] `docs/it/backend/vendite/manual/api_fattura_dettaglio.md`, `docs/it/backend/anagrafiche/manual/api_emittenti_fiscali.md`,
+  `docs/it/backend/vendite/manual/fn_group_attivita_fatturabili.md` (le «regole di arrotondamento» del gruppo: restano le quantità).
+* [ ] `backend/apps/vendite/tests/services/test_fattura_document_context_builder.py`: la fixture porta il solo attuale.
+* [ ] Censire i lettori di `vendite.fatture.totale_a_pagare` che contano su «una fattura non nota di credito chiede sempre un
+  importo positivo»: col riporto può essere negativo anche senza fondi.
+
+### 4.9 Il secondo giro DB, dopo il BE
+
+* [ ] `DROP` di `vendite.fn_parametri_importo_riga`, coi test 21-24 di `vendite/test-parametri-importo-utility-v1` e le sue pagine.
+* [ ] Via `arrotondamento_importi_dec` e `metodo_arrotondamento_importi` da `vendite.articolo_regole_fatturazione` e dall'ombra di
+  `storico`, col test 5 di `vendite/test-articolo-regole-fatturazione`. Prima si cerca nelle fasi `80_data` e `90_end` chi le
+  nomina (`80_data/changelog/20260721-10`).
+* [ ] Due fixture scrivono quelle colonne per provare che non contano, e vanno adattate prima del `DROP`: il test 11 di
+  `vendite/test-parametri-importo-utility-v1` e il 22 di `anagrafiche/test-consuma-plafond-titolo-iva-righe-v1`.
 
 ## 5. La gara fra due sessioni
 

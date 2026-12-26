@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_get_arrotondamento_scope`
 
+> **Ultimo aggiornamento**: 27 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -8,10 +10,9 @@
 > • [vendite.fatture](/dbzero/vendite/tabelle/fatture)  
 >
 ### 🎯 Scopo Principale
-(latest review 10-02-2026)  
 La funzione **`vendite.fn_get_arrotondamento_scope()`** restituisce il
 **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione
-(BA, utility, tipo documento, emittente, valuta). Se l'ambito non esiste,
+(BA, utility, tipo documento, emittente, valuta, termine e modalità di pagamento). Se l'ambito non esiste,
 ritorna `0`.
 
 ---
@@ -20,6 +21,8 @@ ritorna `0`.
 
 * Parametri obbligatori (ID > 0).
 * Se l'ambito non esiste, il saldo e` `0`.
+* Non blocca la riga: chi legge per riscrivere la blocca prima, come fa
+  [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura).
 
 ---
 

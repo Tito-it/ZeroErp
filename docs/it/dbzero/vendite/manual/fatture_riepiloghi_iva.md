@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_riepiloghi_iva`
 
+> **Ultimo aggiornamento**: 27 dicembre 2026
+>
 > 👀 **Vedi anche**  
 >
 **Approfondimento tabelle:**  
@@ -65,7 +67,7 @@ La **combinazione unica** per fattura è imposta dall’indice:
 * **Allineamento con testata**:
   `Σ imponibile (tutte le combinazioni)` = `fatture.imponibile_tot`
   `Σ imposta (tutte le combinazioni)`    = `fatture.imposta_tot`
-  `Σ arrotondamento` contribuisce ad `arrotondamento_attuale` in testata.
+  `arrotondamento` del riepilogo non entra negli arrotondamenti della testata, che riguardano il solo totale a pagare.
 
 Esempio di calcolo (pseudocodice SQL):
 

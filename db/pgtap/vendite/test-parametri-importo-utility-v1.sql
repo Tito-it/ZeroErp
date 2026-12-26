@@ -24,6 +24,12 @@
 --   l'emittente NULL, cioe' «non lo so», la risposta e' NULL e non un rifiuto (22);
 --   un ruolo che non e' un emittente, senza regola, resta rifiutato (23).
 --
+-- ⭐ Rev 2026-12-26 (brief-db-be-residui-fattura-numerata §4.3, D-RF-1, 20261226-90):
+--   l'importo di riga e' sempre ai centesimi. 11 e 12 provavano la catena revocata
+--   (i decimali dell'emittente sulla riga, il rifiuto senza utility) e si girano: la
+--   configurazione non tocca la riga, e la fattura senza utility si ferma ai totali (9).
+--   vendite.fn_parametri_importo_riga resta provata (21-24) finche' la legge il backend.
+--
 -- Elenco test (plan 24):
 --  Struttura
 --   1) config.utilities ha i due parametri di sistema, NOT NULL
@@ -39,9 +45,9 @@
 --   9) la fattura senza utility: E_CONFIG_MANCANTE, come prima
 --  Il lookup delle utility di un BA
 --  10) mostra i parametri effettivi, non NULL
---  R-3: la riga si arrotonda con la stessa catena (vendite.fn_parametri_importo_riga)
---  11) riga senza regole dell'articolo: i parametri dell'emittente (0 decimali), non il 2 fisso
---  12) riga senza regole su una fattura senza utility: E_CONFIG_MANCANTE
+--  L'importo di riga non segue la configurazione (D-RF-1)
+--  11) emittente a 0 decimali e regola dell'articolo a 5: le due righe ai centesimi, HALF_UP
+--  12) riga su una fattura senza utility: nasce, ai centesimi
 --  Il ruolo che non e' un emittente (D-T8b-2)
 --  13) il ruolo del cliente: E_PARAMETRO_INVALIDO, non i valori di sistema
 --  14) nessun ruolo (NULL): E_PARAMETRO_INVALIDO
@@ -233,36 +239,53 @@ SELECT is(
   '10) il lookup delle utility di un BA mostra i parametri effettivi, mai NULL');
 
 -- ============================================================
--- R-3: l'importo di riga segue la stessa catena del totale
+-- L'importo di riga non segue la configurazione (D-RF-1)
 -- ============================================================
--- L'emittente arrotonda a 0 decimali per questa utility; la riga non ha
--- articolo, quindi nessuna regola dell'articolo: vale la sua.
+-- L'emittente arrotonda a 0 decimali per questa utility; una riga e' senza
+-- articolo, l'altra ha un articolo con la regola a 5 decimali DOWN. 10,605 dice
+-- anche il metodo: HALF_UP da' 10,61, DOWN darebbe 10,60.
 UPDATE anagrafiche.emittenti_fiscali_utilities e
    SET arrotondamento_importi_dec = 0, metodo_arrotondamento_importi = 'HALF_UP'
   FROM _rif r
  WHERE e.emittente_soggetto_ruolo_id = r.emittente_sr_id AND e.utility_id = r.utility_id;
 
+CREATE TEMP TABLE _art_riga AS
+SELECT dbops.fn_pgtap_crea_articolo('PGTAP-PIR-RIGA') AS articolo_id;
+
+INSERT INTO vendite.articolo_regole_fatturazione (articolo_id, arrotondamento_importi_dec,
+                                                  metodo_arrotondamento_importi)
+SELECT articolo_id, 5, 'DOWN' FROM _art_riga;
+
 CREATE TEMP TABLE _riga AS
+WITH ins AS (
+  INSERT INTO vendite.fatture_righe (fattura_id, riga_nr, descrizione, articolo_id, qta,
+                                     prezzo_unitario, competenza_dal, competenza_al)
+  SELECT f.id, a.n, 'Riga di prova', a.articolo_id, 1, 10.605,
+         script.fn_data_operativa(), script.fn_data_operativa()
+    FROM _fatture f, (SELECT 1 AS n, NULL::uuid AS articolo_id
+                      UNION ALL SELECT 2, articolo_id FROM _art_riga) a
+   WHERE f.caso = 'CON_UTILITY'
+  RETURNING riga_nr, imponibile_riga)
+SELECT riga_nr, imponibile_riga FROM ins;
+
+SELECT is(
+  (SELECT array_agg(imponibile_riga ORDER BY riga_nr) FROM _riga),
+  ARRAY[10.61, 10.61]::numeric[],
+  '11) emittente a 0 decimali e regola dell''articolo a 5 DOWN: le due righe ai centesimi, HALF_UP');
+
+CREATE TEMP TABLE _riga_nuda AS
 WITH ins AS (
   INSERT INTO vendite.fatture_righe (fattura_id, riga_nr, descrizione, qta,
                                      prezzo_unitario, competenza_dal, competenza_al)
-  SELECT id, 1, 'Riga di prova', 1, 10.6, script.fn_data_operativa(), script.fn_data_operativa()
-    FROM _fatture WHERE caso = 'CON_UTILITY'
+  SELECT id, 1, 'Riga di prova', 1, 10.605, script.fn_data_operativa(), script.fn_data_operativa()
+    FROM _fatture WHERE caso = 'SENZA_UTILITY'
   RETURNING imponibile_riga)
 SELECT imponibile_riga FROM ins;
 
 SELECT is(
-  (SELECT imponibile_riga FROM _riga),
-  11::numeric,
-  '11) riga senza regole dell''articolo: i parametri dell''emittente (0 decimali), non il 2 fisso');
-
-SELECT throws_like(
-  $$INSERT INTO vendite.fatture_righe (fattura_id, riga_nr, descrizione, qta,
-                                       prezzo_unitario, competenza_dal, competenza_al)
-    SELECT id, 1, 'Riga di prova', 1, 10.6, script.fn_data_operativa(), script.fn_data_operativa()
-      FROM _fatture WHERE caso = 'SENZA_UTILITY'$$,
-  '%Configurazione mancante%',
-  '12) riga senza regole su una fattura senza utility: E_CONFIG_MANCANTE');
+  (SELECT imponibile_riga FROM _riga_nuda),
+  10.61::numeric,
+  '12) riga su una fattura senza utility: ai centesimi, si ferma il ricalcolo dei totali (9)');
 
 -- ============================================================
 -- Il ruolo che non e' un emittente

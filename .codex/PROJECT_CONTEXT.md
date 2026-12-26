@@ -206,8 +206,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 - 📝 **Revisione dello schema `script`** (`work-in-progress/brief-db-revisione-script.md`; i rapporti delle nove aree in
   `brief-db-revisione-script-censimento.md`, i giri chiusi in `work-done/2026/brief-db-revisione-script-storia.md`): la
-  doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Restano: il giro dei metadati
-  (fase 6); le domande a Tid che non bloccano (§4.5, §5.6). Al BE/FE una richiesta non bloccante (§7).
+  doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Le domande di
+  dettaglio sono decise (Tid, 2026-12-26). La ristampa del lotto inviato è applicata (§5.9). Resta il giro
+  dei metadati (fase 6, fatti permessi e accessi). Al BE/FE due richieste (§7).
 - 📝 **I rifiuti che parlano di un'altra azienda** (`work-in-progress/brief-db-be-fe-messaggi-cross-azienda.md`): la regola è
   decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5) e il lato DB è applicato, `20261226-66 … -77` e
   due CSV (§4.1). Il BE/FE di §5 è chiuso. Il secondo giro DB (§8: il `SUPER_ADMIN` chiude un legame di distinta coi prezzi di
@@ -233,9 +234,10 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 **Fermi o non iniziati**
 
 - 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): le testate sganciate dal lotto,
-  due rifiniture del frontend, le risposte del commercialista, due difetti del database su plafond e arrotondamenti
-  (classe A, §4.2). Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
-  Riparte il DB: le righe sempre a 2 decimali (§4.3) e il riporto dell'arrotondamento (§4.4). ⚠️ Nessuna stampa di fattura si spedisce per mail finché
+  due rifiniture del frontend, le risposte del commercialista, un difetto del database sul plafond coi prezzi alti
+  (classe A, §4.2 a). Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
+  Le righe sempre a 2 decimali e il riporto che compensa: `20261226-89 … -94` e un CSV applicati (§4.7); riparte il
+  BE/FE (§4.8). ⚠️ Nessuna stampa di fattura si spedisce per mail finché
   l'invio SDI non scrive `INVIATA`.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso

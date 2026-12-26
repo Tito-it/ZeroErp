@@ -38,7 +38,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_guard_utente_stesso(p_utente integer, p_auth_user_id integer)
-IS 'Guard dei verbi che toccano le cose PROPRIE di una credenziale (il device del secondo fattore: registrare, confermare, rigenerare i codici, disabilitare): chi agisce (p_utente, che il chiamante legge da app.current_user_id, linee-guida-sql §10.4) dev''essere la credenziale su cui agisce (p_auth_user_id). No -> E_PERMESSO_NEGATO (NON_PERMESSO, lo stesso codice del backend e di fn_guard_super_admin, di cui e'' il gemello), anche a utente NULL: fail-closed, con senza_utente nel contesto. Protegge da un backend che sbaglia la GUC, non da uno manomesso. INVOKER. Brief: brief-db-secondo-fattore-totp §3.';
+IS 'Guard dei verbi con cui una credenziale tocca le cose proprie: script.fn_totp_registra_device, script.fn_totp_conferma_device, script.fn_totp_rigenera_recovery. Chi agisce (p_utente, che il chiamante legge dalla sessione) dev''essere la credenziale su cui agisce (p_auth_user_id). No -> E_PERMESSO_NEGATO, anche a un NULL: fail-closed, con senza_utente nel contesto. Protegge da un backend che sbaglia l''utente di sessione, non da uno manomesso. Gemello di script.fn_guard_super_admin. INVOKER.';
 ```
 
 </div>

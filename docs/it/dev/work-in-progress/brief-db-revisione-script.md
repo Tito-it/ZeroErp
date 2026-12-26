@@ -1,9 +1,9 @@
 # Brief DB — Revisione dello schema `script`: la documentazione, il codice contro la doc, i duplicati e i building block
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26, alla chiusura di Q-S-17
+## ⏭️ Chi riparte — aggiornato al 2026-12-27, con le domande di Tid tutte chiuse
 
-**Riparte: la sessione DB**, col giro dei metadati (fase 6), e il **team BE/FE** con la consultazione degli errori (§7), non
-bloccante. Q-S-17 con G-30 è chiuso lato DB: `20261226-79 … -84` e un CSV, applicati il 2026-12-26 (§5.8). I giri di Q-S-1,
+**Ripartono: il team BE/FE** (§7: la ristampa del lotto inviato e la consultazione degli errori) e la **sessione DB**, col giro dei
+metadati (fase 6, dal gruppo B). `20261226-95 … -98` (§5.9, §5.10) sono applicati, pgTAP verdi, doc rigenerata (Tid, 2026-12-27). Q-S-17 con G-30 è chiuso lato DB: `20261226-79 … -84` e un CSV, applicati il 2026-12-26 (§5.8). I giri di Q-S-1,
 Q-S-2, Q-S-6, Q-S-11, Q-S-13 e Q-S-18 sono chiusi e nell'archivio.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -11,12 +11,15 @@ Q-S-2, Q-S-6, Q-S-11, Q-S-13 e Q-S-18 sono chiusi e nell'archivio.
 | 1 | ✅ sessione DB | Q-S-17 con G-30: scritto e provato, `20261226-79 … -84` (2026-12-26) | §5.8 | — |
 | 2 | ✅ sessione DB, Tid | `/verifica-db`, apply, pgTAP verdi, doc rigenerata, commit (2026-12-26) | §5.8 | — |
 | 3 | team BE/FE | La consultazione degli errori mostra la frase composta e i valori | §7 | —, non blocca |
-| 4 | sessione DB | Il giro dei metadati: i COMMENT e il presidio `test-comment-al-presente` esteso a `script` | §3.5, fase 6 | — |
-| 5 | Tid | Le due domande nate da Q-S-11 e le domande di dettaglio, che nessun giro rimasto tocca | §5.6, §4.5 | —, non bloccano |
-| 6 | sessione DB, poi Tid | Chiusura: suite intera, brief nuovo per il debito, archiviazione | fase 7 | 4, 5 |
+| 4 | sessione DB | Il giro dei metadati, a gruppi: fatto il primo, permessi e accessi (`20261226-97`, `-98`, applicati); poi perimetro (B), documento (C1, C2), righe (D), sorgenti (EH), anagrafiche (F), infrastruttura (G), e il presidio `test-comment-al-presente` esteso a `script` | §5.10, fase 6 | — |
+| 5 | ✅ Tid | Le domande di dettaglio e la riga che passa a un altro kit: decise (2026-12-26) | §5.6, §4.5 | — |
+| 5-bis | ✅ Tid, sessione DB | Apply di `20261226-95 … -98`, pgTAP verdi, doc rigenerata, commit (2026-12-27) | §5.9, §5.10 | — |
+| 5-ter | team BE/FE | La ristampa del lotto inviato: lista e servizio leggono la funzione | §7 | — |
+| 5-quater | ✅ Tid | D-KIT-1: i componenti di un kit si modificano come oggi (2026-12-27) | §5.6 | — |
+| 6 | sessione DB, poi Tid | Chiusura: suite intera, brief nuovo per il debito, archiviazione | fase 7 | 4, 5-ter |
 
-**Decisioni aperte di Tid:** le due di Q-S-11 (§5.6); le domande di dettaglio (§4.5).
-**Da committare:** niente (2026-12-26).
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente (2026-12-27).
 
 I giri chiusi sono nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), in tre spostamenti:
 2026-12-22, 2026-12-24 e 2026-12-26, con la numerazione di questo documento.
@@ -75,7 +78,13 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
     * [x] `/verifica-db` in una sessione nuova (2026-12-26)
     * [x] Apply e pgTAP verdi (Tid), doc autogenerata, commit (2026-12-26)
     * [x] La richiesta al team BE/FE, scritta nel §7 (2026-12-26)
+  * [x] La ristampa del lotto inviato, C1-3 (§5.9), lato DB
+    * [x] Decisa (Tid), scritta e provata sullo scratch: `20261226-95`, `-96`, pgTAP, pagine (2026-12-26)
+    * [x] `/verifica-db`, apply e pgTAP verdi (Tid), doc autogenerata, commit (2026-12-27)
 * **Fase 6 — Il giro dei metadati** (§3.5), dopo i ritiri della fase 5
+  * [ ] COMMENT al presente, per gruppi (§5.10; via di Tid, 2026-12-27)
+    * [x] A1 e A2, permessi e accessi: 46 COMMENT, `20261226-97` e `-98`, applicati (2026-12-27)
+    * [ ] B, C1 e C2, D, EH, F, G
   * [ ] COMMENT al presente (l'elenco raccolto nel giro 0 è nell'archivio, §9), tolti gli oggetti che i giri 1 … 5
     hanno ricreato o ritirato
   * [ ] `script` nel presidio `dbops/test-comment-al-presente-v1`, per ultimo: prima sarebbe rosso
@@ -222,19 +231,17 @@ trovano i quattro giri del 2026-12-22 e 2026-12-23 in quello del 2026-12-24.
 
 Delle decisioni del §5 resta da costruire Q-S-4 (§4.4), in un brief suo.
 
-**Le domande di dettaglio dei rapporti.** Si dovevano decidere quando un giro toccava il loro oggetto. I giri rimasti
-(Q-S-17 e i metadati) non ne toccano nessuno: o Tid le decide, o vanno nel brief del debito alla chiusura. Il
-2026-12-26 è riletta, sulla doc autogenerata, la sola funzione o tabella che ogni riga nomina: è ancora come descritta. Il
-resto viene dai rapporti del 2026-12-20 e si riverifica prima di decidere.
+**Le domande di dettaglio dei rapporti: tutte chiuse il 2026-12-26**, rilette sul codice DB, BE e FE. Due premesse dei rapporti
+erano sbagliate (B-3, C1-4).
 
 | Id | La domanda | Stato |
 | --- | --- | --- |
-| B-3 | un super admin con un'azienda assegnata: il drawer dice «SINGLE», il perimetro resta «tutte» | aperta |
-| C1-3 | la capability del lotto sceglie i motivi dal nome dell'azione, e offre la ristampa solo in `DEFINITIVA`, benché anche `INVIATA` e `REGISTRATA` congelino il fiscale | aperta |
-| C1-4 | la capability della commessa riconosce la chiusura dal letterale `'CHIUSA'`: il vocabolario non ha una colonna per dirlo | aperta |
-| F-4 | il controllo dei duplicati d'indirizzo, senza CAP, guarda una via sola della coppia via e comune | aperta |
-| area D, 6 | sui resi il guard dell'articolo ammesso non è montato: voluto (il reso eredita dalla bolla) o un buco? | aperta |
-| A1-1 | il building block del rapporto di lavoro in corso (§3.3) | aperta |
+| B-3 | un super admin con un'azienda assegnata: il drawer dice «SINGLE», il perimetro resta «tutte» | ✅ **non è un difetto** (Tid, 2026-12-26). Al login il backend mette nel token l'azienda assegnata, e il perimetro si interseca con quella: vede solo la sua e non ha la scelta in alto, come dice `emittenti-fiscali` («admin di emittente»). Il rapporto aveva letto la funzione senza l'azienda di sessione |
+| C1-3 | la capability del lotto sceglie i motivi dal nome dell'azione, e offre la ristampa solo in `DEFINITIVA`, benché anche `INVIATA` e `REGISTRATA` congelino il fiscale | ✅ **decisa** (Tid, 2026-12-26): si ristampa anche il lotto `INVIATA`. `REGISTRATA` non vale per un lotto (`applica_lotto` falso). Scritta nel §5.9 |
+| C1-4 | la capability della commessa riconosce la chiusura dal letterale `'CHIUSA'`: il vocabolario non ha una colonna per dirlo | ✅ **nessuna decisione**: la colonna c'è. L'annullo è valutato prima (`is_abortito`), quindi `chiude_commessa` basta al posto del letterale. Si corregge nella fase 6, che riscrive il COMMENT della stessa funzione |
+| F-4 | il controllo dei duplicati d'indirizzo, senza CAP, guarda una via sola della coppia via e comune | ✅ **scartata** (Tid, 2026-12-26): il form rilancia il controllo quando si sceglie il CAP, e allora la via è quella giusta |
+| area D, 6 | sui resi il guard dell'articolo ammesso non è montato: voluto (il reso eredita dalla bolla) o un buco? | ✅ **CONFERMATO: è voluto** (Tid, 2026-12-26, non è la prima volta che se ne parla). La merce uscita con una bolla deve poter rientrare, anche se oggi l'articolo non è più ammesso o è ritirato. L'articolo il backend lo copia dalla riga di bolla. ⛔ Non si ripropone; sta scritto anche nella pagina di `trgfn_righe_guard_articolo_ammesso` |
+| A1-1 | il building block del rapporto di lavoro in corso (§3.3) | duplicato di classe C: nel brief del debito alla chiusura |
 | B-2 | la convenzione del perimetro vuoto in `fn_check_ba_visible_for_emittenti` | ✅ decaduta: la funzione è ritirata (B-12) |
 
 C1-1 (§3.3) aspetta il modello di `target_table`.
@@ -269,19 +276,27 @@ dell'identità di sessione (§5.5: D-VS-1 … D-VS-5, `20261224-22` … `-42`) e
 … D-IN-4, `20261224-55` … `-63`) sono nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», con la stessa numerazione: changeSet, pgTAP e pagine che citano
 quei paragrafi li trovano lì.
 
-### 5.6 Q-S-11: chiusa, con due domande aperte
+### 5.6 Q-S-11: chiusa, con le sue due domande
 
 ✅ Il giro (D-6, D-2, D-4: `20261224-47` … `-54`; D-5 decaduta) è nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §5.6. Le due domande nate lì, in
-«Trovato e non toccato», restano a Tid. Non bloccano.
+«Trovato e non toccato», sono chiuse.
 
 * **La riga che passa a un altro kit a parità di quantità base** non propaga niente: i componenti del kit di prima
   restano dove sono fino alla prima scrittura. Il BE non cambia l'articolo di una riga già creata, quindi serve una
-  scrittura diretta. Si rifiuta il cambio di kit finché ci sono componenti, o si rifanno i componenti?
+  scrittura diretta. ✅ **Chiusa, niente da fare**
+  (Tid, 2026-12-26): l'articolo di una riga non si modifica. Nessun documento lo accetta in modifica dal backend.
 * **La copia di un kit con un legame chiuso.** La revisione di un'offerta (`fn_crea_revisione_offerta`) e il passaggio a
   contratto (`fn_push_offerta_a_contratto`) ricopiano i componenti con un inserimento, e lì il legame **nasce**: se la
   voce di distinta è finita prima della data del documento nuovo, la copia si ferma con
   `E_DOC_COMPONENTE_BOM_NON_VALIDA`. Letto sui corpi, non provato. Il documento derivato tiene la distinta di quello a
   monte, o si giudica alla sua data?
+  ⚠️ Riletto il 2026-12-26: il caso è soprattutto il contratto, giudicato alla sua `data` (oggi). La revisione d'offerta si
+  giudica su `validita_dal`, che copia dall'offerta di prima: si ferma solo se la voce è stata chiusa a ritroso.
+* ✅ **D-KIT-1, chiusa (Tid, 2026-12-27): il programma non cambia.** I componenti di un kit si modificano come oggi
+  (`distinta-dei-kit` §4), e la guida aggiunge un consiglio: se il kit cambia davvero, farne uno nuovo e ritirare il vecchio.
+  Restano Q1 e Q16 di `brief-db-revisione-catalogo` (Tid, 2026-11-08 e 2026-11-09), D-6 (2026-12-20) e D-MC-4 (2026-12-26).
+  Scartati: il blocco nel database, e la copia nel contratto senza il controllo sulla distinta. Un legame chiuso con
+  un'offerta aperta ferma quindi il contratto con `E_DOC_COMPONENTE_BOM_NON_VALIDA`, ed è voluto. ⛔ Non si ripropone.
 
 ### 5.8 Q-S-17 con G-30: l'analisi alla ripresa (2026-12-26)
 
@@ -406,9 +421,59 @@ registro). **Non coperto:** l'ordine da zero è letto, non eseguito: lo vede la 
 Riscontrato: i corpi del `rollback` di `-82`, `-83` e `-84` sono uguali al vivo di dbdev; le due funzioni nuove nascono coi
 permessi di `fn_get_messaggio`; su dbdev `zeroerp_log` ha `INSERT` su tutta la tabella.
 
+### 5.9 C1-3: la ristampa del lotto inviato (2026-12-26)
+
+**La decisione** (Tid, 2026-12-26): la ristampa massiva resta anche sul lotto `INVIATA`, che ha le stesse fatture numerate del
+`DEFINITIVA`.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261226-95` | `script.fn_lotto_ristampabile(stato)`: lo stato vale per il lotto, congela il fiscale e non è l'annullo |
+| `-96` | `script.fn_available_actions_lotto`: la ristampa dal building block; i motivi dal significato della destinazione (`is_abortito`, `iniziale`) e non dal nome dell'azione; COMMENT al presente |
+
+* **Perché un building block.** La regola era scritta tre volte: la capability, la lista dei lotti e il servizio del backend.
+* **`congela_fiscale` da sola non basta**: è vera anche su `ANNULLATA`, e un lotto si annulla prima di avere i numeri.
+* **Prove** (scratch, in `ROLLBACK`): `test-available-actions-lotto-v1` 16 su 16, coi lotti inviato e annullato costruiti;
+  `test-fattura-lotto-al-modello-v1` 22 e `test-annulla-lotto-dopo-recupero-v1` 24, uguali senza e con;
+  `test-capability-annulla-aspetto-e-stato-leggibile-v1` ha 4 rossi da owner, gli stessi senza il giro. ⚠️ La prova gira da
+  owner. Applicati il 2026-12-27, pgTAP verdi (Tid).
+* **Finché il BE non segue**, sul lotto inviato il pulsante del dettaglio compare e il servizio rifiuta con
+  `E_LOTTO_NON_RISTAMPABILE`.
+* **Garanzie ritirate:** nessuna. **Guide verificate:** `guide_coinvolte.py` non ne trova. `fatturazione` e
+  `modello-documento-di-vendita`, nei punti sulla ristampa: coerenti.
+
+### 5.10 Fase 6: i COMMENT al presente, gruppo per gruppo (dal 2026-12-27)
+
+**Metodo.** Per ogni COMMENT con una marca (brief, «rev», id di changeSet) o una sigla di decisione: si legge il corpo, si
+cercano i chiamanti nei corpi, nelle viste e nel backend, e si riscrive al presente. Cambia solo il COMMENT; il ritorno
+rimette il testo di prima.
+
+| Gruppo | ChangeSet | COMMENT |
+| --- | --- | --- |
+| A1, permessi | `20261226-97` | 19 |
+| A2, accessi e credenziali | `20261226-98` | 27 |
+
+**Dicevano il falso, corretti in questo gruppo:**
+
+* `fn_area_di_oggetto`: «il backend riscrive la stessa query». Il backend chiama la funzione.
+* `fn_get_permessi_ereditati_aree` e `_azioni`: nominavano come chiamanti i resolver, che passano da
+  `fn_get_permessi_effettivi_aree` e `_azioni`.
+* `fn_resolve_livello_oggetto`: «super admin -> TUTTO». Un'area spenta o fuori catalogo è chiusa anche a lui.
+* `fn_guard_utente_stesso`: elencava la disabilitazione del secondo fattore, che non lo chiama.
+* `fn_stato_veste`: elencava `fn_get_operatore_detail`, che non la legge.
+* `fn_get_credenziale_per_email`: elencava `fn_crea_operatore_v2`, che non esiste più.
+* `fn_imposta_deve_cambiare_password`: «la chiama l'invito operatore». Oggi nessuno **accende** l'obbligo: i chiamanti lo
+  spengono, ed è voluto (`architettura-multi-face-auth`, `risorse-umane-e-accessi`): la password la sceglie sempre la persona.
+
+`fn_current_identita_context`, segnalata falsa nel giro 0, era già riscritta.
+
+**Prove:** gli oggetti e i codici nominati esistono; il testo del ritorno è uguale al COMMENT vivo dello scratch, 46 su 46;
+`guardrail_comment_al_presente` e `guardrail_forme_changeset` verdi. Sullo scratch, in `ROLLBACK`: i due file
+passano, `test-comment-al-presente-v1` 8 su 8 senza e con, catalogo identico dopo. Applicati il 2026-12-27, pgTAP verdi (Tid).
+
 ## 7. Ricadute su BE e FE
 
-Una richiesta aperta, non bloccante: Q-S-17. Le richieste fatte e i loro esiti sono nell'archivio, §7 dei tre spostamenti; quelle di
+Due richieste aperte: C1-3 (la ristampa del lotto inviato) e Q-S-17, non bloccante. Le richieste fatte e i loro esiti sono nell'archivio, §7 dei tre spostamenti; quelle di
 Q-S-2, Q-S-6 e Q-S-11 e la chiusura di Q-S-13 in quello del 2026-12-26.
 
 * **Q-S-11, chiusa il 2026-12-26.** Policy e ripiego di `E_DOC_COMPONENTE_RIGA_SENZA_PREZZO` sono nel backend
@@ -432,6 +497,19 @@ Q-S-2, Q-S-6 e Q-S-11 e la chiusura di Q-S-13 in quello del 2026-12-26.
   6. niente su `error_manager.py`: continua a passare un elenco vuoto;
   7. solo commenti: `apps/core/db/presidi_repository.py` e `apps/core/middleware/user_language_middleware.py` citano
      `fn_get_messaggio` come sede della lingua. La sede è `script.fn_messaggio_errore_riga`.
+* **C1-3, al team BE/FE, `20261226-95` e `-96` applicati** (§5.9). La regola della ristampa sta in
+  `script.fn_lotto_ristampabile(stato_doc_fiscale_id)`:
+  1. `backend/apps/vendite/db/vendite_repository.py`: `ristampabile` della lista da
+     `script.fn_lotto_ristampabile(fl.stato_doc_fiscale_id)`, al posto del confronto con `STATO_DEFINITIVA`;
+  2. `backend/apps/vendite/services/pipeline_service.py`, `ristampa_lotto`: il rifiuto dallo stesso predicato, non da
+     `_get_lotto_in_stato(DEFINITIVA)`; restano la visibilità del lotto (404) e il codice `E_LOTTO_NON_RISTAMPABILE`;
+  3. i test `test_lotto_azioni_permesse_db.py` (il 5 oggi si aspetta la sola `DEFINITIVA`) e
+     `test_numerazione_esiti_service.py`; la descrizione di `ApiFatturazioneRistampaLotto` in `views.py`;
+  4. frontend: niente nella logica, legge già `ristampabile` e la capability;
+  5. il commento di `STATO_DEFINITIVA` in `vendite_repository.py` («lo stato da cui il lotto si ristampa»), e le pagine
+     `docs/it/backend/vendite/manual/api_lotti_list.md` (`ristampabile`) e `api_fatturazione.md` (§5 e la tabella degli errori);
+  6. la nota di `E_LOTTO_NON_RISTAMPABILE` in `codici_errore.csv` dice «lotto non DEFINITIVA». La corregge il DB quando il
+     backend è passato, perché il file generato delle policy la segue. Il messaggio all'operatore resta vero.
 * **Q-S-4** cambia un contratto letto dal backend: la richiesta si scrive nel suo brief.
 
 ## 8. Ciò che il giro 0 ha lasciato aperto

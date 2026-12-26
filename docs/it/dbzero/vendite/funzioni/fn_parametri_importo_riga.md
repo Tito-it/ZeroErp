@@ -34,7 +34,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION vendite.fn_parametri_importo_riga(p_articolo_id uuid, p_emittente_soggetto_ruolo_id bigint, p_utility_id integer)
-IS 'Decimali e metodo con cui si arrotonda l''importo di una riga di fattura: la regola dell''articolo (vendite.articolo_regole_fatturazione) se c''e'', altrimenti i parametri effettivi dell''emittente per l''utility della fattura (anagrafiche.fn_parametri_importo_utility). Con la regola l''emittente non si guarda. Sempre una riga; NULL senza regole dell''articolo e senza utility, o senza emittente: l''emittente NULL e'' «non lo so» (il billing account non e'' visibile a chi legge), e i lettori lo traducono in E_CONFIG_MANCANTE. Un ruolo che non e'' un emittente, senza regola, solleva E_PARAMETRO_INVALIDO dalla funzione dell''emittente. Sede unica: la leggono vendite.trgfn_fatture_righe_importo e il backend (gruppo delle attivita'' fatturabili), che non ricopiano un valore di riserva.';
+IS 'In ritiro: non decide l''importo di nessuna riga. L''importo di una riga di fattura e'' sempre ai centesimi (vendite.trgfn_fatture_righe_importo). La legge ancora il backend, nel gruppo delle attivita'' fatturabili. Risponde la regola dell''articolo (vendite.articolo_regole_fatturazione) se c''e'', altrimenti i parametri effettivi dell''emittente per l''utility della fattura (anagrafiche.fn_parametri_importo_utility). Sempre una riga; NULL senza regole dell''articolo e senza utility, o senza emittente. Un ruolo che non e'' un emittente, senza regola, solleva E_PARAMETRO_INVALIDO dalla funzione dell''emittente.';
 ```
 
 </div>

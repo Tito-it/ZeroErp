@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_parametri_importo_riga()`
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,13 +8,16 @@
 > [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility)
 > [vendite.trgfn_fatture_righe_importo](/dbzero/vendite/funzioni/trgfn_fatture_righe_importo)
 
+⚠️ **In ritiro** (26-12-2026). L'importo di una riga di fattura è sempre ai centesimi, e questa funzione non lo
+decide più: il trigger delle righe non la legge. Resta finché la legge il backend, nel gruppo delle attività
+fatturabili. Ciò che segue descrive che cosa risponde, non come si calcola una riga.
+
 ### 🎯 Scopo
 
 (21-10-2026 — brief `brief-db-modelli-documento-standard`, §10.7 R-3)
 
-Dice con quanti decimali e con quale metodo si arrotonda l'**importo di una riga** di fattura. È il
-punto unico: lo legge il trigger delle righe, e lo legge il backend quando raggruppa le attività
-fatturabili.
+Dice i decimali e il metodo d'importo configurati per un articolo, un'azienda e un'utility. La legge il
+backend quando raggruppa le attività fatturabili.
 
 ### Da dove vengono i parametri
 
@@ -26,14 +29,10 @@ fatturabili.
 I parametri dell'azienda si chiedono **solo quando servono**: con la regola dell'articolo l'azienda
 non si guarda, e un'azienda sconosciuta non ferma la riga.
 
-La riga e il totale della fattura seguono così la stessa catena.
-
 ### Righe
 
 Sempre una. I due valori sono `NULL` quando l'articolo non ha regole **e** manca l'utility oppure
-l'azienda: chi la legge decide. Il trigger delle righe solleva `E_CONFIG_MANCANTE`, come il
-ricalcolo dei totali per una fattura senza utility; il backend dà lo stesso codice alla sola
-attività.
+l'azienda: chi la legge decide. Il backend dà `E_CONFIG_MANCANTE` alla sola attività.
 
 | La regola dell'articolo | L'azienda | Risposta |
 | --- | --- | --- |
@@ -52,8 +51,8 @@ la funzione si espande dentro chi la chiama, e un filtro non impedirebbe la chia
 
 ### Test
 
-* `db/pgtap/vendite/test-parametri-importo-utility-v1.sql` — la riga senza regole prende i parametri
-  dell'azienda (11) e senza utility si ferma (12); i quattro casi della tabella sopra (21-24).
+* `db/pgtap/vendite/test-parametri-importo-utility-v1.sql` — i quattro casi della tabella sopra (21-24); la riga
+  non segue la configurazione (11, 12).
 
 ### Note di migrazione
 

@@ -179,6 +179,15 @@ BEGIN
   --   all'app. In errore la riporta indietro il rollback.
   PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', 'on', true);
 
+  -- Le fatture si bloccano prima di leggerne il contributo, come fa il
+  -- ricalcolo dei totali: fattura, poi ambito. Senza, un ricalcolo in
+  -- corso cambierebbe il contributo dopo che lo storno l'ha letto.
+  PERFORM 1
+     FROM vendite.fatture f
+    WHERE f.id = ANY(p_fatture_ids)
+    ORDER BY f.id
+      FOR UPDATE;
+
   -- ── Storno dell'arrotondamento, prima di ogni cancellazione ──
   -- In testa perche' legge le fatture INTATTE. UPDATE e non
   -- upsert: se la riga d'ambito non c'e', quella fattura non ha
@@ -193,10 +202,12 @@ BEGIN
            f.valuta_id,
            f.termine_pagamento_id,
            f.modalita_pagamento_id,
-           SUM(COALESCE(f.arrotondamento_attuale, 0)) AS quota
+           SUM(vendite.fn_contributo_arrotondamento(
+                 f.arrotondamento_precedente, f.arrotondamento_attuale)) AS quota
       FROM vendite.fatture f
      WHERE f.id = ANY(p_fatture_ids)
-       AND COALESCE(f.arrotondamento_attuale, 0) <> 0
+       AND vendite.fn_contributo_arrotondamento(
+             f.arrotondamento_precedente, f.arrotondamento_attuale) <> 0
      GROUP BY f.billing_account_id, f.utility_id, f.tipo_doc_fiscale_id,
               f.emittente_soggetto_ruolo_id, f.valuta_id,
               f.termine_pagamento_id, f.modalita_pagamento_id
@@ -289,7 +300,7 @@ BEGIN
   -- si cancella qui, e gli importi tornano vuoti come alla
   -- nascita: il passo di bozza ritrova la testata per chiave
   -- (vendite.fn_get_or_create_fattura_header) e la riempie.
-  -- ⚠️ `arrotondamento_attuale` in particolare: lo storno dal
+  -- ⚠️ I due arrotondamenti in particolare: lo storno dal
   --   saldo d'ambito e' gia' fatto qui sopra, e una seconda
   --   pulizia della stessa testata lo rifarebbe.
   -- ⚠️ Gli atti DOPO le righe: una riga puo' nominare un atto.
@@ -332,7 +343,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_svuota_fatture_by_ids(p_fatture_ids bigint[], p_lock_batch_ids uuid[], p_regola text)
-IS 'Nucleo comune della pulizia e del ritorno in bozza delle fatture: svuota un gruppo di fatture e ripristina per intero cio'' che avevano consumato, senza cancellare la testata. Storna dall''ambito di compensazione l''arrotondamento, resetta i fondi (vendite.fn_reset_fondi_fattura), libera le attivita'' fatturabili e rimette in coda le attivita'' di commessa (vendite.fn_libera_attivita_fatturabili), poi cancella note, riepiloghi IVA, righe e diario. L''ordine e'' portante: il ripristino avviene prima di ogni cancellazione, perche'' la chiave delle attivita'' verso la riga ferma la cancellazione di una riga ancora agganciata. p_lock_batch_ids: i marchi dei giri da liberare per intero (vuoto nel reset di una fattura sola). p_regola sceglie il guard e che cosa resta. PULIZIA: fermano i legami di script.fn_check_fatture_legami_fermano_pulizia; la testata la cancella chi chiama, e i satelliti in cascata vanno via con lei. RECUPERO: fermano i motivi di script.fn_check_fatture_recuperabili; la testata resta, quindi si cancellano qui anche rate, indirizzi, atti, elenco delle rettifiche e coda di stampa, e gli importi della testata tornano vuoti; le fatture devono arrivare senza numero, senza tentativi SDI e in bozza, o E_VENDITE_CHIAMATA_NON_VALIDA. CORREZIONE: come RECUPERO, ma la fattura tiene numero, tentativi SDI partiti e note di testata; deve essere in bozza e avere una correzione aperta in vendite.correzioni_fatture, o E_VENDITE_CHIAMATA_NON_VALIDA, e fermano i legami che fermano il recupero. Il primo motivo si solleva col suo codice, invece del 23503 grezzo sulle chiavi senza azione. La porta del reset (zeroerp.maintenance_reset_lotto_draft) si accende prima del lavoro e si spegne prima di uscire. Ritorna righe cancellate, attivita'' liberate, attivita'' di commessa rimesse in coda. Riservata al proprietario: la chiamano vendite.fn_cleanup_fatture_by_ids (PULIZIA), vendite.fn_riporta_fatture_in_bozza (RECUPERO) e vendite.fn_apri_correzione_fattura (CORREZIONE), dentro verbi SECURITY DEFINER che rimettono perimetro e permesso.';
+IS 'Nucleo comune della pulizia e del ritorno in bozza delle fatture: svuota un gruppo di fatture e ripristina per intero cio'' che avevano consumato, senza cancellare la testata. Blocca le fatture, storna dall''ambito di compensazione il loro contributo (vendite.fn_contributo_arrotondamento), resetta i fondi (vendite.fn_reset_fondi_fattura), libera le attivita'' fatturabili e rimette in coda le attivita'' di commessa (vendite.fn_libera_attivita_fatturabili), poi cancella note, riepiloghi IVA, righe e diario. L''ordine e'' portante: il ripristino avviene prima di ogni cancellazione, perche'' la chiave delle attivita'' verso la riga ferma la cancellazione di una riga ancora agganciata. p_lock_batch_ids: i marchi dei giri da liberare per intero (vuoto nel reset di una fattura sola). p_regola sceglie il guard e che cosa resta. PULIZIA: fermano i legami di script.fn_check_fatture_legami_fermano_pulizia; la testata la cancella chi chiama, e i satelliti in cascata vanno via con lei. RECUPERO: fermano i motivi di script.fn_check_fatture_recuperabili; la testata resta, quindi si cancellano qui anche rate, indirizzi, atti, elenco delle rettifiche e coda di stampa, e gli importi della testata tornano vuoti; le fatture devono arrivare senza numero, senza tentativi SDI e in bozza, o E_VENDITE_CHIAMATA_NON_VALIDA. CORREZIONE: come RECUPERO, ma la fattura tiene numero, tentativi SDI partiti e note di testata; deve essere in bozza e avere una correzione aperta in vendite.correzioni_fatture, o E_VENDITE_CHIAMATA_NON_VALIDA, e fermano i legami che fermano il recupero. Il primo motivo si solleva col suo codice, invece del 23503 grezzo sulle chiavi senza azione. La porta del reset (zeroerp.maintenance_reset_lotto_draft) si accende prima del lavoro e si spegne prima di uscire. Ritorna righe cancellate, attivita'' liberate, attivita'' di commessa rimesse in coda. Riservata al proprietario: la chiamano vendite.fn_cleanup_fatture_by_ids (PULIZIA), vendite.fn_riporta_fatture_in_bozza (RECUPERO) e vendite.fn_apri_correzione_fattura (CORREZIONE), dentro verbi SECURITY DEFINER che rimettono perimetro e permesso.';
 ```
 
 </div>

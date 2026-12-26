@@ -1,0 +1,63 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_lotto_ristampabile: in quale stato un lotto si ristampa
+#   Brief: brief-db-revisione-script §4.5, C1-3 (Tid, 2026-12-26).
+#
+# La ristampa massiva spariva dal lotto INVIATA, che ha le stesse fatture numerate del
+#   lotto DEFINITIVA. La regola era il codice dello stato, scritto nella capability e due
+#   volte nel backend (la lista dei lotti e il servizio): qui si legge dal vocabolario, in
+#   una sede che possono chiamare tutti e tre.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261226-95-create-fn-lotto-ristampabile-mctit.yaml
+
+  - changeSet:
+      id: 20261226-95-create-fn-lotto-ristampabile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Building block: lo stato in cui un lotto di fatturazione si ristampa. Brief: brief-db-
+        revisione-script §4.5 (C1-3).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_lotto_ristampabile(
+                  p_stato_doc_fiscale_id config.stati_doc_fiscale.id%TYPE)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM config.stati_doc_fiscale s
+                       WHERE s.id = p_stato_doc_fiscale_id
+                         AND s.applica_lotto IS TRUE
+                         AND s.congela_fiscale IS TRUE
+                         AND s.is_abortito IS FALSE);
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_lotto_ristampabile(config.stati_doc_fiscale.id%TYPE) IS
+                  'In questo stato un lotto di fatturazione si ristampa? true quando le sue fatture sono numerate: lo stato si applica al lotto (applica_lotto), congela il fiscale (congela_fiscale) e non e'' quello d''annullo (is_abortito), che congela anche un lotto mai numerato. false per uno stato assente o NULL. La ristampa non e'' un passaggio della matrice: stampare e'' leggere. La legge la capability script.fn_available_actions_lotto.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_lotto_ristampabile(bigint);
