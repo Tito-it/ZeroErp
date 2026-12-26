@@ -2,8 +2,8 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- pgTAP test per Zero ERP
 -- Test: le liste che mescolano piu' tipi di documento portano di che
---       ordinarsi per numero (20261225-22 … -33)
---       Brief: brief-db-progressivo-numerico-sui-documenti §9, F4 (D-PN-7, D-PN-10).
+--       ordinarsi per numero (20261225-22 … -33, 20261226-49 e -50)
+--       Brief: brief-db-progressivo-numerico-sui-documenti §9, F4 (D-PN-7, D-PN-10, D-PN-11).
 --
 -- Semantica attesa (il contratto, non l'implementazione):
 --   - Situazione aperta, Backlog e i loro rami portano anno, serie e progressivo
@@ -13,9 +13,11 @@
 --     commessa se il testo ripiega sul suo codice;
 --   - le righe di una commessa ordinano l'«Origine» per tipo, poi per anno, serie e
 --     progressivo, poi per il testo; chi non ha un numero in fondo nei due versi;
+--   - le segnalazioni di un lotto ordinano il «Riferimento» allo stesso modo; chi non
+--     ce l'ha (la critica del giro) in TESTA nei due versi;
 --   - nessuna riga in piu' per le colonne nuove.
 -- ------------------------------------------------------------
--- Elenco test (plan 14):
+-- Elenco test (plan 17):
 --  1) ogni vista ha le tre colonne, coi tipi del documento
 --  2) le viste restano security_invoker
 --  3) ⭐ ogni famiglia numerata su un registro che ha una pagina e' letta da
@@ -35,6 +37,11 @@
 --     gli altri ordini, poi il preventivo, la riga senza numero in fondo
 -- 14) ⭐ ...e in giu': rovesciate, ma l'ordine numerato da fuori resta dopo gli altri
 --     ordini e la riga senza numero in fondo
+-- 15) ⭐ fn_get_gruppo_fatturabile_riferimento dice cio' che dice la vista dei gruppi:
+--     tipo, riferimento e terna, per tutti e cinque i gruppi
+-- 16) ⭐ segnalazioni di un lotto, in su: la critica del giro in testa, 9 prima di 10,
+--     l'ordine numerato da fuori dopo gli altri ordini, la chiave storta in fondo
+-- 17) ⭐ ...e in giu': rovesciate, con il giro in testa e la chiave storta in fondo
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -47,7 +54,7 @@ CREATE TEMP TABLE _az AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore()
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _az)); END $ctx$;
 CREATE TEMP TABLE _m AS SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('pgTAP progressivo miste');
 
-SELECT plan(14);
+SELECT plan(17);
 
 -- ============================================================
 -- 1-3) La forma
@@ -337,6 +344,66 @@ SELECT is(
        JOIN _r2 r ON r.attivita_id = l.id),
     ARRAY['preventivo', 'ordine 10', 'ordine 9', 'ordine da fuori', 'consumo'],
     '14) ...in giu'' si rovesciano, e la riga senza numero resta in fondo');
+
+-- ============================================================
+-- 15) La funzione del riferimento e la vista: una scala sola, scritta due volte
+-- ============================================================
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _az)); END $ctx$;
+
+SELECT is(
+    (SELECT string_agg(ROW(r.tipo_gruppo, r.riferimento, ROW(r.anno, r.serie, r.progressivo)::text)::text, ' + ' ORDER BY g.gruppo_key)
+       FROM _g g
+      CROSS JOIN LATERAL vendite.fn_get_gruppo_fatturabile_riferimento(g.gruppo_key, (SELECT commessa_id FROM _c)) r),
+    (SELECT string_agg(ROW(g.tipo_gruppo, g.riferimento, g.terna)::text, ' + ' ORDER BY g.gruppo_key)
+       FROM _g g HAVING count(*) = 5),
+    '15) Il riferimento di un gruppo: tipo, testo e terna come nella vista dei gruppi');
+
+-- ============================================================
+-- 16/17) Le segnalazioni di un lotto, ordinate per «Riferimento»
+-- ============================================================
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _az2)); END $ctx$;
+
+CREATE TEMP TABLE _l2 AS SELECT l.lotto_id FROM dbops.fn_pgtap_crea_lotto('progr riferimento') l;
+
+-- Gli stessi documenti dei casi 13 e 14, piu' la critica del giro e una chiave che non
+-- si riconosce. ⚠️ Nascono in un ordine diverso da quello atteso: lo spareggio per id
+-- non deve poter fare verde il test.
+DO $log$
+DECLARE
+    v_nome   text;
+    v_chiave vendite.fatturazione_lotti_log.gruppo_key%TYPE;
+BEGIN
+    FOR v_nome, v_chiave IN
+        SELECT x.nome, x.chiave
+          FROM (SELECT r.nome, l.gruppo_key AS chiave
+                  FROM vendite.fn_list_commessa_attivita(p_commessa_id => (SELECT commessa_id FROM _c2)) l
+                  JOIN _r2 r ON r.attivita_id = l.id
+                UNION ALL SELECT 'giro', NULL
+                UNION ALL SELECT 'chiave storta', '0-STORTA:x') x
+         ORDER BY array_position(ARRAY['chiave storta', 'ordine 10', 'preventivo', 'ordine da fuori',
+                                       'consumo', 'giro', 'ordine 9'], x.nome)
+    LOOP
+        PERFORM vendite.fn_log_pipeline_fase((SELECT lotto_id FROM _l2), NULL, v_nome, 'C',
+            'progr riferimento', '{}'::jsonb, 'E_PULL_COMMESSA', v_chiave, (SELECT commessa_id FROM _c2));
+    END LOOP;
+END;
+$log$;
+
+SELECT is(
+    (SELECT array_agg(l.fase ORDER BY l.ordinality)
+       FROM vendite.fn_list_lotto_segnalazioni(p_lotto_id => (SELECT lotto_id FROM _l2),
+                p_order_by => 'riferimento', p_order_dir => 'asc') WITH ORDINALITY l
+      WHERE l.messaggio = 'progr riferimento'),
+    ARRAY['giro', 'consumo', 'ordine 9', 'ordine 10', 'ordine da fuori', 'preventivo', 'chiave storta'],
+    '16) Segnalazioni per riferimento: il giro in testa, poi tipo e progressivo');
+
+SELECT is(
+    (SELECT array_agg(l.fase ORDER BY l.ordinality)
+       FROM vendite.fn_list_lotto_segnalazioni(p_lotto_id => (SELECT lotto_id FROM _l2),
+                p_order_by => 'riferimento', p_order_dir => 'desc') WITH ORDINALITY l
+      WHERE l.messaggio = 'progr riferimento'),
+    ARRAY['giro', 'preventivo', 'ordine 10', 'ordine 9', 'ordine da fuori', 'consumo', 'chiave storta'],
+    '17) ...in giu'' si rovesciano, e il giro resta in testa');
 
 SELECT * FROM finish();
 

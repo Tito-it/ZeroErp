@@ -1,9 +1,12 @@
 # Brief DB — Il progressivo di un documento è un numero, la stringa è il suo vestito
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26, dopo il giro BE/FE
+## ✅ Chiuso il 2026-12-26
 
-**Riparte: la sessione DB** (`dev/db-tid`) con le segnalazioni di un lotto (§15.3, D-PN-11). Il lato BE/FE del §5 è scritto e
-provato (§15.4), nel commit del 2026-12-26. F1 … F4 sono applicate coi pgTAP verdi, F5 non ha changeSet.
+**Chiuso da Tid.** Il progressivo è una colonna di ordini, bolle, resi, commesse e distinte; le liste, miste comprese, ordinano
+per quello e non per il testo. Tutto il DB è applicato coi pgTAP verdi (`20261225-01 … -09`, `-14 … -33`, `20261226-49` e `-50`), il lato
+BE/FE è committato (§15.4), il collaudo a video è fatto (§15.6). La suite intera di fine brief Tid la dà per fatta.
+Non resta debito: per D-PN-2 l'ordine d'acquisto prende il progressivo in
+[brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -25,32 +28,34 @@ provato (§15.4), nel commit del 2026-12-26. F1 … F4 sono applicate coi pgTAP 
 | 5a | ✅ team BE/FE | I censimenti d'arrivo: chi scrive le colonne bloccate, le liste che ordinano un numero, 2026-12-26 | §15.1 | — |
 | 5b | ✅ Tid | L'ok alla forma del building block e D-PN-11 (dentro questo brief), 2026-12-26 | §15.2, §15.3 | — |
 | 5c | ✅ team BE/FE | Le whitelist di ordinamento passano dalla stringa al progressivo, 2026-12-26 | §15.4 | — |
-| 5d | sessione DB | Le segnalazioni di un lotto ordinano il riferimento per testo, dentro la funzione | §15.3 | — |
-| 5e | Tid | Il commit del giro BE/FE è fatto (2026-12-26); resta la prova a video di un'intestazione per lista | §15.4 | — |
-| 6 | sessione DB | Archiviazione | §9, F6 | 5d, 5e |
+| 5d | ✅ sessione DB | Le segnalazioni di un lotto ordinano il riferimento per progressivo: scritto e provato sullo scratch, 2026-12-26 | §15.5 | — |
+| 5d-bis | ✅ Tid | `20261226-49` e `-50` applicati, pgTAP verdi, doc rigenerata, 2026-12-26 | §15.5 | — |
+| 5d-ter | ✅ Tid | Il commit di D-PN-11, 2026-12-26 | §15.5 | — |
+| 5e | ✅ Tid | Il commit del giro BE/FE e il collaudo a video, 2026-12-26 | §15.6 | — |
+| 6 | ✅ Tid, sessione DB | La suite intera, data per fatta da Tid, e l'archiviazione, 2026-12-26 | §9, F6 | — |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** niente: il giro BE/FE (§15.4) è nel commit del 2026-12-26.
+**Decisioni aperte di Tid:** nessuna. **Da committare:** niente.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-24, su richiesta di Tid. **A chi:** Tid e team DB.
 > **Origine:** l'avviso lasciato dal giro delle cifre in aumento
-> ([brief-db-revisione-script](brief-db-revisione-script.md) §7, changeSet `20261221-41`, `-42`): dopo un aumento
+> ([brief-db-revisione-script](../../work-in-progress/brief-db-revisione-script.md) §7, changeSet `20261221-41`, `-42`): dopo un aumento
 > lo stesso registro consegna numeri di lunghezze diverse. Il censimento dei lettori è stato fatto il 2026-12-24.
 > **Brief vicini verificati:**
-> [brief-db-revisione-script](brief-db-revisione-script.md) ha fatto nascere l'avviso ma è la revisione dello
+> [brief-db-revisione-script](../../work-in-progress/brief-db-revisione-script.md) ha fatto nascere l'avviso ma è la revisione dello
 > schema `script`: questo lavoro aggiunge un fatto ai documenti di `vendite` e `pagamenti`, e lì resta un rimando.
-> [brief-db-fattura-numerata-non-inviata](../work-done/2026/brief-db-fattura-numerata-non-inviata.md) tocca il numero della sola
+> [brief-db-fattura-numerata-non-inviata](brief-db-fattura-numerata-non-inviata.md) tocca il numero della sola
 > fattura, che è già un numero (§2) e non è nel perimetro.
-> [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) dà all'ordine d'acquisto un
+> [brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md) dà all'ordine d'acquisto un
 > `registro_id` (riga O3): è un vicino vero, e per D-PN-2 l'ordine d'acquisto prende il progressivo là.
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti` sulle tabelle del §2):
-> [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) — **lo sviluppo la contraddice**
+> [numerazione-documenti-e-codici](../../../guide/numerazione-documenti-e-codici.md) — **lo sviluppo la contraddice**
 > in un punto, ed è deciso (D-PN-1, Tid, 2026-12-24: si aggiorna al passo 4): §4 «Tre modi diversi di scrivere l'identità» descrive come stato di fatto che
 > DDT, ordini e resi tengono nel campo «numero» la sola stringa formattata, e §3 avverte che dopo un aumento delle
 > cifre «ordinati come stringhe non seguono più la progressione». Le altre dodici guide restituite (fatturazione,
 > gestione-ddt, gestione-ordini, gestione-commesse, gestione-dei-pagamenti e le trasversali) nominano le tabelle
 > per altri temi e non sono state lette per questo brief: le rilegge la sessione DB al passo 2.
 > **Decisione esistente:** l'analisi
-> [numerazione-documenti-e-due-motori](../work-done/2026/analisi-db-numerazione-documenti-e-due-motori.md) (§9, voce
+> [numerazione-documenti-e-due-motori](analisi-db-numerazione-documenti-e-due-motori.md) (§9, voce
 > 1) scrive che gli zeri di riempimento esistono per l'ordinamento lessicografico. Il giro del 2026-12-21 ha reso
 > le cifre un limite e ha ammesso di aumentarle: da allora l'ordinamento lessicografico non è più garantito per
 > scelta. Questo brief **completa** quella decisione, non la revoca.
@@ -216,13 +221,13 @@ anagrafiche, che non hanno un registro.
 | # | Domanda | Decisione |
 | --- | --- | --- |
 | D-PN-1 | Il progressivo diventa un fatto del documento (colonna), oppure resta solo la stringa e l'ordine si ricava ogni volta dal testo? | **Colonna.** Ricavare dal testo vuol dire rileggere la forma del registro a ogni ordinamento, e la forma è proprio ciò che può cambiare. È un cambio al §4 della guida («tre modi di scrivere l'identità») |
-| D-PN-2 | L'ordine d'acquisto, che in [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) (riga O3) riceve un registro, prende il progressivo qui o in quel brief? | **In quel brief**, con la stessa colonna decisa qui: la tabella nasce allineata una volta sola. Qui resta il rimando, e là la riga O3 porta la richiesta |
+| D-PN-2 | L'ordine d'acquisto, che in [brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md) (riga O3) riceve un registro, prende il progressivo qui o in quel brief? | **In quel brief**, con la stessa colonna decisa qui: la tabella nasce allineata una volta sola. Qui resta il rimando, e là la riga O3 porta la richiesta |
 | D-PN-3 | La distinta contabile col codice scritto a mano: progressivo vuoto, e in lista ordina dopo quelle numerate? | **Sì, vuoto.** Un numero inventato direbbe un ordine che non esiste |
 | D-PN-4 | Un documento già numerato la cui stringa non si lascia leggere con la forma del suo registro | **Si elenca e si decide caso per caso.** Nessun ripiego silenzioso |
 
 ## 7. Guida
 
-✅ Fatta il 2026-12-26 (§13): [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §2.2, §4, §6.6 e
+✅ Fatta il 2026-12-26 (§13): [numerazione-documenti-e-codici](../../../guide/numerazione-documenti-e-codici.md) §2.2, §4, §6.6 e
 §8.
 
 ## 8. Analisi critica della sessione DB (2026-12-25)
@@ -338,7 +343,7 @@ I numeri dei changeSet si prendono al momento di scrivere (F1 e F2 sono `2026122
 
   Poi: guida della numerazione §2.2, §4 e §6.6, pagine `manual/` degli oggetti toccati, doc rigenerata dopo l'apply di
   Tid, e §5 riscritto come richiesta definitiva al BE/FE.
-* [ ] **F6. Chiusura**, dopo il giro BE/FE: suite intera una volta, archiviazione.
+* [x] **F6. Chiusura**, dopo il giro BE/FE: suite intera una volta (data per fatta da Tid), archiviazione. 2026-12-26.
 
 **Garanzie ritirate:** nessuna. D-PN-6 ne aggiunge. Nel BE non è emerso nessun `UPDATE` di numero, codice, registro o
 anno su queste tabelle; la sessione BE lo conferma all'arrivo.
@@ -545,10 +550,10 @@ I sei pgTAP che nominano la funzione: `test-fn-list-commessa-attivita-v1`, `-pro
   e per i `GROUP BY` che le portano. `security_invoker`, permessi e commenti di vista restano.
 * **I pgTAP:** 24 file, con e senza l'estratto, da proprietario: nessun rosso nuovo, quello di F4 12 su 12.
 * **I tempi su dbdev** del §12.3 non sono stati rimisurati.
-* **Guide:** [cruscotti-fatturazione](../../guide/cruscotti-fatturazione.md) descrive queste viste e
+* **Guide:** [cruscotti-fatturazione](../../../guide/cruscotti-fatturazione.md) descrive queste viste e
   `scripts/guide_coinvolte.py` non la trova, perché le nomina senza schema e con link a `manual/`. Esito: **indietro** sui nomi
   delle aree, ancora al plurale ritirato il 2026-10-20, corretta; coerente sul resto (gli ordini di partenza vanno per
-  anzianità). [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §4 non diceva che anche la
+  anzianità). [numerazione-documenti-e-codici](../../../guide/numerazione-documenti-e-codici.md) §4 non diceva che anche la
   serie dell'ordine è bloccata (D-PN-8): corretta.
 * **Scheda** di `vw_dash_fatturazione_ddt`: diceva 19 colonne in un punto e 22 in un altro. Sono 22.
 
@@ -634,3 +639,65 @@ Solo backend: catalogo delle liste e frontend non cambiano, le chiavi sono le st
 `core/tests/db/test_config_panel_registro_db` (due colonne del pannello di configurazione senza etichetta in `it.json`).
 
 **Non fatto:** la prova a video. Il frontend non cambia, ma un click per lista sull'intestazione del numero resta da fare.
+
+### 15.5 Esito di D-PN-11 (2026-12-26, applicata)
+
+| File | Che cosa fa |
+| --- | --- |
+| `20261226-49` | `vendite.fn_get_gruppo_fatturabile_riferimento`: riferimento, tipo, anno, serie e progressivo di un gruppo. `fn_riferimento_gruppo_fatturabile` tiene firma e risultato e ne legge il testo |
+| `20261226-50` | `vendite.fn_list_lotto_segnalazioni`: il riferimento si ordina per tipo, terna, testo |
+| `test-progressivo-liste-miste-v1` | Casi 15, 16 e 17 |
+| `test-srf-una-riga-rows-v1` | Caso 7 |
+
+* **`fn_get_documento_progressivo` da sola non bastava** (il §15.3 lo dava per detto): il riferimento di un consumo o di un onere
+  è il codice della **commessa**, e la commessa la sceglieva `fn_riferimento_gruppo_fatturabile`, che dava solo il testo. La
+  scala è passata nella funzione nuova invece di essere ricopiata. Così la terna segue il testo, come nei gruppi (§12.2).
+* **Le righe senza riferimento** restano in testa nei due versi. Una chiave che non si riconosce sta in fondo nei due versi.
+* **Firma e colonne non cambiano**: niente da fare nel BE. Nel manuale API delle segnalazioni la riga di `order_by` dice l'ordine nuovo.
+* **Provato** sullo scratch, da proprietario: 16 pgTAP senza rossi nuovi. Col solo `-49` i casi 16 e 17 sono rossi. Il caso 15
+  chiede alla funzione e alla vista dei gruppi la stessa risposta su cinque gruppi.
+* **Su dbdev**, come applicazione, con funzioni temporanee in `ROLLBACK`, su 25 lotti: nelle altre nove chiavi e nei due versi
+  righe e ordine identici; per riferimento le stesse righe. Il tempo per riferimento sale (da 63 a 98 ms per tutti e 25), perché
+  la chiave si risolve due volte solo lì.
+* **Guide:** `scripts/guide_coinvolte.py` non ne trova. La guida della numerazione, §4, è coerente: descrive già quest'ordine.
+* **I pgTAP del dopo apply:** `vendite/test-progressivo-liste-miste-v1`, `vendite/test-srf-una-riga-rows-v1`,
+  `vendite/test-riferimento-gruppo-fatturabile-v1`, `vendite/test-fn-list-lotto-segnalazioni`,
+  `vendite/test-fn-list-lotto-segnalazioni-job`, `vendite/test-registri-log-orario-reale`,
+  `vendite/test-sorgente-commenti-al-presente-v1`, `config/test-azioni-riga-registro-v1`, `script/test-vw-giornale-entita`,
+  `dbops/test-comment-al-presente-v1`, `dbops/test-riferimenti-morti-v1`.
+* **Dopo l'apply (2026-12-26):** i due changeSet risultano eseguiti su dbdev e sullo scratch, e il catalogo porta la funzione
+  nuova e la lista che la usa. pgTAP verdi e doc rigenerata, da Tid.
+
+### 15.6 Il collaudo a video (Tid, fatto il 2026-12-26)
+
+In ogni riga: un click sull'intestazione, poi un secondo per rovesciare. La lista deve rispondere senza errori, e l'ordine
+essere quello scritto sotto.
+
+**Liste di un tipo solo.** Atteso: anno, poi serie dove c'è, poi numero; i vuoti e i numeri scritti da fuori in fondo nei due versi.
+
+| Fatto | Dove | Intestazione |
+| --- | --- | --- |
+| [x] | Ordini di vendita | Numero |
+| [x] | DDT di vendita | Numero; Ordine |
+| [x] | Resi di vendita, tab Resi | Numero; DDT origine |
+| [x] | Resi di vendita, tab Da accreditare | Numero; DDT origine |
+| [x] | Resi di vendita, tab Da ri-consegnare | Numero; DDT origine |
+| [x] | Distinte | Codice |
+| [x] | Da abbinare (o Sospese) | Distinta |
+| [x] | Incassi da risolvere | Distinta |
+| [x] | Competenza fatturazione: gruppi, commesse, residui | Commessa |
+| [x] | Lotti fatturazione, un lotto, tab Presi in carico | Commessa |
+
+**Liste miste.** Atteso: i documenti dello stesso tipo stanno insieme e, dentro il tipo, vanno come sopra.
+
+| Fatto | Dove | Intestazione |
+| --- | --- | --- |
+| [x] | Situazione aperta | Codice |
+| [x] | Backlog fatturazione | Codice |
+| [x] | Competenza fatturazione, gruppi | Gruppo |
+| [x] | Lotti fatturazione, un lotto, tab Presi in carico | Documento |
+| [x] | Le righe di una commessa | Origine: le righe senza numero in fondo nei due versi |
+| [x] | Lotti fatturazione, un lotto con critiche, tab Segnalazioni | Documento: le righe **senza** documento in testa nei due versi |
+
+⚠️ Il passaggio delle cifre («999» e «1000») a video di solito non si vede, perché i numeri hanno gli zeri davanti: lo
+provano i pgTAP e i test del §15.4. Il collaudo guarda che ogni intestazione risponda, il raggruppamento e il posto dei vuoti.

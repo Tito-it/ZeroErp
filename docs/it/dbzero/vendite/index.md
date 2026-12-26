@@ -247,6 +247,7 @@ search:
 - [fn_get_data_minima_numerabile_lotto](funzioni/fn_get_data_minima_numerabile_lotto.md) — **Da quale data in poi TUTTE le fatture non ancora numerate di questo lotto possono prendere un numero.**
 - [fn_get_documento_progressivo](funzioni/fn_get_documento_progressivo.md) — Di un documento d'origine dice **ciò che ne dà l'ordine**: anno, serie e progressivo del registro. Serve alle liste che nominano documenti di tipo diverso nella stessa colonna: il numero scritto si legge, ma ordinato come testo mette «1000» prima di «999» quando le cifre del registro aumentano.
 - [fn_get_fornitura_da_anagrafica](funzioni/fn_get_fornitura_da_anagrafica.md)
+- [fn_get_gruppo_fatturabile_riferimento](funzioni/fn_get_gruppo_fatturabile_riferimento.md) — Data la chiave di un gruppo fatturabile dice **come si chiama per una persona** e **ciò che ne dà l'ordine**: riferimento, tipo, anno, serie e progressivo. È la sede della scala di ripiego del riferimento.
 - [fn_get_limite_emissione_default](funzioni/fn_get_limite_emissione_default.md) — **Il valore di un limite di emissione dal catalogo dei parametri, come numero.**
 - [fn_get_lotto_segnalazioni_summary](funzioni/fn_get_lotto_segnalazioni_summary.md) — (latest review 19-09-2026)   La funzione **`vendite.fn_get_lotto_segnalazioni_summary()`** restituisce un riepilogo aggregato delle segnalazioni attive (`C`/`W`/`I`) di un lotto, unificando:
 - [fn_get_lotto_task_last_run](funzioni/fn_get_lotto_task_last_run.md) — Restituisce l'ultimo task run disponibile per lotto/step/task.

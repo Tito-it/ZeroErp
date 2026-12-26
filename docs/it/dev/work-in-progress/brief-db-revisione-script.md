@@ -1088,7 +1088,7 @@ Restano:
   Da sapere, per chi un giorno farà cambiare l'articolo di una riga: l'unità si manda solo se l'operatore l'ha
   scelta diversa; se non cambia, la riga prende quella base dell'articolo nuovo;
 * **I numeri di lunghezze diverse dopo un aumento delle cifre** hanno un brief loro,
-  [brief-db-progressivo-numerico-sui-documenti](brief-db-progressivo-numerico-sui-documenti.md);
+  [brief-db-progressivo-numerico-sui-documenti](../work-done/2026/brief-db-progressivo-numerico-sui-documenti.md);
 * **Q-S-13, il censimento non trova chi accende l'interruttore.** Nel backend nessuno sceglie la password di un
   altro: l'operatore nasce con un segnaposto non utilizzabile e la sceglie dall'invito
   (`amm_software_service.crea_operatore`), il reset passa da un link monouso, l'iscrizione e l'attivazione della

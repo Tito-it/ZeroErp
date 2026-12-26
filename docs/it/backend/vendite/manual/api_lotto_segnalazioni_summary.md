@@ -71,7 +71,7 @@ Query param (tutti opzionali):
 | `solo_attive` | bool, default `true` (le ritirate non si mostrano) |
 | `solo_job_corrente` | bool, default `false` |
 | `limit` / `offset` | `limit` default `25`, max `500` (`LOTTO_LISTE_PAGINA_MAX`); `offset` default `0`. Fuori limiti → 400 `E_VALIDATION_INPUT` (`limit_fuori_limiti_1_500`, `offset_negativo`). ⛔ `page`/`page_size` sono un 400 dal 2026-10-21 (prima erano il contratto di questa lista) |
-| `order_by` | passato alla funzione DB, che possiede la whitelist |
+| `order_by` | passato alla funzione DB, che possiede la whitelist. `riferimento` ordina per tipo di documento, poi per anno, serie e progressivo, poi per il testo; le righe senza riferimento (le critiche del giro) stanno in testa nei due versi |
 | `order_dir` | `asc` \| `desc`, default `desc` |
 
 Risposta: `{lotto_id, count, fuori_job_count, results}` (`pagina_con_totale`
