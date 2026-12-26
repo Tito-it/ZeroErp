@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_escludi_documento_da_giro`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,7 @@
 > * [script.fn_check_documento_escludibile_da_giro](/dbzero/script/funzioni/fn_check_documento_escludibile_da_giro) — i motivi
 > * [script.fn_gruppi_trascinati_da_uscita](/dbzero/script/funzioni/fn_gruppi_trascinati_da_uscita) — i documenti trascinati
 > * [vendite.fn_elimina_fattura_da_lotto](/dbzero/vendite/funzioni/fn_elimina_fattura_da_lotto) — il verbo che toglie le bozze
+> * [vendite.fn_fatture_da_conservare](/dbzero/vendite/funzioni/fn_fatture_da_conservare) — le fatture che escono vuote invece di cancellarsi
 > * [vendite.fn_get_lotto_segnalazioni_summary](/dbzero/vendite/funzioni/fn_get_lotto_segnalazioni_summary) — chi conta per fermare il giro
 > * [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) — il permesso: l'azione `reset_lotto_fattura_draft`
 >
@@ -108,6 +109,13 @@ I documenti trascinati tornano allo stato **`PENDING`** — *preso in carico, no
 ancora concluso* — e non a `ESCLUSO` (non sono usciti da niente) né restano a
 `COMPLETED` (non hanno più una fattura).
 
+#### La bozza recuperata e già stampata esce vuota
+
+Una fattura passata da un recupero dei numeri tiene i PDF già stampati, segnati come superati, e
+finché ci sono non si cancella. Se sono l'unica cosa che la ferma, esce dal lotto **vuota**, come con
+«togli la fattura». Il consuntivo la conta in `fatture_conservate` e non in `fatture_cancellate`:
+`fatture_cancellate: 0` con `fatture_conservate: 1` è un'operazione riuscita.
+
 #### Il lotto ricorda di averlo preso in carico
 
 Il **perimetro** del giro non viene toccato: se fra un mese qualcuno chiede
@@ -130,7 +138,9 @@ raccontarlo all'operatore:
 | Campo | Significato |
 | --- | --- |
 | `gruppo_escluso` | il documento uscito |
-| `fatture_cancellate` | quante bozze sono state cancellate (0 se non ne aveva) |
+| `lotto_id` | il lotto da cui è uscito |
+| `fatture_cancellate` | quante bozze sono state cancellate (0 se non ne aveva, o se sono uscite vuote) |
+| `fatture_conservate` | quante sono uscite dal lotto vuote, senza essere cancellate |
 | `attivita_riemesse` | quante attività sono tornate disponibili |
 | `gruppi_riaperti` | i documenti trascinati, per nome |
 | `n_gruppi_riaperti` | quanti sono tornati effettivamente in coda |
@@ -154,8 +164,10 @@ raccontarlo all'operatore:
 
 * `db/pgtap/vendite/test-porta-reset-lotto-e-fondo-v1.sql` — gira come l'applicazione: il verbo è
   `SECURITY DEFINER`, e senza `reset_lotto_fattura_draft` risponde `E_PERMESSO_NEGATO`.
-* `db/pgtap/vendite/test-uscita-documento-dal-giro-v1.sql` — l'uscita del documento e i
-  trascinati.
+* `db/pgtap/vendite/test-uscita-documento-dal-giro-v1.sql` — l'uscita del documento.
+* `db/pgtap/vendite/test-annulla-lotto-dopo-recupero-v1.sql` — un documento su due bozze, una
+  recuperata e già stampata: il consuntivo le conta a parte, e il documento che condivide la bozza
+  torna `PENDING`.
 
 ---
 
@@ -165,6 +177,7 @@ raccontarlo all'operatore:
 * 2026-11-25 — `SECURITY DEFINER`: il permesso dell'endpoint in prima riga, il perimetro sul lotto
   all'ingresso (prima lo dava la row security), le porte spente all'ingresso
   (brief-db-porte-aperte-dalla-sola-guc, giro 1-7).
+* 2026-12-26 — `fatture_conservate` nel consuntivo (brief-db-be-residui-fattura-numerata, §1).
 
 ---
 

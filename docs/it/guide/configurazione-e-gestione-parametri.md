@@ -406,7 +406,7 @@ override per record né audit.
 
 | GUC                           | Descrizione                                                                                          |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `myapp.user_language`         | Lingua corrente per i messaggi (usata da `fn_get_messaggio`)                                         |
+| `myapp.user_language`         | Lingua corrente per i messaggi (usata da `script.fn_messaggio_errore_riga`)                          |
 | `myapp.dblink_log_connection` | Connessione dblink per il logging persistente                                                        |
 | `myapp.logconn`               | Connessione (DSN) per il logging via dblink: se valorizzato, vince su `myapp.dblink_log_connection`  |
 | `myapp.log_with_dblink`       | Interruttore del logging fuori transazione via dblink: solo `off` lo spegne, assente vale acceso     |

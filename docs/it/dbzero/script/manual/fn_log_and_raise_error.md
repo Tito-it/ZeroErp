@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_log_and_raise_error`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,7 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_log_error_only](/dbzero/script/funzioni/fn_log_error_only) — registra senza sollevare: la prima cosa che questa fa
-> * [script.fn_get_messaggio](/dbzero/script/funzioni/fn_get_messaggio) — il testo del codice nella lingua di sessione
+> * [script.fn_messaggio_errore_composto](/dbzero/script/funzioni/fn_messaggio_errore_composto) — la frase, la causa e la soluzione nella lingua di sessione
 > * [script.fn_raise_primo_motivo_se_presente](/dbzero/script/funzioni/fn_raise_primo_motivo_se_presente) — l'altra porta: solleva il primo motivo di una check
 > * [script.fn_codice_dominio](/dbzero/script/funzioni/fn_codice_dominio) — legge il contratto quando l'errore si cattura nel database
 >
@@ -38,7 +38,8 @@ la porta unica da cui il database solleva un errore che il backend deve capire.
 2. la frase       il testo del codice nella lingua di sessione, o in italiano
 3. causa e        dalla stessa riga di catalogo: la riga della lingua vince
    soluzione      intera, anche se ha campi vuoti (niente mescolanze di lingue)
-4. i valori       riempiono i segnaposto della frase
+4. i valori       riempiono i segnaposto della frase (2, 3 e 4 li fa
+                  script.fn_messaggio_errore_composto)
 5. il campo       dal contesto: 'campo', o in mancanza 'parametro' senza 'p_'
 6. il bersaglio   dal contesto: 'bersaglio', un array di {tipo, id}
 7. solleva        P0001, con causa in DETAIL, soluzione in HINT,
@@ -46,7 +47,8 @@ la porta unica da cui il database solleva un errore che il backend deve capire.
 ```
 
 Il registro viene **prima** dell'eccezione e sta fuori transazione: l'errore resta registrato anche
-quando l'annullamento della transazione cancella tutto il resto.
+quando l'annullamento della transazione cancella tutto il resto. Il registro conserva i valori, e chi lo
+rilegge ricompone la stessa frase con la stessa funzione.
 
 ---
 
@@ -119,6 +121,8 @@ passa da `script.fn_raise_primo_motivo_se_presente`.
   che lasciano intatto l'errore, il tetto di cinque.
 * `db/pgtap/script/test-catalogo-messaggi-errore-completo.sql` — nessun codice sollevato manca dal
   catalogo, nessun punto passa meno valori dei segnaposto.
+* `db/pgtap/script/test-registro-errori-conserva-i-valori-v1.sql` — test 15 e 16: la frase composta, e il
+  modello coi valori insufficienti. Test 21: i valori sollevati sono quelli registrati.
 * `db/pgtap/vendite/test-ordini-guard-transizione-v1.sql`, test 8 — il percorso intero da una modifica
   fino al codice deciso dal database.
 
@@ -133,6 +137,7 @@ passa da `script.fn_raise_primo_motivo_se_presente`.
 * 2026-08-08 — esce anche il campo, sul canale `COLUMN`, col ripiego su `parametro`.
 * 2026-08-18 — il ripiego sulla frase con meno valori che segnaposto.
 * 2026-08-23 — esce il bersaglio, sul canale `DATATYPE`.
+* 2026-12-26 — la frase viene da `script.fn_messaggio_errore_composto`; ciò che la funzione solleva non cambia.
 
 ---
 

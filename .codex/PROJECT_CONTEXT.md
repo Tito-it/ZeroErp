@@ -8,8 +8,7 @@
 > 2026-12-25 sono nell'archivio
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
-> Ultima revisione: 2026-12-25, alla chiusura di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: `20261224-55 … -63` e due CSV applicati da Tid, scratch ricostruito da zero, pgTAP verdi, doc rigenerata, committato su richiesta di Tid; `script.fn_trova_indirizzo` cerca prima il tipo e poi il livello, `script.fn_resolve_indirizzo_slot` applica il ripiego dello slot, la fattura accetta il domicilio fiscale, il dettaglio della ricerca mostra la sede delle società, ritirate `fn_get_indirizzo`, `fn_get_indirizzo_by_soggetto` e `fn_get_indirizzi_by_ruolo`; al BE uno smoke da adeguare, non bloccante; riparte Tid col via a Q-S-17 e le due domande di Q-S-11: `brief-db-revisione-script` §5.6 e §5.7).
-> Ultima revisione: 2026-12-25, dopo l'analisi di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: storia riletta, lettori censiti, due controesempi provati sullo scratch in `ROLLBACK`; **niente scritto nel database**; riparte Tid con D-IN-1 … D-IN-4: `brief-db-revisione-script` §5.7).
+> Ultima revisione: 2026-12-26, alla chiusura di Q-S-17 con G-30 (revisione dello schema `script`): il registro degli errori conserva i valori e la frase si compone in un posto solo, `20261226-79 … -84` e un CSV applicati da Tid, pgTAP verdi, doc rigenerata; ripartono la sessione DB col giro dei metadati (fase 6) e il BE/FE con la consultazione degli errori, non bloccante: `brief-db-revisione-script` §5.8 e §7.
 
 ## Identità del Progetto
 
@@ -207,9 +206,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 - 📝 **Revisione dello schema `script`** (`work-in-progress/brief-db-revisione-script.md`; i rapporti delle nove aree in
   `brief-db-revisione-script-censimento.md`, i giri chiusi in `work-done/2026/brief-db-revisione-script-storia.md`): la
-  doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Restano: Q-S-17, il registro
-  errori, che aspetta il via; il giro dei metadati (fase 6); due richieste non bloccanti al BE (§7);
-  due domande a Tid nate da Q-S-11 (§5.6).
+  doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Restano: il giro dei metadati
+  (fase 6); le domande a Tid che non bloccano (§4.5, §5.6). Al BE/FE una richiesta non bloccante (§7).
 - 📝 **I rifiuti che parlano di un'altra azienda** (`work-in-progress/brief-db-be-fe-messaggi-cross-azienda.md`): la regola è
   decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5) e il lato DB è applicato, `20261226-66 … -77` e
   due CSV (§4.1). Il BE/FE di §5 è chiuso. Riparte il DB con §7 (classe B, D-MC-4: il `SUPER_ADMIN`
@@ -234,8 +232,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 **Fermi o non iniziati**
 
 - 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): il conto delle fatture
-  uscite vuote, le testate sganciate dal lotto, le risposte del commercialista, le prove che mancano. Il recupero dei numeri e
-  la correzione sono chiusi. Niente di bloccante. Riparte il DB. ⚠️ Nessuna stampa di fattura si spedisce per mail finché
+  uscite vuote (lato DB applicato, `20261226-78`; resta il BE/FE, §1.2), le testate sganciate dal lotto, le risposte del
+  commercialista, il ricalcolo dopo il plafond. Il recupero dei numeri e la correzione sono chiusi. Niente di bloccante.
+  Riparte il BE/FE. ⚠️ Nessuna stampa di fattura si spedisce per mail finché
   l'invio SDI non scrive `INVIATA`.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso

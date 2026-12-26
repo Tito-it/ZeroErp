@@ -767,7 +767,9 @@ dopo il recupero fermano l'annullo come prima.
 
 Le altre due vie seguono la stessa regola, ognuna a modo suo. **Riporta in lavorazione** svuota quella fattura e la
 **lascia nel lotto**, perché il lotto resta vivo: la rigenerazione la riempie di nuovo. **Togli la fattura dal lotto** la
-svuota e la fa **uscire**, come l'annullo; se però nel lotto c'è una sua nota di credito, si ferma.
+svuota e la fa **uscire**, come l'annullo; se però nel lotto c'è una sua nota di credito, si ferma. **Escludi il
+documento dal giro** toglie le bozze del documento con lo stesso gesto, e quindi con la stessa regola: il suo esito dice
+quante si sono cancellate e quante sono uscite vuote.
 
 **Vincoli:**
 

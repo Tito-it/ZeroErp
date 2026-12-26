@@ -1,0 +1,102 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_messaggio_errore_composto: la frase di un errore, dal modello e dai valori
+#   Brief: brief-db-revisione-script §5.8 (Q-S-17, D-VR-2 e D-VR-3 di Tid, 2026-12-26).
+#
+# La stessa composizione serve quando l'errore si solleva e quando si rilegge dal
+#   registro: una funzione sola, cosi' le due frasi non possono divergere.
+#
+# ⛔ Non solleva quando i valori non bastano ai segnaposto: rende il modello com'e' e dice il
+#   perche' in errore_composizione. La funzione che riporta un errore non puo' essere quella
+#   che lo distrugge, e alla lettura il testo di catalogo puo' essere cambiato.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261226-81-create-fn-messaggio-errore-composto-mctit.yaml
+
+  - changeSet:
+      id: 20261226-81-create-fn-messaggio-errore-composto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Building block della frase composta di un errore. Brief: brief-db-revisione-script §5.8
+        (Q-S-17, D-VR-2, D-VR-3).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+              JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname = 'script' AND p.proname = 'fn_messaggio_errore_riga'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_messaggio_errore_composto(
+                  p_codice config.messaggi_errore.codice%TYPE,
+                  -- text[]: in firma %TYPE non fa array
+                  p_valori text[],
+                  p_lingua config.messaggi_errore.lingua%TYPE DEFAULT NULL)
+               RETURNS TABLE(
+                  messaggio config.messaggi_errore.messaggio%TYPE,
+                  causa     config.messaggi_errore.causa%TYPE,
+                  soluzione config.messaggi_errore.soluzione%TYPE,
+                  -- text: il testo dell'errore di format(), nessuna colonna lo porta
+                  errore_composizione text)
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+               ROWS 1
+              AS $function$
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   La frase di un errore come la legge una persona: il
+                  --   modello di catalogo coi segnaposto riempiti, con causa e
+                  --   soluzione. Sempre una riga, mai un'eccezione.
+                  -- =========================================================
+                  SELECT r.messaggio, r.causa, r.soluzione
+                    INTO messaggio, causa, soluzione
+                    FROM script.fn_messaggio_errore_riga(p_codice, p_lingua) r;
+
+                  IF NOT FOUND THEN
+                      messaggio := '[MESSAGGIO NON DEFINITO: ' || p_codice || ']';
+                  END IF;
+
+                  -- Senza valori il modello esce com'e': format() con zero argomenti
+                  -- solleverebbe su un segnaposto.
+                  IF cardinality(p_valori) > 0 THEN
+                      BEGIN
+                          messaggio := format(messaggio, VARIADIC p_valori);
+                      EXCEPTION WHEN OTHERS THEN
+                          -- L'assegnazione e' fallita: messaggio e' ancora il modello.
+                          errore_composizione := SQLERRM;
+                      END;
+                  END IF;
+
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_messaggio_errore_composto(
+                  config.messaggi_errore.codice%TYPE,
+                  text[],
+                  config.messaggi_errore.lingua%TYPE) IS
+                  'La frase di un errore, con causa e soluzione: il modello di script.fn_messaggio_errore_riga coi segnaposto riempiti dai valori. Sempre una riga e mai un''eccezione: se i valori non bastano ai segnaposto il messaggio e'' il modello com''e'' e errore_composizione dice perche''; se il codice non e'' a catalogo il messaggio e'' «[MESSAGGIO NON DEFINITO: <codice>]». La usano script.fn_log_and_raise_error quando solleva e chi rilegge dbops.error_log, coi valori della riga e la propria lingua.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_messaggio_errore_composto(text, text[], text);

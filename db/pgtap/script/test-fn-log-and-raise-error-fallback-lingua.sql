@@ -8,8 +8,8 @@
 -- Contesto: la fn solleva RAISE EXCEPTION con DETAIL e HINT recuperati
 -- da config.messaggi_errore. Post 23-04-2026 il lookup applica
 -- fallback su lingua='it' se la lingua richiesta non ha riga.
--- Il recupero del messaggio testuale e' delegato a fn_get_messaggio
--- (gia' context-aware).
+-- Messaggio, causa e soluzione vengono da
+-- script.fn_messaggio_errore_composto, dalla stessa riga di catalogo.
 --
 -- Indice test (1..3):
 --    1. Codice con EN completo (causa + soluzione) -> RAISE con

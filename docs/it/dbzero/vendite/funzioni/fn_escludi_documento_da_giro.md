@@ -29,6 +29,7 @@ DECLARE
     v_fatture     bigint[];
     v_fattura_id  vendite.fatture.id%TYPE;
     v_cancellate  integer := 0;
+    v_conservate  integer := 0;
     v_riemesse    integer := 0;
     v_riaperti    integer := 0;
     v_esito_riga  RECORD;
@@ -113,7 +114,15 @@ BEGIN
     --    attivita' tornano NON_EMESSA). Qui non si duplica niente.
     -- ⚠️ Puo' essere piu' di una: le righe di un documento possono
     --    finire in bozze diverse.
+    -- ⭐ La fattura liberata da un recupero dei numeri e gia' stampata non si
+    --    cancella: esce dal lotto, vuota. Si conta a parte, o il consuntivo
+    --    direbbe «zero bozze» di una fattura uscita. Quale sia lo dice la
+    --    stessa domanda che fa il verbo, sulla fattura sola.
+    -- ⚠️ Si chiede PRIMA di toglierla, come i trascinati.
     FOREACH v_fattura_id IN ARRAY v_fatture LOOP
+        v_conservate := v_conservate
+                      + cardinality(vendite.fn_fatture_da_conservare(ARRAY[v_fattura_id]));
+
         SELECT c.deleted_fatture, c.riemesse_attivita
           INTO STRICT v_esito_riga
           FROM vendite.fn_elimina_fattura_da_lotto(p_lotto_id, v_fattura_id) AS c;
@@ -182,6 +191,7 @@ BEGIN
         'lotto_id',            p_lotto_id,
         'gruppo_escluso',      p_gruppo_key,
         'fatture_cancellate',  v_cancellate,
+        'fatture_conservate',  v_conservate,
         'attivita_riemesse',   v_riemesse,
         'gruppi_riaperti',     v_trascinati,
         'n_gruppi_riaperti',   v_riaperti);
@@ -189,7 +199,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_escludi_documento_da_giro(p_lotto_id bigint, p_gruppo_key text, p_motivo text)
-IS 'Toglie UN documento rotto dal giro di fatturazione, cosi'' che il lotto possa ripartire con quelli che restano. Funzione MADRE: una sola SELECT, atomica per costruzione. Verbo SECURITY DEFINER: in prima riga script.fn_guard_azione con reset_lotto_fattura_draft (l''azione dell''endpoint), poi il perimetro sul lotto (fuori: E_LOTTO_NON_TROVATO); spegne all''ingresso le GUC delle porte. ⭐ Non riscrive il predicato: CHIAMA script.fn_check_documento_escludibile_da_giro — la stessa da cui il frontend prende il motivo del pulsante spento — e solleva il codice del PRIMO motivo, perche'' l''ordine dell''array e'' il contratto. ⭐ Compone vendite.fn_elimina_fattura_da_lotto invece di riscriverne la semantica (togliere = cancellare, le attivita'' tornano NON_EMESSA). ⭐ Se la bozza copre PIU'' documenti si cancella lo stesso e li TRASCINA — tornano da emettere, con l''esito riportato a PENDING e non a ESCLUSO (non sono usciti da niente) ne'' lasciato a COMPLETED (non hanno piu'' una fattura). Rifiutare su bozza condivisa lascerebbe bloccati anche i documenti di un''ALTRA bozza. ⚠️ I trascinati si leggono PRIMA di cancellare: dopo, il legame non esiste piu''. ⚠️ uscita_quando/uscita_da le deriva il trigger dalla GUC, non questa funzione. ⛔ Il perimetro (fatturazione_lotti_gruppi) non si tocca: il lotto ricorda di aver preso in carico anche il documento uscito.';
+IS 'Toglie UN documento rotto dal giro di fatturazione, cosi'' che il lotto possa ripartire con quelli che restano. Funzione MADRE: una sola SELECT, atomica per costruzione. Verbo SECURITY DEFINER: in prima riga script.fn_guard_azione con reset_lotto_fattura_draft (l''azione dell''endpoint), poi il perimetro sul lotto (fuori: E_LOTTO_NON_TROVATO); spegne all''ingresso le GUC delle porte. ⭐ Non riscrive il predicato: CHIAMA script.fn_check_documento_escludibile_da_giro — la stessa da cui il frontend prende il motivo del pulsante spento — e solleva il codice del PRIMO motivo, perche'' l''ordine dell''array e'' il contratto. ⭐ Compone vendite.fn_elimina_fattura_da_lotto invece di riscriverne la semantica (togliere = cancellare, le attivita'' tornano NON_EMESSA). La fattura di vendite.fn_fatture_da_conservare (liberata da un recupero dei numeri, con soli PDF superati) non si cancella: esce dal lotto, vuota, e si conta a parte. ⭐ Se la bozza copre PIU'' documenti si cancella lo stesso e li TRASCINA — tornano da emettere, con l''esito riportato a PENDING e non a ESCLUSO (non sono usciti da niente) ne'' lasciato a COMPLETED (non hanno piu'' una fattura). Rifiutare su bozza condivisa lascerebbe bloccati anche i documenti di un''ALTRA bozza. ⚠️ I trascinati si leggono PRIMA di cancellare: dopo, il legame non esiste piu''. ⚠️ uscita_quando/uscita_da le deriva il trigger dalla GUC, non questa funzione. ⛔ Il perimetro (fatturazione_lotti_gruppi) non si tocca: il lotto ricorda di aver preso in carico anche il documento uscito. Ritorna un jsonb: lotto_id, gruppo_escluso, fatture_cancellate, fatture_conservate (uscite dal lotto vuote e non cancellate), attivita_riemesse, gruppi_riaperti (le chiavi dei trascinati), n_gruppi_riaperti.';
 ```
 
 </div>
